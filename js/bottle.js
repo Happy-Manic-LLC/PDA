@@ -305,6 +305,8 @@ export class Bottle {
       color: 0x8a0610, emissive: 0xff1020, emissiveIntensity: 0.35, roughness: 0.15, transparent: true, opacity: 0.92,
       side: THREE.DoubleSide, depthWrite: false,
     }));
+    this.surfClip = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);   // never below the bottle's floor
+    this.surface.material.clippingPlanes = [this.surfClip];
     this.surface.renderOrder = 1.2;
     this.surface.visible = false;
     this.group.add(this.surface);
@@ -361,14 +363,27 @@ export class Bottle {
     this.group.updateMatrixWorld(true);
     const p = new THREE.Vector3(0, level, 0).applyMatrix4(this.group.matrixWorld);
     this.clip.constant = p.y;   // keep everything below the surface height (world space, so it stays level)
-    // surface disc: at the axis point, world-horizontal, a little wider when the bottle tilts
+    // Surface: a world-horizontal slice through a tilted bottle is an ellipse, long only in the
+    // direction of the tilt. Use the narrowest radius the slice crosses so it never leaves the glass,
+    // and clip it at the bottle's floor (near empty, the slice runs out through the base).
     const gq = this.group.getWorldQuaternion(new THREE.Quaternion());
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(gq);
-    const stretch = 1 / Math.max(0.5, up.y);
-    const r = Math.max(0.05, radiusAt(s.outerPts, level) - 0.22);
+    const cosT = Math.max(0.35, up.y);
+    const tanT = Math.sqrt(1 - cosT * cosT) / cosT;
+    const r0 = radiusAt(s.outerPts, level);
+    const reach = r0 * tanT;
+    const r = Math.max(0.05, Math.min(r0, radiusAt(s.outerPts, Math.max(0.4, level - reach)), radiusAt(s.outerPts, level + reach) || r0) - 0.24);
+    const h = new THREE.Vector3(up.x, 0, up.z);
+    if (h.lengthSq() < 1e-6) h.set(1, 0, 0); else h.normalize();
+    const wUp = new THREE.Vector3(0, 1, 0);
+    const basis = new THREE.Matrix4().makeBasis(h, new THREE.Vector3().crossVectors(wUp, h), wUp);
+    const qw = new THREE.Quaternion().setFromRotationMatrix(basis);
     this.surface.position.set(0, level, 0);
-    this.surface.quaternion.copy(gq).invert().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2));
-    this.surface.scale.set(r * stretch, r * stretch, 1);
+    this.surface.quaternion.copy(gq).invert().multiply(qw);
+    this.surface.scale.set(r / cosT, r, 1);
+    const floor = new THREE.Vector3(0, 0.45, 0).applyMatrix4(this.group.matrixWorld);
+    this.surfClip.normal.copy(up);
+    this.surfClip.constant = -up.dot(floor);
     this.surface.material.emissiveIntensity = 0.35 * T.scene.liquidGlow / 0.55;
   }
 

@@ -468,6 +468,7 @@ async function main() {
         d.phase = 'toss'; d.t = 0;
         d.tossFrom = b.group.position.clone(); d.rot = b.group.rotation.x;
         b.fill = 0;
+        if (sound.maybeBurp(0.25)) setTimeout(() => shake.add(0.1), 300);
         startSwap();
       }
     } else if (d.phase === 'toss') {

@@ -1,6 +1,6 @@
 // Sound: sample playback with per-role variation, plus Web Audio synths
 // for the creak, hook tick, flip, stings and slip.
-import { T, SOUND_FILES } from './tuning.js';
+import { T, SOUND_FILES, FILE_EXT } from './tuning.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 
@@ -20,13 +20,22 @@ export class Sound {
   }
 
   async load(base) {
-    const all = Object.values(SOUND_FILES).flat();
-    await Promise.all(all.map(async (name) => {
+    const all = Object.entries(SOUND_FILES).flatMap(([role, names]) => names.map((n) => [n, FILE_EXT[role] || 'wav']));
+    await Promise.all(all.map(async ([name, ext]) => {
       try {
-        const ab = await (await fetch(`${base}/${name}.wav`)).arrayBuffer();
+        const ab = await (await fetch(`${base}/${name}.${ext}`)).arrayBuffer();
         this.buffers[name] = await this.ctx.decodeAudioData(ab);
       } catch (e) { console.warn('Could not load sound', name, e); }
     }));
+    // raw downloads (burps): skip the silent lead-in and bring every file to the same peak
+    this.norm = {}; this.lead = {};
+    for (const n of SOUND_FILES.burp || []) {
+      const b = this.buffers[n]; if (!b) continue;
+      const d = b.getChannelData(0); let pk = 0, first = -1;
+      for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); if (v > pk) pk = v; if (first < 0 && v > 0.03) first = i; }
+      this.norm[n] = Math.min(6, 0.89 / (pk || 1));
+      this.lead[n] = Math.max(0, first / b.sampleRate - 0.01);
+    }
     // pop files vary a lot in loudness (rms -10 to -26 dB): bring the quiet ones up to match
     this.popNorm = {};
     for (const n of SOUND_FILES.pop) {
@@ -73,9 +82,9 @@ export class Sound {
     const src = this.ctx.createBufferSource();
     src.buffer = buf;
     src.playbackRate.value = rate * (1 + rand(-r.pitchVar, r.pitchVar));
-    const g = this._gainNode(r.volume * gain);
+    const g = this._gainNode(r.volume * gain * (this.norm?.[name] || 1));
     src.connect(g);
-    src.start(this.ctx.currentTime + delay);
+    src.start(this.ctx.currentTime + delay, this.lead?.[name] || 0);
     return { src, gain: g };
   }
 
@@ -338,6 +347,15 @@ export class Sound {
       this._ping(t + i * 0.07, f, 0.35, 0.25, dest, 'square');
       this._ping(t + i * 0.07, f * 2, 0.25, 0.08, dest, 'sine');
     });
+  }
+
+  // After a bottle is finished: sometimes a burp, never the same file twice in a row.
+  maybeBurp(delay = 0.3) {
+    if (Math.random() >= T.sound.burpChance) return false;
+    const name = this._fromBag('burp');
+    if (!name) return false;
+    this.playFile(name, 'burp', { delay });
+    return true;
   }
 
   // Deposit / cash tick: a small two-note coin.

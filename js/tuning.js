@@ -10,7 +10,10 @@ export const SOUND_FILES = {
   glug: ['glug_01'],
   fizz: ['fizz_loop_01'],
   spray: ['spray_01'],
+  burp: ['burp_01', 'burp_02', 'burp_03', 'burp_04', 'burp_05', 'burp_06', 'burp_07', 'burp_08', 'burp_09'],
 };
+// roles whose files are not .wav (the burps are the original MP3 downloads, level-matched in the game)
+export const FILE_EXT = { burp: 'mp3' };
 export const SYNTH_ROLES = ['punch', 'psst', 'creak', 'hook', 'flip', 'lose', 'win', 'slip', 'coin', 'pack'];
 
 function soundDefaults() {
@@ -26,9 +29,11 @@ function soundDefaults() {
   roles.fizz.volume = 0.35;
   roles.creak.volume = 0.7;
   roles.coin.volume = 0.5;
+  roles.burp.volume = 0.9;
+  roles.burp.pitchVar = 0.08;
   roles.pack.volume = 0.8;
   roles.pop.pitchVar = 0.12;
-  return { master: 0.9, openChance: 0, popLayerChance: 0.35, popToneVar: 0.6, popDrive: 1.5, hissLead: 0.07, hissWithPop: true, fizzSeconds: 4, roles };
+  return { master: 0.9, openChance: 0, popLayerChance: 0.35, popToneVar: 0.6, popDrive: 1.5, hissLead: 0.07, hissWithPop: true, burpChance: 0.3, fizzSeconds: 4, roles };
 }
 
 export const DEFAULTS = {

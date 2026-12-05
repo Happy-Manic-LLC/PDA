@@ -97,9 +97,10 @@ export function buildGui(sound, hooks = {}) {
   snd.add({ test: () => { sound.unlock(); sound.sealHiss(); sound.popOpen({ delay: T.sound.hissLead }); } }, 'test').name('▶ Play a cap pop (as in game)');
   snd.add(T.sound, 'hissWithPop').name('Hiss with pop');
   snd.add(T.sound, 'fizzSeconds', 0, 12, 0.1).name('Fizz length (s)');
+  snd.add(T.sound, 'burpChance', 0, 1, 0.01).name('Burp chance after drinking');
   const labels = {
     pop: 'Pop (cap off)', open: 'Open (pop with tail)', hiss: 'Hiss', clink: 'Clink (cap lands)',
-    clunk: 'Clunk (bottle set down)', glug: 'Glug (drink)', fizz: 'Fizz loop', spray: 'Spray (foam-over)',
+    clunk: 'Clunk (bottle set down)', glug: 'Glug (drink)', burp: 'Burp (after drinking)', fizz: 'Fizz loop', spray: 'Spray (foam-over)',
   };
   for (const [role, files] of Object.entries(SOUND_FILES)) {
     const r = T.sound.roles[role];
