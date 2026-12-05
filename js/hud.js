@@ -1,12 +1,41 @@
+import { PROFILE, FILL_HEIGHT } from './bottle.js';
+
 // HUD: 90s soda-promo stickers in the corners, rebuilt in HTML/CSS with live numbers.
 // Cash + deposit ticks (top left), grand prize points (top right), six-pack (bottom right),
 // starburst callout for wins and fine print (top center).
 
 const JET_SVG = `<svg viewBox="0 0 120 36" class="jetsvg" aria-hidden="true"><path d="M119 21 C111 19.8 104 18.9 97 18 C93 13.8 86 11.4 78 11.4 C72 11.5 67.5 13 64 15.2 L42 16 L34 16 L21 2 L14 2 L15 15.8 L7 16.6 L3 17.6 L3 22.6 L7 23.6 L30 24.6 L54 25.2 C62 27.6 75 27.8 82 25 L97 23.2 C106 22.6 113 22 119 21 Z M78 24.6 L36 34.6 L25 35 L29.5 30.8 L46 25 Z M27 23.8 L12 30.2 L6 30.4 L8.5 27.2 L16 24 Z"/><path class="canopy" d="M95.6 17.9 C91.8 14.2 85.4 12.2 78.4 12.2 C72.8 12.3 69 13.4 66 15.2 Z"/></svg>`;
-const BOTTLE_SVG = (cls) => `<svg viewBox="0 0 20 48" class="bt ${cls}" aria-hidden="true">
-  <path class="glass" d="M8 1h4v2h-.5v8c0 4 6.5 7 6.5 13v20c0 2-1 3-3 3h-10c-2 0-3-1-3-3v-20c0-6 6.5-9 6.5-13v-8h-.5z"/>
-  <rect class="band" x="2" y="27" width="16" height="6"/>
-  <path class="shine" d="M5 25v17" />
+// Pack icons are drawn from the real bottle's profile, so they match the bottle in your hand.
+const ICON_W = 6.8, ICON_H = 24.3, CX = ICON_W / 2, TOPY = 24.1;
+const OUTER = PROFILE.filter(([r, y], i) => i < PROFILE.length - 1 || r > 1.1);   // skip the inner lip
+const radiusAtY = (y) => {
+  for (let i = 0; i < OUTER.length - 1; i++) {
+    const [ra, ya] = OUTER[i], [rb, yb] = OUTER[i + 1];
+    if (ya <= y && yb >= y) return ra + (rb - ra) * ((y - ya) / ((yb - ya) || 1));
+  }
+  return 0;
+};
+const P = (x, y) => `${(CX + x).toFixed(2)} ${(TOPY - y).toFixed(2)}`;
+function sidePath(pts) {   // mirror a list of [r, y] (bottom to top) into a closed outline
+  const right = pts.map(([r, y]) => P(r, y));
+  const left = pts.slice().reverse().map(([r, y]) => P(-r, y));
+  return `M${right.join(' L')} L${left.join(' L')} Z`;
+}
+const GLASS_D = sidePath(OUTER);
+const LIQUID_D = (() => {
+  const pts = [[0.01, 0.45]];
+  for (let y = 0.45; y <= FILL_HEIGHT; y += 0.35) pts.push([Math.max(0.1, radiusAtY(y) - 0.32), y]);
+  pts.push([Math.max(0.1, radiusAtY(FILL_HEIGHT) - 0.32), FILL_HEIGHT]);
+  return sidePath(pts);
+})();
+const LABEL_Y0 = 8.6 - 2.3, LABEL_Y1 = 8.6 + 2.3;   // the cream label band, as on the 3D bottle
+const band = (y0, y1, cls) => `<rect class="${cls}" x="${(CX - 3.24).toFixed(2)}" y="${(TOPY - y1).toFixed(2)}" width="6.48" height="${(y1 - y0).toFixed(2)}"/>`;
+const BOTTLE_SVG = (cls) => `<svg viewBox="0 0 ${ICON_W} ${ICON_H}" class="bt ${cls}" aria-hidden="true">
+  <path class="glass" d="${GLASS_D}"/>
+  <path class="liquid" d="${LIQUID_D}"/>
+  ${band(LABEL_Y0, LABEL_Y1, 'band')}${band(LABEL_Y0 + 0.35, LABEL_Y0 + 0.85, 'stripe')}${band(LABEL_Y1 - 0.85, LABEL_Y1 - 0.35, 'stripe')}
+  <path class="shine" d="M${P(-2.2, 1.6)} L${P(-2.2, 12.5)}"/>
+  <path class="outline" d="${GLASS_D}"/>
 </svg>`;
 
 const fmtMoney = (cents) => `$${(cents / 100).toFixed(2)}`;

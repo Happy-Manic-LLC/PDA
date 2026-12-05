@@ -54,11 +54,15 @@
   #pack .paper { background: radial-gradient(rgba(255,255,255,.06) 1px, transparent 1.6px) 0 0/.45em .45em,
       linear-gradient(175deg, #1f3a78, #11265a); border: .3em solid #efe0c0; border-radius: .7em; }
   #pack .slots { display: grid; grid-template-columns: repeat(var(--cols, 3), 1fr); gap: .5em .4em; justify-items: center; }
-  #pack .bt { width: 2.3em; height: 5.4em; }
-  #pack .bt .glass { stroke: rgba(0,0,0,.45); stroke-width: .8; }
-  #pack .bt.full .glass { fill: #c8141c; } #pack .bt.full .band { fill: #f2e6c8; opacity: .0; }
-  #pack .bt.empty .glass { fill: #a9adb0; } #pack .bt.empty .band { opacity: 0; }
-  #pack .bt .shine { stroke: rgba(255,255,255,.35); stroke-width: 1.4; stroke-linecap: round; }
+  #pack .bt { width: 1.75em; height: 6.2em; overflow: visible; }
+  #pack .bt .glass { fill: rgba(205,225,220,.28); }
+  #pack .bt .outline { fill: none; stroke: rgba(235,245,240,.75); stroke-width: .22; }
+  #pack .bt .liquid { fill: #d4121e; }
+  #pack .bt .band { fill: #f2e6c8; } #pack .bt .stripe { fill: #b8121a; }
+  #pack .bt .shine { stroke: rgba(255,255,255,.55); stroke-width: .5; stroke-linecap: round; }
+  #pack .bt.empty .liquid { display: none; }
+  #pack .bt.empty .band, #pack .bt.empty .stripe { opacity: .55; }
+  #pack .bt.empty .outline { stroke: rgba(235,245,240,.45); }
   #pack .rule { height: .18em; background: #efe0c0; margin: .6em -.3em .3em; border-radius: .1em; }
   #pack .val { text-align: center; font-family: Impact, 'Arial Black', sans-serif; font-size: 2.6em; line-height: 1.05; color: #f4ead6;
     text-shadow: .03em .05em 0 #0a1430; letter-spacing: .04em; }
