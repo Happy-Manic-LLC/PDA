@@ -132,6 +132,49 @@
   @keyframes ptUp { 0% { opacity: 0; transform: translateY(1em) rotate(var(--r)) scale(.6); } 12% { opacity: 1; transform: translateY(0) rotate(var(--r)) scale(1.1); }
     75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-1.6em) rotate(var(--r)); } }
   #statsCard .spell { font-family: Impact, 'Arial Black', sans-serif; letter-spacing: .12em; white-space: pre; }
+  /* ---------- HUD stickers that appear when first needed; the pack panel that peeks in ---------- */
+  #cashWrap, #jet, #letters { visibility: hidden; }
+  #cashWrap.shown, #jet.shown, #letters.shown { visibility: visible; }
+  #cashWrap.slap, #jet.slap, #letters.slap { animation: slapIn .5s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes slapIn { 0% { transform: scale(2.2) rotate(-14deg); opacity: 0; } 60% { opacity: 1; } 100% { } }
+  #pack { bottom: -50%; transition: bottom .45s cubic-bezier(.3,1.3,.5,1); }
+  #pack.peek { bottom: 1.6%; }
+  /* ---------- the opening: close on the magazine ad, then pull back to the desk ---------- */
+  #stage canvas.introZoom { transform: scale(2.4); transform-origin: 63% 69%; }
+  #stage canvas.introOut { transform-origin: 63% 69%; transition: transform 1.4s cubic-bezier(.45,0,.2,1); }
+  #intro { position: absolute; inset: 0; display: none; pointer-events: auto; cursor: pointer;
+    background: radial-gradient(ellipse at 50% 55%, rgba(0,0,0,0) 40%, rgba(0,0,0,.55)); }
+  #intro.on { display: block; }
+  #intro > * { position: absolute; opacity: 0; }
+  #intro.play .burst1 { animation: adStamp .45s .35s cubic-bezier(.2,1.6,.4,1) both; }
+  #intro.play .pts { animation: adStamp .45s 1.15s cubic-bezier(.2,1.6,.4,1) both; }
+  #intro.play .just { animation: adStamp .45s 1.95s cubic-bezier(.2,1.6,.4,1) both; }
+  #intro.play .fine { animation: fadeIn .6s 2.4s both; }
+  #intro.play .coupon { animation: adStamp .45s 2.6s cubic-bezier(.2,1.6,.4,1) both, couponPulse .7s 3.1s ease-in-out infinite alternate; }
+  @keyframes fadeIn { 0% { opacity: 0; } 100% { opacity: 1; } }
+  @keyframes adStamp { 0% { scale: 2.4; opacity: 0; } 100% { scale: 1; opacity: 1; } }
+  @keyframes couponPulse { 0% { transform: rotate(3deg) scale(1); } 100% { transform: rotate(-1deg) scale(1.07); } }
+  #intro .burst1 { left: 50%; top: 6%; width: 21em; height: 21em; margin-left: -10.5em; background: #ffcf1a; transform: rotate(-8deg);
+    clip-path: polygon(50% 0,57% 18%,75% 6%,72% 26%,93% 22%,82% 40%,100% 50%,82% 60%,93% 78%,72% 74%,75% 94%,57% 82%,50% 100%,43% 82%,25% 94%,28% 74%,7% 78%,18% 60%,0 50%,18% 40%,7% 22%,28% 26%,25% 6%,43% 18%);
+    display: flex; align-items: center; justify-content: center; filter: drop-shadow(0 .3em .3em rgba(0,0,0,.5)); }
+  #intro .burst1 .in { text-align: center; font-family: Impact, 'Arial Black', sans-serif; font-size: 2.1em; line-height: 1; color: #c8141c; }
+  #intro .burst1 .in b { font-weight: normal; font-size: 1.45em; color: #16224a; }
+  #intro .pts { left: 50%; top: 52%; transform: translateX(-50%) rotate(2deg); white-space: nowrap; font-family: Impact, 'Arial Black', sans-serif; font-size: 3.6em;
+    color: #fff; background: #c8141c; padding: .05em .45em; border: .09em solid #fff3d6; box-shadow: 0 .1em 0 #5a0a0e; }
+  #intro .just { left: 50%; top: 67%; transform: translateX(-50%) rotate(-3deg); font-family: Impact, 'Arial Black', sans-serif; font-size: 4.6em; color: #ffcf1a;
+    text-shadow: .04em .06em 0 #16224a, -.02em -.02em 0 #16224a; }
+  #intro .fine { left: 0; right: 0; bottom: 3%; text-align: center; font: italic 700 .9em system-ui, sans-serif; color: #f4ead6; text-shadow: 0 1px 2px #000; }
+  #intro .coupon { right: 4%; bottom: 7%; transform: rotate(3deg); cursor: pointer; padding: .55em 1.1em .45em 1.6em; font-family: Impact, 'Arial Black', sans-serif;
+    font-size: 1.7em; color: #16224a; background: #fff3d6; border: .14em dashed #16224a; border-radius: .25em; box-shadow: 0 .2em .3em rgba(0,0,0,.5); }
+  #intro .coupon .sc { position: absolute; left: -.55em; top: -.65em; font-size: 1.2em; color: #c8141c; transform: rotate(-30deg); }
+  #intro .coupon small { display: block; font: 700 .42em system-ui, sans-serif; letter-spacing: .05em; opacity: .7; }
+  #titleCard { position: absolute; left: 50%; top: 6%; transform: translateX(-50%) rotate(-5deg); display: none; text-align: center; pointer-events: none; }
+  #titleCard.show { display: block; animation: titleIn .6s cubic-bezier(.2,1.6,.4,1), titleOut .6s 2.8s ease-in forwards; }
+  #titleCard .t { font-family: Impact, 'Arial Black', sans-serif; font-size: 4.4em; line-height: .92; color: #ffcf1a; letter-spacing: .02em;
+    text-shadow: .045em .06em 0 #c8141c, .09em .12em 0 #16224a; }
+  #titleCard .s { margin-top: .4em; font: italic 800 1.15em system-ui, sans-serif; color: #fff3d6; text-shadow: 0 1px 3px #000; }
+  @keyframes titleIn { 0% { transform: translateX(-50%) rotate(-25deg) scale(3); opacity: 0; } 100% { transform: translateX(-50%) rotate(-5deg) scale(1); opacity: 1; } }
+  @keyframes titleOut { 100% { transform: translateX(-50%) rotate(-5deg) scale(.6) translateY(-60%); opacity: 0; } }
   /* ---------- cap fling ---------- */
   #hitFx, #targetsDbg { position: absolute; inset: 0; }
   #hitFx .hit, #hitFx .miss { position: absolute; width: 5em; height: 5em; margin: -2.5em 0 0 -2.5em; }
@@ -152,13 +195,13 @@
   #aim span:empty { display: none; }
   #aimBox { position: absolute; display: none; border: .2em solid #ffcf1a; border-radius: .4em; background: rgba(255,207,26,.12); box-shadow: 0 0 1em rgba(255,207,26,.7); }
   #aimBox.on { display: block; }
-  #throwTag { position: absolute; display: none; transform: translate(-50%, -260%) rotate(-4deg); padding: .3em .8em; text-align: center; line-height: 1.05;
+  #throwTag { position: absolute; display: none; transform: translate(-50%, -360%) rotate(-4deg); padding: .3em .8em; text-align: center; line-height: 1.05;
     font-family: Impact, 'Arial Black', sans-serif; font-size: 1.05em; color: #1b1b1b; background: #ffcf1a; border: .16em solid #1b1b1b; border-radius: .35em;
     box-shadow: 0 .18em 0 #1b1b1b; }
   #throwTag b { font-weight: normal; font-size: 1.35em; color: #c8141c; }
   #throwTag.on { display: block; animation: tagpopT .35s cubic-bezier(.2,1.6,.4,1), throwPulse .6s ease-in-out .35s infinite alternate; }
-  @keyframes tagpopT { 0% { transform: translate(-50%, -260%) scale(0) rotate(-20deg); } 100% { transform: translate(-50%, -260%) scale(1) rotate(-4deg); } }
-  @keyframes throwPulse { 0% { transform: translate(-50%, -260%) rotate(-4deg) scale(1); } 100% { transform: translate(-50%, -275%) rotate(3deg) scale(1.08); } }
+  @keyframes tagpopT { 0% { transform: translate(-50%, -360%) scale(0) rotate(-20deg); } 100% { transform: translate(-50%, -360%) scale(1) rotate(-4deg); } }
+  @keyframes throwPulse { 0% { transform: translate(-50%, -360%) rotate(-4deg) scale(1); } 100% { transform: translate(-50%, -375%) rotate(3deg) scale(1.08); } }
   #targetsDbg div { position: absolute; border: 2px dashed #3df25a; background: rgba(61,242,90,.08); }
   #targetsDbg span { position: absolute; left: 2px; top: 1px; font: 700 .7em system-ui, sans-serif; color: #3df25a; text-shadow: 0 1px 2px #000; white-space: nowrap; }
   /* ---------- bladder gauge ---------- */

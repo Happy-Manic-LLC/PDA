@@ -120,6 +120,14 @@ export class Hud {
         <button class="go">RUN! <small>(R)</small></button>
       </div>
       <div id="away"><div class="t"></div></div>
+      <div id="intro">
+        <div class="burst1"><div class="in">WIN A<br><b>FIGHTER JET!</b></div></div>
+        <div class="pts">7,000,000 POINTS</div>
+        <div class="just">JUST DRINK.</div>
+        <div class="fine">No purchase necessary.* &nbsp; *Purchase necessary.</div>
+        <button class="coupon"><span class="sc">✂</span>CLICK TO ENTER<small>or press Space</small></button>
+      </div>
+      <div id="titleCard"><div class="t">PLEASE<br>DRINK<br>AGAIN</div><div class="s">you didn't win. keep going.</div></div>
       <div id="shakenTag"><div class="t">SHAKEN!</div><div class="s">let it settle</div><div class="bar"><i></i></div></div>
       <div id="statsCard">
         <div class="paper"></div>
@@ -149,6 +157,7 @@ export class Hud {
     Object.assign(this.el, {
       heart: q('#heart'), ecg: q('#heart .ecg'), bpm: q('#heart .val'),
       shaken: q('#shakenTag'), shakenT: q('#shakenTag .t'), shakenS: q('#shakenTag .s'), shakenBar: q('#shakenTag .bar i'),
+      intro: q('#intro'), titleCard: q('#titleCard'), cashWrap: q('#cashWrap'),
       letters: q('#letters'), tiles: q('#letters .tiles'), prizeBtn: q('#letters .prizes'), prizeN: q('#letters .prizes .n'), ptTicks: q('#ptTicks'),
       bladder: q('#bladder'), bFill: q('#bladder .fill'), bIn: q('#bladder .incoming'), bPct: q('#bladder .pct'),
       bN: q('#bladder .n'), bBest: q('#bladder .best'), bGo: q('#bladder .go'), away: q('#away'), awayT: q('#away .t'),
@@ -179,6 +188,7 @@ export class Hud {
   setCash(cents, delta = 0) {
     this.cash = cents;
     if (delta) {
+      this.reveal('cash');
       restart(this.el.cash, 'bump');
       const t = document.createElement('div');
       t.className = 'tick';
@@ -196,6 +206,7 @@ export class Hud {
     const next = this.tiers?.[this.tierIdx];
     const short = (n) => (n >= 1e6 ? `${+(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${Math.round(n / 1e3)}K` : fmtInt(n));
     this.el.jetSub.textContent = next && next.points < goal ? `NEXT: ${next.name} @ ${short(next.points)}` : `OF ${fmtInt(goal)} PTS`;
+    if (delta > 0) this.reveal('jet');
     if (delta) restart(this.el.jet, 'bump');
   }
 
@@ -263,10 +274,12 @@ export class Hud {
       if (html.split('class="on"').length > lit && lit > 0) restart(this.el.letters, 'bump');
     }
     this.el.prizeN.textContent = prizeCount;
+    if (prizeCount > 0 || html.includes('class="on"')) this.reveal('letters');
   }
 
   // total slots, how many are still full; arrive = a fresh pack drops in; added = a bonus bottle
-  setPack(total, full, { arrive = false, added = false } = {}) {
+  setPack(total, full, { arrive = false, added = false, peek = false } = {}) {
+    if (arrive || added || peek) this.peekPack(arrive ? 4 : 3.2);
     const s = this.el.slots;
     s.style.setProperty('--cols', total > 6 ? 4 : 3);
     s.innerHTML = '';
@@ -358,6 +371,28 @@ export class Hud {
     this.el.shakenT.textContent = 'SETTLED'; this.el.shakenS.textContent = 'safe to open';
     clearTimeout(this.settleTimer);
     this.settleTimer = setTimeout(() => e.classList.remove('on', 'settled'), 1100);
+  }
+
+  // ---------- opening ----------
+  intro(on) { this.el.intro.classList.toggle('on', on); if (on) restart(this.el.intro, 'play'); }
+  titleCard() {
+    const t = this.el.titleCard;
+    restart(t, 'show');
+    clearTimeout(this.titleTimer);
+    this.titleTimer = setTimeout(() => t.classList.remove('show'), 3400);
+  }
+  // stickers appear the first time they matter: cash, jet, letters
+  reveal(name) {
+    const el = { cash: this.el.cashWrap, jet: this.el.jet, letters: this.el.letters }[name];
+    if (!el || el.classList.contains('shown')) return;
+    el.classList.add('shown', 'slap');
+    setTimeout(() => el.classList.remove('slap'), 600);
+  }
+  // the pack panel slides up for a few seconds when something about the pack changes
+  peekPack(sec = 3.2) {
+    this.el.pack.classList.add('peek');
+    clearTimeout(this.packTimer);
+    this.packTimer = setTimeout(() => this.el.pack.classList.remove('peek'), sec * 1000);
   }
 
   // ---------- bladder gauge (left) ----------

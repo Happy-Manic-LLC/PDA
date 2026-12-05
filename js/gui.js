@@ -197,6 +197,7 @@ export function buildGui(sound, hooks = {}) {
     dbg.add({ c: () => hooks.runNow() }, 'c').name('Run to the bathroom now');
     dbg.add({ c: () => hooks.resetBest() }, 'c').name('Reset best run');
     dbg.add({ c: () => hooks.prizeBoard() }, 'c').name('Show the prize board (P)');
+    dbg.add({ c: () => hooks.playIntro() }, 'c').name('Play the opening again');
     dbg.add({ c: () => hooks.giveLetters() }, 'c').name('Give every letter except J');
     dbg.add({ c: () => { if (confirm('Reset saved cash, points, prizes and letters?')) hooks.resetSave(); } }, 'c').name('Reset saved progress');
     dbg.add({ c: () => hooks.shakeBottle() }, 'c').name('Shake the bottle in hand');

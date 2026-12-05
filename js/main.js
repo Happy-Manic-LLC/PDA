@@ -280,6 +280,47 @@ async function main() {
   };
   hud.setCash(g.cash);
   refreshProgress();
+  if (g.cash > 0) hud.reveal('cash');
+  if (g.points > 0) hud.reveal('jet');
+
+  // ---------- the opening ----------
+  // New players: close on the magazine ad, click the coupon, pull back to the desk, a six-pack lands
+  // and the first bottle comes up. Its cap is always PLEASE DRINK AGAIN, which is the title card.
+  // Returning players skip it and get a welcome back. ?intro=1 in the address forces it.
+  const returning = (save.points || 0) > 0 || Object.keys(save.prizes).length > 0;
+  function startIntro() {
+    g.intro = true;
+    canvas.classList.add('introZoom');
+    g.bottle.group.visible = false;
+    hud.intro(true);
+    setHint('');
+    prizes.queued = 'please-drink-again';
+    reprintCap();
+    g.titlePending = true;
+  }
+  function endIntro() {
+    if (!g.intro) return;
+    g.intro = false; g.introRising = true;
+    sound.unlock();
+    hud.intro(false);
+    canvas.classList.add('introOut'); canvas.classList.remove('introZoom');
+    setTimeout(() => canvas.classList.remove('introOut'), 1500);
+    setTimeout(() => { sound.pack(); shake.add(0.18); hud.setPack(g.pack.total, g.pack.total, { arrive: true }); }, 900);
+    setTimeout(() => {
+      g.introRising = false;
+      g.bottle.group.visible = true;
+      g.swap = { t: 0, landed: false };
+      poseBottle(g.bottle, -SWAP_DROP);
+    }, 1500);
+  }
+  addEventListener('keydown', (e) => { if (g.intro && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); endIntro(); } });
+  hud.el.intro.addEventListener('pointerdown', (e) => { e.stopPropagation(); endIntro(); });
+  if (new URLSearchParams(location.search).has('intro') || !returning) startIntro();
+  else setTimeout(() => {
+    hud.peekPack(3.5);
+    const next = catalog().slice(save.tiers)[0];
+    hud.callout({ title: 'WELCOME BACK!', sub: `${g.points.toLocaleString('en-US')} PTS`, fine: next ? `Next mail-in prize: ${next.name} at ${next.points.toLocaleString('en-US')} points.` : '', hold: 4 });
+  }, 900);
   hud.el.prizeBtn.addEventListener('click', (e) => { e.stopPropagation(); showPrizeBoard(); });
   addEventListener('keydown', (e) => { if ((e.key === 'p' || e.key === 'P') && !e.repeat && !e.ctrlKey && !e.metaKey && !g.away) showPrizeBoard(); });
 
@@ -355,8 +396,9 @@ async function main() {
     if (r.prize) addPrize(r.prize);
     return r;
   }
-  hud.setPack(g.pack.total, g.pack.total, { arrive: true });
+  hud.setPack(g.pack.total, g.pack.total);   // (it peeks in when the six-pack lands)
   function hintForState() {
+    if (g.intro || g.introRising) { setHint(''); return; }
     if (g.state === 'ready') setHint(g.firstOpenDone ? '' : 'Put the opener on the edge of the cap, hold the mouse button, and lever it up');
     else if (g.state === 'hooked') setHint(g.firstOpenDone ? '' : 'Keep dragging up…');
     else if (g.state === 'landed' || g.state === 'flying') setHint('Grab the cap and flip it over');
@@ -371,6 +413,7 @@ async function main() {
   canvas.addEventListener('pointerdown', (e) => {
     toLocal(e);
     sound.unlock();
+    if (g.intro) { endIntro(); return; }
     if (g.away) return;
     mouse.down = true;
     canvas.setPointerCapture(e.pointerId);
@@ -455,7 +498,7 @@ async function main() {
     g.pack.opened++;
     g.stats.packOpened++;
     const foamOver = (g.bottle.shaken || 0) > 0;
-    hud.setPack(g.pack.total, g.pack.total - g.pack.opened);
+    hud.setPack(g.pack.total, g.pack.total - g.pack.opened, { peek: g.pack.total - g.pack.opened <= 1 });   // last bottle or none left
 
     // the gas always gets out a moment before the cap goes
     if (!g.bottle.gasT) { g.bottle.gasT = now; sound.sealHiss(); }
@@ -592,6 +635,10 @@ async function main() {
 
   // ---------- reading the cap: pay out ----------
   function reveal(entry, lines, ruined = false) {
+    if (g.titlePending && entry?.id === 'please-drink-again') {
+      g.titlePending = false;
+      setTimeout(() => { hud.titleCard(); shake.add(0.25); sound.pack(); }, 650);
+    }
     // every cap pays a few points (none if it foamed over)
     const before = g.points;
     const pts = payPoints(ruined || !entry);
@@ -1062,7 +1109,7 @@ async function main() {
     // after the pop the opener is put away (once its kick has played) and you get a hand to grab the cap
     const grabbing = g.state === 'flying' || g.state === 'landed' || reading;
     const openerOut = !grabbing || (g.state === 'flying' && time - (g.popAt ?? -9) < 0.3);
-    opener.root.visible = (mouse.inside || g.state === 'hooked') && openerOut;
+    opener.root.visible = (mouse.inside || g.state === 'hooked') && openerOut && !g.intro && !g.introRising;
     canvas.style.cursor = openerOut ? 'none' : (g.state === 'flipping' || g.state === 'inspect') ? 'grabbing' : 'grab';
     if (g.state === 'landed' && capUnderMouse()) {
       glint.position.copy(g.flying.cap.group.position).add(new THREE.Vector3(0, 0.6, 0));
@@ -1421,6 +1468,7 @@ async function main() {
     resetSave: () => { localStorage.removeItem(SAVE_KEY); for (const k of Object.keys(save)) delete save[k]; save.prizes = {}; save.letters = {}; save.sets = 0; save.tiers = 0; g.cash = 0; g.points = 0; g.streak = 0; hud.setCash(0); refreshProgress(); },
     giveLetters: () => { for (const c of 'FIGHTERET') save.letters[c] = Math.max(save.letters[c] || 0, [...'FIGHTERJET'].filter((x) => x === c).length); writeSave(); refreshProgress(); return 'All letters but J'; },
     prizeBoard: () => showPrizeBoard(),
+    playIntro: () => { location.search = '?intro=1'; },
     showTargets: (on) => hud.showTargets(on ? targets.targets || [] : []),
     addCaffeine: (n) => { g.caffeine = Math.max(0, g.caffeine + n); },
     addFull: (n) => { g.full = Math.max(0, g.full + n); },

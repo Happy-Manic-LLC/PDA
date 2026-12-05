@@ -16,6 +16,16 @@ Opening `index.html` directly from disk will not work, because browsers block lo
 
 ## Play
 
+### The opening
+
+- The first time you play, the game opens close on the magazine ad on the desk: WIN A FIGHTER JET! 7,000,000 POINTS. JUST DRINK. Click the **CLICK TO ENTER** coupon (or anywhere, or press Space). The click also turns the sound on, which browsers only allow after a click.
+- The view pulls back to the desk, a six-pack lands and the first bottle comes up into your hand. Its cap is always PLEASE DRINK AGAIN, and when you read it the game's title stamps on screen.
+- The HUD builds up as you go: the jet panel appears with your first points, cash with your first deposit, the letter strip with your first letter or prize. The heart monitor and bladder gauge already wait until they're needed.
+- The pack panel (bottom right) only slides up when the pack changes: a new pack lands, a bonus bottle is added, or you're on the last bottle.
+- Coming back later (with saved points or prizes) skips the opening and shows a WELCOME BACK banner with your points and the next mail-in prize. **Play the opening again** in Debug (or `?intro=1` at the end of the address) shows it again.
+
+### Each bottle
+
 - You hold the bottle up in your left hand. Move the opener to the front-right edge of the cap. It snaps on and a glint appears.
 - Swing the opener across the bottle and it dings the glass (higher on the neck, duller when full).
 - Hold the mouse button and drag up to lift the handle. Let go early and the cap springs back.
@@ -77,7 +87,7 @@ Press **Tab** (or `` ` ``) for the tuning panel. Every change is live.
 - **Cap fling (experiment)**: on/off, **Drag needed to aim** (how far you move before it counts as aiming rather than a click), **Shaky crosshair**, and **Show fling targets**.
 - **Bladder run**: **Bladder per bottle** (0.06 = about 17 bottles to bursting), **How fast it gets there**, **Gauge appears once this full**, **Leg starts bouncing at**, **Urgent (squirming) at**, and **Leg bounce amount**. In **Sound**, the **Flush** and **Relief** folders hold the bathroom files, and **Footsteps** and **Squirming** are synths.
 
-- **Debug**: **Next cap** lets you pick any prize to test it (it reprints the cap in your hand if you have not started levering). **Reload prizes.json** picks up edits to the prize table without restarting. **Give 100,000 jet points** to see the bar move. **+ Caffeine** and **Calm down** push your heart rate up or reset it, **+ Fullness** makes you six bottles fuller (for the burps), **Shake the bottle in hand** tests the foam-over, and **Finish this pack after the next bottle** gets you to the stats card quickly. **+ Bladder**, **Bladder to 79%** / **99%**, **Run to the bathroom now** and **Reset best run** are for testing the run. **Show the prize board**, **Give every letter except J** and **Reset saved progress** are for the rewards.
+- **Debug**: **Next cap** lets you pick any prize to test it (it reprints the cap in your hand if you have not started levering). **Reload prizes.json** picks up edits to the prize table without restarting. **Give 100,000 jet points** to see the bar move. **+ Caffeine** and **Calm down** push your heart rate up or reset it, **+ Fullness** makes you six bottles fuller (for the burps), **Shake the bottle in hand** tests the foam-over, and **Finish this pack after the next bottle** gets you to the stats card quickly. **Play the opening again** reloads into the magazine-ad opening. **+ Bladder**, **Bladder to 79%** / **99%**, **Run to the bathroom now** and **Reset best run** are for testing the run. **Show the prize board**, **Give every letter except J** and **Reset saved progress** are for the rewards.
 
 Click **💾 Save as defaults** to write your settings to `config/tuning.json`. The previous file is kept as `config/tuning.backup.json`. **↺ Revert** reloads the saved defaults.
 
