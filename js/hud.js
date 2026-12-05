@@ -224,6 +224,7 @@ export class Hud {
       const before = h.phase;
       h.phase = (h.phase + (h.shown / 60) / 75) % 1;
       if (h.phase < before) { this.el.heart.classList.remove('beat'); void this.el.heart.offsetWidth; this.el.heart.classList.add('beat'); }
+      if (before < 0.29 && (h.phase >= 0.29 || h.phase < before)) this.onBeat?.(h.shown);   // the QRS spike: thump
       h.buf.copyWithin(0, 1);
       h.buf[h.buf.length - 1] = wave(h.phase) + (Math.random() - 0.5) * 0.08 * h.jitter;
     }

@@ -11,6 +11,7 @@ import { buildGui } from './gui.js';
 import { fillPlaceholders } from './dotmatrix.js';
 import { prizes } from './prizes.js';
 import { Hud } from './hud.js';
+import { Shaker } from './shaker.js';
 
 const $ = (id) => document.getElementById(id);
 const frameEl = $('frame'), stageEl = $('stage');
@@ -156,11 +157,17 @@ async function main() {
     statsOpen: false,
   };
   const hud = new Hud($('hud'));
+  hud.onBeat = (shownBpm) => sound.heartbeat(shownBpm);
 
   // ---------- caffeine / heart rate ----------
   const bpm = () => Math.min(200, 68 + 110 * g.caffeine);
-  // how shaky your hands are, 0..jitterStrength
-  const jitter = () => smooth(clamp((g.caffeine - 0.2) / 0.8, 0, 1)) * T.feel.jitterStrength;
+  // how shaky your hands are: 0 sober, 1 at about 150 BPM, and it keeps climbing past that (up to 3)
+  const jitter = () => Math.min(3, smooth(clamp((g.caffeine - 0.2) / 0.6, 0, 1)) + Math.max(0, g.caffeine - 0.8) * 2.5) * T.feel.jitterStrength;
+  // one shaker per hand: the opener hand (right) and the bottle hand (left, a bit steadier)
+  const handShake = new Shaker({ scale: 1, tremorHz: 7 });
+  const bottleShake = new Shaker({ scale: 0.6, tremorHz: 5.5 });
+  // hand-to-bottle shake right now (cm): too much and the opener can't catch the cap
+  const shakeGap = () => Math.hypot(handShake.ox - bottleShake.ox, handShake.oy - bottleShake.oy);
 
   // roll what's under the cap when the bottle is made; the payout happens when you read it
   function newCapFor(count) {
@@ -257,12 +264,7 @@ async function main() {
     mouse.down = true;
     canvas.setPointerCapture(e.pointerId);
     if (g.state === 'ready' && !g.swap && g.hookable) {
-      g.state = 'hooked';
-      g.hookY = mouse.y; g.hookX = mouse.x;
-      g.creakAcc = 0; g.warned = false;
-      g.drift = 0; g.driftV = 0;
-      sound.hook();
-      hintForState();
+      tryHook(true);
     } else if (g.state === 'landed' && capUnderMouse()) {
       startFlip();
     } else if (g.state === 'inspect') {
@@ -679,6 +681,26 @@ async function main() {
     backdrop.update();
   }
 
+  // Catch the cap edge with the opener. With shaky hands it can miss: it knocks the cap with a clink
+  // instead, and keeps trying while you hold the button until your hands line up.
+  function tryHook(clicked) {
+    if (shakeGap() > T.feel.hookGrip) {
+      {
+        sound.capTap(clamp(shakeGap() / (T.feel.hookGrip * 2), 0.3, 1));
+        dingState.wobV += (Math.random() < 0.5 ? -1 : 1) * 0.25;
+        g.missCool = 0.18 + Math.random() * 0.15;
+      }
+      return false;
+    }
+    g.state = 'hooked';
+    g.hookY = mouse.y; g.hookX = mouse.x;
+    g.creakAcc = 0; g.warned = false;
+    g.drift = 0; g.driftV = 0;
+    sound.hook();
+    hintForState();
+    return true;
+  }
+
   function updateLever(dt) {
     const f = T.feel;
     const b = g.bottle, cap = g.cap;
@@ -719,6 +741,12 @@ async function main() {
         const sig = 1.3 * j * (0.3 + tension);
         let n = 0; for (let i = 0; i < 4; i++) n += Math.random() - 0.5;   // ~gaussian
         g.drift += -1.6 * g.drift * dt + sig * Math.sqrt(dt) * n * 1.73;
+        // a sudden jerk of either hand knocks the opener along the edge, with a scrape
+        const kick = handShake.jerk * handShake.jerkX - bottleShake.jerk * bottleShake.jerkX;
+        if (kick) {
+          g.drift += kick * 0.45 * (0.5 + tension);
+          if (Math.abs(kick) > 0.25) sound.capTap(clamp(Math.abs(kick), 0.2, 0.7) * 0.6);
+        }
       } else g.drift *= Math.exp(-dt * 4);
       if (Math.abs(g.drift) > f.slipTolerance && g.p < f.popThreshold) { slip(); return; }
       if (g.p >= f.popThreshold) pop();
@@ -746,6 +774,7 @@ async function main() {
       // the wander along the cap edge (see updateLever), so you can see a slip coming
       const a = hookAngle(), cq = g.cap.group.getWorldQuaternion(new THREE.Quaternion());
       lip.addScaledVector(new THREE.Vector3(-Math.sin(a), 0, Math.cos(a)).applyQuaternion(cq), g.drift);
+      lip.x += handShake.x * 0.25; lip.y += handShake.y * 0.25;   // the handle buzzes in your grip
       opener.root.position.copy(lip);
       g.openerAngle = HOOK_LIFT + g.p * LEVER_RANGE + Math.sin(time * 71) * 0.012 * tr;
       g.openerAv = 0;
@@ -768,11 +797,10 @@ async function main() {
         }
       }
       // caffeine shakes in the hand holding the opener
-      const jj = jitter();
-      if (jj > 0) pos = pos.clone().add(new THREE.Vector3(
-        (Math.sin(time * 31.7) + Math.sin(time * 53.1) * 0.6 + Math.sin(time * 87.3) * 0.3) * 0.14 * jj,
-        (Math.sin(time * 37.9) + Math.sin(time * 61.3) * 0.6 + Math.sin(time * 79.1) * 0.3) * 0.14 * jj, 0));
+      pos = pos.clone().add(new THREE.Vector3(handShake.ox, handShake.oy, 0));
       opener.root.position.copy(pos);
+      // holding the button on the cap: keep trying to catch it
+      if (g.hookable && mouse.down && g.state === 'ready' && g.missCool <= 0) tryHook(false);
       // springy lift (the kick on pop rides on this)
       const w = 14, zeta = 0.45;
       g.openerAv += (w * w * (liftTarget - g.openerAngle) - 2 * zeta * w * g.openerAv) * dt;
@@ -808,6 +836,12 @@ async function main() {
     const vel = d.has ? tip.distanceTo(d.last) / Math.max(dt, 1e-4) : 0;
     const moveDir = d.has ? tip.clone().sub(d.last) : new THREE.Vector3();
     d.last.copy(tip); d.has = true;
+    // shaky hands near the cap knock it
+    if (opener.root.visible && g.state === 'ready' && g.hookable && handShake.jerk > 0.2 && d.cool <= 0) {
+      sound.capTap(clamp(handShake.jerk, 0.2, 1));
+      d.cool = 0.12;
+      if (bottleIsHeld(g.bottle)) d.wobV += (Math.random() < 0.5 ? -1 : 1) * 0.3 * clamp(handShake.jerk, 0, 1);
+    }
     const active = opener.root.visible && g.state !== 'hooked' && !g.hookable && dt > 0;
     if (!active) { d.inside = false; return; }
     const b = g.bottle;
@@ -827,6 +861,12 @@ async function main() {
       sound.ding(clamp(local.y / BOTTLE_TOP, 0, 1), strength, b.fill > 0.5);
       d.cool = 0.09;
       if (bottleIsHeld(b)) d.wobV += -Math.sign(moveDir.x || 1) * 0.5 * strength;
+    }
+    // already over the glass and the hand jerks: it raps the bottle
+    else if (inside && d.inside && handShake.jerk > 0.25 && d.cool <= 0) {
+      sound.ding(clamp(local.y / BOTTLE_TOP, 0, 1), clamp(handShake.jerk * 0.7, 0.25, 0.9), b.fill > 0.5);
+      d.cool = 0.12;
+      if (bottleIsHeld(b)) d.wobV += (Math.random() < 0.5 ? -1 : 1) * 0.3 * clamp(handShake.jerk, 0, 1);
     }
     d.inside = inside;
   }
@@ -968,7 +1008,17 @@ async function main() {
 
     updateCamera();
     updateLights();
-    if (!g.swap && bottleIsHeld(g.bottle)) poseBottle(g.bottle);
+    const jj = jitter();
+    handShake.update(dt, jj, T.feel.jitterErratic);
+    bottleShake.update(dt, jj, T.feel.jitterErratic);
+    g.missCool = (g.missCool || 0) - dt;
+    if (!g.swap && bottleIsHeld(g.bottle)) {
+      poseBottle(g.bottle);
+      // the bottle hand shakes too: it moves and tips
+      const bg = g.bottle.group;
+      bg.position.x += bottleShake.ox; bg.position.y += bottleShake.oy;
+      bg.rotation.z += bottleShake.ox * 0.05; bg.rotation.x += bottleShake.oy * 0.03;
+    }
     updatePutDown(g.bottle, dt);
     updateLever(dt);
     updateOpener(dt);
@@ -977,6 +1027,7 @@ async function main() {
     // caffeine wears off (real time, so a break cools you down)
     g.caffeine *= Math.pow(0.5, realDt / Math.max(1, T.feel.caffeineHalfLife));
     hud.setHeart(bpm(), jitter());
+    sound.setHeartIntensity(smooth(clamp((bpm() - T.sound.heartFrom) / Math.max(1, T.sound.heartFull - T.sound.heartFrom), 0, 1)));
     updateFlying(dt);
     updateInspect(dt);
     updateSwap(dt);
@@ -1030,7 +1081,7 @@ async function main() {
   // expose for debugging in the console
   window.PDA = {
     g, T, scene, camera, sound, mouse, renderer, foam, hud, prizes, opener,
-    fn: { pop, startFlip, startPutDown, startDrink, startSwap, slip, shakeBottle },
+    fn: { pop, startFlip, startPutDown, startDrink, startSwap, slip, shakeBottle, shakeGap, jitter },
   };
   requestAnimationFrame(tick);
 }

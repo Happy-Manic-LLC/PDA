@@ -13,6 +13,12 @@ export class Sound {
     this.drive = this._makeDrive(2.2);
     this.master = this.ctx.createGain();
     this.master.connect(this.out).connect(this.ctx.destination);
+    // everything but the heartbeat goes through this bus, so a racing heart can muffle and pump the world
+    this.muffle = this.ctx.createBiquadFilter(); this.muffle.type = 'lowpass'; this.muffle.frequency.value = 20000; this.muffle.Q.value = 0.5;
+    this.pump = this.ctx.createGain();
+    this.bus = this.muffle; this.muffle.connect(this.pump).connect(this.master);
+    this.heartBus = this.ctx.createGain(); this.heartBus.connect(this.master);
+    this.heart = { file: null, slice: 0, lastAt: -9, intensity: 0 };
     this.buffers = {};
     this.last = {};
     this.noise = this._makeNoise(2);
@@ -45,6 +51,22 @@ export class Sound {
       const rms = Math.sqrt(s / d.length) || 1e-4;
       this.popNorm[n] = Math.min(4, Math.max(1, 0.2 / rms));
     }
+    // heartbeat files: cut each into single lub-dubs so one plays per beat at any heart rate
+    this.heartSlices = {};
+    for (const n of SOUND_FILES.heart || []) {
+      const b = this.buffers[n]; if (!b) continue;
+      const d = b.getChannelData(0), win = Math.round(b.sampleRate * 0.01), env = [];
+      let pk = 0;
+      for (let i = 0; i < d.length; i += win) { let m = 0; for (let k = i; k < Math.min(i + win, d.length); k++) m = Math.max(m, Math.abs(d[k])); env.push(m); pk = Math.max(pk, m); }
+      const starts = []; let above = false;
+      env.forEach((v, i) => {
+        const t = i * 0.01;
+        if (!above && v > pk * 0.35) { above = true; if (!starts.length || t - starts[starts.length - 1] > 0.38) starts.push(t); }
+        else if (above && v < pk * 0.12) above = false;
+      });
+      this.heartSlices[n] = starts.map((t, i) => ({ at: Math.max(0, t - 0.03), len: Math.min(0.8, (starts[i + 1] ?? b.duration) - t) }));
+      this.norm[n] = Math.min(4, 0.89 / (pk || 1));
+    }
   }
 
   _makeDrive(k) {
@@ -59,7 +81,7 @@ export class Sound {
   _gainNode(v) {
     const g = this.ctx.createGain();
     g.gain.value = v;
-    g.connect(this.master);
+    g.connect(this.bus);
     this.master.gain.value = T.sound.master;
     return g;
   }
@@ -403,6 +425,45 @@ export class Sound {
   }
 
   // Opener skidding off the cap: scrape + clank.
+  // How hard the heart is pounding, 0..1: muffles the rest of the mix (smoothly).
+  setHeartIntensity(x) {
+    this.heart.intensity = x;
+    const f = 20000 * Math.pow(0.07, T.sound.heartMuffle * x);
+    this.muffle.frequency.setTargetAtTime(f, this.ctx.currentTime, 0.4);
+  }
+
+  // One heartbeat (lub-dub), cut to fit the beat. The same file is kept for a whole racing spell.
+  heartbeat(bpm) {
+    const x = this.heart.intensity;
+    if (x <= 0.001 || this.ctx.state !== 'running') return;
+    const r = this._role('heart'), t = this.ctx.currentTime, h = this.heart;
+    if (!h.file || t - h.lastAt > 4 || r.files?.[h.file] === false) { h.file = this._fromBag('heart'); h.slice = 0; }
+    h.lastAt = t;
+    const slices = h.file && this.heartSlices?.[h.file];
+    if (!slices || !slices.length) return;
+    const sl = slices[h.slice++ % slices.length];
+    const beat = 60 / Math.max(40, bpm);
+    const rate = (1 + 0.1 * x) * (1 + rand(-r.pitchVar, r.pitchVar));
+    const dur = Math.min(sl.len + 0.03, beat * 0.95 * rate) / rate;
+    const src = this.ctx.createBufferSource(); src.buffer = this.buffers[h.file]; src.playbackRate.value = rate;
+    const g = this.ctx.createGain();
+    const v = r.volume * (this.norm[h.file] || 1) * (0.35 + 0.65 * x);
+    g.gain.setValueAtTime(v, t); g.gain.setValueAtTime(v, t + dur * 0.8); g.gain.linearRampToValueAtTime(0, t + dur);
+    src.connect(g).connect(this.heartBus);
+    src.start(t, sl.at, dur * rate + 0.01);
+    // the world ducks a little on every thump
+    const dip = 1 - T.sound.heartPump * x;
+    this.pump.gain.cancelScheduledValues(t);
+    this.pump.gain.setValueAtTime(this.pump.gain.value, t);
+    this.pump.gain.linearRampToValueAtTime(dip, t + 0.04);
+    this.pump.gain.setTargetAtTime(1, t + 0.08, 0.12);
+  }
+
+  // the opener knocking the cap or neck when your hands won't hold still
+  capTap(strength = 0.5) {
+    this.play('clink', { gain: 0.18 + 0.4 * strength, rate: 1.2 + Math.random() * 0.35 });
+  }
+
   slip() {
     const r = this._role('slip');
     const t = this.ctx.currentTime;

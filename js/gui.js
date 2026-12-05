@@ -61,6 +61,8 @@ export function buildGui(sound, hooks = {}) {
   pr.add(f, 'jitterStrength', 0, 3, 0.01).name('Jitter strength');
   pr.add(f, 'slipTolerance', 0.2, 3, 0.01).name('Slip tolerance (cm)');
   pr.add(f, 'settleTime', 0.5, 15, 0.1).name('Shaken bottle settle time (s)');
+  pr.add(f, 'jitterErratic', 0, 3, 0.01).name('Jitter jerkiness (sudden jerks)');
+  pr.add(f, 'hookGrip', 0.05, 1.5, 0.01).name('Hook grip (cm of shake before it misses)');
 
   const s = T.scene;
   const bd = gui.addFolder('Backdrop & camera').close();
@@ -107,9 +109,13 @@ export function buildGui(sound, hooks = {}) {
   snd.add(T.sound, 'hissWithPop').name('Hiss with pop');
   snd.add(T.sound, 'fizzSeconds', 0, 12, 0.1).name('Fizz length (s)');
   snd.add(T.sound, 'burpChance', 0, 1, 0.01).name('Burp chance after drinking');
+  snd.add(T.sound, 'heartFrom', 70, 200, 1).name('Heartbeat sound starts at (BPM)');
+  snd.add(T.sound, 'heartFull', 80, 200, 1).name('Heartbeat full at (BPM)');
+  snd.add(T.sound, 'heartMuffle', 0, 1, 0.01).name('Racing heart muffles the room');
+  snd.add(T.sound, 'heartPump', 0, 0.9, 0.01).name('Room ducks on each heartbeat');
   const labels = {
-    pop: 'Pop (cap off)', open: 'Open (pop with tail)', hiss: 'Hiss', clink: 'Clink (cap lands)',
-    clunk: 'Clunk (bottle set down)', glug: 'Glug (drink)', burp: 'Burp (after drinking)', fizz: 'Fizz loop', spray: 'Spray (foam-over)',
+    pop: 'Pop (cap off)', open: 'Open (pop with tail)', hiss: 'Hiss', clink: 'Clink (cap lands, shaky opener knocks the cap)',
+    clunk: 'Clunk (bottle set down)', glug: 'Glug (drink)', burp: 'Burp (after drinking)', fizz: 'Fizz loop', spray: 'Spray (foam-over)', heart: 'Heartbeat (racing heart, one beat cut per thump)',
   };
   for (const [role, files] of Object.entries(SOUND_FILES)) {
     const r = T.sound.roles[role];

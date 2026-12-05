@@ -11,9 +11,10 @@ export const SOUND_FILES = {
   fizz: ['fizz_loop_01'],
   spray: ['spray_01'],
   burp: ['burp_01', 'burp_02', 'burp_03', 'burp_04', 'burp_05', 'burp_06', 'burp_07', 'burp_08', 'burp_09'],
+  heart: ['heart_01', 'heart_02', 'heart_03', 'heart_04'],
 };
 // roles whose files are not .wav (the burps are the original MP3 downloads, level-matched in the game)
-export const FILE_EXT = { burp: 'mp3' };
+export const FILE_EXT = { burp: 'mp3', heart: 'mp3' };
 export const SYNTH_ROLES = ['punch', 'psst', 'creak', 'hook', 'flip', 'lose', 'win', 'slip', 'coin', 'pack', 'ding'];
 
 function soundDefaults() {
@@ -35,7 +36,9 @@ function soundDefaults() {
   roles.ding.volume = 0.7;
   roles.ding.pitchVar = 0.03;
   roles.pop.pitchVar = 0.12;
-  return { master: 0.9, openChance: 0, popLayerChance: 0.35, popToneVar: 0.6, popDrive: 1.5, hissLead: 0.07, hissWithPop: true, burpChance: 0.3, fizzSeconds: 4, roles };
+  roles.heart.volume = 1.0;
+  roles.heart.pitchVar = 0.02;
+  return { master: 0.9, openChance: 0, popLayerChance: 0.35, popToneVar: 0.6, popDrive: 1.5, hissLead: 0.07, hissWithPop: true, burpChance: 0.3, fizzSeconds: 4, heartFrom: 120, heartFull: 170, heartMuffle: 0.6, heartPump: 0.35, roles };
 }
 
 export const DEFAULTS = {
@@ -75,6 +78,8 @@ export const DEFAULTS = {
     jitterStrength: 1.0,    // how much caffeine shakes the opener
     slipTolerance: 0.9,     // cm the opener can wander along the cap edge before it slips off
     settleTime: 4,          // seconds a shaken bottle takes to settle
+    jitterErratic: 1,       // how many sudden jerks ride on the shake (0 = smooth tremor only)
+    hookGrip: 0.2,          // cm: shake bigger than this between hand and bottle and the opener misses the cap (clink)
     printContrast: 1.2,     // how dark and solid the cap ink is (0 = faint, 2 = bold)
     printFlaw: 0.55,        // cap print flaws: rotation, offset, uneven ink, missing dots, smears (0 = perfect)
     fizzVfx: 1.0,           // amount of spray, spritz, foam, vapour and bubbles when it opens
