@@ -1,6 +1,6 @@
 # Please Drink Again: prototype
 
-Milestones 1 and 2: the open and the loop. You lever a crown cap off a cold bottle, it pops onto the desk, you flip it to read what you won (usually nothing), the bottle gets drunk and tossed in the crate for a 5 cent deposit, and the next one comes up. Six bottles to a pack.
+Milestones 1 to 3: the open, the loop and the pressure. You lever a crown cap off a cold bottle, it pops onto the desk, you flip it to read what you won (usually nothing), the bottle gets drunk and tossed in the crate for a 5 cent deposit, and the next one comes up. Six bottles to a pack. Every bottle adds caffeine, and the faster your heart goes, the harder it is to keep the opener on the cap.
 
 ## Run it
 
@@ -21,7 +21,15 @@ Opening `index.html` directly from disk will not work, because browsers block lo
 - Hold the mouse button and drag up to lift the handle. Let go early and the cap springs back.
 - After the pop you set the bottle down on the desk, and the cursor turns into a grab hand. Grab the cap to flip it and read it. Click again to put it down.
 - Then the bottle is drunk (about a second, with a glug), the empty is tossed into the crate for the deposit, and the next bottle comes up into your hand. After the last bottle of a pack, a new six-pack lands.
-- HUD: cash and deposit ticks (top left), grand prize jet points (top right), bottles left in the pack (bottom right), and a starburst for wins and fine print (top center).
+- HUD: cash and deposit ticks (top left), grand prize jet points (top right), bottles left in the pack (bottom right), heart rate (bottom left), and a starburst for wins and fine print (top center).
+
+### The pressure (milestone 3)
+
+- **Caffeine and heart rate.** Each bottle you finish adds caffeine, which wears off over time. The heart readout in the bottom left shows the BPM and an ECG trace: green when calm, yellow from 110, red from 140. Some caps only turn up when your heart rate is 135 or higher.
+- **Jitters.** Once the caffeine builds up, the opener shakes, and the shake gets stronger the more you have had.
+- **Slips.** While you lever, your hand drifts along the cap edge. Drift too far and the opener slips off with a clank, and the bottle gets shaken. The harder you pull, the faster you drift.
+- **Shaken bottles.** A shaken bottle trembles and shows a **SHAKEN!** tag with a bar that empties as it settles. Open it before it settles and it foams over: you lose a lot of the drink, the cap gets soaked in syrup, and the prize is ruined. Wait a few seconds until it says **SETTLED** and it opens normally.
+- **Stats card.** After the last bottle of a pack a card shows bottles opened, slips and foam-overs (this pack and the session), average time per open, total session time and your heart rate. Click **Next six-pack** (or press Enter or Space) to get the next pack.
 
 ## Tune it (no code)
 
@@ -33,7 +41,9 @@ Press **Tab** (or `` ` ``) for the tuning panel. Every change is live.
 - **Light & bottle**: exposure, window key light, cool rim light, fill, reflections, cherry glow, condensation, glass highlights, contact shadow, red light on the desk.
 - **Sound**: master volume, pop variety (every open plays a different pop file, cycling through all of them, with its own pitch and tone, and sometimes a second pop layered on), and how often a longer "open" file replaces the pop (off by default). **Burp chance after drinking** sets how often a finished bottle gets a burp (0.3 = about one in three). One folder per role, each with a volume, pitch variation, and every file with a **use** checkbox and a **▶** play button. **Opening sequence**: as you lever near the end, the seal breaks and gas hisses out ("Gas hisses out at" in Open feel), then the pop follows a moment later ("Gas hiss lead before pop"). "Pop: punch/density" makes every pop hit harder. The synth sounds (pop punch, gas escaping, creak, hook click, flip, lose, win, slip) have their own folders. **Pop punch** is a low thump and click layered under every pop to make it hit harder; turn its volume up or down there.
 
-- **Debug**: **Next cap** lets you pick any prize to test it (it reprints the cap in your hand if you have not started levering). **Reload prizes.json** picks up edits to the prize table without restarting. **Give 100,000 jet points** to see the bar move.
+- **Pressure**: **Caffeine per bottle**, **Caffeine half-life** (seconds for the caffeine to halve, so lower means it wears off faster), **Jitter strength**, **Slip tolerance** (how far your hand can drift along the cap edge before it slips, in cm) and **Settle time** (seconds for a shaken bottle to settle).
+
+- **Debug**: **Next cap** lets you pick any prize to test it (it reprints the cap in your hand if you have not started levering). **Reload prizes.json** picks up edits to the prize table without restarting. **Give 100,000 jet points** to see the bar move. **+ Caffeine** and **Calm down** push your heart rate up or reset it, **Shake the bottle in hand** tests the foam-over, and **Finish this pack after the next bottle** gets you to the stats card quickly.
 
 Click **💾 Save as defaults** to write your settings to `config/tuning.json`. The previous file is kept as `config/tuning.backup.json`. **↺ Revert** reloads the saved defaults.
 
@@ -49,7 +59,7 @@ Click **💾 Save as defaults** to write your settings to `config/tuning.json`. 
 
 ## The prize table
 
-Each entry in `config/prizes.json` has the printed `lines`, a `size` (big or small) and a `weight`. A weight is relative: an entry with 300 comes up ten times as often as one with 30, and 0 means it never comes up at random. Optional fields: `finePrint` (HUD only), `win` (the prize name under YOU WON!), `award` (`cents`, `points` or `bottles`), `next` (the cap that always follows), `smudged`, and `onlyIf: "highHeartRate"` (waits for milestone 3). With the starter weights about 86% of caps are losers. If a line is too long for its size, the browser console says so and it prints smaller.
+Each entry in `config/prizes.json` has the printed `lines`, a `size` (big or small) and a `weight`. A weight is relative: an entry with 300 comes up ten times as often as one with 30, and 0 means it never comes up at random. Optional fields: `finePrint` (HUD only), `win` (the prize name under YOU WON!), `award` (`cents`, `points` or `bottles`), `next` (the cap that always follows), `smudged`, and `onlyIf: "highHeartRate"` (only comes up when your heart rate is 135 BPM or higher). With the starter weights about 86% of caps are losers. If a line is too long for its size, the browser console says so and it prints smaller.
 
 ## Put it on GitHub Pages
 

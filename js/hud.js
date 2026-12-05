@@ -92,6 +92,20 @@ export class Hud {
         <div class="rule"></div>
         <div class="val">6 / 6</div>
       </div>
+      <div id="heart" class="sticker">
+        <div class="paper"></div>
+        <div class="tape"></div>
+        <div class="lbl">HEART RATE</div>
+        <canvas class="ecg" width="240" height="90"></canvas>
+        <div class="val">68 BPM</div>
+      </div>
+      <div id="shakenTag"><div class="t">SHAKEN!</div><div class="s">let it settle</div><div class="bar"><i></i></div></div>
+      <div id="statsCard">
+        <div class="paper"></div>
+        <div class="head"></div>
+        <table class="rows"></table>
+        <button class="next">NEXT SIX-PACK ▶</button>
+      </div>
       <div id="callout">
         <div class="burstRow">
           <div class="burst"><div class="burstIn"></div></div>
@@ -111,6 +125,12 @@ export class Hud {
     this.cash = 0; this.points = 0; this.goal = 7000000;
     this.shown = { cash: 0, points: 0 };
     this.calloutTimer = 0;
+    Object.assign(this.el, {
+      heart: q('#heart'), ecg: q('#heart .ecg'), bpm: q('#heart .val'),
+      shaken: q('#shakenTag'), shakenT: q('#shakenTag .t'), shakenS: q('#shakenTag .s'), shakenBar: q('#shakenTag .bar i'),
+      card: q('#statsCard'), cardHead: q('#statsCard .head'), cardRows: q('#statsCard .rows'), cardBtn: q('#statsCard .next'),
+    });
+    this.heart = { bpm: 68, shown: 68, phase: 0, buf: new Float32Array(120), jitter: 0, last: performance.now() };
     this._tween();
   }
 
@@ -125,6 +145,7 @@ export class Hud {
       // nearly empty, but never invisible: a sliver of red is the joke
       const f = Math.min(1, s.points / this.goal);
       this.el.jetBar.style.width = `${Math.max(1.6, f * 100)}%`;
+      this._ecg();
       requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
@@ -176,6 +197,7 @@ export class Hud {
     e.burst.style.clipPath = starPolygon(win ? 16 : 12, win ? 0.66 : 0.74);
     e.burstIn.style.clipPath = e.burst.style.clipPath;
     torn(e.box.querySelector('.paper'), 2.5, 7);
+    e.callout.classList.remove('hide');
     restart(e.callout, 'show');
     clearTimeout(this.calloutTimer);
     if (hold > 0) this.calloutTimer = setTimeout(() => this.hideCallout(), hold * 1000);
@@ -186,4 +208,83 @@ export class Hud {
   }
 
   setStats(text) { this.el.stats.textContent = text; }
+
+  // ---------- heart rate monitor (bottom left) ----------
+  setHeart(bpm, jitter = 0) { this.heart.bpm = bpm; this.heart.jitter = jitter; }
+  _ecg() {
+    const h = this.heart, now = performance.now();
+    const dt = Math.min(0.1, (now - h.last) / 1000); h.last = now;
+    h.shown += (h.bpm - h.shown) * Math.min(1, dt * 3);
+    // P wave, QRS spike, T wave over one beat
+    const wave = (p) => 0.12 * Math.exp(-((p - 0.12) ** 2) / 0.002) - 0.18 * Math.exp(-((p - 0.28) ** 2) / 0.0002)
+      + 1.0 * Math.exp(-((p - 0.31) ** 2) / 0.0003) - 0.3 * Math.exp(-((p - 0.345) ** 2) / 0.0003)
+      + 0.22 * Math.exp(-((p - 0.55) ** 2) / 0.004);
+    const steps = Math.max(1, Math.round(dt * 75));   // scroll speed: 75 samples a second
+    for (let i = 0; i < steps; i++) {
+      const before = h.phase;
+      h.phase = (h.phase + (h.shown / 60) / 75) % 1;
+      if (h.phase < before) { this.el.heart.classList.remove('beat'); void this.el.heart.offsetWidth; this.el.heart.classList.add('beat'); }
+      h.buf.copyWithin(0, 1);
+      h.buf[h.buf.length - 1] = wave(h.phase) + (Math.random() - 0.5) * 0.08 * h.jitter;
+    }
+    const c = this.el.ecg, x = c.getContext('2d'), Wc = c.width, Hc = c.height;
+    const col = h.shown < 110 ? '#3df25a' : h.shown < 140 ? '#ffd23a' : '#ff4a3a';
+    x.clearRect(0, 0, Wc, Hc);
+    x.strokeStyle = 'rgba(120,170,255,.12)'; x.lineWidth = 1;
+    for (let gx = 0; gx < Wc; gx += 20) { x.beginPath(); x.moveTo(gx, 0); x.lineTo(gx, Hc); x.stroke(); }
+    x.strokeStyle = col; x.lineWidth = 4; x.lineJoin = 'round';
+    x.shadowColor = col; x.shadowBlur = 8;
+    x.beginPath();
+    for (let i = 0; i < h.buf.length; i++) {
+      const px = (i / (h.buf.length - 1)) * Wc, py = Hc * 0.62 - h.buf[i] * Hc * 0.5;
+      i ? x.lineTo(px, py) : x.moveTo(px, py);
+    }
+    x.stroke(); x.shadowBlur = 0;
+    this.el.bpm.textContent = `${Math.round(h.shown)} BPM`;
+    this.el.bpm.style.color = h.shown < 110 ? '' : col;
+  }
+
+  // ---------- shaken bottle warning (follows the bottle) ----------
+  shaken(level, fresh = false, sx = null, sy = null) {
+    const e = this.el.shaken;
+    if (level <= 0) { if (!e.classList.contains('settled')) e.classList.remove('on'); return; }
+    if (fresh) { e.classList.remove('settled'); e.classList.add('on'); restart(e, 'pop'); this.el.shakenT.textContent = 'SHAKEN!'; this.el.shakenS.textContent = 'wait for it to settle'; }
+    if (sx != null) { e.style.left = `${(sx * 100).toFixed(2)}%`; e.style.top = `${(sy * 100).toFixed(2)}%`; }
+    this.el.shakenBar.style.width = `${(level * 100).toFixed(1)}%`;
+  }
+  settled() {
+    const e = this.el.shaken;
+    e.classList.add('settled');
+    this.el.shakenT.textContent = 'SETTLED'; this.el.shakenS.textContent = 'safe to open';
+    clearTimeout(this.settleTimer);
+    this.settleTimer = setTimeout(() => e.classList.remove('on', 'settled'), 1100);
+  }
+
+  // ---------- end of pack stats card ----------
+  showStats(d, onContinue) {
+    const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+    this.el.cardHead.innerHTML = `<div class="k">SIX-PACK #${d.pack}</div><div class="big">DONE!</div>`;
+    const rows = [
+      ['', 'THIS PACK', 'SESSION'],
+      ['Bottles opened', d.packOpened, d.opened],
+      ['Slips', d.packSlips, d.slips],
+      ['Foam-overs', d.packFoam, d.foamOvers],
+      ['Avg time per open', '', `${d.avg.toFixed(1)} s`],
+      ['Session time', '', mmss(d.session)],
+      ['Heart rate', '', `${Math.round(d.bpm)} BPM`],
+    ];
+    this.el.cardRows.innerHTML = rows.map((r, i) => `<tr class="${i ? '' : 'th'}"><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+    torn(this.el.card.querySelector('.paper'), 1.2, 12);
+    const card = this.el.card;
+    card.classList.add('on'); restart(card, 'pop');
+    const done = () => {
+      card.classList.remove('on');
+      window.removeEventListener('keydown', key);
+      this.el.cardBtn.onclick = null;
+      onContinue();
+    };
+    const key = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); done(); } };
+    this.el.cardBtn.onclick = done;
+    window.addEventListener('keydown', key);
+  }
 }

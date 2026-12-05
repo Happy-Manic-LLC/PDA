@@ -149,6 +149,33 @@ export class Cap {
     this.geo.computeBoundingSphere();
   }
 
+  // Foam-over: the liner gets soaked in cherry syrup and the print runs until it can't be read.
+  ruin() {
+    const c = this.linerTex.image, x = c.getContext('2d'), S = c.width;
+    const copy = document.createElement('canvas'); copy.width = copy.height = S;
+    copy.getContext('2d').drawImage(c, 0, 0);
+    x.save();
+    x.filter = 'blur(7px)';
+    x.drawImage(copy, 0, 0);
+    x.filter = 'none';
+    // runny streaks of the ink, all washed one way
+    x.globalAlpha = 0.35;
+    for (let i = 1; i <= 5; i++) x.drawImage(copy, i * 3, i * 9);
+    x.globalAlpha = 1;
+    // sticky pink syrup blotches and a dried tide line
+    for (let i = 0; i < 9; i++) {
+      const px = S * (0.2 + Math.random() * 0.6), py = S * (0.2 + Math.random() * 0.6), r = S * (0.08 + Math.random() * 0.16);
+      const gr = x.createRadialGradient(px, py, 0, px, py, r);
+      gr.addColorStop(0, 'rgba(190,40,60,0.38)'); gr.addColorStop(0.75, 'rgba(170,30,50,0.22)'); gr.addColorStop(1, 'rgba(120,20,30,0)');
+      x.fillStyle = gr; x.beginPath(); x.arc(px, py, r, 0, Math.PI * 2); x.fill();
+    }
+    x.strokeStyle = 'rgba(120,30,40,0.35)'; x.lineWidth = 3;
+    x.beginPath(); x.ellipse(S / 2 + 10, S / 2 - 6, S * 0.36, S * 0.31, 0.4, 0, Math.PI * 2); x.stroke();
+    x.restore();
+    this.linerTex.needsUpdate = true;
+    this.ruined = true;
+  }
+
   dispose() {
     this.geo.dispose(); this.linerGeo.dispose(); this.linerTex.dispose(); this.linerMat.dispose();
   }

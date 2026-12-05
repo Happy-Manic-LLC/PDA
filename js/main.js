@@ -150,12 +150,21 @@ async function main() {
     cash: 0, points: 0,                 // cents, jet points
     pack: { total: T.feel.packSize, opened: 0 },
     drinking: null,
+    caffeine: 0,                        // 0 = calm; each bottle adds some, it halves every caffeineHalfLife s
+    drift: 0, driftV: 0,                // cm the opener has wandered along the cap edge while levering
+    stats: { slips: 0, foamOvers: 0, start: performance.now(), packs: 0, packOpened: 0, packSlips: 0, packFoam: 0 },
+    statsOpen: false,
   };
   const hud = new Hud($('hud'));
 
+  // ---------- caffeine / heart rate ----------
+  const bpm = () => Math.min(200, 68 + 110 * g.caffeine);
+  // how shaky your hands are, 0..jitterStrength
+  const jitter = () => smooth(clamp((g.caffeine - 0.2) / 0.8, 0, 1)) * T.feel.jitterStrength;
+
   // roll what's under the cap when the bottle is made; the payout happens when you read it
   function newCapFor(count) {
-    const entry = prizes.roll({ highHeartRate: false });
+    const entry = prizes.roll({ highHeartRate: bpm() >= 135 });
     const lines = entry.lines.map((l) => fillPlaceholders(l, { count }));
     return { cap: new Cap(sheet, { lines, size: entry.size, smudged: entry.smudged, contrast: T.feel.printContrast }, T.feel.printFlaw), entry, lines };
   }
@@ -251,6 +260,7 @@ async function main() {
       g.state = 'hooked';
       g.hookY = mouse.y; g.hookX = mouse.x;
       g.creakAcc = 0; g.warned = false;
+      g.drift = 0; g.driftV = 0;
       sound.hook();
       hintForState();
     } else if (g.state === 'landed' && capUnderMouse()) {
@@ -259,6 +269,40 @@ async function main() {
       startPutDown();
     }
   });
+
+  // ---------- slipping off the cap ----------
+  function slip() {
+    g.state = 'ready';
+    g.stats.slips++; g.stats.packSlips++;
+    sound.slip();
+    shake.add(0.45);
+    g.openerAv += 10 * Math.sign(g.drift || 1);   // the handle flicks away
+    g.pv = Math.min(g.pv, 0);                      // the cap springs back
+    shakeBottle(g.bottle);
+    hintForState();
+  }
+
+  // A shaken bottle: visible fizzing and a warning. Open it before it settles and it foams over.
+  function shakeBottle(b) {
+    if (!b || b.open) return;
+    b.shaken = 1;
+    b.fizz = Math.max(b.fizz, 2.5);
+    hud.shaken(1, true);
+  }
+  function updateShaken(dt) {
+    const b = g.bottle;
+    if (!b || b.open || !b.shaken) { hud.shaken(0); return; }
+    b.shaken = Math.max(0, b.shaken - dt / Math.max(0.2, T.feel.settleTime));
+    b.fizz = Math.max(b.fizz, 0.4 + 2.2 * b.shaken);
+    // a nervous little tremble in the hand while it's agitated
+    if (!g.swap && bottleIsHeld(b)) {
+      b.group.rotation.z += Math.sin(time * 47) * 0.006 * b.shaken;
+      b.group.rotation.x += Math.sin(time * 39) * 0.004 * b.shaken;
+    }
+    const top = toScreen(b.group.localToWorld(new THREE.Vector3(0, BOTTLE_TOP + 2.5, 0)));
+    hud.shaken(b.shaken, false, top.x / W(), top.y / H());
+    if (b.shaken <= 0) { b.shaken = 0; hud.settled(); sound.play('clunk', { gain: 0.15, rate: 1.6 }); }
+  }
   const release = (e) => {
     mouse.down = false;
     if (g.state === 'hooked') {
@@ -286,6 +330,8 @@ async function main() {
     g.firstOpenDone = true;
     updateCount();
     g.pack.opened++;
+    g.stats.packOpened++;
+    const foamOver = (g.bottle.shaken || 0) > 0;
     hud.setPack(g.pack.total, g.pack.total - g.pack.opened);
 
     // the gas always gets out a moment before the cap goes
@@ -314,7 +360,7 @@ async function main() {
     const vel = new THREE.Vector3((target.x - pos.x) / tFlight, vy, (target.z - pos.z) / tFlight);
     const spin = new THREE.Vector3(rand(-1, 1) * 0.6, rand(-1, 1) * 0.4, rand(0.7, 1)).normalize()
       .multiplyScalar(rand(14, 22) * T.feel.capSpin);
-    g.flying = { cap, vel, spin, bounces: 0, phase: 'air', target, t: 0, entry: b.entry, lines: b.capLines };
+    g.flying = { cap, vel, spin, bounces: 0, phase: 'air', target, t: 0, entry: b.entry, lines: b.capLines, ruined: foamOver };
     g.cap = null;
     g.state = 'flying';
     g.p = 0; g.pv = 0;
@@ -330,6 +376,20 @@ async function main() {
       () => new THREE.Vector3(0, 1, 0).applyQuaternion(b.group.quaternion), fx);
     b.foamHead.amount = Math.min(1.4, 0.5 + 0.6 * fx);
     b.foamHead.start();
+    if (foamOver) {
+      // shaken: it erupts, soaks the cap (prize gone) and loses a good part of the drink
+      g.stats.foamOvers++; g.stats.packFoam++;
+      sound.play('spray', { gain: 1.1 });
+      foam.burst(mouth, fx * 3);
+      foam.spritz(() => b.group.localToWorld(new THREE.Vector3(0, BOTTLE_TOP + 0.1, 0)),
+        () => new THREE.Vector3(0, 1, 0).applyQuaternion(b.group.quaternion), fx * 3);
+      b.foamHead.amount = 1.6;
+      b.fill = 0.6;
+      b.shaken = 0;
+      hud.shaken(0);
+      cap.ruin();
+      shake.add(0.5);
+    }
     g.popAt = time;
     b.putDown = { t: -T.feel.putDownDelay, from: null };
   }
@@ -387,7 +447,7 @@ async function main() {
     g.state = 'flipping';
     const from = { pos: f.cap.group.position.clone(), q: f.cap.group.quaternion.clone() };
     const axis = new THREE.Vector3(1, 0, 0);
-    g.inspect = { cap: f.cap, t: 0, from, axis, rest: f.cap.group.position.clone(), entry: f.entry, lines: f.lines };
+    g.inspect = { cap: f.cap, t: 0, from, axis, rest: f.cap.group.position.clone(), entry: f.entry, lines: f.lines, ruined: f.ruined };
     hintForState();
   }
 
@@ -407,8 +467,13 @@ async function main() {
   }
 
   // ---------- reading the cap: pay out ----------
-  function reveal(entry, lines) {
+  function reveal(entry, lines, ruined = false) {
     if (!entry) { setTimeout(() => sound.lose(), 160); return; }
+    if (ruined) {
+      setTimeout(() => sound.lose(), 160);
+      hud.callout({ title: 'FOAMED OVER!', sub: 'PRIZE RUINED', fine: 'Sticky caps void all prizes. Let shaken bottles settle.' });
+      return;
+    }
     const a = entry.award || {};
     const win = prizes.isWin(entry);
     setTimeout(() => (win ? sound.win() : sound.lose()), 160);
@@ -452,14 +517,14 @@ async function main() {
       b.group.rotation.set(f.drinkTilt * k, 0, 0);
       b.contactShadow.visible = b.glow.visible = k < 0.3;
       if (d.t >= DRINK_LIFT) {
-        d.phase = 'drain'; d.t = 0;
+        d.phase = 'drain'; d.t = 0; d.startFill = b.fill;
         const buf = sound.buffers.glug_01;
         sound.play('glug', { rate: buf ? clamp(buf.duration / f.drinkSeconds, 0.75, 1.4) : 1 });
         sound.stopFizz(f.drinkSeconds * 0.8);
       }
     } else if (d.phase === 'drain') {
       const k = clamp(d.t / f.drinkSeconds, 0, 1);
-      b.fill = 1 - smooth(k);
+      b.fill = (d.startFill ?? 1) * (1 - smooth(k));
       b.fizz = 0.6;
       // gulps: little bobs, and it tips a bit further as it empties
       b.group.position.copy(lifted).add(new THREE.Vector3(0, Math.sin(k * Math.PI * 8) * 0.25 * (1 - k), 0));
@@ -468,6 +533,7 @@ async function main() {
         d.phase = 'toss'; d.t = 0;
         d.tossFrom = b.group.position.clone(); d.rot = b.group.rotation.x;
         b.fill = 0;
+        g.caffeine += T.feel.caffeinePerBottle * (d.startFill ?? 1);   // what you actually drank
         if (sound.maybeBurp(0.25)) setTimeout(() => shake.add(0.1), 300);
         startSwap();
       }
@@ -477,13 +543,14 @@ async function main() {
       b.group.position.y += Math.sin(k * Math.PI) * 9;
       b.group.rotation.set(d.rot * (1 - k), 0, k * 1.9);
       if (k >= 1) {
-        scene.remove(b.group); b.dispose();
+        scene.remove(b.group);
+        if (g.bottle !== b) b.dispose(); else b.pendingDispose = true;   // still "current" while the stats card is up
         g.drinking = null;
         sound.play('clunk', { gain: 0.45, rate: 1.15 });   // into the crate
         g.cash += f.depositCents;
         hud.setCash(g.cash, f.depositCents);
         setTimeout(() => sound.coin(), 90);
-        if (g.state === 'waiting' && !g.swap) { g.state = 'ready'; g.readyAt = performance.now(); hintForState(); }
+        if (g.state === 'waiting' && !g.swap && !g.statsOpen) { g.state = 'ready'; g.readyAt = performance.now(); hintForState(); }
       }
     }
   }
@@ -551,16 +618,40 @@ async function main() {
 
   // ---------- bottle swap ----------
   // the next bottle comes up into your hand; a fresh pack lands when this one is used up
-  function startSwap() {
+  function startSwap(statsSeen = false) {
+    // pack finished: show the session stats first; the new pack comes when you click on
+    if (g.pack.opened >= g.pack.total && !g.statsOpen && !statsSeen) {
+      g.statsOpen = true;
+      g.stats.packs++;
+      const t = g.times;
+      const s = g.stats;
+      hud.showStats({
+        pack: s.packs,
+        packOpened: s.packOpened, packSlips: s.packSlips, packFoam: s.packFoam,
+        opened: g.count,
+        avg: t.length ? t.reduce((a, b) => a + b, 0) / t.length : 0,
+        slips: s.slips, foamOvers: s.foamOvers,
+        session: (performance.now() - s.start) / 1000,
+        bpm: bpm(),
+      }, () => {
+        s.packOpened = 0; s.packSlips = 0; s.packFoam = 0;
+        g.statsOpen = false;
+        startSwap(true);
+      });
+      sound.win();
+      return;
+    }
     if (g.pack.opened >= g.pack.total) {
       g.pack = { total: T.feel.packSize, opened: 0 };
       hud.setPack(g.pack.total, g.pack.total, { arrive: true });
       hud.callout({ title: g.pack.total === 6 ? 'NEW SIX-PACK!' : 'NEW PACK!', hold: 1.8 });
       sound.pack();
     }
+    const old = g.bottle;
     const s = spawnBottle(-SWAP_DROP);
     g.swap = { t: 0, landed: false };
     g.bottle = s.b; g.cap = s.cap;
+    if (old && old.pendingDispose) old.dispose();
   }
 
   // ---------- update ----------
@@ -621,6 +712,15 @@ async function main() {
       if (Math.random() < tension * tension * dt * 5) sound.creak(tension, 0.3);
       if (!g.warned && tension > 0.86) { g.warned = true; sound.creak(1, 1.3); shake.add(0.12); }
       if (!g.bottle.gasT && tension >= f.gasAt) { g.bottle.gasT = performance.now(); sound.sealHiss(); }   // seal breaks: pssst
+      // Jittery hands: the opener wanders along the cap edge (a random walk pulled back toward center).
+      // More caffeine and more strain = bigger wander. Past the slip tolerance it skids off.
+      const j = jitter();
+      if (j > 0) {
+        const sig = 1.3 * j * (0.3 + tension);
+        let n = 0; for (let i = 0; i < 4; i++) n += Math.random() - 0.5;   // ~gaussian
+        g.drift += -1.6 * g.drift * dt + sig * Math.sqrt(dt) * n * 1.73;
+      } else g.drift *= Math.exp(-dt * 4);
+      if (Math.abs(g.drift) > f.slipTolerance && g.p < f.popThreshold) { slip(); return; }
       if (g.p >= f.popThreshold) pop();
     }
   }
@@ -643,6 +743,9 @@ async function main() {
       const tr = f.tremor * tension * tension;
       lip.x += (Math.sin(time * 53) + Math.sin(time * 91.7) * 0.6) * 0.03 * tr;
       lip.y += (Math.sin(time * 67.3) + Math.sin(time * 39.1) * 0.6) * 0.03 * tr;
+      // the wander along the cap edge (see updateLever), so you can see a slip coming
+      const a = hookAngle(), cq = g.cap.group.getWorldQuaternion(new THREE.Quaternion());
+      lip.addScaledVector(new THREE.Vector3(-Math.sin(a), 0, Math.cos(a)).applyQuaternion(cq), g.drift);
       opener.root.position.copy(lip);
       g.openerAngle = HOOK_LIFT + g.p * LEVER_RANGE + Math.sin(time * 71) * 0.012 * tr;
       g.openerAv = 0;
@@ -664,6 +767,11 @@ async function main() {
           glint.material.opacity = 0.35 + 0.25 * Math.sin(time * 9);
         }
       }
+      // caffeine shakes in the hand holding the opener
+      const jj = jitter();
+      if (jj > 0) pos = pos.clone().add(new THREE.Vector3(
+        (Math.sin(time * 31.7) + Math.sin(time * 53.1) * 0.6 + Math.sin(time * 87.3) * 0.3) * 0.14 * jj,
+        (Math.sin(time * 37.9) + Math.sin(time * 61.3) * 0.6 + Math.sin(time * 79.1) * 0.3) * 0.14 * jj, 0));
       opener.root.position.copy(pos);
       // springy lift (the kick on pop rides on this)
       const w = 14, zeta = 0.45;
@@ -800,7 +908,7 @@ async function main() {
           i.t = 0;
           i.reveal = 0;
           hintForState();
-          reveal(i.entry, i.lines);
+          reveal(i.entry, i.lines, i.ruined);
         }
       }
     } else if (g.state === 'inspect') {
@@ -865,6 +973,10 @@ async function main() {
     updateLever(dt);
     updateOpener(dt);
     updateDing(dt);
+    updateShaken(dt);
+    // caffeine wears off (real time, so a break cools you down)
+    g.caffeine *= Math.pow(0.5, realDt / Math.max(1, T.feel.caffeineHalfLife));
+    hud.setHeart(bpm(), jitter());
     updateFlying(dt);
     updateInspect(dt);
     updateSwap(dt);
@@ -891,7 +1003,7 @@ async function main() {
   }
   buildGui(sound, {
     newBottle: () => {
-      if (g.swap || g.drinking || g.state === 'hooked') return;
+      if (g.swap || g.drinking || g.statsOpen || g.state === 'hooked') return;
       if (g.inspect) { startPutDown(); return; }
       if (g.flying) { scene.remove(g.flying.cap.group); g.flying = null; }
       g.state = 'waiting';
@@ -909,12 +1021,16 @@ async function main() {
       return ok ? `Loaded ${prizes.table.entries.length} prizes` : 'Could not load prizes.json (see console)';
     },
     addPoints: (n) => { g.points += n; hud.setPoints(g.points, prizes.grand.points, n); },
+    addCaffeine: (n) => { g.caffeine = Math.max(0, g.caffeine + n); },
+    calmDown: () => { g.caffeine = 0; },
+    shakeBottle: () => { if (g.state === 'ready' && !g.swap) { shakeBottle(g.bottle); sound.slip(); shake.add(0.3); } },
+    endPack: () => { g.pack.opened = Math.max(g.pack.opened, g.pack.total - 1); hud.setPack(g.pack.total, g.pack.total - g.pack.opened); },
   });
 
   // expose for debugging in the console
   window.PDA = {
     g, T, scene, camera, sound, mouse, renderer, foam, hud, prizes, opener,
-    fn: { pop, startFlip, startPutDown, startDrink, startSwap },
+    fn: { pop, startFlip, startPutDown, startDrink, startSwap, slip, shakeBottle },
   };
   requestAnimationFrame(tick);
 }

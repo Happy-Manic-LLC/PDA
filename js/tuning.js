@@ -70,6 +70,11 @@ export const DEFAULTS = {
     packSize: 6,            // bottles per pack
     depositCents: 5,        // paid per empty returned
     dingSpeed: 25,          // cm/s the opener has to be moving to ding the glass when it crosses the bottle
+    caffeinePerBottle: 0.15, // caffeine each full bottle adds (heart rate = 68 + 110 x caffeine)
+    caffeineHalfLife: 40,   // seconds for the caffeine to halve (a break calms you down)
+    jitterStrength: 1.0,    // how much caffeine shakes the opener
+    slipTolerance: 0.9,     // cm the opener can wander along the cap edge before it slips off
+    settleTime: 4,          // seconds a shaken bottle takes to settle
     printContrast: 1.2,     // how dark and solid the cap ink is (0 = faint, 2 = bold)
     printFlaw: 0.55,        // cap print flaws: rotation, offset, uneven ink, missing dots, smears (0 = perfect)
     fizzVfx: 1.0,           // amount of spray, spritz, foam, vapour and bubbles when it opens

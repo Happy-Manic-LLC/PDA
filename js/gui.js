@@ -55,6 +55,13 @@ export function buildGui(sound, hooks = {}) {
   loop.add(f, 'packSize', 1, 12, 1).name('Bottles per pack (next pack)');
   loop.add(f, 'depositCents', 0, 50, 1).name('Deposit per empty (cents)');
 
+  const pr = gui.addFolder('Pressure (caffeine, slips, shaken)').close();
+  pr.add(f, 'caffeinePerBottle', 0, 0.6, 0.01).name('Caffeine per bottle');
+  pr.add(f, 'caffeineHalfLife', 5, 180, 1).name('Caffeine half-life (s)');
+  pr.add(f, 'jitterStrength', 0, 3, 0.01).name('Jitter strength');
+  pr.add(f, 'slipTolerance', 0.2, 3, 0.01).name('Slip tolerance (cm)');
+  pr.add(f, 'settleTime', 0.5, 15, 0.1).name('Shaken bottle settle time (s)');
+
   const s = T.scene;
   const bd = gui.addFolder('Backdrop & camera').close();
   bd.add(s, 'blurAmount', 0, 40, 0.5).name('Blur amount');
@@ -154,6 +161,10 @@ export function buildGui(sound, hooks = {}) {
     fill();
     dbg.add({ reload: async () => { dmsg.msg = await hooks.reloadPrizes(); dmsgCtl.updateDisplay(); fill(); } }, 'reload').name('Reload prizes.json');
     dbg.add({ add: () => hooks.addPoints(100000) }, 'add').name('Give 100,000 jet points');
+    dbg.add({ c: () => hooks.addCaffeine(0.3) }, 'c').name('+ Caffeine (as if 2 bottles)');
+    dbg.add({ c: () => hooks.calmDown() }, 'c').name('Calm down (no caffeine)');
+    dbg.add({ c: () => hooks.shakeBottle() }, 'c').name('Shake the bottle in hand');
+    dbg.add({ c: () => hooks.endPack() }, 'c').name('Finish this pack after the next bottle');
     const dmsgCtl = dbg.add(dmsg, 'msg').name('').disable();
   }
 
