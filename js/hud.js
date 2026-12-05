@@ -294,8 +294,9 @@ export class Hud {
   }
 
   // full-screen "running to the bathroom" cover
-  away(on, text = '') {
+  away(on, text = '', calm = false) {
     this.el.away.classList.toggle('on', on);
+    this.el.away.classList.toggle('calm', calm);
     if (text) { this.el.awayT.textContent = text; restart(this.el.awayT, 'pop'); }
   }
 

@@ -644,6 +644,8 @@ async function main() {
     return g.bladder >= T.feel.bladderUrgent ? 2 : g.bladder >= T.feel.bladderWarn ? 1 : 0;
   }
   function updateBladder(dt) {
+    hud.el.bladder.classList.toggle('off', !T.feel.bladderRun);
+    if (!T.feel.bladderRun) { g.bladder = g.toBladder = 0; g.runQueued = null; return; }
     if (!g.away) {
       // what you drank reaches your bladder over time (caffeine speeds it up)
       const move = Math.min(g.toBladder, T.feel.bladderFillRate * (1 + g.caffeine) * dt);
@@ -662,7 +664,7 @@ async function main() {
     hud.setBladder(g.bladder, g.toBladder, bladderStage(), g.run.bottles, saved.best || 0);
   }
   function chooseRun() {
-    if (g.away || g.runQueued || g.run.bottles < 1) return;
+    if (!T.feel.bladderRun || g.away || g.runQueued || g.run.bottles < 1) return;
     g.runQueued = 'chose';
   }
   addEventListener('keydown', (e) => { if ((e.key === 'r' || e.key === 'R') && !e.repeat && !e.ctrlKey && !e.metaKey) chooseRun(); });
@@ -675,11 +677,14 @@ async function main() {
     mouse.down = false;
     const r = g.run, held = g.bladder, forced = kind === 'forced';
     hud.hideCallout();
-    hud.away(true, forced ? "CAN'T HOLD IT!" : 'RUN!');
-    shake.add(0.35);
-    const doorAt = sound.footsteps(forced ? 9 : 7, 0.05);
     const later = (sec, f) => setTimeout(f, sec * 1000);
-    later(doorAt, () => hud.away(true, 'SLAM!'));
+    // stand up and whip round toward the door, then black with speed lines
+    canvas.classList.remove('whipIn'); void canvas.offsetWidth; canvas.classList.add('whipOut');
+    sound.squirm();
+    later(0.32, () => hud.away(true, forced ? "CAN'T HOLD IT!" : 'RUN!'));
+    shake.add(0.25);
+    const doorAt = sound.footsteps(forced ? 9 : 7, 0.25);
+    later(doorAt, () => hud.away(true, 'SLAM!', true));
     const peeAt = doorAt + 0.45;
     const peeLen = sound.clip('pee', { delay: peeAt, maxDur: 3.2, fade: 0.8 }) || 2.5;
     later(peeAt + 0.2, () => hud.away(true, 'AHHHH…'));
@@ -713,6 +718,9 @@ async function main() {
           g.full *= 0.3; g.caffeine *= 0.6;
           g.run = newRun();
           hud.away(false);
+          // whip back to the desk and drop into the chair
+          canvas.classList.remove('whipOut'); void canvas.offsetWidth; canvas.classList.add('whipIn');
+          setTimeout(() => { canvas.classList.remove('whipIn'); sound.play('clunk', { gain: 0.35, rate: 0.7 }); shake.add(0.15); }, 650);
           g.away = false;
         },
       });

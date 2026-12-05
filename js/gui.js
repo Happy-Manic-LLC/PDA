@@ -70,6 +70,7 @@ export function buildGui(sound, hooks = {}) {
   pr.add(f, 'hookGrip', 0.05, 1.5, 0.01).name('Hook grip (cm of shake before it misses)');
 
   const bl = gui.addFolder('Bladder run (how many bottles before you go)').close();
+  bl.add(f, 'bladderRun').name('Bladder run on');
   bl.add(f, 'bladderPerBottle', 0.02, 0.4, 0.005).name('Bladder per bottle (0.1 = 10 bottles)');
   bl.add(f, 'bladderFillRate', 0.002, 0.08, 0.001).name('How fast it gets there (per s)');
   bl.add(f, 'bladderWarn', 0.1, 0.95, 0.01).name('Leg starts bouncing at');

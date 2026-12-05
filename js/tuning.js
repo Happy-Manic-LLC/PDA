@@ -90,6 +90,7 @@ export const DEFAULTS = {
     packStatsPause: false,  // true: the end-of-pack stats card stops the game until you click on
     fullAt: 6,              // bottles in your belly before the extra burps start
     fullHalfLife: 240,      // seconds for that fullness to halve
+    bladderRun: true,       // the bladder run on/off (off: no gauge, no bathroom, just keep drinking)
     bladderPerBottle: 0.1,  // how much of your bladder one full bottle fills (0.1 = ten bottles to bursting)
     bladderFillRate: 0.012, // how fast what you drank reaches your bladder (per second, sped up by caffeine)
     bladderWarn: 0.5,       // from here your leg starts bouncing
