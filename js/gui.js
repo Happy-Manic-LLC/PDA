@@ -73,11 +73,11 @@ export function buildGui(sound, hooks = {}) {
   bl.add(f, 'bladderRun').name('Bladder run on');
   const fl = gui.addFolder('Cap fling (experiment)').close();
   fl.add(f, 'capFling').name('Cap fling on (flick losing caps)');
-  fl.add(f, 'flingMinSpeed', 100, 3000, 10).name('Flick speed needed (px/s)');
-  fl.add(f, 'flingAimLead', 0, 0.6, 0.01).name('Aim lead (s along the flick)');
-  fl.add(f, 'flingScatter', 0, 3, 0.01).name('Shaky-hand scatter');
+  fl.add(f, 'throwMinDrag', 2, 80, 1).name('Drag needed to aim (px)');
+  fl.add(f, 'flingScatter', 0, 3, 0.01).name('Shaky crosshair (x caffeine shakes)');
   fl.add({ show: false }, 'show').name('Show fling targets').onChange((v) => hooks.showTargets(v));
-  bl.add(f, 'bladderPerBottle', 0.02, 0.4, 0.005).name('Bladder per bottle (0.1 = 10 bottles)');
+  bl.add(f, 'bladderPerBottle', 0.02, 0.4, 0.005).name('Bladder per bottle (0.06 = ~17 bottles)');
+  bl.add(f, 'bladderShowAt', 0, 0.9, 0.01).name('Gauge appears once this full');
   bl.add(f, 'bladderFillRate', 0.002, 0.08, 0.001).name('How fast it gets there (per s)');
   bl.add(f, 'bladderWarn', 0.1, 0.95, 0.01).name('Leg starts bouncing at');
   bl.add(f, 'bladderUrgent', 0.2, 0.99, 0.01).name('Urgent (squirming) at');

@@ -98,12 +98,12 @@ export const DEFAULTS = {
     fullAt: 6,              // bottles in your belly before the extra burps start
     fullHalfLife: 240,      // seconds for that fullness to halve
     capFling: true,         // experiment: flick a losing cap at something in the room instead of putting it down
-    flingMinSpeed: 700,     // px/s of mouse speed at release that counts as a flick (slower = put it down)
-    flingAimLead: 0.22,     // seconds: how far ahead of the release point (along the flick) the cap is aimed
-    flingScatter: 1,        // shaky hands spray your aim (x jitter)
+    throwMinDrag: 15,       // px you have to move while holding before it counts as aiming (less = just a click, put it down)
+    flingScatter: 1,        // shaky hands wobble the crosshair (x your caffeine shakes)
     bladderRun: true,       // the bladder run on/off (off: no gauge, no bathroom, just keep drinking)
-    bladderPerBottle: 0.1,  // how much of your bladder one full bottle fills (0.1 = ten bottles to bursting)
-    bladderFillRate: 0.012, // how fast what you drank reaches your bladder (per second, sped up by caffeine)
+    bladderPerBottle: 0.06, // how much of your bladder one full bottle fills (0.06 = about 17 bottles to bursting)
+    bladderFillRate: 0.006, // how fast what you drank reaches your bladder (per second, sped up by caffeine)
+    bladderShowAt: 0.33,    // the gauge only appears once you are this full
     bladderWarn: 0.5,       // from here your leg starts bouncing
     bladderUrgent: 0.8,     // from here: squirming, a red gauge and a flashing RUN button
     legBounce: 1,           // how much the leg bounce moves the view

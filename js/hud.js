@@ -94,6 +94,9 @@ export class Hud {
       <div id="ptTicks"></div>
       <div id="hitFx"></div>
       <div id="targetsDbg"></div>
+      <div id="aimBox"></div>
+      <div id="aim"><i></i><span></span></div>
+      <div id="throwTag">HOLD &amp; AIM<br><b>TO THROW IT!</b></div>
       <div id="pack" class="sticker">
         <div class="paper"></div>
         <div class="slots"></div>
@@ -207,6 +210,27 @@ export class Hud {
     this.root.querySelector('#hitFx').appendChild(d);
     setTimeout(() => d.remove(), 900);
   }
+  // the throw crosshair while you hold a losing cap: a = { u, v, target } or null to hide
+  aim(a) {
+    const el = this.root.querySelector('#aim'), box = this.root.querySelector('#aimBox');
+    if (!a) { el.classList.remove('on'); box.classList.remove('on'); return; }
+    el.classList.add('on'); el.classList.toggle('locked', !!a.target);
+    el.style.left = `${a.u * 100}%`; el.style.top = `${a.v * 100}%`;
+    el.querySelector('span').textContent = a.target ? `${a.target.name} +${a.target.points}` : '';
+    if (a.target) {
+      const [l, t, r, b] = a.target.rect;
+      Object.assign(box.style, { left: `${l * 100}%`, top: `${t * 100}%`, width: `${(r - l) * 100}%`, height: `${(b - t) * 100}%` });
+      box.classList.add('on');
+    } else box.classList.remove('on');
+  }
+  // "hold & aim to throw it!" tag over a losing cap you are reading
+  throwTag(on, u = 0, v = 0) {
+    const el = this.root.querySelector('#throwTag');
+    if (on && !el.classList.contains('on')) restart(el, 'on');
+    else if (!on) el.classList.remove('on');
+    if (on) { el.style.left = `${u * 100}%`; el.style.top = `${v * 100}%`; }
+  }
+
   // outline the fling targets (debug)
   showTargets(list) {
     this.root.querySelector('#targetsDbg').innerHTML = list.map((t) => {

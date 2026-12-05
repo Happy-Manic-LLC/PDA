@@ -360,7 +360,7 @@ async function main() {
     if (g.state === 'ready') setHint(g.firstOpenDone ? '' : 'Put the opener on the edge of the cap, hold the mouse button, and lever it up');
     else if (g.state === 'hooked') setHint(g.firstOpenDone ? '' : 'Keep dragging up…');
     else if (g.state === 'landed' || g.state === 'flying') setHint('Grab the cap and flip it over');
-    else if (g.state === 'inspect') setHint(canFling() ? 'Loser! Flick it at something in the room (or click to put it down)' : 'Click to put it down');
+    else if (g.state === 'inspect') setHint(canFling() ? 'Loser! Hold the button, aim at something in the room, let go to throw it (or just click to put it down)' : 'Click to put it down');
     else setHint('');
   }
   hintForState();
@@ -379,15 +379,9 @@ async function main() {
     } else if (g.state === 'landed' && capUnderMouse()) {
       startFlip();
     } else if (g.state === 'inspect') {
-      if (canFling()) g.grab = { samples: [[performance.now(), mouse.x, mouse.y]] };
+      if (canFling()) g.grab = { x: mouse.x, y: mouse.y };   // hold to aim, let go to throw
       else startPutDown();
     }
-  });
-  canvas.addEventListener('pointermove', () => {
-    if (!g.grab) return;
-    const now = performance.now(), sm = g.grab.samples;
-    sm.push([now, mouse.x, mouse.y]);
-    while (sm.length > 2 && now - sm[0][0] > 120) sm.shift();
   });
 
   // ---------- slipping off the cap ----------
@@ -427,15 +421,11 @@ async function main() {
   const release = (e) => {
     mouse.down = false;
     if (g.grab && g.state === 'inspect') {
-      // a quick flick flings it; a click (or a slow drag) puts it down
-      const sm = g.grab.samples, a = sm[0], b = sm[sm.length - 1];
+      // dragged off to aim: throw it at the crosshair; just a click: put it down
+      const moved = Math.hypot(mouse.x - g.grab.x, mouse.y - g.grab.y) > T.feel.throwMinDrag * pxScale();
       g.grab = null;
-      const dt = Math.max(0.016, (b[0] - a[0]) / 1000);
-      const vx = (b[1] - a[1]) / dt, vy = (b[2] - a[2]) / dt, speed = Math.hypot(vx, vy) / pxScale();
-      if (sm.length > 1 && performance.now() - b[0] < 120 && speed > T.feel.flingMinSpeed) {
-        const lead = T.feel.flingAimLead, sc = jitter() * 28 * T.feel.flingScatter * pxScale();
-        startFling(mouse.x + vx * lead + rand(-sc, sc), mouse.y + vy * lead + rand(-sc, sc), speed);
-      } else startPutDown();
+      hud.aim(null);
+      if (moved) { const a = aimPoint(); startFling(a.x, a.y, 1800); } else startPutDown();
       return;
     }
     if (g.state === 'hooked') {
@@ -586,6 +576,7 @@ async function main() {
 
   function startPutDown() {
     const i = g.inspect;
+    i.cap.group.scale.setScalar(1);
     g.state = 'putdown';
     i.t = 0;
     i.from = { pos: i.cap.group.position.clone(), q: i.cap.group.quaternion.clone() };
@@ -791,10 +782,17 @@ async function main() {
       if (g.bladder >= 1 && !g.runQueued) g.runQueued = 'forced';
       if (g.runQueued && !g.statsOpen) startRun(g.runQueued);
     }
+    // the gauge stays out of the way until you start to feel it
+    if (!g.bladderShown && g.bladder >= T.feel.bladderShowAt) {
+      g.bladderShown = true;
+      hud.el.bladder.classList.add('arrive'); setTimeout(() => hud.el.bladder.classList.remove('arrive'), 700);
+      if (!g.lastStage) hud.callout({ title: 'FILLING UP…', sub: 'how many more can you hold?', hold: 2.2 });
+    }
+    hud.el.bladder.classList.toggle('later', !g.bladderShown);
     hud.setBladder(g.bladder, g.toBladder, bladderStage(), g.run.bottles, saved.best || 0);
   }
   function chooseRun() {
-    if (!T.feel.bladderRun || g.away || g.runQueued || g.run.bottles < 1) return;
+    if (!T.feel.bladderRun || !g.bladderShown || g.away || g.runQueued || g.run.bottles < 1) return;
     g.runQueued = 'chose';
   }
   addEventListener('keydown', (e) => { if ((e.key === 'r' || e.key === 'R') && !e.repeat && !e.ctrlKey && !e.metaKey) chooseRun(); });
@@ -845,7 +843,7 @@ async function main() {
         button: 'BACK TO THE DESK ▶',
         onContinue: () => {
           // relieved, a bit calmer, a bit less full
-          g.bladder = 0; g.toBladder = 0; g.lastStage = 0;
+          g.bladder = 0; g.toBladder = 0; g.lastStage = 0; g.bladderShown = false;
           g.full *= 0.3; g.caffeine *= 0.6;
           g.run = newRun();
           hud.away(false);
@@ -1196,8 +1194,25 @@ async function main() {
     startDrink(g.bottle);
     hintForState();
   }
+  const targetAt = (u, v) => (targets.targets || []).find((tg) => u >= tg.rect[0] && u <= tg.rect[2] && v >= tg.rect[1] && v <= tg.rect[3]) || null;
+  // where the crosshair is: the cursor, wobbling with your caffeine shakes
+  function aimPoint() {
+    const k = 45 * T.feel.flingScatter * pxScale();
+    return { x: mouse.x + handShake.ox * k, y: mouse.y - handShake.oy * k };
+  }
+  function updateAim() {
+    if (g.state === 'inspect' && canFling() && !g.grab) {
+      const p = toScreen(g.inspect.cap.group.position);
+      hud.throwTag(true, p.x / W(), p.y / H());
+    } else hud.throwTag(false);
+    if (g.state === 'inspect') backdropDimTarget = g.grab ? 1 : 0;   // see the room clearly while aiming
+    if (!g.grab || g.state !== 'inspect') return;
+    const a = aimPoint(), u = a.x / W(), v = a.y / H();
+    const moved = Math.hypot(mouse.x - g.grab.x, mouse.y - g.grab.y) > T.feel.throwMinDrag * pxScale();
+    hud.aim(moved ? { u, v, target: targetAt(u, v) } : null);
+  }
   function landFling(f) {
-    const t = (targets.targets || []).find((tg) => f.u >= tg.rect[0] && f.u <= tg.rect[2] && f.v >= tg.rect[1] && f.v <= tg.rect[3]);
+    const t = targetAt(f.u, f.v);
     if (!t) {
       if (f.v > 0.53) sound.play('clink', { gain: 0.45, rate: 0.9 }); else sound.thud(0.3);   // the desk, or a bare wall
       hud.hitFx(f.u, f.v, false);
@@ -1256,7 +1271,13 @@ async function main() {
       c.position.copy(goal.pos).add(new THREE.Vector3(0, bob, 0));
       const sway = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.sin(i.t * 1.7) * 0.04, Math.sin(i.t * 1.3) * 0.05, 0));
       c.quaternion.copy(goal.q).multiply(sway);
-      if (g.grab) c.position.lerp(screenToPlaneAt(mouse.x, mouse.y, goal.pos), 0.45);   // wind up toward the cursor
+      // aiming: the cap drops down into your throwing hand (bottom right, small) so you can see the room
+      const aimK = i.aimK = (i.aimK || 0) + ((g.grab ? 1 : 0) - (i.aimK || 0)) * (1 - Math.exp(-dt * 14));
+      if (aimK > 0.001) {
+        c.position.lerp(screenToPlaneAt(W() * 0.74, H() * 0.86, goal.pos), aimK);
+        c.scale.setScalar(1 - 0.6 * aimK);
+      }
+      if (g.grab) { /* holding */ }
       else if (T.feel.inspectHold > 0 && i.t > T.feel.inspectHold) startPutDown();
     } else if (g.state === 'flinging') {
       const f = i.fling;
@@ -1354,6 +1375,7 @@ async function main() {
     sound.setHeartIntensity(smooth(clamp((bpm() - T.sound.heartFrom) / Math.max(1, T.sound.heartFull - T.sound.heartFrom), 0, 1)));
     updateFlying(dt);
     updateInspect(dt);
+    updateAim();
     updateSwap(dt);
     g.bottle.update(dt);
     g.bottle.foamHead.update(dt, MOUTH_R);
