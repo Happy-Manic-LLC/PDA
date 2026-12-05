@@ -1,6 +1,6 @@
 # Please Drink Again: prototype
 
-Milestones 1 to 3 and the first half of 4: the open, the loop, the pressure and the run. You lever a crown cap off a cold bottle, it pops onto the desk, you flip it to read what you won (usually nothing), the bottle gets drunk and tossed in the crate for a 5 cent deposit, and the next one comes up. Six bottles to a pack. Every bottle adds caffeine, and the faster your heart goes, the harder it is to keep the opener on the cap. And everything you drink ends up in your bladder: how many bottles can you get through before you have to run to the bathroom?
+Milestones 1 to 4: the open, the loop, the pressure, the run and the rewards. You lever a crown cap off a cold bottle, it pops onto the desk, you flip it to read what you won (usually nothing), the bottle gets drunk and tossed in the crate for a 5 cent deposit, and the next one comes up. Six bottles to a pack. Every bottle adds caffeine, and the faster your heart goes, the harder it is to keep the opener on the cap. And everything you drink ends up in your bladder: how many bottles can you get through before you have to run to the bathroom?
 
 ## Run it
 
@@ -40,6 +40,19 @@ Opening `index.html` directly from disk will not work, because browsers block lo
 - **Run for it.** Press **R** (or click **RUN!**) whenever you like after your first bottle. You run down the hall, the door slams, there is some relief and a flush, and you get the run card: bottles this run, how full you held it to, best run, slips, foam-overs, peak heart rate and time. **Back to the desk** starts a new run with an empty bladder, a bit less caffeine and a lot less fullness.
 - **Push your luck.** The more you drink before you go, the better your score, but if the gauge hits 100% you make a dash for it anyway, and that run is stamped **TOO LATE** and doesn't count for your record. Hold it past 90% and run in time for an **IRON BLADDER!** stamp.
 - **Best run** is saved in the browser (it is still there next time you open the game in the same browser).
+- **The dash.** You stand up and the view whips sideways toward the door with motion blur, then back to the desk when you return. Untick **Bladder run on** (Bladder run folder) to play without the bladder at all.
+
+### Rewards (milestone 4, part 2)
+
+- **Points on every cap.** Every cap you read pays 10-40 jet points, losers included (not foam-overs). Three things raise it, shown in the yellow pop-up by the jet panel:
+  - **Streak**: clean opens in a row (no slip, no foam-over), +25% each, up to ×8.
+  - **Heart**: above 120 BPM, up to +100% at 200 BPM.
+  - **Squirm**: a bladder above 50% full, up to +100% at bursting.
+- **Mail-in prizes.** The jet panel shows the next prize in the catalog and the bar fills toward it: STICKER at 250 points, KEYCHAIN at 600, TRUCKER HAT, T-SHIRT, SUNGLASSES, ... up to the FIGHTER JET at 7,000,000. Passing a mark wins it.
+- **FIGHTER JET letters.** About one cap in eleven is a letter. The strip under the jet panel lights up the letters you have (T and E are needed twice, and J is very rare). Spell the whole thing for 50,000 points and a FIGHTER JET POSTER, then the letters reset.
+- **More wins.** New caps: 10 and 25 cents, a rare dollar, 250, 1,000 and 5,000 points. Together with the letters, about one cap in four is a win of some kind, and PLEASE DRINK AGAIN is still the most common cap.
+- **Prize board.** Press **P** or click **PRIZES** under the letter strip to see everything you have won, your letters and how far it is to the next mail-in prize. Physical prizes from caps (sock, llama, ice machine, submarine) go on it too.
+- **Saved.** Cash, points, prizes and letters are kept in the browser between visits. **Reset saved progress** in Debug starts over.
 
 ## Tune it (no code)
 
@@ -55,7 +68,7 @@ Press **Tab** (or `` ` ``) for the tuning panel. Every change is live.
 
 - **Bladder run**: **Bladder per bottle** (0.1 = ten bottles to bursting), **How fast it gets there**, **Leg starts bouncing at**, **Urgent (squirming) at**, and **Leg bounce amount**. In **Sound**, the **Flush** and **Relief** folders hold the bathroom files, and **Footsteps** and **Squirming** are synths.
 
-- **Debug**: **Next cap** lets you pick any prize to test it (it reprints the cap in your hand if you have not started levering). **Reload prizes.json** picks up edits to the prize table without restarting. **Give 100,000 jet points** to see the bar move. **+ Caffeine** and **Calm down** push your heart rate up or reset it, **+ Fullness** makes you six bottles fuller (for the burps), **Shake the bottle in hand** tests the foam-over, and **Finish this pack after the next bottle** gets you to the stats card quickly. **+ Bladder**, **Bladder to 79%** / **99%**, **Run to the bathroom now** and **Reset best run** are for testing the run.
+- **Debug**: **Next cap** lets you pick any prize to test it (it reprints the cap in your hand if you have not started levering). **Reload prizes.json** picks up edits to the prize table without restarting. **Give 100,000 jet points** to see the bar move. **+ Caffeine** and **Calm down** push your heart rate up or reset it, **+ Fullness** makes you six bottles fuller (for the burps), **Shake the bottle in hand** tests the foam-over, and **Finish this pack after the next bottle** gets you to the stats card quickly. **+ Bladder**, **Bladder to 79%** / **99%**, **Run to the bathroom now** and **Reset best run** are for testing the run. **Show the prize board**, **Give every letter except J** and **Reset saved progress** are for the rewards.
 
 Click **💾 Save as defaults** to write your settings to `config/tuning.json`. The previous file is kept as `config/tuning.backup.json`. **↺ Revert** reloads the saved defaults.
 
@@ -70,6 +83,9 @@ Click **💾 Save as defaults** to write your settings to `config/tuning.json`. 
 | Room plate, cap reference | `assets/img/` |
 
 ## The prize table
+
+The numbers behind the rewards are at the top of `config/prizes.json`: `economy` (base points per cap and the streak, heart and squirm bonuses), `catalog` (the mail-in prizes and the points they need) and `letters` (the word to spell and its reward). A cap with `letter` is a letter cap, and `collect: true` puts a won prize on the prize board.
+
 
 Each entry in `config/prizes.json` has the printed `lines`, a `size` (big or small) and a `weight`. A weight is relative: an entry with 300 comes up ten times as often as one with 30, and 0 means it never comes up at random. Optional fields: `finePrint` (HUD only), `win` (the prize name under YOU WON!), `award` (`cents`, `points` or `bottles`), `next` (the cap that always follows), `smudged`, and `onlyIf: "highHeartRate"` (only comes up when your heart rate is 135 BPM or higher). With the starter weights about 86% of caps are losers. If a line is too long for its size, the browser console says so and it prints smaller.
 

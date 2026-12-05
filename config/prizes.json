@@ -9,20 +9,42 @@
     "award: cents (cash), points (toward the jet) or bottles (added to the six-pack).",
     "next: the id of the cap that always comes right after this one.",
     "onlyIf: highHeartRate = only rolled when the heart rate is high (milestone 3).",
-    "smudged: always printed smeared."
+    "smudged: always printed smeared.",
+    "economy: every cap you read pays basePoints (a random amount in the range), raised by the bonuses: streak (clean opens in a row, no slip or foam-over), heart (heart rate above heartFrom), squirm (bladder above squirmFrom).",
+    "catalog: mail-in prizes you earn as your total jet points pass each amount. They go on your prize board.",
+    "letter: a cap that carries one letter of the word in letters.word. Spell the whole word (repeated letters need repeat caps) to win letters.reward.",
+    "collect: true puts a won prize on your prize board."
   ],
-  "grandPrize": { "name": "FIGHTER JET", "points": 7000000 },
+  "grandPrize": {
+    "name": "FIGHTER JET",
+    "points": 7000000
+  },
   "entries": [
-    { "id": "please-drink-again", "lines": ["PLEASE", "DRINK", "AGAIN"], "size": "big", "weight": 300 },
+    { "id": "please-drink-again", "lines": ["PLEASE", "DRINK", "AGAIN"], "size": "big", "weight": 260 },
     { "id": "not-a-winner", "lines": ["NOT A", "WINNER"], "size": "big", "weight": 70, "finePrint": "But you knew that." },
     { "id": "so-close", "lines": ["SO CLOSE", "(NOT", "REALLY)"], "size": "big", "weight": 55, "finePrint": "Odds of winning: 1 in 48,000,000" },
     { "id": "legal", "lines": ["YOU LOST.", "LEGAL SAID", "BE DIRECT."], "size": "small", "weight": 45 },
     { "id": "won-this-cap", "lines": ["YOU WON", "THIS CAP"], "size": "big", "weight": 50 },
     { "id": "chance-to-win", "lines": ["YOU WON", "A CHANCE", "TO WIN"], "size": "big", "weight": 50 },
     { "id": "coupon", "lines": ["COUPON", "FOR A", "COUPON"], "size": "big", "weight": 45 },
-    { "id": "one-more-bottle", "lines": ["YOU WON", "1 MORE", "BOTTLE"], "size": "big", "weight": 30, "win": "1 MORE BOTTLE", "finePrint": "Added to your six-pack.", "award": { "bottles": 1 } },
-    { "id": "five-cents", "lines": ["5 CENTS"], "size": "big", "weight": 45, "win": "5 CENTS", "award": { "cents": 5 } },
-    { "id": "hundred-points", "lines": ["100", "POINTS"], "size": "big", "weight": 50, "win": "100 POINTS", "finePrint": "Only 6,999,900 to go.", "award": { "points": 100 } },
+    { "id": "one-more-bottle", "lines": ["YOU WON", "1 MORE", "BOTTLE"], "size": "big", "weight": 30, "win": "1 MORE BOTTLE", "finePrint": "Added to your six-pack.", "award": { "bottles": 1 }
+    },
+    { "id": "five-cents", "lines": ["5 CENTS"], "size": "big", "weight": 45, "win": "5 CENTS", "award": { "cents": 5 }
+    },
+    { "id": "hundred-points", "lines": ["100", "POINTS"], "size": "big", "weight": 50, "win": "100 POINTS", "finePrint": "Only 6,999,900 to go.", "award": { "points": 100 }
+    },
+    { "id": "ten-cents", "lines": ["10 CENTS"], "size": "big", "weight": 30, "win": "10 CENTS", "award": { "cents": 10 }
+    },
+    { "id": "quarter", "lines": ["25 CENTS"], "size": "big", "weight": 15, "win": "25 CENTS", "award": { "cents": 25 }
+    },
+    { "id": "one-dollar", "lines": ["ONE", "DOLLAR!"], "size": "big", "weight": 3, "win": "$1.00", "finePrint": "Do not spend it all at once.", "award": { "cents": 100 }
+    },
+    { "id": "points-250", "lines": ["250", "POINTS"], "size": "big", "weight": 25, "win": "250 POINTS", "award": { "points": 250 }
+    },
+    { "id": "points-1000", "lines": ["1,000", "POINTS"], "size": "big", "weight": 6, "win": "1,000 POINTS", "finePrint": "Only 6,999,000 to go.", "award": { "points": 1000 }
+    },
+    { "id": "points-5000", "lines": ["5,000", "POINTS!"], "size": "big", "weight": 1, "win": "5,000 POINTS", "award": { "points": 5000 }
+    },
     { "id": "thats-your-nth", "lines": ["THAT'S", "YOUR {count}", "TODAY"], "size": "big", "weight": 40 },
     { "id": "dentist", "lines": ["DENTIST", "SAYS HI"], "size": "big", "weight": 40 },
     { "id": "sit-down", "lines": ["SIT DOWN"], "size": "big", "weight": 40, "onlyIf": "highHeartRate" },
@@ -34,10 +56,87 @@
     { "id": "free-refill", "lines": ["FREE REFILL", "(BOTTLE NOT", "REFILLABLE)"], "size": "small", "weight": 35 },
     { "id": "trapped", "lines": ["HELP. TRAPPED", "IN CAP", "FACTORY"], "size": "small", "weight": 30 },
     { "id": "code", "lines": ["CODE:", "0O0O-O0O0", "-0OO0-O00O"], "size": "small", "weight": 30, "smudged": true },
-    { "id": "free-sock", "lines": ["FREE", "SOCK"], "size": "big", "weight": 15, "win": "FREE SOCK", "finePrint": "One sock." },
-    { "id": "free-llama", "lines": ["FREE", "LLAMA*"], "size": "big", "weight": 3, "win": "FREE LLAMA", "finePrint": "*Shipping extra" },
-    { "id": "used-zamboni", "lines": ["USED", "ZAMBONI"], "size": "big", "weight": 2, "win": "USED ZAMBONI" },
-    { "id": "free-submarine", "lines": ["FREE", "SUBMARINE*"], "size": "big", "weight": 1, "win": "FREE SUBMARINE", "finePrint": "*Pickup only" },
-    { "id": "free-jet", "lines": ["FREE JET*"], "size": "big", "weight": 0, "win": "FREE JET", "finePrint": "*Pilot, fuel, and runway sold separately" }
-  ]
+    { "id": "free-sock", "lines": ["FREE", "SOCK"], "size": "big", "weight": 15, "win": "FREE SOCK", "finePrint": "One sock.", "collect": true },
+    { "id": "free-llama", "lines": ["FREE", "LLAMA*"], "size": "big", "weight": 3, "win": "FREE LLAMA", "finePrint": "*Shipping extra", "collect": true },
+    { "id": "used-ice-machine", "lines": ["USED ICE", "MACHINE"], "size": "big", "weight": 2, "win": "USED ICE MACHINE", "collect": true },
+    { "id": "free-submarine", "lines": ["FREE", "SUBMARINE*"], "size": "big", "weight": 1, "win": "FREE SUBMARINE", "finePrint": "*Pickup only", "collect": true },
+    { "id": "free-jet", "lines": ["FREE JET*"], "size": "big", "weight": 0, "win": "FREE JET", "finePrint": "*Pilot, fuel, and runway sold separately", "collect": true },
+    { "id": "letter-f", "lines": ["LETTER", "F", "COLLECT!"], "size": "big", "weight": 14, "letter": "F", "win": "LETTER F", "finePrint": "Spell FIGHTER JET to win!" },
+    { "id": "letter-i", "lines": ["LETTER", "I", "COLLECT!"], "size": "big", "weight": 14, "letter": "I", "win": "LETTER I", "finePrint": "Spell FIGHTER JET to win!" },
+    { "id": "letter-g", "lines": ["LETTER", "G", "COLLECT!"], "size": "big", "weight": 14, "letter": "G", "win": "LETTER G", "finePrint": "Spell FIGHTER JET to win!" },
+    { "id": "letter-h", "lines": ["LETTER", "H", "COLLECT!"], "size": "big", "weight": 14, "letter": "H", "win": "LETTER H", "finePrint": "Spell FIGHTER JET to win!" },
+    { "id": "letter-t", "lines": ["LETTER", "T", "COLLECT!"], "size": "big", "weight": 18, "letter": "T", "win": "LETTER T", "finePrint": "Spell FIGHTER JET to win!" },
+    { "id": "letter-e", "lines": ["LETTER", "E", "COLLECT!"], "size": "big", "weight": 18, "letter": "E", "win": "LETTER E", "finePrint": "Spell FIGHTER JET to win!" },
+    { "id": "letter-r", "lines": ["LETTER", "R", "COLLECT!"], "size": "big", "weight": 14, "letter": "R", "win": "LETTER R", "finePrint": "Spell FIGHTER JET to win!" },
+    { "id": "letter-j", "lines": ["LETTER", "J", "COLLECT!"], "size": "big", "weight": 1.5, "letter": "J", "win": "LETTER J", "finePrint": "The rare one!" }
+  ],
+  "economy": {
+    "basePoints": [
+      10,
+      40
+    ],
+    "streakStep": 0.25,
+    "streakMax": 8,
+    "heartFrom": 120,
+    "heartBonusAt200": 1,
+    "squirmFrom": 0.5,
+    "squirmBonusAt100": 1
+  },
+  "catalog": [
+    {
+      "points": 250,
+      "name": "STICKER"
+    },
+    {
+      "points": 600,
+      "name": "KEYCHAIN"
+    },
+    {
+      "points": 1200,
+      "name": "TRUCKER HAT"
+    },
+    {
+      "points": 2500,
+      "name": "T-SHIRT"
+    },
+    {
+      "points": 5000,
+      "name": "SUNGLASSES"
+    },
+    {
+      "points": 10000,
+      "name": "DENIM JACKET"
+    },
+    {
+      "points": 25000,
+      "name": "BOOMBOX"
+    },
+    {
+      "points": 50000,
+      "name": "MOUNTAIN BIKE"
+    },
+    {
+      "points": 100000,
+      "name": "LEATHER JACKET"
+    },
+    {
+      "points": 250000,
+      "name": "GO-KART"
+    },
+    {
+      "points": 1000000,
+      "name": "SPEEDBOAT"
+    },
+    {
+      "points": 7000000,
+      "name": "FIGHTER JET"
+    }
+  ],
+  "letters": {
+    "word": "FIGHTER JET",
+    "reward": {
+      "points": 50000,
+      "prize": "FIGHTER JET POSTER"
+    }
+  }
 }

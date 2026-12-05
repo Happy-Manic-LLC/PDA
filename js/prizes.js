@@ -16,7 +16,7 @@ export const prizes = {
       if (!r.ok) throw new Error(r.status);
       const t = await r.json();
       if (!Array.isArray(t.entries) || !t.entries.length) throw new Error('no entries');
-      this.table = { grandPrize: t.grandPrize || FALLBACK.grandPrize, entries: t.entries };
+      this.table = { ...t, grandPrize: t.grandPrize || FALLBACK.grandPrize, entries: t.entries };
       this.validate();
       return true;
     } catch (e) {

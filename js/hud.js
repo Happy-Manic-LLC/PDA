@@ -86,6 +86,12 @@ export class Hud {
         <div class="sub">OF 7,000,000 PTS</div>
         <div class="bar"><i></i></div>
       </div>
+      <div id="letters" class="sticker">
+        <div class="paper"></div>
+        <div class="tiles"></div>
+        <button class="prizes">PRIZES <span class="n">0</span> <small>(P)</small></button>
+      </div>
+      <div id="ptTicks"></div>
       <div id="pack" class="sticker">
         <div class="paper"></div>
         <div class="slots"></div>
@@ -138,6 +144,7 @@ export class Hud {
     Object.assign(this.el, {
       heart: q('#heart'), ecg: q('#heart .ecg'), bpm: q('#heart .val'),
       shaken: q('#shakenTag'), shakenT: q('#shakenTag .t'), shakenS: q('#shakenTag .s'), shakenBar: q('#shakenTag .bar i'),
+      letters: q('#letters'), tiles: q('#letters .tiles'), prizeBtn: q('#letters .prizes'), prizeN: q('#letters .prizes .n'), ptTicks: q('#ptTicks'),
       bladder: q('#bladder'), bFill: q('#bladder .fill'), bIn: q('#bladder .incoming'), bPct: q('#bladder .pct'),
       bN: q('#bladder .n'), bBest: q('#bladder .best'), bGo: q('#bladder .go'), away: q('#away'), awayT: q('#away .t'),
       card: q('#statsCard'), cardHead: q('#statsCard .head'), cardRows: q('#statsCard .rows'), cardBtn: q('#statsCard .next'),
@@ -155,7 +162,8 @@ export class Hud {
       this.el.cashVal.textContent = fmtMoney(Math.round(s.cash));
       this.el.jetVal.textContent = fmtInt(s.points);
       // nearly empty, but never invisible: a sliver of red is the joke
-      const f = Math.min(1, s.points / this.goal);
+      const nx = this.tiers?.[this.tierIdx], pv = this.tiers?.[this.tierIdx - 1];
+      const f = nx ? Math.min(1, Math.max(0, (s.points - (pv?.points || 0)) / (nx.points - (pv?.points || 0)))) : Math.min(1, s.points / this.goal);
       this.el.jetBar.style.width = `${Math.max(1.6, f * 100)}%`;
       this._ecg();
       requestAnimationFrame(step);
@@ -180,8 +188,39 @@ export class Hud {
 
   setPoints(points, goal, delta = 0) {
     this.points = points; this.goal = goal;
-    this.el.jetSub.textContent = `OF ${fmtInt(goal)} PTS`;
+    const next = this.tiers?.[this.tierIdx];
+    const short = (n) => (n >= 1e6 ? `${+(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${Math.round(n / 1e3)}K` : fmtInt(n));
+    this.el.jetSub.textContent = next && next.points < goal ? `NEXT: ${next.name} @ ${short(next.points)}` : `OF ${fmtInt(goal)} PTS`;
     if (delta) restart(this.el.jet, 'bump');
+  }
+
+  // mail-in catalog; the bar shows progress from the last prize won to the next one
+  setTiers(list, idx) { this.tiers = list; this.tierIdx = idx; }
+
+  // "+34" pop by the jet panel, with what raised it
+  pointsTick(pts, parts = []) {
+    const t = document.createElement('div');
+    t.className = 'ptTick';
+    t.innerHTML = `+${fmtInt(pts)}<span>${parts.join(' · ')}</span>`;
+    t.style.setProperty('--r', `${(Math.random() * 8 - 4).toFixed(1)}deg`);
+    this.el.ptTicks.appendChild(t);
+    setTimeout(() => t.remove(), 2400);
+  }
+
+  // the word to spell, lit where you have the letter (repeats need repeat caps); prize count on the button
+  setLetters(word, have, prizeCount) {
+    const left = { ...have };
+    const html = [...word].map((c) => {
+      if (c === ' ') return '<i class="gap"></i>';
+      const on = (left[c] = (left[c] || 0) - 1) >= 0;
+      return `<b class="${on ? 'on' : ''}">${c}</b>`;
+    }).join('');
+    if (html !== this._lettersHtml) {
+      const lit = (this._lettersHtml || '').split('class="on"').length;
+      this.el.tiles.innerHTML = html; this._lettersHtml = html;
+      if (html.split('class="on"').length > lit && lit > 0) restart(this.el.letters, 'bump');
+    }
+    this.el.prizeN.textContent = prizeCount;
   }
 
   // total slots, how many are still full; arrive = a fresh pack drops in; added = a bonus bottle

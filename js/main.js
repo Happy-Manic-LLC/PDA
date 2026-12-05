@@ -260,8 +260,99 @@ async function main() {
     hud.setStats(`Opened ${g.count}${last != null ? `  ·  last ${last.toFixed(1)}s  ·  avg ${avg.toFixed(1)}s` : ''}`);
   }
   updateCount();
+  // ---------- progress that carries over between visits: cash, points, prizes, letters ----------
+  const SAVE_KEY = 'pda.save';
+  const save = (() => { try { return JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'); } catch { return {}; } })();
+  save.prizes ??= {}; save.letters ??= {}; save.sets ??= 0; save.tiers ??= 0;
+  g.cash = save.cash || 0; g.points = save.points || 0; g.streak = 0;
+  const writeSave = () => {
+    save.cash = g.cash; save.points = g.points;
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch { /* private mode */ }
+  };
+  const econ = () => ({ basePoints: [10, 40], streakStep: 0.25, streakMax: 8, heartFrom: 120, heartBonusAt200: 1, squirmFrom: 0.5, squirmBonusAt100: 1, ...(prizes.table.economy || {}) });
+  const catalog = () => prizes.table.catalog || [];
+  const lettersCfg = () => prizes.table.letters || { word: 'FIGHTER JET', reward: { points: 50000, prize: 'FIGHTER JET POSTER' } };
+  const refreshProgress = (delta = 0) => {
+    hud.setTiers(catalog(), save.tiers);
+    hud.setPoints(g.points, prizes.grand.points, delta);
+    hud.setLetters(lettersCfg().word, save.letters, Object.values(save.prizes).reduce((a, b) => a + b, 0));
+  };
   hud.setCash(g.cash);
-  hud.setPoints(g.points, prizes.grand.points);
+  refreshProgress();
+  hud.el.prizeBtn.addEventListener('click', (e) => { e.stopPropagation(); showPrizeBoard(); });
+  addEventListener('keydown', (e) => { if ((e.key === 'p' || e.key === 'P') && !e.repeat && !e.ctrlKey && !e.metaKey && !g.away) showPrizeBoard(); });
+
+  function addPrize(name) { save.prizes[name] = (save.prizes[name] || 0) + 1; }
+  function showPrizeBoard() {
+    const won = Object.entries(save.prizes);
+    const next = catalog().slice(save.tiers)[0];
+    const word = lettersCfg().word;
+    const have = { ...save.letters };
+    const spelled = [...word].map((c) => (c === ' ' ? ' ' : (have[c] = (have[c] || 0) - 1) >= 0 ? c : '_')).join('');
+    hud.showCard({
+      kicker: 'YOUR PRIZE BOARD',
+      big: won.length ? `${won.reduce((a, [, n]) => a + n, 0)} PRIZES` : 'NOTHING YET',
+      rows: [
+        ...(won.length ? won.map(([name, n]) => [name, '', n > 1 ? `×${n}` : '✔']) : [['Keep drinking.', '', '']]),
+        [`<b>${word}</b> letters`, '', `<span class="spell">${spelled}</span>`],
+        ...(save.sets ? [['Words spelled', '', save.sets]] : []),
+        [next ? `Next mail-in: ${next.name}` : 'Every mail-in prize won', '', next ? `${(next.points - g.points).toLocaleString('en-US')} pts to go` : ''],
+      ],
+      button: 'BACK ▶',
+    });
+  }
+
+  // Every cap you read pays some points; clean opens in a row, a racing heart and a full bladder raise them.
+  function payPoints(ruined) {
+    const e = econ(), b = g.bottle;
+    if (ruined || b?.slipped) g.streak = 0; else g.streak = Math.min(e.streakMax, g.streak + 1);
+    if (ruined) return 0;
+    const base = Math.round(e.basePoints[0] + Math.random() * (e.basePoints[1] - e.basePoints[0]));
+    const parts = [];
+    let mult = 1;
+    if (g.streak >= 2) { const k = (g.streak - 1) * e.streakStep; mult += k; parts.push(`STREAK ×${g.streak}`); }
+    const hb = bpm() > e.heartFrom ? e.heartBonusAt200 * (bpm() - e.heartFrom) / Math.max(1, 200 - e.heartFrom) : 0;
+    if (hb > 0.05) { mult += hb; parts.push(`HEART +${Math.round(hb * 100)}%`); }
+    const sb = T.feel.bladderRun && g.bladder > e.squirmFrom ? e.squirmBonusAt100 * (g.bladder - e.squirmFrom) / Math.max(0.01, 1 - e.squirmFrom) : 0;
+    if (sb > 0.05) { mult += sb; parts.push(`SQUIRM +${Math.round(sb * 100)}%`); }
+    const pts = Math.round(base * mult);
+    g.points += pts;
+    hud.pointsTick(pts, parts);
+    return pts;
+  }
+
+  // Mail-in prizes: passing a points mark wins the next one in the catalog.
+  function checkTiers(delay) {
+    const cat = catalog();
+    const got = [];
+    while (save.tiers < cat.length && g.points >= cat[save.tiers].points) {
+      const item = cat[save.tiers++];
+      addPrize(item.name); got.push(item.name);
+    }
+    if (!got.length) return;
+    setTimeout(() => {
+      hud.callout(got.length === 1
+        ? { title: 'YOU EARNED!', sub: got[0], fine: 'Mail-in prize. Allow 6-8 weeks for delivery.', win: true, hold: 3.5 }
+        : { title: `${got.length} MAIL-IN PRIZES!`, sub: got.slice(-3).join(', '), fine: 'All on your prize board (P). Allow 6-8 weeks.', win: true, hold: 4 });
+      sound.win(); shake.add(0.2 + 0.05 * got.length);
+      refreshProgress();
+    }, delay * 1000);
+  }
+
+  // Letter caps: collect the letters of the word; spelling it all pays the big reward.
+  function addLetter(L) {
+    save.letters[L] = (save.letters[L] || 0) + 1;
+    const word = lettersCfg().word.replace(/ /g, '');
+    const need = {}; for (const c of word) need[c] = (need[c] || 0) + 1;
+    const done = Object.entries(need).every(([c, n]) => (save.letters[c] || 0) >= n);
+    if (!done) return false;
+    for (const [c, n] of Object.entries(need)) save.letters[c] -= n;
+    save.sets++;
+    const r = lettersCfg().reward || {};
+    if (r.points) g.points += r.points;
+    if (r.prize) addPrize(r.prize);
+    return r;
+  }
   hud.setPack(g.pack.total, g.pack.total, { arrive: true });
   function hintForState() {
     if (g.state === 'ready') setHint(g.firstOpenDone ? '' : 'Put the opener on the edge of the cap, hold the mouse button, and lever it up');
@@ -293,6 +384,7 @@ async function main() {
   // ---------- slipping off the cap ----------
   function slip() {
     g.state = 'ready';
+    if (g.bottle) g.bottle.slipped = true;
     g.stats.slips++; g.stats.packSlips++;
     sound.slip();
     shake.add(0.45);
@@ -488,11 +580,16 @@ async function main() {
 
   // ---------- reading the cap: pay out ----------
   function reveal(entry, lines, ruined = false) {
-    if (!entry) { setTimeout(() => sound.lose(), 160); return; }
+    // every cap pays a few points (none if it foamed over)
+    const before = g.points;
+    const pts = payPoints(ruined || !entry);
+    setTimeout(() => { hud.setPoints(g.points, prizes.grand.points, g.points - before); if (pts) sound.coin(); }, 300);
+    const finish = (delay = 1.2) => { setTimeout(() => refreshProgress(), 420); checkTiers(delay); writeSave(); };
+    if (!entry) { setTimeout(() => sound.lose(), 160); finish(); return; }
     if (ruined) {
       setTimeout(() => sound.lose(), 160);
       hud.callout({ title: 'FOAMED OVER!', sub: 'PRIZE RUINED', fine: 'Sticky caps void all prizes. Let shaken bottles settle.' });
-      return;
+      finish(); return;
     }
     const a = entry.award || {};
     const win = prizes.isWin(entry);
@@ -512,8 +609,19 @@ async function main() {
         sound.play('clunk', { gain: 0.5, rate: 1.3 });
       }, 380);
     }
+    if (entry.collect) addPrize(entry.win || entry.id);
+    let spelled = null;
+    if (entry.letter) spelled = addLetter(entry.letter);
     if (win) hud.callout({ title: 'YOU WON!', sub: entry.win, fine: entry.finePrint || '', win: true });
     else if (entry.finePrint) hud.callout({ title: (lines || entry.lines).join(' '), fine: entry.finePrint });
+    if (spelled) {
+      setTimeout(() => {
+        hud.callout({ title: `YOU SPELLED ${lettersCfg().word}!`, sub: [spelled.points && `+${spelled.points.toLocaleString('en-US')} PTS`, spelled.prize].filter(Boolean).join(' + '), fine: 'Letters reset. Spell it again!', win: true, hold: 4 });
+        sound.win(); shake.add(0.35);
+        hud.setPoints(g.points, prizes.grand.points, spelled.points || 0);
+      }, 2600);
+    }
+    finish(spelled ? 6.8 : 2.8);
   }
 
   // ---------- drinking: lift, tip toward you, drain with a glug, toss the empty in the crate ----------
@@ -572,6 +680,7 @@ async function main() {
         sound.play('clunk', { gain: 0.45, rate: 1.15 });   // into the crate
         g.cash += f.depositCents;
         hud.setCash(g.cash, f.depositCents);
+        writeSave();
         setTimeout(() => sound.coin(), 90);
         if (g.state === 'waiting' && !g.swap && !g.statsOpen) { g.state = 'ready'; g.readyAt = performance.now(); hintForState(); }
       }
@@ -1194,7 +1303,10 @@ async function main() {
       hud.setPoints(g.points, prizes.grand.points);
       return ok ? `Loaded ${prizes.table.entries.length} prizes` : 'Could not load prizes.json (see console)';
     },
-    addPoints: (n) => { g.points += n; hud.setPoints(g.points, prizes.grand.points, n); },
+    addPoints: (n) => { g.points += n; hud.setPoints(g.points, prizes.grand.points, n); checkTiers(0.2); writeSave(); setTimeout(() => refreshProgress(), 300); },
+    resetSave: () => { localStorage.removeItem(SAVE_KEY); for (const k of Object.keys(save)) delete save[k]; save.prizes = {}; save.letters = {}; save.sets = 0; save.tiers = 0; g.cash = 0; g.points = 0; g.streak = 0; hud.setCash(0); refreshProgress(); },
+    giveLetters: () => { for (const c of 'FIGHTERET') save.letters[c] = Math.max(save.letters[c] || 0, [...'FIGHTERJET'].filter((x) => x === c).length); writeSave(); refreshProgress(); return 'All letters but J'; },
+    prizeBoard: () => showPrizeBoard(),
     addCaffeine: (n) => { g.caffeine = Math.max(0, g.caffeine + n); },
     addFull: (n) => { g.full = Math.max(0, g.full + n); },
     calmDown: () => { g.caffeine = 0; },
