@@ -70,6 +70,7 @@ export const DEFAULTS = {
     packSize: 6,            // bottles per pack
     depositCents: 5,        // paid per empty returned
     dingSpeed: 25,          // cm/s the opener has to be moving to ding the glass when it crosses the bottle
+    printContrast: 1.2,     // how dark and solid the cap ink is (0 = faint, 2 = bold)
     printFlaw: 0.55,        // cap print flaws: rotation, offset, uneven ink, missing dots, smears (0 = perfect)
     fizzVfx: 1.0,           // amount of spray, spritz, foam, vapour and bubbles when it opens
   },

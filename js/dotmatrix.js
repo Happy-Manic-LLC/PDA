@@ -78,7 +78,11 @@ function mulberry(seed) {
  * opts: { cx, cy, r (liner radius px), size: 'big'|'small', flaw (0..1), seed, smudged }
  */
 export function printCap(ctx, lines, opts) {
-  const { cx, cy, r, size = 'big', flaw = 0.5, seed = (Math.random() * 1e9) | 0, smudged = false } = opts;
+  const { cx, cy, r, size = 'big', flaw = 0.5, seed = (Math.random() * 1e9) | 0, smudged = false, contrast = 1 } = opts;
+  // contrast 0..2: how dark and solid the ink is (1 = default)
+  const C = Math.max(0, contrast);
+  const ink = Math.round(Math.max(0, 26 - 16 * C)), inkB = Math.round(Math.max(4, 38 - 22 * C));
+  const INK = (a) => `rgba(${ink},${ink},${inkB},${a})`;
   const rnd = mulberry(seed);
   const rs = () => rnd() * 2 - 1;
   lines = lines.map((l) => String(l).toUpperCase());
@@ -101,14 +105,14 @@ export function printCap(ctx, lines, opts) {
   const smearAng = rnd() * Math.PI * 2;
   const smearLen = (smudged ? 2.4 : 1.2) * pitch;
   // uneven ink: a slow gradient across the print plus weak "nozzle" rows
-  const gradAng = rnd() * Math.PI * 2, gradAmt = 0.55 * flaw;
-  const weakRow = (rnd() * 7) | 0, weakAmt = rnd() < 0.5 * flaw ? 0.5 : 0;
+  const gradAng = rnd() * Math.PI * 2, gradAmt = 0.55 * flaw / (0.5 + C);
+  const weakRow = (rnd() * 7) | 0, weakAmt = rnd() < 0.5 * flaw ? 0.5 / (0.5 + C) : 0;
 
   ctx.save();
   ctx.translate(cx + ox, cy + oy);
   ctx.rotate(rot);
-  const dotR = pitch * 0.36;
-  ctx.shadowColor = 'rgba(20,18,30,0.55)';
+  const dotR = pitch * (0.33 + 0.06 * Math.min(C, 1.5));
+  ctx.shadowColor = INK(0.45 + 0.2 * Math.min(C, 1.5));
   ctx.shadowBlur = pitch * 0.25;
 
   lines.forEach((line, li) => {
@@ -124,10 +128,10 @@ export function printCap(ctx, lines, opts) {
           const x = x0 + (ci * 6 + col) * pitch + rs() * pitch * 0.08;
           const y = y0 + row * pitch + rs() * pitch * 0.08;
           const grad = (Math.cos(gradAng) * x + Math.sin(gradAng) * y) / r;
-          let a = 0.92 - gradAmt * (0.5 + 0.5 * grad) - (row === weakRow ? weakAmt : 0) + rs() * 0.12 * flaw;
-          a = Math.max(0.12, Math.min(1, a));
+          let a = (0.86 + 0.12 * Math.min(C, 1.2)) - gradAmt * (0.5 + 0.5 * grad) - (row === weakRow ? weakAmt : 0) + rs() * 0.12 * flaw;
+          a = Math.max(0.1 + 0.35 * Math.min(C, 1.5), Math.min(1, a));
           const dr = dotR * (0.85 + rnd() * 0.3);
-          ctx.fillStyle = `rgba(22,20,34,${a})`;
+          ctx.fillStyle = INK(a);
           ctx.beginPath();
           ctx.arc(x, y, dr, 0, Math.PI * 2);
           ctx.fill();
@@ -135,7 +139,7 @@ export function printCap(ctx, lines, opts) {
             const steps = 4;
             for (let s = 1; s <= steps; s++) {
               const k = s / steps;
-              ctx.fillStyle = `rgba(22,20,34,${a * 0.28 * (1 - k * 0.6)})`;
+              ctx.fillStyle = INK(a * 0.28 * (1 - k * 0.6));
               ctx.beginPath();
               ctx.arc(x + Math.cos(smearAng) * smearLen * k, y + Math.sin(smearAng) * smearLen * k, dr * (1 + k * 0.4), 0, Math.PI * 2);
               ctx.fill();

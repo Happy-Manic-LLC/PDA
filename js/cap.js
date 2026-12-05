@@ -74,7 +74,7 @@ function materials(sheet) {
   return MATS;
 }
 
-function linerCanvas(sheet, lines, size, flaw, smudged) {
+function linerCanvas(sheet, lines, size, flaw, smudged, contrast = 1) {
   const S = 512;
   const c = document.createElement('canvas'); c.width = c.height = S;
   const x = c.getContext('2d');
@@ -82,7 +82,16 @@ function linerCanvas(sheet, lines, size, flaw, smudged) {
   const l = SHEET.liner, r = l.r * W;
   x.fillStyle = '#e8dfc9'; x.fillRect(0, 0, S, S);
   x.drawImage(sheet, l.cx * W - r, l.cy * H - r, r * 2, r * 2, 0, 0, S, S);
-  if (lines && lines.length) printCap(x, lines, { cx: S / 2, cy: S / 2, r: S / 2 * 0.96, size, flaw, smudged });
+  if (lines && lines.length) {
+    // a slightly paler liner under the print so the ink reads
+    const lift = 0.16 * Math.min(contrast, 2);
+    if (lift > 0) {
+      const gr = x.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2 * 0.9);
+      gr.addColorStop(0, `rgba(250,244,228,${lift})`); gr.addColorStop(1, 'rgba(250,244,228,0)');
+      x.fillStyle = gr; x.fillRect(0, 0, S, S);
+    }
+    printCap(x, lines, { cx: S / 2, cy: S / 2, r: S / 2 * 0.96, size, flaw, smudged, contrast });
+  }
   return c;
 }
 
@@ -96,7 +105,7 @@ export class Cap {
     this.basePos = Float32Array.from(this.geo.attributes.position.array);
     this.linerGeo = base.liner.clone();
     this.linerBase = Float32Array.from(this.linerGeo.attributes.position.array);
-    this.linerTex = new THREE.CanvasTexture(linerCanvas(sheet, entry.lines, entry.size, flaw, entry.smudged));
+    this.linerTex = new THREE.CanvasTexture(linerCanvas(sheet, entry.lines, entry.size, flaw, entry.smudged, entry.contrast ?? 1));
     this.linerTex.colorSpace = THREE.SRGBColorSpace; this.linerTex.anisotropy = 8;
     this.linerMat = new THREE.MeshStandardMaterial({ map: this.linerTex, roughness: 0.75, metalness: 0 });
 

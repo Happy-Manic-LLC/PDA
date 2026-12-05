@@ -157,7 +157,7 @@ async function main() {
   function newCapFor(count) {
     const entry = prizes.roll({ highHeartRate: false });
     const lines = entry.lines.map((l) => fillPlaceholders(l, { count }));
-    return { cap: new Cap(sheet, { lines, size: entry.size, smudged: entry.smudged }, T.feel.printFlaw), entry, lines };
+    return { cap: new Cap(sheet, { lines, size: entry.size, smudged: entry.smudged, contrast: T.feel.printContrast }, T.feel.printFlaw), entry, lines };
   }
 
   // The bottle is held up in front of you (left hand, out of frame), leaning toward the opener hand.

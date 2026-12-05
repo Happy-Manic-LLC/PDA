@@ -46,6 +46,7 @@ export function buildGui(sound, hooks = {}) {
   feel.add(f, 'fizzVfx', 0, 3, 0.01).name('Fizz VFX amount');
   feel.add(f, 'dingSpeed', 0, 150, 1).name('Ding: min opener speed (cm/s)');
   feel.add(f, 'printFlaw', 0, 1.5, 0.01).name('Cap print flaws (new caps)');
+  feel.add(f, 'printContrast', 0, 2, 0.01).name('Cap print contrast (new caps)');
 
   const loop = gui.addFolder('Loop (drink, pack, deposit)').close();
   loop.add(f, 'drinkSeconds', 0.3, 3, 0.05).name('Drink time (s)');
