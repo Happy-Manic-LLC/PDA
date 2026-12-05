@@ -1,0 +1,43 @@
+{
+  "_help": [
+    "Prize table. Edit this file, then press Reload prizes in the tuning panel (Debug folder) or refresh the page.",
+    "lines: what is printed under the cap, one entry per printed line. size: big (up to 3 lines, ~9 letters) or small (up to 4 lines, ~13 letters).",
+    "weight: how often it comes up compared to the others. 0 = never rolled at random.",
+    "{count} prints the bottle number as 1ST, 2ND, 9TH...",
+    "finePrint: shown in the HUD starburst, never on the cap.",
+    "win: shown in the starburst under YOU WON! Leave it out for losers.",
+    "award: cents (cash), points (toward the jet) or bottles (added to the six-pack).",
+    "next: the id of the cap that always comes right after this one.",
+    "onlyIf: highHeartRate = only rolled when the heart rate is high (milestone 3).",
+    "smudged: always printed smeared."
+  ],
+  "grandPrize": { "name": "FIGHTER JET", "points": 7000000 },
+  "entries": [
+    { "id": "please-drink-again", "lines": ["PLEASE", "DRINK", "AGAIN"], "size": "big", "weight": 300 },
+    { "id": "not-a-winner", "lines": ["NOT A", "WINNER"], "size": "big", "weight": 70, "finePrint": "But you knew that." },
+    { "id": "so-close", "lines": ["SO CLOSE", "(NOT", "REALLY)"], "size": "big", "weight": 55, "finePrint": "Odds of winning: 1 in 48,000,000" },
+    { "id": "legal", "lines": ["YOU LOST.", "LEGAL SAID", "BE DIRECT."], "size": "small", "weight": 45 },
+    { "id": "won-this-cap", "lines": ["YOU WON", "THIS CAP"], "size": "big", "weight": 50 },
+    { "id": "chance-to-win", "lines": ["YOU WON", "A CHANCE", "TO WIN"], "size": "big", "weight": 50 },
+    { "id": "coupon", "lines": ["COUPON", "FOR A", "COUPON"], "size": "big", "weight": 45 },
+    { "id": "one-more-bottle", "lines": ["YOU WON", "1 MORE", "BOTTLE"], "size": "big", "weight": 30, "win": "1 MORE BOTTLE", "finePrint": "Added to your six-pack.", "award": { "bottles": 1 } },
+    { "id": "five-cents", "lines": ["5 CENTS"], "size": "big", "weight": 45, "win": "5 CENTS", "award": { "cents": 5 } },
+    { "id": "hundred-points", "lines": ["100", "POINTS"], "size": "big", "weight": 50, "win": "100 POINTS", "finePrint": "Only 6,999,900 to go.", "award": { "points": 100 } },
+    { "id": "thats-your-nth", "lines": ["THAT'S", "YOUR {count}", "TODAY"], "size": "big", "weight": 40 },
+    { "id": "dentist", "lines": ["DENTIST", "SAYS HI"], "size": "big", "weight": 40 },
+    { "id": "sit-down", "lines": ["SIT DOWN"], "size": "big", "weight": 40, "onlyIf": "highHeartRate" },
+    { "id": "jet-not-real", "lines": ["THE JET", "IS NOT", "REAL"], "size": "big", "weight": 15, "next": "ignore-last-cap" },
+    { "id": "ignore-last-cap", "lines": ["IGNORE", "LAST CAP"], "size": "big", "weight": 0 },
+    { "id": "winner-star", "lines": ["WINNER*"], "size": "big", "weight": 40, "finePrint": "*Void where prohibited. Prohibited everywhere." },
+    { "id": "promo-ended", "lines": ["GRAND PRIZE!", "PROMO ENDED", "IN 1997"], "size": "small", "weight": 35 },
+    { "id": "guam", "lines": ["CLAIM IN", "PERSON. GUAM.", "TUESDAYS."], "size": "small", "weight": 35 },
+    { "id": "free-refill", "lines": ["FREE REFILL", "(BOTTLE NOT", "REFILLABLE)"], "size": "small", "weight": 35 },
+    { "id": "trapped", "lines": ["HELP. TRAPPED", "IN CAP", "FACTORY"], "size": "small", "weight": 30 },
+    { "id": "code", "lines": ["CODE:", "0O0O-O0O0", "-0OO0-O00O"], "size": "small", "weight": 30, "smudged": true },
+    { "id": "free-sock", "lines": ["FREE", "SOCK"], "size": "big", "weight": 15, "win": "FREE SOCK", "finePrint": "One sock." },
+    { "id": "free-llama", "lines": ["FREE", "LLAMA*"], "size": "big", "weight": 3, "win": "FREE LLAMA", "finePrint": "*Shipping extra" },
+    { "id": "used-zamboni", "lines": ["USED", "ZAMBONI"], "size": "big", "weight": 2, "win": "USED ZAMBONI" },
+    { "id": "free-submarine", "lines": ["FREE", "SUBMARINE*"], "size": "big", "weight": 1, "win": "FREE SUBMARINE", "finePrint": "*Pickup only" },
+    { "id": "free-jet", "lines": ["FREE JET*"], "size": "big", "weight": 0, "win": "FREE JET", "finePrint": "*Pilot, fuel, and runway sold separately" }
+  ]
+}

@@ -44,6 +44,14 @@ export function buildGui(sound, hooks = {}) {
   feel.add(f, 'putDownEnergy', 0, 2.5, 0.01).name('Set-down energy (arc, swing, rock)');
   feel.add(f, 'gasAt', 0.3, 1, 0.01).name('Gas hisses out at (lever 0-1)');
   feel.add(f, 'fizzVfx', 0, 3, 0.01).name('Fizz VFX amount');
+  feel.add(f, 'printFlaw', 0, 1.5, 0.01).name('Cap print flaws (new caps)');
+
+  const loop = gui.addFolder('Loop (drink, pack, deposit)').close();
+  loop.add(f, 'drinkSeconds', 0.3, 3, 0.05).name('Drink time (s)');
+  loop.add(f, 'drinkTilt', 0, 1.2, 0.01).name('Drink tip toward you');
+  loop.add(f, 'tossSeconds', 0.15, 1.5, 0.01).name('Toss into crate time (s)');
+  loop.add(f, 'packSize', 1, 12, 1).name('Bottles per pack (next pack)');
+  loop.add(f, 'depositCents', 0, 50, 1).name('Deposit per empty (cents)');
 
   const s = T.scene;
   const bd = gui.addFolder('Backdrop & camera').close();
@@ -110,7 +118,7 @@ export function buildGui(sound, hooks = {}) {
     const test = { play: () => { sound.unlock(); role === 'fizz' ? sound.startFizz() : sound.play(role); } };
     fo.add(test, 'play').name('▶ Random pick (as in game)');
   }
-  const synthLabels = { punch: 'Pop punch (synth, layered on every pop)', psst: 'Gas escaping (synth, seal breaks)', creak: 'Creak (synth)', hook: 'Hook click (synth)', flip: 'Flip swish (synth)', lose: 'Lose sting (synth)', win: 'Win sting (synth)', slip: 'Slip (synth)' };
+  const synthLabels = { punch: 'Pop punch (synth, layered on every pop)', psst: 'Gas escaping (synth, seal breaks)', creak: 'Creak (synth)', hook: 'Hook click (synth)', flip: 'Flip swish (synth)', lose: 'Lose sting (synth)', win: 'Win sting (synth)', slip: 'Slip (synth)', coin: 'Coin (deposit / cash, synth)', pack: 'New pack thud (synth)' };
   for (const role of SYNTH_ROLES) {
     const r = T.sound.roles[role];
     const fo = snd.addFolder(synthLabels[role]).close();
@@ -130,6 +138,20 @@ export function buildGui(sound, hooks = {}) {
 
   const dbg = gui.addFolder('Debug').close();
   if (hooks.newBottle) dbg.add(hooks, 'newBottle').name('Skip to a fresh bottle');
+  if (hooks.forceCap) {
+    const pick = { next: '(random)' };
+    const dmsg = { msg: 'Pick a cap to test it' };
+    let ctl = null;
+    const fill = () => {
+      if (ctl) ctl.destroy();
+      ctl = dbg.add(pick, 'next', ['(random)', ...hooks.prizeIds()]).name('Next cap')
+        .onChange((id) => { if (id !== '(random)') { dmsg.msg = hooks.forceCap(id); dmsgCtl.updateDisplay(); } });
+    };
+    fill();
+    dbg.add({ reload: async () => { dmsg.msg = await hooks.reloadPrizes(); dmsgCtl.updateDisplay(); fill(); } }, 'reload').name('Reload prizes.json');
+    dbg.add({ add: () => hooks.addPoints(100000) }, 'add').name('Give 100,000 jet points');
+    const dmsgCtl = dbg.add(dmsg, 'msg').name('').disable();
+  }
 
   gui.hide();
   const toggle = () => (gui._hidden ? gui.show() : gui.hide());

@@ -1,6 +1,6 @@
 # Please Drink Again: prototype
 
-Milestone 1, the open. You lever a crown cap off a cold bottle, it pops onto the desk, you flip it to read it, and a fresh bottle slides in.
+Milestones 1 and 2: the open and the loop. You lever a crown cap off a cold bottle, it pops onto the desk, you flip it to read what you won (usually nothing), the bottle gets drunk and tossed in the crate for a 5 cent deposit, and the next one comes up. Six bottles to a pack.
 
 ## Run it
 
@@ -18,7 +18,9 @@ Opening `index.html` directly from disk will not work, because browsers block lo
 
 - You hold the bottle up in your left hand. Move the opener to the front-right edge of the cap. It snaps on and a glint appears.
 - Hold the mouse button and drag up to lift the handle. Let go early and the cap springs back.
-- After the pop you set the bottle down on the desk, and the cursor turns into a grab hand. Grab the cap to flip it and read it. Click again to put it down, and the next bottle comes up into your hand.
+- After the pop you set the bottle down on the desk, and the cursor turns into a grab hand. Grab the cap to flip it and read it. Click again to put it down.
+- Then the bottle is drunk (about a second, with a glug), the empty is tossed into the crate for the deposit, and the next bottle comes up into your hand. After the last bottle of a pack, a new six-pack lands.
+- HUD: cash and deposit ticks (top left), grand prize jet points (top right), bottles left in the pack (bottom right), and a starburst for wins and fine print (top center).
 
 ## Tune it (no code)
 
@@ -26,8 +28,11 @@ Press **Tab** (or `` ` ``) for the tuning panel. Every change is live.
 
 - **Open feel**: lever resistance, resistance build-up, pop threshold, opener weight, strain tremor, cap bend, let-go wobble, hook tolerance, launch force, spin, shake, slowdown, opener kick, the opener's resting angle, roll and handle direction, read distance, how long you hold the opened bottle and how fast you set it down, bottle slide time, and **Fizz VFX amount** (foam burst, spray and foam head on the pop).
 - **Backdrop & camera**: blur amount, where the blur starts and where it reaches full strength, backdrop brightness, dimming while reading, camera framing, where the held bottle sits, and the **set-down area** (the left-hand patch of desk where the opened bottle lands at a random spot).
+- **Loop**: drink time, how far the bottle tips toward you, toss-into-crate time, bottles per pack, deposit per empty. **Cap print flaws** is in Open feel.
 - **Light & bottle**: exposure, window key light, cool rim light, fill, reflections, cherry glow, condensation, glass highlights, contact shadow, red light on the desk.
 - **Sound**: master volume, pop variety (every open plays a different pop file, cycling through all of them, with its own pitch and tone, and sometimes a second pop layered on), and how often a longer "open" file replaces the pop (off by default). One folder per role, each with a volume, pitch variation, and every file with a **use** checkbox and a **▶** play button. **Opening sequence**: as you lever near the end, the seal breaks and gas hisses out ("Gas hisses out at" in Open feel), then the pop follows a moment later ("Gas hiss lead before pop"). "Pop: punch/density" makes every pop hit harder. The synth sounds (pop punch, gas escaping, creak, hook click, flip, lose, win, slip) have their own folders. **Pop punch** is a low thump and click layered under every pop to make it hit harder; turn its volume up or down there.
+
+- **Debug**: **Next cap** lets you pick any prize to test it (it reprints the cap in your hand if you have not started levering). **Reload prizes.json** picks up edits to the prize table without restarting. **Give 100,000 jet points** to see the bar move.
 
 Click **💾 Save as defaults** to write your settings to `config/tuning.json`. The previous file is kept as `config/tuning.backup.json`. **↺ Revert** reloads the saved defaults.
 
@@ -36,10 +41,14 @@ Click **💾 Save as defaults** to write your settings to `config/tuning.json`. 
 | What | File |
 |---|---|
 | Tuning defaults (feel, scene, sound choices) | `config/tuning.json` (code fallbacks in `js/tuning.js`) |
-| Prize table | Milestone 2. It will be `config/prizes.json`. For now every cap is set in `js/main.js` (`M1_ENTRY`). |
+| Prize table (cap text, weights, fine print, awards) | `config/prizes.json`, with editing notes at the top of the file |
 | Cap text printing (5x7 dot font, print flaws, `{count}` placeholder) | `js/dotmatrix.js` |
 | Sounds | `assets/audio/` (copied from `../audio`) |
 | Room plate, cap reference | `assets/img/` |
+
+## The prize table
+
+Each entry in `config/prizes.json` has the printed `lines`, a `size` (big or small) and a `weight`. A weight is relative: an entry with 300 comes up ten times as often as one with 30, and 0 means it never comes up at random. Optional fields: `finePrint` (HUD only), `win` (the prize name under YOU WON!), `award` (`cents`, `points` or `bottles`), `next` (the cap that always follows), `smudged`, and `onlyIf: "highHeartRate"` (waits for milestone 3). With the starter weights about 86% of caps are losers. If a line is too long for its size, the browser console says so and it prints smaller.
 
 ## Put it on GitHub Pages
 

@@ -1,4 +1,4 @@
-// Please Drink Again: milestone 1, the open.
+// Please Drink Again: milestone 2, the loop.
 import * as THREE from 'three';
 import { T, loadTuning } from './tuning.js';
 import { Backdrop } from './backdrop.js';
@@ -9,6 +9,8 @@ import { Sound } from './audio.js';
 import { Foam, FoamHead, Shake } from './fx.js';
 import { buildGui } from './gui.js';
 import { fillPlaceholders } from './dotmatrix.js';
+import { prizes } from './prizes.js';
+import { Hud } from './hud.js';
 
 const $ = (id) => document.getElementById(id);
 const frameEl = $('frame'), stageEl = $('stage');
@@ -25,8 +27,6 @@ function loadImage(src) {
   return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
 }
 
-// For milestone 1 every cap says the same thing.
-const M1_ENTRY = { lines: ['PLEASE', 'DRINK', 'AGAIN'], size: 'big' };
 
 async function main() {
   await loadTuning();
@@ -35,6 +35,7 @@ async function main() {
     loadImage('assets/img/room-plate.png'),
     loadImage('assets/img/cap-sheet.png'),
     sound.load('assets/audio'),
+    prizes.load(),
   ]);
   $('loading').remove();
 
@@ -44,6 +45,7 @@ async function main() {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.localClippingEnabled = true;   // bottles drain with a clip plane
   stageEl.appendChild(renderer.domElement);
   const canvas = renderer.domElement;
 
@@ -145,11 +147,17 @@ async function main() {
     hitstop: 0, timeScale: 1,
     count: 0, readyAt: performance.now(), times: [],
     firstOpenDone: false,
+    cash: 0, points: 0,                 // cents, jet points
+    pack: { total: T.feel.packSize, opened: 0 },
+    drinking: null,
   };
+  const hud = new Hud($('hud'));
 
+  // roll what's under the cap when the bottle is made; the payout happens when you read it
   function newCapFor(count) {
-    const entry = { ...M1_ENTRY, lines: M1_ENTRY.lines.map((l) => fillPlaceholders(l, { count })) };
-    return new Cap(sheet, entry, 0.55);
+    const entry = prizes.roll({ highHeartRate: false });
+    const lines = entry.lines.map((l) => fillPlaceholders(l, { count }));
+    return { cap: new Cap(sheet, { lines, size: entry.size, smudged: entry.smudged }, T.feel.printFlaw), entry, lines };
   }
 
   // The bottle is held up in front of you (left hand, out of frame), leaning toward the opener hand.
@@ -163,7 +171,8 @@ async function main() {
     const b = new Bottle();
     b.contactShadow.visible = false; b.glow.visible = false; // not on the desk
     poseBottle(b, dy);
-    const cap = newCapFor(g.count + 1);
+    const { cap, entry, lines } = newCapFor(g.count + 1);
+    b.entry = entry; b.capLines = lines;
     b.capSeat.add(cap.group);
     b.foamHead = new FoamHead();
     b.foamHead.mesh.position.y = BOTTLE_TOP - 0.15;
@@ -209,15 +218,18 @@ async function main() {
   }
 
   // ---------- hint / HUD ----------
-  const hintEl = $('hint'), countEl = $('count');
+  const hintEl = $('hint');
   function setHint(text) { hintEl.textContent = text; hintEl.style.opacity = text ? 1 : 0; }
   function updateCount() {
     const t = g.times;
     const last = t.length ? t[t.length - 1] : null;
     const avg = t.length ? t.reduce((a, b) => a + b, 0) / t.length : null;
-    countEl.innerHTML = `OPENED ${g.count}<small>${last != null ? `last ${last.toFixed(1)}s · avg ${avg.toFixed(1)}s` : 'time per open shows here'}</small>`;
+    hud.setStats(`Opened ${g.count}${last != null ? `  ·  last ${last.toFixed(1)}s  ·  avg ${avg.toFixed(1)}s` : ''}`);
   }
   updateCount();
+  hud.setCash(g.cash);
+  hud.setPoints(g.points, prizes.grand.points);
+  hud.setPack(g.pack.total, g.pack.total, { arrive: true });
   function hintForState() {
     if (g.state === 'ready') setHint(g.firstOpenDone ? '' : 'Put the opener on the edge of the cap, hold the mouse button, and lever it up');
     else if (g.state === 'hooked') setHint(g.firstOpenDone ? '' : 'Keep dragging up…');
@@ -273,6 +285,8 @@ async function main() {
     g.count++;
     g.firstOpenDone = true;
     updateCount();
+    g.pack.opened++;
+    hud.setPack(g.pack.total, g.pack.total - g.pack.opened);
 
     // the gas always gets out a moment before the cap goes
     if (!g.bottle.gasT) { g.bottle.gasT = now; sound.sealHiss(); }
@@ -300,7 +314,7 @@ async function main() {
     const vel = new THREE.Vector3((target.x - pos.x) / tFlight, vy, (target.z - pos.z) / tFlight);
     const spin = new THREE.Vector3(rand(-1, 1) * 0.6, rand(-1, 1) * 0.4, rand(0.7, 1)).normalize()
       .multiplyScalar(rand(14, 22) * T.feel.capSpin);
-    g.flying = { cap, vel, spin, bounces: 0, phase: 'air', target, t: 0 };
+    g.flying = { cap, vel, spin, bounces: 0, phase: 'air', target, t: 0, entry: b.entry, lines: b.capLines };
     g.cap = null;
     g.state = 'flying';
     g.p = 0; g.pv = 0;
@@ -373,7 +387,7 @@ async function main() {
     g.state = 'flipping';
     const from = { pos: f.cap.group.position.clone(), q: f.cap.group.quaternion.clone() };
     const axis = new THREE.Vector3(1, 0, 0);
-    g.inspect = { cap: f.cap, t: 0, from, axis, rest: f.cap.group.position.clone() };
+    g.inspect = { cap: f.cap, t: 0, from, axis, rest: f.cap.group.position.clone(), entry: f.entry, lines: f.lines };
     hintForState();
   }
 
@@ -388,8 +402,89 @@ async function main() {
     i.toQ = yaw.multiply(flipQ);
     i.toPos = new THREE.Vector3(i.rest.x, CAP_H + 0.02, i.rest.z);
     backdropDimTarget = 1;
-    startSwap();
+    startDrink(g.bottle);
     hintForState();
+  }
+
+  // ---------- reading the cap: pay out ----------
+  function reveal(entry, lines) {
+    if (!entry) { setTimeout(() => sound.lose(), 160); return; }
+    const a = entry.award || {};
+    const win = prizes.isWin(entry);
+    setTimeout(() => (win ? sound.win() : sound.lose()), 160);
+    if (a.cents) {
+      g.cash += a.cents;
+      setTimeout(() => { hud.setCash(g.cash, a.cents); sound.coin(true); }, 380);
+    }
+    if (a.points) {
+      g.points += a.points;
+      setTimeout(() => { hud.setPoints(g.points, prizes.grand.points, a.points); sound.coin(true); }, 380);
+    }
+    if (a.bottles) {
+      g.pack.total += a.bottles;
+      setTimeout(() => {
+        hud.setPack(g.pack.total, g.pack.total - g.pack.opened, { added: true });
+        sound.play('clunk', { gain: 0.5, rate: 1.3 });
+      }, 380);
+    }
+    if (win) hud.callout({ title: 'YOU WON!', sub: entry.win, fine: entry.finePrint || '', win: true });
+    else if (entry.finePrint) hud.callout({ title: (lines || entry.lines).join(' '), fine: entry.finePrint });
+  }
+
+  // ---------- drinking: lift, tip toward you, drain with a glug, toss the empty in the crate ----------
+  function startDrink(b) {
+    if (!b || !b.open) { startSwap(); return; }
+    finishPutDown(b);
+    b.drink = { t: 0, phase: 'lift', from: b.group.position.clone() };
+    g.drinking = b;
+  }
+  const DRINK_LIFT = 0.25;
+  const CRATE = new THREE.Vector3(-62, 14, -22);   // off the left edge, where the crate on the desk is
+  function updateDrink(dt) {
+    const b = g.drinking;
+    if (!b) return;
+    const d = b.drink, f = T.feel;
+    d.t += dt;
+    const lifted = new THREE.Vector3(d.from.x + 2, 6, d.from.z + 5);
+    if (d.phase === 'lift') {
+      const k = smooth(clamp(d.t / DRINK_LIFT, 0, 1));
+      b.group.position.copy(d.from).lerp(lifted, k);
+      b.group.rotation.set(f.drinkTilt * k, 0, 0);
+      b.contactShadow.visible = b.glow.visible = k < 0.3;
+      if (d.t >= DRINK_LIFT) {
+        d.phase = 'drain'; d.t = 0;
+        const buf = sound.buffers.glug_01;
+        sound.play('glug', { rate: buf ? clamp(buf.duration / f.drinkSeconds, 0.75, 1.4) : 1 });
+        sound.stopFizz(f.drinkSeconds * 0.8);
+      }
+    } else if (d.phase === 'drain') {
+      const k = clamp(d.t / f.drinkSeconds, 0, 1);
+      b.fill = 1 - smooth(k);
+      b.fizz = 0.6;
+      // gulps: little bobs, and it tips a bit further as it empties
+      b.group.position.copy(lifted).add(new THREE.Vector3(0, Math.sin(k * Math.PI * 8) * 0.25 * (1 - k), 0));
+      b.group.rotation.set(f.drinkTilt * (1 + 0.35 * k), 0, 0);
+      if (k >= 1) {
+        d.phase = 'toss'; d.t = 0;
+        d.tossFrom = b.group.position.clone(); d.rot = b.group.rotation.x;
+        b.fill = 0;
+        startSwap();
+      }
+    } else if (d.phase === 'toss') {
+      const k = clamp(d.t / f.tossSeconds, 0, 1);
+      b.group.position.copy(d.tossFrom).lerp(CRATE, easeInCubic(k) * 0.6 + k * 0.4);
+      b.group.position.y += Math.sin(k * Math.PI) * 9;
+      b.group.rotation.set(d.rot * (1 - k), 0, k * 1.9);
+      if (k >= 1) {
+        scene.remove(b.group); b.dispose();
+        g.drinking = null;
+        sound.play('clunk', { gain: 0.45, rate: 1.15 });   // into the crate
+        g.cash += f.depositCents;
+        hud.setCash(g.cash, f.depositCents);
+        setTimeout(() => sound.coin(), 90);
+        if (g.state === 'waiting' && !g.swap) { g.state = 'ready'; g.readyAt = performance.now(); hintForState(); }
+      }
+    }
   }
 
   let backdropDimTarget = 1;
@@ -454,12 +549,16 @@ async function main() {
   const bottleIsHeld = (b) => !b.putDown;
 
   // ---------- bottle swap ----------
+  // the next bottle comes up into your hand; a fresh pack lands when this one is used up
   function startSwap() {
-    const old = g.bottle;
-    finishPutDown(old);
-    sound.stopFizz(0.6);
+    if (g.pack.opened >= g.pack.total) {
+      g.pack = { total: T.feel.packSize, opened: 0 };
+      hud.setPack(g.pack.total, g.pack.total, { arrive: true });
+      hud.callout({ title: g.pack.total === 6 ? 'NEW SIX-PACK!' : 'NEW PACK!', hold: 1.8 });
+      sound.pack();
+    }
     const s = spawnBottle(-SWAP_DROP);
-    g.swap = { old, oldX: old.group.position.x, t: 0, landed: false };
+    g.swap = { t: 0, landed: false };
     g.bottle = s.b; g.cap = s.cap;
   }
 
@@ -664,7 +763,7 @@ async function main() {
           i.t = 0;
           i.reveal = 0;
           hintForState();
-          setTimeout(() => sound.lose(), 160);
+          reveal(i.entry, i.lines);
         }
       }
     } else if (g.state === 'inspect') {
@@ -689,7 +788,7 @@ async function main() {
         g.deskCaps.push(i.cap);
         while (g.deskCaps.length > 24) { const old = g.deskCaps.shift(); scene.remove(old.group); old.dispose(); }
         g.inspect = null; g.flying = null;
-        if (!g.swap) { g.state = 'ready'; g.readyAt = performance.now(); }
+        if (!g.swap && !g.drinking) { g.state = 'ready'; g.readyAt = performance.now(); }
         else g.state = 'waiting';
         hintForState();
       }
@@ -702,8 +801,6 @@ async function main() {
     s.t += dt;
     const D = T.feel.swapSeconds;
     const k = clamp(s.t / D, 0, 1);
-    // the empty slides away along the desk while the next one comes up into your hand
-    s.old.group.position.x = deskSpot(s.old).x - easeInCubic(clamp(s.t / (D * 0.8), 0, 1)) * 45; // off to the left
     poseBottle(g.bottle, -SWAP_DROP * (1 - easeOutBack(k, 0.9)));
     if (k >= 1 && !s.landed) {
       s.landed = true;
@@ -711,8 +808,6 @@ async function main() {
       shake.add(0.12);
     }
     if (k >= 1) {
-      scene.remove(s.old.group);
-      s.old.dispose();
       g.swap = null;
       if (g.state === 'waiting' || g.state === 'ready') { g.state = 'ready'; g.readyAt = performance.now(); }
       hintForState();
@@ -737,26 +832,51 @@ async function main() {
     updateSwap(dt);
     g.bottle.update(dt);
     g.bottle.foamHead.update(dt, MOUTH_R);
-    if (g.swap) { g.swap.old.update(dt); g.swap.old.foamHead.update(dt, MOUTH_R); }
+    updateDrink(dt);
+    if (g.drinking && g.drinking !== g.bottle) { g.drinking.update(dt); g.drinking.foamHead.update(dt, MOUTH_R); }
     foam.update(dt);
     shake.update(realDt, T.feel.shake);
     renderer.render(scene, camera);
     requestAnimationFrame(tick);
   }
 
+  // swap the cap on the bottle in your hand for a freshly rolled (or chosen) one
+  function reprintCap() {
+    if (g.state !== 'ready' || g.swap || !g.cap || g.p > 0.001) return false;
+    const b = g.bottle;
+    b.capSeat.remove(g.cap.group); g.cap.dispose();
+    const { cap, entry, lines } = newCapFor(g.count + 1);
+    b.entry = entry; b.capLines = lines;
+    b.capSeat.add(cap.group);
+    g.cap = cap;
+    return true;
+  }
   buildGui(sound, {
     newBottle: () => {
-      if (g.swap || g.state === 'hooked') return;
+      if (g.swap || g.drinking || g.state === 'hooked') return;
       if (g.inspect) { startPutDown(); return; }
       if (g.flying) { scene.remove(g.flying.cap.group); g.flying = null; }
       g.state = 'waiting';
-      startSwap();
+      if (g.bottle.open) startDrink(g.bottle);
+      else { scene.remove(g.bottle.group); g.bottle.dispose(); startSwap(); }
     },
+    prizeIds: () => prizes.table.entries.map((e) => e.id),
+    forceCap: (id) => {
+      prizes.queued = id;
+      return reprintCap() ? 'Reprinted the cap in your hand' : 'The next bottle gets it';
+    },
+    reloadPrizes: async () => {
+      const ok = await prizes.load();
+      hud.setPoints(g.points, prizes.grand.points);
+      return ok ? `Loaded ${prizes.table.entries.length} prizes` : 'Could not load prizes.json (see console)';
+    },
+    addPoints: (n) => { g.points += n; hud.setPoints(g.points, prizes.grand.points, n); },
   });
 
   // expose for debugging in the console
   window.PDA = {
-    g, T, scene, camera, sound, mouse, renderer, foam,
+    g, T, scene, camera, sound, mouse, renderer, foam, hud, prizes,
+    fn: { pop, startFlip, startPutDown, startDrink, startSwap },
   };
   requestAnimationFrame(tick);
 }

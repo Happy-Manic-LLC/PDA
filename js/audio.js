@@ -340,6 +340,33 @@ export class Sound {
     });
   }
 
+  // Deposit / cash tick: a small two-note coin.
+  coin(big = false) {
+    const r = this._role('coin');
+    const t = this.ctx.currentTime;
+    const dest = this._gainNode(r.volume * (big ? 1.2 : 1));
+    const p = 1 + rand(-r.pitchVar, r.pitchVar);
+    this._ping(t, 1976 * p, 0.09, 0.22, dest, 'square');
+    this._ping(t + 0.07, 2637 * p, big ? 0.45 : 0.3, 0.2, dest, 'square');
+    this._ping(t + 0.07, 5274 * p, 0.2, 0.05, dest);
+    this._noiseBurst(t, 0.01, 6000, 2, 0.25, dest);
+  }
+
+  // A new six-pack dropped on the desk: cardboard thud and a rattle of glass.
+  pack() {
+    const r = this._role('pack');
+    const t = this.ctx.currentTime;
+    const dest = this._gainNode(r.volume);
+    const o = this.ctx.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.15);
+    const og = this.ctx.createGain();
+    og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(0.9, t + 0.006);
+    og.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+    o.connect(og).connect(dest); o.start(t); o.stop(t + 0.25);
+    this._noiseBurst(t, 0.09, 380, 0.8, 0.6, dest, 'lowpass');
+    for (let i = 0; i < 5; i++) this.play('clunk', { gain: 0.18 + Math.random() * 0.15, rate: 1.1 + Math.random() * 0.4, delay: 0.03 + i * rand(0.03, 0.06) });
+  }
+
   // Opener skidding off the cap: scrape + clank.
   slip() {
     const r = this._role('slip');

@@ -11,7 +11,7 @@ export const SOUND_FILES = {
   fizz: ['fizz_loop_01'],
   spray: ['spray_01'],
 };
-export const SYNTH_ROLES = ['punch', 'psst', 'creak', 'hook', 'flip', 'lose', 'win', 'slip'];
+export const SYNTH_ROLES = ['punch', 'psst', 'creak', 'hook', 'flip', 'lose', 'win', 'slip', 'coin', 'pack'];
 
 function soundDefaults() {
   const roles = {};
@@ -25,6 +25,8 @@ function soundDefaults() {
   roles.hiss.volume = 0.9;
   roles.fizz.volume = 0.35;
   roles.creak.volume = 0.7;
+  roles.coin.volume = 0.5;
+  roles.pack.volume = 0.8;
   roles.pop.pitchVar = 0.12;
   return { master: 0.9, openChance: 0, popLayerChance: 0.35, popToneVar: 0.6, popDrive: 1.5, hissLead: 0.07, hissWithPop: true, fizzSeconds: 4, roles };
 }
@@ -50,12 +52,18 @@ export const DEFAULTS = {
     openerYaw: 0.75,        // radians the handle points right of straight-at-you
     inspectDistance: 13,    // cm from camera when you hold the cap up to read
     inspectHold: 0,         // seconds before the cap goes back down on its own (0 = wait for click)
-    swapSeconds: 0.55,
+    swapSeconds: 0.55,      // next bottle coming up into your hand
     putDownDelay: 0.3,      // seconds the opened bottle stays in your hand after the pop
     putDownSeconds: 0.55,   // how long setting it on the desk takes
     putDownEnergy: 1,       // how big the set-down arc, swing and landing rock are
     gasAt: 0.9,             // how far through the lever (0-1) the seal breaks and gas hisses out
-    fizzVfx: 1.0,           // amount of spray, spritz, foam, vapour and bubbles when it opens      // fresh bottle slide-in time
+    drinkSeconds: 1.0,      // how long the bottle takes to drain (glug)
+    drinkTilt: 0.45,        // how far the bottle tips toward you while drinking (radians)
+    tossSeconds: 0.45,      // the empty flying off into the crate
+    packSize: 6,            // bottles per pack
+    depositCents: 5,        // paid per empty returned
+    printFlaw: 0.55,        // cap print flaws: rotation, offset, uneven ink, missing dots, smears (0 = perfect)
+    fizzVfx: 1.0,           // amount of spray, spritz, foam, vapour and bubbles when it opens
   },
   scene: {
     blurAmount: 16,         // px radius of blur at the top of the room

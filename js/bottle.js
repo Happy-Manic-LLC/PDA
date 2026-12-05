@@ -252,7 +252,12 @@ export class Bottle {
     this.group = new THREE.Group();
     this.group.name = 'bottle';
 
-    this.liquid = new THREE.Mesh(s.liquidGeo, s.liquid);
+    // each bottle gets its own liquid material so it can drain on its own (a clip plane at the surface)
+    this.liquidMat = s.liquid.clone();
+    this.clip = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1e4);
+    this.liquidMat.clippingPlanes = [this.clip];
+    this.liquidMat.clipShadows = true;
+    this.liquid = new THREE.Mesh(s.liquidGeo, this.liquidMat);
     this.liquid.renderOrder = 1;
     this.liquid.castShadow = true;
     this.group.add(this.liquid);
@@ -295,6 +300,16 @@ export class Bottle {
     this.group.add(this.bubbles);
     this.fizz = 0.15; // bubble rate; jumps after opening
 
+    // the liquid surface, shown once the level drops (stays level when the bottle tilts)
+    this.surface = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshStandardMaterial({
+      color: 0x8a0610, emissive: 0xff1020, emissiveIntensity: 0.35, roughness: 0.15, transparent: true, opacity: 0.92,
+      side: THREE.DoubleSide, depthWrite: false,
+    }));
+    this.surface.renderOrder = 1.2;
+    this.surface.visible = false;
+    this.group.add(this.surface);
+    this.fill = 1;
+
     this.capSeat = new THREE.Object3D();
     this.capSeat.position.y = BOTTLE_TOP - 0.28;
     this.group.add(this.capSeat);
@@ -312,6 +327,8 @@ export class Bottle {
   update(dt) {
     const s = shared();
     const arr = this.bubbles.geometry.attributes.position.array;
+    const level = this.levelY();
+    this._updateLevel(s, level);
     this.fizz = Math.max(this.open ? 0.35 : 0.12, this.fizz - dt * 0.12);
     for (let i = 0; i < this.bubbleData.length; i++) {
       let b = this.bubbleData[i];
@@ -324,15 +341,40 @@ export class Bottle {
       const rMax = radiusAt(s.outerPts, b.y) - 0.3;
       const rr = Math.hypot(b.x, b.z);
       if (rr > rMax && rr > 0) { b.x *= rMax / rr; b.z *= rMax / rr; }
-      if (b.y > FILL_HEIGHT - 0.1) { b.active = false; arr[i * 3 + 1] = -100; continue; }
+      if (b.y > level - 0.1) { b.active = false; arr[i * 3 + 1] = -100; continue; }
       arr[i * 3] = b.x + Math.sin(b.ph) * 0.03; arr[i * 3 + 1] = b.y; arr[i * 3 + 2] = b.z;
     }
     this.bubbles.geometry.attributes.position.needsUpdate = true;
     this.contactShadow.material.opacity = T.scene.shadowOpacity * 1.6;
-    this.glow.material.opacity = T.scene.cherryBounce;
+    this.glow.material.opacity = T.scene.cherryBounce * (0.25 + 0.75 * this.fill);
+    this.liquidMat.emissiveIntensity = T.scene.liquidGlow;
+  }
+
+  // height (bottle space) of the liquid surface for the current fill 0..1
+  levelY() { return 0.38 + (FILL_HEIGHT - 0.38) * this.fill; }
+
+  _updateLevel(s, level) {
+    const full = this.fill >= 0.999;
+    this.surface.visible = !full && this.fill > 0.004;
+    this.liquid.visible = this.fill > 0.004;
+    if (full) { this.clip.constant = 1e4; return; }
+    this.group.updateMatrixWorld(true);
+    const p = new THREE.Vector3(0, level, 0).applyMatrix4(this.group.matrixWorld);
+    this.clip.constant = p.y;   // keep everything below the surface height (world space, so it stays level)
+    // surface disc: at the axis point, world-horizontal, a little wider when the bottle tilts
+    const gq = this.group.getWorldQuaternion(new THREE.Quaternion());
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(gq);
+    const stretch = 1 / Math.max(0.5, up.y);
+    const r = Math.max(0.05, radiusAt(s.outerPts, level) - 0.22);
+    this.surface.position.set(0, level, 0);
+    this.surface.quaternion.copy(gq).invert().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2));
+    this.surface.scale.set(r * stretch, r * stretch, 1);
+    this.surface.material.emissiveIntensity = 0.35 * T.scene.liquidGlow / 0.55;
   }
 
   dispose() {
+    this.liquidMat.dispose();
+    this.surface.geometry.dispose(); this.surface.material.dispose();
     this.bubbles.geometry.dispose();
     this.bubbles.material.dispose();
     this.contactShadow.geometry.dispose(); this.contactShadow.material.dispose();
