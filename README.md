@@ -17,6 +17,7 @@ Opening `index.html` directly from disk will not work, because browsers block lo
 ## Play
 
 - You hold the bottle up in your left hand. Move the opener to the front-right edge of the cap. It snaps on and a glint appears.
+- Swing the opener across the bottle and it dings the glass (higher on the neck, duller when full).
 - Hold the mouse button and drag up to lift the handle. Let go early and the cap springs back.
 - After the pop you set the bottle down on the desk, and the cursor turns into a grab hand. Grab the cap to flip it and read it. Click again to put it down.
 - Then the bottle is drunk (about a second, with a glug), the empty is tossed into the crate for the deposit, and the next bottle comes up into your hand. After the last bottle of a pack, a new six-pack lands.

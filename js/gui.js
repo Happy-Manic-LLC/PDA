@@ -44,6 +44,7 @@ export function buildGui(sound, hooks = {}) {
   feel.add(f, 'putDownEnergy', 0, 2.5, 0.01).name('Set-down energy (arc, swing, rock)');
   feel.add(f, 'gasAt', 0.3, 1, 0.01).name('Gas hisses out at (lever 0-1)');
   feel.add(f, 'fizzVfx', 0, 3, 0.01).name('Fizz VFX amount');
+  feel.add(f, 'dingSpeed', 0, 150, 1).name('Ding: min opener speed (cm/s)');
   feel.add(f, 'printFlaw', 0, 1.5, 0.01).name('Cap print flaws (new caps)');
 
   const loop = gui.addFolder('Loop (drink, pack, deposit)').close();
@@ -119,7 +120,7 @@ export function buildGui(sound, hooks = {}) {
     const test = { play: () => { sound.unlock(); role === 'fizz' ? sound.startFizz() : sound.play(role); } };
     fo.add(test, 'play').name('▶ Random pick (as in game)');
   }
-  const synthLabels = { punch: 'Pop punch (synth, layered on every pop)', psst: 'Gas escaping (synth, seal breaks)', creak: 'Creak (synth)', hook: 'Hook click (synth)', flip: 'Flip swish (synth)', lose: 'Lose sting (synth)', win: 'Win sting (synth)', slip: 'Slip (synth)', coin: 'Coin (deposit / cash, synth)', pack: 'New pack thud (synth)' };
+  const synthLabels = { punch: 'Pop punch (synth, layered on every pop)', psst: 'Gas escaping (synth, seal breaks)', creak: 'Creak (synth)', hook: 'Hook click (synth)', flip: 'Flip swish (synth)', lose: 'Lose sting (synth)', win: 'Win sting (synth)', slip: 'Slip (synth)', coin: 'Coin (deposit / cash, synth)', ding: 'Ding (opener taps the glass, synth)', pack: 'New pack thud (synth)' };
   for (const role of SYNTH_ROLES) {
     const r = T.sound.roles[role];
     const fo = snd.addFolder(synthLabels[role]).close();
@@ -131,6 +132,7 @@ export function buildGui(sound, hooks = {}) {
         if (role === 'creak') { for (let i = 0; i < 14; i++) setTimeout(() => sound.creak(i / 14, 0.6 + i / 28), i * 45); }
         else if (role === 'punch') sound.popPunch();
         else if (role === 'psst') sound.sealHiss();
+        else if (role === 'ding') sound.ding(Math.random(), 1, true);
         else sound[role]();
       },
     };

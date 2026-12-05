@@ -14,7 +14,7 @@ export const SOUND_FILES = {
 };
 // roles whose files are not .wav (the burps are the original MP3 downloads, level-matched in the game)
 export const FILE_EXT = { burp: 'mp3' };
-export const SYNTH_ROLES = ['punch', 'psst', 'creak', 'hook', 'flip', 'lose', 'win', 'slip', 'coin', 'pack'];
+export const SYNTH_ROLES = ['punch', 'psst', 'creak', 'hook', 'flip', 'lose', 'win', 'slip', 'coin', 'pack', 'ding'];
 
 function soundDefaults() {
   const roles = {};
@@ -32,6 +32,8 @@ function soundDefaults() {
   roles.burp.volume = 0.9;
   roles.burp.pitchVar = 0.08;
   roles.pack.volume = 0.8;
+  roles.ding.volume = 0.7;
+  roles.ding.pitchVar = 0.03;
   roles.pop.pitchVar = 0.12;
   return { master: 0.9, openChance: 0, popLayerChance: 0.35, popToneVar: 0.6, popDrive: 1.5, hissLead: 0.07, hissWithPop: true, burpChance: 0.3, fizzSeconds: 4, roles };
 }
@@ -67,6 +69,7 @@ export const DEFAULTS = {
     tossSeconds: 0.45,      // the empty flying off into the crate
     packSize: 6,            // bottles per pack
     depositCents: 5,        // paid per empty returned
+    dingSpeed: 25,          // cm/s the opener has to be moving to ding the glass when it crosses the bottle
     printFlaw: 0.55,        // cap print flaws: rotation, offset, uneven ink, missing dots, smears (0 = perfect)
     fizzVfx: 1.0,           // amount of spray, spritz, foam, vapour and bubbles when it opens
   },

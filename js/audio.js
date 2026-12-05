@@ -358,6 +358,23 @@ export class Sound {
     return true;
   }
 
+  // Opener knocking the glass: a bright ring. where 0 = body (lower), 1 = neck (higher);
+  // strength 0..1 from how fast it hit; full bottles ring duller than empties.
+  ding(where = 0.5, strength = 1, full = true) {
+    const r = this._role('ding');
+    if (!r.volume) return;
+    const t = this.ctx.currentTime;
+    const p = 1 + rand(-r.pitchVar, r.pitchVar);
+    const dest = this._gainNode(r.volume * (0.35 + 0.65 * strength));
+    const f = (1350 + 1500 * where) * (full ? 1 : 1.18) * p;
+    const ring = full ? 0.35 : 0.7;   // liquid damps the glass
+    this._ping(t, f, ring, 0.32, dest);
+    this._ping(t, f * 2.32, ring * 0.55, 0.16, dest);
+    this._ping(t, f * 4.25, ring * 0.3, 0.07, dest);
+    this._ping(t, f * 0.5, ring * 0.4, 0.05 * (full ? 1 : 0.4), dest, 'triangle');
+    this._noiseBurst(t, 0.006, 6500 * p, 1.2, 0.35 * strength, dest);   // the metal tick of contact
+  }
+
   // Deposit / cash tick: a small two-note coin.
   coin(big = false) {
     const r = this._role('coin');

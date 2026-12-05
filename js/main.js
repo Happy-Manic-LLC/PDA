@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { T, loadTuning } from './tuning.js';
 import { Backdrop } from './backdrop.js';
-import { Bottle, applySceneLooks, BOTTLE_TOP, MOUTH_R, softDiscTexture } from './bottle.js';
+import { Bottle, applySceneLooks, BOTTLE_TOP, MOUTH_R, softDiscTexture, radiusAt, bottleOutline } from './bottle.js';
 import { Cap, CAP_R, CAP_H } from './cap.js';
 import { Opener } from './opener.js';
 import { Sound } from './audio.js';
@@ -687,6 +687,42 @@ async function main() {
     } else glint.scale.setScalar(1.6);
   }
 
+  // ---------- tapping the glass ----------
+  // Sweep the opener across the bottle (not hooked) and it rings the glass where it crosses.
+  const dingState = { inside: false, last: new THREE.Vector3(), has: false, cool: 0, wob: 0, wobV: 0 };
+  function updateDing(dt) {
+    const d = dingState;
+    d.cool -= dt;
+    // little sway of the held bottle when it gets knocked
+    d.wobV += (-140 * d.wob - 9 * d.wobV) * dt; d.wob += d.wobV * dt;
+    if (!g.swap && bottleIsHeld(g.bottle)) g.bottle.group.rotation.z += d.wob;
+    const tip = opener.root.position;
+    const vel = d.has ? tip.distanceTo(d.last) / Math.max(dt, 1e-4) : 0;
+    const moveDir = d.has ? tip.clone().sub(d.last) : new THREE.Vector3();
+    d.last.copy(tip); d.has = true;
+    const active = opener.root.visible && g.state !== 'hooked' && !g.hookable && dt > 0;
+    if (!active) { d.inside = false; return; }
+    const b = g.bottle;
+    // Does the tip cover the bottle as you see it? Closest pass of the camera ray through the tip
+    // to the bottle's axis, compared with the glass radius at that height.
+    const o = b.group.worldToLocal(camera.position.clone());
+    const dir = b.group.worldToLocal(tip.clone()).sub(o).normalize();
+    const dd = dir.x * dir.x + dir.z * dir.z;
+    const tt = dd > 1e-6 ? -(o.x * dir.x + o.z * dir.z) / dd : 0;
+    const local = o.clone().addScaledVector(dir, tt);
+    const capZone = b.open ? BOTTLE_TOP + 0.5 : BOTTLE_TOP - 1.1;   // leave the cap to the hook
+    const inBand = tt > 0 && local.y > 0.6 && local.y < capZone;
+    const rad = inBand ? radiusAt(bottleOutline(), local.y) + 0.2 : -1;
+    const inside = inBand && Math.hypot(local.x, local.z) < rad;
+    if (inside && !d.inside && d.cool <= 0 && vel > T.feel.dingSpeed) {
+      const strength = clamp((vel - T.feel.dingSpeed) / 150, 0.25, 1);
+      sound.ding(clamp(local.y / BOTTLE_TOP, 0, 1), strength, b.fill > 0.5);
+      d.cool = 0.09;
+      if (bottleIsHeld(b)) d.wobV += -Math.sign(moveDir.x || 1) * 0.5 * strength;
+    }
+    d.inside = inside;
+  }
+
   function updateFlying(dt) {
     const f = g.flying;
     if (!f || f.phase === 'rest' || f.phase === 'inspect') return;
@@ -828,6 +864,7 @@ async function main() {
     updatePutDown(g.bottle, dt);
     updateLever(dt);
     updateOpener(dt);
+    updateDing(dt);
     updateFlying(dt);
     updateInspect(dt);
     updateSwap(dt);
@@ -876,7 +913,7 @@ async function main() {
 
   // expose for debugging in the console
   window.PDA = {
-    g, T, scene, camera, sound, mouse, renderer, foam, hud, prizes,
+    g, T, scene, camera, sound, mouse, renderer, foam, hud, prizes, opener,
     fn: { pop, startFlip, startPutDown, startDrink, startSwap },
   };
   requestAnimationFrame(tick);

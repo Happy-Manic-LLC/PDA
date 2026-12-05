@@ -19,7 +19,7 @@ function smoothProfile(pts, n) {
   return curve.getSpacedPoints(n);
 }
 
-function radiusAt(pts, y) {
+export function radiusAt(pts, y) {
   for (let i = 0; i < pts.length - 1; i++) {
     const a = pts[i], b = pts[i + 1];
     if ((a.y <= y && b.y >= y) || (a.y >= y && b.y <= y)) {
@@ -398,3 +398,4 @@ export class Bottle {
 }
 
 export { softDiscTexture };
+export const bottleOutline = () => shared().outerPts;
