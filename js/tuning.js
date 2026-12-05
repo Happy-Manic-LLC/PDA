@@ -16,9 +16,11 @@ export const SOUND_FILES = {
   pee: ['pee_01', 'pee_02'],
   ricochet: ['ricochet_01', 'ricochet_02'],
   glass: ['glass_01', 'glass_02'],
+  run: ['run_01'],
+  door: ['door_01'],
 };
 // roles whose files are not .wav (the burps are the original MP3 downloads, level-matched in the game)
-export const FILE_EXT = { burp: 'mp3', heart: 'mp3', flush: 'mp3', pee: 'mp3', ricochet: 'mp3', glass: 'mp3' };
+export const FILE_EXT = { burp: 'mp3', heart: 'mp3', flush: 'mp3', pee: 'mp3', ricochet: 'mp3', glass: 'mp3', run: 'mp3', door: 'mp3' };
 export const SYNTH_ROLES = ['punch', 'psst', 'creak', 'hook', 'flip', 'lose', 'win', 'slip', 'coin', 'pack', 'ding', 'steps', 'squirm', 'whoosh', 'boing', 'thud'];
 
 function soundDefaults() {
@@ -46,6 +48,10 @@ function soundDefaults() {
   roles.steps.volume = 0.8;
   roles.squirm.volume = 0.5;
   roles.ricochet.volume = 0.5;
+  roles.run.volume = 0.8;
+  roles.run.pitchVar = 0.04;
+  roles.door.volume = 0.9;
+  roles.door.pitchVar = 0.05;
   roles.glass.volume = 0.7;
   roles.whoosh.volume = 0.5;
   roles.boing.volume = 0.6;

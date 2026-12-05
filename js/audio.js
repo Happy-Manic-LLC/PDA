@@ -467,8 +467,8 @@ export class Sound {
   }
 
   // A random file of a role, cut to at most maxDur seconds with a fade at the end.
-  clip(role, { delay = 0, maxDur = 4, fade = 0.6, gain = 1 } = {}) {
-    const v = this.play(role, { delay, gain });
+  clip(role, { delay = 0, maxDur = 4, fade = 0.6, gain = 1, rate = 1 } = {}) {
+    const v = this.play(role, { delay, gain, rate });
     if (!v) return 0;
     const t = this.ctx.currentTime + delay;
     const len = Math.min(maxDur, (v.src.buffer.duration - (this.lead?.[this.last[role]] || 0)) / v.src.playbackRate.value);
@@ -479,8 +479,16 @@ export class Sound {
     return len;
   }
 
-  // Running down the hall: n thumps that speed up, then a door. Returns when (s) the door shuts.
+  // Running down the hall, then the door slams. Returns when (s) the door shuts.
+  // Uses the running and door files; falls back to synth thumps and a clunk if they're off.
   footsteps(n = 7, delay = 0) {
+    const hurry = n > 7 ? 1.25 : 1;
+    const runLen = this.clip('run', { delay, maxDur: 2.2 / hurry, fade: 0.2, rate: hurry });
+    if (runLen) {
+      const doorAt = delay + runLen - 0.05;
+      if (!this.play('door', { delay: doorAt })) this.play('clunk', { delay: doorAt, rate: 0.55, gain: 1.2 });
+      return doorAt;
+    }
     const r = this._role('steps');
     const dest = this._gainNode(r.volume);
     let t = this.ctx.currentTime + delay;
@@ -490,7 +498,7 @@ export class Sound {
       this._noiseBurst(t, 0.05, 420 * p, 1.2, 0.25, dest, 'lowpass');
       t += Math.max(0.16, 0.3 - i * 0.02);
     }
-    this.play('clunk', { delay: t - this.ctx.currentTime, rate: 0.55, gain: 1.2 });   // the door
+    if (!this.play('door', { delay: t - this.ctx.currentTime })) this.play('clunk', { delay: t - this.ctx.currentTime, rate: 0.55, gain: 1.2 });   // the door
     return t - this.ctx.currentTime;
   }
 
