@@ -1,0 +1,140 @@
+// Debug tuning panel (Tab or ` to toggle).
+import GUI from 'lil-gui';
+import { T, SOUND_FILES, SYNTH_ROLES, saveTuning, resetTuning } from './tuning.js';
+
+export function buildGui(sound, hooks = {}) {
+  const gui = new GUI({ title: 'Tuning  (Tab to hide)', width: 330 });
+  gui.domElement.style.zIndex = 50;
+
+  const actions = {
+    save: async () => { status.setValue('Saving...'); status.setValue(await saveTuning()); },
+    revert: () => resetTuning(),
+    copy: () => { navigator.clipboard.writeText(JSON.stringify(T, null, 2)); status.setValue('Copied JSON to clipboard'); },
+    msg: 'Changes are live. Save to keep them.',
+  };
+  gui.add(actions, 'save').name('💾 Save as defaults');
+  gui.add(actions, 'revert').name('↺ Revert to saved defaults');
+  gui.add(actions, 'copy').name('Copy settings JSON');
+  const status = gui.add(actions, 'msg').name('').disable();
+
+  const f = T.feel;
+  const feel = gui.addFolder('Open feel');
+  feel.add(f, 'leverResistance', 0.3, 3, 0.01).name('Lever resistance');
+  feel.add(f, 'stiffening', 0, 4, 0.01).name('Resistance build-up');
+  feel.add(f, 'popThreshold', 0.3, 1, 0.01).name('Pop threshold');
+  feel.add(f, 'openerFollow', 3, 40, 0.5).name('Opener follow (low = heavy)');
+  feel.add(f, 'tremor', 0, 3, 0.01).name('Strain tremor');
+  feel.add(f, 'capBend', 0, 2.5, 0.01).name('Cap bend amount');
+  feel.add(f, 'settleWobble', 0, 1, 0.01).name('Let-go wobble');
+  feel.add(f, 'hookTolerance', 10, 120, 1).name('Hook tolerance (px)');
+  feel.add(f, 'launchForce', 0.2, 3, 0.01).name('Cap launch force');
+  feel.add(f, 'capSpin', 0, 3, 0.01).name('Cap spin');
+  feel.add(f, 'shake', 0, 3, 0.01).name('Shake strength');
+  feel.add(f, 'hitstopMs', 0, 400, 1).name('Slowdown length (ms)');
+  feel.add(f, 'hitstopScale', 0.02, 1, 0.01).name('Slowdown speed (1 = off)');
+  feel.add(f, 'openerKick', 0, 2, 0.01).name('Opener kick on pop');
+  feel.add(f, 'openerRestAngle', -0.5, 1.4, 0.01).name('Opener droop at rest');
+  feel.add(f, 'openerRoll', -1.2, 1.2, 0.01).name('Opener roll at rest');
+  feel.add(f, 'openerYaw', -0.5, 1.5, 0.01).name('Opener handle direction');
+  feel.add(f, 'inspectDistance', 7, 30, 0.1).name('Read distance (cm)');
+  feel.add(f, 'inspectHold', 0, 6, 0.1).name('Auto put-down (s, 0 = click)');
+  feel.add(f, 'swapSeconds', 0.15, 2, 0.01).name('New bottle slide time');
+  feel.add(f, 'putDownDelay', 0, 1.5, 0.01).name('Hold opened bottle (s)');
+  feel.add(f, 'putDownSeconds', 0.15, 1.5, 0.01).name('Set-down time (s)');
+  feel.add(f, 'putDownEnergy', 0, 2.5, 0.01).name('Set-down energy (arc, swing, rock)');
+  feel.add(f, 'gasAt', 0.3, 1, 0.01).name('Gas hisses out at (lever 0-1)');
+  feel.add(f, 'fizzVfx', 0, 3, 0.01).name('Fizz VFX amount');
+
+  const s = T.scene;
+  const bd = gui.addFolder('Backdrop & camera').close();
+  bd.add(s, 'blurAmount', 0, 40, 0.5).name('Blur amount');
+  bd.add(s, 'blurStart', 0, 1, 0.01).name('Blur starts at height');
+  bd.add(s, 'blurFull', 0, 1, 0.01).name('Full blur at height');
+  bd.add(s, 'backdropBrightness', 0.2, 1.6, 0.01).name('Backdrop brightness');
+  bd.add(s, 'inspectDim', 0.2, 1, 0.01).name('Dim while reading');
+  bd.add(s, 'fov', 18, 60, 0.1).name('Camera FOV');
+  bd.add(s, 'camHeight', 5, 50, 0.1).name('Camera height');
+  bd.add(s, 'camDistance', 20, 90, 0.1).name('Camera distance');
+  bd.add(s, 'lookHeight', 0, 25, 0.1).name('Camera aims at height');
+  bd.add(s, 'heldX', -20, 20, 0.1).name('Held bottle left/right');
+  bd.add(s, 'heldY', -25, 15, 0.1).name('Held bottle height');
+  bd.add(s, 'heldZ', -10, 30, 0.1).name('Held bottle nearness');
+  bd.add(s, 'heldTilt', -30, 30, 0.1).name('Held bottle tilt (deg)');
+  bd.add(s, 'heldLean', -20, 30, 0.1).name('Held bottle lean to you (deg)');
+  bd.add(s, 'putDownMinX', -40, 20, 0.1).name('Set-down area: left edge');
+  bd.add(s, 'putDownMaxX', -40, 20, 0.1).name('Set-down area: right edge');
+  bd.add(s, 'putDownMinZ', -30, 10, 0.1).name('Set-down area: far edge');
+  bd.add(s, 'putDownMaxZ', -30, 10, 0.1).name('Set-down area: near edge');
+
+  const lb = gui.addFolder('Light & bottle').close();
+  lb.add(s, 'exposure', 0.3, 2.5, 0.01).name('Exposure');
+  lb.add(s, 'keyLight', 0, 10, 0.05).name('Window key light');
+  lb.add(s, 'rimLight', 0, 12, 0.05).name('Cool rim light');
+  lb.add(s, 'fillLight', 0, 3, 0.01).name('Fill light');
+  lb.add(s, 'envIntensity', 0, 3, 0.01).name('Reflections');
+  lb.add(s, 'liquidGlow', 0, 2, 0.01).name('Cherry glow');
+  lb.add(s, 'condensation', 0, 2, 0.01).name('Condensation');
+  lb.add(s, 'glassHighlights', 0, 3, 0.01).name('Glass highlights');
+  lb.add(s, 'shadowOpacity', 0, 1, 0.01).name('Contact shadow');
+  lb.add(s, 'cherryBounce', 0, 1.5, 0.01).name('Red light on desk');
+
+  // ---------- sound page ----------
+  const snd = gui.addFolder('Sound').close();
+  snd.add(T.sound, 'master', 0, 1.5, 0.01).name('Master volume');
+  snd.add(T.sound, 'openChance', 0, 1, 0.01).name('Use "open" file instead of pop+hiss');
+  snd.add(T.sound, 'popLayerChance', 0, 1, 0.01).name('Pop: chance to layer a 2nd pop');
+  snd.add(T.sound, 'popToneVar', 0, 1.5, 0.01).name('Pop: tone variation');
+  snd.add(T.sound, 'popDrive', 1, 4, 0.01).name('Pop: punch/density (louder feel)');
+  snd.add(T.sound, 'hissLead', 0, 0.3, 0.005).name('Gas hiss lead before pop (s)');
+  snd.add({ test: () => { sound.unlock(); sound.sealHiss(); sound.popOpen({ delay: T.sound.hissLead }); } }, 'test').name('▶ Play a cap pop (as in game)');
+  snd.add(T.sound, 'hissWithPop').name('Hiss with pop');
+  snd.add(T.sound, 'fizzSeconds', 0, 12, 0.1).name('Fizz length (s)');
+  const labels = {
+    pop: 'Pop (cap off)', open: 'Open (pop with tail)', hiss: 'Hiss', clink: 'Clink (cap lands)',
+    clunk: 'Clunk (bottle set down)', glug: 'Glug (drink)', fizz: 'Fizz loop', spray: 'Spray (foam-over)',
+  };
+  for (const [role, files] of Object.entries(SOUND_FILES)) {
+    const r = T.sound.roles[role];
+    const fo = snd.addFolder(labels[role] || role).close();
+    fo.add(r, 'volume', 0, 1.5, 0.01).name('Volume');
+    fo.add(r, 'pitchVar', 0, 0.3, 0.005).name('Pitch variation');
+    for (const file of files) {
+      const c = fo.add(r.files, file).name(`use ${file}`);
+      const b = document.createElement('button');
+      b.textContent = '▶';
+      b.title = `Play ${file}`;
+      b.style.cssText = 'margin-left:8px;padding:0 10px;cursor:pointer;';
+      b.onclick = (e) => { e.stopPropagation(); sound.unlock(); if (role === 'fizz') sound.startFizz(); else sound.playFile(file, role); };
+      c.$widget.appendChild(b);
+    }
+    const test = { play: () => { sound.unlock(); role === 'fizz' ? sound.startFizz() : sound.play(role); } };
+    fo.add(test, 'play').name('▶ Random pick (as in game)');
+  }
+  const synthLabels = { punch: 'Pop punch (synth, layered on every pop)', psst: 'Gas escaping (synth, seal breaks)', creak: 'Creak (synth)', hook: 'Hook click (synth)', flip: 'Flip swish (synth)', lose: 'Lose sting (synth)', win: 'Win sting (synth)', slip: 'Slip (synth)' };
+  for (const role of SYNTH_ROLES) {
+    const r = T.sound.roles[role];
+    const fo = snd.addFolder(synthLabels[role]).close();
+    fo.add(r, 'volume', 0, 1.5, 0.01).name('Volume');
+    fo.add(r, 'pitchVar', 0, 0.3, 0.005).name('Pitch variation');
+    const test = {
+      play: () => {
+        sound.unlock();
+        if (role === 'creak') { for (let i = 0; i < 14; i++) setTimeout(() => sound.creak(i / 14, 0.6 + i / 28), i * 45); }
+        else if (role === 'punch') sound.popPunch();
+        else if (role === 'psst') sound.sealHiss();
+        else sound[role]();
+      },
+    };
+    fo.add(test, 'play').name('▶ Play');
+  }
+
+  const dbg = gui.addFolder('Debug').close();
+  if (hooks.newBottle) dbg.add(hooks, 'newBottle').name('Skip to a fresh bottle');
+
+  gui.hide();
+  const toggle = () => (gui._hidden ? gui.show() : gui.hide());
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab' || e.key === '`') { e.preventDefault(); toggle(); }
+  });
+  return gui;
+}

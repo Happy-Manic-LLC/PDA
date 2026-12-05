@@ -1,0 +1,358 @@
+// Sound: sample playback with per-role variation, plus Web Audio synths
+// for the creak, hook tick, flip, stings and slip.
+import { T, SOUND_FILES } from './tuning.js';
+
+const rand = (a, b) => a + Math.random() * (b - a);
+
+export class Sound {
+  constructor() {
+    this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+    this.out = this.ctx.createDynamicsCompressor();
+    this.out.threshold.value = -2; this.out.knee.value = 1; this.out.ratio.value = 20;
+    this.out.attack.value = 0.001; this.out.release.value = 0.12;
+    this.drive = this._makeDrive(2.2);
+    this.master = this.ctx.createGain();
+    this.master.connect(this.out).connect(this.ctx.destination);
+    this.buffers = {};
+    this.last = {};
+    this.noise = this._makeNoise(2);
+    this.fizz = null;
+  }
+
+  async load(base) {
+    const all = Object.values(SOUND_FILES).flat();
+    await Promise.all(all.map(async (name) => {
+      try {
+        const ab = await (await fetch(`${base}/${name}.wav`)).arrayBuffer();
+        this.buffers[name] = await this.ctx.decodeAudioData(ab);
+      } catch (e) { console.warn('Could not load sound', name, e); }
+    }));
+    // pop files vary a lot in loudness (rms -10 to -26 dB): bring the quiet ones up to match
+    this.popNorm = {};
+    for (const n of SOUND_FILES.pop) {
+      const b = this.buffers[n]; if (!b) continue;
+      const d = b.getChannelData(0); let s = 0;
+      for (let i = 0; i < d.length; i++) s += d[i] * d[i];
+      const rms = Math.sqrt(s / d.length) || 1e-4;
+      this.popNorm[n] = Math.min(4, Math.max(1, 0.2 / rms));
+    }
+  }
+
+  _makeDrive(k) {
+    const c = new Float32Array(1024);
+    for (let i = 0; i < c.length; i++) { const x = (i / 511.5) - 1; c[i] = Math.tanh(k * x) / Math.tanh(k); }
+    return c;
+  }
+
+  unlock() { if (this.ctx.state !== 'running') this.ctx.resume(); }
+
+  _role(role) { return T.sound.roles[role] || { volume: 0.7, pitchVar: 0.05 }; }
+  _gainNode(v) {
+    const g = this.ctx.createGain();
+    g.gain.value = v;
+    g.connect(this.master);
+    this.master.gain.value = T.sound.master;
+    return g;
+  }
+
+  // Play a random enabled file for a role, never the same one twice in a row.
+  play(role, { gain = 1, rate = 1, delay = 0 } = {}) {
+    const r = this._role(role);
+    const files = (SOUND_FILES[role] || []).filter((f) => r.files?.[f] !== false && this.buffers[f]);
+    if (!files.length) return null;
+    let pick = files[(Math.random() * files.length) | 0];
+    if (files.length > 1 && pick === this.last[role]) pick = files[(files.indexOf(pick) + 1) % files.length];
+    this.last[role] = pick;
+    return this.playFile(pick, role, { gain, rate, delay });
+  }
+
+  playFile(name, role, { gain = 1, rate = 1, delay = 0 } = {}) {
+    const buf = this.buffers[name];
+    if (!buf) return null;
+    const r = this._role(role);
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = rate * (1 + rand(-r.pitchVar, r.pitchVar));
+    const g = this._gainNode(r.volume * gain);
+    src.connect(g);
+    src.start(this.ctx.currentTime + delay);
+    return { src, gain: g };
+  }
+
+  // Shuffle bag: every enabled file in a role plays once before any repeats,
+  // and a new round never starts with the file that just played.
+  _fromBag(role) {
+    const r = this._role(role);
+    const enabled = (SOUND_FILES[role] || []).filter((f) => r.files?.[f] !== false && this.buffers[f]);
+    if (!enabled.length) return null;
+    this.bags = this.bags || {};
+    let bag = (this.bags[role] || []).filter((f) => enabled.includes(f));
+    if (!bag.length) {
+      bag = enabled.slice().sort(() => Math.random() - 0.5);
+      if (bag.length > 1 && bag[0] === this.last[role]) bag.push(bag.shift());
+    }
+    const pick = bag.shift();
+    this.bags[role] = bag;
+    this.last[role] = pick;
+    return pick;
+  }
+
+  // One pop, coloured differently every time: pitch, level and a random tone filter.
+  _popVoice(name, { gain = 1, delay = 0, rate = 1 } = {}) {
+    const buf = this.buffers[name];
+    if (!buf) return;
+    const r = this._role('pop');
+    const tv = T.sound.popToneVar;
+    const t = this.ctx.currentTime + delay;
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = rate * (1 + rand(-r.pitchVar, r.pitchVar));
+    const tone = this.ctx.createBiquadFilter();
+    if (Math.random() < 0.5) { tone.type = 'lowshelf'; tone.frequency.value = rand(150, 400); }
+    else { tone.type = 'peaking'; tone.frequency.value = rand(700, 4500); tone.Q.value = rand(0.7, 2); }
+    tone.gain.value = rand(-7, 7) * tv;
+    const out = this._gainNode(r.volume * gain * (1 + rand(-0.15, 0.1) * tv));
+    const pre = this.ctx.createGain();
+    pre.gain.value = (this.popNorm?.[name] || 1) * T.sound.popDrive;
+    const sh = this.ctx.createWaveShaper(); sh.curve = this.drive; sh.oversample = '2x';
+    const post = this.ctx.createGain(); post.gain.value = 1 / Math.max(1, T.sound.popDrive * 0.6);
+    src.connect(tone).connect(pre).connect(sh).connect(post).connect(out);
+    src.start(t);
+  }
+
+  // The moment of opening: always a pop, never the same twice in a row,
+  // sometimes with a second pop layered in. Optionally a longer "open" file instead.
+  // Synth weight under every pop: a chest thump, a sharp click and the hollow "tok" of the bottle mouth.
+  popPunch() {
+    const r = this._role('punch');
+    if (!r.volume) return;
+    const t = this.ctx.currentTime;
+    const p = 1 + rand(-r.pitchVar, r.pitchVar);
+    const dest = this._gainNode(r.volume);
+    // thump: pitch-dropping sine
+    const o = this.ctx.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(190 * p, t); o.frequency.exponentialRampToValueAtTime(48 * p, t + 0.11);
+    const og = this.ctx.createGain();
+    og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(1.0, t + 0.004);
+    og.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+    o.connect(og).connect(dest); o.start(t); o.stop(t + 0.2);
+    // click: very short bright transient
+    this._noiseBurst(t, 0.008, 3200 * p, 0.8, 0.9, dest);
+    this._noiseBurst(t, 0.02, 7000 * p, 0.7, 0.35, dest, 'highpass');
+    // tok: hollow resonance of the mouth, falling slightly
+    const k = this.ctx.createOscillator(); k.type = 'triangle';
+    const kf = rand(620, 820) * p;
+    k.frequency.setValueAtTime(kf, t); k.frequency.exponentialRampToValueAtTime(kf * 0.72, t + 0.07);
+    const kg = this.ctx.createGain();
+    kg.gain.setValueAtTime(0.0001, t); kg.gain.exponentialRampToValueAtTime(0.45, t + 0.003);
+    kg.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+    k.connect(kg).connect(dest); k.start(t); k.stop(t + 0.12);
+  }
+
+  // The seal breaking: a sharp pssst of gas that drops in pitch as the pressure goes.
+  sealHiss() {
+    const r = this._role('psst');
+    if (r.volume) {
+      const t = this.ctx.currentTime;
+      const p = 1 + rand(-r.pitchVar, r.pitchVar);
+      const dest = this._gainNode(r.volume);
+      const len = rand(0.55, 0.8);
+      const s = this.ctx.createBufferSource(); s.buffer = this.noise;
+      const hp = this.ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1800 * p; hp.Q.value = 0.7;
+      const pk = this.ctx.createBiquadFilter(); pk.type = 'peaking'; pk.Q.value = 1.2; pk.gain.value = 9;
+      pk.frequency.setValueAtTime(7500 * p, t); pk.frequency.exponentialRampToValueAtTime(3800 * p, t + len);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.9, t + 0.012);
+      g.gain.setValueAtTime(0.9, t + 0.07);
+      g.gain.exponentialRampToValueAtTime(0.25, t + 0.22);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      s.connect(hp).connect(pk).connect(g).connect(dest);
+      s.start(t, Math.random() * 0.5, len + 0.05);
+      this._noiseBurst(t, 0.015, 5200 * p, 1.5, 0.7, dest);   // the tick of the seal letting go
+    }
+    this.play('hiss', { gain: 0.9 });
+  }
+
+  popOpen({ delay = 0 } = {}) {
+    if (delay > 0.005) { setTimeout(() => this.popOpen(), delay * 1000); return; }
+    this.popPunch();
+    if (Math.random() < T.sound.openChance && this.play('open')) return;
+    const a = this._fromBag('pop');
+    if (a) {
+      this._popVoice(a);
+      if (Math.random() < T.sound.popLayerChance) {
+        const others = SOUND_FILES.pop.filter((f) => f !== a && T.sound.roles.pop.files?.[f] !== false && this.buffers[f]);
+        if (others.length) this._popVoice(others[(Math.random() * others.length) | 0], { gain: rand(0.35, 0.55), delay: rand(0, 0.012), rate: rand(0.85, 1.2) });
+      }
+    }
+    if (T.sound.hissWithPop) this.play('hiss', { delay: 0.015, gain: 0.7 });
+  }
+
+  // ---------- fizz loop with crossfade ----------
+  startFizz(level = 1) {
+    this.stopFizz(0.05);
+    const r = this._role('fizz');
+    const name = (SOUND_FILES.fizz).find((f) => r.files?.[f] !== false && this.buffers[f]);
+    if (!name) return;
+    const buf = this.buffers[name];
+    const out = this._gainNode(0);
+    const now = this.ctx.currentTime;
+    out.gain.setValueAtTime(0, now);
+    out.gain.linearRampToValueAtTime(r.volume * level, now + 0.25);
+    const hold = Math.max(0.5, T.sound.fizzSeconds);
+    out.gain.setValueAtTime(r.volume * level, now + hold);
+    out.gain.exponentialRampToValueAtTime(0.0001, now + hold + 2.5);
+    const xf = Math.min(0.5, buf.duration * 0.25);
+    const step = buf.duration - xf;
+    const sources = [];
+    let t = now;
+    const end = now + hold + 2.6;
+    while (t < end) {
+      const s = this.ctx.createBufferSource();
+      s.buffer = buf;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(1, t + xf);
+      g.gain.setValueAtTime(1, t + step);
+      g.gain.linearRampToValueAtTime(0, t + buf.duration);
+      s.connect(g).connect(out);
+      s.start(t);
+      s.stop(t + buf.duration);
+      sources.push(s);
+      t += step;
+    }
+    this.fizz = { out, sources };
+  }
+  stopFizz(fade = 0.4) {
+    if (!this.fizz) return;
+    const { out, sources } = this.fizz;
+    const now = this.ctx.currentTime;
+    out.gain.cancelScheduledValues(now);
+    out.gain.setValueAtTime(out.gain.value, now);
+    out.gain.linearRampToValueAtTime(0, now + fade);
+    sources.forEach((s) => { try { s.stop(now + fade + 0.05); } catch {} });
+    this.fizz = null;
+  }
+
+  // ---------- synths ----------
+  _makeNoise(sec) {
+    const b = this.ctx.createBuffer(1, this.ctx.sampleRate * sec, this.ctx.sampleRate);
+    const d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    return b;
+  }
+  _noiseBurst(t, dur, freq, q, peak, dest, type = 'bandpass') {
+    const s = this.ctx.createBufferSource();
+    s.buffer = this.noise;
+    const f = this.ctx.createBiquadFilter();
+    f.type = type; f.frequency.value = freq; f.Q.value = q;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f).connect(g).connect(dest);
+    s.start(t, Math.random() * 1.5, dur + 0.02);
+    return f;
+  }
+  _ping(t, freq, dur, peak, dest, type = 'sine') {
+    const o = this.ctx.createOscillator();
+    o.type = type; o.frequency.value = freq;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(dest);
+    o.start(t); o.stop(t + dur + 0.02);
+    return o;
+  }
+
+  // One grain of metal-under-stress. tension 0..1, loud 0..1.
+  creak(tension, loud = 1) {
+    const r = this._role('creak');
+    const t = this.ctx.currentTime;
+    const dest = this._gainNode(r.volume * loud);
+    const p = 1 + rand(-r.pitchVar, r.pitchVar);
+    const f = (600 + 2200 * tension + rand(-150, 150)) * p;
+    this._noiseBurst(t, rand(0.008, 0.02), f, 5 + 10 * tension, 0.5, dest);
+    this._ping(t, f * 1.9, rand(0.03, 0.07), 0.05 + 0.08 * tension, dest);
+    this._ping(t, f * 3.1, rand(0.02, 0.05), 0.03 * tension, dest);
+    // low "groan" body underneath when the cap is close to giving
+    if (tension > 0.6) this._ping(t, 140 + 90 * tension, 0.06, 0.08 * (tension - 0.6) * 2.5, dest, 'triangle');
+  }
+
+  // Click when the opener catches the cap edge.
+  hook() {
+    const r = this._role('hook');
+    const t = this.ctx.currentTime;
+    const dest = this._gainNode(r.volume);
+    const p = 1 + rand(-r.pitchVar, r.pitchVar);
+    this._noiseBurst(t, 0.012, 3200 * p, 3, 0.6, dest);
+    this._ping(t, 2350 * p, 0.09, 0.12, dest);
+    this._ping(t, 5100 * p, 0.05, 0.05, dest);
+  }
+
+  // Swish when you flip the cap over.
+  flip() {
+    const r = this._role('flip');
+    const t = this.ctx.currentTime;
+    const dest = this._gainNode(r.volume);
+    const s = this.ctx.createBufferSource(); s.buffer = this.noise;
+    const f = this.ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 2;
+    f.frequency.setValueAtTime(500, t); f.frequency.exponentialRampToValueAtTime(3500, t + 0.18);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t + 0.08);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
+    s.connect(f).connect(g).connect(dest); s.start(t, Math.random(), 0.3);
+    this._ping(t + 0.02, 1800, 0.2, 0.05, dest);
+  }
+
+  // Sad trombone-ish two-note "nope" for a losing cap.
+  lose() {
+    const r = this._role('lose');
+    const t = this.ctx.currentTime;
+    const dest = this._gainNode(r.volume * 0.5);
+    const lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400; lp.connect(dest);
+    const notes = [[392, 0, 0.16], [330, 0.2, 0.42]];
+    for (const [freq, at, dur] of notes) {
+      const o = this.ctx.createOscillator(); o.type = 'square';
+      o.frequency.setValueAtTime(freq, t + at);
+      if (dur > 0.3) o.frequency.linearRampToValueAtTime(freq * 0.94, t + at + dur);
+      const vib = this.ctx.createOscillator(); vib.frequency.value = 7;
+      const vg = this.ctx.createGain(); vg.gain.value = dur > 0.3 ? 6 : 0;
+      vib.connect(vg).connect(o.frequency);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t + at); g.gain.exponentialRampToValueAtTime(0.18, t + at + 0.02);
+      g.gain.setValueAtTime(0.18, t + at + dur - 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + at + dur);
+      o.connect(g).connect(lp);
+      o.start(t + at); o.stop(t + at + dur + 0.05); vib.start(t + at); vib.stop(t + at + dur + 0.05);
+    }
+  }
+
+  // Bright arpeggio for a winning cap.
+  win() {
+    const r = this._role('win');
+    const t = this.ctx.currentTime;
+    const dest = this._gainNode(r.volume * 0.45);
+    [523, 659, 784, 1047, 1319].forEach((f, i) => {
+      this._ping(t + i * 0.07, f, 0.35, 0.25, dest, 'square');
+      this._ping(t + i * 0.07, f * 2, 0.25, 0.08, dest, 'sine');
+    });
+  }
+
+  // Opener skidding off the cap: scrape + clank.
+  slip() {
+    const r = this._role('slip');
+    const t = this.ctx.currentTime;
+    const dest = this._gainNode(r.volume);
+    const s = this.ctx.createBufferSource(); s.buffer = this.noise;
+    const f = this.ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 8;
+    f.frequency.setValueAtTime(4200, t); f.frequency.exponentialRampToValueAtTime(900, t + 0.14);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+    s.connect(f).connect(g).connect(dest); s.start(t, Math.random(), 0.2);
+    this._ping(t + 0.13, 1250, 0.3, 0.2, dest, 'triangle');
+    this._ping(t + 0.13, 3170, 0.18, 0.08, dest);
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "name": "please-drink-again",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Prototype: is opening a soda bottle satisfying enough to do 50 times in a row?",
+  "scripts": {
+    "start": "node serve.js"
+  }
+}

@@ -1,0 +1,171 @@
+{
+  "feel": {
+    "leverResistance": 1,
+    "stiffening": 1.2,
+    "popThreshold": 0.82,
+    "openerFollow": 16,
+    "tremor": 1,
+    "hookTolerance": 46,
+    "capBend": 1,
+    "settleWobble": 0.6,
+    "launchForce": 1,
+    "capSpin": 1,
+    "shake": 1,
+    "hitstopMs": 90,
+    "hitstopScale": 0.12,
+    "openerKick": 0.6,
+    "inspectDistance": 13,
+    "inspectHold": 0,
+    "swapSeconds": 0.55,
+    "openerRestAngle": 0.55,
+    "openerRoll": 0.3,
+    "openerYaw": 0.75,
+    "putDownDelay": 0.3,
+    "putDownSeconds": 0.55,
+    "fizzVfx": 1,
+    "putDownEnergy": 1,
+    "gasAt": 0.9
+  },
+  "scene": {
+    "blurAmount": 16,
+    "blurStart": 0.18,
+    "blurFull": 0.62,
+    "backdropBrightness": 0.92,
+    "inspectDim": 0.6,
+    "exposure": 1,
+    "fov": 34,
+    "camHeight": 33,
+    "camDistance": 46,
+    "lookHeight": 13.2,
+    "keyLight": 3.2,
+    "rimLight": 4,
+    "fillLight": 0.5,
+    "envIntensity": 0.9,
+    "liquidGlow": 0.55,
+    "condensation": 1,
+    "glassHighlights": 1,
+    "shadowOpacity": 0.45,
+    "cherryBounce": 0.35,
+    "heldX": -3.5,
+    "heldY": -1.8,
+    "heldZ": 13,
+    "heldTilt": 9,
+    "heldLean": 6,
+    "putDownMinX": -19,
+    "putDownMaxX": -9,
+    "putDownMinZ": -13,
+    "putDownMaxZ": -3
+  },
+  "sound": {
+    "master": 0.9,
+    "openChance": 0,
+    "hissWithPop": true,
+    "fizzSeconds": 4,
+    "roles": {
+      "pop": {
+        "volume": 1.6,
+        "pitchVar": 0.12,
+        "files": {
+          "pop_01": true,
+          "pop_02": true,
+          "pop_03": true,
+          "pop_04": true,
+          "pop_05": true
+        }
+      },
+      "open": {
+        "volume": 0.8,
+        "pitchVar": 0.06,
+        "files": {
+          "open_01": true,
+          "open_02": true,
+          "open_03": true,
+          "open_04": true
+        }
+      },
+      "hiss": {
+        "volume": 0.9,
+        "pitchVar": 0.06,
+        "files": {
+          "hiss_01": true,
+          "hiss_02": true
+        }
+      },
+      "clink": {
+        "volume": 0.8,
+        "pitchVar": 0.06,
+        "files": {
+          "clink_01": true,
+          "clink_02": true,
+          "clink_03": true
+        }
+      },
+      "clunk": {
+        "volume": 0.8,
+        "pitchVar": 0.06,
+        "files": {
+          "clunk_01": true,
+          "clunk_02": true,
+          "clunk_03": true
+        }
+      },
+      "glug": {
+        "volume": 0.8,
+        "pitchVar": 0.06,
+        "files": {
+          "glug_01": true
+        }
+      },
+      "fizz": {
+        "volume": 0.35,
+        "pitchVar": 0.06,
+        "files": {
+          "fizz_loop_01": true
+        }
+      },
+      "spray": {
+        "volume": 0.8,
+        "pitchVar": 0.06,
+        "files": {
+          "spray_01": true
+        }
+      },
+      "creak": {
+        "volume": 0.7,
+        "pitchVar": 0.05
+      },
+      "hook": {
+        "volume": 0.6,
+        "pitchVar": 0.05
+      },
+      "flip": {
+        "volume": 0.6,
+        "pitchVar": 0.05
+      },
+      "lose": {
+        "volume": 0.6,
+        "pitchVar": 0.05
+      },
+      "win": {
+        "volume": 0.6,
+        "pitchVar": 0.05
+      },
+      "slip": {
+        "volume": 0.6,
+        "pitchVar": 0.05
+      },
+      "punch": {
+        "volume": 1.2,
+        "pitchVar": 0.05
+      },
+      "psst": {
+        "volume": 1.2,
+        "pitchVar": 0.05
+      }
+    },
+    "popLayerChance": 0.35,
+    "popToneVar": 0.6,
+    "popDrive": 1.5,
+    "hissLead": 0.07
+  }
+}

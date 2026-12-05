@@ -1,0 +1,133 @@
+// All tunable values live here. config/tuning.json overrides these code defaults.
+// The debug panel (Tab) edits T live; "Save as defaults" writes config/tuning.json.
+
+export const SOUND_FILES = {
+  pop: ['pop_01', 'pop_02', 'pop_03', 'pop_04', 'pop_05'],
+  open: ['open_01', 'open_02', 'open_03', 'open_04'],
+  hiss: ['hiss_01', 'hiss_02'],
+  clink: ['clink_01', 'clink_02', 'clink_03'],
+  clunk: ['clunk_01', 'clunk_02', 'clunk_03'],
+  glug: ['glug_01'],
+  fizz: ['fizz_loop_01'],
+  spray: ['spray_01'],
+};
+export const SYNTH_ROLES = ['punch', 'psst', 'creak', 'hook', 'flip', 'lose', 'win', 'slip'];
+
+function soundDefaults() {
+  const roles = {};
+  for (const [role, files] of Object.entries(SOUND_FILES)) {
+    roles[role] = { volume: 0.8, pitchVar: 0.06, files: Object.fromEntries(files.map((f) => [f, true])) };
+  }
+  for (const r of SYNTH_ROLES) roles[r] = { volume: 0.6, pitchVar: 0.05 };
+  roles.pop.volume = 1.6;
+  roles.psst.volume = 1.2;
+  roles.punch.volume = 1.2;
+  roles.hiss.volume = 0.9;
+  roles.fizz.volume = 0.35;
+  roles.creak.volume = 0.7;
+  roles.pop.pitchVar = 0.12;
+  return { master: 0.9, openChance: 0, popLayerChance: 0.35, popToneVar: 0.6, popDrive: 1.5, hissLead: 0.07, hissWithPop: true, fizzSeconds: 4, roles };
+}
+
+export const DEFAULTS = {
+  feel: {
+    leverResistance: 1.0,   // how far you drag (fraction of screen height ~0.22 at 1.0) for a full lever
+    stiffening: 1.2,        // how much harder it gets near the end of the drag
+    popThreshold: 0.82,     // lever amount (0-1) at which the cap lets go
+    openerFollow: 16,       // how tightly the opener chases your drag while hooked (lower = laggier, heavier)
+    tremor: 1.0,            // opener shake while under tension
+    hookTolerance: 46,      // px: how close to the cap edge counts as a hook
+    capBend: 1.0,           // how much the cap visibly bends
+    settleWobble: 0.6,      // springiness when you let go early (0 = dead stop, 1 = boingy)
+    launchForce: 1.0,       // how high and far the cap flies
+    capSpin: 1.0,           // tumble speed in the air
+    shake: 1.0,             // screen shake on pop
+    hitstopMs: 90,          // slowdown duration at the pop
+    hitstopScale: 0.12,     // time speed during the slowdown (1 = none)
+    openerKick: 0.6,        // how far the opener jumps when the cap gives way
+    openerRestAngle: 0.55,  // radians the handle droops toward you when not on the cap
+    openerRoll: 0.3,        // resting: roll the face toward you
+    openerYaw: 0.75,        // radians the handle points right of straight-at-you
+    inspectDistance: 13,    // cm from camera when you hold the cap up to read
+    inspectHold: 0,         // seconds before the cap goes back down on its own (0 = wait for click)
+    swapSeconds: 0.55,
+    putDownDelay: 0.3,      // seconds the opened bottle stays in your hand after the pop
+    putDownSeconds: 0.55,   // how long setting it on the desk takes
+    putDownEnergy: 1,       // how big the set-down arc, swing and landing rock are
+    gasAt: 0.9,             // how far through the lever (0-1) the seal breaks and gas hisses out
+    fizzVfx: 1.0,           // amount of spray, spritz, foam, vapour and bubbles when it opens      // fresh bottle slide-in time
+  },
+  scene: {
+    blurAmount: 16,         // px radius of blur at the top of the room
+    blurStart: 0.18,        // height (0 = bottom, 1 = top) where blur starts
+    blurFull: 0.62,         // height where blur reaches full strength
+    backdropBrightness: 0.92,
+    inspectDim: 0.6,        // backdrop brightness multiplier while reading a cap
+    exposure: 1.0,
+    fov: 34,
+    camHeight: 33,
+    camDistance: 46,
+    lookHeight: 13.2,
+    heldX: -3.5,            // where your left hand holds the bottle (cm)
+    heldY: -1.8,
+    heldZ: 13,
+    heldTilt: 9,            // degrees the top leans toward your right hand
+    heldLean: 6,            // degrees the top leans toward you
+    putDownMinX: -19,       // the area (cm) your left hand sets opened bottles down in
+    putDownMaxX: -9,
+    putDownMinZ: -13,
+    putDownMaxZ: -3,
+    keyLight: 3.2,
+    rimLight: 4.0,
+    fillLight: 0.5,
+    envIntensity: 0.9,
+    liquidGlow: 0.55,
+    condensation: 1.0,
+    glassHighlights: 1.0,
+    shadowOpacity: 0.45,
+    cherryBounce: 0.35,
+  },
+  sound: soundDefaults(),
+};
+
+export const T = structuredClone(DEFAULTS);
+
+function deepMerge(target, src) {
+  for (const k of Object.keys(src || {})) {
+    const v = src[k];
+    if (v && typeof v === 'object' && !Array.isArray(v) && target[k] && typeof target[k] === 'object') deepMerge(target[k], v);
+    else target[k] = v;
+  }
+  return target;
+}
+
+export async function loadTuning() {
+  try {
+    const r = await fetch('config/tuning.json', { cache: 'no-store' });
+    if (r.ok) deepMerge(T, await r.json());
+  } catch (e) { console.warn('No tuning.json, using code defaults', e); }
+  try {
+    const local = localStorage.getItem('pda-tuning');
+    if (local && !location.hostname.match(/^(localhost|127\.)/)) deepMerge(T, JSON.parse(local));
+  } catch {}
+}
+
+export async function saveTuning() {
+  const json = JSON.stringify(T, null, 2);
+  try {
+    const r = await fetch('api/save-tuning', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: json });
+    if (r.ok) return 'Saved to config/tuning.json';
+  } catch {}
+  // Hosted (GitHub Pages): keep in this browser and download the file.
+  localStorage.setItem('pda-tuning', json);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+  a.download = 'tuning.json';
+  a.click();
+  return 'Saved in this browser and downloaded tuning.json (put it in game/config/)';
+}
+
+export function resetTuning() {
+  localStorage.removeItem('pda-tuning');
+  location.reload();
+}

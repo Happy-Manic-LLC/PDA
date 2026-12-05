@@ -1,0 +1,56 @@
+# Please Drink Again: prototype
+
+Milestone 1, the open. You lever a crown cap off a cold bottle, it pops onto the desk, you flip it to read it, and a fresh bottle slides in.
+
+## Run it
+
+You need [Node.js](https://nodejs.org) (any recent version). From this `game` folder:
+
+```
+npm start
+```
+
+This opens the game in your browser at http://localhost:5173. You can also double-click `start.bat`. Stop it with Ctrl+C in the window.
+
+Opening `index.html` directly from disk will not work, because browsers block loading the sounds and images that way.
+
+## Play
+
+- You hold the bottle up in your left hand. Move the opener to the front-right edge of the cap. It snaps on and a glint appears.
+- Hold the mouse button and drag up to lift the handle. Let go early and the cap springs back.
+- After the pop you set the bottle down on the desk, and the cursor turns into a grab hand. Grab the cap to flip it and read it. Click again to put it down, and the next bottle comes up into your hand.
+
+## Tune it (no code)
+
+Press **Tab** (or `` ` ``) for the tuning panel. Every change is live.
+
+- **Open feel**: lever resistance, resistance build-up, pop threshold, opener weight, strain tremor, cap bend, let-go wobble, hook tolerance, launch force, spin, shake, slowdown, opener kick, the opener's resting angle, roll and handle direction, read distance, how long you hold the opened bottle and how fast you set it down, bottle slide time, and **Fizz VFX amount** (foam burst, spray and foam head on the pop).
+- **Backdrop & camera**: blur amount, where the blur starts and where it reaches full strength, backdrop brightness, dimming while reading, camera framing, where the held bottle sits, and the **set-down area** (the left-hand patch of desk where the opened bottle lands at a random spot).
+- **Light & bottle**: exposure, window key light, cool rim light, fill, reflections, cherry glow, condensation, glass highlights, contact shadow, red light on the desk.
+- **Sound**: master volume, pop variety (every open plays a different pop file, cycling through all of them, with its own pitch and tone, and sometimes a second pop layered on), and how often a longer "open" file replaces the pop (off by default). One folder per role, each with a volume, pitch variation, and every file with a **use** checkbox and a **▶** play button. **Opening sequence**: as you lever near the end, the seal breaks and gas hisses out ("Gas hisses out at" in Open feel), then the pop follows a moment later ("Gas hiss lead before pop"). "Pop: punch/density" makes every pop hit harder. The synth sounds (pop punch, gas escaping, creak, hook click, flip, lose, win, slip) have their own folders. **Pop punch** is a low thump and click layered under every pop to make it hit harder; turn its volume up or down there.
+
+Click **💾 Save as defaults** to write your settings to `config/tuning.json`. The previous file is kept as `config/tuning.backup.json`. **↺ Revert** reloads the saved defaults.
+
+## Where things live
+
+| What | File |
+|---|---|
+| Tuning defaults (feel, scene, sound choices) | `config/tuning.json` (code fallbacks in `js/tuning.js`) |
+| Prize table | Milestone 2. It will be `config/prizes.json`. For now every cap is set in `js/main.js` (`M1_ENTRY`). |
+| Cap text printing (5x7 dot font, print flaws, `{count}` placeholder) | `js/dotmatrix.js` |
+| Sounds | `assets/audio/` (copied from `../audio`) |
+| Room plate, cap reference | `assets/img/` |
+
+## Put it on GitHub Pages
+
+1. Create a GitHub repository and upload the **contents of this `game` folder** to it (so `index.html` is at the top level).
+2. In the repository on GitHub: **Settings → Pages → Build and deployment → Source: Deploy from a branch**, choose `main` and `/ (root)`, then **Save**.
+3. After a minute the game is at `https://<your-user>.github.io/<repo-name>/`.
+
+Everything is static, so no server is needed there. On the hosted version, **Save as defaults** keeps your settings in that browser and downloads a `tuning.json`. Put that file in `config/` and upload it to make it the default for everyone.
+
+## Tech notes
+
+- Three.js 0.187 and lil-gui 0.21 are included in `vendor/`, so there is no build step and nothing is fetched from the internet.
+- The bottle, cap and opener are built in code. The cap's metal top and liner are cropped from the reference sheet at runtime, and the text is printed onto the liner when each cap is made.
+- The backdrop blur runs on the GPU and is recomputed only when a blur slider changes.

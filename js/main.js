@@ -1,0 +1,768 @@
+// Please Drink Again: milestone 1, the open.
+import * as THREE from 'three';
+import { T, loadTuning } from './tuning.js';
+import { Backdrop } from './backdrop.js';
+import { Bottle, applySceneLooks, BOTTLE_TOP, MOUTH_R, softDiscTexture } from './bottle.js';
+import { Cap, CAP_R, CAP_H } from './cap.js';
+import { Opener } from './opener.js';
+import { Sound } from './audio.js';
+import { Foam, FoamHead, Shake } from './fx.js';
+import { buildGui } from './gui.js';
+import { fillPlaceholders } from './dotmatrix.js';
+
+const $ = (id) => document.getElementById(id);
+const frameEl = $('frame'), stageEl = $('stage');
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const rand = (a, b) => a + Math.random() * (b - a);
+const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+const easeInCubic = (t) => t * t * t;
+const easeOutBack = (t, s = 1.4) => 1 + (s + 1) * Math.pow(t - 1, 3) + s * Math.pow(t - 1, 2);
+const smooth = (t) => t * t * (3 - 2 * t);
+const SWAP_DROP = 40;  // cm the bottle travels when you put one down and pick up the next
+const GRAVITY = 700; // cm/s^2, a bit floatier than real
+
+function loadImage(src) {
+  return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+}
+
+// For milestone 1 every cap says the same thing.
+const M1_ENTRY = { lines: ['PLEASE', 'DRINK', 'AGAIN'], size: 'big' };
+
+async function main() {
+  await loadTuning();
+  const sound = new Sound();
+  const [plate, sheet] = await Promise.all([
+    loadImage('assets/img/room-plate.png'),
+    loadImage('assets/img/cap-sheet.png'),
+    sound.load('assets/audio'),
+  ]);
+  $('loading').remove();
+
+  // ---------- renderer / scene ----------
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  stageEl.appendChild(renderer.domElement);
+  const canvas = renderer.domElement;
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(T.scene.fov, plate.width / plate.height, 0.5, 800);
+  scene.add(camera);
+
+  const backdrop = new Backdrop(renderer, plate);
+  backdrop.attachTo(camera);
+
+  // reflections: the room plate wrapped around as an environment
+  const envSrc = new THREE.Texture(plate);
+  envSrc.mapping = THREE.EquirectangularReflectionMapping;
+  envSrc.colorSpace = THREE.SRGBColorSpace;
+  envSrc.needsUpdate = true;
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromEquirectangular(envSrc).texture;
+
+  // lights: warm window key from upper left (behind), cool rim from the right, soft warm fill
+  const key = new THREE.DirectionalLight(0xffc28a, 3);
+  key.position.set(-40, 48, -22);
+  key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048);
+  Object.assign(key.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 200 });
+  key.shadow.bias = -0.0004;
+  key.shadow.normalBias = 0.02;
+  key.shadow.radius = 6;
+  scene.add(key, key.target);
+  const rim = new THREE.DirectionalLight(0x9fd0ff, 4);
+  rim.position.set(38, 22, -30);
+  scene.add(rim, rim.target);
+  const fill = new THREE.HemisphereLight(0xffe0bd, 0x4a2a18, 0.5);
+  scene.add(fill);
+
+  // invisible desk that only catches shadows
+  const desk = new THREE.Mesh(new THREE.PlaneGeometry(160, 70), new THREE.ShadowMaterial({ opacity: 0.4 }));
+  desk.rotation.x = -Math.PI / 2;
+  desk.position.z = -15;
+  desk.receiveShadow = true;
+  scene.add(desk);
+
+  const foam = new Foam(scene);
+  const shake = new Shake(stageEl);
+  const opener = new Opener();
+  scene.add(opener.root);
+
+  // glint that shows where the opener can hook
+  const glint = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: softDiscTexture('rgba(255,250,230,1)', 'rgba(255,240,200,0)'), transparent: true, depthTest: false,
+    blending: THREE.AdditiveBlending, opacity: 0,
+  }));
+  glint.scale.set(1.6, 1.6, 1);
+  glint.renderOrder = 30;
+  scene.add(glint);
+
+  // ---------- layout ----------
+  function resize() {
+    const A = plate.width / plate.height;
+    const W = window.innerWidth, H = window.innerHeight;
+    const w = Math.min(W, H * A), h = w / A;
+    Object.assign(frameEl.style, { width: `${w}px`, height: `${h}px`, left: `${(W - w) / 2}px`, top: `${(H - h) / 2}px`, fontSize: `${h / 60}px` });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(w, h, false);
+    canvas.style.width = '100%'; canvas.style.height = '100%';
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // ---------- pointer ----------
+  const mouse = { x: 0, y: 0, inside: false, down: false };
+  const toLocal = (e) => {
+    const r = frameEl.getBoundingClientRect();
+    mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top;
+  };
+  const W = () => frameEl.clientWidth, H = () => frameEl.clientHeight;
+  const pxScale = () => H() / 941; // tolerances are authored at the plate's native height
+
+  const _v = new THREE.Vector3();
+  function toScreen(v) {
+    _v.copy(v).project(camera);
+    return { x: (_v.x * 0.5 + 0.5) * W(), y: (-_v.y * 0.5 + 0.5) * H() };
+  }
+  const _ray = new THREE.Raycaster();
+  function screenToPlaneZ(x, y, z) {
+    _ray.setFromCamera(new THREE.Vector2((x / W()) * 2 - 1, -(y / H()) * 2 + 1), camera);
+    const t = (z - _ray.ray.origin.z) / _ray.ray.direction.z;
+    return _ray.ray.origin.clone().addScaledVector(_ray.ray.direction, t);
+  }
+
+  // ---------- game state ----------
+  const g = {
+    state: 'ready',         // ready | hooked | flying | landed | flipping | inspect | putdown
+    bottle: null, cap: null,
+    tilt: 1,
+    p: 0, pv: 0, hookY: 0, creakAcc: 0, warned: false,
+    openerAngle: 0.35, openerAv: 0, kick: 0,
+    flying: null, inspect: null, deskCaps: [],
+    swap: null,
+    hitstop: 0, timeScale: 1,
+    count: 0, readyAt: performance.now(), times: [],
+    firstOpenDone: false,
+  };
+
+  function newCapFor(count) {
+    const entry = { ...M1_ENTRY, lines: M1_ENTRY.lines.map((l) => fillPlaceholders(l, { count })) };
+    return new Cap(sheet, entry, 0.55);
+  }
+
+  // The bottle is held up in front of you (left hand, out of frame), leaning toward the opener hand.
+  function poseBottle(b, dy = 0, dx = 0) {
+    const s = T.scene;
+    b.group.position.set(s.heldX + dx, s.heldY + dy, s.heldZ);
+    b.group.rotation.set(THREE.MathUtils.degToRad(s.heldLean), 0, -THREE.MathUtils.degToRad(s.heldTilt));
+  }
+
+  function spawnBottle(dy = 0) {
+    const b = new Bottle();
+    b.contactShadow.visible = false; b.glow.visible = false; // not on the desk
+    poseBottle(b, dy);
+    const cap = newCapFor(g.count + 1);
+    b.capSeat.add(cap.group);
+    b.foamHead = new FoamHead();
+    b.foamHead.mesh.position.y = BOTTLE_TOP - 0.15;
+    b.group.add(b.foamHead.mesh);
+    scene.add(b.group);
+    return { b, cap };
+  }
+
+  {
+    const s = spawnBottle(0);
+    g.bottle = s.b; g.cap = s.cap;
+  }
+
+  // world position of the cap edge on a side, following the bend
+  // Opener orientation: handle comes toward you from the lower right (first person, right hand).
+  const UP = new THREE.Vector3(0, 1, 0);
+  function handleDir(yaw, lift) {
+    return new THREE.Vector3(Math.sin(yaw) * Math.cos(lift), Math.sin(lift), Math.cos(yaw) * Math.cos(lift));
+  }
+  function openerQuat(yaw, lift, roll) {
+    const h = handleDir(yaw, lift);
+    const n = UP.clone().addScaledVector(h, -UP.dot(h)).normalize().applyAxisAngle(h, roll); // face as up as it can be
+    const y = new THREE.Vector3().crossVectors(n, h);
+    return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(h, y, n));
+  }
+  // Direction (in the cap's own frame) of the edge being pried: the one under the handle.
+  function hookAngle(cap = g.cap) {
+    const q = cap.group.getWorldQuaternion(new THREE.Quaternion()).invert();
+    const d = new THREE.Vector3(Math.sin(T.feel.openerYaw), 0, Math.cos(T.feel.openerYaw)).applyQuaternion(q);
+    return Math.atan2(d.z, d.x);
+  }
+  // world position of that cap edge, following the bend
+  function rimWorld(cap = g.cap) {
+    const a = cap.bend, ang = hookAngle(cap), r = CAP_R + 0.17 * a + 0.02;
+    return cap.group.localToWorld(new THREE.Vector3(Math.cos(ang) * r, 0.62 * a + 0.05, Math.sin(ang) * r));
+  }
+  // cursor onto a camera-facing plane through a point
+  function screenToPlaneAt(x, y, point) {
+    _ray.setFromCamera(new THREE.Vector2((x / W()) * 2 - 1, -(y / H()) * 2 + 1), camera);
+    const n = camera.getWorldDirection(new THREE.Vector3());
+    const t = point.clone().sub(_ray.ray.origin).dot(n) / _ray.ray.direction.dot(n);
+    return _ray.ray.origin.clone().addScaledVector(_ray.ray.direction, t);
+  }
+
+  // ---------- hint / HUD ----------
+  const hintEl = $('hint'), countEl = $('count');
+  function setHint(text) { hintEl.textContent = text; hintEl.style.opacity = text ? 1 : 0; }
+  function updateCount() {
+    const t = g.times;
+    const last = t.length ? t[t.length - 1] : null;
+    const avg = t.length ? t.reduce((a, b) => a + b, 0) / t.length : null;
+    countEl.innerHTML = `OPENED ${g.count}<small>${last != null ? `last ${last.toFixed(1)}s · avg ${avg.toFixed(1)}s` : 'time per open shows here'}</small>`;
+  }
+  updateCount();
+  function hintForState() {
+    if (g.state === 'ready') setHint(g.firstOpenDone ? '' : 'Put the opener on the edge of the cap, hold the mouse button, and lever it up');
+    else if (g.state === 'hooked') setHint(g.firstOpenDone ? '' : 'Keep dragging up…');
+    else if (g.state === 'landed' || g.state === 'flying') setHint('Grab the cap and flip it over');
+    else if (g.state === 'inspect') setHint('Click to put it down');
+    else setHint('');
+  }
+  hintForState();
+
+  // ---------- input ----------
+  canvas.addEventListener('pointermove', (e) => { toLocal(e); mouse.inside = true; });
+  canvas.addEventListener('pointerleave', () => { mouse.inside = false; });
+  canvas.addEventListener('pointerdown', (e) => {
+    toLocal(e);
+    sound.unlock();
+    mouse.down = true;
+    canvas.setPointerCapture(e.pointerId);
+    if (g.state === 'ready' && !g.swap && g.hookable) {
+      g.state = 'hooked';
+      g.hookY = mouse.y; g.hookX = mouse.x;
+      g.creakAcc = 0; g.warned = false;
+      sound.hook();
+      hintForState();
+    } else if (g.state === 'landed' && capUnderMouse()) {
+      startFlip();
+    } else if (g.state === 'inspect') {
+      startPutDown();
+    }
+  });
+  const release = (e) => {
+    mouse.down = false;
+    if (g.state === 'hooked') {
+      g.state = 'ready';
+      if (g.p > 0.08) sound.creak(0.25, 0.5);
+      hintForState();
+    }
+  };
+  canvas.addEventListener('pointerup', release);
+  canvas.addEventListener('pointercancel', release);
+
+  function capUnderMouse() {
+    const c = g.flying?.cap;
+    if (!c) return false;
+    const s = toScreen(c.group.position);
+    return Math.hypot(mouse.x - s.x, mouse.y - s.y) < 60 * pxScale();
+  }
+
+  // ---------- the pop ----------
+  function pop() {
+    const now = performance.now();
+    g.times.push((now - g.readyAt) / 1000);
+    if (g.times.length > 50) g.times.shift();
+    g.count++;
+    g.firstOpenDone = true;
+    updateCount();
+
+    // the gas always gets out a moment before the cap goes
+    if (!g.bottle.gasT) { g.bottle.gasT = now; sound.sealHiss(); }
+    sound.popOpen({ delay: Math.max(0, T.sound.hissLead - (now - g.bottle.gasT) / 1000) });
+    sound.startFizz();
+    g.hitstop = T.feel.hitstopMs / 1000;
+    shake.add(0.6);
+    g.kick = T.feel.openerKick;
+    g.openerAv += T.feel.openerKick * 9;
+
+    const b = g.bottle, cap = g.cap;
+    // detach the cap into world space, keep its bend
+    cap.group.updateWorldMatrix(true, false);
+    const pos = new THREE.Vector3(), quat = new THREE.Quaternion(), scl = new THREE.Vector3();
+    cap.group.matrixWorld.decompose(pos, quat, scl);
+    scene.add(cap.group);
+    cap.group.position.copy(pos); cap.group.quaternion.copy(quat);
+    cap.setBend(cap.bend * 0.9, cap.bendAngle);
+
+    b.deskSpot = pickBottleSpot();
+    const target = pickLandingSpot(1, b.deskSpot);
+    const H0 = 8 * T.feel.launchForce;
+    const vy = Math.sqrt(2 * GRAVITY * H0);
+    const tFlight = (vy + Math.sqrt(vy * vy + 2 * GRAVITY * pos.y)) / GRAVITY;
+    const vel = new THREE.Vector3((target.x - pos.x) / tFlight, vy, (target.z - pos.z) / tFlight);
+    const spin = new THREE.Vector3(rand(-1, 1) * 0.6, rand(-1, 1) * 0.4, rand(0.7, 1)).normalize()
+      .multiplyScalar(rand(14, 22) * T.feel.capSpin);
+    g.flying = { cap, vel, spin, bounces: 0, phase: 'air', target, t: 0 };
+    g.cap = null;
+    g.state = 'flying';
+    g.p = 0; g.pv = 0;
+    hintForState();
+
+    b.open = true;
+    const fx = T.feel.fizzVfx;
+    b.fizz = 1.2 + 2.2 * fx;
+    const mouth = b.group.localToWorld(new THREE.Vector3(0, BOTTLE_TOP, 0));
+    foam.burst(mouth, fx);
+    // keeps spritzing from the mouth, following the bottle as it is set down
+    foam.spritz(() => b.group.localToWorld(new THREE.Vector3(0, BOTTLE_TOP + 0.1, 0)),
+      () => new THREE.Vector3(0, 1, 0).applyQuaternion(b.group.quaternion), fx);
+    b.foamHead.amount = Math.min(1.4, 0.5 + 0.6 * fx);
+    b.foamHead.start();
+    g.popAt = time;
+    b.putDown = { t: -T.feel.putDownDelay, from: null };
+  }
+
+  // Somewhere your left hand would naturally set it down: the left half of the desk, within reach,
+  // clear of the caps already lying there. Random each time.
+  function pickBottleSpot() {
+    const a = T.scene;
+    let best = null, bestScore = -Infinity;
+    for (let i = 0; i < 30; i++) {
+      const p = new THREE.Vector3(rand(a.putDownMinX, a.putDownMaxX), 0, rand(a.putDownMinZ, a.putDownMaxZ));
+      const sc = toScreen(p);
+      if (sc.x < W() * 0.06 || sc.x > W() * 0.55 || sc.y > H() * 0.97 || sc.y < H() * 0.5) continue;
+      let minD = 99;
+      for (const c of g.deskCaps) minD = Math.min(minD, c.group.position.distanceTo(p));
+      const score = Math.min(minD, 4.5) + Math.random() * 1.5;
+      if (score > bestScore) { bestScore = score; best = p; }
+    }
+    return best || new THREE.Vector3((a.putDownMinX + a.putDownMaxX) / 2, 0, (a.putDownMinZ + a.putDownMaxZ) / 2);
+  }
+
+  function pickLandingSpot(prefSide, avoid) {
+    const bx = g.bottle.group.position.x;
+    let best = null, bestScore = -Infinity;
+    for (let i = 0; i < 24; i++) {
+      const side = Math.random() < 0.75 ? prefSide : -prefSide;
+      const p = new THREE.Vector3(bx + side * rand(6.5, 15), 0, rand(-12, 3));
+      const s = toScreen(p);
+      if (s.x < W() * 0.08 || s.x > W() * 0.92 || s.y > H() * 0.93 || s.y < H() * 0.45) continue;
+      let minD = 99;
+      if (avoid && p.distanceTo(avoid) < 7) continue;
+      for (const c of g.deskCaps) minD = Math.min(minD, c.group.position.distanceTo(p));
+      const score = Math.min(minD, 5) + Math.random() * 0.5;
+      if (score > bestScore) { bestScore = score; best = p; }
+    }
+    return best || new THREE.Vector3(bx + prefSide * 9, 0, -4);
+  }
+
+  // ---------- flip / inspect / put down ----------
+  function inspectPose() {
+    const camQ = camera.quaternion.clone();
+    const basis = new THREE.Matrix4().makeBasis(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 1, 0));
+    const local = new THREE.Quaternion().setFromRotationMatrix(basis);
+    const tilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.22);
+    const q = camQ.multiply(tilt).multiply(local);
+    // center of the cap (not its rim) should sit in front of the camera
+    const pos = camera.localToWorld(new THREE.Vector3(0, -0.4, -T.feel.inspectDistance));
+    const offset = new THREE.Vector3(0, CAP_H * 0.5, 0).applyQuaternion(q);
+    return { pos: pos.sub(offset), q };
+  }
+
+  function startFlip() {
+    const f = g.flying;
+    sound.flip();
+    g.state = 'flipping';
+    const from = { pos: f.cap.group.position.clone(), q: f.cap.group.quaternion.clone() };
+    const axis = new THREE.Vector3(1, 0, 0);
+    g.inspect = { cap: f.cap, t: 0, from, axis, rest: f.cap.group.position.clone() };
+    hintForState();
+  }
+
+  function startPutDown() {
+    const i = g.inspect;
+    g.state = 'putdown';
+    i.t = 0;
+    i.from = { pos: i.cap.group.position.clone(), q: i.cap.group.quaternion.clone() };
+    const yaw = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rand(-0.5, 0.5));
+    const flipQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI);
+    // face the text roughly toward the camera so you can still read it on the desk
+    i.toQ = yaw.multiply(flipQ);
+    i.toPos = new THREE.Vector3(i.rest.x, CAP_H + 0.02, i.rest.z);
+    backdropDimTarget = 1;
+    startSwap();
+    hintForState();
+  }
+
+  let backdropDimTarget = 1;
+
+  // ---------- setting the opened bottle down ----------
+  const deskSpot = (b) => b.deskSpot || new THREE.Vector3(-12, 0, -4);
+  // Set-down: lift and swing over in an arc (the top lags, then leans into the move),
+  // drop with speed, land with a clunk, then rock and settle. 'Set-down energy' scales it all.
+  const _ax = new THREE.Vector3(), _q = new THREE.Quaternion(), _up = new THREE.Vector3(0, 1, 0);
+  function updatePutDown(b, dt) {
+    updateSettle(b, dt);
+    const pd = b.putDown;
+    if (!pd || pd.done) return;
+    pd.t += dt;
+    if (pd.t < 0) { poseBottle(b); return; }   // a beat in the hand so the pop reads
+    if (!pd.from) {
+      poseBottle(b);
+      pd.from = { pos: b.group.position.clone(), q: b.group.quaternion.clone() };
+      const d = deskSpot(b).clone().sub(pd.from.pos); d.y = 0;
+      pd.axis = d.lengthSq() > 1e-4 ? new THREE.Vector3().crossVectors(_up, d.normalize()) : new THREE.Vector3(0, 0, 1);
+    }
+    const E = T.feel.putDownEnergy;
+    const D = T.feel.putDownSeconds;
+    const k = clamp(pd.t / D, 0, 1);
+    const e = smooth(k);
+    const dest = deskSpot(b);
+    b.group.position.copy(pd.from.pos).lerp(dest, e);
+    // arc peaks early (~37%), so the drop at the end is quick and heavy
+    b.group.position.y += Math.sin(Math.PI * Math.pow(k, 0.7)) * 7 * E;
+    // swing: top lags behind the move, then whips forward just before touchdown
+    const swing = -Math.sin(Math.PI * 2 * k) * (1 - k * 0.3) * 0.32 * E;
+    b.group.quaternion.copy(pd.from.q).slerp(new THREE.Quaternion(), e);
+    b.group.quaternion.premultiply(_q.setFromAxisAngle(pd.axis, swing));
+    b.contactShadow.visible = b.glow.visible = k > 0.6;
+    if (k >= 1) {
+      pd.done = true;
+      b.group.position.copy(dest);
+      b.group.quaternion.identity();
+      sound.play('clunk', { gain: 0.9 + 0.3 * Math.min(E, 2) });
+      shake.add(0.15 + 0.15 * E);
+      b.settle = { t: 0, axis: pd.axis.clone(), E };
+    }
+  }
+  // after touchdown: a damped rock on the base plus a tiny hop
+  function updateSettle(b, dt) {
+    const s = b.settle;
+    if (!s) return;
+    s.t += dt;
+    const t = s.t;
+    const rock = 0.13 * s.E * Math.exp(-t * 5.5) * Math.sin(t * 21);
+    b.group.quaternion.setFromAxisAngle(s.axis, rock);
+    b.group.position.y = Math.abs(Math.sin(t * 18)) * Math.exp(-t * 11) * 0.7 * s.E;
+    if (t > 1.2) { b.group.quaternion.identity(); b.group.position.y = 0; b.settle = null; }
+  }
+  function finishPutDown(b) {
+    if (b.settle) { b.settle = null; b.group.quaternion.identity(); b.group.position.y = 0; }
+    if (!b.putDown || b.putDown.done) return;
+    b.putDown.done = true;
+    b.group.position.copy(deskSpot(b)); b.group.quaternion.identity();
+    b.contactShadow.visible = b.glow.visible = true;
+  }
+  const bottleIsHeld = (b) => !b.putDown;
+
+  // ---------- bottle swap ----------
+  function startSwap() {
+    const old = g.bottle;
+    finishPutDown(old);
+    sound.stopFizz(0.6);
+    const s = spawnBottle(-SWAP_DROP);
+    g.swap = { old, oldX: old.group.position.x, t: 0, landed: false };
+    g.bottle = s.b; g.cap = s.cap;
+  }
+
+  // ---------- update ----------
+  let lastT = performance.now();
+  let time = 0;
+
+  function updateCamera() {
+    const s = T.scene;
+    camera.fov = s.fov;
+    camera.position.set(0, s.camHeight, s.camDistance);
+    camera.lookAt(0, s.lookHeight, 0);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    backdrop.fit(camera);
+  }
+
+  function updateLights() {
+    const s = T.scene;
+    renderer.toneMappingExposure = s.exposure;
+    key.intensity = s.keyLight; rim.intensity = s.rimLight; fill.intensity = s.fillLight;
+    scene.environmentIntensity = s.envIntensity;
+    desk.material.opacity = s.shadowOpacity;
+    applySceneLooks();
+    backdrop.dim += (backdropDimTarget * 1 + (1 - backdropDimTarget) * T.scene.inspectDim - backdrop.dim) * 0.12;
+    backdrop.update();
+  }
+
+  function updateLever(dt) {
+    const f = T.feel;
+    const b = g.bottle, cap = g.cap;
+    if (!cap) return;
+    let target = 0;
+    if (g.state === 'hooked') {
+      // the handle end swings up and outward, so count movement along that diagonal
+      const dl = Math.hypot(0.35, 1);
+      const drag = Math.max(0, ((mouse.x - g.hookX) * 0.35 / dl + (g.hookY - mouse.y) / dl) / H());
+      const u = drag / (0.22 * f.leverResistance);
+      const s = f.stiffening;
+      target = (u * (1 + s)) / (1 + s * u);
+      const w = f.openerFollow;
+      g.pv += (w * w * (target - g.p) - 2 * w * g.pv) * dt;
+    } else {
+      // let go: spring back, under-damped for a little wobble
+      const w = 26, zeta = 1 - 0.9 * f.settleWobble;
+      g.pv += (w * w * (0 - g.p) - 2 * zeta * w * g.pv) * dt;
+    }
+    const prev = g.p;
+    g.p += g.pv * dt;
+    if (g.state !== 'hooked' && Math.abs(g.p) < 1e-4 && Math.abs(g.pv) < 1e-3) { g.p = 0; g.pv = 0; }
+
+    const tension = clamp(g.p / f.popThreshold, 0, 1);
+    cap.setBend(f.capBend * g.p * 0.95, hookAngle(cap));
+
+    if (g.state === 'hooked') {
+      // creak grains as the metal moves, plus occasional strain while holding still
+      g.creakAcc += Math.abs(g.p - prev) * 85;
+      while (g.creakAcc > 1) { g.creakAcc -= 1 + Math.random() * 0.6; sound.creak(tension, 0.35 + 0.75 * tension); }
+      if (Math.random() < tension * tension * dt * 5) sound.creak(tension, 0.3);
+      if (!g.warned && tension > 0.86) { g.warned = true; sound.creak(1, 1.3); shake.add(0.12); }
+      if (!g.bottle.gasT && tension >= f.gasAt) { g.bottle.gasT = performance.now(); sound.sealHiss(); }   // seal breaks: pssst
+      if (g.p >= f.popThreshold) pop();
+    }
+  }
+
+  function updateOpener(dt) {
+    const f = T.feel;
+    const HOOK_LIFT = -0.28, LEVER_RANGE = 1.0;   // radians: handle slightly down when hooked, lifts as you lever
+    const anchor = g.cap ? g.cap.group.getWorldPosition(new THREE.Vector3())
+      : g.bottle.group.localToWorld(new THREE.Vector3(0, BOTTLE_TOP, 0));
+    const cursor = screenToPlaneAt(mouse.x, mouse.y, anchor);
+    let liftTarget = -f.openerRestAngle;
+    let tiltTarget = 1;
+    g.hookable = false;
+    glint.material.opacity *= 0.8;
+    const toCam = camera.position.clone().sub(anchor).normalize();
+
+    if (g.state === 'hooked' && g.cap) {
+      const lip = rimWorld();
+      const tension = clamp(g.p / f.popThreshold, 0, 1);
+      const tr = f.tremor * tension * tension;
+      lip.x += (Math.sin(time * 53) + Math.sin(time * 91.7) * 0.6) * 0.03 * tr;
+      lip.y += (Math.sin(time * 67.3) + Math.sin(time * 39.1) * 0.6) * 0.03 * tr;
+      opener.root.position.copy(lip);
+      g.openerAngle = HOOK_LIFT + g.p * LEVER_RANGE + Math.sin(time * 71) * 0.012 * tr;
+      g.openerAv = 0;
+      tiltTarget = 0;
+    } else {
+      let pos = cursor;
+      if (g.state === 'ready' && g.cap && !g.swap && mouse.inside) {
+        const rimW = rimWorld();
+        const rim = toScreen(rimW);
+        const d = Math.hypot(mouse.x - rim.x, mouse.y - rim.y);
+        const tol = f.hookTolerance * pxScale();
+        if (d < tol) {
+          g.hookable = true;
+          const k = smooth(clamp(1 - d / tol, 0, 1)) * 0.85 + 0.15;
+          pos = cursor.clone().lerp(rimW, k);
+          liftTarget = HOOK_LIFT + (-f.openerRestAngle - HOOK_LIFT) * (1 - k);
+          tiltTarget = 1 - k;
+          glint.position.copy(rimW).addScaledVector(toCam, 0.8);
+          glint.material.opacity = 0.35 + 0.25 * Math.sin(time * 9);
+        }
+      }
+      opener.root.position.copy(pos);
+      // springy lift (the kick on pop rides on this)
+      const w = 14, zeta = 0.45;
+      g.openerAv += (w * w * (liftTarget - g.openerAngle) - 2 * zeta * w * g.openerAv) * dt;
+      g.openerAngle += g.openerAv * dt;
+    }
+    g.tilt += (tiltTarget - g.tilt) * (1 - Math.exp(-dt * 12));
+    // resting: turned a little more toward you and rolled; on the cap: settled square to it
+    opener.root.quaternion.copy(openerQuat(f.openerYaw + 0.3 * g.tilt, g.openerAngle, f.openerRoll * g.tilt));
+
+    const reading = g.state === 'flipping' || g.state === 'inspect' || g.state === 'putdown';
+    // after the pop the opener is put away (once its kick has played) and you get a hand to grab the cap
+    const grabbing = g.state === 'flying' || g.state === 'landed' || reading;
+    const openerOut = !grabbing || (g.state === 'flying' && time - (g.popAt ?? -9) < 0.3);
+    opener.root.visible = (mouse.inside || g.state === 'hooked') && openerOut;
+    canvas.style.cursor = openerOut ? 'none' : (g.state === 'flipping' || g.state === 'inspect') ? 'grabbing' : 'grab';
+    if (g.state === 'landed' && capUnderMouse()) {
+      glint.position.copy(g.flying.cap.group.position).add(new THREE.Vector3(0, 0.6, 0));
+      glint.scale.setScalar(3.2);
+      glint.material.opacity = 0.45 + 0.25 * Math.sin(time * 9);
+    } else glint.scale.setScalar(1.6);
+  }
+
+  function updateFlying(dt) {
+    const f = g.flying;
+    if (!f || f.phase === 'rest' || f.phase === 'inspect') return;
+    const c = f.cap.group;
+    f.t += dt;
+    if (f.phase === 'air') {
+      f.vel.y -= GRAVITY * dt;
+      c.position.addScaledVector(f.vel, dt);
+      const ang = f.spin.length();
+      if (ang > 0) c.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(f.spin.clone().normalize(), ang * dt));
+      if (c.position.y <= 0.15 && f.vel.y < 0) {
+        const speed = -f.vel.y;
+        c.position.y = 0.15;
+        if (f.bounces === 0) {
+          sound.play('clink', { gain: clamp(speed / 250, 0.5, 1.1) });
+          f.vel.y = speed * 0.3; f.vel.x *= 0.45; f.vel.z *= 0.45;
+          f.spin.multiplyScalar(0.35);
+          f.bounces = 1;
+        } else {
+          sound.play('clink', { gain: 0.35, rate: 1.1 });
+          // settle: wobble down flat, crown up (like a coin finishing its spin)
+          f.phase = 'settle';
+          f.t = 0;
+          f.settleFrom = c.quaternion.clone();
+          f.yaw = rand(0, Math.PI * 2);
+          f.slide = new THREE.Vector3(f.vel.x, 0, f.vel.z);
+          f.rattles = [0.16, 0.29, 0.38, 0.44];
+        }
+      }
+    } else if (f.phase === 'settle') {
+      const T_SET = 0.55;
+      const k = clamp(f.t / T_SET, 0, 1);
+      f.slide.multiplyScalar(Math.exp(-dt * 9));
+      c.position.addScaledVector(f.slide, dt);
+      c.position.y += (0 - c.position.y) * (1 - Math.exp(-dt * 25));
+      const flat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), f.yaw + f.t * 6);
+      const tiltAmt = 0.28 * Math.exp(-f.t * 7);
+      const prec = f.t * (18 + f.t * 60);
+      const tilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(Math.cos(prec), 0, Math.sin(prec)), tiltAmt);
+      const goal = tilt.multiply(flat);
+      c.quaternion.copy(f.settleFrom).slerp(goal, smooth(Math.min(1, k * 2.2)));
+      if (f.rattles.length && f.t > f.rattles[0]) { f.rattles.shift(); sound.play('clink', { gain: 0.12 + 0.1 * Math.random(), rate: 1.25 }); }
+      if (k >= 1) {
+        f.phase = 'rest';
+        c.position.y = 0;
+        g.state = 'landed';
+        hintForState();
+      }
+    }
+  }
+
+  function updateInspect(dt) {
+    const i = g.inspect;
+    if (!i) return;
+    const c = i.cap.group;
+    i.t += dt;
+    if (g.state === 'flipping') {
+      // hop and flip over, then fly up to the camera for a read
+      const T1 = 0.26, T2 = 0.38;
+      if (i.t < T1) {
+        const k = i.t / T1;
+        const hop = Math.sin(k * Math.PI) * 4;
+        c.position.copy(i.from.pos).add(new THREE.Vector3(0, hop + k * 2, 0));
+        const flipQ = new THREE.Quaternion().setFromAxisAngle(i.axis, Math.PI * easeOutCubic(k));
+        c.quaternion.copy(i.from.q).multiply(flipQ);
+      } else {
+        if (!i.mid) { i.mid = { pos: c.position.clone(), q: c.quaternion.clone() }; backdropDimTarget = 0; }
+        const k = clamp((i.t - T1) / T2, 0, 1);
+        const goal = inspectPose();
+        const e = easeOutBack(k, 1.1);
+        c.position.copy(i.mid.pos).lerp(goal.pos, e);
+        c.quaternion.copy(i.mid.q).slerp(goal.q, easeOutCubic(k));
+        if (k >= 1) {
+          g.state = 'inspect';
+          i.t = 0;
+          i.reveal = 0;
+          hintForState();
+          setTimeout(() => sound.lose(), 160);
+        }
+      }
+    } else if (g.state === 'inspect') {
+      const goal = inspectPose();
+      const bob = Math.sin(i.t * 2.2) * 0.12;
+      c.position.copy(goal.pos).add(new THREE.Vector3(0, bob, 0));
+      const sway = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.sin(i.t * 1.7) * 0.04, Math.sin(i.t * 1.3) * 0.05, 0));
+      c.quaternion.copy(goal.q).multiply(sway);
+      if (T.feel.inspectHold > 0 && i.t > T.feel.inspectHold) startPutDown();
+    } else if (g.state === 'putdown') {
+      const D = 0.38;
+      const k = clamp(i.t / D, 0, 1);
+      const e = easeInCubic(k);
+      const arc = Math.sin(k * Math.PI) * 3;
+      c.position.copy(i.from.pos).lerp(i.toPos, e);
+      c.position.y += arc;
+      c.quaternion.copy(i.from.q).slerp(i.toQ, smooth(k));
+      if (k >= 1) {
+        c.position.copy(i.toPos);
+        c.quaternion.copy(i.toQ);
+        sound.play('clink', { gain: 0.7 });
+        g.deskCaps.push(i.cap);
+        while (g.deskCaps.length > 24) { const old = g.deskCaps.shift(); scene.remove(old.group); old.dispose(); }
+        g.inspect = null; g.flying = null;
+        if (!g.swap) { g.state = 'ready'; g.readyAt = performance.now(); }
+        else g.state = 'waiting';
+        hintForState();
+      }
+    }
+  }
+
+  function updateSwap(dt) {
+    const s = g.swap;
+    if (!s) return;
+    s.t += dt;
+    const D = T.feel.swapSeconds;
+    const k = clamp(s.t / D, 0, 1);
+    // the empty slides away along the desk while the next one comes up into your hand
+    s.old.group.position.x = deskSpot(s.old).x - easeInCubic(clamp(s.t / (D * 0.8), 0, 1)) * 45; // off to the left
+    poseBottle(g.bottle, -SWAP_DROP * (1 - easeOutBack(k, 0.9)));
+    if (k >= 1 && !s.landed) {
+      s.landed = true;
+      sound.play('clunk', { gain: 0.8 });
+      shake.add(0.12);
+    }
+    if (k >= 1) {
+      scene.remove(s.old.group);
+      s.old.dispose();
+      g.swap = null;
+      if (g.state === 'waiting' || g.state === 'ready') { g.state = 'ready'; g.readyAt = performance.now(); }
+      hintForState();
+    }
+  }
+
+  function tick() {
+    const nowT = performance.now(); const realDt = Math.min((nowT - lastT) / 1000, 1 / 20); lastT = nowT;
+    if (g.hitstop > 0) { g.hitstop -= realDt; g.timeScale = T.feel.hitstopScale; }
+    else g.timeScale += (1 - g.timeScale) * (1 - Math.exp(-realDt * 14));
+    const dt = realDt * g.timeScale;
+    time += dt;
+
+    updateCamera();
+    updateLights();
+    if (!g.swap && bottleIsHeld(g.bottle)) poseBottle(g.bottle);
+    updatePutDown(g.bottle, dt);
+    updateLever(dt);
+    updateOpener(dt);
+    updateFlying(dt);
+    updateInspect(dt);
+    updateSwap(dt);
+    g.bottle.update(dt);
+    g.bottle.foamHead.update(dt, MOUTH_R);
+    if (g.swap) { g.swap.old.update(dt); g.swap.old.foamHead.update(dt, MOUTH_R); }
+    foam.update(dt);
+    shake.update(realDt, T.feel.shake);
+    renderer.render(scene, camera);
+    requestAnimationFrame(tick);
+  }
+
+  buildGui(sound, {
+    newBottle: () => {
+      if (g.swap || g.state === 'hooked') return;
+      if (g.inspect) { startPutDown(); return; }
+      if (g.flying) { scene.remove(g.flying.cap.group); g.flying = null; }
+      g.state = 'waiting';
+      startSwap();
+    },
+  });
+
+  // expose for debugging in the console
+  window.PDA = {
+    g, T, scene, camera, sound, mouse, renderer, foam,
+  };
+  requestAnimationFrame(tick);
+}
+
+main().catch((e) => {
+  console.error(e);
+  const l = document.getElementById('loading');
+  if (l) l.textContent = 'Could not start: ' + e.message + ' (run it with npm start, not by opening the file)';
+});

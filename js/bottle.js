@@ -1,0 +1,343 @@
+// The hero: a tall cold glass soda bottle with cherry liquid, label band and condensation.
+import * as THREE from 'three';
+import { T } from './tuning.js';
+
+// Outer glass profile (radius, height) in cm. Height 24 cm.
+const PROFILE = [
+  [0.0, 0.32], [1.6, 0.22], [2.55, 0.06], [2.95, 0.0], [3.14, 0.18], [3.2, 0.6],
+  [3.2, 4.0], [3.2, 8.0], [3.19, 11.0], [3.15, 12.6], [3.04, 14.0], [2.82, 15.4], [2.48, 16.8],
+  [2.06, 18.2], [1.66, 19.5], [1.38, 20.6], [1.24, 21.6], [1.2, 22.4], [1.22, 23.05], [1.42, 23.2], [1.47, 23.55], [1.4, 23.82],
+  [1.22, 23.9], [1.02, 23.88], [0.98, 23.5],
+];
+export const BOTTLE_TOP = 23.9;
+export const FILL_HEIGHT = 21.2;
+export const MOUTH_R = 1.0;
+
+function smoothProfile(pts, n) {
+  const curve = new THREE.SplineCurve(pts.map(([r, y]) => new THREE.Vector2(r, y)));
+  curve.arcLengthDivisions = 400;
+  return curve.getSpacedPoints(n);
+}
+
+function radiusAt(pts, y) {
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i], b = pts[i + 1];
+    if ((a.y <= y && b.y >= y) || (a.y >= y && b.y <= y)) {
+      const t = (y - a.y) / ((b.y - a.y) || 1);
+      return a.x + (b.x - a.x) * t;
+    }
+  }
+  return 0;
+}
+
+// ---------- procedural textures ----------
+function condensationTextures(size = 1024) {
+  // height field: fine mist + droplets + a few drip trails, tileable.
+  const h = new Float32Array(size * size);
+  const add = (cx, cy, rad, amp) => {
+    const r2 = rad * rad;
+    for (let y = Math.floor(cy - rad); y <= cy + rad; y++) {
+      for (let x = Math.floor(cx - rad); x <= cx + rad; x++) {
+        const dx = x - cx, dy = y - cy, d2 = dx * dx + dy * dy;
+        if (d2 > r2) continue;
+        const v = Math.sqrt(1 - d2 / r2) * amp;
+        const ix = ((x % size) + size) % size, iy = ((y % size) + size) % size;
+        const k = iy * size + ix;
+        if (v > h[k]) h[k] = v;
+      }
+    }
+  };
+  for (let i = 0; i < 9000; i++) add(Math.random() * size, Math.random() * size, 0.8 + Math.random() * 1.6, 0.25);
+  for (let i = 0; i < 1600; i++) add(Math.random() * size, Math.random() * size, 2 + Math.random() * 4, 0.6);
+  for (let i = 0; i < 260; i++) {
+    const r = 5 + Math.pow(Math.random(), 2.5) * 14;
+    add(Math.random() * size, Math.random() * size, r, 1);
+  }
+  // drips: a droplet that has run down leaving a narrow trail
+  for (let i = 0; i < 26; i++) {
+    let x = Math.random() * size, y = Math.random() * size;
+    const len = 60 + Math.random() * 220, w = 2.5 + Math.random() * 2.5;
+    for (let s = 0; s < len; s += 1.5) { add(x, y + s, w * (0.55 + 0.45 * s / len), 0.7); x += (Math.random() - 0.5) * 0.8; }
+    add(x, y + len, w * 2.2, 1);
+  }
+  // normal map from height
+  const nc = document.createElement('canvas'); nc.width = nc.height = size;
+  const nctx = nc.getContext('2d');
+  const nimg = nctx.createImageData(size, size);
+  const rc = document.createElement('canvas'); rc.width = rc.height = size;
+  const rctx = rc.getContext('2d');
+  const rimg = rctx.createImageData(size, size);
+  const at = (x, y) => h[(((y % size) + size) % size) * size + (((x % size) + size) % size)];
+  const str = 3.0;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const dx = (at(x + 1, y) - at(x - 1, y)) * str;
+      const dy = (at(x, y + 1) - at(x, y - 1)) * str;
+      let nx = -dx, ny = dy, nz = 1;
+      const l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l;
+      const i = (y * size + x) * 4;
+      nimg.data[i] = (nx * 0.5 + 0.5) * 255; nimg.data[i + 1] = (ny * 0.5 + 0.5) * 255; nimg.data[i + 2] = (nz * 0.5 + 0.5) * 255; nimg.data[i + 3] = 255;
+      // where there is water the glass is glossy; the bare frosty glass between drops is rougher
+      const v = at(x, y);
+      const g = v > 0.05 ? 40 : 150;
+      rimg.data[i] = g; rimg.data[i + 1] = g; rimg.data[i + 2] = g; rimg.data[i + 3] = 255;
+    }
+  }
+  nctx.putImageData(nimg, 0, 0);
+  rctx.putImageData(rimg, 0, 0);
+  const normal = new THREE.CanvasTexture(nc);
+  const rough = new THREE.CanvasTexture(rc);
+  for (const t of [normal, rough]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; }
+  return { normal, rough };
+}
+
+function labelTexture() {
+  const c = document.createElement('canvas'); c.width = 2048; c.height = 512;
+  const x = c.getContext('2d');
+  x.fillStyle = '#efe2c3'; x.fillRect(0, 0, 2048, 512);
+  // paper grain + wet blotches
+  for (let i = 0; i < 9000; i++) {
+    x.fillStyle = `rgba(${120 + Math.random() * 60},${90 + Math.random() * 40},50,${Math.random() * 0.06})`;
+    x.fillRect(Math.random() * 2048, Math.random() * 512, 2 + Math.random() * 3, 1 + Math.random() * 2);
+  }
+  for (let i = 0; i < 40; i++) {
+    const g = x.createRadialGradient(0, 0, 0, 0, 0, 1);
+    g.addColorStop(0, 'rgba(150,110,60,0.10)'); g.addColorStop(1, 'rgba(150,110,60,0)');
+    x.save(); x.translate(Math.random() * 2048, Math.random() * 512); x.scale(20 + Math.random() * 60, 20 + Math.random() * 60);
+    x.fillStyle = g; x.beginPath(); x.arc(0, 0, 1, 0, 7); x.fill(); x.restore();
+  }
+  const red = '#b5121b';
+  x.fillStyle = red; x.fillRect(0, 0, 2048, 112); x.fillRect(0, 400, 2048, 112);
+  x.fillStyle = '#efe2c3'; x.fillRect(0, 124, 2048, 6); x.fillRect(0, 382, 2048, 6);
+  x.fillStyle = red; x.fillRect(0, 138, 2048, 8); x.fillRect(0, 366, 2048, 8);
+  // tiny generic promo mark (no brands): a starburst with "CHERRY"
+  for (const cx of [0, 1024, 2048]) {
+    x.save(); x.translate(cx, 256);
+    x.fillStyle = red; x.beginPath();
+    for (let i = 0; i < 32; i++) { const a = i / 32 * Math.PI * 2, rr = i % 2 ? 60 : 92; x.lineTo(Math.cos(a) * rr * 1.7, Math.sin(a) * rr * 0.85); }
+    x.closePath(); x.fill();
+    x.fillStyle = '#f7ecd0'; x.font = 'bold 64px Impact, "Arial Black", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText('CHERRY', 0, 4);
+    x.restore();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
+}
+
+function softDiscTexture(inner = 'rgba(0,0,0,1)', outer = 'rgba(0,0,0,0)') {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d');
+  const g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, inner); g.addColorStop(1, outer);
+  x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c);
+  return t;
+}
+
+// ---------- shared resources (built once) ----------
+let SHARED = null;
+function shared() {
+  if (SHARED) return SHARED;
+  const outerPts = smoothProfile(PROFILE, 180);
+  const glassGeo = new THREE.LatheGeometry(outerPts, 96);
+
+  // liquid: inset from the glass, closed at the axis at the fill height
+  const liqPts = [];
+  const steps = 120;
+  for (let i = 0; i <= steps; i++) {
+    const y = 0.38 + (FILL_HEIGHT - 0.38) * (i / steps);
+    liqPts.push(new THREE.Vector2(Math.max(0.05, radiusAt(outerPts, y) - 0.2), y));
+  }
+  liqPts.unshift(new THREE.Vector2(0, 0.38));
+  liqPts.push(new THREE.Vector2(0, FILL_HEIGHT));
+  const liquidGeo = new THREE.LatheGeometry(liqPts, 64);
+
+  const cond = condensationTextures();
+  cond.normal.repeat.set(3, 5); cond.rough.repeat.set(3, 5);
+
+  // Glass shell 1: faint tint + frost, normal blending.
+  const glassTint = new THREE.MeshPhysicalMaterial({
+    color: 0xdfeee8, metalness: 0, roughness: 0.35, roughnessMap: cond.rough,
+    normalMap: cond.normal, normalScale: new THREE.Vector2(0.5, 0.5),
+    transparent: true, opacity: 0.07, depthWrite: false,
+  });
+  // Glass shell 2: pure specular (reflections + glints off the water drops), additive.
+  const glassSpec = new THREE.MeshPhysicalMaterial({
+    color: 0x000000, metalness: 0, roughness: 0.06, roughnessMap: cond.rough,
+    normalMap: cond.normal, normalScale: new THREE.Vector2(1, 1),
+    clearcoat: 1, clearcoatRoughness: 0.04, clearcoatNormalMap: cond.normal, clearcoatNormalScale: new THREE.Vector2(1.2, 1.2),
+    specularIntensity: 1, envMapIntensity: 1.6, ior: 1.5,
+    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+  });
+  const liquid = new THREE.MeshPhysicalMaterial({
+    color: 0xff0c1c, metalness: 0, roughness: 0.04,
+    transmission: 1, thickness: 5.5, ior: 1.34,
+    attenuationColor: new THREE.Color(0x900008), attenuationDistance: 0.9,
+    emissive: new THREE.Color(0xc00012), emissiveIntensity: 0.5,
+    specularIntensity: 0.4, depthWrite: false,
+  });
+  const label = new THREE.MeshPhysicalMaterial({
+    map: labelTexture(), roughness: 0.55, clearcoat: 0.7, clearcoatRoughness: 0.08,
+    clearcoatNormalMap: cond.normal, clearcoatNormalScale: new THREE.Vector2(0.9, 0.9),
+  });
+  label.map.repeat.set(1, 1);
+  const labelGeo = new THREE.CylinderGeometry(3.24, 3.24, 4.6, 96, 1, true);
+
+  const shadowTex = softDiscTexture('rgba(0,0,0,0.85)', 'rgba(0,0,0,0)');
+  const glowTex = softDiscTexture('rgba(255,40,50,1)', 'rgba(255,20,30,0)');
+  const bubbleTex = softDiscTexture('rgba(255,235,235,1)', 'rgba(255,200,200,0)');
+
+  // Glass shell 3: stylised highlights (window streaks, cool rim, droplet sparkles), additive.
+  const glassHi = new THREE.ShaderMaterial({
+    uniforms: {
+      nmap: { value: cond.normal }, rep: { value: new THREE.Vector2(3, 5) }, cond: { value: 1 },
+      keyDir: { value: new THREE.Vector3(-0.6, 0.6, -0.35).normalize() }, rimDir: { value: new THREE.Vector3(0.7, 0.35, -0.55).normalize() },
+      keyCol: { value: new THREE.Color(1.0, 0.82, 0.6) }, rimCol: { value: new THREE.Color(0.62, 0.82, 1.0) },
+      strength: { value: 1 },
+    },
+    vertexShader: `
+      varying vec3 vN; varying vec3 vV; varying vec2 vUv; varying vec3 vUpV;
+      void main(){
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vN = normalize(normalMatrix * normal); vV = -mv.xyz; vUv = uv;
+        vUpV = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      uniform sampler2D nmap; uniform vec2 rep; uniform float cond, strength;
+      uniform vec3 keyDir, rimDir, keyCol, rimCol;
+      varying vec3 vN; varying vec3 vV; varying vec2 vUv; varying vec3 vUpV;
+      void main(){
+        vec3 n = normalize(vN); vec3 v = normalize(vV);
+        vec3 t = normalize(cross(vUpV, n)); vec3 b = normalize(vUpV);
+        vec3 tn = texture2D(nmap, vUv * rep).xyz * 2.0 - 1.0;
+        vec3 np = normalize(n + (t * tn.x + b * tn.y) * cond * 1.4);
+        float fres = pow(1.0 - max(dot(n, v), 0.0), 3.0);
+        float streak = smoothstep(0.08, 0.0, abs(n.x + 0.5)) * 0.8 + smoothstep(0.035, 0.0, abs(n.x + 0.2)) * 0.3
+                     + smoothstep(0.07, 0.0, abs(n.x - 0.74)) * 0.55;
+        streak *= 0.55 + 0.45 * (1.0 - abs(tn.x));
+        vec3 kd = normalize((viewMatrix * vec4(keyDir, 0.0)).xyz);
+        vec3 rd = normalize((viewMatrix * vec4(rimDir, 0.0)).xyz);
+        float s1 = pow(max(dot(np, normalize(kd + v)), 0.0), 140.0);
+        float s2 = pow(max(dot(np, normalize(rd + v)), 0.0), 90.0);
+        float sparkle = smoothstep(0.15, 0.5, length(tn.xy));
+        vec3 col = keyCol * (s1 * 2.2 * sparkle + streak * 0.5)
+                 + rimCol * (s2 * 1.6 * sparkle + fres * smoothstep(-0.1, 0.7, n.x) * 1.1)
+                 + vec3(fres * 0.06);
+        gl_FragColor = vec4(col * strength, 1.0);
+      }`,
+    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+  });
+
+  SHARED = { outerPts, glassGeo, liquidGeo, glassTint, glassSpec, glassHi, liquid, label, labelGeo, cond, shadowTex, glowTex, bubbleTex };
+  return SHARED;
+}
+
+export function applySceneLooks() {
+  const s = shared();
+  s.liquid.emissiveIntensity = T.scene.liquidGlow;
+  const c = T.scene.condensation;
+  s.glassSpec.normalScale.set(c, c);
+  s.glassSpec.clearcoatNormalScale.set(1.2 * c, 1.2 * c);
+  s.glassTint.normalScale.set(0.5 * c, 0.5 * c);
+  s.label.clearcoatNormalScale.set(0.9 * c, 0.9 * c);
+  s.glassHi.uniforms.cond.value = c;
+  s.glassHi.uniforms.strength.value = T.scene.glassHighlights;
+}
+
+export class Bottle {
+  constructor() {
+    const s = shared();
+    this.group = new THREE.Group();
+    this.group.name = 'bottle';
+
+    this.liquid = new THREE.Mesh(s.liquidGeo, s.liquid);
+    this.liquid.renderOrder = 1;
+    this.liquid.castShadow = true;
+    this.group.add(this.liquid);
+
+    this.label = new THREE.Mesh(s.labelGeo, s.label);
+    this.label.position.y = 8.6;
+    this.label.castShadow = true;
+    this.group.add(this.label);
+
+    const tint = new THREE.Mesh(s.glassGeo, s.glassTint);
+    tint.renderOrder = 2;
+    const spec = new THREE.Mesh(s.glassGeo, s.glassSpec);
+    spec.renderOrder = 3;
+    const hi = new THREE.Mesh(s.glassGeo, s.glassHi);
+    hi.renderOrder = 4;
+    this.group.add(tint, spec, hi);
+
+    // contact shadow + a little cherry light bouncing on the desk
+    const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: s.shadowTex, transparent: true, depthWrite: false, opacity: 0.8 }));
+    shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.02; shadow.scale.set(9.5, 9.5, 1);
+    this.contactShadow = shadow;
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: s.glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.35 }));
+    glow.rotation.x = -Math.PI / 2; glow.position.set(3.5, 0.03, 4); glow.scale.set(12, 9, 1);
+    this.glow = glow;
+    this.group.add(shadow, glow);
+
+    // rising bubbles
+    const N = 320;
+    const pos = new Float32Array(N * 3);
+    this.bubbleData = [];
+    for (let i = 0; i < N; i++) this.bubbleData.push(this._newBubble(true));
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    this.bubbles = new THREE.Points(g, new THREE.PointsMaterial({
+      map: s.bubbleTex, size: 0.14, transparent: true, depthWrite: false, opacity: 0.55,
+      blending: THREE.AdditiveBlending, color: 0xffd6d6,
+    }));
+    this.bubbles.renderOrder = 1.5;
+    this.bubbles.frustumCulled = false;
+    this.group.add(this.bubbles);
+    this.fizz = 0.15; // bubble rate; jumps after opening
+
+    this.capSeat = new THREE.Object3D();
+    this.capSeat.position.y = BOTTLE_TOP - 0.28;
+    this.group.add(this.capSeat);
+    this.open = false;
+  }
+
+  _newBubble(anyHeight) {
+    const s = shared();
+    const y = anyHeight ? 0.5 + Math.random() * (FILL_HEIGHT - 1) : 0.5 + Math.random() * 2;
+    const rMax = Math.max(0.1, radiusAt(s.outerPts, y) - 0.45);
+    const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * rMax;
+    return { x: Math.cos(a) * r, y, z: Math.sin(a) * r, v: 1.5 + Math.random() * 3, ph: Math.random() * 6, active: anyHeight ? Math.random() < 0.35 : true };
+  }
+
+  update(dt) {
+    const s = shared();
+    const arr = this.bubbles.geometry.attributes.position.array;
+    this.fizz = Math.max(this.open ? 0.35 : 0.12, this.fizz - dt * 0.12);
+    for (let i = 0; i < this.bubbleData.length; i++) {
+      let b = this.bubbleData[i];
+      if (!b.active) {
+        if (Math.random() < this.fizz * dt * 3) { b = this.bubbleData[i] = this._newBubble(false); }
+        else { arr[i * 3 + 1] = -100; continue; }
+      }
+      b.y += b.v * dt * (0.6 + this.fizz * 2.5);
+      b.ph += dt * 9;
+      const rMax = radiusAt(s.outerPts, b.y) - 0.3;
+      const rr = Math.hypot(b.x, b.z);
+      if (rr > rMax && rr > 0) { b.x *= rMax / rr; b.z *= rMax / rr; }
+      if (b.y > FILL_HEIGHT - 0.1) { b.active = false; arr[i * 3 + 1] = -100; continue; }
+      arr[i * 3] = b.x + Math.sin(b.ph) * 0.03; arr[i * 3 + 1] = b.y; arr[i * 3 + 2] = b.z;
+    }
+    this.bubbles.geometry.attributes.position.needsUpdate = true;
+    this.contactShadow.material.opacity = T.scene.shadowOpacity * 1.6;
+    this.glow.material.opacity = T.scene.cherryBounce;
+  }
+
+  dispose() {
+    this.bubbles.geometry.dispose();
+    this.bubbles.material.dispose();
+    this.contactShadow.geometry.dispose(); this.contactShadow.material.dispose();
+    this.glow.geometry.dispose(); this.glow.material.dispose();
+  }
+}
+
+export { softDiscTexture };

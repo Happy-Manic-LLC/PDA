@@ -1,0 +1,146 @@
+// Metal crown cap: procedural fluted shell that can bend, a printed liner underneath.
+import * as THREE from 'three';
+import { printCap } from './dotmatrix.js';
+
+export const CAP_R = 1.6;      // skirt radius (cm)
+export const CAP_H = 0.62;     // height (cm)
+const LINER_R = 1.3;
+const FLUTES = 21;
+
+// Where things are on reference/Text-free six-view metal bottle-cap sheet.png (as fractions of the image).
+const SHEET = {
+  top: { cx: 302 / 1671, cy: 240 / 941, r: 214 / 1671 },     // outer crimp radius
+  liner: { cx: 298 / 1671, cy: 699 / 941, r: 166 / 1671 },   // cream liner radius
+};
+
+let BASE = null;
+function baseGeometry() {
+  if (BASE) return BASE;
+  const NA = FLUTES * 8;
+  const h = CAP_H;
+  const prof = [
+    [0, h], [0.4, h], [0.8, h], [1.05, h - 0.01], [1.2, h - 0.04], [1.3, h - 0.1], [1.36, h - 0.18],
+    [1.4, h - 0.26], [1.45, 0.26], [1.5, 0.15], [1.55, 0.07], [1.58, 0.0],
+  ];
+  const pos = [], uv = [], idx = [];
+  for (let j = 0; j < prof.length; j++) {
+    const [r0, y0] = prof[j];
+    const skirt = Math.max(0, Math.min(1, (h - 0.12 - y0) / (h - 0.12)));
+    for (let i = 0; i <= NA; i++) {
+      const a = (i / NA) * Math.PI * 2;
+      const c = Math.cos(a * FLUTES);
+      const pleat = Math.sign(c) * Math.pow(Math.abs(c), 0.55);
+      const r = r0 + (r0 > 1.3 ? pleat * 0.085 * Math.pow(skirt, 0.7) : 0);
+      const y = y0 + (j === prof.length - 1 ? c * 0.025 : 0);
+      const x = Math.cos(a) * r, z = Math.sin(a) * r;
+      pos.push(x, y, z);
+      uv.push(0.5 + x / (2 * CAP_R * 1.02), 0.5 - z / (2 * CAP_R * 1.02));
+    }
+  }
+  const row = NA + 1;
+  for (let j = 0; j < prof.length - 1; j++) {
+    for (let i = 0; i < NA; i++) {
+      const a = j * row + i, b = a + 1, c = a + row, d = c + 1;
+      idx.push(a, b, c, b, d, c);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  const liner = new THREE.CircleGeometry(LINER_R, 64);
+  liner.rotateX(Math.PI / 2);   // face down (-y); texture "up" points to +z
+  liner.translate(0, h - 0.07, 0);
+  BASE = { shell: g, liner };
+  return BASE;
+}
+
+let MATS = null;
+function materials(sheet) {
+  if (MATS) return MATS;
+  // top map cropped from the reference sheet
+  const c = document.createElement('canvas'); c.width = c.height = 1024;
+  const x = c.getContext('2d');
+  const W = sheet.width, H = sheet.height;
+  const t = SHEET.top, r = t.r * W;
+  x.fillStyle = '#a89a86'; x.fillRect(0, 0, 1024, 1024);
+  x.drawImage(sheet, t.cx * W - r, t.cy * H - r, r * 2, r * 2, 0, 0, 1024, 1024);
+  const topTex = new THREE.CanvasTexture(c);
+  topTex.colorSpace = THREE.SRGBColorSpace; topTex.anisotropy = 8;
+  const outer = new THREE.MeshStandardMaterial({ map: topTex, metalness: 0.75, roughness: 0.32, envMapIntensity: 1.2 });
+  const inner = new THREE.MeshStandardMaterial({ color: 0xbfb19a, metalness: 0.8, roughness: 0.35, side: THREE.BackSide });
+  MATS = { outer, inner, sheet };
+  return MATS;
+}
+
+function linerCanvas(sheet, lines, size, flaw, smudged) {
+  const S = 512;
+  const c = document.createElement('canvas'); c.width = c.height = S;
+  const x = c.getContext('2d');
+  const W = sheet.width, H = sheet.height;
+  const l = SHEET.liner, r = l.r * W;
+  x.fillStyle = '#e8dfc9'; x.fillRect(0, 0, S, S);
+  x.drawImage(sheet, l.cx * W - r, l.cy * H - r, r * 2, r * 2, 0, 0, S, S);
+  if (lines && lines.length) printCap(x, lines, { cx: S / 2, cy: S / 2, r: S / 2 * 0.96, size, flaw, smudged });
+  return c;
+}
+
+export class Cap {
+  /** entry: { lines: [...], size: 'big'|'small', smudged? } */
+  constructor(sheet, entry, flaw = 0.5) {
+    const base = baseGeometry();
+    const m = materials(sheet);
+    this.entry = entry;
+    this.geo = base.shell.clone();
+    this.basePos = Float32Array.from(this.geo.attributes.position.array);
+    this.linerGeo = base.liner.clone();
+    this.linerBase = Float32Array.from(this.linerGeo.attributes.position.array);
+    this.linerTex = new THREE.CanvasTexture(linerCanvas(sheet, entry.lines, entry.size, flaw, entry.smudged));
+    this.linerTex.colorSpace = THREE.SRGBColorSpace; this.linerTex.anisotropy = 8;
+    this.linerMat = new THREE.MeshStandardMaterial({ map: this.linerTex, roughness: 0.75, metalness: 0 });
+
+    this.group = new THREE.Group();     // positioned/rotated by the game
+    this.body = new THREE.Group();      // local wobble/tilt
+    this.group.add(this.body);
+    const outer = new THREE.Mesh(this.geo, m.outer);
+    const inner = new THREE.Mesh(this.geo, m.inner);
+    const liner = new THREE.Mesh(this.linerGeo, this.linerMat);
+    outer.castShadow = inner.castShadow = true;
+    this.body.add(outer, inner, liner);
+    this.meshes = [outer, inner, liner];
+    this.bend = 0; this.bendAngle = 0;
+    this._applied = -1;
+  }
+
+  /** amount 0..~1.5, angle: direction (radians, cap-local, 0 = +x) of the edge being pried. */
+  setBend(amount, angle) {
+    if (Math.abs(amount - this._applied) < 1e-4 && angle === this.bendAngle) return;
+    this.bend = amount; this.bendAngle = angle; this._applied = amount;
+    const dx = Math.cos(angle), dz = Math.sin(angle);
+    const deform = (src, attr) => {
+      const p = attr.array;
+      for (let i = 0; i < p.length; i += 3) {
+        const x = src[i], y = src[i + 1], z = src[i + 2];
+        const t = (x * dx + z * dz) / CAP_R;               // -1 far edge .. 1 pried edge
+        let w = Math.max(0, (t + 0.15) / 1.15); w = w * w * (3 - 2 * w); w *= w;
+        const low = 1 - y / CAP_H;                           // skirt bottom = 1
+        const lift = amount * 0.5 * w;
+        const flare = amount * 0.28 * w * low;
+        const rr = Math.hypot(x, z) || 1;
+        p[i] = x + dx * flare * 0.6 + (x / rr) * flare * 0.4;
+        p[i + 1] = y + lift + amount * 0.12 * w * low;
+        p[i + 2] = z + dz * flare * 0.6 + (z / rr) * flare * 0.4;
+      }
+      attr.needsUpdate = true;
+    };
+    deform(this.basePos, this.geo.attributes.position);
+    deform(this.linerBase, this.linerGeo.attributes.position);
+    this.geo.computeVertexNormals();
+    this.geo.computeBoundingSphere();
+  }
+
+  dispose() {
+    this.geo.dispose(); this.linerGeo.dispose(); this.linerTex.dispose(); this.linerMat.dispose();
+  }
+}
