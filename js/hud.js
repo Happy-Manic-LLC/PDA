@@ -94,8 +94,7 @@ export class Hud {
       <div id="ptTicks"></div>
       <div id="hitFx"></div>
       <div id="targetsDbg"></div>
-      <div id="aimBox"></div>
-      <div id="aim"><i></i><span></span></div>
+      <div id="aim"><b></b><i></i><span></span></div>
       <div id="throwTag">HOLD &amp; AIM<br><b>TO THROW IT!</b></div>
       <div id="pack" class="sticker">
         <div class="paper"></div>
@@ -164,6 +163,7 @@ export class Hud {
       card: q('#statsCard'), cardHead: q('#statsCard .head'), cardRows: q('#statsCard .rows'), cardBtn: q('#statsCard .next'),
     });
     this.heart = { bpm: 68, shown: 68, phase: 0, buf: new Float32Array(120), jitter: 0, last: performance.now() };
+    this._roundInit();
     this._tween();
   }
 
@@ -223,16 +223,15 @@ export class Hud {
   }
   // the throw crosshair while you hold a losing cap: a = { u, v, target } or null to hide
   aim(a) {
-    const el = this.root.querySelector('#aim'), box = this.root.querySelector('#aimBox');
-    if (!a) { el.classList.remove('on'); box.classList.remove('on'); return; }
+    const el = this.root.querySelector('#aim');
+    if (!a) { el.classList.remove('on'); return; }
     el.classList.add('on'); el.classList.toggle('locked', !!a.target);
     el.style.left = `${a.u * 100}%`; el.style.top = `${a.v * 100}%`;
-    el.querySelector('span').textContent = a.target ? `${a.target.name} +${a.target.points}` : '';
-    if (a.target) {
-      const [l, t, r, b] = a.target.rect;
-      Object.assign(box.style, { left: `${l * 100}%`, top: `${t * 100}%`, width: `${(r - l) * 100}%`, height: `${(b - t) * 100}%` });
-      box.classList.add('on');
-    } else box.classList.remove('on');
+    el.style.setProperty('--steady', (a.steady || 0).toFixed(3));
+    el.classList.toggle('tired', !!a.tired);
+    const label = a.target ? `${a.target.name} +${a.target.points}` : a.fly ? 'THE FLY +???' : '';
+    const sp = el.querySelector('span');
+    if (sp.textContent !== label) sp.textContent = label;
   }
   // "hold & aim to throw it!" tag over a losing cap you are reading
   throwTag(on, u = 0, v = 0) {
@@ -240,6 +239,77 @@ export class Hud {
     if (on && !el.classList.contains('on')) restart(el, 'on');
     else if (!on) el.classList.remove('on');
     if (on) { el.style.left = `${u * 100}%`; el.style.top = `${v * 100}%`; }
+  }
+
+  // ---------- the cap jar and shooting rounds ----------
+  _roundInit() {
+    this.root.insertAdjacentHTML('beforeend', `
+      <div id="jar" class="sticker">
+        <div class="paper"></div>
+        <div class="lbl">CAP JAR</div>
+        <div class="glass"><div class="lid"></div><div class="caps"></div></div>
+        <div class="val">0 / 6</div>
+        <div class="full">FULL!</div>
+      </div>
+      <div id="round">
+        <div class="score sticker"><div class="paper"></div><div class="lbl">SHOOTING ROUND</div><div class="pts">0</div></div>
+        <div class="ammo"></div>
+        <div class="combo"></div>
+      </div>
+      <div id="roundPops"></div>
+      <div id="fly"><svg viewBox="-20 -20 40 40"><g class="wings"><ellipse class="w1" cx="-7" cy="-7" rx="9" ry="5"/><ellipse class="w2" cx="7" cy="-7" rx="9" ry="5"/></g>
+        <ellipse cx="0" cy="3" rx="5" ry="8" class="body"/><circle cx="0" cy="-6" r="4.2" class="body"/><circle cx="-2.2" cy="-7" r="1.7" class="eye"/><circle cx="2.2" cy="-7" r="1.7" class="eye"/></svg></div>`);
+    const q = (x) => this.root.querySelector(x);
+    Object.assign(this.el, { jar: q('#jar'), jarCaps: q('#jar .caps'), jarVal: q('#jar .val'), round: q('#round'), roundPts: q('#round .pts'),
+      ammo: q('#round .ammo'), combo: q('#round .combo'), pops: q('#roundPops'), fly: q('#fly') });
+    torn(q('#jar .paper')); torn(q('#round .paper'));
+  }
+  // caps in the jar; added = one just went in
+  setJar(n, size, added = false) {
+    const e = this.el;
+    if (n > 0 || added) e.jar.classList.add('shown');
+    let html = '';
+    for (let i = 0; i < n; i++) html += `<i style="--x:${((i * 37) % 5) * 0.9 - 1.8}em;--y:${Math.floor(i * 0.55) * 1.05}em;--r:${(i * 53) % 360}deg"></i>`;
+    e.jarCaps.innerHTML = html;
+    e.jarVal.textContent = `${n} / ${size}`;
+    e.jar.classList.toggle('isFull', n >= size);
+    if (added) { restart(e.jar, 'bump'); if (e.jarCaps.lastElementChild) e.jarCaps.lastElementChild.classList.add('drop'); }
+  }
+  // where a cap should fly to get into the jar (px in the frame)
+  jarPoint() {
+    const fr = this.root.getBoundingClientRect(), r = this.el.jar.querySelector('.glass').getBoundingClientRect();
+    return { x: r.left + r.width / 2 - fr.left, y: r.top + r.height * 0.45 - fr.top };
+  }
+  // the round panel: { on, points, ammo, combo }
+  round({ on, points, ammo, combo } = {}) {
+    const e = this.el;
+    if (on !== undefined) { e.round.classList.toggle('on', on); e.jar.classList.toggle('away', on); this.root.classList.toggle('inRound', on); }
+    if (points !== undefined) {
+      if (e.roundPts.textContent !== fmtInt(points)) { e.roundPts.textContent = fmtInt(points); if (points) restart(e.round.querySelector('.score'), 'bump'); }
+    }
+    if (ammo !== undefined) e.ammo.innerHTML = '<i></i>'.repeat(ammo);
+    if (combo !== undefined) {
+      e.combo.textContent = combo >= 2 ? `×${combo} COMBO` : '';
+      if (combo >= 2) restart(e.combo, 'pop');
+    }
+  }
+  // floating score where a cap hit: big text, smaller line under it
+  roundPop(u, v, big, small = '', good = true) {
+    const d = document.createElement('div');
+    d.className = `pop ${good ? 'good' : 'bad'}`;
+    d.innerHTML = `<b>${big}</b>${small ? `<span>${small}</span>` : ''}`;
+    d.style.left = `${u * 100}%`; d.style.top = `${v * 100}%`;
+    d.style.setProperty('--r', `${(Math.random() * 12 - 6).toFixed(1)}deg`);
+    this.el.pops.appendChild(d);
+    setTimeout(() => d.remove(), 1500);
+  }
+  // the fly: null hides it; { u, v, angle, dead }
+  fly(f) {
+    const el = this.el.fly;
+    if (!f) { el.className = ''; return; }
+    el.className = f.dead ? 'on dead' : 'on';
+    el.style.left = `${f.u * 100}%`; el.style.top = `${f.v * 100}%`;
+    el.style.setProperty('--a', `${f.angle || 0}rad`);
   }
 
   // outline the fling targets (debug)

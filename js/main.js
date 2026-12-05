@@ -15,6 +15,8 @@ import { Shaker } from './shaker.js';
 
 const $ = (id) => document.getElementById(id);
 const frameEl = $('frame'), stageEl = $('stage');
+// the frame never scrolls (a focused button or off-screen sticker could otherwise nudge it)
+frameEl.addEventListener('scroll', () => { frameEl.scrollTop = 0; frameEl.scrollLeft = 0; });
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const rand = (a, b) => a + Math.random() * (b - a);
 const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
@@ -338,7 +340,8 @@ async function main() {
         ...(won.length ? won.map(([name, n]) => [name, '', n > 1 ? `×${n}` : '✔']) : [['Keep drinking.', '', '']]),
         [`<b>${word}</b> letters`, '', `<span class="spell">${spelled}</span>`],
         ...(save.sets ? [['Words spelled', '', save.sets]] : []),
-        ...(T.feel.capFling ? [['Fling targets hit', '', `${Object.keys(save.targets || {}).length} / ${(targets.targets || []).length}`]] : []),
+        ...(save.rounds ? [['Shooting rounds', '', `${save.rounds} · best ${(save.roundBest || 0).toLocaleString('en-US')} pts`]] : []),
+        ...(T.feel.capFling || save.rounds ? [['Things in the room hit', '', `${Object.keys(save.targets || {}).length} / ${(targets.targets || []).length}`]] : []),
         [next ? `Next mail-in: ${next.name}` : 'Every mail-in prize won', '', next ? `${(next.points - g.points).toLocaleString('en-US')} pts to go` : ''],
       ],
       button: 'BACK ▶',
@@ -399,10 +402,12 @@ async function main() {
   hud.setPack(g.pack.total, g.pack.total);   // (it peeks in when the six-pack lands)
   function hintForState() {
     if (g.intro || g.introRising) { setHint(''); return; }
+    if (g.round) { setHint(''); return; }
     if (g.state === 'ready') setHint(g.firstOpenDone ? '' : 'Put the opener on the edge of the cap, hold the mouse button, and lever it up');
     else if (g.state === 'hooked') setHint(g.firstOpenDone ? '' : 'Keep dragging up…');
     else if (g.state === 'landed' || g.state === 'flying') setHint('Grab the cap and flip it over');
-    else if (g.state === 'inspect') setHint(canFling() ? 'Loser! Hold the button, aim at something in the room, let go to throw it (or just click to put it down)' : 'Click to put it down');
+    else if (g.state === 'inspect') setHint(canFling() ? 'Loser! Hold the button, aim at something in the room, let go to throw it (or just click to put it down)'
+      : T.round.enabled && isLoser(g.inspect) ? 'Loser! Click to toss it in the cap jar' : 'Click to put it down');
     else setHint('');
   }
   hintForState();
@@ -417,6 +422,7 @@ async function main() {
     if (g.away) return;
     mouse.down = true;
     canvas.setPointerCapture(e.pointerId);
+    if (g.round) { if (g.round.phase === 'play') { g.round.pressing = true; g.round.holdT = 0; } return; }
     if (g.state === 'ready' && !g.swap && g.hookable) {
       tryHook(true);
     } else if (g.state === 'landed' && capUnderMouse()) {
@@ -463,6 +469,12 @@ async function main() {
   }
   const release = (e) => {
     mouse.down = false;
+    if (g.round) {
+      const r = g.round;
+      if (r.pressing && r.held && r.phase === 'play') throwRoundCap();
+      r.pressing = false;
+      return;
+    }
     if (g.grab && g.state === 'inspect') {
       // dragged off to aim: throw it at the crosshair; just a click: put it down
       const moved = Math.hypot(mouse.x - g.grab.x, mouse.y - g.grab.y) > T.feel.throwMinDrag * pxScale();
@@ -628,6 +640,8 @@ async function main() {
     // face the text roughly toward the camera so you can still read it on the desk
     i.toQ = yaw.multiply(flipQ);
     i.toPos = new THREE.Vector3(i.rest.x, CAP_H + 0.02, i.rest.z);
+    i.toJar = T.round.enabled && isLoser(i);
+    if (i.toJar) { const jp = hud.jarPoint(); i.toPos = screenToPlaneAt(jp.x, jp.y, i.cap.group.position); hud.el.jar.classList.add('shown'); }
     backdropDimTarget = 1;
     startDrink(g.bottle);
     hintForState();
@@ -814,7 +828,7 @@ async function main() {
   function updateBladder(dt) {
     hud.el.bladder.classList.toggle('off', !T.feel.bladderRun);
     if (!T.feel.bladderRun) { g.bladder = g.toBladder = 0; g.runQueued = null; return; }
-    if (!g.away) {
+    if (!g.away && !g.round) {
       // what you drank reaches your bladder over time (caffeine speeds it up)
       const move = Math.min(g.toBladder, T.feel.bladderFillRate * (1 + g.caffeine) * dt);
       g.toBladder -= move; g.bladder = Math.min(1, g.bladder + move);
@@ -973,7 +987,7 @@ async function main() {
     desk.material.opacity = s.shadowOpacity;
     applySceneLooks();
     backdrop.dim += (backdropDimTarget * 1 + (1 - backdropDimTarget) * T.scene.inspectDim - backdrop.dim) * 0.12;
-    backdrop.update();
+    backdrop.update(time);
   }
 
   // Catch the cap edge with the opener. With shaky hands it can miss: it knocks the cap with a clink
@@ -1076,7 +1090,7 @@ async function main() {
       tiltTarget = 0;
     } else {
       let pos = cursor;
-      if (g.state === 'ready' && g.cap && !g.swap && mouse.inside) {
+      if (g.state === 'ready' && g.cap && !g.swap && mouse.inside && !g.round) {
         const rimW = rimWorld();
         const rim = toScreen(rimW);
         const d = Math.hypot(mouse.x - rim.x, mouse.y - rim.y);
@@ -1109,7 +1123,7 @@ async function main() {
     // after the pop the opener is put away (once its kick has played) and you get a hand to grab the cap
     const grabbing = g.state === 'flying' || g.state === 'landed' || reading;
     const openerOut = !grabbing || (g.state === 'flying' && time - (g.popAt ?? -9) < 0.3);
-    opener.root.visible = (mouse.inside || g.state === 'hooked') && openerOut && !g.intro && !g.introRising;
+    opener.root.visible = (mouse.inside || g.state === 'hooked') && openerOut && !g.intro && !g.introRising && roundK < 0.01;
     canvas.style.cursor = openerOut ? 'none' : (g.state === 'flipping' || g.state === 'inspect') ? 'grabbing' : 'grab';
     if (g.state === 'landed' && capUnderMouse()) {
       glint.position.copy(g.flying.cap.group.position).add(new THREE.Vector3(0, 0.6, 0));
@@ -1220,10 +1234,8 @@ async function main() {
   // ---------- cap fling (experiment): flick a loser at something in the room ----------
   let targets = { firstBonus: 0, targets: [] };
   fetch(`config/targets.json?v=${Date.now()}`, { cache: 'no-store' }).then((r) => r.json()).then((j) => { targets = j; }).catch((e) => console.warn('Could not load config/targets.json', e));
-  function canFling() {
-    const i = g.inspect;
-    return !!(T.feel.capFling && i && (i.ruined || !i.entry || !prizes.isWin(i.entry)));
-  }
+  const isLoser = (i) => !!(i && (i.ruined || !i.entry || !prizes.isWin(i.entry)));
+  function canFling() { return !!(T.feel.capFling && isLoser(g.inspect)); }
   function startFling(ax, ay, speed) {
     const i = g.inspect, c = i.cap.group;
     const u = clamp(ax / W(), 0.005, 0.995), v = clamp(ay / H(), 0.005, 0.995);
@@ -1253,10 +1265,12 @@ async function main() {
       hud.throwTag(true, p.x / W(), p.y / H());
     } else hud.throwTag(false);
     if (g.state === 'inspect') backdropDimTarget = g.grab ? 1 : 0;   // see the room clearly while aiming
-    if (!g.grab || g.state !== 'inspect') return;
+    if (!g.grab || g.state !== 'inspect') return null;
     const a = aimPoint(), u = a.x / W(), v = a.y / H();
     const moved = Math.hypot(mouse.x - g.grab.x, mouse.y - g.grab.y) > T.feel.throwMinDrag * pxScale();
-    hud.aim(moved ? { u, v, target: targetAt(u, v) } : null);
+    const target = moved ? targetAt(u, v) : null;
+    hud.aim(moved ? { u, v, target } : null);
+    return target;
   }
   function landFling(f) {
     const t = targetAt(f.u, f.v);
@@ -1281,6 +1295,290 @@ async function main() {
     checkTiers(2);
     writeSave();
     setTimeout(() => refreshProgress(), 400);
+  }
+
+  // ---------- the cap jar and shooting rounds ----------
+  // Losing caps go in the cap jar. A full jar starts a shooting round after the bottle you're on:
+  // the view pushes in on the room (sharp, no blur), the bottle goes away and you get the jar's caps
+  // to throw. Hold the button to steady your hand (too long and your arm tires), let go to throw.
+  // Hits in a row build a combo; things you hit react; sometimes a fly turns up.
+  save.jar ??= 0; save.rounds ??= 0; save.roundBest ??= 0;
+  hud.setJar(save.jar, T.round.jarSize);
+  if (save.jar >= T.round.jarSize && T.round.enabled) g.roundQueued = true;
+  let roundK = 0, deskHidden = false;
+  const aimHi = { rect: null, amt: 0 };
+  function addToJar() {
+    const size = T.round.jarSize;
+    save.jar = Math.min(size, save.jar + 1);
+    hud.setJar(save.jar, size, true);
+    sound.play('clink', { gain: 0.55, rate: 1.35 });
+    setTimeout(() => sound.play('clink', { gain: 0.25, rate: 1.6 }), 110);
+    if (save.jar >= size && !g.roundQueued) {
+      g.roundQueued = true;
+      setTimeout(() => hud.callout({ title: 'CAP JAR FULL!', sub: 'SHOOTING ROUND NEXT', fine: 'Throw your losers at the room.', win: true, hold: 2.6 }), 250);
+    }
+    writeSave();
+  }
+  // the caps you throw in a round: random losers
+  function roundCap() {
+    const L = prizes.table.entries.filter((e) => e.lines && !e.letter && !prizes.isWin(e));
+    const e = L[Math.floor(Math.random() * L.length)] || { lines: ['PLEASE', 'DRINK', 'AGAIN'], size: 'big' };
+    const lines = e.lines.map((l) => fillPlaceholders(l, { count: g.count }));
+    const cap = new Cap(sheet, { lines, size: e.size, smudged: e.smudged, contrast: T.feel.printContrast }, T.feel.printFlaw);
+    scene.add(cap.group);
+    return cap;
+  }
+  // the bottle, desk caps and shadows step aside while the room is the target
+  function setDeskVisible(v) {
+    deskHidden = !v;
+    g.bottle.group.visible = v && !g.intro && !g.introRising;
+    if (g.drinking) g.drinking.group.visible = v;
+    for (const c of g.deskCaps) c.group.visible = v;
+    desk.visible = v; glint.visible = v;
+  }
+  function startRound() {
+    const ammo = save.jar;
+    g.roundQueued = false;
+    if (ammo <= 0) return;
+    save.jar = 0; writeSave();
+    hud.setJar(0, T.round.jarSize);
+    g.round = {
+      n: save.rounds + 1, phase: 'in', t: 0, ammo, shots: 0, hits: 0, combo: 0, bestCombo: 0, points: 0, hitIds: new Set(),
+      held: null, reloadAt: 0, flights: [], pressing: false, holdT: 0, steady: 0, seed: Math.random() * 100,
+      fly: null, flyAt: rand(1.5, 5), flySeen: false, flyHit: false, ending: false,
+    };
+    mouse.down = false;
+    hud.hideCallout();
+    hud.aim(null);
+    setTimeout(() => hud.callout({ title: 'SHOOTING ROUND!', sub: `${ammo} CAPS`, fine: 'Hold to steady your hand. Let go to throw.', win: true, hold: 2 }), 100);
+    sound.whoosh(1); sound.pack(); shake.add(0.2);
+    hud.round({ on: true, points: 0, ammo, combo: 0 });
+    hintForState();
+  }
+  function heldPose(drop = 0) {
+    const goal = inspectPose();
+    return { pos: screenToPlaneAt(W() * 0.82, H() * (0.9 + drop), goal.pos), q: goal.q };
+  }
+  // where the crosshair is: your aim, plus drift, plus your shakes; holding the button calms it, too long and it gets worse
+  function roundAim() {
+    const r = g.round, R = T.round;
+    const tired = clamp((r.holdT - R.tireAfter) / 1.5, 0, 1);
+    r.steady = smooth(clamp(r.holdT / Math.max(0.05, R.steadyTime), 0, 1)) * (1 - tired);
+    r.tired = tired > 0.05;
+    const wob = (1 - R.steadyMax * r.steady) * (1 + 1.5 * tired);
+    const s = R.sway * 14 * pxScale();
+    const sx = s * (Math.sin(time * 1.1 + r.seed) * 0.6 + Math.sin(time * 2.7) * 0.4) + tired * 9 * pxScale() * Math.sin(time * 23);
+    const sy = s * (Math.sin(time * 1.6 + 2) * 0.5 + Math.sin(time * 3.3 + r.seed) * 0.35) + tired * 7 * pxScale() * Math.sin(time * 19);
+    const k = 45 * T.feel.flingScatter * pxScale();
+    return { x: mouse.x + (handShake.ox * k + sx) * wob, y: mouse.y + (-handShake.oy * k + sy) * wob };
+  }
+  function throwRoundCap() {
+    const r = g.round, cap = r.held;
+    const a = roundAim();
+    const su = clamp(a.x / W(), 0.005, 0.995), sv = clamp(a.y / H(), 0.005, 0.995);
+    const pv = backdrop.toPlate(su, sv).v;
+    const dir = new THREE.Vector3(su * 2 - 1, -(sv * 2 - 1), 0.5).unproject(camera).sub(camera.position).normalize();
+    const dist = 140 + (1 - clamp(pv, 0, 1)) * 170;   // the higher up the picture, the further back in the room
+    r.held = null; r.ammo--; r.shots++;
+    r.holdT = 0; r.pressing = false;
+    r.flights.push({
+      cap, from: cap.group.position.clone(), to: camera.position.clone().addScaledVector(dir, dist), su, sv, x: a.x, y: a.y, t: 0, landed: false,
+      dur: 0.3 + dist / 1000, spin: new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize(), spinRate: 22, scale: cap.group.scale.x,
+    });
+    r.reloadAt = r.t + T.round.reload;
+    g.stats.flings++;
+    sound.whoosh(0.9);
+    hud.round({ ammo: r.ammo });
+    hintForState();
+  }
+  function landRoundCap(f) {
+    const r = g.round, R = T.round;
+    const p = backdrop.toPlate(f.su, f.sv);
+    // the fly first: is it near where the cap got to?
+    const fly = r.fly;
+    let t = null, isFly = false;
+    if (fly && !fly.dead && Math.hypot(fly.x - f.su * W(), fly.y - f.sv * H()) < 0.05 * H()) isFly = true;
+    else t = targetAt(p.u, p.v);
+    if (!t && !isFly) {
+      r.combo = 0;
+      if (p.v > 0.53) sound.play('clink', { gain: 0.45, rate: 0.9 }); else sound.thud(0.3);
+      hud.hitFx(f.su, f.sv, false);
+      hud.roundPop(f.su, f.sv, 'MISS', '', false);
+      hud.round({ combo: 0 });
+      return;
+    }
+    r.hits++; r.combo++; r.bestCombo = Math.max(r.bestCombo, r.combo);
+    g.stats.flingHits++;
+    const mult = 1 + R.comboStep * Math.min(r.combo - 1, R.comboMax);
+    let pts, say, extra = [];
+    if (isFly) {
+      fly.dead = true; fly.deadAt = r.t; r.flyHit = true;
+      fly.buzz?.stop(); fly.buzz = null;
+      pts = Math.round(R.flyPoints * mult);
+      say = 'SPLAT!';
+      sound.splat(); sound.win();
+      shake.add(0.2);
+    } else {
+      save.targets ??= {};
+      const firstEver = !save.targets[t.id];
+      save.targets[t.id] = (save.targets[t.id] || 0) + 1;
+      const fresh = !r.hitIds.has(t.id);
+      r.hitIds.add(t.id);
+      pts = Math.round((t.points || 0) * mult) + (fresh ? R.newTargetBonus : 0) + (firstEver ? targets.firstBonus || 0 : 0);
+      if (firstEver) extra.push('FIRST HIT EVER!');
+      say = t.say || 'HIT!';
+      ({ ricochet: () => sound.play('ricochet'), glass: () => sound.play('glass'), boing: () => sound.boing(), hard: () => sound.thud(1) }[t.sound] || (() => sound.thud(0)))();
+      backdrop.react(t.react || 'jiggle', t.rect, time);
+      shake.add(0.06);
+    }
+    if (r.combo >= 2) extra.unshift(`×${+mult.toFixed(2)}`);
+    r.points += pts; g.points += pts;
+    hud.hitFx(f.su, f.sv, true);
+    hud.roundPop(f.su, f.sv, `+${pts}`, [say, ...extra].join('  '));
+    hud.round({ points: r.points, combo: r.combo });
+    hud.setPoints(g.points, prizes.grand.points, pts);
+    sound.coin(r.combo >= 3);
+    writeSave();
+  }
+  // the fly: wanders between random spots, sometimes lands for a moment, leaves when its time is up
+  function updateFly(r, dt) {
+    const R = T.round;
+    if (!r.fly && !r.flySeen && r.phase === 'play' && r.t > r.flyAt && r.ammo > 0) {
+      r.flySeen = true;
+      if (Math.random() < R.flyChance) {
+        const fromLeft = Math.random() < 0.5;
+        r.flyCame = true;
+        r.fly = { x: fromLeft ? -0.05 * W() : 1.05 * W(), y: rand(0.1, 0.4) * H(), vx: 0, vy: 0, t: 0, wp: null, wpT: 0, rest: 0, buzz: sound.buzz(), angle: 0 };
+      }
+    }
+    const f = r.fly;
+    if (!f) return;
+    f.t += dt;
+    if (f.dead) {
+      hud.fly({ u: f.x / W(), v: f.y / H(), angle: f.angle, dead: true });
+      if (r.t - f.deadAt > 1.2) { r.fly = null; hud.fly(null); }
+      return;
+    }
+    const leaving = f.t > R.flyLife || r.ending || r.ammo <= 0 && !r.held && !r.flights.length;
+    f.wpT -= dt;
+    if (leaving) f.wp = { x: f.x < W() / 2 ? -0.1 * W() : 1.1 * W(), y: f.y - 0.2 * H() };
+    else if (!f.wp || f.wpT <= 0) {
+      f.wp = { x: rand(0.14, 0.86) * W(), y: rand(0.08, 0.52) * H() };
+      f.wpT = rand(0.6, 1.5);
+      f.rest = Math.random() < 0.3 ? rand(0.5, 1.2) : 0;   // lands on something for a moment
+    }
+    const speed = (f.rest > 0 && Math.hypot(f.wp.x - f.x, f.wp.y - f.y) < 0.02 * H() ? 0 : 0.42 * H() * R.flySpeed) * (leaving ? 1.6 : 1);
+    if (speed === 0) { f.rest -= dt; f.vx *= 0.8; f.vy *= 0.8; if (f.rest <= 0) f.wpT = 0; }
+    else {
+      const dx = f.wp.x - f.x, dy = f.wp.y - f.y, d = Math.hypot(dx, dy) || 1;
+      f.vx += (dx / d * speed - f.vx) * (1 - Math.exp(-dt * 4)) + (Math.random() - 0.5) * 2.4 * H() * dt;
+      f.vy += (dy / d * speed - f.vy) * (1 - Math.exp(-dt * 4)) + (Math.random() - 0.5) * 2.4 * H() * dt;
+    }
+    f.x += f.vx * dt; f.y += f.vy * dt;
+    const sp = Math.hypot(f.vx, f.vy);
+    if (sp > 0.05 * H()) { const d = Math.atan2(f.vy, f.vx) + Math.PI / 2 - f.angle; f.angle += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * 10); }
+    f.buzz?.set(f.x / W() * 2 - 1, sp < 0.05 * H() ? 0.08 : clamp(0.4 + sp / H(), 0.4, 1));
+    hud.fly({ u: f.x / W(), v: f.y / H(), angle: f.angle });
+    if (leaving && (f.x < -0.08 * W() || f.x > 1.08 * W())) { f.buzz?.stop(); r.fly = null; hud.fly(null); }
+  }
+  function endRound() {
+    const r = g.round;
+    r.phase = 'card';
+    hud.aim(null);
+    save.rounds++;
+    const record = r.points > (save.roundBest || 0);
+    if (record) save.roundBest = r.points;
+    writeSave();
+    const acc = r.shots ? r.hits / r.shots : 0;
+    hud.showCard({
+      kicker: `SHOOTING ROUND #${r.n}`,
+      big: `${r.points.toLocaleString('en-US')} PTS`,
+      stamp: r.hits === r.shots && r.shots >= 3 ? 'PERFECT!' : record && r.points > 0 ? 'NEW RECORD!' : acc >= 0.7 ? 'SHARPSHOOTER!' : r.hits === 0 ? 'NOT EVEN CLOSE' : '',
+      rows: [
+        ['Hits', '', `${r.hits} / ${r.shots}`],
+        ['Best combo', '', r.bestCombo >= 2 ? `×${r.bestCombo}` : '–'],
+        ['Different things hit', '', r.hitIds.size],
+        ...(r.flyCame ? [['The fly', '', r.flyHit ? 'SPLAT!' : 'got away']] : []),
+        ['Best round', '', `${(save.roundBest || 0).toLocaleString('en-US')} pts`],
+        ['Things in the room hit (ever)', '', `${Object.keys(save.targets || {}).length} / ${(targets.targets || []).length}`],
+      ],
+      button: 'BACK TO DRINKING ▶',
+      onContinue: () => { r.phase = 'out'; hud.round({ on: false }); },
+    });
+    sound.win();
+  }
+  // runs every frame: the push-in, the held cap, aiming, flights, the fly; returns what you're aiming at
+  function updateRound(dt) {
+    const r = g.round, R = T.round;
+    const want = r && r.phase !== 'out' ? 1 : 0;
+    roundK += (want - roundK) * (1 - Math.exp(-dt * (want ? 4 : 5)));
+    if (Math.abs(want - roundK) < 0.002) roundK = want;
+    const e = smooth(roundK), z = 1 + (R.zoom - 1) * e, half = 0.5 / z;
+    backdrop.sharp = e; backdrop.zoom = z;
+    backdrop.center.set(0.5 + (clamp(R.centerX, half, 1 - half) - 0.5) * e, 0.5 + (clamp(R.centerY, half, 1 - half) - 0.5) * e);
+    if ((roundK > 0.02) !== deskHidden) setDeskVisible(roundK <= 0.02);
+    canvas.classList.toggle('roundCursor', !!r);
+    if (!r) return null;
+    r.t += dt;
+    if (r.phase === 'in' && r.t > 0.9) { r.phase = 'play'; hintForState(); }
+    if (r.phase === 'out') {
+      if (roundK <= 0.002) {
+        g.round = null;
+        hud.round({ on: false });
+        checkTiers(0.4); refreshProgress();
+        if (g.state === 'ready') g.readyAt = performance.now();
+        hintForState();
+      }
+      return null;
+    }
+    // caps in the air
+    for (const f of r.flights) {
+      const c = f.cap.group;
+      f.t += dt;
+      if (!f.landed) {
+        const k = clamp(f.t / f.dur, 0, 1);
+        c.position.copy(f.from).lerp(f.to, 1 - Math.pow(1 - k, 1.6));
+        c.position.y += Math.sin(k * Math.PI) * 10;
+        c.scale.setScalar(f.scale + (1 - f.scale) * k);
+        c.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(f.spin, f.spinRate * dt));
+        if (k >= 1) { f.landed = true; f.t = 0; f.at = c.position.clone(); landRoundCap(f); }
+      } else {
+        c.position.copy(f.at).add(new THREE.Vector3(0, -40 * f.t * f.t - 4 * f.t, 0));
+        c.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(f.spin, f.spinRate * 0.3 * dt));
+        if (f.t > 0.55) { scene.remove(c); f.cap.dispose(); f.done = true; }
+      }
+    }
+    r.flights = r.flights.filter((f) => !f.done);
+    updateFly(r, dt);
+    if (r.phase !== 'play') return null;
+    // the next cap comes up into your throwing hand
+    if (!r.held && r.ammo > 0 && r.t >= r.reloadAt) { r.held = roundCap(); r.heldT = 0; }
+    if (r.held) {
+      r.heldT += dt;
+      const pose = heldPose(0.25 * Math.pow(1 - clamp(r.heldT / 0.22, 0, 1), 2));
+      const c = r.held.group;
+      c.position.copy(pose.pos);
+      c.position.x += handShake.ox * 0.3; c.position.y += handShake.oy * 0.3;
+      c.quaternion.copy(pose.q).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.sin(time * 1.7) * 0.06, Math.sin(time * 1.3) * 0.08, 0)));
+      c.scale.setScalar(0.5);
+    }
+    if (r.pressing && mouse.down) r.holdT += dt; else r.holdT = 0;
+    // out of caps: wait for the last one to land, then the card
+    if (r.ammo <= 0 && !r.held && !r.flights.length && !r.ending) { r.ending = true; setTimeout(endRound, 900); }
+    if (!mouse.inside || r.ending) { hud.aim(null); return null; }
+    const a = roundAim(), su = a.x / W(), sv = a.y / H();
+    const p = backdrop.toPlate(su, sv);
+    const overFly = r.fly && !r.fly.dead && Math.hypot(r.fly.x - a.x, r.fly.y - a.y) < 0.05 * H();
+    const target = overFly ? null : targetAt(p.u, p.v);
+    hud.aim({ u: su, v: sv, target, fly: overFly, steady: r.steady, tired: r.tired });
+    return target;
+  }
+  // a soft glow over whatever you're aiming at (fades in and out)
+  function setAimHighlight(target, dt) {
+    if (target) aimHi.rect = target.rect;
+    aimHi.amt += ((target ? 1 : 0) - aimHi.amt) * (1 - Math.exp(-dt * 14));
+    backdrop.hiRect = aimHi.amt > 0.01 ? aimHi.rect : null;
+    backdrop.hiAmt = aimHi.amt;
   }
 
   function updateInspect(dt) {
@@ -1345,6 +1643,21 @@ async function main() {
           else g.state = 'waiting';
           hintForState();
         }
+      }
+    } else if (g.state === 'putdown' && i.toJar) {
+      // a loser: tossed over into the cap jar
+      const k = clamp(i.t / 0.5, 0, 1);
+      c.position.copy(i.from.pos).lerp(i.toPos, smooth(k));
+      c.position.y += Math.sin(k * Math.PI) * 2.5;
+      c.scale.setScalar(1 - 0.8 * k);
+      c.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), dt * 12));
+      if (k >= 1) {
+        scene.remove(c); i.cap.dispose();
+        addToJar();
+        g.inspect = null; g.flying = null;
+        if (!g.swap && !g.drinking) { g.state = 'ready'; g.readyAt = performance.now(); }
+        else g.state = 'waiting';
+        hintForState();
       }
     } else if (g.state === 'putdown') {
       const D = 0.38;
@@ -1422,8 +1735,13 @@ async function main() {
     sound.setHeartIntensity(smooth(clamp((bpm() - T.sound.heartFrom) / Math.max(1, T.sound.heartFull - T.sound.heartFrom), 0, 1)));
     updateFlying(dt);
     updateInspect(dt);
-    updateAim();
+    const aimed = updateAim();
+    const aimedR = updateRound(dt);
+    setAimHighlight(aimed || aimedR, realDt);
     updateSwap(dt);
+    // a full cap jar: the round starts once the next bottle is in your hand
+    if (g.roundQueued && !g.round && T.round.enabled && g.state === 'ready' && !g.swap && !g.drinking && !g.away && !g.runQueued
+      && !g.statsOpen && !g.intro && !g.introRising && g.p < 0.001 && performance.now() - g.readyAt > 600) startRound();
     g.bottle.update(dt);
     g.bottle.foamHead.update(dt, MOUTH_R);
     updateDrink(dt);
@@ -1478,13 +1796,15 @@ async function main() {
     runNow: () => { if (!g.away) g.runQueued = 'chose'; },
     resetBest: () => { saved.best = 0; saved.runs = 0; saveRuns(); g.run.n = 1; },
     shakeBottle: () => { if (g.state === 'ready' && !g.swap) { shakeBottle(g.bottle); sound.slip(); shake.add(0.3); } },
+    fillJar: () => { save.jar = T.round.jarSize; hud.setJar(save.jar, T.round.jarSize, true); g.roundQueued = true; writeSave(); },
+    roundNow: () => { if (g.round) return; if (save.jar <= 0) save.jar = T.round.jarSize; g.roundQueued = true; if (g.state !== 'ready') return; g.readyAt = 0; },
     endPack: () => { g.pack.opened = Math.max(g.pack.opened, g.pack.total - 1); hud.setPack(g.pack.total, g.pack.total - g.pack.opened); },
   });
 
   // expose for debugging in the console
   window.PDA = {
-    g, T, scene, camera, sound, mouse, renderer, foam, hud, prizes, opener,
-    fn: { startRun, pop, startFlip, startPutDown, startDrink, startSwap, slip, shakeBottle, shakeGap, jitter },
+    g, T, scene, camera, backdrop, save, sound, mouse, renderer, foam, hud, prizes, opener,
+    fn: { startRound, endRound, throwRoundCap, startRun, pop, startFlip, startPutDown, startDrink, startSwap, slip, shakeBottle, shakeGap, jitter },
   };
   requestAnimationFrame(tick);
 }

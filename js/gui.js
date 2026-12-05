@@ -71,8 +71,29 @@ export function buildGui(sound, hooks = {}) {
 
   const bl = gui.addFolder('Bladder run (how many bottles before you go)').close();
   bl.add(f, 'bladderRun').name('Bladder run on');
-  const fl = gui.addFolder('Cap fling (experiment)').close();
-  fl.add(f, 'capFling').name('Cap fling on (flick losing caps)');
+  const rd = gui.addFolder('Cap jar & shooting rounds').close();
+  const R = T.round;
+  rd.add(R, 'enabled').name('Cap jar on (rounds)');
+  rd.add(R, 'jarSize', 1, 20, 1).name('Caps per jar (throws per round)');
+  rd.add(R, 'zoom', 1, 2, 0.01).name('Push in on the room');
+  rd.add(R, 'centerX', 0.2, 0.8, 0.005).name('Push in toward (across)');
+  rd.add(R, 'centerY', 0.1, 0.6, 0.005).name('Push in toward (down)');
+  rd.add(R, 'sway', 0, 4, 0.05).name('Crosshair drift when sober');
+  rd.add(R, 'steadyTime', 0.1, 3, 0.05).name('Hold to steady (s)');
+  rd.add(R, 'steadyMax', 0, 1, 0.01).name('How steady a full hold gets');
+  rd.add(R, 'tireAfter', 0.5, 6, 0.1).name('Arm tires after (s)');
+  rd.add(R, 'reload', 0.05, 1.5, 0.05).name('Next cap in hand after (s)');
+  rd.add(R, 'comboStep', 0, 2, 0.05).name('Combo: multiplier per hit in a row');
+  rd.add(R, 'comboMax', 1, 15, 1).name('Combo stops growing at');
+  rd.add(R, 'newTargetBonus', 0, 300, 5).name('Bonus: new thing this round');
+  rd.add(R, 'flyChance', 0, 1, 0.05).name('Chance of a fly');
+  rd.add(R, 'flyPoints', 0, 2000, 10).name('Fly points');
+  rd.add(R, 'flyLife', 2, 20, 0.5).name('Fly stays (s)');
+  rd.add(R, 'flySpeed', 0.2, 3, 0.05).name('Fly speed');
+  rd.add({ go: () => hooks.fillJar() }, 'go').name('Fill the jar (round after this bottle)');
+  rd.add({ go: () => hooks.roundNow() }, 'go').name('Shooting round now');
+  const fl = gui.addFolder('Cap fling (old: throw on the spot)').close();
+  fl.add(f, 'capFling').name('Throw each loser right away');
   fl.add(f, 'throwMinDrag', 2, 80, 1).name('Drag needed to aim (px)');
   fl.add(f, 'flingScatter', 0, 3, 0.01).name('Shaky crosshair (x caffeine shakes)');
   fl.add({ show: false }, 'show').name('Show fling targets').onChange((v) => hooks.showTargets(v));
@@ -155,7 +176,7 @@ export function buildGui(sound, hooks = {}) {
     const test = { play: () => { sound.unlock(); role === 'fizz' ? sound.startFizz() : sound.play(role); } };
     fo.add(test, 'play').name('▶ Random pick (as in game)');
   }
-  const synthLabels = { punch: 'Pop punch (synth, layered on every pop)', psst: 'Gas escaping (synth, seal breaks)', creak: 'Creak (synth)', hook: 'Hook click (synth)', flip: 'Flip swish (synth)', lose: 'Lose sting (synth)', win: 'Win sting (synth)', slip: 'Slip (synth)', coin: 'Coin (deposit / cash, synth)', ding: 'Ding (opener taps the glass, synth)', steps: 'Footsteps (synth, used if the running file is off)', squirm: 'Squirming in the chair (synth)', whoosh: 'Cap fling whoosh (synth)', boing: 'Fling hits the blow-up chair (synth)', thud: 'Fling hits something soft (synth)', pack: 'New pack thud (synth)' };
+  const synthLabels = { punch: 'Pop punch (synth, layered on every pop)', psst: 'Gas escaping (synth, seal breaks)', creak: 'Creak (synth)', hook: 'Hook click (synth)', flip: 'Flip swish (synth)', lose: 'Lose sting (synth)', win: 'Win sting (synth)', slip: 'Slip (synth)', coin: 'Coin (deposit / cash, synth)', ding: 'Ding (opener taps the glass, synth)', steps: 'Footsteps (synth, used if the running file is off)', squirm: 'Squirming in the chair (synth)', whoosh: 'Cap fling whoosh (synth)', boing: 'Fling hits the blow-up chair (synth)', thud: 'Fling hits something soft (synth)', buzz: 'The fly buzzing (synth)', pack: 'New pack thud (synth)' };
   for (const role of SYNTH_ROLES) {
     const r = T.sound.roles[role];
     const fo = snd.addFolder(synthLabels[role]).close();
@@ -168,6 +189,7 @@ export function buildGui(sound, hooks = {}) {
         else if (role === 'punch') sound.popPunch();
         else if (role === 'psst') sound.sealHiss();
         else if (role === 'ding') sound.ding(Math.random(), 1, true);
+        else if (role === 'buzz') { const b = sound.buzz(); b.set(0, 1); setTimeout(() => b.stop(), 1500); }
         else sound[role]();
       },
     };

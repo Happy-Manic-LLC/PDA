@@ -64,13 +64,27 @@ Opening `index.html` directly from disk will not work, because browsers block lo
 - **Prize board.** Press **P** or click **PRIZES** under the letter strip to see everything you have won, your letters and how far it is to the next mail-in prize. Physical prizes from caps (sock, llama, ice machine, submarine) go on it too.
 - **Saved.** Cash, points, prizes and letters are kept in the browser between visits. **Reset saved progress** in Debug starts over.
 
-### Cap fling (experiment)
+### The cap jar and shooting rounds
 
-- When you read a losing cap, a yellow **HOLD & AIM TO THROW IT!** tag bounces over it. Hold the mouse button and move: the cap drops into your hand at the bottom of the screen, the room brightens, and a crosshair follows your mouse. Anything it is over lights up with its name and points. Let go to throw. A plain click (no moving) still just puts the cap down. Winning caps can't be thrown; you keep those.
-- Hit something in the room for points and a reaction: the neon jet sign (250), trophy (200), desk lamp (150), globe, jet poster, boombox, TV, mini fridge, blow-up chair (BOING!), the bottle crates, window, posters, and the bed (10, it gets lost in the blankets). The first hit on each thing pays a 100-point bonus. Missing just lands on the desk or bounces off the wall.
-- With caffeine shakes the crosshair wobbles.
-- **Is it fun or a distraction?** It is switchable so you can compare: untick **Cap fling on** in the **Cap fling (experiment)** folder. The run card shows how many caps you flung and hit, and the pack card shows the average time per open, so you can see whether it slows the loop down. The prize board counts how many of the targets you have hit.
-- Targets are rectangles on the room picture in `config/targets.json` (name, points, sound, what the starburst says). Tick **Show fling targets** to see them while you edit.
+- **Losing caps go in the cap jar.** Click a loser and it flies over into the green **CAP JAR** sticker on the right (it shows up with your first loser). Winning caps still go on the desk.
+- **A full jar (6 caps) is a shooting round.** It starts once the next bottle is in your hand. The bottle steps aside and the view pushes in on the room, sharp, with no blur. The corner stickers get out of the way.
+- **Throwing.** A crosshair follows your mouse and drifts a little. Caffeine shakes make it wobble much more. **Hold the button to steady your hand**: the crosshair tightens and a ring closes in. Hold too long and your arm tires: it turns red and shakes worse. **Let go to throw.** A quick click throws straight away, steadied or not.
+- **Aiming.** Whatever the crosshair is over glows softly, and its name and points show under the crosshair (no more box).
+- **Hits make the room react**:
+  - the lamp, the jet poster and the posters swing
+  - the globe spins
+  - the neon sign flashes, sputters and goes dark for a few seconds
+  - the TV turns to static
+  - the blow-up chair, the boombox and the bed squash and bounce
+  - everything else jiggles
+- **Scoring.**
+  - Every hit in a row raises a combo multiplier (×1.5, ×2, ×2.5, ...); a miss resets it.
+  - Hitting something new this round pays a 25-point bonus, and the first hit ever on a thing pays 100.
+  - Points land straight in your jet points.
+- **The fly.** Most rounds a fly buzzes in, wanders the room, lands now and then, and leaves after a few seconds. Swat it for 300 points (times your combo).
+- **The round card** shows your score, hits, best combo, things hit, whether you got the fly, your best round, and how many of the 13 things in the room you've ever hit. It can stamp it **PERFECT!**, **NEW RECORD!**, **SHARPSHOOTER!** or **NOT EVEN CLOSE**.
+- Targets are rectangles on the room picture in `config/targets.json`, with name, points, sound, the line it says and `react` (jiggle, swing, spin, flicker, static or squash). Tick **Show fling targets** in the old cap fling folder to see them while you edit.
+- The old throw-on-the-spot cap fling is still there, off by default: **Throw each loser right away** in **Cap fling (old)**.
 
 ## Tune it (no code)
 
@@ -84,7 +98,14 @@ Press **Tab** (or `` ` ``) for the tuning panel. Every change is live.
 
 - **Pressure**: **Caffeine per bottle**, **Caffeine half-life** (seconds for the caffeine to halve, so lower means it wears off faster), **Jitter strength**, **Slip tolerance** (how far your hand can drift along the cap edge before it slips, in cm), **Settle time** (seconds for a shaken bottle to settle), **Jitter jerkiness** (how many sudden jerks ride on the tremor), **Shake difficulty** (how much of the shake gets in your way: 0 = pure comedy, 1 = all of it), **Heart monitor shows from** (BPM), **Stats card pauses at end of pack**, **Full after** (bottles) and **Fullness half-life**, and **Hook grip** (how much shake between your hands the opener tolerates before it misses the cap). In **Sound**: **Extra burp chance per bottle past full**, **Random burps per minute per bottle past full**, **Heartbeat sound starts at** / **full at** (BPM), **Racing heart muffles the room**, **Room ducks on each heartbeat**, and a **Heartbeat** folder with the four heartbeat files (each is cut into single beats when the game loads).
 
-- **Cap fling (experiment)**: on/off, **Drag needed to aim** (how far you move before it counts as aiming rather than a click), **Shaky crosshair**, and **Show fling targets**.
+- **Cap jar & shooting rounds**:
+  - **Cap jar on**, **Caps per jar** (also the number of throws in a round)
+  - framing: **Push in on the room** and where it pushes in to
+  - aiming: **Crosshair drift when sober**, **Hold to steady**, **How steady a full hold gets**, **Arm tires after**, **Next cap in hand after**
+  - scoring: the **Combo** multiplier and where it stops growing, **Bonus: new thing this round**
+  - the fly: its chance, points, how long it stays and its speed
+  - test buttons: **Fill the jar** and **Shooting round now**
+- **Cap fling (old)**: **Throw each loser right away**, **Drag needed to aim**, **Shaky crosshair** (also how much the shakes move the round crosshair), and **Show fling targets**.
 - **Bladder run**: **Bladder per bottle** (0.06 = about 17 bottles to bursting), **How fast it gets there**, **Gauge appears once this full**, **Leg starts bouncing at**, **Urgent (squirming) at**, and **Leg bounce amount**. In **Sound**, the **Flush** and **Relief** folders hold the bathroom files, and **Footsteps** and **Squirming** are synths.
 
 - **Debug**: **Next cap** lets you pick any prize to test it (it reprints the cap in your hand if you have not started levering). **Reload prizes.json** picks up edits to the prize table without restarting. **Give 100,000 jet points** to see the bar move. **+ Caffeine** and **Calm down** push your heart rate up or reset it, **+ Fullness** makes you six bottles fuller (for the burps), **Shake the bottle in hand** tests the foam-over, and **Finish this pack after the next bottle** gets you to the stats card quickly. **Play the opening again** reloads into the magazine-ad opening. **+ Bladder**, **Bladder to 79%** / **99%**, **Run to the bathroom now** and **Reset best run** are for testing the run. **Show the prize board**, **Give every letter except J** and **Reset saved progress** are for the rewards.
@@ -97,7 +118,7 @@ Click **💾 Save as defaults** to write your settings to `config/tuning.json`. 
 |---|---|
 | Tuning defaults (feel, scene, sound choices) | `config/tuning.json` (code fallbacks in `js/tuning.js`) |
 | Prize table (cap text, weights, fine print, awards) | `config/prizes.json`, with editing notes at the top of the file |
-| Cap fling targets in the room | `config/targets.json` |
+| Things in the room you can hit (rounds and cap fling) | `config/targets.json` |
 | Cap text printing (5x7 dot font, print flaws, `{count}` placeholder) | `js/dotmatrix.js` |
 | Sounds | `assets/audio/` (copied from `../audio`; the burps `burp_01`-`burp_09` are the MP3s from `../sfx/burp`, in the same order as that folder, `heart_01`-`heart_04` are the files from `../sfx/heart`, `flush_01`/`flush_02` are the two toilet flushes and `pee_01`/`pee_02` the other two files from `../sfx/flush`, `run_01` is from `../sfx/Running` and `door_01` from `../sfx/doorslam`) |
 | Room plate, cap reference | `assets/img/` |

@@ -546,6 +546,40 @@ export class Sound {
     this._noiseBurst(t, 0.07, 500 + 1500 * hard, 1, 0.35, dest, 'lowpass');
   }
 
+  // a fly buzzing round the room: returns { set(pan, loud), stop() }
+  buzz() {
+    const r = this._role('buzz'), t = this.ctx.currentTime, ctx = this.ctx;
+    const out = ctx.createGain(); out.gain.value = 0;
+    const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+    const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 175 + Math.random() * 30;
+    const wob = ctx.createOscillator(); wob.frequency.value = 5.5; const wg = ctx.createGain(); wg.gain.value = 18; wob.connect(wg).connect(o.frequency);
+    const am = ctx.createGain(); am.gain.value = 0.6; const flap = ctx.createOscillator(); flap.frequency.value = 38; const fg = ctx.createGain(); fg.gain.value = 0.4;
+    flap.connect(fg).connect(am.gain);
+    const lp = ctx.createBiquadFilter(); lp.type = 'bandpass'; lp.frequency.value = 900; lp.Q.value = 0.8;
+    o.connect(am).connect(lp).connect(out);
+    (pan ? out.connect(pan).connect(this._gainNode(r.volume)) : out.connect(this._gainNode(r.volume)));
+    o.start(t); wob.start(t); flap.start(t);
+    return {
+      set: (p, loud) => {
+        const now = ctx.currentTime;
+        out.gain.setTargetAtTime(0.35 * loud, now, 0.05);
+        if (pan) pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, p)), now, 0.05);
+        o.frequency.setTargetAtTime(170 + 60 * loud + Math.random() * 20, now, 0.08);
+      },
+      stop: () => {
+        const now = ctx.currentTime;
+        out.gain.setTargetAtTime(0, now, 0.04);
+        for (const n of [o, wob, flap]) n.stop(now + 0.3);
+      },
+    };
+  }
+  // a fly swatted: a wet little splat
+  splat() {
+    const r = this._role('thud'), t = this.ctx.currentTime, dest = this._gainNode(r.volume);
+    this._noiseBurst(t, 0.09, 1800, 0.8, 0.5, dest, 'bandpass');
+    this._ping(t, 260, 0.08, 0.3, dest, 'triangle');
+  }
+
   // the opener knocking the cap or neck when your hands won't hold still
   capTap(strength = 0.5) {
     this.play('clink', { gain: 0.18 + 0.4 * strength, rate: 1.2 + Math.random() * 0.35 });

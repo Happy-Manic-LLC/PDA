@@ -21,7 +21,7 @@ export const SOUND_FILES = {
 };
 // roles whose files are not .wav (the burps are the original MP3 downloads, level-matched in the game)
 export const FILE_EXT = { burp: 'mp3', heart: 'mp3', flush: 'mp3', pee: 'mp3', ricochet: 'mp3', glass: 'mp3', run: 'mp3', door: 'mp3' };
-export const SYNTH_ROLES = ['punch', 'psst', 'creak', 'hook', 'flip', 'lose', 'win', 'slip', 'coin', 'pack', 'ding', 'steps', 'squirm', 'whoosh', 'boing', 'thud'];
+export const SYNTH_ROLES = ['punch', 'psst', 'creak', 'hook', 'flip', 'lose', 'win', 'slip', 'coin', 'pack', 'ding', 'steps', 'squirm', 'whoosh', 'boing', 'thud', 'buzz'];
 
 function soundDefaults() {
   const roles = {};
@@ -103,7 +103,7 @@ export const DEFAULTS = {
     packStatsPause: false,  // true: the end-of-pack stats card stops the game until you click on
     fullAt: 6,              // bottles in your belly before the extra burps start
     fullHalfLife: 240,      // seconds for that fullness to halve
-    capFling: true,         // experiment: flick a losing cap at something in the room instead of putting it down
+    capFling: false,        // old experiment: throw each losing cap the moment you read it (the cap jar rounds replace this)
     throwMinDrag: 15,       // px you have to move while holding before it counts as aiming (less = just a click, put it down)
     flingScatter: 1,        // shaky hands wobble the crosshair (x your caffeine shakes)
     bladderRun: true,       // the bladder run on/off (off: no gauge, no bathroom, just keep drinking)
@@ -117,6 +117,25 @@ export const DEFAULTS = {
     printContrast: 1.2,     // how dark and solid the cap ink is (0 = faint, 2 = bold)
     printFlaw: 0.55,        // cap print flaws: rotation, offset, uneven ink, missing dots, smears (0 = perfect)
     fizzVfx: 1.0,           // amount of spray, spritz, foam, vapour and bubbles when it opens
+  },
+  round: {
+    enabled: true,          // losing caps go in the cap jar; a full jar starts a shooting round
+    jarSize: 6,             // caps the jar holds (= throws in a round)
+    zoom: 1.45,             // how far the view pushes in on the room for a round
+    centerX: 0.6,           // where it pushes in to (fraction of the picture)
+    centerY: 0.28,
+    sway: 1,                // the crosshair drifts a little even when you're sober (x your shakes on top)
+    steadyTime: 0.7,        // seconds of holding the button to steady your hand all the way
+    steadyMax: 0.75,        // how much a full steady calms the crosshair (1 = dead still)
+    tireAfter: 2.2,         // hold longer than this and your arm gets tired: the shake comes back worse
+    reload: 0.35,           // seconds before the next cap is in your hand
+    comboStep: 0.5,         // each hit in a row adds this to the points multiplier
+    comboMax: 6,            // the multiplier stops growing after this many
+    newTargetBonus: 25,     // points for hitting something you haven't hit yet this round
+    flyChance: 0.8,         // chance a fly turns up during a round
+    flyPoints: 300,         // points for swatting it
+    flyLife: 7,             // seconds it buzzes around before leaving
+    flySpeed: 1,            // how fast it moves
   },
   scene: {
     blurAmount: 16,         // px radius of blur at the top of the room
