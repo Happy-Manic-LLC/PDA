@@ -38,7 +38,7 @@ function soundDefaults() {
   roles.pop.pitchVar = 0.12;
   roles.heart.volume = 1.0;
   roles.heart.pitchVar = 0.02;
-  return { master: 0.9, openChance: 0, popLayerChance: 0.35, popToneVar: 0.6, popDrive: 1.5, hissLead: 0.07, hissWithPop: true, burpChance: 0.3, fizzSeconds: 4, heartFrom: 120, heartFull: 170, heartMuffle: 0.6, heartPump: 0.35, roles };
+  return { master: 0.9, openChance: 0, popLayerChance: 0.35, popToneVar: 0.6, popDrive: 1.5, hissLead: 0.07, hissWithPop: true, burpChance: 0.3, fizzSeconds: 4, heartFrom: 120, heartFull: 175, heartMuffle: 0.35, heartPump: 0.2, fullBurpChance: 0.12, fullBurpsPerMin: 1.2, roles };
 }
 
 export const DEFAULTS = {
@@ -79,6 +79,11 @@ export const DEFAULTS = {
     slipTolerance: 0.9,     // cm the opener can wander along the cap edge before it slips off
     settleTime: 4,          // seconds a shaken bottle takes to settle
     jitterErratic: 1,       // how many sudden jerks ride on the shake (0 = smooth tremor only)
+    shakeBite: 0.3,         // how much the shake actually gets in your way (1 = all of it); the look stays the same
+    heartShowBpm: 125,      // the heart monitor sticker only shows from this heart rate
+    packStatsPause: false,  // true: the end-of-pack stats card stops the game until you click on
+    fullAt: 6,              // bottles in your belly before the extra burps start
+    fullHalfLife: 240,      // seconds for that fullness to halve
     hookGrip: 0.2,          // cm: shake bigger than this between hand and bottle and the opener misses the cap (clink)
     printContrast: 1.2,     // how dark and solid the cap ink is (0 = faint, 2 = bold)
     printFlaw: 0.55,        // cap print flaws: rotation, offset, uneven ink, missing dots, smears (0 = perfect)

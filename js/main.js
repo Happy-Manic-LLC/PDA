@@ -151,6 +151,7 @@ async function main() {
     cash: 0, points: 0,                 // cents, jet points
     pack: { total: T.feel.packSize, opened: 0 },
     drinking: null,
+    full: 0,                            // bottles' worth in your belly; wears off slowly. Past fullAt you burp more
     caffeine: 0,                        // 0 = calm; each bottle adds some, it halves every caffeineHalfLife s
     drift: 0, driftV: 0,                // cm the opener has wandered along the cap edge while levering
     stats: { slips: 0, foamOvers: 0, start: performance.now(), packs: 0, packOpened: 0, packSlips: 0, packFoam: 0 },
@@ -163,11 +164,16 @@ async function main() {
   const bpm = () => Math.min(200, 68 + 110 * g.caffeine);
   // how shaky your hands are: 0 sober, 1 at about 150 BPM, and it keeps climbing past that (up to 3)
   const jitter = () => Math.min(3, smooth(clamp((g.caffeine - 0.2) / 0.6, 0, 1)) + Math.max(0, g.caffeine - 0.8) * 2.5) * T.feel.jitterStrength;
+  // how many bottles past "full" you are (0 until then)
+  const overFull = () => Math.max(0, g.full - T.feel.fullAt);
+  // a burp rocks you a little: camera bump and both hands jolt
+  const burpJolt = () => { shake.add(0.1); handShake.bump(0.5); bottleShake.bump(0.5); };
   // one shaker per hand: the opener hand (right) and the bottle hand (left, a bit steadier)
   const handShake = new Shaker({ scale: 1, tremorHz: 7 });
   const bottleShake = new Shaker({ scale: 0.6, tremorHz: 5.5 });
   // hand-to-bottle shake right now (cm): too much and the opener can't catch the cap
-  const shakeGap = () => Math.hypot(handShake.ox - bottleShake.ox, handShake.oy - bottleShake.oy);
+  // (scaled by shakeBite: the shake looks as big as ever, but only this much of it gets in your way)
+  const shakeGap = () => Math.hypot(handShake.ox - bottleShake.ox, handShake.oy - bottleShake.oy) * T.feel.shakeBite;
 
   // roll what's under the cap when the bottle is made; the payout happens when you read it
   function newCapFor(count) {
@@ -536,7 +542,8 @@ async function main() {
         d.tossFrom = b.group.position.clone(); d.rot = b.group.rotation.x;
         b.fill = 0;
         g.caffeine += T.feel.caffeinePerBottle * (d.startFill ?? 1);   // what you actually drank
-        if (sound.maybeBurp(0.25)) setTimeout(() => shake.add(0.1), 300);
+        g.full += d.startFill ?? 1;
+        if (sound.maybeBurp(0.25, Math.min(0.95, T.sound.burpChance + overFull() * T.sound.fullBurpChance))) setTimeout(burpJolt, 300);
         startSwap();
       }
     } else if (d.phase === 'toss') {
@@ -622,8 +629,10 @@ async function main() {
   // the next bottle comes up into your hand; a fresh pack lands when this one is used up
   function startSwap(statsSeen = false) {
     // pack finished: show the session stats first; the new pack comes when you click on
+    // (or, by default, a small card slides in at the side and the next pack comes straight away)
     if (g.pack.opened >= g.pack.total && !g.statsOpen && !statsSeen) {
-      g.statsOpen = true;
+      const pause = T.feel.packStatsPause;
+      g.statsOpen = pause;
       g.stats.packs++;
       const t = g.times;
       const s = g.stats;
@@ -635,13 +644,13 @@ async function main() {
         slips: s.slips, foamOvers: s.foamOvers,
         session: (performance.now() - s.start) / 1000,
         bpm: bpm(),
-      }, () => {
+      }, pause ? () => {
         s.packOpened = 0; s.packSlips = 0; s.packFoam = 0;
         g.statsOpen = false;
         startSwap(true);
-      });
-      sound.win();
-      return;
+      } : null, { mini: !pause, hold: 7 });
+      if (pause) { sound.win(); return; }
+      s.packOpened = 0; s.packSlips = 0; s.packFoam = 0;
     }
     if (g.pack.opened >= g.pack.total) {
       g.pack = { total: T.feel.packSize, opened: 0 };
@@ -738,13 +747,13 @@ async function main() {
       // More caffeine and more strain = bigger wander. Past the slip tolerance it skids off.
       const j = jitter();
       if (j > 0) {
-        const sig = 1.3 * j * (0.3 + tension);
+        const sig = 1.3 * j * T.feel.shakeBite * (0.3 + tension);
         let n = 0; for (let i = 0; i < 4; i++) n += Math.random() - 0.5;   // ~gaussian
         g.drift += -1.6 * g.drift * dt + sig * Math.sqrt(dt) * n * 1.73;
         // a sudden jerk of either hand knocks the opener along the edge, with a scrape
         const kick = handShake.jerk * handShake.jerkX - bottleShake.jerk * bottleShake.jerkX;
         if (kick) {
-          g.drift += kick * 0.45 * (0.5 + tension);
+          g.drift += kick * 0.45 * T.feel.shakeBite * (0.5 + tension);
           if (Math.abs(kick) > 0.25) sound.capTap(clamp(Math.abs(kick), 0.2, 0.7) * 0.6);
         }
       } else g.drift *= Math.exp(-dt * 4);
@@ -1026,7 +1035,10 @@ async function main() {
     updateShaken(dt);
     // caffeine wears off (real time, so a break cools you down)
     g.caffeine *= Math.pow(0.5, realDt / Math.max(1, T.feel.caffeineHalfLife));
-    hud.setHeart(bpm(), jitter());
+    g.full *= Math.pow(0.5, realDt / Math.max(1, T.feel.fullHalfLife));
+    // really full: burps sneak out at random
+    if (Math.random() < overFull() * T.sound.fullBurpsPerMin / 60 * realDt && sound.burp()) setTimeout(burpJolt, 120);
+    hud.setHeart(bpm(), jitter(), T.feel.heartShowBpm);
     sound.setHeartIntensity(smooth(clamp((bpm() - T.sound.heartFrom) / Math.max(1, T.sound.heartFull - T.sound.heartFrom), 0, 1)));
     updateFlying(dt);
     updateInspect(dt);
@@ -1073,6 +1085,7 @@ async function main() {
     },
     addPoints: (n) => { g.points += n; hud.setPoints(g.points, prizes.grand.points, n); },
     addCaffeine: (n) => { g.caffeine = Math.max(0, g.caffeine + n); },
+    addFull: (n) => { g.full = Math.max(0, g.full + n); },
     calmDown: () => { g.caffeine = 0; },
     shakeBottle: () => { if (g.state === 'ready' && !g.swap) { shakeBottle(g.bottle); sound.slip(); shake.add(0.3); } },
     endPack: () => { g.pack.opened = Math.max(g.pack.opened, g.pack.total - 1); hud.setPack(g.pack.total, g.pack.total - g.pack.opened); },

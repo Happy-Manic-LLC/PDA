@@ -62,6 +62,11 @@ export function buildGui(sound, hooks = {}) {
   pr.add(f, 'slipTolerance', 0.2, 3, 0.01).name('Slip tolerance (cm)');
   pr.add(f, 'settleTime', 0.5, 15, 0.1).name('Shaken bottle settle time (s)');
   pr.add(f, 'jitterErratic', 0, 3, 0.01).name('Jitter jerkiness (sudden jerks)');
+  pr.add(f, 'shakeBite', 0, 1, 0.01).name('Shake difficulty (how much it gets in your way)');
+  pr.add(f, 'heartShowBpm', 70, 200, 1).name('Heart monitor shows from (BPM)');
+  pr.add(f, 'packStatsPause').name('Stats card pauses at end of pack');
+  pr.add(f, 'fullAt', 1, 24, 1).name('Full after (bottles)');
+  pr.add(f, 'fullHalfLife', 30, 1200, 10).name('Fullness half-life (s)');
   pr.add(f, 'hookGrip', 0.05, 1.5, 0.01).name('Hook grip (cm of shake before it misses)');
 
   const s = T.scene;
@@ -109,6 +114,8 @@ export function buildGui(sound, hooks = {}) {
   snd.add(T.sound, 'hissWithPop').name('Hiss with pop');
   snd.add(T.sound, 'fizzSeconds', 0, 12, 0.1).name('Fizz length (s)');
   snd.add(T.sound, 'burpChance', 0, 1, 0.01).name('Burp chance after drinking');
+  snd.add(T.sound, 'fullBurpChance', 0, 0.5, 0.01).name('Extra burp chance per bottle past full');
+  snd.add(T.sound, 'fullBurpsPerMin', 0, 6, 0.1).name('Random burps per minute per bottle past full');
   snd.add(T.sound, 'heartFrom', 70, 200, 1).name('Heartbeat sound starts at (BPM)');
   snd.add(T.sound, 'heartFull', 80, 200, 1).name('Heartbeat full at (BPM)');
   snd.add(T.sound, 'heartMuffle', 0, 1, 0.01).name('Racing heart muffles the room');
@@ -169,6 +176,7 @@ export function buildGui(sound, hooks = {}) {
     dbg.add({ add: () => hooks.addPoints(100000) }, 'add').name('Give 100,000 jet points');
     dbg.add({ c: () => hooks.addCaffeine(0.3) }, 'c').name('+ Caffeine (as if 2 bottles)');
     dbg.add({ c: () => hooks.calmDown() }, 'c').name('Calm down (no caffeine)');
+    dbg.add({ c: () => hooks.addFull(6) }, 'c').name('+ Fullness (as if 6 more bottles)');
     dbg.add({ c: () => hooks.shakeBottle() }, 'c').name('Shake the bottle in hand');
     dbg.add({ c: () => hooks.endPack() }, 'c').name('Finish this pack after the next bottle');
     const dmsgCtl = dbg.add(dmsg, 'msg').name('').disable();

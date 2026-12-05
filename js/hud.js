@@ -210,7 +210,13 @@ export class Hud {
   setStats(text) { this.el.stats.textContent = text; }
 
   // ---------- heart rate monitor (bottom left) ----------
-  setHeart(bpm, jitter = 0) { this.heart.bpm = bpm; this.heart.jitter = jitter; }
+  // the monitor only appears once your heart rate gets unhealthy (showAt), and goes away 10 BPM below that
+  setHeart(bpm, jitter = 0, showAt = 0) {
+    this.heart.bpm = bpm; this.heart.jitter = jitter;
+    const on = this.el.heart.classList.contains('show');
+    if (!on && bpm >= showAt) { this.el.heart.classList.add('show'); restart(this.el.heart, 'arrive'); setTimeout(() => this.el.heart.classList.remove('arrive'), 550); }
+    else if (on && bpm < showAt - 10) this.el.heart.classList.remove('show', 'arrive');
+  }
   _ecg() {
     const h = this.heart, now = performance.now();
     const dt = Math.min(0.1, (now - h.last) / 1000); h.last = now;
@@ -223,7 +229,7 @@ export class Hud {
     for (let i = 0; i < steps; i++) {
       const before = h.phase;
       h.phase = (h.phase + (h.shown / 60) / 75) % 1;
-      if (h.phase < before) { this.el.heart.classList.remove('beat'); void this.el.heart.offsetWidth; this.el.heart.classList.add('beat'); }
+      if (h.phase < before && !this.el.heart.classList.contains('arrive')) { this.el.heart.classList.remove('beat'); void this.el.heart.offsetWidth; this.el.heart.classList.add('beat'); }
       if (before < 0.29 && (h.phase >= 0.29 || h.phase < before)) this.onBeat?.(h.shown);   // the QRS spike: thump
       h.buf.copyWithin(0, 1);
       h.buf[h.buf.length - 1] = wave(h.phase) + (Math.random() - 0.5) * 0.08 * h.jitter;
@@ -262,7 +268,8 @@ export class Hud {
   }
 
   // ---------- end of pack stats card ----------
-  showStats(d, onContinue) {
+  // mini: a small card that slides in at the side for `hold` seconds and doesn't stop anything
+  showStats(d, onContinue, { mini = false, hold = 7 } = {}) {
     const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
     this.el.cardHead.innerHTML = `<div class="k">SIX-PACK #${d.pack}</div><div class="big">DONE!</div>`;
     const rows = [
@@ -277,7 +284,17 @@ export class Hud {
     this.el.cardRows.innerHTML = rows.map((r, i) => `<tr class="${i ? '' : 'th'}"><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
     torn(this.el.card.querySelector('.paper'), 1.2, 12);
     const card = this.el.card;
+    clearTimeout(this.cardTimer);
+    card.classList.remove('out');
+    card.classList.toggle('mini', mini);
     card.classList.add('on'); restart(card, 'pop');
+    if (mini) {
+      this.cardTimer = setTimeout(() => {
+        card.classList.add('out');
+        this.cardTimer = setTimeout(() => card.classList.remove('on', 'out', 'pop'), 500);
+      }, hold * 1000);
+      return;
+    }
     const done = () => {
       card.classList.remove('on');
       window.removeEventListener('keydown', key);

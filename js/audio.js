@@ -372,10 +372,17 @@ export class Sound {
   }
 
   // After a bottle is finished: sometimes a burp, never the same file twice in a row.
-  maybeBurp(delay = 0.3) {
-    if (Math.random() >= T.sound.burpChance) return false;
+  maybeBurp(delay = 0.3, chance = T.sound.burpChance) {
+    if (Math.random() >= chance) return false;
+    return this.burp(delay);
+  }
+  // a burp, unless one only just happened
+  burp(delay = 0) {
+    const t = this.ctx.currentTime + delay;
+    if (t - (this.lastBurp ?? -9) < 2.5) return false;
     const name = this._fromBag('burp');
     if (!name) return false;
+    this.lastBurp = t;
     this.playFile(name, 'burp', { delay });
     return true;
   }
@@ -447,7 +454,7 @@ export class Sound {
     const dur = Math.min(sl.len + 0.03, beat * 0.95 * rate) / rate;
     const src = this.ctx.createBufferSource(); src.buffer = this.buffers[h.file]; src.playbackRate.value = rate;
     const g = this.ctx.createGain();
-    const v = r.volume * (this.norm[h.file] || 1) * (0.35 + 0.65 * x);
+    const v = r.volume * (this.norm[h.file] || 1) * (0.05 + 0.5 * x * x);   // barely there at first
     g.gain.setValueAtTime(v, t); g.gain.setValueAtTime(v, t + dur * 0.8); g.gain.linearRampToValueAtTime(0, t + dur);
     src.connect(g).connect(this.heartBus);
     src.start(t, sl.at, dur * rate + 0.01);

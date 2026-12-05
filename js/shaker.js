@@ -13,11 +13,7 @@ export class Shaker {
   // erratic: how much of the shake is sudden jerks rather than steady tremor
   update(dt, j, erratic = 1) {
     this.jerk = 0;
-    if (j <= 0.001) {
-      const k = Math.exp(-dt * 8);
-      this.x *= k; this.y *= k; this.vx *= k; this.vy *= k; this.wx *= k; this.wy *= k;
-      return this;
-    }
+    j = Math.max(0, j);
     const s = this.scale;
     // fast tremor speeds up and gets uneven as it gets worse
     const w = 2 * Math.PI * (this.tremorHz + 3 * j) * (0.8 + Math.random() * 0.4), zeta = 0.25;
@@ -35,7 +31,7 @@ export class Shaker {
     this.wx += -1.5 * this.wx * dt + ws * Math.sqrt(3 * dt) * gauss();
     this.wy += -1.5 * this.wy * dt + ws * Math.sqrt(3 * dt) * gauss();
     // jerks: rare at first, then several a second
-    const rate = erratic * 0.9 * Math.pow(j, 1.6);
+    const rate = j > 0 ? erratic * 0.9 * Math.pow(j, 1.6) : 0;
     if (Math.random() < rate * dt) {
       const a = Math.random() * Math.PI * 2;
       const mag = (0.35 + Math.random() * 0.9) * j * s;          // cm/s of sudden flick, scaled below
@@ -45,6 +41,12 @@ export class Shaker {
       this.jerk = mag;
     }
     return this;
+  }
+
+  // a one-off knock (a burp, say), in cm
+  bump(mag) {
+    const a = Math.random() * Math.PI * 2, w = 2 * Math.PI * this.tremorHz;
+    this.vx += Math.cos(a) * mag * this.scale * w; this.vy += Math.sin(a) * mag * this.scale * w * 0.8;
   }
 
   get ox() { return this.x + this.wx; }
