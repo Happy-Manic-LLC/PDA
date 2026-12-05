@@ -132,6 +132,16 @@
   @keyframes ptUp { 0% { opacity: 0; transform: translateY(1em) rotate(var(--r)) scale(.6); } 12% { opacity: 1; transform: translateY(0) rotate(var(--r)) scale(1.1); }
     75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-1.6em) rotate(var(--r)); } }
   #statsCard .spell { font-family: Impact, 'Arial Black', sans-serif; letter-spacing: .12em; white-space: pre; }
+  /* ---------- cap fling ---------- */
+  #hitFx, #targetsDbg { position: absolute; inset: 0; }
+  #hitFx .hit, #hitFx .miss { position: absolute; width: 5em; height: 5em; margin: -2.5em 0 0 -2.5em; }
+  #hitFx .hit { background: #ffcf1a; clip-path: polygon(50% 0,61% 32%,95% 20%,72% 48%,100% 70%,64% 66%,58% 100%,45% 70%,12% 92%,30% 60%,0 38%,36% 34%);
+    filter: drop-shadow(0 0 .3em #fff); animation: hitPop .8s ease-out forwards; }
+  #hitFx .miss { border-radius: 50%; background: radial-gradient(rgba(230,215,190,.75), rgba(230,215,190,0) 65%); animation: puff .8s ease-out forwards; }
+  @keyframes hitPop { 0% { transform: scale(.2) rotate(0); opacity: 1; } 35% { transform: scale(1.15) rotate(20deg); opacity: 1; } 100% { transform: scale(1.4) rotate(35deg); opacity: 0; } }
+  @keyframes puff { 0% { transform: scale(.3); opacity: .9; } 100% { transform: scale(1.3) translateY(-.6em); opacity: 0; } }
+  #targetsDbg div { position: absolute; border: 2px dashed #3df25a; background: rgba(61,242,90,.08); }
+  #targetsDbg span { position: absolute; left: 2px; top: 1px; font: 700 .7em system-ui, sans-serif; color: #3df25a; text-shadow: 0 1px 2px #000; white-space: nowrap; }
   /* ---------- bladder gauge ---------- */
   #bladder { left: 1.6%; top: 25%; width: 7.4em; height: 19.5em; transform: rotate(1.5deg); }
   #bladder .paper { background: radial-gradient(rgba(0,0,0,.05) 1px, transparent 1.6px) 0 0/.45em .45em, linear-gradient(#fff3d6, #efdcae);

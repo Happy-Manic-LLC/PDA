@@ -54,6 +54,14 @@ Opening `index.html` directly from disk will not work, because browsers block lo
 - **Prize board.** Press **P** or click **PRIZES** under the letter strip to see everything you have won, your letters and how far it is to the next mail-in prize. Physical prizes from caps (sock, llama, ice machine, submarine) go on it too.
 - **Saved.** Cash, points, prizes and letters are kept in the browser between visits. **Reset saved progress** in Debug starts over.
 
+### Cap fling (experiment)
+
+- When you read a losing cap, press the mouse on it, flick, and let go: it flies off into the room. A click (or a slow drag) still just puts it down. Winning caps can't be flung; you keep those.
+- It goes where you were flicking toward. Hit something in the room for points and a reaction: the neon jet sign (250), trophy (200), desk lamp (150), globe, jet poster, boombox, TV, mini fridge, blow-up chair (BOING!), the bottle crates, window, posters, and the bed (10, it gets lost in the blankets). The first hit on each thing pays a 100-point bonus. Missing just lands on the desk or bounces off the wall.
+- With caffeine shakes your aim scatters.
+- **Is it fun or a distraction?** It is switchable so you can compare: untick **Cap fling on** in the **Cap fling (experiment)** folder. The run card shows how many caps you flung and hit, and the pack card shows the average time per open, so you can see whether it slows the loop down. The prize board counts how many of the targets you have hit.
+- Targets are rectangles on the room picture in `config/targets.json` (name, points, sound, what the starburst says). Tick **Show fling targets** to see them while you edit.
+
 ## Tune it (no code)
 
 Press **Tab** (or `` ` ``) for the tuning panel. Every change is live.
@@ -66,6 +74,7 @@ Press **Tab** (or `` ` ``) for the tuning panel. Every change is live.
 
 - **Pressure**: **Caffeine per bottle**, **Caffeine half-life** (seconds for the caffeine to halve, so lower means it wears off faster), **Jitter strength**, **Slip tolerance** (how far your hand can drift along the cap edge before it slips, in cm), **Settle time** (seconds for a shaken bottle to settle), **Jitter jerkiness** (how many sudden jerks ride on the tremor), **Shake difficulty** (how much of the shake gets in your way: 0 = pure comedy, 1 = all of it), **Heart monitor shows from** (BPM), **Stats card pauses at end of pack**, **Full after** (bottles) and **Fullness half-life**, and **Hook grip** (how much shake between your hands the opener tolerates before it misses the cap). In **Sound**: **Extra burp chance per bottle past full**, **Random burps per minute per bottle past full**, **Heartbeat sound starts at** / **full at** (BPM), **Racing heart muffles the room**, **Room ducks on each heartbeat**, and a **Heartbeat** folder with the four heartbeat files (each is cut into single beats when the game loads).
 
+- **Cap fling (experiment)**: on/off, **Flick speed needed**, **Aim lead** (how far along the flick the cap is aimed), **Shaky-hand scatter**, and **Show fling targets**.
 - **Bladder run**: **Bladder per bottle** (0.1 = ten bottles to bursting), **How fast it gets there**, **Leg starts bouncing at**, **Urgent (squirming) at**, and **Leg bounce amount**. In **Sound**, the **Flush** and **Relief** folders hold the bathroom files, and **Footsteps** and **Squirming** are synths.
 
 - **Debug**: **Next cap** lets you pick any prize to test it (it reprints the cap in your hand if you have not started levering). **Reload prizes.json** picks up edits to the prize table without restarting. **Give 100,000 jet points** to see the bar move. **+ Caffeine** and **Calm down** push your heart rate up or reset it, **+ Fullness** makes you six bottles fuller (for the burps), **Shake the bottle in hand** tests the foam-over, and **Finish this pack after the next bottle** gets you to the stats card quickly. **+ Bladder**, **Bladder to 79%** / **99%**, **Run to the bathroom now** and **Reset best run** are for testing the run. **Show the prize board**, **Give every letter except J** and **Reset saved progress** are for the rewards.
@@ -78,6 +87,7 @@ Click **💾 Save as defaults** to write your settings to `config/tuning.json`. 
 |---|---|
 | Tuning defaults (feel, scene, sound choices) | `config/tuning.json` (code fallbacks in `js/tuning.js`) |
 | Prize table (cap text, weights, fine print, awards) | `config/prizes.json`, with editing notes at the top of the file |
+| Cap fling targets in the room | `config/targets.json` |
 | Cap text printing (5x7 dot font, print flaws, `{count}` placeholder) | `js/dotmatrix.js` |
 | Sounds | `assets/audio/` (copied from `../audio`; the burps `burp_01`-`burp_09` are the MP3s from `../sfx/burp`, in the same order as that folder, `heart_01`-`heart_04` are the files from `../sfx/heart`, `flush_01`/`flush_02` are the two toilet flushes and `pee_01`/`pee_02` the other two files from `../sfx/flush`) |
 | Room plate, cap reference | `assets/img/` |

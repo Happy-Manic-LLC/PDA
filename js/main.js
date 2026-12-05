@@ -154,7 +154,8 @@ async function main() {
     full: 0,                            // bottles' worth in your belly; wears off slowly. Past fullAt you burp more
     caffeine: 0,                        // 0 = calm; each bottle adds some, it halves every caffeineHalfLife s
     drift: 0, driftV: 0,                // cm the opener has wandered along the cap edge while levering
-    stats: { slips: 0, foamOvers: 0, start: performance.now(), packs: 0, packOpened: 0, packSlips: 0, packFoam: 0 },
+    stats: { slips: 0, foamOvers: 0, start: performance.now(), packs: 0, packOpened: 0, packSlips: 0, packFoam: 0, flings: 0, flingHits: 0 },
+    grab: null,                         // holding a losing cap, about to flick it
     statsOpen: false,
     bladder: 0, toBladder: 0,           // 0..1 full; what you drank that hasn't got there yet
     away: false, runQueued: null,       // in the bathroom; a run waiting to start ('chose' or 'forced')
@@ -165,7 +166,7 @@ async function main() {
   const saveRuns = () => { try { localStorage.setItem('pda.runs', JSON.stringify(saved)); } catch { /* private mode */ } };
   const newRun = () => ({
     n: (saved.runs || 0) + 1, bottles: 0, start: performance.now(), peak: 0,
-    slips0: g.stats.slips, foam0: g.stats.foamOvers,
+    slips0: g.stats.slips, foam0: g.stats.foamOvers, fl0: g.stats.flings, fh0: g.stats.flingHits,
   });
   g.run = newRun();
   const hud = new Hud($('hud'));
@@ -296,6 +297,7 @@ async function main() {
         ...(won.length ? won.map(([name, n]) => [name, '', n > 1 ? `×${n}` : '✔']) : [['Keep drinking.', '', '']]),
         [`<b>${word}</b> letters`, '', `<span class="spell">${spelled}</span>`],
         ...(save.sets ? [['Words spelled', '', save.sets]] : []),
+        ...(T.feel.capFling ? [['Fling targets hit', '', `${Object.keys(save.targets || {}).length} / ${(targets.targets || []).length}`]] : []),
         [next ? `Next mail-in: ${next.name}` : 'Every mail-in prize won', '', next ? `${(next.points - g.points).toLocaleString('en-US')} pts to go` : ''],
       ],
       button: 'BACK ▶',
@@ -358,7 +360,7 @@ async function main() {
     if (g.state === 'ready') setHint(g.firstOpenDone ? '' : 'Put the opener on the edge of the cap, hold the mouse button, and lever it up');
     else if (g.state === 'hooked') setHint(g.firstOpenDone ? '' : 'Keep dragging up…');
     else if (g.state === 'landed' || g.state === 'flying') setHint('Grab the cap and flip it over');
-    else if (g.state === 'inspect') setHint('Click to put it down');
+    else if (g.state === 'inspect') setHint(canFling() ? 'Loser! Flick it at something in the room (or click to put it down)' : 'Click to put it down');
     else setHint('');
   }
   hintForState();
@@ -377,8 +379,15 @@ async function main() {
     } else if (g.state === 'landed' && capUnderMouse()) {
       startFlip();
     } else if (g.state === 'inspect') {
-      startPutDown();
+      if (canFling()) g.grab = { samples: [[performance.now(), mouse.x, mouse.y]] };
+      else startPutDown();
     }
+  });
+  canvas.addEventListener('pointermove', () => {
+    if (!g.grab) return;
+    const now = performance.now(), sm = g.grab.samples;
+    sm.push([now, mouse.x, mouse.y]);
+    while (sm.length > 2 && now - sm[0][0] > 120) sm.shift();
   });
 
   // ---------- slipping off the cap ----------
@@ -417,6 +426,18 @@ async function main() {
   }
   const release = (e) => {
     mouse.down = false;
+    if (g.grab && g.state === 'inspect') {
+      // a quick flick flings it; a click (or a slow drag) puts it down
+      const sm = g.grab.samples, a = sm[0], b = sm[sm.length - 1];
+      g.grab = null;
+      const dt = Math.max(0.016, (b[0] - a[0]) / 1000);
+      const vx = (b[1] - a[1]) / dt, vy = (b[2] - a[2]) / dt, speed = Math.hypot(vx, vy) / pxScale();
+      if (sm.length > 1 && performance.now() - b[0] < 120 && speed > T.feel.flingMinSpeed) {
+        const lead = T.feel.flingAimLead, sc = jitter() * 28 * T.feel.flingScatter * pxScale();
+        startFling(mouse.x + vx * lead + rand(-sc, sc), mouse.y + vy * lead + rand(-sc, sc), speed);
+      } else startPutDown();
+      return;
+    }
     if (g.state === 'hooked') {
       g.state = 'ready';
       if (g.p > 0.08) sound.creak(0.25, 0.5);
@@ -818,6 +839,7 @@ async function main() {
           ['Slips', '', g.stats.slips - r.slips0],
           ['Foam-overs', '', g.stats.foamOvers - r.foam0],
           ['Peak heart rate', '', `${Math.round(r.peak)} BPM`],
+          ...(T.feel.capFling ? [['Caps flung', '', `${g.stats.flings - r.fl0} (${g.stats.flingHits - r.fh0} hits)`]] : []),
           ['Time', '', mmss],
         ],
         button: 'BACK TO THE DESK ▶',
@@ -1150,6 +1172,55 @@ async function main() {
     }
   }
 
+  // ---------- cap fling (experiment): flick a loser at something in the room ----------
+  let targets = { firstBonus: 0, targets: [] };
+  fetch(`config/targets.json?v=${Date.now()}`, { cache: 'no-store' }).then((r) => r.json()).then((j) => { targets = j; }).catch((e) => console.warn('Could not load config/targets.json', e));
+  function canFling() {
+    const i = g.inspect;
+    return !!(T.feel.capFling && i && (i.ruined || !i.entry || !prizes.isWin(i.entry)));
+  }
+  function startFling(ax, ay, speed) {
+    const i = g.inspect, c = i.cap.group;
+    const u = clamp(ax / W(), 0.005, 0.995), v = clamp(ay / H(), 0.005, 0.995);
+    const dir = new THREE.Vector3(u * 2 - 1, -(v * 2 - 1), 0.5).unproject(camera).sub(camera.position).normalize();
+    const dist = 140 + (1 - v) * 170;          // the higher up the picture, the further back in the room
+    g.state = 'flinging';
+    i.t = 0;
+    i.fling = {
+      from: c.position.clone(), to: camera.position.clone().addScaledVector(dir, dist), u, v, x: ax, y: ay,
+      dur: 0.38 + dist / 900, spin: new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize(), spinRate: 18 + speed / 200,
+    };
+    g.stats.flings++;
+    backdropDimTarget = 1;
+    sound.whoosh(clamp(speed / 3000, 0, 1));
+    startDrink(g.bottle);
+    hintForState();
+  }
+  function landFling(f) {
+    const t = (targets.targets || []).find((tg) => f.u >= tg.rect[0] && f.u <= tg.rect[2] && f.v >= tg.rect[1] && f.v <= tg.rect[3]);
+    if (!t) {
+      if (f.v > 0.53) sound.play('clink', { gain: 0.45, rate: 0.9 }); else sound.thud(0.3);   // the desk, or a bare wall
+      hud.hitFx(f.u, f.v, false);
+      return;
+    }
+    save.targets ??= {};
+    const first = !save.targets[t.id];
+    save.targets[t.id] = (save.targets[t.id] || 0) + 1;
+    const pts = (t.points || 0) + (first ? targets.firstBonus || 0 : 0);
+    g.points += pts;
+    g.stats.flingHits++;
+    ({ ricochet: () => sound.play('ricochet'), glass: () => sound.play('glass'), boing: () => sound.boing(), hard: () => sound.thud(1) }[t.sound] || (() => sound.thud(0)))();
+    hud.hitFx(f.u, f.v, true);
+    hud.pointsTick(pts, [t.name, ...(first ? ['FIRST HIT!'] : [])]);
+    hud.setPoints(g.points, prizes.grand.points, pts);
+    hud.callout({ title: t.say || 'HIT!', sub: `${t.name} +${pts}`, fine: first ? 'First time! Bonus points.' : '', win: first, hold: 1.8 });
+    shake.add(0.08);
+    sound.coin();
+    checkTiers(2);
+    writeSave();
+    setTimeout(() => refreshProgress(), 400);
+  }
+
   function updateInspect(dt) {
     const i = g.inspect;
     if (!i) return;
@@ -1185,7 +1256,28 @@ async function main() {
       c.position.copy(goal.pos).add(new THREE.Vector3(0, bob, 0));
       const sway = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.sin(i.t * 1.7) * 0.04, Math.sin(i.t * 1.3) * 0.05, 0));
       c.quaternion.copy(goal.q).multiply(sway);
-      if (T.feel.inspectHold > 0 && i.t > T.feel.inspectHold) startPutDown();
+      if (g.grab) c.position.lerp(screenToPlaneAt(mouse.x, mouse.y, goal.pos), 0.45);   // wind up toward the cursor
+      else if (T.feel.inspectHold > 0 && i.t > T.feel.inspectHold) startPutDown();
+    } else if (g.state === 'flinging') {
+      const f = i.fling;
+      if (!f.landed) {
+        const k = clamp(i.t / f.dur, 0, 1);
+        c.position.copy(f.from).lerp(f.to, 1 - Math.pow(1 - k, 1.6));
+        c.position.y += Math.sin(k * Math.PI) * 10;
+        c.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(f.spin, f.spinRate * dt));
+        if (k >= 1) { f.landed = true; i.t = 0; f.at = c.position.clone(); landFling(f); }
+      } else {
+        // drop out of sight behind whatever it hit
+        c.position.copy(f.at).add(new THREE.Vector3(0, -40 * i.t * i.t - 4 * i.t, 0));
+        c.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(f.spin, f.spinRate * 0.3 * dt));
+        if (i.t > 0.55) {
+          scene.remove(i.cap.group); i.cap.dispose();
+          g.inspect = null; g.flying = null;
+          if (!g.swap && !g.drinking) { g.state = 'ready'; g.readyAt = performance.now(); }
+          else g.state = 'waiting';
+          hintForState();
+        }
+      }
     } else if (g.state === 'putdown') {
       const D = 0.38;
       const k = clamp(i.t / D, 0, 1);
@@ -1307,6 +1399,7 @@ async function main() {
     resetSave: () => { localStorage.removeItem(SAVE_KEY); for (const k of Object.keys(save)) delete save[k]; save.prizes = {}; save.letters = {}; save.sets = 0; save.tiers = 0; g.cash = 0; g.points = 0; g.streak = 0; hud.setCash(0); refreshProgress(); },
     giveLetters: () => { for (const c of 'FIGHTERET') save.letters[c] = Math.max(save.letters[c] || 0, [...'FIGHTERJET'].filter((x) => x === c).length); writeSave(); refreshProgress(); return 'All letters but J'; },
     prizeBoard: () => showPrizeBoard(),
+    showTargets: (on) => hud.showTargets(on ? targets.targets || [] : []),
     addCaffeine: (n) => { g.caffeine = Math.max(0, g.caffeine + n); },
     addFull: (n) => { g.full = Math.max(0, g.full + n); },
     calmDown: () => { g.caffeine = 0; },

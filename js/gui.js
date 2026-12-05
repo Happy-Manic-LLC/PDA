@@ -71,6 +71,12 @@ export function buildGui(sound, hooks = {}) {
 
   const bl = gui.addFolder('Bladder run (how many bottles before you go)').close();
   bl.add(f, 'bladderRun').name('Bladder run on');
+  const fl = gui.addFolder('Cap fling (experiment)').close();
+  fl.add(f, 'capFling').name('Cap fling on (flick losing caps)');
+  fl.add(f, 'flingMinSpeed', 100, 3000, 10).name('Flick speed needed (px/s)');
+  fl.add(f, 'flingAimLead', 0, 0.6, 0.01).name('Aim lead (s along the flick)');
+  fl.add(f, 'flingScatter', 0, 3, 0.01).name('Shaky-hand scatter');
+  fl.add({ show: false }, 'show').name('Show fling targets').onChange((v) => hooks.showTargets(v));
   bl.add(f, 'bladderPerBottle', 0.02, 0.4, 0.005).name('Bladder per bottle (0.1 = 10 bottles)');
   bl.add(f, 'bladderFillRate', 0.002, 0.08, 0.001).name('How fast it gets there (per s)');
   bl.add(f, 'bladderWarn', 0.1, 0.95, 0.01).name('Leg starts bouncing at');
@@ -130,7 +136,7 @@ export function buildGui(sound, hooks = {}) {
   snd.add(T.sound, 'heartPump', 0, 0.9, 0.01).name('Room ducks on each heartbeat');
   const labels = {
     pop: 'Pop (cap off)', open: 'Open (pop with tail)', hiss: 'Hiss', clink: 'Clink (cap lands, shaky opener knocks the cap)',
-    clunk: 'Clunk (bottle set down)', glug: 'Glug (drink)', burp: 'Burp (after drinking)', fizz: 'Fizz loop', spray: 'Spray (foam-over)', heart: 'Heartbeat (racing heart, one beat cut per thump)', flush: 'Flush (bathroom)', pee: 'Relief (bathroom, cut to 3 s)',
+    clunk: 'Clunk (bottle set down)', glug: 'Glug (drink)', burp: 'Burp (after drinking)', fizz: 'Fizz loop', spray: 'Spray (foam-over)', heart: 'Heartbeat (racing heart, one beat cut per thump)', flush: 'Flush (bathroom)', pee: 'Relief (bathroom, cut to 3 s)', ricochet: 'Ricochet (fling hits metal)', glass: 'Glass clink (fling hits glass)',
   };
   for (const [role, files] of Object.entries(SOUND_FILES)) {
     const r = T.sound.roles[role];
@@ -149,7 +155,7 @@ export function buildGui(sound, hooks = {}) {
     const test = { play: () => { sound.unlock(); role === 'fizz' ? sound.startFizz() : sound.play(role); } };
     fo.add(test, 'play').name('▶ Random pick (as in game)');
   }
-  const synthLabels = { punch: 'Pop punch (synth, layered on every pop)', psst: 'Gas escaping (synth, seal breaks)', creak: 'Creak (synth)', hook: 'Hook click (synth)', flip: 'Flip swish (synth)', lose: 'Lose sting (synth)', win: 'Win sting (synth)', slip: 'Slip (synth)', coin: 'Coin (deposit / cash, synth)', ding: 'Ding (opener taps the glass, synth)', steps: 'Footsteps to the bathroom (synth)', squirm: 'Squirming in the chair (synth)', pack: 'New pack thud (synth)' };
+  const synthLabels = { punch: 'Pop punch (synth, layered on every pop)', psst: 'Gas escaping (synth, seal breaks)', creak: 'Creak (synth)', hook: 'Hook click (synth)', flip: 'Flip swish (synth)', lose: 'Lose sting (synth)', win: 'Win sting (synth)', slip: 'Slip (synth)', coin: 'Coin (deposit / cash, synth)', ding: 'Ding (opener taps the glass, synth)', steps: 'Footsteps to the bathroom (synth)', squirm: 'Squirming in the chair (synth)', whoosh: 'Cap fling whoosh (synth)', boing: 'Fling hits the blow-up chair (synth)', thud: 'Fling hits something soft (synth)', pack: 'New pack thud (synth)' };
   for (const role of SYNTH_ROLES) {
     const r = T.sound.roles[role];
     const fo = snd.addFolder(synthLabels[role]).close();

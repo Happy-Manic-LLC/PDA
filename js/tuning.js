@@ -14,10 +14,12 @@ export const SOUND_FILES = {
   heart: ['heart_01', 'heart_02', 'heart_03', 'heart_04'],
   flush: ['flush_01', 'flush_02'],
   pee: ['pee_01', 'pee_02'],
+  ricochet: ['ricochet_01', 'ricochet_02'],
+  glass: ['glass_01', 'glass_02'],
 };
 // roles whose files are not .wav (the burps are the original MP3 downloads, level-matched in the game)
-export const FILE_EXT = { burp: 'mp3', heart: 'mp3', flush: 'mp3', pee: 'mp3' };
-export const SYNTH_ROLES = ['punch', 'psst', 'creak', 'hook', 'flip', 'lose', 'win', 'slip', 'coin', 'pack', 'ding', 'steps', 'squirm'];
+export const FILE_EXT = { burp: 'mp3', heart: 'mp3', flush: 'mp3', pee: 'mp3', ricochet: 'mp3', glass: 'mp3' };
+export const SYNTH_ROLES = ['punch', 'psst', 'creak', 'hook', 'flip', 'lose', 'win', 'slip', 'coin', 'pack', 'ding', 'steps', 'squirm', 'whoosh', 'boing', 'thud'];
 
 function soundDefaults() {
   const roles = {};
@@ -43,6 +45,11 @@ function soundDefaults() {
   roles.pee.volume = 0.6;
   roles.steps.volume = 0.8;
   roles.squirm.volume = 0.5;
+  roles.ricochet.volume = 0.5;
+  roles.glass.volume = 0.7;
+  roles.whoosh.volume = 0.5;
+  roles.boing.volume = 0.6;
+  roles.thud.volume = 0.8;
   roles.heart.pitchVar = 0.02;
   return { master: 0.9, openChance: 0, popLayerChance: 0.35, popToneVar: 0.6, popDrive: 1.5, hissLead: 0.07, hissWithPop: true, burpChance: 0.3, fizzSeconds: 4, heartFrom: 120, heartFull: 175, heartMuffle: 0.35, heartPump: 0.2, fullBurpChance: 0.12, fullBurpsPerMin: 1.2, roles };
 }
@@ -90,6 +97,10 @@ export const DEFAULTS = {
     packStatsPause: false,  // true: the end-of-pack stats card stops the game until you click on
     fullAt: 6,              // bottles in your belly before the extra burps start
     fullHalfLife: 240,      // seconds for that fullness to halve
+    capFling: true,         // experiment: flick a losing cap at something in the room instead of putting it down
+    flingMinSpeed: 700,     // px/s of mouse speed at release that counts as a flick (slower = put it down)
+    flingAimLead: 0.22,     // seconds: how far ahead of the release point (along the flick) the cap is aimed
+    flingScatter: 1,        // shaky hands spray your aim (x jitter)
     bladderRun: true,       // the bladder run on/off (off: no gauge, no bathroom, just keep drinking)
     bladderPerBottle: 0.1,  // how much of your bladder one full bottle fills (0.1 = ten bottles to bursting)
     bladderFillRate: 0.012, // how fast what you drank reaches your bladder (per second, sped up by caffeine)

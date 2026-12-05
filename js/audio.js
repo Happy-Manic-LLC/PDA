@@ -35,7 +35,7 @@ export class Sound {
     }));
     // raw downloads (burps): skip the silent lead-in and bring every file to the same peak
     this.norm = {}; this.lead = {};
-    for (const n of [...(SOUND_FILES.burp || []), ...(SOUND_FILES.flush || []), ...(SOUND_FILES.pee || [])]) {
+    for (const n of Object.entries(SOUND_FILES).filter(([r]) => FILE_EXT[r] === 'mp3' && r !== 'heart').flatMap(([, f]) => f)) {
       const b = this.buffers[n]; if (!b) continue;
       const d = b.getChannelData(0); let pk = 0, first = -1;
       for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); if (v > pk) pk = v; if (first < 0 && v > 0.03) first = i; }
@@ -510,6 +510,32 @@ export class Sound {
     const cf = this.ctx.createBiquadFilter(); cf.type = 'bandpass'; cf.frequency.value = 700; cf.Q.value = 3;
     const cg = this.ctx.createGain(); cg.gain.setValueAtTime(0.0001, t + 0.15); cg.gain.exponentialRampToValueAtTime(0.12, t + 0.2); cg.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
     c.connect(cf).connect(cg).connect(dest); c.start(t + 0.15); c.stop(t + 0.45);
+  }
+
+  // a cap flicked across the room
+  whoosh(speed = 1) {
+    const r = this._role('whoosh'), t = this.ctx.currentTime, dest = this._gainNode(r.volume);
+    const s = this.ctx.createBufferSource(); s.buffer = this.noise;
+    const f = this.ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 2.5;
+    f.frequency.setValueAtTime(900, t); f.frequency.exponentialRampToValueAtTime(2600 + 1200 * speed, t + 0.12); f.frequency.exponentialRampToValueAtTime(700, t + 0.4);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.06); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
+    s.connect(f).connect(g).connect(dest); s.start(t, Math.random(), 0.45);
+  }
+  // hitting the blow-up chair
+  boing() {
+    const r = this._role('boing'), t = this.ctx.currentTime, dest = this._gainNode(r.volume);
+    const o = this.ctx.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(420, t + 0.08); o.frequency.exponentialRampToValueAtTime(110, t + 0.45);
+    const lfo = this.ctx.createOscillator(); lfo.frequency.value = 18; const lg = this.ctx.createGain(); lg.gain.value = 25; lfo.connect(lg).connect(o.frequency);
+    const g = this.ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.6, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
+    o.connect(g).connect(dest); o.start(t); o.stop(t + 0.55); lfo.start(t); lfo.stop(t + 0.55);
+  }
+  // a soft hit (bed, poster, wall): low thump; hard = a bit brighter
+  thud(hard = 0) {
+    const r = this._role('thud'), t = this.ctx.currentTime, dest = this._gainNode(r.volume);
+    this._ping(t, 90 + 60 * hard, 0.12, 0.6, dest, 'sine');
+    this._noiseBurst(t, 0.07, 500 + 1500 * hard, 1, 0.35, dest, 'lowpass');
   }
 
   // the opener knocking the cap or neck when your hands won't hold still

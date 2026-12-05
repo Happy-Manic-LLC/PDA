@@ -92,6 +92,8 @@ export class Hud {
         <button class="prizes">PRIZES <span class="n">0</span> <small>(P)</small></button>
       </div>
       <div id="ptTicks"></div>
+      <div id="hitFx"></div>
+      <div id="targetsDbg"></div>
       <div id="pack" class="sticker">
         <div class="paper"></div>
         <div class="slots"></div>
@@ -196,6 +198,22 @@ export class Hud {
 
   // mail-in catalog; the bar shows progress from the last prize won to the next one
   setTiers(list, idx) { this.tiers = list; this.tierIdx = idx; }
+
+  // where a flung cap landed: a comic star for a hit, a little dust puff for a miss (u, v = 0..1 of the picture)
+  hitFx(u, v, hit) {
+    const d = document.createElement('div');
+    d.className = hit ? 'hit' : 'miss';
+    d.style.left = `${u * 100}%`; d.style.top = `${v * 100}%`;
+    this.root.querySelector('#hitFx').appendChild(d);
+    setTimeout(() => d.remove(), 900);
+  }
+  // outline the fling targets (debug)
+  showTargets(list) {
+    this.root.querySelector('#targetsDbg').innerHTML = list.map((t) => {
+      const [l, tp, r, b] = t.rect;
+      return `<div style="left:${l * 100}%;top:${tp * 100}%;width:${(r - l) * 100}%;height:${(b - tp) * 100}%"><span>${t.name} ${t.points}</span></div>`;
+    }).join('');
+  }
 
   // "+34" pop by the jet panel, with what raised it
   pointsTick(pts, parts = []) {
