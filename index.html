@@ -111,6 +111,44 @@
   #statsCard.on { display: block; }
   #statsCard.pop { animation: cardIn .5s cubic-bezier(.2,1.4,.4,1); }
   @keyframes cardIn { 0% { transform: translate(-50%, -40%) rotate(6deg) scale(.6); opacity: 0; } 100% { transform: translate(-50%, -50%) rotate(-1deg) scale(1); opacity: 1; } }
+  /* ---------- bladder gauge ---------- */
+  #bladder { left: 1.6%; top: 25%; width: 7.4em; height: 19.5em; transform: rotate(1.5deg); }
+  #bladder .paper { background: radial-gradient(rgba(0,0,0,.05) 1px, transparent 1.6px) 0 0/.45em .45em, linear-gradient(#fff3d6, #efdcae);
+    border: .28em solid #1d3b80; border-radius: .7em; }
+  #bladder .tape { position: absolute; right: -.8em; top: -.5em; width: 3.4em; height: 1.2em; background: rgba(225,200,140,.85); transform: rotate(30deg); }
+  #bladder .lbl { text-align: center; padding-top: .55em; font-family: Impact, 'Arial Black', sans-serif; font-size: 1.05em; color: #1d3b80; letter-spacing: .04em; }
+  #bladder .tube { position: absolute; left: 50%; top: 2.4em; width: 2.6em; height: 9.6em; transform: translateX(-50%); border: .22em solid #1d3b80;
+    border-radius: 1.3em 1.3em 1.5em 1.5em; background: rgba(255,255,255,.55); overflow: hidden; }
+  #bladder .tube i { position: absolute; left: 0; right: 0; bottom: 0; height: 0; transition: height .4s; }
+  #bladder .tube .incoming { background: repeating-linear-gradient(-45deg, rgba(240,200,40,.35) 0 .3em, rgba(240,200,40,.15) .3em .6em); }
+  #bladder .tube .fill { background: linear-gradient(90deg, #f6d13a, #ffe46b 45%, #e8b81c); box-shadow: inset 0 .3em 0 rgba(255,255,255,.45); }
+  #bladder .tube .mark { position: absolute; left: 0; right: 0; bottom: 80%; border-top: .14em dashed #c8141c; }
+  #bladder .pct { position: absolute; left: 0; right: 0; text-align: center; font-family: Impact, 'Arial Black', sans-serif; font-size: 1.5em;
+    line-height: 1; color: #1d3b80; top: 8.3em; }
+  #bladder .run { position: absolute; left: 0; right: 0; top: 17em; text-align: center; font-family: Impact, 'Arial Black', sans-serif; font-size: .85em; line-height: 1.15; color: #16224a; }
+  #bladder .run .n { font-size: 1.6em; color: #c8141c; }
+  #bladder .run .best { color: #6a5a3a; }
+  #bladder .go { position: absolute; left: 50%; bottom: -1.4em; transform: translateX(-50%) rotate(-3deg); pointer-events: auto; cursor: pointer; white-space: nowrap;
+    font-family: Impact, 'Arial Black', sans-serif; font-size: 1.15em; padding: .25em .7em; color: #1b1b1b; background: #ffcf1a; border: .16em solid #1b1b1b;
+    border-radius: .35em; box-shadow: 0 .18em 0 #1b1b1b; visibility: hidden; }
+  #bladder .go small { font-size: .6em; }
+  #bladder.ready .go { visibility: visible; }
+  #bladder.warn { animation: legJig .22s ease-in-out infinite alternate; }
+  #bladder.urgent { animation: legJig .12s ease-in-out infinite alternate; }
+  #bladder.urgent .paper { border-color: #c8141c; }
+  #bladder.urgent .tube { border-color: #c8141c; }
+  #bladder.urgent .go { background: #e0201a; color: #fff; animation: goPulse .5s ease-in-out infinite alternate; }
+  @keyframes legJig { 0% { transform: rotate(1.5deg) translateY(0); } 100% { transform: rotate(-.5deg) translateY(-.25em); } }
+  @keyframes goPulse { 0% { transform: translateX(-50%) rotate(-3deg) scale(1); } 100% { transform: translateX(-50%) rotate(2deg) scale(1.15); } }
+  #away { position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(20,16,10,.82), rgba(0,0,0,.97)); opacity: 0; visibility: hidden;
+    transition: opacity .35s, visibility 0s .35s; display: flex; align-items: center; justify-content: center; }
+  #away.on { opacity: 1; visibility: visible; transition: opacity .25s; }
+  #away .t { font-family: Impact, 'Arial Black', sans-serif; font-size: 4.5em; color: #ffcf1a; text-shadow: .04em .06em 0 #000; letter-spacing: .03em; transform: rotate(-4deg); }
+  #away .t.pop { animation: awayPop .35s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes awayPop { 0% { transform: rotate(-12deg) scale(.4); } 100% { transform: rotate(-4deg) scale(1); } }
+  #statsCard .stamp { display: inline-block; margin: .2em auto 0; padding: .1em .5em; border: .18em solid #c8141c; color: #c8141c; font-family: Impact, 'Arial Black', sans-serif;
+    font-size: 1.4em; transform: rotate(-6deg); animation: stampIn .4s .35s cubic-bezier(.2,1.6,.4,1) both; }
+  @keyframes stampIn { 0% { transform: rotate(-20deg) scale(2.5); opacity: 0; } 100% { transform: rotate(-6deg) scale(1); opacity: 1; } }
   #statsCard.mini { left: auto; right: 1.5%; top: 40%; transform: translateY(-50%) rotate(2deg) scale(.68); transform-origin: right center; pointer-events: none; }
   #statsCard.mini.pop { animation: miniIn .55s cubic-bezier(.2,1.3,.4,1); }
   #statsCard.mini.out { animation: miniOut .5s ease-in forwards; }

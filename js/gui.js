@@ -69,6 +69,13 @@ export function buildGui(sound, hooks = {}) {
   pr.add(f, 'fullHalfLife', 30, 1200, 10).name('Fullness half-life (s)');
   pr.add(f, 'hookGrip', 0.05, 1.5, 0.01).name('Hook grip (cm of shake before it misses)');
 
+  const bl = gui.addFolder('Bladder run (how many bottles before you go)').close();
+  bl.add(f, 'bladderPerBottle', 0.02, 0.4, 0.005).name('Bladder per bottle (0.1 = 10 bottles)');
+  bl.add(f, 'bladderFillRate', 0.002, 0.08, 0.001).name('How fast it gets there (per s)');
+  bl.add(f, 'bladderWarn', 0.1, 0.95, 0.01).name('Leg starts bouncing at');
+  bl.add(f, 'bladderUrgent', 0.2, 0.99, 0.01).name('Urgent (squirming) at');
+  bl.add(f, 'legBounce', 0, 3, 0.01).name('Leg bounce amount');
+
   const s = T.scene;
   const bd = gui.addFolder('Backdrop & camera').close();
   bd.add(s, 'blurAmount', 0, 40, 0.5).name('Blur amount');
@@ -122,7 +129,7 @@ export function buildGui(sound, hooks = {}) {
   snd.add(T.sound, 'heartPump', 0, 0.9, 0.01).name('Room ducks on each heartbeat');
   const labels = {
     pop: 'Pop (cap off)', open: 'Open (pop with tail)', hiss: 'Hiss', clink: 'Clink (cap lands, shaky opener knocks the cap)',
-    clunk: 'Clunk (bottle set down)', glug: 'Glug (drink)', burp: 'Burp (after drinking)', fizz: 'Fizz loop', spray: 'Spray (foam-over)', heart: 'Heartbeat (racing heart, one beat cut per thump)',
+    clunk: 'Clunk (bottle set down)', glug: 'Glug (drink)', burp: 'Burp (after drinking)', fizz: 'Fizz loop', spray: 'Spray (foam-over)', heart: 'Heartbeat (racing heart, one beat cut per thump)', flush: 'Flush (bathroom)', pee: 'Relief (bathroom, cut to 3 s)',
   };
   for (const [role, files] of Object.entries(SOUND_FILES)) {
     const r = T.sound.roles[role];
@@ -141,7 +148,7 @@ export function buildGui(sound, hooks = {}) {
     const test = { play: () => { sound.unlock(); role === 'fizz' ? sound.startFizz() : sound.play(role); } };
     fo.add(test, 'play').name('▶ Random pick (as in game)');
   }
-  const synthLabels = { punch: 'Pop punch (synth, layered on every pop)', psst: 'Gas escaping (synth, seal breaks)', creak: 'Creak (synth)', hook: 'Hook click (synth)', flip: 'Flip swish (synth)', lose: 'Lose sting (synth)', win: 'Win sting (synth)', slip: 'Slip (synth)', coin: 'Coin (deposit / cash, synth)', ding: 'Ding (opener taps the glass, synth)', pack: 'New pack thud (synth)' };
+  const synthLabels = { punch: 'Pop punch (synth, layered on every pop)', psst: 'Gas escaping (synth, seal breaks)', creak: 'Creak (synth)', hook: 'Hook click (synth)', flip: 'Flip swish (synth)', lose: 'Lose sting (synth)', win: 'Win sting (synth)', slip: 'Slip (synth)', coin: 'Coin (deposit / cash, synth)', ding: 'Ding (opener taps the glass, synth)', steps: 'Footsteps to the bathroom (synth)', squirm: 'Squirming in the chair (synth)', pack: 'New pack thud (synth)' };
   for (const role of SYNTH_ROLES) {
     const r = T.sound.roles[role];
     const fo = snd.addFolder(synthLabels[role]).close();
@@ -177,6 +184,11 @@ export function buildGui(sound, hooks = {}) {
     dbg.add({ c: () => hooks.addCaffeine(0.3) }, 'c').name('+ Caffeine (as if 2 bottles)');
     dbg.add({ c: () => hooks.calmDown() }, 'c').name('Calm down (no caffeine)');
     dbg.add({ c: () => hooks.addFull(6) }, 'c').name('+ Fullness (as if 6 more bottles)');
+    dbg.add({ c: () => hooks.addBladder(0.3) }, 'c').name('+ Bladder (as if 3 bottles)');
+    dbg.add({ c: () => hooks.bladderTo(0.79) }, 'c').name('Bladder to 79% (just before urgent)');
+    dbg.add({ c: () => hooks.bladderTo(0.99) }, 'c').name('Bladder to 99% (about to burst)');
+    dbg.add({ c: () => hooks.runNow() }, 'c').name('Run to the bathroom now');
+    dbg.add({ c: () => hooks.resetBest() }, 'c').name('Reset best run');
     dbg.add({ c: () => hooks.shakeBottle() }, 'c').name('Shake the bottle in hand');
     dbg.add({ c: () => hooks.endPack() }, 'c').name('Finish this pack after the next bottle');
     const dmsgCtl = dbg.add(dmsg, 'msg').name('').disable();

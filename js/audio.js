@@ -35,7 +35,7 @@ export class Sound {
     }));
     // raw downloads (burps): skip the silent lead-in and bring every file to the same peak
     this.norm = {}; this.lead = {};
-    for (const n of SOUND_FILES.burp || []) {
+    for (const n of [...(SOUND_FILES.burp || []), ...(SOUND_FILES.flush || []), ...(SOUND_FILES.pee || [])]) {
       const b = this.buffers[n]; if (!b) continue;
       const d = b.getChannelData(0); let pk = 0, first = -1;
       for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); if (v > pk) pk = v; if (first < 0 && v > 0.03) first = i; }
@@ -464,6 +464,52 @@ export class Sound {
     this.pump.gain.setValueAtTime(this.pump.gain.value, t);
     this.pump.gain.linearRampToValueAtTime(dip, t + 0.04);
     this.pump.gain.setTargetAtTime(1, t + 0.08, 0.12);
+  }
+
+  // A random file of a role, cut to at most maxDur seconds with a fade at the end.
+  clip(role, { delay = 0, maxDur = 4, fade = 0.6, gain = 1 } = {}) {
+    const v = this.play(role, { delay, gain });
+    if (!v) return 0;
+    const t = this.ctx.currentTime + delay;
+    const len = Math.min(maxDur, (v.src.buffer.duration - (this.lead?.[this.last[role]] || 0)) / v.src.playbackRate.value);
+    const g0 = v.gain.gain.value;
+    v.gain.gain.setValueAtTime(g0, t + Math.max(0, len - fade));
+    v.gain.gain.linearRampToValueAtTime(0.0001, t + len);
+    v.src.stop(t + len + 0.05);
+    return len;
+  }
+
+  // Running down the hall: n thumps that speed up, then a door. Returns when (s) the door shuts.
+  footsteps(n = 7, delay = 0) {
+    const r = this._role('steps');
+    const dest = this._gainNode(r.volume);
+    let t = this.ctx.currentTime + delay;
+    for (let i = 0; i < n; i++) {
+      const p = 1 + rand(-r.pitchVar, r.pitchVar), side = i % 2 ? 1 : 0.85;
+      this._ping(t, 62 * p * side, 0.11, 0.55, dest, 'sine');
+      this._noiseBurst(t, 0.05, 420 * p, 1.2, 0.25, dest, 'lowpass');
+      t += Math.max(0.16, 0.3 - i * 0.02);
+    }
+    this.play('clunk', { delay: t - this.ctx.currentTime, rate: 0.55, gain: 1.2 });   // the door
+    return t - this.ctx.currentTime;
+  }
+
+  // Shifting in the chair: fabric swish and a little creak.
+  squirm() {
+    const r = this._role('squirm');
+    const t = this.ctx.currentTime;
+    const dest = this._gainNode(r.volume);
+    const s = this.ctx.createBufferSource(); s.buffer = this.noise;
+    const f = this.ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.4;
+    f.frequency.setValueAtTime(rand(500, 800), t); f.frequency.exponentialRampToValueAtTime(rand(1200, 1800), t + 0.35);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t + 0.12); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+    s.connect(f).connect(g).connect(dest); s.start(t, Math.random(), 0.5);
+    const c = this.ctx.createOscillator(); c.type = 'sawtooth';
+    c.frequency.setValueAtTime(rand(110, 150), t + 0.15); c.frequency.linearRampToValueAtTime(rand(80, 100), t + 0.4);
+    const cf = this.ctx.createBiquadFilter(); cf.type = 'bandpass'; cf.frequency.value = 700; cf.Q.value = 3;
+    const cg = this.ctx.createGain(); cg.gain.setValueAtTime(0.0001, t + 0.15); cg.gain.exponentialRampToValueAtTime(0.12, t + 0.2); cg.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
+    c.connect(cf).connect(cg).connect(dest); c.start(t + 0.15); c.stop(t + 0.45);
   }
 
   // the opener knocking the cap or neck when your hands won't hold still

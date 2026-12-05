@@ -12,10 +12,12 @@ export const SOUND_FILES = {
   spray: ['spray_01'],
   burp: ['burp_01', 'burp_02', 'burp_03', 'burp_04', 'burp_05', 'burp_06', 'burp_07', 'burp_08', 'burp_09'],
   heart: ['heart_01', 'heart_02', 'heart_03', 'heart_04'],
+  flush: ['flush_01', 'flush_02'],
+  pee: ['pee_01', 'pee_02'],
 };
 // roles whose files are not .wav (the burps are the original MP3 downloads, level-matched in the game)
-export const FILE_EXT = { burp: 'mp3', heart: 'mp3' };
-export const SYNTH_ROLES = ['punch', 'psst', 'creak', 'hook', 'flip', 'lose', 'win', 'slip', 'coin', 'pack', 'ding'];
+export const FILE_EXT = { burp: 'mp3', heart: 'mp3', flush: 'mp3', pee: 'mp3' };
+export const SYNTH_ROLES = ['punch', 'psst', 'creak', 'hook', 'flip', 'lose', 'win', 'slip', 'coin', 'pack', 'ding', 'steps', 'squirm'];
 
 function soundDefaults() {
   const roles = {};
@@ -37,6 +39,10 @@ function soundDefaults() {
   roles.ding.pitchVar = 0.03;
   roles.pop.pitchVar = 0.12;
   roles.heart.volume = 1.0;
+  roles.flush.volume = 0.8;
+  roles.pee.volume = 0.6;
+  roles.steps.volume = 0.8;
+  roles.squirm.volume = 0.5;
   roles.heart.pitchVar = 0.02;
   return { master: 0.9, openChance: 0, popLayerChance: 0.35, popToneVar: 0.6, popDrive: 1.5, hissLead: 0.07, hissWithPop: true, burpChance: 0.3, fizzSeconds: 4, heartFrom: 120, heartFull: 175, heartMuffle: 0.35, heartPump: 0.2, fullBurpChance: 0.12, fullBurpsPerMin: 1.2, roles };
 }
@@ -84,6 +90,11 @@ export const DEFAULTS = {
     packStatsPause: false,  // true: the end-of-pack stats card stops the game until you click on
     fullAt: 6,              // bottles in your belly before the extra burps start
     fullHalfLife: 240,      // seconds for that fullness to halve
+    bladderPerBottle: 0.1,  // how much of your bladder one full bottle fills (0.1 = ten bottles to bursting)
+    bladderFillRate: 0.012, // how fast what you drank reaches your bladder (per second, sped up by caffeine)
+    bladderWarn: 0.5,       // from here your leg starts bouncing
+    bladderUrgent: 0.8,     // from here: squirming, a red gauge and a flashing RUN button
+    legBounce: 1,           // how much the leg bounce moves the view
     hookGrip: 0.2,          // cm: shake bigger than this between hand and bottle and the opener misses the cap (clink)
     printContrast: 1.2,     // how dark and solid the cap ink is (0 = faint, 2 = bold)
     printFlaw: 0.55,        // cap print flaws: rotation, offset, uneven ink, missing dots, smears (0 = perfect)

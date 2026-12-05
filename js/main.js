@@ -156,7 +156,18 @@ async function main() {
     drift: 0, driftV: 0,                // cm the opener has wandered along the cap edge while levering
     stats: { slips: 0, foamOvers: 0, start: performance.now(), packs: 0, packOpened: 0, packSlips: 0, packFoam: 0 },
     statsOpen: false,
+    bladder: 0, toBladder: 0,           // 0..1 full; what you drank that hasn't got there yet
+    away: false, runQueued: null,       // in the bathroom; a run waiting to start ('chose' or 'forced')
+    run: null,
   };
+  // ---------- the run: how many bottles before you have to go ----------
+  const saved = (() => { try { return JSON.parse(localStorage.getItem('pda.runs') || '{}'); } catch { return {}; } })();
+  const saveRuns = () => { try { localStorage.setItem('pda.runs', JSON.stringify(saved)); } catch { /* private mode */ } };
+  const newRun = () => ({
+    n: (saved.runs || 0) + 1, bottles: 0, start: performance.now(), peak: 0,
+    slips0: g.stats.slips, foam0: g.stats.foamOvers,
+  });
+  g.run = newRun();
   const hud = new Hud($('hud'));
   hud.onBeat = (shownBpm) => sound.heartbeat(shownBpm);
 
@@ -267,6 +278,7 @@ async function main() {
   canvas.addEventListener('pointerdown', (e) => {
     toLocal(e);
     sound.unlock();
+    if (g.away) return;
     mouse.down = true;
     canvas.setPointerCapture(e.pointerId);
     if (g.state === 'ready' && !g.swap && g.hookable) {
@@ -543,6 +555,8 @@ async function main() {
         b.fill = 0;
         g.caffeine += T.feel.caffeinePerBottle * (d.startFill ?? 1);   // what you actually drank
         g.full += d.startFill ?? 1;
+        g.toBladder += T.feel.bladderPerBottle * (d.startFill ?? 1);
+        g.run.bottles++;
         if (sound.maybeBurp(0.25, Math.min(0.95, T.sound.burpChance + overFull() * T.sound.fullBurpChance))) setTimeout(burpJolt, 300);
         startSwap();
       }
@@ -625,6 +639,87 @@ async function main() {
   }
   const bottleIsHeld = (b) => !b.putDown;
 
+  // ---------- bladder ----------
+  function bladderStage() {
+    return g.bladder >= T.feel.bladderUrgent ? 2 : g.bladder >= T.feel.bladderWarn ? 1 : 0;
+  }
+  function updateBladder(dt) {
+    if (!g.away) {
+      // what you drank reaches your bladder over time (caffeine speeds it up)
+      const move = Math.min(g.toBladder, T.feel.bladderFillRate * (1 + g.caffeine) * dt);
+      g.toBladder -= move; g.bladder = Math.min(1, g.bladder + move);
+      g.run.peak = Math.max(g.run.peak, bpm());
+      const stage = bladderStage();
+      if (stage >= 2 && Math.random() < dt * (0.25 + 0.8 * (g.bladder - T.feel.bladderUrgent) / (1 - T.feel.bladderUrgent + 1e-3))) { sound.squirm(); shake.add(0.06); }
+      if (stage !== g.lastStage) {
+        if (stage === 1 && (g.lastStage ?? 0) < 1) hud.callout({ title: 'GOTTA GO…', sub: 'your leg starts bouncing', hold: 2 });
+        if (stage === 2 && (g.lastStage ?? 0) < 2) hud.callout({ title: 'GOTTA GO NOW!', sub: 'press R to run for it', hold: 2.5 });
+        g.lastStage = stage;
+      }
+      if (g.bladder >= 1 && !g.runQueued) g.runQueued = 'forced';
+      if (g.runQueued && !g.statsOpen) startRun(g.runQueued);
+    }
+    hud.setBladder(g.bladder, g.toBladder, bladderStage(), g.run.bottles, saved.best || 0);
+  }
+  function chooseRun() {
+    if (g.away || g.runQueued || g.run.bottles < 1) return;
+    g.runQueued = 'chose';
+  }
+  addEventListener('keydown', (e) => { if ((e.key === 'r' || e.key === 'R') && !e.repeat && !e.ctrlKey && !e.metaKey) chooseRun(); });
+  hud.el.bGo.addEventListener('click', (e) => { e.stopPropagation(); sound.unlock(); chooseRun(); });
+
+  // Off to the bathroom: footsteps, a door, relief, a flush, then the run's card.
+  function startRun(kind) {
+    g.away = true; g.runQueued = null;
+    if (g.state === 'hooked') { g.state = 'ready'; hintForState(); }
+    mouse.down = false;
+    const r = g.run, held = g.bladder, forced = kind === 'forced';
+    hud.hideCallout();
+    hud.away(true, forced ? "CAN'T HOLD IT!" : 'RUN!');
+    shake.add(0.35);
+    const doorAt = sound.footsteps(forced ? 9 : 7, 0.05);
+    const later = (sec, f) => setTimeout(f, sec * 1000);
+    later(doorAt, () => hud.away(true, 'SLAM!'));
+    const peeAt = doorAt + 0.45;
+    const peeLen = sound.clip('pee', { delay: peeAt, maxDur: 3.2, fade: 0.8 }) || 2.5;
+    later(peeAt + 0.2, () => hud.away(true, 'AHHHH…'));
+    const flushAt = peeAt + peeLen + 0.25;
+    sound.clip('flush', { delay: flushAt, maxDur: 5, fade: 1.5 });
+    later(flushAt, () => hud.away(true, '*FLUSH*'));
+    later(flushAt + 1.3, () => {
+      const bottles = r.bottles;
+      const record = !forced && bottles > (saved.best || 0);
+      saved.runs = (saved.runs || 0) + 1;
+      if (record) saved.best = bottles;
+      saveRuns();
+      const sec = (performance.now() - r.start) / 1000;
+      const mmss = `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+      hud.showCard({
+        kicker: forced ? `RUN #${r.n} · BARELY MADE IT` : `RUN #${r.n}`,
+        big: `${bottles} BOTTLE${bottles === 1 ? '' : 'S'}`,
+        stamp: forced ? 'TOO LATE: NO RECORD' : record ? 'NEW RECORD!' : held >= 0.9 ? 'IRON BLADDER!' : '',
+        rows: [
+          ['Held it to', '', `${Math.round(held * 100)}%`],
+          ['Best run', '', saved.best ? `${saved.best} bottles` : '–'],
+          ['Slips', '', g.stats.slips - r.slips0],
+          ['Foam-overs', '', g.stats.foamOvers - r.foam0],
+          ['Peak heart rate', '', `${Math.round(r.peak)} BPM`],
+          ['Time', '', mmss],
+        ],
+        button: 'BACK TO THE DESK ▶',
+        onContinue: () => {
+          // relieved, a bit calmer, a bit less full
+          g.bladder = 0; g.toBladder = 0; g.lastStage = 0;
+          g.full *= 0.3; g.caffeine *= 0.6;
+          g.run = newRun();
+          hud.away(false);
+          g.away = false;
+        },
+      });
+      sound.win();
+    });
+  }
+
   // ---------- bottle swap ----------
   // the next bottle comes up into your hand; a fresh pack lands when this one is used up
   function startSwap(statsSeen = false) {
@@ -636,7 +731,7 @@ async function main() {
       g.stats.packs++;
       const t = g.times;
       const s = g.stats;
-      hud.showStats({
+      if (pause || !g.away) hud.showStats({
         pack: s.packs,
         packOpened: s.packOpened, packSlips: s.packSlips, packFoam: s.packFoam,
         opened: g.count,
@@ -673,7 +768,14 @@ async function main() {
     const s = T.scene;
     camera.fov = s.fov;
     camera.position.set(0, s.camHeight, s.camDistance);
-    camera.lookAt(0, s.lookHeight, 0);
+    // the bouncing leg: past bladderWarn the whole view jiggles, faster and bigger as it gets worse
+    const f = T.feel, u = smooth(clamp((g.bladder - f.bladderWarn) / Math.max(0.05, 1 - f.bladderWarn), 0, 1));
+    let bob = 0;
+    if (u > 0 && !g.away) {
+      bob = f.legBounce * (0.12 + 0.35 * u) * Math.abs(Math.sin(time * Math.PI * (4 + 3.5 * u)));
+      camera.position.y += bob; camera.position.x += f.legBounce * 0.05 * u * Math.sin(time * 23);
+    }
+    camera.lookAt(0, s.lookHeight + bob * 0.7, 0);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     backdrop.fit(camera);
@@ -1039,6 +1141,7 @@ async function main() {
     // really full: burps sneak out at random
     if (Math.random() < overFull() * T.sound.fullBurpsPerMin / 60 * realDt && sound.burp()) setTimeout(burpJolt, 120);
     hud.setHeart(bpm(), jitter(), T.feel.heartShowBpm);
+    updateBladder(realDt);
     sound.setHeartIntensity(smooth(clamp((bpm() - T.sound.heartFrom) / Math.max(1, T.sound.heartFull - T.sound.heartFrom), 0, 1)));
     updateFlying(dt);
     updateInspect(dt);
@@ -1087,6 +1190,10 @@ async function main() {
     addCaffeine: (n) => { g.caffeine = Math.max(0, g.caffeine + n); },
     addFull: (n) => { g.full = Math.max(0, g.full + n); },
     calmDown: () => { g.caffeine = 0; },
+    addBladder: (n) => { g.toBladder = Math.max(0, g.toBladder + n); },
+    bladderTo: (v) => { g.bladder = v; g.toBladder = 0; },
+    runNow: () => { if (!g.away) g.runQueued = 'chose'; },
+    resetBest: () => { saved.best = 0; saved.runs = 0; saveRuns(); g.run.n = 1; },
     shakeBottle: () => { if (g.state === 'ready' && !g.swap) { shakeBottle(g.bottle); sound.slip(); shake.add(0.3); } },
     endPack: () => { g.pack.opened = Math.max(g.pack.opened, g.pack.total - 1); hud.setPack(g.pack.total, g.pack.total - g.pack.opened); },
   });
@@ -1094,7 +1201,7 @@ async function main() {
   // expose for debugging in the console
   window.PDA = {
     g, T, scene, camera, sound, mouse, renderer, foam, hud, prizes, opener,
-    fn: { pop, startFlip, startPutDown, startDrink, startSwap, slip, shakeBottle, shakeGap, jitter },
+    fn: { startRun, pop, startFlip, startPutDown, startDrink, startSwap, slip, shakeBottle, shakeGap, jitter },
   };
   requestAnimationFrame(tick);
 }

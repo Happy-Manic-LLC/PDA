@@ -99,6 +99,16 @@ export class Hud {
         <canvas class="ecg" width="240" height="90"></canvas>
         <div class="val">68 BPM</div>
       </div>
+      <div id="bladder" class="sticker">
+        <div class="paper"></div>
+        <div class="tape"></div>
+        <div class="lbl">BLADDER</div>
+        <div class="tube"><i class="incoming"></i><i class="fill"></i><b class="mark"></b></div>
+        <div class="pct">0%</div>
+        <div class="run"><span class="n">0</span> BOTTLES<br><span class="best">BEST –</span></div>
+        <button class="go">RUN! <small>(R)</small></button>
+      </div>
+      <div id="away"><div class="t"></div></div>
       <div id="shakenTag"><div class="t">SHAKEN!</div><div class="s">let it settle</div><div class="bar"><i></i></div></div>
       <div id="statsCard">
         <div class="paper"></div>
@@ -128,6 +138,8 @@ export class Hud {
     Object.assign(this.el, {
       heart: q('#heart'), ecg: q('#heart .ecg'), bpm: q('#heart .val'),
       shaken: q('#shakenTag'), shakenT: q('#shakenTag .t'), shakenS: q('#shakenTag .s'), shakenBar: q('#shakenTag .bar i'),
+      bladder: q('#bladder'), bFill: q('#bladder .fill'), bIn: q('#bladder .incoming'), bPct: q('#bladder .pct'),
+      bN: q('#bladder .n'), bBest: q('#bladder .best'), bGo: q('#bladder .go'), away: q('#away'), awayT: q('#away .t'),
       card: q('#statsCard'), cardHead: q('#statsCard .head'), cardRows: q('#statsCard .rows'), cardBtn: q('#statsCard .next'),
     });
     this.heart = { bpm: 68, shown: 68, phase: 0, buf: new Float32Array(120), jitter: 0, last: performance.now() };
@@ -267,6 +279,47 @@ export class Hud {
     this.settleTimer = setTimeout(() => e.classList.remove('on', 'settled'), 1100);
   }
 
+  // ---------- bladder gauge (left) ----------
+  // level and incoming are 0..1; stage 0 calm, 1 bouncing leg, 2 urgent
+  setBladder(level, incoming, stage, bottles, best) {
+    const e = this.el;
+    e.bFill.style.height = `${Math.min(1, level) * 100}%`;
+    e.bIn.style.height = `${Math.min(1, level + incoming) * 100}%`;
+    e.bPct.textContent = `${Math.min(100, Math.round(level * 100))}%`;
+    e.bN.textContent = bottles;
+    e.bBest.textContent = best ? `BEST ${best}` : 'BEST –';
+    e.bladder.classList.toggle('warn', stage === 1);
+    e.bladder.classList.toggle('urgent', stage >= 2);
+    e.bladder.classList.toggle('ready', bottles > 0);
+  }
+
+  // full-screen "running to the bathroom" cover
+  away(on, text = '') {
+    this.el.away.classList.toggle('on', on);
+    if (text) { this.el.awayT.textContent = text; restart(this.el.awayT, 'pop'); }
+  }
+
+  // A big card in the middle: kicker line, big title, a stamp, rows of [label, a, b], one button.
+  showCard({ kicker = '', big = '', stamp = '', rows = [], button = 'OK ▶', onContinue = () => {} }) {
+    const card = this.el.card;
+    clearTimeout(this.cardTimer);
+    card.classList.remove('out', 'mini');
+    this.el.cardHead.innerHTML = `<div class="k">${kicker}</div><div class="big">${big}</div>${stamp ? `<div class="stamp">${stamp}</div>` : ''}`;
+    this.el.cardRows.innerHTML = rows.map((r, i) => `<tr class="${r.th ? 'th' : ''}"><td>${r[0]}</td><td>${r[1] ?? ''}</td><td>${r[2] ?? ''}</td></tr>`).join('');
+    this.el.cardBtn.textContent = button;
+    torn(card.querySelector('.paper'), 1.2, 12);
+    card.classList.add('on'); restart(card, 'pop');
+    const done = () => {
+      card.classList.remove('on');
+      window.removeEventListener('keydown', key);
+      this.el.cardBtn.onclick = null;
+      onContinue();
+    };
+    const key = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); done(); } };
+    this.el.cardBtn.onclick = done;
+    setTimeout(() => window.addEventListener('keydown', key), 400);   // don't let a held key skip it
+  }
+
   // ---------- end of pack stats card ----------
   // mini: a small card that slides in at the side for `hold` seconds and doesn't stop anything
   showStats(d, onContinue, { mini = false, hold = 7 } = {}) {
@@ -282,6 +335,7 @@ export class Hud {
       ['Heart rate', '', `${Math.round(d.bpm)} BPM`],
     ];
     this.el.cardRows.innerHTML = rows.map((r, i) => `<tr class="${i ? '' : 'th'}"><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+    this.el.cardBtn.textContent = 'NEXT SIX-PACK ▶';
     torn(this.el.card.querySelector('.paper'), 1.2, 12);
     const card = this.el.card;
     clearTimeout(this.cardTimer);
