@@ -1,14 +1,14 @@
 // Bottle types: loaded from config/bottles.json. Each six-pack is dealt from them, and the type in your hand
 // changes the numbers (caffeine, fullness, bladder, drink time, deposit, prize odds, the clean pop window).
 const DEFAULTS = {
-  name: 'BOTTLE', short: '', label: '', hint: '', tint: '#d4121e', labelColor: '#b5121b', labelImage: '',
+  name: 'BOTTLE', short: '', hint: '', tint: '#d4121e', labelColor: '#b5121b', flatLabel: '',
   size: 1, caffeine: 1, fullness: 1, bladder: 1, drinkTime: 1, deposit: 1, prizeTable: 'main', luck: 1,
   weight: 0, firstPack: 1, popWindow: 1, heartJump: 0, sloppyLosesPrize: false, rule: '',
 };
 const FALLBACK = {
   standard: 'cola',
   pack: { minSpecial: 1, introduce: true },
-  types: [{ id: 'cola', name: 'CHERRY COLA', short: 'COLA', label: 'CHERRY', weight: 100 }],
+  types: [{ id: 'cola', name: 'COLA-ISH', short: 'COLA-ISH', weight: 100 }],
 };
 
 function tidy(data) {
@@ -16,8 +16,7 @@ function tidy(data) {
   if (!types.length) throw new Error('no types');
   for (const t of types) {
     for (const [k, v] of Object.entries(DEFAULTS)) if (t[k] === undefined || t[k] === null) t[k] = v;
-    if (!t.short) t.short = String(t.name).slice(0, 6);
-    if (!t.label) t.label = t.short;
+    if (!t.short) t.short = String(t.name).slice(0, 9);
   }
   data.types = types;
   data.pack = { minSpecial: 1, introduce: true, ...(data.pack || {}) };

@@ -1,6 +1,7 @@
 // The hero: a tall cold glass soda bottle with cherry liquid, label band and condensation.
 import * as THREE from 'three';
 import { T } from './tuning.js';
+import { kits } from './kits.js';
 
 // Outer glass profile (radius, height) in cm. Height 24 cm.
 export const PROFILE = [
@@ -168,6 +169,30 @@ function wrapGeo(g, pts, nu, nv, y0, y1, a0, a1, lift) {
   g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = g.attributes.uv.needsUpdate = true;
   g.computeBoundingSphere(); g.computeBoundingBox();
 }
+// Lay a flat piece of paper (w x h cm) on the glass, its middle at height yc and angle ac (0 = the front, positive =
+// to the right as you look at it), turned by `turn` radians. Every row keeps its real width, so on the sloping
+// shoulder and the tapering neck the art is not squashed or stretched.
+function stickGeo(g, pts, nu, nv, w, h, yc, ac, turn, lift) {
+  const P = g.attributes.position.array, N = g.attributes.normal.array, U = g.attributes.uv.array;
+  const cs = Math.cos(turn), sn = Math.sin(turn);
+  const slopeAt = (y) => (radiusAt(pts, y + 0.06) - radiusAt(pts, y - 0.06)) / 0.12;
+  const len0 = Math.hypot(1, slopeAt(yc));     // paper lying on a slope covers less height
+  let k = 0;
+  for (let iy = 0; iy <= nv; iy++) {
+    const v = iy / nv;
+    for (let ix = 0; ix <= nu; ix++, k++) {
+      const u = ix / nu, p = (u - 0.5) * w, q = (0.5 - v) * h;
+      const dx = p * cs - q * sn, dy = p * sn + q * cs;
+      const y = Math.min(23, Math.max(0.3, yc + dy / len0)), r0 = Math.max(0.3, radiusAt(pts, y));
+      const a = ac + dx / r0, r = r0 + lift, slope = slopeAt(y), len = Math.hypot(1, slope);
+      P[k * 3] = Math.sin(a) * r; P[k * 3 + 1] = y; P[k * 3 + 2] = Math.cos(a) * r;
+      N[k * 3] = Math.sin(a) / len; N[k * 3 + 1] = -slope / len; N[k * 3 + 2] = Math.cos(a) / len;
+      U[k * 2] = u; U[k * 2 + 1] = 1 - v;
+    }
+  }
+  g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = g.attributes.uv.needsUpdate = true;
+  g.computeBoundingSphere(); g.computeBoundingBox();
+}
 function softDiscTexture(inner = 'rgba(0,0,0,1)', outer = 'rgba(0,0,0,0)') {
   const c = document.createElement('canvas'); c.width = c.height = 128;
   const x = c.getContext('2d');
@@ -277,6 +302,65 @@ function shared() {
   return SHARED;
 }
 
+// ---------- label art: a kit per bottle type (js/kits.js), and the sticker every bottle wears ----------
+// The front label sits on the body, the neck label round the neck below where the opener works, and the round
+// sticker over the front label's top right corner. Sizes and places are the Labels sliders (T.labels).
+const BODY_R = 3.2;
+const GRID = { front: [40, 22], neck: [56, 6], sticker: [14, 14] };
+const picTexture = (pic) => {
+  const t = new THREE.Texture(pic);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true;
+  return t;
+};
+const paper = (pic, gloss = 0.35) => new THREE.MeshPhysicalMaterial({
+  map: picTexture(pic), roughness: 0.62, clearcoat: gloss, clearcoatRoughness: 0.2, side: THREE.DoubleSide, alphaTest: 0.5,
+});
+const PLAIN_ASPECT = 0.86;     // a bottle with no kit wears its sticker where a usual front label's corner would be
+// the front label's size on the glass (cm): as wide as the wrap angle allows, at its own proportions; too tall
+// for the body and it gets narrower instead
+function frontSize(aspect) {
+  const L = T.labels;
+  let w = THREE.MathUtils.degToRad(L.frontWrap) * BODY_R, h = w / aspect;
+  if (h > L.frontMaxH) { h = L.frontMaxH; w = h * aspect; }
+  return [w, h];
+}
+function shapeKit(k) {
+  const L = T.labels, pts = shared().outerPts;
+  const [w, h] = frontSize(k.frontAspect);
+  stickGeo(k.frontGeo, pts, ...GRID.front, w, h, L.frontY, 0, 0, 0.045);
+  // neck: sized by its height; if that would wrap further round than the neck wrap allows (the name
+  // would run off the side of the neck) or right round onto itself, it gets smaller instead
+  let nh = L.neckH, nw = nh * k.neckAspect;
+  const round = Math.min(
+    2 * Math.PI * Math.min(radiusAt(pts, L.neckY - nh / 2), radiusAt(pts, L.neckY + nh / 2)) * 0.97,
+    THREE.MathUtils.degToRad(L.neckWrap) * radiusAt(pts, L.neckY));
+  if (nw > round) { nw = round; nh = nw / k.neckAspect; }
+  stickGeo(k.neckGeo, pts, ...GRID.neck, nw, nh, L.neckY, 0, 0, 0.035);
+}
+let STICKER = null;
+function sticker() {
+  if (STICKER && STICKER.version === kits.version) return STICKER;
+  STICKER = { version: kits.version, geo: null, mat: null };
+  if (kits.sticker) STICKER.mat = paper(kits.sticker, 0.6);
+  return STICKER;
+}
+// The sticker is slapped over the top right corner of the front label, so where it goes follows that label's size
+// (each type's look has its own sticker shape). It lies a little prouder of the glass than the label it overlaps.
+function shapeSticker(geo, aspect = PLAIN_ASPECT) {
+  const L = T.labels, pts = shared().outerPts, [w, h] = frontSize(aspect);
+  const y = L.frontY + h / 2 - L.stickerDown, a = (w / 2 - L.stickerIn) / Math.max(0.3, radiusAt(pts, y));
+  stickGeo(geo, pts, ...GRID.sticker, L.stickerSize, L.stickerSize, y, a, THREE.MathUtils.degToRad(L.stickerTilt), 0.085);
+}
+// the Labels sliders moved (or the kits changed): lay every piece out again
+let layoutSig = '';
+function layoutLabels() {
+  const L = T.labels;
+  const sig = [L.frontWrap, L.frontY, L.frontMaxH, L.neckH, L.neckWrap, L.neckY, L.stickerSize, L.stickerIn, L.stickerDown, L.stickerTilt, kits.version].join();
+  if (sig === layoutSig) return;
+  layoutSig = sig;
+  for (const look of LOOKS.values()) { if (look.kit) shapeKit(look.kit); shapeSticker(look.stickerGeo, look.kit?.frontAspect); }
+}
+
 // ---------- the look of a bottle type (config/bottles.json): drink colour, label, size ----------
 const STOCK_TINT = '#d4121e';   // this tint is the cherry soda exactly as it was painted
 const LOOKS = new Map();
@@ -284,7 +368,8 @@ function lookFor(type) {
   const s = shared();
   const tintCss = String(type?.tint || STOCK_TINT).toLowerCase();
   const band = type?.labelColor || '#b5121b';
-  const key = [tintCss, band].join('|');
+  const kit = kits.get(type?.id);
+  const key = [tintCss, band, kit ? kit.key : ''].join('|');
   let look = LOOKS.get(key);
   if (look) return look;
   const stock = tintCss === STOCK_TINT;
@@ -292,8 +377,16 @@ function lookFor(type) {
   // the plain band, in the type's colour
   const back = s.band.clone();
   back.color.set(band);
+  // its label art, if it has a kit: front and neck labels (the plain band is for types without one)
+  let art = null;
+  if (kit) {
+    art = { src: kit, frontAspect: kit.frontAspect, neckAspect: kit.neckAspect, frontGeo: gridGeo(...GRID.front), neckGeo: gridGeo(...GRID.neck), frontMat: paper(kit.front), neckMat: paper(kit.neck) };
+    shapeKit(art);
+  }
+  const stickerGeo = gridGeo(...GRID.sticker);
+  shapeSticker(stickerGeo, art?.frontAspect);
   look = {
-    stock, tint, back,
+    stock, tint, back, kit: art, stickerGeo,
     surfaceTex: stock ? s.surfaceTex : surfaceTexture(tint),
     // the same steps down from the tint as the cherry soda takes: the colour it soaks light to, and its glow
     attenuation: new THREE.Color().setHSL(hsl.h, hsl.s, hsl.l * 0.6),
@@ -313,8 +406,10 @@ export function applySceneLooks() {
   s.glassTint.normalScale.set(0.5 * c, 0.5 * c);
   s.glassHi.uniforms.cond.value = c;
   s.glassHi.uniforms.strength.value = T.scene.glassHighlights;
+  layoutLabels();
 }
 
+const _f = new THREE.Vector3(), _fq = new THREE.Quaternion();
 export class Bottle {
   /** type: an entry from config/bottles.json (tint, label, size...). Leave it out for the standard bottle. */
   constructor(type = null) {
@@ -340,9 +435,22 @@ export class Bottle {
     this.liquid.castShadow = true;
     this.group.add(this.liquid);
 
-    this.band = new THREE.Mesh(s.bandGeo, look.back);
-    this.band.castShadow = true;
-    this.group.add(this.band);
+    // The label art turns with `spin`, so the front label can face the camera however the bottle is held or set down.
+    this.spin = new THREE.Group();
+    this.group.add(this.spin);
+    this.labels = [];                 // the pieces of art on this bottle (for keeping the hint bar off them)
+    this.kit = look.kit ? look.kit.src : null;
+    if (look.kit) {
+      this.labels.push(new THREE.Mesh(look.kit.frontGeo, look.kit.frontMat), new THREE.Mesh(look.kit.neckGeo, look.kit.neckMat));
+    } else {
+      // no kit: the plain band
+      this.band = new THREE.Mesh(s.bandGeo, look.back);
+      this.band.castShadow = true;
+      this.group.add(this.band);
+    }
+    const st = sticker();
+    if (st.mat) this.labels.push(new THREE.Mesh(look.stickerGeo, st.mat));
+    this.spin.add(...this.labels);
 
     const tint = new THREE.Mesh(s.glassGeo, s.glassTint);
     tint.renderOrder = 2;
@@ -398,6 +506,27 @@ export class Bottle {
     this.capSeat.position.y = BOTTLE_TOP - 0.28;
     this.group.add(this.capSeat);
     this.open = false;
+  }
+
+  // turn the label art so the front label faces a point in the world (the camera)
+  face(point) {
+    const g = this.group;
+    _f.copy(point).sub(g.position).applyQuaternion(_fq.copy(g.quaternion).invert());
+    if (_f.x * _f.x + _f.z * _f.z > 1e-6) this.spin.rotation.y = Math.atan2(_f.x, _f.z);
+  }
+  // a few points on each piece of label art, in the world (out: an array of arrays of Vector3, reused)
+  labelPoints(out = []) {
+    this.group.updateMatrixWorld(true);
+    let n = 0;
+    for (const m of this.labels) {
+      const pos = m.geometry.attributes.position, step = Math.max(1, Math.floor(pos.count / 40));
+      const list = out[n] || (out[n] = []); let k = 0;
+      for (let i = 0; i < pos.count; i += step) (list[k] || (list[k] = new THREE.Vector3())).fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld), k++;
+      (list[k] || (list[k] = new THREE.Vector3())).fromBufferAttribute(pos, pos.count - 1).applyMatrix4(m.matrixWorld); k++;
+      list.length = k; n++;
+    }
+    out.length = n;
+    return out;
   }
 
   _newBubble(anyHeight, top = FILL_HEIGHT, on = false) {

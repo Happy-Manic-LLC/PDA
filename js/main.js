@@ -5,7 +5,8 @@ import { Backdrop } from './backdrop.js';
 import { Room } from './room.js';
 import { RoomEditor } from './roomedit.js';
 import { Bottle, applySceneLooks, BOTTLE_TOP, MOUTH_R, softDiscTexture, radiusAt, bottleOutline } from './bottle.js';
-import { Cap, CAP_R, CAP_H } from './cap.js';
+import { Cap, CAP_R, CAP_H, reprintTops } from './cap.js';
+import { kits } from './kits.js';
 import { Opener } from './opener.js';
 import { Sound } from './audio.js';
 import { Foam, FoamHead, Shake } from './fx.js';
@@ -43,7 +44,9 @@ async function main() {
     sound.load('assets/audio'),
     prizes.load(),
     bottles.load(),
+    kits.load(),
   ]);
+  if (new URLSearchParams(location.search).get('kits') === 'demo') kits.demo(true, bottles.types);   // made-up label art, to try the layout
   $('loading').remove();
 
   // ---------- renderer / scene ----------
@@ -214,7 +217,7 @@ async function main() {
       slips: s.slips, taps: s.taps, rounds: s.rounds, runsChose: s.runsChose, runsForced: s.runsForced,
       points: g.points - s.points0, bestStreak: s.bestStreak, peak: Math.round(s.peak),
       doing: doingNow(), bpm: Math.round(bpm()), bladder: Math.round(g.bladder * 100), ended,
-      types: { ...s.types }, packs: s.packs.map((p) => `#${p.n}: ${p.order.join(' ')}`),
+      types: { ...s.types }, packs: s.packs.map((p) => `#${p.n}: ${p.order.join(', ')}`),
     };
     const log = readLog(), i = log.findIndex((r) => r.started === s.started);
     if (i >= 0) log[i] = rec; else log.push(rec);
@@ -356,18 +359,121 @@ async function main() {
   function newCapFor(count, type = bottles.standard) {
     const entry = prizes.roll({ highHeartRate: bpm() >= 135, table: type.prizeTable, luck: type.luck });
     const lines = entry.lines.map((l) => fillPlaceholders(l, { count }));
-    return { cap: new Cap(sheet, { lines, size: entry.size, smudged: entry.smudged, contrast: T.feel.printContrast }, T.feel.printFlaw), entry, lines };
+    return { cap: new Cap(sheet, { lines, size: entry.size, smudged: entry.smudged, contrast: T.feel.printContrast }, T.feel.printFlaw, kits.get(type.id)?.cap), entry, lines };
   }
 
   // The bottle is held up in front of you (left hand, out of frame), leaning toward the opener hand.
+  // b.show (0-1) blends in the whole-bottle view a new bottle arrives in: further off and more upright, so all of it
+  // and its front label are in the picture (see the arrival, below).
   function poseBottle(b, dy = 0, dx = 0) {
-    const s = T.scene;
-    b.group.position.set(s.heldX + dx, s.heldY + dy, s.heldZ);
-    b.group.rotation.set(THREE.MathUtils.degToRad(s.heldLean), 0, -THREE.MathUtils.degToRad(s.heldTilt));
-    // a small bottle is held higher, so its cap is where the cap always is
-    if (b.size !== 1) b.group.position.add(_poseUp.set(0, 1, 0).applyEuler(b.group.rotation).multiplyScalar(BOTTLE_TOP * (1 - b.size)));
+    const s = T.scene, L = T.labels, k = smooth(clamp(b.show || 0, 0, 1)), mix = (a, c) => a + (c - a) * k;
+    b.group.position.set(mix(s.heldX, L.showX) + dx, mix(s.heldY, L.showY) + dy, mix(s.heldZ, L.showZ));
+    b.group.rotation.set(THREE.MathUtils.degToRad(mix(s.heldLean, L.showLean)), 0, -THREE.MathUtils.degToRad(mix(s.heldTilt, L.showTilt)));
+    // a small bottle is held higher, so its cap is where the cap always is (in the whole-bottle view it stands at its own height)
+    if (b.size !== 1) b.group.position.add(_poseUp.set(0, 1, 0).applyEuler(b.group.rotation).multiplyScalar(BOTTLE_TOP * (1 - b.size) * (1 - k)));
   }
   const _poseUp = new THREE.Vector3();
+
+  // ---------- arrival: the whole bottle first, then the cap ----------
+  // A new bottle slides up into the whole-bottle view, so you see its front label, holds there a moment, then eases
+  // to the usual cap view. The first time a brand turns up it holds a little longer and its name is shown.
+  // You never have to wait for it: the cap can be hooked wherever it is, and pressing the mouse button (or hooking)
+  // brings the bottle straight to the cap view.
+  function beginArrival(b) {
+    const L = T.labels, first = !save.seenTypes[b.type.id];
+    const hold = L.arriveHold > 0 ? L.arriveHold + (first ? L.arriveFirst : 0) : 0;
+    b.show = hold > 0 ? 1 : 0;
+    b.arrive = hold > 0 ? { hold, first, fast: false, name: 0 } : null;
+  }
+  function updateArrival(dt) {
+    const b = g.bottle, a = b.arrive;
+    if (!a) {
+      if (b.show > 0) b.show = Math.max(0, b.show - dt / 0.18);
+      hud.brand(null);
+      return;
+    }
+    if (b.open || !bottleIsHeld(b) || g.state === 'hooked' || g.round || g.away) a.fast = true;
+    if (a.fast) a.hold = 0;
+    else if (!g.swap && !g.intro && !g.introRising) a.hold -= dt;          // the hold starts once it is up
+    if (a.hold <= 0) {
+      b.show = Math.max(0, b.show - dt / (a.fast ? 0.18 : Math.max(0.05, T.labels.arriveEase)));
+      if (b.show <= 0) b.arrive = null;
+    }
+    // the brand's name, beside the bottle, the first time it turns up
+    const named = a.first && a.hold > 0 && !a.fast && b.group.visible && (!g.swap || g.swap.t > 0.5 * T.feel.swapSeconds) && !g.intro && !g.introRising;
+    if (named) {
+      const p = toScreen(b.group.localToWorld(_brandAt.set(4.6 / b.size, 13.5, 0)));
+      hud.brand({ name: b.type.name, standard: b.type === bottles.standard, u: p.x / W(), v: p.y / H() });
+    } else hud.brand(null);
+  }
+  const _brandAt = new THREE.Vector3();
+  // The cap can be hooked as soon as the bottle is in sight: in the whole-bottle view, and while it is still coming up.
+  const canHook = () => !!g.cap && !g.bottle.open && (g.state === 'ready'
+    || (g.state === 'waiting' && !!g.swap && g.swap.t > 0.3 * T.feel.swapSeconds && !g.drinking && !g.choosing && !g.statsOpen && !g.away));
+
+  // ---------- the hint bars keep off the label art ----------
+  // The two bars at the bottom of the picture (the hint and the coaching line) never lie over a label on the bottle
+  // in your hand. With the usual layout the top of the front label and the sticker show at the bottom of the cap
+  // view, right where the bars would be, so both bars step over to the right-hand side (they stay in the middle
+  // when nothing is under them: a bottle with no label there, or one moved down out of view with the sliders). A bar with a label still under it there, or with the six-pack
+  // panel up in that corner, fades out. The callout at the top steps right when a new bottle comes up under it.
+  const hudEl = $('hud'), barEls = [$('hint'), null], _lp = [], _lr = [], _homes = new Map();
+  let barsAside = false;
+  const _capPts = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, z]) => new THREE.Vector3(x * CAP_R, CAP_H * 0.6, z * CAP_R)), _cp = new THREE.Vector3();
+  const hitsLabel = (n, l, r, t, bt) => { for (let i = 0; i < n; i++) if (_lr[i].l < r && _lr[i].r > l && _lr[i].t < bt && _lr[i].b > t) return true; return false; };
+  // where a bar sits when it is at home (centred), from its own size: animations and the step aside do not disturb it
+  function homeOf(el, aside) {
+    const key = `${el.textContent}|${W()}|${H()}`;
+    let h = _homes.get(el);
+    if (!aside) { h = { key, w: el.offsetWidth, t: el.offsetTop, b: el.offsetTop + el.offsetHeight }; _homes.set(el, h); }
+    return h && h.key === key ? h : null;   // (null: its words changed while it was aside, so it has to be measured at home again)
+  }
+  function updateHintClear() {
+    barEls[1] ||= $('teach');
+    const b = g.bottle, held = b.group.visible && b.group.position.y > -200 && bottleIsHeld(b) && !g.round && !g.away;
+    let n = 0;
+    if (held) {
+      for (const pts of b.labelPoints(_lp)) {
+        const r = _lr[n] || (_lr[n] = {}); n++;
+        r.l = r.t = 1e9; r.r = r.b = -1e9;
+        for (const p of pts) { const s = toScreen(p); r.l = Math.min(r.l, s.x); r.r = Math.max(r.r, s.x); r.t = Math.min(r.t, s.y); r.b = Math.max(r.b, s.y); }
+      }
+    }
+    // (a little slack: a bar steps aside when a label touches it, and comes back only once there is clear room again,
+    // so shaky hands do not make it hop to and fro)
+    const pad = (barsAside ? 0.03 : 0.004) * H(), edge = 0.006 * H(), mid = W() / 2;
+    // the bars decide together, and only while the bottle is still (not sliding in, not moving between the two views)
+    const steady = held && !g.swap && !(b.show > 0 && b.show < 1);
+    let want = barsAside;
+    if (!n) want = false;
+    else if (steady) {
+      want = false;
+      for (const bar of barEls) {
+        if (!bar.textContent) continue;
+        const h = homeOf(bar, barsAside);
+        if (!h) { want = false; break; }
+        if (hitsLabel(n, mid - h.w / 2 - pad, mid + h.w / 2 + pad, h.t - pad, h.b + pad)) want = true;
+      }
+    }
+    if (want !== barsAside) { barsAside = want; hudEl.classList.toggle('barsAside', want); }
+    const packUp = hud.el.pack.classList.contains('peek') || hud.el.pack.classList.contains('hold');
+    for (const bar of barEls) {
+      const gone = barsAside && !!bar.textContent && (packUp
+        || (steady && hitsLabel(n, bar.offsetLeft - edge, bar.offsetLeft + bar.offsetWidth + edge, bar.offsetTop - edge, bar.offsetTop + bar.offsetHeight + edge)));
+      bar.classList.toggle('gone', gone);
+    }
+    // the callout at the top: clear of the labels and of the cap
+    const co = hud.el.callout;
+    let over = false;
+    if (held && g.cap && co.classList.contains('show')) {
+      const r = _lr[n] || (_lr[n] = {});
+      r.l = r.t = 1e9; r.r = r.b = -1e9;
+      for (const p of _capPts) { const s = toScreen(g.cap.group.localToWorld(_cp.copy(p))); r.l = Math.min(r.l, s.x); r.r = Math.max(r.r, s.x); r.t = Math.min(r.t, s.y); r.b = Math.max(r.b, s.y); }
+      const w = co.offsetWidth;
+      over = hitsLabel(n + 1, mid - w / 2 - edge, mid + w / 2 + edge, co.offsetTop - edge, co.offsetTop + co.offsetHeight + edge);
+    }
+    co.classList.toggle('aside', over);
+  }
 
   function spawnBottle(dy = 0, type = bottles.standard) {
     const b = new Bottle(type);
@@ -472,7 +578,7 @@ async function main() {
     const p = g.pack, std = bottles.standard;
     hud.setPack(p.slots.map((s, i) => ({
       state: s.state === 'full' && p.next === i ? 'next' : s.state,
-      tint: s.type.tint, band: s.type.labelColor, size: s.type.size, short: s.type.short, name: s.type.name, hint: s.type.hint,
+      tint: s.type.tint, band: s.type.labelColor, size: s.type.size, short: s.type.short, name: s.type.name, hint: s.type.hint, flat: s.type.flatLabel,
       isNew: s.type !== std && !save.seenTypes[s.type.id],
     })), o);
   }
@@ -494,6 +600,7 @@ async function main() {
     const s = spawnBottle(rise ? -SWAP_DROP : 0, slot.type);
     s.b.slot = slot;
     if (rise) g.swap = { t: 0, landed: false };
+    if (rise || !willIntro) beginArrival(s.b);     // (the opening starts the first bottle's arrival itself)
     g.bottle = s.b; g.cap = s.cap;
     if (old && old.pendingDispose) old.dispose();
     showPack();
@@ -560,6 +667,7 @@ async function main() {
       g.introRising = false;
       g.bottle.group.visible = true;
       g.swap = { t: 0, landed: false };
+      beginArrival(g.bottle);
       poseBottle(g.bottle, -SWAP_DROP);
     }, 1500);
   }
@@ -673,7 +781,8 @@ async function main() {
     mouse.down = true;
     canvas.setPointerCapture(e.pointerId);
     if (g.round) { if (g.round.phase === 'play') { g.round.pressing = true; g.round.holdT = 0; } return; }
-    if (g.state === 'ready' && !g.swap && g.hookable) {
+    if (g.bottle.arrive) g.bottle.arrive.fast = true;   // no waiting: any press brings the bottle to the cap view
+    if (canHook() && g.hookable) {
       tryHook(true);
     } else if (g.state === 'ready' && !g.swap && g.bottle.shaken > 0 && !g.bottle.open && bottleUnder(mouse.x, mouse.y, 1) != null) {
       tapBottle(bottleUnder(mouse.x, mouse.y, 1));
@@ -788,6 +897,7 @@ async function main() {
   // ---------- the pop ----------
   function pop() {
     const now = performance.now();
+    g.swap = null;   // (popped while the bottle was still coming up)
     g.times.push((now - g.readyAt) / 1000);
     if (g.times.length > 50) g.times.shift();
     g.count++;
@@ -1144,10 +1254,12 @@ async function main() {
     b.group.quaternion.copy(pd.from.q).slerp(new THREE.Quaternion(), e);
     b.group.quaternion.premultiply(_q.setFromAxisAngle(pd.axis, swing));
     b.contactShadow.visible = b.glow.visible = k > 0.6;
+    b.face(camera.position);   // it turns as it goes, so it lands with its front label to the camera
     if (k >= 1) {
       pd.done = true;
       b.group.position.copy(dest);
       b.group.quaternion.identity();
+      b.face(camera.position);
       sound.play('clunk', { gain: 0.9 + 0.3 * Math.min(E, 2) });
       shake.add(0.15 + 0.15 * E);
       b.settle = { t: 0, axis: pd.axis.clone(), E };
@@ -1169,6 +1281,7 @@ async function main() {
     if (!b.putDown || b.putDown.done) return;
     b.putDown.done = true;
     b.group.position.copy(deskSpot(b)); b.group.quaternion.identity();
+    b.face(camera.position);
     b.contactShadow.visible = b.glow.visible = true;
   }
   const bottleIsHeld = (b) => !b.putDown;
@@ -1350,6 +1463,7 @@ async function main() {
     scene.environmentIntensity = s.envIntensity;
     desk.material.opacity = s.shadowOpacity;
     applySceneLooks();
+    reprintTops();
     backdrop.dim += (backdropDimTarget * 1 + (1 - backdropDimTarget) * T.scene.inspectDim - backdrop.dim) * 0.12;
     backdrop.update(time);
   }
@@ -1365,6 +1479,7 @@ async function main() {
       }
       return false;
     }
+    if (g.swap) g.readyAt = performance.now();   // caught while it was still coming up
     g.state = 'hooked';
     g.hookY = mouse.y; g.hookX = mouse.x;
     g.creakAcc = 0; g.warned = false;
@@ -1503,7 +1618,7 @@ async function main() {
       tiltTarget = 0;
     } else {
       let pos = cursor;
-      if (g.state === 'ready' && g.cap && !g.swap && mouse.inside && !g.round) {
+      if (canHook() && mouse.inside && !g.round) {
         const rimW = rimWorld();
         const rim = toScreen(rimW);
         const d = Math.hypot(mouse.x - rim.x, mouse.y - rim.y);
@@ -1522,7 +1637,7 @@ async function main() {
       pos = pos.clone().add(new THREE.Vector3(handShake.ox, handShake.oy, 0));
       opener.root.position.copy(pos);
       // holding the button on the cap: keep trying to catch it
-      if (g.hookable && mouse.down && g.state === 'ready' && g.missCool <= 0) tryHook(false);
+      if (g.hookable && mouse.down && canHook() && g.missCool <= 0) tryHook(false);
       // springy lift (the kick on pop rides on this)
       const w = 14, zeta = 0.45;
       g.openerAv += (w * w * (liftTarget - g.openerAngle) - 2 * zeta * w * g.openerAv) * dt;
@@ -2169,6 +2284,7 @@ async function main() {
       bg.rotation.z += bottleShake.ox * 0.05; bg.rotation.x += bottleShake.oy * 0.03;
       bg.position.y -= 0.45 * g.tapKick;   // a tap knocks it down a touch
     }
+    if (bottleIsHeld(g.bottle)) g.bottle.face(camera.position);   // the front label faces you
     updatePutDown(g.bottle, dt);
     updateLever(dt);
     updateOpener(dt);
@@ -2193,6 +2309,8 @@ async function main() {
     const aimedR = updateRound(dt);
     setAimHighlight(aimed || aimedR, realDt);
     updateSwap(dt);
+    updateArrival(dt);
+    updateHintClear();
     // a full cap jar: the round starts once the next bottle is in your hand
     if (g.roundQueued && !g.round && !room.editing && T.round.enabled && g.state === 'ready' && !g.swap && !g.drinking && !g.away && !g.runQueued
       && !g.statsOpen && !g.intro && !g.introRising && g.p < 0.001 && !(g.bottle.shaken > 0) && performance.now() - g.readyAt > 600) startRound();
@@ -2249,24 +2367,41 @@ async function main() {
       showPack();
       return ok ? `Loaded ${bottles.types.length} bottle types` : 'Could not load bottles.json (see console)';
     },
+    // swap the unopened bottle in your hand for a fresh one of a type (it slides in again). False if your hands are busy.
+    freshInHand: (t = g.bottle.type) => {
+      if (!(g.state === 'ready' && !g.swap && g.cap && g.p < 0.001 && !g.round && !g.away && !g.intro && !g.introRising)) return false;
+      const slot = g.bottle.slot;
+      if (slot) slot.type = t;
+      g.bottle.capSeat.remove(g.cap.group); g.cap.dispose();
+      scene.remove(g.bottle.group); g.bottle.dispose();
+      const s = spawnBottle(-SWAP_DROP, t);
+      s.b.slot = slot;
+      g.swap = { t: 0, landed: false };
+      beginArrival(s.b);
+      g.bottle = s.b; g.cap = s.cap;
+      showPack({ peek: true });
+      return true;
+    },
     // the next bottle is this type (the one in your hand, if you have not started on it)
     forceType: (id) => {
       const t = bottles.get(id);
       if (!t) return 'No such bottle type';
-      if (g.state === 'ready' && !g.swap && g.cap && g.p < 0.001 && !g.round && !g.away && !g.intro && !g.introRising) {
-        const slot = g.bottle.slot;
-        if (slot) slot.type = t;
-        g.bottle.capSeat.remove(g.cap.group); g.cap.dispose();
-        scene.remove(g.bottle.group); g.bottle.dispose();
-        const s = spawnBottle(-SWAP_DROP, t);
-        s.b.slot = slot;
-        g.swap = { t: 0, landed: false };
-        g.bottle = s.b; g.cap = s.cap;
-        showPack({ peek: true });
-        return `${t.name} is in your hand`;
-      }
+      if (guiHooks.freshInHand(t)) return `${t.name} is in your hand`;
       g.forceType = id;
       return `The next bottle is ${t.name}`;
+    },
+    // label art: dress every type that has no kit in a made-up one, to try the layout before the real art arrives
+    kitsInfo: () => { const n = bottles.types.filter((t) => kits.real[t.id]).length; return `${n} of ${bottles.types.length} bottle types have a kit${kits.sticker ? '' : ' (no sticker yet: run tools/import-kits.html)'}`; },
+    demoKits: (on) => {
+      kits.demo(on, bottles.types);
+      guiHooks.freshInHand();
+      return on ? 'Made-up kits on every type without one (new bottles)' : 'Made-up kits off (new bottles)';
+    },
+    demoKitsOn: () => !!kits.made,
+    reloadKits: async () => { const n = await kits.load(); guiHooks.freshInHand(); return `Loaded ${n} kit${n === 1 ? '' : 's'} (new bottles)`; },
+    seeArrival: (first) => {
+      if (first) delete save.seenTypes[g.bottle.type.id];
+      return guiHooks.freshInHand() ? '' : 'Your hands are busy: try when a bottle is waiting';
     },
     // every type from the first pack on (or back to unlocking by pack number); the unopened bottles of this pack are dealt again
     unlockAll: (on) => {
@@ -2322,10 +2457,10 @@ async function main() {
   // expose for debugging in the console
   window.PDA = {
     g, T, scene, camera, backdrop, room, editor, save, sound, mouse, renderer, foam, hud, prizes, opener,
-    beat, session, bottles,
+    beat, session, bottles, kits,
     debug: guiHooks,   // everything the Debug folder's buttons do (forceType, unlockAll, fillJar...)
     fn: { startRound, endRound, throwRoundCap, startRun, pop, startFlip, startPutDown, startDrink, startSwap, slip, shakeBottle, shakeGap, jitter, tapBottle, bottleUnder, tryHook, logText, doingNow, writeLog,
-      pickBottle, dealPack, showPack, bpm },
+      pickBottle, dealPack, showPack, bpm, canHook, beginArrival },
   };
   requestAnimationFrame(tick);
 }

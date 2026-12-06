@@ -4,3 +4,4 @@ node_modules/
 Thumbs.db
 config/room.backup.json
 config/bottles.backup.json
+captures/

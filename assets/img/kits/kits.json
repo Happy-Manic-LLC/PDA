@@ -1,0 +1,95 @@
+{
+ "_help": "Written by tools/import-kits.html. kits: one entry per bottle type that has label art (front label, neck label, cap top), cut from the pictures in the project's labels/kits folder. sticker: the round LOOK UNDER CAP badge cut from labels/cola-ish.png, stuck on the shoulder of every bottle. A type that is not listed keeps its plain band.",
+ "sticker": {
+  "file": "sticker.webp",
+  "w": 512,
+  "h": 512
+ },
+ "kits": {
+  "decaf": {
+   "front": {
+    "file": "decaf-front.webp",
+    "w": 658,
+    "h": 763
+   },
+   "neck": {
+    "file": "decaf-neck.webp",
+    "w": 734,
+    "h": 243
+   },
+   "cap": {
+    "file": "decaf-cap.webp",
+    "w": 512,
+    "h": 512
+   }
+  },
+  "energy": {
+   "front": {
+    "file": "energy-front.webp",
+    "w": 653,
+    "h": 751
+   },
+   "neck": {
+    "file": "energy-neck.webp",
+    "w": 723,
+    "h": 232
+   },
+   "cap": {
+    "file": "energy-cap.webp",
+    "w": 512,
+    "h": 512
+   }
+  },
+  "golden": {
+   "front": {
+    "file": "golden-front.webp",
+    "w": 644,
+    "h": 839
+   },
+   "neck": {
+    "file": "golden-neck.webp",
+    "w": 552,
+    "h": 222
+   },
+   "cap": {
+    "file": "golden-cap.webp",
+    "w": 512,
+    "h": 512
+   }
+  },
+  "mini": {
+   "front": {
+    "file": "mini-front.webp",
+    "w": 580,
+    "h": 723
+   },
+   "neck": {
+    "file": "mini-neck.webp",
+    "w": 582,
+    "h": 206
+   },
+   "cap": {
+    "file": "mini-cap.webp",
+    "w": 512,
+    "h": 512
+   }
+  },
+  "cola": {
+   "front": {
+    "file": "cola-front.webp",
+    "w": 661,
+    "h": 764
+   },
+   "neck": {
+    "file": "cola-neck.webp",
+    "w": 731,
+    "h": 247
+   },
+   "cap": {
+    "file": "cola-cap.webp",
+    "w": 512,
+    "h": 512
+   }
+  }
+ }
+}

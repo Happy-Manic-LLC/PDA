@@ -1,0 +1,140 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Please Drink Again: import label kits</title>
+<style>
+  body { background: #2b3440; color: #eee; font: 14px system-ui, sans-serif; margin: 16px; max-width: 1100px; }
+  button { font: 700 15px system-ui; padding: .5em 1em; cursor: pointer; margin-right: .6em; }
+  code { background: #0005; padding: 0 .3em; border-radius: 3px; }
+  #log { white-space: pre-wrap; font: 12px ui-monospace, monospace; margin: 12px 0; color: #bcd; }
+  .grid { display: flex; flex-wrap: wrap; gap: 10px; }
+  .card { background: repeating-conic-gradient(#56606c 0 25%, #4a535e 0 50%) 0 0 / 20px 20px; padding: 4px; border-radius: 4px; }
+  .card div { font: 11px ui-monospace, monospace; background: #0008; padding: 2px 4px; }
+  .card .row { display: flex; gap: 8px; align-items: center; background: none; padding: 6px; }
+  canvas { display: block; max-height: 260px; max-width: 360px; width: auto; height: auto; }
+</style>
+<h2>Import label kits</h2>
+<p>Reads one picture per brand from the project's <code>labels/kits</code> folder (next to <code>game</code>). Name each file after its bottle type:
+<code>cola.png</code>, <code>mini.png</code>, <code>energy.png</code>, <code>decaf.png</code>, <code>golden.png</code> (the id in <code>config/bottles.json</code>; the brand name works too, such as <code>cardiac-event.png</code>).
+Each picture has three pieces on a see-through background, left to right: a portrait <b>front label</b>, a small <b>neck label</b>, a round <b>cap top</b>.
+They are cut apart at the see-through gaps, trimmed, and written to <code>game/assets/img/kits</code> with a list in <code>kits.json</code>.
+A type with no picture keeps its plain band.</p>
+<p>The round LOOK UNDER CAP badge is also cut out of <code>labels/cola-ish.png</code>: it goes on the shoulder of every bottle as a sticker.</p>
+<p>Run the game with <code>npm start</code> first, then open this page from it.</p>
+<p><button id="go">Import the kits</button><button id="demo">Try the cutter on a made-up kit (saves nothing)</button></p>
+<div id="log"></div>
+<div class="grid" id="grid"></div>
+<script type="module">
+import { sliceKit, fitInside, squareUp, cropBadge, drawDemoKit } from '../js/kitslice.js';
+
+// ---------- settings ----------
+const DIR = 'labels/kits';     // in the project folder, next to game
+const BADGE_FROM = 'labels/cola-ish.png';
+const QUALITY = 0.95;          // WebP quality
+const MAX = { front: [1024, 1536], neck: [1024, 512], cap: 512, sticker: 512 };   // biggest size kept, in pixels
+// other names a file may go by, for each bottle type id
+const ALIASES = {
+  cola: ['cola', 'colaish', 'standard', 'cherry', 'standardcola'],
+  mini: ['mini', 'smidge'],
+  energy: ['energy', 'energydrink', 'cardiacevent', 'cardiac'],
+  decaf: ['decaf', 'caffeinefree', 'naptime'],
+  golden: ['golden', 'gold', 'goldenbottle', 'jackpotgold', 'jackpot'],
+  warm: ['warm', 'warmbottle', 'trunktemp'],
+  rusty: ['rusty', 'rustycap', 'grandpasoriginal', 'grandpas'],
+  twist: ['twist', 'twistoff', 'eztwist'],
+};
+
+const $ = (s) => document.querySelector(s);
+const log = (...a) => { $('#log').textContent += a.join(' ') + '\n'; };
+const loadImg = async (src) => { const i = new Image(); i.src = src; await i.decode(); return i; };
+const toBlob = (c, type, q) => new Promise((r) => c.toBlob(r, type, q));
+const plain = (s) => String(s).toLowerCase().replace(/\.[a-z0-9]+$/, '').replace(/[^a-z0-9]/g, '');
+async function save(path, body) {
+  const r = await fetch('/api/save-asset?path=' + encodeURIComponent(path), { method: 'POST', body });
+  if (!r.ok) throw new Error('Could not save ' + path + ': ' + (await r.text()));
+}
+function typeOf(file, ids) {
+  const n = plain(file);
+  for (const id of ids) if (plain(id) === n) return id;
+  for (const [id, names] of Object.entries(ALIASES)) if (names.includes(n)) return id;
+  return null;
+}
+function show(title, canvases, note) {
+  const card = document.createElement('div'); card.className = 'card';
+  const lab = document.createElement('div'); lab.textContent = title;
+  const row = document.createElement('div'); row.className = 'row';
+  row.append(...canvases);
+  card.append(lab, row);
+  if (note) { const n = document.createElement('div'); n.textContent = note; card.append(n); }
+  $('#grid').append(card);
+}
+// cut one kit picture and get its three pieces ready for the game
+function pieces(src) {
+  const p = sliceKit(src);
+  return { front: fitInside(p.front, ...MAX.front), neck: fitInside(p.neck, ...MAX.neck), cap: squareUp(p.cap, MAX.cap), raw: p };
+}
+const dims = (c) => `${c.width} x ${c.height}`;
+
+async function run() {
+  $('#log').textContent = ''; $('#grid').textContent = '';
+  try {
+    const manifest = {
+      _help: 'Written by tools/import-kits.html. kits: one entry per bottle type that has label art (front label, neck label, cap top), cut from the pictures in the project\'s labels/kits folder. sticker: the round LOOK UNDER CAP badge cut from labels/cola-ish.png, stuck on the shoulder of every bottle. A type that is not listed keeps its plain band.',
+      sticker: null, kits: {},
+    };
+    // the sticker
+    try {
+      const b = cropBadge(await loadImg(`/_src/${BADGE_FROM}`), { size: MAX.sticker });
+      await save('assets/img/kits/sticker.webp', await toBlob(b.canvas, 'image/webp', QUALITY));
+      manifest.sticker = { file: 'sticker.webp', w: b.canvas.width, h: b.canvas.height };
+      show('sticker.webp (from cola-ish.png)', [b.canvas], `centre ${b.cx | 0}, ${b.cy | 0} · disc radius ${b.disc | 0} px · with ticks ${b.reach | 0} px`);
+      log(`Sticker: cut from ${BADGE_FROM} at ${b.cx | 0}, ${b.cy | 0} (disc radius ${b.disc | 0} px) -> assets/img/kits/sticker.webp`);
+    } catch (e) { log(`Sticker: FAILED (${e.message}). Bottles get no sticker.`); }
+    // the kits
+    const ids = (await (await fetch('/config/bottles.json', { cache: 'no-store' })).json()).types.map((t) => t.id);
+    const files = (await (await fetch('/api/src-list?dir=' + encodeURIComponent(DIR))).json()).filter((f) => /\.(png|webp)$/i.test(f)).sort();
+    if (!files.length) log(`No pictures in ${DIR} yet: every bottle keeps its plain band.`);
+    for (const file of files) {
+      const id = typeOf(file, ids);
+      if (!id) { log(`${file}: SKIPPED, the name is not a bottle type. Use one of: ${[...new Set([...ids, ...Object.keys(ALIASES)])].join(', ')}`); continue; }
+      if (manifest.kits[id]) { log(`${file}: SKIPPED, there is already a kit for ${id}`); continue; }
+      try {
+        const p = pieces(await loadImg(`/_src/${DIR}/${encodeURIComponent(file)}`));
+        const entry = {};
+        for (const part of ['front', 'neck', 'cap']) {
+          const name = `${id}-${part}.webp`;
+          await save(`assets/img/kits/${name}`, await toBlob(p[part], 'image/webp', QUALITY));
+          entry[part] = { file: name, w: p[part].width, h: p[part].height };
+        }
+        manifest.kits[id] = entry;
+        show(`${file} -> ${id}`, [p.front, p.neck, p.cap], `front ${dims(p.front)} · neck ${dims(p.neck)} · cap ${dims(p.cap)}`);
+        log(`${file} -> ${id}: front ${dims(p.raw.front)}, neck ${dims(p.raw.neck)}, cap ${dims(p.raw.cap)}${ids.includes(id) ? '' : '  (no bottle type with this id yet: it waits for one)'}`);
+      } catch (e) { log(`${file}: FAILED, ${e.message}`); }
+    }
+    await save('assets/img/kits/kits.json', JSON.stringify(manifest, null, 1));
+    const n = Object.keys(manifest.kits).length;
+    log(`Wrote assets/img/kits/kits.json: ${n} kit${n === 1 ? '' : 's'}${manifest.sticker ? ' and the sticker' : ''}.`);
+    log('Done. Reload the game.');
+    document.title = 'done';
+    return manifest;
+  } catch (e) { log('FAILED: ' + e.message); document.title = 'failed'; console.error(e); }
+}
+// the cutter on a drawn stand-in: nothing is saved
+function demo() {
+  $('#log').textContent = ''; $('#grid').textContent = '';
+  try {
+    for (const t of [{ id: 'cola', name: 'COLA-ISH', labelColor: '#edcea2', tint: '#d4121e' }, { id: 'energy', name: 'CARDIAC EVENT', labelColor: '#0a0c05', tint: '#b6f20a' }]) {
+      const pic = drawDemoKit(t), p = pieces(pic);
+      show(`made-up ${t.id}: the whole picture`, [fitInside(pic, 360, 260)]);
+      show(`made-up ${t.id}: cut`, [p.front, p.neck, p.cap], `front ${dims(p.front)} · neck ${dims(p.neck)} · cap ${dims(p.cap)}`);
+      log(`made-up ${t.id}: front ${dims(p.raw.front)}, neck ${dims(p.raw.neck)}, cap ${dims(p.raw.cap)}`);
+    }
+    log('Nothing was saved.');
+    document.title = 'demo done';
+  } catch (e) { log('FAILED: ' + e.message); document.title = 'failed'; console.error(e); }
+}
+$('#go').onclick = () => run();
+$('#demo').onclick = () => demo();
+const q = new URLSearchParams(location.search);
+if (q.get('run')) run();
+if (q.get('demo')) demo();
+</script>

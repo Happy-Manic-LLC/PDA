@@ -220,6 +220,27 @@ export const DEFAULTS = {
     shadowOpacity: 0.45,
     cherryBounce: 0.35,
   },
+  labels: {                 // the label art on a bottle (a kit per bottle type, see tools/import-kits.html) and how a new bottle arrives
+    frontWrap: 120,         // degrees the front label wraps round the body (it keeps its own proportions, so this sets its size)
+    frontY: 9.6,            // cm up the bottle: the middle of the front label (40% of the bottle's height; its top shows at the bottom of the cap view, so the hint bars sit at the bottom right)
+    frontMaxH: 10,          // cm: the tallest the front label may be; a taller one is made narrower instead of squashed
+    neckH: 1.8,             // cm: the tallest the neck label may be (its width follows from its proportions)
+    neckWrap: 160,          // degrees: the furthest the neck label may wrap round; a wider one is made smaller so its name stays on the side you see
+    neckY: 20.4,           // cm up the bottle: the middle of the neck label (the opener works above about 22)
+    stickerSize: 2.3,       // cm across: the round LOOK UNDER CAP sticker, slapped over the front label's top right corner
+    stickerIn: 0.9,         // cm its middle is in from the label's right edge (0 = on the edge, negative = out past it)
+    stickerDown: 0.5,       // cm its middle is below the label's top edge (0 = on the edge, negative = above it)
+    stickerTilt: -12,       // degrees it is turned
+    capPrint: 1.1,          // cm: radius of the brand's print on top of the cap
+    arriveHold: 0.7,        // seconds a new bottle is shown whole before it comes to the cap view (0 = straight to the cap view)
+    arriveFirst: 1.3,       // extra seconds the first time a brand turns up (its name is shown)
+    arriveEase: 0.5,        // seconds the move from the whole-bottle view to the cap view takes
+    showX: -3.5,            // where the bottle is in the whole-bottle view (cm): sideways,
+    showY: 1,               // up,
+    showZ: -5,              // and toward you (smaller = further off, so more of it fits)
+    showLean: 2,            // degrees the top leans toward you there
+    showTilt: 4,            // degrees the top leans to your right there
+  },
   sound: soundDefaults(),
 };
 

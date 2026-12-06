@@ -131,6 +131,7 @@ export class Hud {
       <div id="shakenTag"><div class="t">SHAKEN!</div><div class="s">tap the bottle to settle it</div><div class="bar"><i></i></div></div>
       <div id="beatRing"><i></i></div>
       <div id="teach"></div>
+      <div id="brand"><span class="k"></span><b></b></div>
       <div id="statsCard">
         <div class="paper"></div>
         <div class="head"></div>
@@ -161,7 +162,7 @@ export class Hud {
       shaken: q('#shakenTag'), shakenT: q('#shakenTag .t'), shakenS: q('#shakenTag .s'), shakenBar: q('#shakenTag .bar i'),
       intro: q('#intro'), titleCard: q('#titleCard'), cashWrap: q('#cashWrap'),
       letters: q('#letters'), tiles: q('#letters .tiles'), prizeBtn: q('#letters .prizes'), prizeN: q('#letters .prizes .n'), ptTicks: q('#ptTicks'),
-      beatRing: q('#beatRing'), teach: q('#teach'),
+      beatRing: q('#beatRing'), teach: q('#teach'), brand: q('#brand'),
       bladder: q('#bladder'), bFill: q('#bladder .fill'), bIn: q('#bladder .incoming'), bPct: q('#bladder .pct'),
       bN: q('#bladder .n'), bBest: q('#bladder .best'), bGo: q('#bladder .go'), away: q('#away'), awayT: q('#away .t'),
       card: q('#statsCard'), cardHead: q('#statsCard .head'), cardRows: q('#statsCard .rows'), cardBtn: q('#statsCard .next'),
@@ -344,7 +345,8 @@ export class Hud {
     if (prizeCount > 0 || html.includes('class="on"')) this.reveal('letters');
   }
 
-  // The six-pack, one entry per bottle: { state: 'full' | 'next' | 'held' | 'empty', tint, band, size, short, name, hint, isNew }.
+  // The six-pack, one card per bottle: { state: 'full' | 'next' | 'held' | 'empty', tint, band, size, short, name, hint, flat, isNew }.
+  // flat = the brand's wide flat label picture (none: a plain band in the label colour). The brand name is under it.
   // 'next' is the one you have picked to come up next, 'held' the one in your hand. Full bottles can be clicked (onPick).
   // arrive = a fresh pack drops in; added = a bonus bottle; peek = slide up for a moment
   setPack(slots, { arrive = false, added = false, peek = false } = {}) {
@@ -352,10 +354,12 @@ export class Hud {
     const s = this.el.slots, total = slots.length, left = slots.filter((b) => b.state !== 'empty').length;
     const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
     const html = slots.map((b, i) => `<div class="slot ${b.state}${b.isNew ? ' new' : ''}" data-i="${i}" title="${esc(b.hint || b.name)}"
-      style="--tint:${esc(b.tint)};--band:${esc(b.band)};--s:${(+b.size || 1).toFixed(2)}">${BOTTLE_SVG(b.state === 'empty' ? 'empty' : 'full')}<span class="nm">${esc(b.short)}</span></div>`).join('');
+      style="--tint:${esc(b.tint)};--band:${esc(b.band)};--s:${(+b.size || 1).toFixed(2)}">${BOTTLE_SVG(b.state === 'empty' ? 'empty' : 'full')}<span class="lb">${
+        b.flat ? `<img src="${esc(b.flat)}" alt="" draggable="false">` : '<i class="plain"></i>'}<span class="nm">${esc(b.short)}</span></span></div>`).join('');
     const changed = html !== this._packHtml;
     if (changed) { s.innerHTML = html; this._packHtml = html; }
-    s.style.setProperty('--cols', total > 6 ? 4 : 3);
+    s.style.setProperty('--cols', total > 8 ? 3 : 2);
+    this.el.pack.classList.toggle('many', total > 8);
     if (added) restart(s.lastElementChild || s, 'popin');
     this.el.packVal.textContent = `${left} / ${total}`;
     if (!this._packClicks) {
@@ -421,6 +425,18 @@ export class Hud {
     e.style.left = `${(r.u * 100).toFixed(2)}%`; e.style.top = `${(r.v * 100).toFixed(2)}%`;
   }
   // one-line coaching hints for first-time players ('' hides the line)
+  // a brand's name beside its bottle, the first time it turns up: { name, standard, u, v } (u, v = where, 0-1), or null to hide
+  brand(o) {
+    const e = this.el.brand;
+    if (!o) { if (this._brand) { this._brand = ''; e.classList.remove('on'); } return; }
+    if (this._brand !== o.name) {
+      this._brand = o.name;
+      e.querySelector('.k').textContent = o.standard ? 'NOW OPENING' : 'NEW BRAND';
+      e.querySelector('b').textContent = o.name;
+      e.classList.add('on');
+    }
+    e.style.left = `${(o.u * 100).toFixed(2)}%`; e.style.top = `${(o.v * 100).toFixed(2)}%`;
+  }
   teach(text) {
     const e = this.el.teach;
     if (text === this._teach) return;

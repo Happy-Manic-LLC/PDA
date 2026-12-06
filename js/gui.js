@@ -112,6 +112,40 @@ export function buildGui(sound, hooks = {}) {
     fill();
   }
 
+  // ---------- label art and the arrival ----------
+  {
+    const L = T.labels, la = gui.addFolder('Labels & arrival (kits, sticker, whole-bottle view)').close();
+    const lmsg = { msg: hooks.kitsInfo?.() || '' };
+    const lsay = (m) => { lmsg.msg = m; lmsgCtl.updateDisplay(); };
+    const lmsgCtl = la.add(lmsg, 'msg').name('').disable();
+    if (hooks.demoKits) {
+      la.add({ demo: !!hooks.demoKitsOn?.() }, 'demo').name('Made-up kits (try the layout without art)').onChange((v) => lsay(hooks.demoKits(v)));
+      la.add({ reload: async () => lsay(await hooks.reloadKits()) }, 'reload').name('↺ Reload kits (after tools/import-kits.html)');
+      la.add({ go: () => hooks.seeArrival(false) }, 'go').name('▶ Play the arrival again');
+      la.add({ go: () => hooks.seeArrival(true) }, 'go').name('▶ Play it as a brand seen for the first time');
+    }
+    la.add(L, 'arriveHold', 0, 3, 0.05).name('Arrival: whole bottle shown for (s, 0 = off)');
+    la.add(L, 'arriveFirst', 0, 4, 0.05).name('Arrival: extra the first time a brand turns up (s)');
+    la.add(L, 'arriveEase', 0.1, 1.5, 0.01).name('Arrival: move to the cap view takes (s)');
+    la.add(L, 'frontWrap', 60, 200, 1).name('Front label: wrap (degrees = its size)');
+    la.add(L, 'frontY', 2, 15, 0.05).name('Front label: height of its middle (cm)');
+    la.add(L, 'frontMaxH', 4, 11, 0.1).name('Front label: tallest it may be (cm)');
+    la.add(L, 'neckH', 0.6, 3, 0.02).name('Neck label: tallest it may be (cm)');
+    la.add(L, 'neckWrap', 60, 350, 1).name('Neck label: furthest it may wrap (degrees)');
+    la.add(L, 'neckY', 18.5, 22.3, 0.02).name('Neck label: height of its middle (cm)');
+    la.add(L, 'stickerSize', 1, 4, 0.02).name('Sticker: size (cm across)');
+    la.add(L, 'stickerIn', -2, 4, 0.05).name("Sticker: in from the label's right edge (cm)");
+    la.add(L, 'stickerDown', -3, 4, 0.05).name("Sticker: below the label's top edge (cm)");
+    la.add(L, 'stickerTilt', -45, 45, 1).name('Sticker: tilt (degrees)');
+    la.add(L, 'capPrint', 0.5, 1.45, 0.01).name('Cap top print: radius (cm)');
+    const wv = la.addFolder('Whole-bottle view (where the bottle is held)').close();
+    wv.add(L, 'showX', -14, 8, 0.1).name('Sideways (cm)');
+    wv.add(L, 'showY', -6, 12, 0.1).name('Up (cm)');
+    wv.add(L, 'showZ', -25, 13, 0.1).name('Toward you (cm, smaller = further off)');
+    wv.add(L, 'showLean', -10, 20, 0.5).name('Top leans toward you (degrees)');
+    wv.add(L, 'showTilt', -10, 20, 0.5).name('Top leans right (degrees)');
+  }
+
   const pr = gui.addFolder('Pressure (caffeine, slips, shaken)').close();
   pr.add(f, 'caffeinePerBottle', 0, 0.6, 0.01).name('Caffeine per bottle');
   pr.add(f, 'caffeineHalfLife', 5, 180, 1).name('Caffeine half-life (s)');

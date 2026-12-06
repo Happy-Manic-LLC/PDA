@@ -1,0 +1,96 @@
+{
+ "_help": "Written by tools/import-labels.html from the sheets in the project's labels folder. Each label is the flat picture at full size, trimmed to its own edges. color is its main colour (the plain band round the back of the bottle). type is the bottle type it belongs to (config/bottles.json), empty if none yet.",
+ "series": 1,
+ "labels": [
+  {
+   "id": "cola-ish",
+   "name": "COLA-ISH",
+   "no": 1,
+   "type": "cola",
+   "file": "cola-ish.webp",
+   "w": 2077,
+   "h": 671,
+   "color": "#edcea2"
+  },
+  {
+   "id": "cardiac-event",
+   "name": "CARDIAC EVENT",
+   "no": 2,
+   "type": "energy",
+   "file": "cardiac-event.webp",
+   "w": 997,
+   "h": 341,
+   "color": "#1c1c01"
+  },
+  {
+   "id": "nap-time",
+   "name": "NAP TIME",
+   "no": 3,
+   "type": "decaf",
+   "file": "nap-time.webp",
+   "w": 997,
+   "h": 343,
+   "color": "#7f95c0"
+  },
+  {
+   "id": "smidge",
+   "name": "SMIDGE",
+   "no": 4,
+   "type": "mini",
+   "file": "smidge.webp",
+   "w": 997,
+   "h": 312,
+   "color": "#fb473a"
+  },
+  {
+   "id": "jackpot-gold",
+   "name": "JACKPOT GOLD",
+   "no": 5,
+   "type": "golden",
+   "file": "jackpot-gold.webp",
+   "w": 997,
+   "h": 344,
+   "color": "#04183f"
+  },
+  {
+   "id": "trunk-temp",
+   "name": "TRUNK TEMP",
+   "no": 6,
+   "type": "warm",
+   "file": "trunk-temp.webp",
+   "w": 998,
+   "h": 341,
+   "color": "#a74c15"
+  },
+  {
+   "id": "grandpas-original",
+   "name": "GRANDPA'S ORIGINAL",
+   "no": 7,
+   "type": "rusty",
+   "file": "grandpas-original.webp",
+   "w": 997,
+   "h": 344,
+   "color": "#d5af6b"
+  },
+  {
+   "id": "ez-twist",
+   "name": "EZ TWIST",
+   "no": 8,
+   "type": "twist",
+   "file": "ez-twist.webp",
+   "w": 998,
+   "h": 345,
+   "color": "#89a338"
+  },
+  {
+   "id": "regret-zero",
+   "name": "REGRET ZERO",
+   "no": 9,
+   "type": "",
+   "file": "regret-zero.webp",
+   "w": 998,
+   "h": 319,
+   "color": "#c0b4ad"
+  }
+ ]
+}

@@ -50,32 +50,41 @@
     box-shadow: inset 0 .12em .15em rgba(0,0,0,.45); overflow: hidden; }
   #jet .bar i { display: block; height: 100%; background: linear-gradient(#ff4a3a, #c8141c); border-radius: .5em; transition: width .5s; }
 
-  #pack { right: 1.4%; bottom: 1.6%; width: 12.4em; padding: 1em .9em .6em; transform: rotate(-1deg); }
+  #pack { right: 1.4%; bottom: 1.6%; width: 15em; padding: 1em .8em .6em; transform: rotate(-1deg); }
   #pack .paper { background: radial-gradient(rgba(255,255,255,.06) 1px, transparent 1.6px) 0 0/.45em .45em,
       linear-gradient(175deg, #1f3a78, #11265a); border: .3em solid #efe0c0; border-radius: .7em; }
-  #pack .slots { display: grid; grid-template-columns: repeat(var(--cols, 3), 1fr); gap: .5em .4em; justify-items: center; }
-  #pack .bt { width: 1.75em; height: 6.2em; overflow: visible; }
+  #pack .slots { display: grid; grid-template-columns: repeat(var(--cols, 2), 1fr); gap: .5em .45em; }
+  #pack.many { width: 19em; } #pack.many .slots { font-size: .82em; }
+  #pack .bt { width: 1.02em; height: 3.6em; flex: none; overflow: visible; }
   #pack .bt .glass { fill: rgba(205,225,220,.28); }
-  #pack .bt .outline { fill: none; stroke: rgba(235,245,240,.75); stroke-width: .22; }
+  #pack .bt .outline { fill: none; stroke: rgba(235,245,240,.75); stroke-width: .3; }
   #pack .bt .liquid { fill: var(--tint, #d4121e); }
   #pack .bt .band { fill: #f2e6c8; } #pack .bt .stripe { fill: var(--band, #b8121a); }
-  /* one bottle of the pack: its icon (tinted and sized like the bottle) and its short name. Full ones can be clicked. */
-  #pack .slot { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 7.4em; min-width: 2.2em; }
-  #pack .slot .bt { transform: scale(var(--s, 1)); transform-origin: 50% 100%; transition: transform .12s, filter .12s; }
-  #pack .slot .nm { margin-top: .22em; font-family: system-ui, sans-serif; font-weight: 800; font-size: .6em; letter-spacing: .03em; white-space: nowrap; color: #f4ead6; }
+  /* one bottle of the pack: a small icon (tinted and sized like the bottle), its brand's flat label, and the brand
+     name. Full ones can be clicked. */
+  #pack .slot { position: relative; display: flex; align-items: flex-end; gap: .28em; height: 4em; min-width: 0; padding: .14em .22em .16em; box-sizing: border-box;
+    border: .12em solid transparent; border-radius: .45em; transition: transform .12s, filter .12s, background .12s; }
+  #pack .slot .bt { transform: scale(var(--s, 1)); transform-origin: 50% 100%; }
+  #pack .slot .lb { flex: 1; min-width: 0; align-self: center; display: flex; flex-direction: column; align-items: center; gap: .16em; }
+  #pack .slot .lb img, #pack .slot .lb .plain { display: block; width: 100%; aspect-ratio: 3 / 1; object-fit: contain; transform: scale(calc(.5 + .5 * var(--s, 1)));
+    filter: drop-shadow(0 .08em .1em rgba(0,0,0,.5)); -webkit-user-drag: none; user-select: none; }
+  #pack .slot .lb .plain { background: var(--band, #b8121a); border: .1em solid #f2e6c8; border-radius: .2em; box-sizing: border-box; }
+  #pack .slot .nm { max-width: 100%; overflow: hidden; text-overflow: clip; font-family: system-ui, sans-serif; font-weight: 800; font-size: .56em; letter-spacing: .03em; white-space: nowrap; color: #f4ead6; }
   #pack .slot.full, #pack .slot.next { pointer-events: auto; cursor: pointer; }
-  #pack .slot.full:hover .bt { transform: scale(var(--s, 1)) translateY(-.35em); filter: brightness(1.25) drop-shadow(0 0 .25em rgba(255,240,180,.9)); }
+  #pack .slot.full:hover { transform: translateY(-.2em); filter: brightness(1.2); background: rgba(255,240,180,.16); }
+  #pack .slot.empty .lb img, #pack .slot.empty .lb .plain { filter: grayscale(1); opacity: .3; }
   #pack .slot.empty .nm { opacity: .4; }
-  #pack .slot.held .bt { filter: drop-shadow(0 0 .22em #fff) drop-shadow(0 0 .12em #fff); }
+  #pack .slot.held { background: rgba(244,234,214,.2); border-color: #f4ead6; }
   #pack .slot.held .nm { color: #1b1b1b; background: #f4ead6; border-radius: .3em; padding: 0 .35em; }
-  #pack .slot.next .bt { transform: scale(var(--s, 1)) translateY(-.35em); filter: drop-shadow(0 0 .25em #ffcf1a) drop-shadow(0 0 .1em #ffcf1a); }
+  #pack .slot.next { background: rgba(255,207,26,.16); border-color: #ffcf1a; transform: translateY(-.2em); }
   #pack .slot.next .nm { color: #1b1b1b; background: #ffcf1a; border-radius: .3em; padding: 0 .35em; }
-  #pack .slot.next::before { content: 'NEXT'; position: absolute; top: -.2em; font-family: Impact, 'Arial Black', sans-serif; font-size: .7em; color: #ffcf1a; text-shadow: 0 .08em 0 #0a1430; }
-  #pack .slot.new.full::after { content: 'NEW'; position: absolute; top: -.1em; right: -.5em; padding: .05em .3em; font-family: Impact, 'Arial Black', sans-serif; font-size: .62em;
+  #pack .slot.next::before { content: 'NEXT'; position: absolute; top: -.62em; left: .3em; padding: 0 .3em; font-family: Impact, 'Arial Black', sans-serif; font-size: .62em;
+    color: #1b1b1b; background: #ffcf1a; border-radius: .25em; }
+  #pack .slot.new.full::after { content: 'NEW'; position: absolute; top: -.5em; right: -.3em; padding: .05em .3em; font-family: Impact, 'Arial Black', sans-serif; font-size: .62em;
     color: #1b1b1b; background: #ffcf1a; border-radius: .25em; transform: rotate(12deg); }
-  #pack.choose .slot.full .bt { animation: pickMe 1s ease-in-out infinite; }
-  #pack.choose .slot.full:nth-child(2n) .bt { animation-delay: .18s; } #pack.choose .slot.full:nth-child(3n) .bt { animation-delay: .36s; }
-  @keyframes pickMe { 0%, 100% { transform: scale(var(--s, 1)); } 50% { transform: scale(var(--s, 1)) translateY(-.28em); } }
+  #pack.choose .slot.full { animation: pickMe 1s ease-in-out infinite; }
+  #pack.choose .slot.full:nth-child(2n) { animation-delay: .18s; } #pack.choose .slot.full:nth-child(3n) { animation-delay: .36s; }
+  @keyframes pickMe { 0%, 100% { transform: none; } 50% { transform: translateY(-.22em); } }
   #pack.choose .val::after { content: ' PICK ONE'; font-size: .42em; color: #ffcf1a; letter-spacing: .04em; }
   #pack .bt .shine { stroke: rgba(255,255,255,.55); stroke-width: .5; stroke-linecap: round; }
   #pack .bt.empty .liquid { display: none; }
@@ -410,6 +419,24 @@
   #teach.on { opacity: 1; animation: teachIn .45s cubic-bezier(.2,1.5,.4,1); }
   @keyframes teachIn { 0% { transform: translateX(-50%) translateY(120%) rotate(4deg); } 100% { transform: translateX(-50%) rotate(-1deg); } }
   #hud.inRound #teach { bottom: 13%; }
+  /* The bars at the bottom never lie over a label on the bottle in your hand: both step over to the right-hand side
+     (two lines there), and one that would still cover a label fades out. The callout at the top steps right too. */
+  #hud.barsAside #hint, #hud.barsAside #teach { left: auto; right: 1.5%; max-width: 40%; white-space: normal; text-align: center; }
+  #hud.barsAside #hint { transform: none; border-radius: 1.1em; }
+  #hud.barsAside #teach { bottom: 14.5%; transform: rotate(-1deg); }
+  #hud.barsAside #teach.on { animation-name: teachInSide; }
+  @keyframes teachInSide { 0% { transform: translateY(120%) rotate(4deg); } 100% { transform: rotate(-1deg); } }
+  #hint.gone, #teach.gone { opacity: 0 !important; transition: opacity .15s; }
+  #callout { transition: left .3s ease-out; }
+  #callout.aside { left: 64%; }
+  /* a brand's name beside its bottle, the first time it turns up */
+  #brand { position: absolute; transform: translate(0, -50%) rotate(-3deg) scale(.6); transform-origin: 0 50%; padding: .3em .8em .34em; white-space: nowrap; text-align: left;
+    font-family: Impact, 'Arial Black', sans-serif; color: #16224a; background: linear-gradient(#ffd23a, #f4ac10); border: .16em solid #3a1c00; border-radius: .25em;
+    filter: drop-shadow(0 .2em .15em rgba(0,0,0,.6)); opacity: 0; pointer-events: none; transition: opacity .2s, transform .25s cubic-bezier(.2,1.6,.4,1); }
+  #brand.on { opacity: 1; transform: translate(0, -50%) rotate(-3deg) scale(1); }
+  #brand .k { display: block; font-size: .95em; letter-spacing: .08em; color: #a1161c; }
+  #brand b { display: block; font-weight: 400; font-size: 2.3em; line-height: 1; letter-spacing: .02em; }
+  #hud.inRound #brand { display: none; }
   #statsCard .rows tr.bad td { color: #c8141c; }
   #statsCard .rows tr.fineRow td { border: 0; padding-top: .6em; font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-weight: 700; font-size: .72em;
     line-height: 1.3; text-align: left; color: #4a3a2a; }

@@ -1,6 +1,7 @@
 // Metal crown cap: procedural fluted shell that can bend, a printed liner underneath.
 import * as THREE from 'three';
 import { printCap } from './dotmatrix.js';
+import { T } from './tuning.js';
 
 export const CAP_R = 1.6;      // skirt radius (cm)
 export const CAP_H = 0.62;     // height (cm)
@@ -74,6 +75,53 @@ function materials(sheet) {
   return MATS;
 }
 
+// A brand's cap: the same crown, with the kit's round cap-top picture printed on the flat of the top.
+// (The underside is untouched: that is where the prize text goes.)
+const PRINTED = new Map();      // picture -> { mat, canvas, tex, orm, ormTex, size }
+function drawPrint(p, pic) {
+  const m = MATS, S = 1024, x = p.canvas.getContext('2d');
+  const W = m.sheet.width, H = m.sheet.height, t = SHEET.top, r = t.r * W;
+  const metal = () => x.drawImage(m.sheet, t.cx * W - r, t.cy * H - r, r * 2, r * 2, 0, 0, S, S);
+  x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
+  x.fillStyle = '#a89a86'; x.fillRect(0, 0, S, S);
+  metal();
+  const R = (T.labels.capPrint / (CAP_R * 1.02)) * (S / 2);     // the shell's texture runs out to 1.02 cap radii
+  x.save();
+  x.beginPath(); x.arc(S / 2, S / 2, R, 0, Math.PI * 2); x.clip();
+  x.drawImage(pic, S / 2 - R, S / 2 - R, R * 2, R * 2);
+  // a little of the metal's wear over the paint
+  x.globalCompositeOperation = 'multiply'; x.globalAlpha = 0.3;
+  metal();
+  x.restore();
+  p.tex.needsUpdate = true;
+  // paint is not as shiny or as mirror-like as bare metal (green = roughness, blue = metalness)
+  const o = p.orm.getContext('2d');
+  o.fillStyle = 'rgb(0,163,255)'; o.fillRect(0, 0, 256, 256);
+  const g = o.createRadialGradient(128, 128, R / 4 - 3, 128, 128, R / 4 + 1);
+  g.addColorStop(0, 'rgb(0,235,70)'); g.addColorStop(1, 'rgba(0,235,70,0)');
+  o.fillStyle = g; o.fillRect(0, 0, 256, 256);
+  p.ormTex.needsUpdate = true;
+  p.size = T.labels.capPrint;
+}
+function printedTop(pic) {
+  let p = PRINTED.get(pic);
+  if (!p) {
+    const canvas = document.createElement('canvas'); canvas.width = canvas.height = 1024;
+    const orm = document.createElement('canvas'); orm.width = orm.height = 256;
+    const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+    const ormTex = new THREE.CanvasTexture(orm);
+    const mat = new THREE.MeshStandardMaterial({ map: tex, metalness: 0.75, roughness: 0.5, metalnessMap: ormTex, roughnessMap: ormTex, envMapIntensity: 1.2 });
+    p = { mat, canvas, tex, orm, ormTex, size: -1 };
+    PRINTED.set(pic, p);
+  }
+  if (p.size !== T.labels.capPrint) drawPrint(p, pic);
+  return p.mat;
+}
+/** the Labels slider for the cap print moved: print the tops again */
+export function reprintTops() {
+  for (const [pic, p] of PRINTED) if (p.size !== T.labels.capPrint) drawPrint(p, pic);
+}
+
 function linerCanvas(sheet, lines, size, flaw, smudged, contrast = 1) {
   const S = 512;
   const c = document.createElement('canvas'); c.width = c.height = S;
@@ -96,8 +144,8 @@ function linerCanvas(sheet, lines, size, flaw, smudged, contrast = 1) {
 }
 
 export class Cap {
-  /** entry: { lines: [...], size: 'big'|'small', smudged? } */
-  constructor(sheet, entry, flaw = 0.5) {
+  /** entry: { lines: [...], size: 'big'|'small', smudged? }. top: a round picture to print on the top (a kit's cap top), or nothing. */
+  constructor(sheet, entry, flaw = 0.5, top = null) {
     const base = baseGeometry();
     const m = materials(sheet);
     this.entry = entry;
@@ -112,7 +160,7 @@ export class Cap {
     this.group = new THREE.Group();     // positioned/rotated by the game
     this.body = new THREE.Group();      // local wobble/tilt
     this.group.add(this.body);
-    const outer = new THREE.Mesh(this.geo, m.outer);
+    const outer = new THREE.Mesh(this.geo, top ? printedTop(top) : m.outer);
     const inner = new THREE.Mesh(this.geo, m.inner);
     const liner = new THREE.Mesh(this.linerGeo, this.linerMat);
     outer.castShadow = inner.castShadow = true;
