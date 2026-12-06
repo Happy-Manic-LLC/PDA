@@ -12,6 +12,41 @@ export const PROFILE = [
 export const BOTTLE_TOP = 23.9;
 export const FILL_HEIGHT = 21.2;
 export const MOUTH_R = 1.0;
+const LIQ_TOP = 23.3;       // the soda's shape runs up into the neck, so a tilted bottle can fill its low side
+const LIQ_INSET = 0.13;     // glass thickness between the outline and the soda
+
+// radius of the soda at a height: the glass outline less its thickness, and the bore of the neck near the top
+function liquidRadius(pts, y) {
+  const r = radiusAt(pts, y) - LIQ_INSET;
+  return Math.max(0.05, y > 21.9 ? Math.min(r, 1.07) : r);
+}
+
+// the top of the soda seen from above: deep cherry, with a collar of small bubbles where it meets the glass
+function surfaceTexture() {
+  const S = 256, c = document.createElement('canvas'); c.width = c.height = S;
+  const x = c.getContext('2d'), m = S / 2;
+  const g = x.createRadialGradient(m, m, 0, m, m, m);
+  g.addColorStop(0, '#6d040c'); g.addColorStop(0.72, '#8a0812'); g.addColorStop(0.94, '#ad141f'); g.addColorStop(1, '#cf3640');
+  x.fillStyle = g; x.fillRect(0, 0, S, S);
+  const bubble = (bx, by, r, a) => {
+    x.beginPath(); x.arc(bx, by, r, 0, 7);
+    x.fillStyle = `rgba(255,170,178,${0.22 * a})`; x.fill();
+    x.lineWidth = Math.max(0.8, r * 0.3); x.strokeStyle = `rgba(255,232,232,${0.8 * a})`; x.stroke();
+    x.beginPath(); x.arc(bx - r * 0.35, by - r * 0.35, Math.max(0.5, r * 0.28), 0, 7);
+    x.fillStyle = `rgba(255,255,255,${0.9 * a})`; x.fill();
+  };
+  for (let i = 0; i < 170; i++) {          // the collar at the glass
+    const a = Math.random() * Math.PI * 2, rr = m * (0.99 - Math.pow(Math.random(), 2.2) * 0.11);
+    bubble(m + Math.cos(a) * rr, m + Math.sin(a) * rr, 0.7 + Math.pow(Math.random(), 2) * 3.4, 0.25 + Math.random() * 0.5);
+  }
+  for (let i = 0; i < 30; i++) {           // loose ones that have just come up
+    const a = Math.random() * Math.PI * 2, rr = m * Math.sqrt(Math.random()) * 0.78;
+    bubble(m + Math.cos(a) * rr, m + Math.sin(a) * rr, 0.8 + Math.random() * 1.8, 0.45);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
+}
 
 function smoothProfile(pts, n) {
   const curve = new THREE.SplineCurve(pts.map(([r, y]) => new THREE.Vector2(r, y)));
@@ -144,13 +179,13 @@ function shared() {
 
   // liquid: inset from the glass, closed at the axis at the fill height
   const liqPts = [];
-  const steps = 120;
+  const steps = 150;
   for (let i = 0; i <= steps; i++) {
-    const y = 0.38 + (FILL_HEIGHT - 0.38) * (i / steps);
-    liqPts.push(new THREE.Vector2(Math.max(0.05, radiusAt(outerPts, y) - 0.2), y));
+    const y = 0.38 + (LIQ_TOP - 0.38) * (i / steps);
+    liqPts.push(new THREE.Vector2(liquidRadius(outerPts, y), y));
   }
   liqPts.unshift(new THREE.Vector2(0, 0.38));
-  liqPts.push(new THREE.Vector2(0, FILL_HEIGHT));
+  liqPts.push(new THREE.Vector2(0, LIQ_TOP));
   const liquidGeo = new THREE.LatheGeometry(liqPts, 64);
 
   const cond = condensationTextures();
@@ -230,7 +265,8 @@ function shared() {
     transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
   });
 
-  SHARED = { outerPts, glassGeo, liquidGeo, glassTint, glassSpec, glassHi, liquid, label, labelGeo, cond, shadowTex, glowTex, bubbleTex };
+  const surfaceTex = surfaceTexture();
+  SHARED = { outerPts, glassGeo, liquidGeo, glassTint, glassSpec, glassHi, liquid, label, labelGeo, cond, shadowTex, glowTex, bubbleTex, surfaceTex };
   return SHARED;
 }
 
@@ -300,9 +336,9 @@ export class Bottle {
     this.group.add(this.bubbles);
     this.fizz = 0.15; // bubble rate; jumps after opening
 
-    // the liquid surface, shown once the level drops (stays level when the bottle tilts)
-    this.surface = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshStandardMaterial({
-      color: 0x8a0610, emissive: 0xff1020, emissiveIntensity: 0.35, roughness: 0.15, transparent: true, opacity: 0.92,
+    // the top of the soda: always level, however the bottle is held
+    this.surface = new THREE.Mesh(new THREE.CircleGeometry(1, 64), new THREE.MeshStandardMaterial({
+      map: s.surfaceTex, emissive: 0xffffff, emissiveMap: s.surfaceTex, emissiveIntensity: 0.34, roughness: 0.12, transparent: true, opacity: 0.96,
       side: THREE.DoubleSide, depthWrite: false,
     }));
     this.surfClip = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);   // never below the bottle's floor
@@ -340,7 +376,7 @@ export class Bottle {
       }
       b.y += b.v * dt * (0.6 + this.fizz * 2.5);
       b.ph += dt * 9;
-      const rMax = radiusAt(s.outerPts, b.y) - 0.3;
+      const rMax = liquidRadius(s.outerPts, b.y) - 0.12;
       const rr = Math.hypot(b.x, b.z);
       if (rr > rMax && rr > 0) { b.x *= rMax / rr; b.z *= rMax / rr; }
       if (b.y > level - 0.1) { b.active = false; arr[i * 3 + 1] = -100; continue; }
@@ -356,35 +392,39 @@ export class Bottle {
   levelY() { return 0.38 + (FILL_HEIGHT - 0.38) * this.fill; }
 
   _updateLevel(s, level) {
-    const full = this.fill >= 0.999;
-    this.surface.visible = !full && this.fill > 0.004;
+    this.surface.visible = this.fill > 0.004;
     this.liquid.visible = this.fill > 0.004;
-    if (full) { this.clip.constant = 1e4; return; }
     this.group.updateMatrixWorld(true);
     const p = new THREE.Vector3(0, level, 0).applyMatrix4(this.group.matrixWorld);
     this.clip.constant = p.y;   // keep everything below the surface height (world space, so it stays level)
-    // Surface: a world-horizontal slice through a tilted bottle is an ellipse, long only in the
-    // direction of the tilt. Use the narrowest radius the slice crosses so it never leaves the glass,
-    // and clip it at the bottle's floor (near empty, the slice runs out through the base).
+    // Surface: a world-horizontal slice through a tilted bottle is close to an ellipse, long in the
+    // direction of the tilt. Where the bottle narrows it reaches less far up the bottle than down it,
+    // so find both ends, put the ellipse between them, and clip it at the bottle's floor (near empty,
+    // the slice runs out through the base).
     const gq = this.group.getWorldQuaternion(new THREE.Quaternion());
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(gq);
-    const cosT = Math.max(0.35, up.y);
-    const tanT = Math.sqrt(1 - cosT * cosT) / cosT;
-    const r0 = radiusAt(s.outerPts, level);
-    const reach = r0 * tanT;
-    const r = Math.max(0.05, Math.min(r0, radiusAt(s.outerPts, Math.max(0.4, level - reach)), radiusAt(s.outerPts, level + reach) || r0) - 0.24);
+    const cosT = Math.max(0.35, up.y), sinT = Math.sqrt(1 - cosT * cosT);
+    const rAt = (y) => liquidRadius(s.outerPts, Math.min(LIQ_TOP, Math.max(0.45, y)));
+    const end = (sign) => {       // how far along the slice, up (+1) or down (-1) the bottle, to the glass
+      let d = rAt(level) / cosT;
+      for (let i = 0; i < 10; i++) d = 0.5 * d + 0.5 * rAt(level + sign * d * sinT) / cosT;
+      return Math.min(d, 9);
+    };
+    const dUp = end(1), dDown = end(-1);
+    const mid = (dUp - dDown) / 2, rc = rAt(level + mid * sinT);
     const h = new THREE.Vector3(up.x, 0, up.z);
     if (h.lengthSq() < 1e-6) h.set(1, 0, 0); else h.normalize();
     const wUp = new THREE.Vector3(0, 1, 0);
     const basis = new THREE.Matrix4().makeBasis(h, new THREE.Vector3().crossVectors(wUp, h), wUp);
     const qw = new THREE.Quaternion().setFromRotationMatrix(basis);
-    this.surface.position.set(0, level, 0);
-    this.surface.quaternion.copy(gq).invert().multiply(qw);
-    this.surface.scale.set(r / cosT, r, 1);
+    const inv = gq.clone().invert();
+    this.surface.position.set(0, level, 0).addScaledVector(h.clone().applyQuaternion(inv), mid);
+    this.surface.quaternion.copy(inv).multiply(qw);
+    this.surface.scale.set((dUp + dDown) / 2, Math.sqrt(Math.max(0.0025, rc * rc - mid * mid * cosT * cosT)), 1);
     const floor = new THREE.Vector3(0, 0.45, 0).applyMatrix4(this.group.matrixWorld);
     this.surfClip.normal.copy(up);
     this.surfClip.constant = -up.dot(floor);
-    this.surface.material.emissiveIntensity = 0.35 * T.scene.liquidGlow / 0.55;
+    this.surface.material.emissiveIntensity = 0.34 * T.scene.liquidGlow / 0.55;
   }
 
   dispose() {
