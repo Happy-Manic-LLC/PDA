@@ -182,7 +182,7 @@ async function main() {
   const LOG_KEY = 'pda.sessions';
   const session = {
     started: Date.now(), t0: performance.now(), lastInput: performance.now(), inputs: 0, isNew: false, adSec: null, firstPop: null,
-    bottles: 0, clean: 0, sloppy: 0, plain: 0, foam: 0, slips: 0, taps: 0, rounds: 0, runsChose: 0, runsForced: 0,
+    bottles: 0, clean: 0, sloppy: 0, plain: 0, foam: 0, slips: 0, taps: 0, bends: 0, skids: 0, rounds: 0, runsChose: 0, runsForced: 0,
     bestStreak: 0, peak: 68, points0: 0,
     types: {}, packs: [],   // how many of each bottle type were opened; the order chosen within each pack
   };
@@ -199,6 +199,7 @@ async function main() {
     if (g.round) return `in a shooting round (${g.round.ammo} caps left)`;
     if (g.choosing) return 'choosing the next bottle from the six-pack';
     const shaken = g.bottle?.shaken > 0 && !g.bottle.open;
+    if (g.grip?.mode === 'twist') return 'twisting a cap off';
     switch (g.state) {
       case 'hooked': return shaken ? 'levering the cap of a shaken bottle' : 'levering a cap';
       case 'flying': case 'landed': return 'a popped cap on the desk, not picked up yet';
@@ -214,7 +215,7 @@ async function main() {
     const rec = {
       started: s.started, newPlayer: s.isNew, length: (s.lastInput - s.t0) / 1000, idle: (now - s.lastInput) / 1000,
       adSec: s.adSec, firstPop: s.firstPop, bottles: s.bottles, clean: s.clean, sloppy: s.sloppy, plain: s.plain, foam: s.foam,
-      slips: s.slips, taps: s.taps, rounds: s.rounds, runsChose: s.runsChose, runsForced: s.runsForced,
+      slips: s.slips, taps: s.taps, bends: s.bends, skids: s.skids, rounds: s.rounds, runsChose: s.runsChose, runsForced: s.runsForced,
       points: g.points - s.points0, bestStreak: s.bestStreak, peak: Math.round(s.peak),
       doing: doingNow(), bpm: Math.round(bpm()), bladder: Math.round(g.bladder * 100), ended,
       types: { ...s.types }, packs: s.packs.map((p) => `#${p.n}: ${p.order.join(', ')}`),
@@ -251,6 +252,8 @@ async function main() {
         ['Slips', r.slips],
         ['Foam-overs', r.foam],
         ['Taps to settle', r.taps],
+        ['Rusty caps bent before they opened', r.bends ?? 0],
+        ['Opener skids on a twist-off', r.skids ?? 0],
         ['Rounds played', r.rounds],
         ['Bathroom runs by choice', r.runsChose],
         ['Bathroom runs too late', r.runsForced],
@@ -359,7 +362,7 @@ async function main() {
   function newCapFor(count, type = bottles.standard) {
     const entry = prizes.roll({ highHeartRate: bpm() >= 135, table: type.prizeTable, luck: type.luck });
     const lines = entry.lines.map((l) => fillPlaceholders(l, { count }));
-    return { cap: new Cap(sheet, { lines, size: entry.size, smudged: entry.smudged, contrast: T.feel.printContrast }, T.feel.printFlaw, kits.get(type.id)?.cap), entry, lines };
+    return { cap: new Cap(sheet, { lines, size: entry.size, smudged: entry.smudged, contrast: T.feel.printContrast }, T.feel.printFlaw, kits.get(type.id)?.cap, { rust: type.rule === 'rusty' }), entry, lines };
   }
 
   // The bottle is held up in front of you (left hand, out of frame), leaning toward the opener hand.
@@ -384,6 +387,8 @@ async function main() {
     const hold = L.arriveHold > 0 ? L.arriveHold + (first ? L.arriveFirst : 0) : 0;
     b.show = hold > 0 ? 1 : 0;
     b.arrive = hold > 0 ? { hold, first, fast: false, name: 0 } : null;
+    // a warm bottle turns up already shaken (it rode around in the trunk), and takes longer to calm down by itself
+    if (b.type.rule === 'warm' && !b.open) { b.settleScale = Math.max(0.2, T.rules.warmSettle); shakeBottle(b); }
   }
   function updateArrival(dt) {
     const b = g.bottle, a = b.arrive;
@@ -478,6 +483,10 @@ async function main() {
   function spawnBottle(dy = 0, type = bottles.standard) {
     const b = new Bottle(type);
     b.type = type;
+    // the bottles that open differently (rule, in config/bottles.json)
+    b.leversLeft = type.rule === 'rusty' ? Math.max(1, Math.round(T.rules.rustyLevers)) : 1;   // a rusty cap only bends until its last lever
+    b.stuck = 0;                                                                               // how bent those levers have left it
+    b.twist = type.rule === 'twist' ? { turn: 0, skids: 0, clicks: 0 } : null;                 // a twist-off: the opener will not grip it
     b.contactShadow.visible = false; b.glow.visible = false; // not on the desk
     poseBottle(b, dy);
     const { cap, entry, lines } = newCapFor(g.count + 1, type);
@@ -760,7 +769,9 @@ async function main() {
   function hintForState() {
     if (g.intro || g.introRising) { setHint(''); return; }
     if (g.round) { setHint(''); return; }
-    if (g.state === 'ready') setHint(g.firstOpenDone ? '' : 'Put the opener on the edge of the cap, hold the mouse button, and lever it up');
+    if (g.state === 'ready' && g.bottle.twist?.skids > 0 && !g.bottle.open) setHint('A twist-off: press on the cap and drag it to the right, a few times');
+    else if (g.state === 'ready' && g.bottle.stuck > 0 && !g.bottle.open) setHint('The cap is rusted on: lever it again');
+    else if (g.state === 'ready') setHint(g.firstOpenDone ? '' : 'Put the opener on the edge of the cap, hold the mouse button, and lever it up');
     else if (g.state === 'hooked') setHint(g.firstOpenDone ? '' : 'Keep dragging up…');
     else if (g.state === 'landed' || g.state === 'flying') setHint('Grab the cap and flip it over');
     else if (g.state === 'inspect') setHint(canFling() ? 'Loser! Hold the button, aim at something in the room, let go to throw it (or just click to put it down)'
@@ -779,10 +790,14 @@ async function main() {
     if (g.intro) { endIntro(); return; }
     if (g.away) return;
     mouse.down = true;
+    g.needRelease = false;
     canvas.setPointerCapture(e.pointerId);
     if (g.round) { if (g.round.phase === 'play') { g.round.pressing = true; g.round.holdT = 0; } return; }
     if (g.bottle.arrive) g.bottle.arrive.fast = true;   // no waiting: any press brings the bottle to the cap view
-    if (canHook() && g.hookable) {
+    if (canHook() && g.bottle.twist && (g.hookable || nearCap())) {
+      // a twist-off: which it turns out to be depends on where you drag (see updateTwist)
+      g.grip = { x0: mouse.x, y0: mouse.y, lastX: mouse.x, mode: null, used: 0 };
+    } else if (canHook() && g.hookable) {
       tryHook(true);
     } else if (g.state === 'ready' && !g.swap && g.bottle.shaken > 0 && !g.bottle.open && bottleUnder(mouse.x, mouse.y, 1) != null) {
       tapBottle(bottleUnder(mouse.x, mouse.y, 1));
@@ -834,7 +849,7 @@ async function main() {
   // Tap a shaken bottle and it settles sooner: each tap knocks a bit off the wait, with a tick on the glass and a jolt.
   function tapBottle(y) {
     const b = g.bottle;
-    b.shaken = Math.max(1e-4, b.shaken - T.feel.settleTap / Math.max(0.2, T.feel.settleTime));
+    b.shaken = Math.max(1e-4, b.shaken - T.feel.settleTap / Math.max(0.2, T.feel.settleTime));   // (the same share per tap on a warm bottle)
     b.fizz = Math.max(b.fizz, 1.6);
     sound.tap(clamp(y / BOTTLE_TOP, 0, 1));
     dingState.wobV += (mouse.x < toScreen(b.group.position).x ? -1 : 1) * 0.75;   // it rocks away from your finger
@@ -850,7 +865,7 @@ async function main() {
   function updateShaken(dt) {
     const b = g.bottle;
     if (!b || b.open || !b.shaken) { hud.shaken(0); return; }
-    b.shaken = Math.max(0, b.shaken - dt / Math.max(0.2, T.feel.settleTime));
+    b.shaken = Math.max(0, b.shaken - dt / (Math.max(0.2, T.feel.settleTime) * (b.settleScale || 1)));
     b.fizz = Math.max(b.fizz, 0.4 + 2.2 * b.shaken);
     // a nervous little tremble in the hand while it's agitated
     if (!g.swap && bottleIsHeld(b)) {
@@ -864,6 +879,8 @@ async function main() {
   const release = (e) => {
     if (room.editing) { mouse.down = false; return; }
     mouse.down = false;
+    g.needRelease = false;
+    g.grip = null;
     if (g.round) {
       const r = g.round;
       if (r.pressing && r.held && r.phase === 'play') throwRoundCap();
@@ -894,8 +911,83 @@ async function main() {
     return Math.hypot(mouse.x - s.x, mouse.y - s.y) < 60 * pxScale();
   }
 
+  // ---------- the bottles that open differently ----------
+  // is the mouse on the cap (a little generously)?
+  const nearCap = () => {
+    if (!g.cap) return false;
+    const c = toScreen(g.cap.group.getWorldPosition(new THREE.Vector3())), e = toScreen(rimWorld());
+    return Math.hypot(mouse.x - c.x, mouse.y - c.y) < Math.max(1.6 * Math.hypot(e.x - c.x, e.y - c.y), 30 * pxScale());
+  };
+  // A rusty cap: every lever but the last only bends it. It creaks, stays bent, and the opener lets go.
+  // The clean pop is judged on the lever that opens it.
+  function bendOnly() {
+    const b = g.bottle;
+    b.leversLeft--;
+    b.stuck = Math.min(0.6, (b.stuck || 0) + T.rules.rustyBend);
+    g.state = 'ready';
+    g.needRelease = true;              // let go of the button before the next lever
+    g.pv = Math.min(g.pv, -3);         // the lever gives and springs back
+    session.bends++; logSoon();
+    sound.creak(1, 1.6); sound.capTap(0.8);
+    shake.add(0.3);
+    g.openerAv += 6 * Math.sign(g.drift || 1);
+    const c = capScreen();
+    hud.roundPop(c.u + 0.1, c.v, 'RUSTED ON!', b.leversLeft > 1 ? 'it only bent · lever it again' : 'it only bent · one more lever', false, 'verdict');
+    hintForState();
+  }
+  // A twist-off: the opener will not grip it. Lever up and it skids off the cap with a clink.
+  function skid() {
+    const b = g.bottle;
+    g.grip = null;
+    b.twist.skids++;
+    session.skids++; logSoon();
+    sound.play('clink', { gain: 0.7, rate: 1.15 });
+    sound.slip();
+    shake.add(0.15);
+    g.openerAv += 9;                   // the handle flicks up off the cap
+    dingState.wobV += 0.4;
+    g.missCool = 0.35;
+    const c = capScreen();
+    hud.roundPop(c.u + 0.1, c.v, 'WON’T GRIP!', 'it is a twist-off', false, 'verdict');
+    hintForState();
+  }
+  // Press on the cap of a twist-off and drag: up is a lever (the opener skids off), sideways is your hand twisting
+  // it. Dragging right loosens it. A hand only turns so far, so it takes a few drags: let go, grip again, drag again.
+  function updateTwist() {
+    const b = g.bottle, tw = b.twist, gr = g.grip;
+    if (!tw || !g.cap || b.open) { g.grip = null; return; }
+    if (gr && !canHook()) g.grip = null;
+    else if (gr) {
+      const R = T.rules, dx = (mouse.x - gr.x0) / H(), dy = (gr.y0 - mouse.y) / H();
+      if (!gr.mode) {
+        if (dy > 0.035 && dy > Math.abs(dx) * 1.2) { skid(); }
+        else if (Math.abs(dx) > 0.018) {
+          gr.mode = 'twist'; gr.lastX = mouse.x;
+          if (g.swap) g.readyAt = performance.now();
+          if (b.arrive) b.arrive.fast = true;
+          sound.hook();
+        }
+      }
+      if (gr.mode === 'twist') {
+        const per = Math.max(0.03, R.twistDrag), drags = Math.max(1, R.twistDrags);
+        let d = (mouse.x - gr.lastX) / H(); gr.lastX = mouse.x;
+        d = clamp(d, -gr.used, per - gr.used);       // a wrist only turns so far before it has to let go
+        gr.used += d;
+        const before = tw.turn;
+        tw.turn = clamp(tw.turn + d / (per * drags), 0, 1);
+        tw.clicks += Math.abs(tw.turn - before) * 4 * drags;
+        while (tw.clicks > 1) { tw.clicks -= 1; sound.creak(0.25 + 0.5 * tw.turn, 0.3); }
+        if (!b.gasT && tw.turn > 0.5) { b.gasT = performance.now(); sound.sealHiss(); }
+        if (tw.turn >= 1) { g.grip = null; pop({ twist: true }); return; }
+      }
+    }
+    // the cap turns on its thread, a third of a turn per drag, and rides up a little
+    g.cap.body.rotation.y = tw.turn * Math.max(1, T.rules.twistDrags) * (Math.PI * 2 / 3);
+    g.cap.body.position.y = 0.14 * tw.turn;
+  }
+
   // ---------- the pop ----------
-  function pop() {
+  function pop({ twist = false } = {}) {
     const now = performance.now();
     g.swap = null;   // (popped while the bottle was still coming up)
     g.times.push((now - g.readyAt) / 1000);
@@ -907,7 +999,8 @@ async function main() {
     g.stats.packOpened++;
     const foamOver = (g.bottle.shaken || 0) > 0;
     // the verdict: in the calm between two beats it's clean, on a beat it's sloppy (before the monitor is up there is nothing to judge)
-    const kind = foamOver ? 'foam' : !beat.on ? 'plain' : beat.sloppy ? 'sloppy' : 'clean';
+    // (a twisted-off cap is never judged: steady hands are not needed, and there is no clean pop bonus)
+    const kind = foamOver ? 'foam' : twist || !beat.on ? 'plain' : beat.sloppy ? 'sloppy' : 'clean';
     const lostStreak = g.streak;
     if (kind === 'foam' || kind === 'sloppy') g.streak = 0; else g.streak = Math.min(econ().streakMax, g.streak + 1);
     g.lastPop = { kind, bonus: kind === 'clean' ? beat.bonus : 0 };
@@ -928,12 +1021,12 @@ async function main() {
 
     // the gas always gets out a moment before the cap goes
     if (!g.bottle.gasT) { g.bottle.gasT = now; sound.sealHiss(); }
-    sound.popOpen({ delay: Math.max(0, T.sound.hissLead - (now - g.bottle.gasT) / 1000) });
+    if (twist) { if (!sound.play('open', { gain: 0.8 })) sound.popOpen(); }       // it comes off in your fingers: no bang
+    else sound.popOpen({ delay: Math.max(0, T.sound.hissLead - (now - g.bottle.gasT) / 1000) });
     sound.startFizz();
-    g.hitstop = T.feel.hitstopMs / 1000;
-    shake.add(0.6);
-    g.kick = T.feel.openerKick;
-    g.openerAv += T.feel.openerKick * 9;
+    g.hitstop = twist ? 0 : T.feel.hitstopMs / 1000;
+    shake.add(twist ? 0.2 : 0.6);
+    if (!twist) { g.kick = T.feel.openerKick; g.openerAv += T.feel.openerKick * 9; }
 
     const b = g.bottle, cap = g.cap;
     // detach the cap into world space, keep its bend
@@ -948,12 +1041,12 @@ async function main() {
 
     b.deskSpot = pickBottleSpot();
     const target = pickLandingSpot(1, b.deskSpot);
-    const H0 = 8 * T.feel.launchForce;
+    const H0 = 8 * T.feel.launchForce * (twist ? 0.3 : 1);   // a twisted-off cap is only tossed down
     const vy = Math.sqrt(2 * GRAVITY * H0);
     const tFlight = (vy + Math.sqrt(vy * vy + 2 * GRAVITY * pos.y)) / GRAVITY;
     const vel = new THREE.Vector3((target.x - pos.x) / tFlight, vy, (target.z - pos.z) / tFlight);
     const spin = new THREE.Vector3(rand(-1, 1) * 0.6, rand(-1, 1) * 0.4, rand(0.7, 1)).normalize()
-      .multiplyScalar(rand(14, 22) * T.feel.capSpin);
+      .multiplyScalar(rand(14, 22) * T.feel.capSpin * (twist ? 0.5 : 1));
     g.flying = { cap, vel, spin, bounces: 0, phase: 'air', target, t: 0, entry: b.entry, lines: b.capLines, ruined: foamOver, lost };
     g.cap = null;
     g.state = 'flying';
@@ -1001,6 +1094,8 @@ async function main() {
       b.surge = Math.max(b.surge, 1.5);
       sound.play('spray', { gain: 0.3, rate: 1.25 });
       hud.roundPop(c.u + 0.1, c.v, 'SLOPPY!', `popped on a beat${lost ? ' · PRIZE LOST' : ''}${lostStreak >= 2 ? ` · streak ×${lostStreak} lost` : ''}`, false, 'verdict');
+    } else if (twist && kind === 'plain' && beat.on) {
+      hud.roundPop(c.u + 0.1, c.v, 'TWISTED OFF', `no shakes to beat · no bonus${g.streak >= 2 ? ` · STREAK ×${g.streak}` : ''}`, true, 'verdict');
     }
     g.popAt = time;
     b.putDown = { t: -T.feel.putDownDelay, from: null };
@@ -1541,7 +1636,7 @@ async function main() {
       // the handle end swings up and outward, so count movement along that diagonal
       const dl = Math.hypot(0.35, 1);
       const drag = Math.max(0, ((mouse.x - g.hookX) * 0.35 / dl + (g.hookY - mouse.y) / dl) / H());
-      const u = drag / (0.22 * f.leverResistance);
+      const u = drag / (0.22 * f.leverResistance * (b.type?.rule === 'rusty' ? Math.max(0.3, T.rules.rustyStiff) : 1));   // a rusty cap is stiff
       // how hard you're pulling right now, in lever lengths per second (smoothed over a few frames)
       const du = Math.max(0, u - (g.lastU ?? u)) / Math.max(dt, 1e-4);
       g.lastU = u;
@@ -1560,7 +1655,7 @@ async function main() {
     if (g.state !== 'hooked' && Math.abs(g.p) < 1e-4 && Math.abs(g.pv) < 1e-3) { g.p = 0; g.pv = 0; }
 
     const tension = clamp(g.p / f.popThreshold, 0, 1);
-    cap.setBend(f.capBend * g.p * 0.95, hookAngle(cap));
+    cap.setBend(f.capBend * Math.max(g.p, b.stuck || 0) * 0.95, hookAngle(cap));   // (a rusty cap stays bent from the lever before)
 
     if (g.state === 'hooked') {
       // creak grains as the metal moves, plus occasional strain while holding still
@@ -1568,7 +1663,7 @@ async function main() {
       while (g.creakAcc > 1) { g.creakAcc -= 1 + Math.random() * 0.6; sound.creak(tension, 0.35 + 0.75 * tension); }
       if (Math.random() < tension * tension * dt * 5) sound.creak(tension, 0.3);
       if (!g.warned && tension > 0.86) { g.warned = true; sound.creak(1, 1.3); shake.add(0.12); }
-      if (!g.bottle.gasT && tension >= f.gasAt) { g.bottle.gasT = performance.now(); sound.sealHiss(); }   // seal breaks: pssst
+      if (!g.bottle.gasT && tension >= f.gasAt && !(b.leversLeft > 1)) { g.bottle.gasT = performance.now(); sound.sealHiss(); }   // seal breaks: pssst
       // Jittery hands: on each heartbeat the opener skitters along the cap edge (a random walk pulled back
       // toward center), then holds still in the calm. It never skids off by itself.
       const j = jitter() * shakeNow();
@@ -1586,7 +1681,7 @@ async function main() {
       g.drift = clamp(g.drift, -0.7, 0.7);
       // The only way to slip: a hard yank while your hand is jolting on a beat.
       if (beat.sloppy && g.p > 0.12 && g.yank > T.pop.yankSlip) { slip(); return; }
-      if (g.p >= f.popThreshold) pop();
+      if (g.p >= f.popThreshold) { if (b.leversLeft > 1) bendOnly(); else pop(); }
     }
   }
 
@@ -1637,7 +1732,7 @@ async function main() {
       pos = pos.clone().add(new THREE.Vector3(handShake.ox, handShake.oy, 0));
       opener.root.position.copy(pos);
       // holding the button on the cap: keep trying to catch it
-      if (g.hookable && mouse.down && canHook() && g.missCool <= 0) tryHook(false);
+      if (g.hookable && mouse.down && canHook() && g.missCool <= 0 && !g.needRelease && !g.bottle.twist) tryHook(false);
       // springy lift (the kick on pop rides on this)
       const w = 14, zeta = 0.45;
       g.openerAv += (w * w * (liftTarget - g.openerAngle) - 2 * zeta * w * g.openerAv) * dt;
@@ -1651,8 +1746,9 @@ async function main() {
     // after the pop the opener is put away (once its kick has played) and you get a hand to grab the cap
     const grabbing = g.state === 'flying' || g.state === 'landed' || reading;
     const openerOut = !grabbing || (g.state === 'flying' && time - (g.popAt ?? -9) < 0.3);
-    opener.root.visible = (mouse.inside || g.state === 'hooked') && openerOut && !g.intro && !g.introRising && roundK < 0.01 && !room.editing;
-    canvas.style.cursor = openerOut ? 'none' : (g.state === 'flipping' || g.state === 'inspect') ? 'grabbing' : 'grab';
+    const twisting = g.grip?.mode === 'twist';   // the opener is put down while your hand twists a cap off
+    opener.root.visible = (mouse.inside || g.state === 'hooked') && openerOut && !twisting && !g.intro && !g.introRising && roundK < 0.01 && !room.editing;
+    canvas.style.cursor = twisting ? 'grabbing' : openerOut ? 'none' : (g.state === 'flipping' || g.state === 'inspect') ? 'grabbing' : 'grab';
     if (g.state === 'landed' && capUnderMouse()) {
       glint.position.copy(g.flying.cap.group.position).add(new THREE.Vector3(0, 0.6, 0));
       glint.scale.setScalar(3.2);
@@ -2287,6 +2383,7 @@ async function main() {
     if (bottleIsHeld(g.bottle)) g.bottle.face(camera.position);   // the front label faces you
     updatePutDown(g.bottle, dt);
     updateLever(dt);
+    updateTwist();
     updateOpener(dt);
     updateDing(dt);
     updateShaken(dt);

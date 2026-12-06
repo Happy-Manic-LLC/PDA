@@ -281,14 +281,15 @@ function shared() {
         vec3 tn = texture2D(nmap, vUv * rep).xyz * 2.0 - 1.0;
         vec3 np = normalize(n + (t * tn.x + b * tn.y) * cond * 1.4);
         float fres = pow(1.0 - max(dot(n, v), 0.0), 3.0);
+        float wet = min(cond, 1.0);        // dry glass (a warm bottle): clean highlights, no drops to break them up
         float streak = smoothstep(0.08, 0.0, abs(n.x + 0.5)) * 0.8 + smoothstep(0.035, 0.0, abs(n.x + 0.2)) * 0.3
                      + smoothstep(0.07, 0.0, abs(n.x - 0.74)) * 0.55;
-        streak *= 0.55 + 0.45 * (1.0 - abs(tn.x));
+        streak *= mix(0.8, 0.55 + 0.45 * (1.0 - abs(tn.x)), wet);
         vec3 kd = normalize((viewMatrix * vec4(keyDir, 0.0)).xyz);
         vec3 rd = normalize((viewMatrix * vec4(rimDir, 0.0)).xyz);
         float s1 = pow(max(dot(np, normalize(kd + v)), 0.0), 140.0);
         float s2 = pow(max(dot(np, normalize(rd + v)), 0.0), 90.0);
-        float sparkle = smoothstep(0.15, 0.5, length(tn.xy));
+        float sparkle = mix(0.45, smoothstep(0.15, 0.5, length(tn.xy)), wet);
         vec3 col = keyCol * (s1 * 2.2 * sparkle + streak * 0.5)
                  + rimCol * (s2 * 1.6 * sparkle + fres * smoothstep(-0.1, 0.7, n.x) * 1.1)
                  + vec3(fres * 0.06);
@@ -300,6 +301,32 @@ function shared() {
   const surfaceTex = surfaceTexture();
   SHARED = { outerPts, glassGeo, liquidGeo, glassTint, glassSpec, glassHi, liquid, band, bandGeo, cond, shadowTex, glowTex, glowWhite, bubbleTex, surfaceTex };
   return SHARED;
+}
+
+// A warm bottle has no condensation: the same three glass shells, without the water drops.
+let DRY = null;
+function dryGlass() {
+  if (DRY) return DRY;
+  const s = shared();
+  const glassTint = s.glassTint.clone(); glassTint.normalMap = null; glassTint.roughnessMap = null; glassTint.roughness = 0.12; glassTint.opacity = 0.05;
+  const glassSpec = s.glassSpec.clone(); glassSpec.normalMap = null; glassSpec.clearcoatNormalMap = null; glassSpec.roughnessMap = null;
+  const glassHi = s.glassHi.clone(); glassHi.uniforms.cond.value = 0;
+  DRY = { glassTint, glassSpec, glassHi };
+  return DRY;
+}
+// A twist-off has a screw thread on the neck just under the cap: the tell that the opener will not grip it.
+let THREADS = null;
+function threads() {
+  if (THREADS) return THREADS;
+  const pts = [], turns = 1.6, y0 = 22.5, y1 = 23.02, o = shared().outerPts;
+  for (let i = 0; i <= 96; i++) {
+    const t = i / 96, a = t * turns * Math.PI * 2, y = y0 + (y1 - y0) * t, r = radiusAt(o, y) + 0.015;
+    pts.push(new THREE.Vector3(Math.sin(a) * r, y, Math.cos(a) * r));
+  }
+  const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 160, 0.04, 6, false);
+  const mat = new THREE.MeshPhysicalMaterial({ color: 0xe6f2ee, roughness: 0.12, metalness: 0, clearcoat: 1, transparent: true, opacity: 0.4, depthWrite: false });
+  THREADS = { geo, mat };
+  return THREADS;
 }
 
 // ---------- label art: a kit per bottle type (js/kits.js), and the sticker every bottle wears ----------
@@ -369,7 +396,8 @@ function lookFor(type) {
   const tintCss = String(type?.tint || STOCK_TINT).toLowerCase();
   const band = type?.labelColor || '#b5121b';
   const kit = kits.get(type?.id);
-  const key = [tintCss, band, kit ? kit.key : ''].join('|');
+  const dry = type?.rule === 'warm';     // no condensation on a warm bottle
+  const key = [tintCss, band, kit ? kit.key : '', dry ? 'dry' : ''].join('|');
   let look = LOOKS.get(key);
   if (look) return look;
   const stock = tintCss === STOCK_TINT;
@@ -386,7 +414,7 @@ function lookFor(type) {
   const stickerGeo = gridGeo(...GRID.sticker);
   shapeSticker(stickerGeo, art?.frontAspect);
   look = {
-    stock, tint, back, kit: art, stickerGeo,
+    stock, tint, back, kit: art, stickerGeo, dry,
     surfaceTex: stock ? s.surfaceTex : surfaceTexture(tint),
     // the same steps down from the tint as the cherry soda takes: the colour it soaks light to, and its glow
     attenuation: new THREE.Color().setHSL(hsl.h, hsl.s, hsl.l * 0.6),
@@ -406,6 +434,7 @@ export function applySceneLooks() {
   s.glassTint.normalScale.set(0.5 * c, 0.5 * c);
   s.glassHi.uniforms.cond.value = c;
   s.glassHi.uniforms.strength.value = T.scene.glassHighlights;
+  if (DRY) DRY.glassHi.uniforms.strength.value = T.scene.glassHighlights;
   layoutLabels();
 }
 
@@ -452,13 +481,19 @@ export class Bottle {
     if (st.mat) this.labels.push(new THREE.Mesh(look.stickerGeo, st.mat));
     this.spin.add(...this.labels);
 
-    const tint = new THREE.Mesh(s.glassGeo, s.glassTint);
+    const gl = look.dry ? dryGlass() : s;
+    const tint = new THREE.Mesh(s.glassGeo, gl.glassTint);
     tint.renderOrder = 2;
-    const spec = new THREE.Mesh(s.glassGeo, s.glassSpec);
+    const spec = new THREE.Mesh(s.glassGeo, gl.glassSpec);
     spec.renderOrder = 3;
-    const hi = new THREE.Mesh(s.glassGeo, s.glassHi);
+    const hi = new THREE.Mesh(s.glassGeo, gl.glassHi);
     hi.renderOrder = 4;
     this.group.add(tint, spec, hi);
+    if (type?.rule === 'twist') {
+      const th = new THREE.Mesh(threads().geo, threads().mat);
+      th.renderOrder = 3;
+      this.group.add(th);
+    }
 
     // contact shadow + a little cherry light bouncing on the desk
     const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: s.shadowTex, transparent: true, depthWrite: false, opacity: 0.8 }));

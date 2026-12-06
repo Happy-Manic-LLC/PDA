@@ -77,49 +77,76 @@ function materials(sheet) {
 
 // A brand's cap: the same crown, with the kit's round cap-top picture printed on the flat of the top.
 // (The underside is untouched: that is where the prize text goes.)
-const PRINTED = new Map();      // picture -> { mat, canvas, tex, orm, ormTex, size }
-function drawPrint(p, pic) {
-  const m = MATS, S = 1024, x = p.canvas.getContext('2d');
+// A rusty cap is the same again with rust over it, with or without a picture.
+const PRINTED = new Map();      // picture (or PLAIN) -> [clean, rusty], each { mat, canvas, tex, orm, ormTex, size, pic, rust }
+const PLAIN = {};
+function drawPrint(p) {
+  const pic = p.pic, m = MATS, S = 1024, x = p.canvas.getContext('2d');
   const W = m.sheet.width, H = m.sheet.height, t = SHEET.top, r = t.r * W;
   const metal = () => x.drawImage(m.sheet, t.cx * W - r, t.cy * H - r, r * 2, r * 2, 0, 0, S, S);
   x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
   x.fillStyle = '#a89a86'; x.fillRect(0, 0, S, S);
   metal();
   const R = (T.labels.capPrint / (CAP_R * 1.02)) * (S / 2);     // the shell's texture runs out to 1.02 cap radii
-  x.save();
-  x.beginPath(); x.arc(S / 2, S / 2, R, 0, Math.PI * 2); x.clip();
-  x.drawImage(pic, S / 2 - R, S / 2 - R, R * 2, R * 2);
-  // a little of the metal's wear over the paint
-  x.globalCompositeOperation = 'multiply'; x.globalAlpha = 0.3;
-  metal();
-  x.restore();
+  if (pic) {
+    x.save();
+    x.beginPath(); x.arc(S / 2, S / 2, R, 0, Math.PI * 2); x.clip();
+    x.drawImage(pic, S / 2 - R, S / 2 - R, R * 2, R * 2);
+    // a little of the metal's wear over the paint
+    x.globalCompositeOperation = 'multiply'; x.globalAlpha = 0.3;
+    metal();
+    x.restore();
+  }
+  if (p.rust) {
+    // rust: brown over everything, thickest round the crimped edge, in blotches, with pits
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    x.save();
+    x.globalCompositeOperation = 'multiply'; x.globalAlpha = 1;
+    const ring = x.createRadialGradient(S / 2, S / 2, S * 0.16, S / 2, S / 2, S * 0.5);
+    ring.addColorStop(0, 'rgb(232,206,176)'); ring.addColorStop(0.5, 'rgb(214,150,96)'); ring.addColorStop(1, 'rgb(150,80,40)');
+    x.fillStyle = ring; x.fillRect(0, 0, S, S);
+    x.globalCompositeOperation = 'source-over';
+    const cols = ['176,82,24', '204,112,38', '112,48,18', '224,138,56', '150,62,20'];
+    for (let i = 0; i < 260; i++) {
+      const a = rnd() * Math.PI * 2, rr = S * 0.5 * Math.sqrt(0.06 + 0.94 * rnd()), px = S / 2 + Math.cos(a) * rr, py = S / 2 + Math.sin(a) * rr;
+      const r = S * (0.012 + 0.07 * rnd() * rnd()), c = cols[i % 5], al = (0.3 + 0.55 * rnd()) * (0.5 + 0.5 * (rr / (S * 0.5)));
+      const gr = x.createRadialGradient(px, py, 0, px, py, r);
+      gr.addColorStop(0, `rgba(${c},${al.toFixed(3)})`); gr.addColorStop(1, `rgba(${c},0)`);
+      x.fillStyle = gr; x.beginPath(); x.arc(px, py, r, 0, Math.PI * 2); x.fill();
+    }
+    for (let i = 0; i < 600; i++) { x.fillStyle = `rgba(52,24,12,${(0.15 + 0.4 * rnd()).toFixed(3)})`; x.fillRect(S * rnd(), S * rnd(), 1 + 2.5 * rnd(), 1 + 2.5 * rnd()); }
+    x.restore();
+  }
   p.tex.needsUpdate = true;
   // paint is not as shiny or as mirror-like as bare metal (green = roughness, blue = metalness)
   const o = p.orm.getContext('2d');
   o.fillStyle = 'rgb(0,163,255)'; o.fillRect(0, 0, 256, 256);
   const g = o.createRadialGradient(128, 128, R / 4 - 3, 128, 128, R / 4 + 1);
   g.addColorStop(0, 'rgb(0,235,70)'); g.addColorStop(1, 'rgba(0,235,70,0)');
-  o.fillStyle = g; o.fillRect(0, 0, 256, 256);
+  if (pic) { o.fillStyle = g; o.fillRect(0, 0, 256, 256); }
+  if (p.rust) { o.globalAlpha = 0.85; o.fillStyle = 'rgb(0,236,40)'; o.fillRect(0, 0, 256, 256); o.globalAlpha = 1; }   // rust is rough, not shiny
   p.ormTex.needsUpdate = true;
   p.size = T.labels.capPrint;
 }
-function printedTop(pic) {
-  let p = PRINTED.get(pic);
+function printedTop(pic, rust = false) {
+  const key = pic || PLAIN, at = rust ? 1 : 0;
+  let pair = PRINTED.get(key);
+  if (!pair) PRINTED.set(key, pair = [null, null]);
+  let p = pair[at];
   if (!p) {
     const canvas = document.createElement('canvas'); canvas.width = canvas.height = 1024;
     const orm = document.createElement('canvas'); orm.width = orm.height = 256;
     const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
     const ormTex = new THREE.CanvasTexture(orm);
     const mat = new THREE.MeshStandardMaterial({ map: tex, metalness: 0.75, roughness: 0.5, metalnessMap: ormTex, roughnessMap: ormTex, envMapIntensity: 1.2 });
-    p = { mat, canvas, tex, orm, ormTex, size: -1 };
-    PRINTED.set(pic, p);
+    p = pair[at] = { mat, canvas, tex, orm, ormTex, size: -1, pic, rust };
   }
-  if (p.size !== T.labels.capPrint) drawPrint(p, pic);
+  if (p.size !== T.labels.capPrint) drawPrint(p);
   return p.mat;
 }
 /** the Labels slider for the cap print moved: print the tops again */
 export function reprintTops() {
-  for (const [pic, p] of PRINTED) if (p.size !== T.labels.capPrint) drawPrint(p, pic);
+  for (const pair of PRINTED.values()) for (const p of pair) if (p && p.size !== T.labels.capPrint) drawPrint(p);
 }
 
 function linerCanvas(sheet, lines, size, flaw, smudged, contrast = 1) {
@@ -144,8 +171,8 @@ function linerCanvas(sheet, lines, size, flaw, smudged, contrast = 1) {
 }
 
 export class Cap {
-  /** entry: { lines: [...], size: 'big'|'small', smudged? }. top: a round picture to print on the top (a kit's cap top), or nothing. */
-  constructor(sheet, entry, flaw = 0.5, top = null) {
+  /** entry: { lines: [...], size: 'big'|'small', smudged? }. top: a round picture to print on the top (a kit's cap top), or nothing. rust: a rusty cap. */
+  constructor(sheet, entry, flaw = 0.5, top = null, { rust = false } = {}) {
     const base = baseGeometry();
     const m = materials(sheet);
     this.entry = entry;
@@ -160,7 +187,7 @@ export class Cap {
     this.group = new THREE.Group();     // positioned/rotated by the game
     this.body = new THREE.Group();      // local wobble/tilt
     this.group.add(this.body);
-    const outer = new THREE.Mesh(this.geo, top ? printedTop(top) : m.outer);
+    const outer = new THREE.Mesh(this.geo, top || rust ? printedTop(top, rust) : m.outer);
     const inner = new THREE.Mesh(this.geo, m.inner);
     const liner = new THREE.Mesh(this.linerGeo, this.linerMat);
     outer.castShadow = inner.castShadow = true;

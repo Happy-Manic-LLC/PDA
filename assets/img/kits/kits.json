@@ -74,6 +74,40 @@
     "h": 512
    }
   },
+  "diet": {
+   "front": {
+    "file": "diet-front.webp",
+    "w": 663,
+    "h": 762
+   },
+   "neck": {
+    "file": "diet-neck.webp",
+    "w": 738,
+    "h": 242
+   },
+   "cap": {
+    "file": "diet-cap.webp",
+    "w": 512,
+    "h": 512
+   }
+  },
+  "rusty": {
+   "front": {
+    "file": "rusty-front.webp",
+    "w": 632,
+    "h": 828
+   },
+   "neck": {
+    "file": "rusty-neck.webp",
+    "w": 592,
+    "h": 233
+   },
+   "cap": {
+    "file": "rusty-cap.webp",
+    "w": 512,
+    "h": 512
+   }
+  },
   "cola": {
    "front": {
     "file": "cola-front.webp",
@@ -87,6 +121,40 @@
    },
    "cap": {
     "file": "cola-cap.webp",
+    "w": 512,
+    "h": 512
+   }
+  },
+  "twist": {
+   "front": {
+    "file": "twist-front.webp",
+    "w": 625,
+    "h": 790
+   },
+   "neck": {
+    "file": "twist-neck.webp",
+    "w": 535,
+    "h": 203
+   },
+   "cap": {
+    "file": "twist-cap.webp",
+    "w": 512,
+    "h": 512
+   }
+  },
+  "warm": {
+   "front": {
+    "file": "warm-front.webp",
+    "w": 661,
+    "h": 768
+   },
+   "neck": {
+    "file": "warm-neck.webp",
+    "w": 732,
+    "h": 243
+   },
+   "cap": {
+    "file": "warm-cap.webp",
     "w": 512,
     "h": 512
    }

@@ -103,6 +103,7 @@ export function buildGui(sound, hooks = {}) {
         n('popWindow', 0.2, 1.5, 0.05, 'Clean pop window (calm gap)');
         n('heartJump', 0, 120, 1, 'Heart jumps while in hand (BPM)');
         fo.add(t, 'sloppyLosesPrize').name('A sloppy pop loses the prize').onChange(touched);
+        fo.add(t, 'rule', { 'The usual way': '', 'Warm: arrives shaken, no condensation': 'warm', 'Rusty cap: bends first, opens on the second lever': 'rusty', 'Twist-off: the opener will not grip it': 'twist' }).name('How it opens (new bottles)').onChange(touched);
         n('size', 0.4, 1.2, 0.01, 'Size (new bottles)');
         fo.addColor(t, 'tint').name('Drink colour (new bottles)').onChange(touched);
         fo.addColor(t, 'labelColor').name('Label colour (new bottles)').onChange(touched);
@@ -110,6 +111,13 @@ export function buildGui(sound, hooks = {}) {
       });
     };
     fill();
+    const R = T.rules, ru = bt.addFolder('Warm, rusty and twist-off: how they open').close();
+    ru.add(R, 'warmSettle', 1, 6, 0.1).name('Warm: settles this many times slower if left alone');
+    ru.add(R, 'rustyLevers', 1, 4, 1).name('Rusty cap: levers it takes (new bottles)');
+    ru.add(R, 'rustyStiff', 0.6, 2.5, 0.05).name('Rusty cap: how stiff the lever is');
+    ru.add(R, 'rustyBend', 0, 0.6, 0.01).name('Rusty cap: how bent it stays after a lever');
+    ru.add(R, 'twistDrags', 1, 8, 1).name('Twist-off: sideways drags to open it');
+    ru.add(R, 'twistDrag', 0.05, 0.4, 0.01).name('Twist-off: length of one drag (share of screen height)');
   }
 
   // ---------- label art and the arrival ----------

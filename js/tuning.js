@@ -241,6 +241,14 @@ export const DEFAULTS = {
     showLean: 2,            // degrees the top leans toward you there
     showTilt: 4,            // degrees the top leans to your right there
   },
+  rules: {                  // the bottles that open differently (the "rule" of a type in config/bottles.json)
+    warmSettle: 2.5,        // a warm bottle takes this many times longer to settle if you leave it alone (tapping works as fast as ever)
+    rustyLevers: 2,         // levers a rusty cap takes: all but the last only bend it
+    rustyStiff: 1.25,       // how much further you drag to lever a rusty cap (1 = the same as any cap)
+    rustyBend: 0.3,         // how bent the cap stays after a lever that did not open it (0-0.6)
+    twistDrags: 3,          // sideways drags it takes to twist a cap off
+    twistDrag: 0.16,        // how far one drag goes before your hand has to let go and grip again (fraction of the screen height)
+  },
   sound: soundDefaults(),
 };
 
