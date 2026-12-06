@@ -312,14 +312,6 @@ export class Hud {
     el.style.setProperty('--a', `${f.angle || 0}rad`);
   }
 
-  // outline the fling targets (debug)
-  showTargets(list) {
-    this.root.querySelector('#targetsDbg').innerHTML = list.map((t) => {
-      const [l, tp, r, b] = t.rect;
-      return `<div style="left:${l * 100}%;top:${tp * 100}%;width:${(r - l) * 100}%;height:${(b - tp) * 100}%"><span>${t.name} ${t.points}</span></div>`;
-    }).join('');
-  }
-
   // "+34" pop by the jet panel, with what raised it
   pointsTick(pts, parts = []) {
     const t = document.createElement('div');

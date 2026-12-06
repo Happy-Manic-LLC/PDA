@@ -12,12 +12,15 @@ const { exec } = require('child_process');
 const ROOT = __dirname;
 const DEBUG = process.argv.includes('--debug');
 const TUNING = path.join(ROOT, 'config', 'tuning.json');
+const ROOM = path.join(ROOT, 'config', 'room.json');
+const SRC = path.join(ROOT, '..');   // the project folder with the source art
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.png': 'image/png',
+  '.webp': 'image/webp',
   '.jpg': 'image/jpeg',
   '.wav': 'audio/wav',
   '.mp3': 'audio/mpeg',
@@ -46,6 +49,55 @@ const server = http.createServer((req, res) => {
       } catch (e) {
         send(res, 400, String(e));
       }
+    });
+    return;
+  }
+
+  // The room layout editor's Save button writes config/room.json (the old one is kept as room.backup.json).
+  if (req.method === 'POST' && url.pathname === '/api/save-room') {
+    let body = '';
+    req.on('data', (c) => { body += c; if (body.length > 2e6) req.destroy(); });
+    req.on('end', () => {
+      try {
+        const data = JSON.parse(body);
+        if (fs.existsSync(ROOM)) fs.copyFileSync(ROOM, ROOM.replace(/\.json$/, '.backup.json'));
+        fs.writeFileSync(ROOM, JSON.stringify(data, null, 2) + '\n');
+        console.log('Saved the room layout to config/room.json');
+        send(res, 200, '{"ok":true}', MIME['.json']);
+      } catch (e) {
+        send(res, 400, String(e));
+      }
+    });
+    return;
+  }
+
+  // Art import (tools/import-art.html): read the source art from the folder above this one...
+  if (req.method === 'GET' && url.pathname.startsWith('/_src/')) {
+    const src = path.normalize(path.join(SRC, decodeURIComponent(url.pathname.slice(6))));
+    const ext = path.extname(src).toLowerCase();
+    if (!src.startsWith(SRC + path.sep) || !['.png', '.webp', '.jpg'].includes(ext)) return send(res, 403, 'Forbidden');
+    return fs.readFile(src, (err, data) => (err ? send(res, 404, 'Not found') : send(res, 200, data, MIME[ext])));
+  }
+  if (req.method === 'GET' && url.pathname === '/api/src-list') {
+    const dir = path.normalize(path.join(SRC, url.searchParams.get('dir') || ''));
+    if (dir !== SRC && !dir.startsWith(SRC + path.sep)) return send(res, 403, 'Forbidden');
+    return fs.readdir(dir, (err, names) => send(res, 200, JSON.stringify(err ? [] : names), MIME['.json']));
+  }
+  // ...and write the game-ready copies into assets/img.
+  if (req.method === 'POST' && url.pathname === '/api/save-asset') {
+    const rel = url.searchParams.get('path') || '';
+    const out = path.normalize(path.join(ROOT, rel));
+    const okDir = path.join(ROOT, 'assets', 'img') + path.sep;
+    if (!out.startsWith(okDir) || !['.webp', '.png', '.json'].includes(path.extname(out).toLowerCase())) return send(res, 403, 'Forbidden');
+    const chunks = []; let size = 0;
+    req.on('data', (c) => { chunks.push(c); size += c.length; if (size > 4e7) req.destroy(); });
+    req.on('end', () => {
+      try {
+        fs.mkdirSync(path.dirname(out), { recursive: true });
+        fs.writeFileSync(out, Buffer.concat(chunks));
+        console.log('Wrote', rel, size, 'bytes');
+        send(res, 200, '{"ok":true}', MIME['.json']);
+      } catch (e) { send(res, 500, String(e)); }
     });
     return;
   }

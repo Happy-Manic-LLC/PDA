@@ -1,6 +1,8 @@
 // All tunable values live here. config/tuning.json overrides these code defaults.
 // The debug panel (Tab) edits T live; "Save as defaults" writes config/tuning.json.
 
+// numbered files of one impact role, in assets/audio/impacts
+const imp = (name, n) => Array.from({ length: n }, (_, i) => `impacts/${name}_${String(i + 1).padStart(2, '0')}`);
 export const SOUND_FILES = {
   pop: ['pop_01', 'pop_02', 'pop_03', 'pop_04', 'pop_05'],
   open: ['open_01', 'open_02', 'open_03', 'open_04'],
@@ -15,13 +17,27 @@ export const SOUND_FILES = {
   flush: ['flush_01', 'flush_02'],
   pee: ['pee_01', 'pee_02'],
   ricochet: ['ricochet_01', 'ricochet_02'],
-  glass: ['glass_01', 'glass_02'],
+  tink: ['glass_01', 'glass_02'],
   run: ['run_01'],
   door: ['door_01'],
+  // impacts for the shooting round (assets/audio/impacts), named by what they are
+  flick: imp('flick', 8),
+  glass: imp('glass', 6),
+  metal: imp('metal', 4),
+  metal_ping: imp('metal_ping', 1),
+  wood: imp('wood', 2),
+  crash: imp('crash', 1),
+  hit_generic: imp('hit_generic', 1),
+  whoosh_hit: imp('whoosh_hit', 3),
+  squeak: imp('squeak', 3),
+  puncture: imp('puncture', 1),
+  tv_on: imp('tv_on', 1),
+  tv_off: imp('tv_off', 1),
+  tv_static_loop: imp('tv_static_loop', 1),
 };
 // roles whose files are not .wav (the burps are the original MP3 downloads, level-matched in the game)
-export const FILE_EXT = { burp: 'mp3', heart: 'mp3', flush: 'mp3', pee: 'mp3', ricochet: 'mp3', glass: 'mp3', run: 'mp3', door: 'mp3' };
-export const SYNTH_ROLES = ['punch', 'psst', 'creak', 'hook', 'flip', 'lose', 'win', 'slip', 'coin', 'pack', 'ding', 'steps', 'squirm', 'whoosh', 'boing', 'thud', 'buzz'];
+export const FILE_EXT = { burp: 'mp3', heart: 'mp3', flush: 'mp3', pee: 'mp3', ricochet: 'mp3', tink: 'mp3', run: 'mp3', door: 'mp3' };
+export const SYNTH_ROLES = ['punch', 'psst', 'creak', 'hook', 'flip', 'lose', 'win', 'slip', 'coin', 'pack', 'ding', 'steps', 'squirm', 'whoosh', 'boing', 'thud', 'buzz', 'clatter', 'deflate'];
 
 function soundDefaults() {
   const roles = {};
@@ -52,7 +68,22 @@ function soundDefaults() {
   roles.run.pitchVar = 0.04;
   roles.door.volume = 0.9;
   roles.door.pitchVar = 0.05;
-  roles.glass.volume = 0.7;
+  roles.tink.volume = 0.7;
+  Object.assign(roles.flick, { volume: 0.5, pitchVar: 0.1 });
+  roles.glass.volume = 0.55;
+  roles.metal.volume = 0.6;
+  roles.metal_ping.volume = 0.5;
+  roles.wood.volume = 0.6;
+  roles.crash.volume = 0.6;
+  roles.hit_generic.volume = 0.6;
+  roles.whoosh_hit.volume = 0.5;
+  roles.squeak.volume = 0.6;
+  roles.puncture.volume = 0.7;
+  roles.tv_on.volume = 0.6;
+  roles.tv_off.volume = 0.6;
+  Object.assign(roles.tv_static_loop, { volume: 0.3, pitchVar: 0 });
+  roles.clatter.volume = 0.5;
+  roles.deflate.volume = 0.6;
   roles.whoosh.volume = 0.5;
   roles.boing.volume = 0.6;
   roles.thud.volume = 0.8;
@@ -136,6 +167,8 @@ export const DEFAULTS = {
     flyPoints: 300,         // points for swatting it
     flyLife: 7,             // seconds it buzzes around before leaving
     flySpeed: 1,            // how fast it moves
+    shadow: 0.5,            // how dark the soft shadows under the things in the room are (0 = none)
+    repair: true,           // everything broken is whole again when the next round starts
   },
   scene: {
     blurAmount: 16,         // px radius of blur at the top of the room

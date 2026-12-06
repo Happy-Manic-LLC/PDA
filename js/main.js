@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { T, loadTuning } from './tuning.js';
 import { Backdrop } from './backdrop.js';
+import { Room } from './room.js';
+import { RoomEditor } from './roomedit.js';
 import { Bottle, applySceneLooks, BOTTLE_TOP, MOUTH_R, softDiscTexture, radiusAt, bottleOutline } from './bottle.js';
 import { Cap, CAP_R, CAP_H } from './cap.js';
 import { Opener } from './opener.js';
@@ -35,7 +37,7 @@ async function main() {
   await loadTuning();
   const sound = new Sound();
   const [plate, sheet] = await Promise.all([
-    loadImage('assets/img/room-plate.png'),
+    loadImage('assets/img/room-empty.webp'),
     loadImage('assets/img/cap-sheet.png'),
     sound.load('assets/audio'),
     prizes.load(),
@@ -58,9 +60,15 @@ async function main() {
 
   const backdrop = new Backdrop(renderer, plate);
   backdrop.attachTo(camera);
+  // the things in the room you can hit (sprites on top of the empty room)
+  const room = new Room(backdrop);
+  await room.load().catch((e) => console.warn('Could not load the room layout or its sprites', e));
 
-  // reflections: the room plate wrapped around as an environment
-  const envSrc = new THREE.Texture(plate);
+  // reflections: the room plate (a small copy) wrapped around as an environment
+  const envCanvas = document.createElement('canvas');
+  envCanvas.width = 1024; envCanvas.height = Math.round(1024 * plate.height / plate.width);
+  envCanvas.getContext('2d').drawImage(plate, 0, 0, envCanvas.width, envCanvas.height);
+  const envSrc = new THREE.CanvasTexture(envCanvas);
   envSrc.mapping = THREE.EquirectangularReflectionMapping;
   envSrc.colorSpace = THREE.SRGBColorSpace;
   envSrc.needsUpdate = true;
@@ -324,7 +332,7 @@ async function main() {
     hud.callout({ title: 'WELCOME BACK!', sub: `${g.points.toLocaleString('en-US')} PTS`, fine: next ? `Next mail-in prize: ${next.name} at ${next.points.toLocaleString('en-US')} points.` : '', hold: 4 });
   }, 900);
   hud.el.prizeBtn.addEventListener('click', (e) => { e.stopPropagation(); showPrizeBoard(); });
-  addEventListener('keydown', (e) => { if ((e.key === 'p' || e.key === 'P') && !e.repeat && !e.ctrlKey && !e.metaKey && !g.away) showPrizeBoard(); });
+  addEventListener('keydown', (e) => { if ((e.key === 'p' || e.key === 'P') && !e.repeat && !e.ctrlKey && !e.metaKey && !g.away && !room.editing) showPrizeBoard(); });
 
   function addPrize(name) { save.prizes[name] = (save.prizes[name] || 0) + 1; }
   function showPrizeBoard() {
@@ -341,7 +349,7 @@ async function main() {
         [`<b>${word}</b> letters`, '', `<span class="spell">${spelled}</span>`],
         ...(save.sets ? [['Words spelled', '', save.sets]] : []),
         ...(save.rounds ? [['Shooting rounds', '', `${save.rounds} · best ${(save.roundBest || 0).toLocaleString('en-US')} pts`]] : []),
-        ...(T.feel.capFling || save.rounds ? [['Things in the room hit', '', `${Object.keys(save.targets || {}).length} / ${(targets.targets || []).length}`]] : []),
+        ...(T.feel.capFling || save.rounds ? [['Things in the room hit', '', `${everHit()} / ${room.total}`]] : []),
         [next ? `Next mail-in: ${next.name}` : 'Every mail-in prize won', '', next ? `${(next.points - g.points).toLocaleString('en-US')} pts to go` : ''],
       ],
       button: 'BACK ▶',
@@ -418,6 +426,7 @@ async function main() {
   canvas.addEventListener('pointerdown', (e) => {
     toLocal(e);
     sound.unlock();
+    if (room.editing) return;
     if (g.intro) { endIntro(); return; }
     if (g.away) return;
     mouse.down = true;
@@ -468,6 +477,7 @@ async function main() {
     if (b.shaken <= 0) { b.shaken = 0; hud.settled(); sound.play('clunk', { gain: 0.15, rate: 1.6 }); }
   }
   const release = (e) => {
+    if (room.editing) { mouse.down = false; return; }
     mouse.down = false;
     if (g.round) {
       const r = g.round;
@@ -856,7 +866,7 @@ async function main() {
     if (!T.feel.bladderRun || !g.bladderShown || g.away || g.runQueued || g.run.bottles < 1) return;
     g.runQueued = 'chose';
   }
-  addEventListener('keydown', (e) => { if ((e.key === 'r' || e.key === 'R') && !e.repeat && !e.ctrlKey && !e.metaKey) chooseRun(); });
+  addEventListener('keydown', (e) => { if ((e.key === 'r' || e.key === 'R') && !e.repeat && !e.ctrlKey && !e.metaKey && !room.editing) chooseRun(); });
   hud.el.bGo.addEventListener('click', (e) => { e.stopPropagation(); sound.unlock(); chooseRun(); });
 
   // Off to the bathroom: footsteps, a door, relief, a flush, then the run's card.
@@ -1123,7 +1133,7 @@ async function main() {
     // after the pop the opener is put away (once its kick has played) and you get a hand to grab the cap
     const grabbing = g.state === 'flying' || g.state === 'landed' || reading;
     const openerOut = !grabbing || (g.state === 'flying' && time - (g.popAt ?? -9) < 0.3);
-    opener.root.visible = (mouse.inside || g.state === 'hooked') && openerOut && !g.intro && !g.introRising && roundK < 0.01;
+    opener.root.visible = (mouse.inside || g.state === 'hooked') && openerOut && !g.intro && !g.introRising && roundK < 0.01 && !room.editing;
     canvas.style.cursor = openerOut ? 'none' : (g.state === 'flipping' || g.state === 'inspect') ? 'grabbing' : 'grab';
     if (g.state === 'landed' && capUnderMouse()) {
       glint.position.copy(g.flying.cap.group.position).add(new THREE.Vector3(0, 0.6, 0));
@@ -1232,8 +1242,24 @@ async function main() {
   }
 
   // ---------- cap fling (experiment): flick a loser at something in the room ----------
-  let targets = { firstBonus: 0, targets: [] };
-  fetch(`config/targets.json?v=${Date.now()}`, { cache: 'no-store' }).then((r) => r.json()).then((j) => { targets = j; }).catch((e) => console.warn('Could not load config/targets.json', e));
+  const everHit = () => Object.keys(save.targets || {}).filter((k) => room.things.some((t) => t.kind === k) || room.bg.some((t) => t.kind === k)).length;
+  // the sounds of a hit: every role the target lists, together. A thing that was already broken just gets a dull knock.
+  const loops = {};
+  function hitSound(role) {
+    if (sound.has(role)) sound.play(role);
+    else if (role === 'hard') sound.thud(1);
+    else if (['boing', 'thud', 'deflate', 'clatter', 'splat'].includes(role)) sound[role]();
+    else sound.thud(0);
+  }
+  function playHit(t, broke) {
+    if (t.isThing && !broke) { sound.thud(0.7); sound.play('tink', { gain: 0.35, rate: 1.2 }); return; }
+    for (const s of t.sounds || []) hitSound(s);
+    const info = t.isThing ? t.info : t;
+    if (info.loop && !loops[t.id]) loops[t.id] = { h: sound.loop(info.loop), end: info.loopEnd };
+  }
+  function stopLoops() {
+    for (const [id, l] of Object.entries(loops)) { l.h?.stop(0.2); if (l.end) sound.play(l.end); delete loops[id]; }
+  }
   const isLoser = (i) => !!(i && (i.ruined || !i.entry || !prizes.isWin(i.entry)));
   function canFling() { return !!(T.feel.capFling && isLoser(g.inspect)); }
   function startFling(ax, ay, speed) {
@@ -1253,7 +1279,7 @@ async function main() {
     startDrink(g.bottle);
     hintForState();
   }
-  const targetAt = (u, v) => (targets.targets || []).find((tg) => u >= tg.rect[0] && u <= tg.rect[2] && v >= tg.rect[1] && v <= tg.rect[3]) || null;
+  const targetAt = (u, v) => room.targetAt(u, v);
   // where the crosshair is: the cursor, wobbling with your caffeine shakes
   function aimPoint() {
     const k = 45 * T.feel.flingScatter * pxScale();
@@ -1275,21 +1301,21 @@ async function main() {
   function landFling(f) {
     const t = targetAt(f.u, f.v);
     if (!t) {
-      if (f.v > 0.53) sound.play('clink', { gain: 0.45, rate: 0.9 }); else sound.thud(0.3);   // the desk, or a bare wall
+      sound.thud(0.3); sound.clatter();   // a bare wall or the floor
       hud.hitFx(f.u, f.v, false);
       return;
     }
     save.targets ??= {};
-    const first = !save.targets[t.id];
-    save.targets[t.id] = (save.targets[t.id] || 0) + 1;
-    const pts = (t.points || 0) + (first ? targets.firstBonus || 0 : 0);
+    const first = !save.targets[t.kind];
+    save.targets[t.kind] = (save.targets[t.kind] || 0) + 1;
+    const pts = (t.points || 0) + (first ? room.firstBonus : 0), name = t.name, say = t.say || 'HIT!';
     g.points += pts;
     g.stats.flingHits++;
-    ({ ricochet: () => sound.play('ricochet'), glass: () => sound.play('glass'), boing: () => sound.boing(), hard: () => sound.thud(1) }[t.sound] || (() => sound.thud(0)))();
+    playHit(t, room.hit(t, time));
     hud.hitFx(f.u, f.v, true);
-    hud.pointsTick(pts, [t.name, ...(first ? ['FIRST HIT!'] : [])]);
+    hud.pointsTick(pts, [name, ...(first ? ['FIRST HIT!'] : [])]);
     hud.setPoints(g.points, prizes.grand.points, pts);
-    hud.callout({ title: t.say || 'HIT!', sub: `${t.name} +${pts}`, fine: first ? 'First time! Bonus points.' : '', win: first, hold: 1.8 });
+    hud.callout({ title: say, sub: `${name} +${pts}`, fine: first ? 'First time! Bonus points.' : '', win: first, hold: 1.8 });
     shake.add(0.08);
     sound.coin();
     checkTiers(2);
@@ -1303,6 +1329,8 @@ async function main() {
   // to throw. Hold the button to steady your hand (too long and your arm tires), let go to throw.
   // Hits in a row build a combo; things you hit react; sometimes a fly turns up.
   save.jar ??= 0; save.rounds ??= 0; save.roundBest ??= 0;
+  // the jet poster used to be a background target called "jetposter"
+  if (save.targets?.jetposter) { save.targets.poster = (save.targets.poster || 0) + save.targets.jetposter; delete save.targets.jetposter; }
   hud.setJar(save.jar, T.round.jarSize);
   if (save.jar >= T.round.jarSize && T.round.enabled) g.roundQueued = true;
   let roundK = 0, deskHidden = false;
@@ -1342,6 +1370,8 @@ async function main() {
     if (ammo <= 0) return;
     save.jar = 0; writeSave();
     hud.setJar(0, T.round.jarSize);
+    if (T.round.repair) room.repairAll();
+    room.live = true;
     g.round = {
       n: save.rounds + 1, phase: 'in', t: 0, ammo, shots: 0, hits: 0, combo: 0, bestCombo: 0, points: 0, hitIds: new Set(),
       held: null, reloadAt: 0, flights: [], pressing: false, holdT: 0, steady: 0, seed: Math.random() * 100,
@@ -1387,7 +1417,8 @@ async function main() {
     });
     r.reloadAt = r.t + T.round.reload;
     g.stats.flings++;
-    sound.whoosh(0.9);
+    sound.play('flick', { rate: rand(0.95, 1.15) });
+    sound.whoosh(0.9, 0.3 + dist / 1000);
     hud.round({ ammo: r.ammo });
     hintForState();
   }
@@ -1401,7 +1432,7 @@ async function main() {
     else t = targetAt(p.u, p.v);
     if (!t && !isFly) {
       r.combo = 0;
-      if (p.v > 0.53) sound.play('clink', { gain: 0.45, rate: 0.9 }); else sound.thud(0.3);
+      sound.thud(0.3); sound.clatter();
       hud.hitFx(f.su, f.sv, false);
       hud.roundPop(f.su, f.sv, 'MISS', '', false);
       hud.round({ combo: 0 });
@@ -1420,16 +1451,17 @@ async function main() {
       shake.add(0.2);
     } else {
       save.targets ??= {};
-      const firstEver = !save.targets[t.id];
-      save.targets[t.id] = (save.targets[t.id] || 0) + 1;
+      const firstEver = !save.targets[t.kind];
+      save.targets[t.kind] = (save.targets[t.kind] || 0) + 1;
       const fresh = !r.hitIds.has(t.id);
       r.hitIds.add(t.id);
-      pts = Math.round((t.points || 0) * mult) + (fresh ? R.newTargetBonus : 0) + (firstEver ? targets.firstBonus || 0 : 0);
+      pts = Math.round((t.points || 0) * mult) + (fresh ? R.newTargetBonus : 0) + (firstEver ? room.firstBonus : 0);
       if (firstEver) extra.push('FIRST HIT EVER!');
       say = t.say || 'HIT!';
-      ({ ricochet: () => sound.play('ricochet'), glass: () => sound.play('glass'), boing: () => sound.boing(), hard: () => sound.thud(1) }[t.sound] || (() => sound.thud(0)))();
-      backdrop.react(t.react || 'jiggle', t.rect, time);
-      shake.add(0.06);
+      const broke = room.hit(t, time);   // after the points: a broken thing is worth less from now on
+      playHit(t, broke);
+      if (broke) r.broke = (r.broke || 0) + 1;
+      shake.add(broke ? 0.12 : 0.05);
     }
     if (r.combo >= 2) extra.unshift(`×${+mult.toFixed(2)}`);
     r.points += pts; g.points += pts;
@@ -1485,6 +1517,7 @@ async function main() {
     const r = g.round;
     r.phase = 'card';
     hud.aim(null);
+    stopLoops();
     save.rounds++;
     const record = r.points > (save.roundBest || 0);
     if (record) save.roundBest = r.points;
@@ -1498,9 +1531,10 @@ async function main() {
         ['Hits', '', `${r.hits} / ${r.shots}`],
         ['Best combo', '', r.bestCombo >= 2 ? `×${r.bestCombo}` : '–'],
         ['Different things hit', '', r.hitIds.size],
+        ['Things broken', '', r.broke || 0],
         ...(r.flyCame ? [['The fly', '', r.flyHit ? 'SPLAT!' : 'got away']] : []),
         ['Best round', '', `${(save.roundBest || 0).toLocaleString('en-US')} pts`],
-        ['Things in the room hit (ever)', '', `${Object.keys(save.targets || {}).length} / ${(targets.targets || []).length}`],
+        ['Things in the room hit (ever)', '', `${everHit()} / ${room.total}`],
       ],
       button: 'BACK TO DRINKING ▶',
       onContinue: () => { r.phase = 'out'; hud.round({ on: false }); },
@@ -1514,9 +1548,13 @@ async function main() {
     roundK += (want - roundK) * (1 - Math.exp(-dt * (want ? 4 : 5)));
     if (Math.abs(want - roundK) < 0.002) roundK = want;
     const e = smooth(roundK), z = 1 + (R.zoom - 1) * e, half = 0.5 / z;
-    backdrop.sharp = e; backdrop.zoom = z;
-    backdrop.center.set(0.5 + (clamp(R.centerX, half, 1 - half) - 0.5) * e, 0.5 + (clamp(R.centerY, half, 1 - half) - 0.5) * e);
-    if ((roundK > 0.02) !== deskHidden) setDeskVisible(roundK <= 0.02);
+    backdrop.maxZoom = Math.max(1, R.zoom);
+    if (!room.editing) {   // the layout editor has its own view of the room
+      backdrop.sharp = e; backdrop.zoom = z;
+      backdrop.center.set(0.5 + (clamp(R.centerX, half, 1 - half) - 0.5) * e, 0.5 + (clamp(R.centerY, half, 1 - half) - 0.5) * e);
+    }
+    const hideDesk = roundK > 0.02 || room.editing;
+    if (hideDesk !== deskHidden) setDeskVisible(!hideDesk);
     canvas.classList.toggle('roundCursor', !!r);
     if (!r) return null;
     r.t += dt;
@@ -1524,6 +1562,7 @@ async function main() {
     if (r.phase === 'out') {
       if (roundK <= 0.002) {
         g.round = null;
+        room.live = false;
         hud.round({ on: false });
         checkTiers(0.4); refreshProgress();
         if (g.state === 'ready') g.readyAt = performance.now();
@@ -1575,10 +1614,9 @@ async function main() {
   }
   // a soft glow over whatever you're aiming at (fades in and out)
   function setAimHighlight(target, dt) {
-    if (target) aimHi.rect = target.rect;
+    if (target) aimHi.target = target;
     aimHi.amt += ((target ? 1 : 0) - aimHi.amt) * (1 - Math.exp(-dt * 14));
-    backdrop.hiRect = aimHi.amt > 0.01 ? aimHi.rect : null;
-    backdrop.hiAmt = aimHi.amt;
+    room.update(time, aimHi.amt > 0.01 ? aimHi.target : null, aimHi.amt);
   }
 
   function updateInspect(dt) {
@@ -1740,7 +1778,7 @@ async function main() {
     setAimHighlight(aimed || aimedR, realDt);
     updateSwap(dt);
     // a full cap jar: the round starts once the next bottle is in your hand
-    if (g.roundQueued && !g.round && T.round.enabled && g.state === 'ready' && !g.swap && !g.drinking && !g.away && !g.runQueued
+    if (g.roundQueued && !g.round && !room.editing && T.round.enabled && g.state === 'ready' && !g.swap && !g.drinking && !g.away && !g.runQueued
       && !g.statsOpen && !g.intro && !g.introRising && g.p < 0.001 && performance.now() - g.readyAt > 600) startRound();
     g.bottle.update(dt);
     g.bottle.foamHead.update(dt, MOUTH_R);
@@ -1763,6 +1801,7 @@ async function main() {
     g.cap = cap;
     return true;
   }
+  const editor = new RoomEditor(room, backdrop, { canvas, frame: frameEl, setHint: (s) => setHint(s), onExit: () => hintForState(), canEdit: () => !g.round && !g.away && !g.intro && !g.introRising });
   buildGui(sound, {
     newBottle: () => {
       if (g.swap || g.drinking || g.statsOpen || g.state === 'hooked') return;
@@ -1787,7 +1826,8 @@ async function main() {
     giveLetters: () => { for (const c of 'FIGHTERET') save.letters[c] = Math.max(save.letters[c] || 0, [...'FIGHTERJET'].filter((x) => x === c).length); writeSave(); refreshProgress(); return 'All letters but J'; },
     prizeBoard: () => showPrizeBoard(),
     playIntro: () => { location.search = '?intro=1'; },
-    showTargets: (on) => hud.showTargets(on ? targets.targets || [] : []),
+    editor,
+    spriteNames: () => Object.keys(room.sprites),
     addCaffeine: (n) => { g.caffeine = Math.max(0, g.caffeine + n); },
     addFull: (n) => { g.full = Math.max(0, g.full + n); },
     calmDown: () => { g.caffeine = 0; },
@@ -1803,7 +1843,7 @@ async function main() {
 
   // expose for debugging in the console
   window.PDA = {
-    g, T, scene, camera, backdrop, save, sound, mouse, renderer, foam, hud, prizes, opener,
+    g, T, scene, camera, backdrop, room, editor, save, sound, mouse, renderer, foam, hud, prizes, opener,
     fn: { startRound, endRound, throwRoundCap, startRun, pop, startFlip, startPutDown, startDrink, startSwap, slip, shakeBottle, shakeGap, jitter },
   };
   requestAnimationFrame(tick);

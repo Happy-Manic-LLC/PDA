@@ -2,3 +2,4 @@ config/tuning.backup.json
 node_modules/
 .DS_Store
 Thumbs.db
+config/room.backup.json

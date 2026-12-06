@@ -1,0 +1,237 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Please Drink Again: import art</title>
+<style>
+  body { background: #2b3440; color: #eee; font: 14px system-ui, sans-serif; margin: 16px; }
+  button { font: 700 15px system-ui; padding: .5em 1em; cursor: pointer; }
+  #log { white-space: pre-wrap; font: 12px ui-monospace, monospace; margin: 12px 0; color: #bcd; }
+  .grid { display: flex; flex-wrap: wrap; gap: 10px; }
+  .card { background: repeating-conic-gradient(#56606c 0 25%, #4a535e 0 50%) 0 0 / 20px 20px; padding: 4px; border-radius: 4px; }
+  .card div { font: 11px ui-monospace, monospace; background: #0008; padding: 2px 4px; }
+  canvas { display: block; }
+</style>
+<h2>Import art</h2>
+<p>Reads the source art from the project folder (the one above <code>game</code>) and writes game-ready copies into <code>game/assets/img</code>.
+Run the game with <code>npm start</code> first, then open this page from it. Each card shows the trimmed sprite with its hit shape (yellow), where it stands (red cross) and its base (green).</p>
+<p><button id="go">Import everything</button> <button id="goSprites">Sprites only</button> <button id="goPlate">Backdrop only</button></p>
+<div id="log"></div>
+<div class="grid" id="grid"></div>
+<script type="module">
+// ---------- settings ----------
+const PLATE_SRC = 'room-plate-empty_upscale.webp';   // the empty room
+const PLATE_WIDTH = 3840;                            // width of the copy the game loads
+const SPRITE_DIR = 'targets';                        // one sheet per thing: intact on the left, destroyed on the right
+const SPRITE_MAX = 512;                              // longest side of the intact sprite in the game copy (px)
+// Per-sheet options. mount: 'floor' (stands on its base) or 'wall' (hangs). glass: see-through where the picture is dark.
+// outline: how solid a pixel must be (0-255) to count for the hit shape.
+const OPTIONS = {
+  neon: { mount: 'wall', outline: 150 },
+  poster: { mount: 'wall' },
+  bottle: { glass: true },
+};
+
+const $ = (s) => document.querySelector(s);
+const log = (...a) => { $('#log').textContent += a.join(' ') + '\n'; };
+const loadImg = async (src) => { const i = new Image(); i.src = src; await i.decode(); return i; };
+const toBlob = (c, type, q) => new Promise((r) => c.toBlob(r, type, q));
+async function save(path, body) {
+  const r = await fetch('/api/save-asset?path=' + encodeURIComponent(path), { method: 'POST', body });
+  if (!r.ok) throw new Error('Could not save ' + path + ': ' + (await r.text()));
+}
+
+async function importPlate() {
+  log('Backdrop: loading', PLATE_SRC, '...');
+  const img = await loadImg('/_src/' + PLATE_SRC);
+  const w = Math.min(PLATE_WIDTH, img.naturalWidth), h = Math.round(w * img.naturalHeight / img.naturalWidth);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d'); x.imageSmoothingQuality = 'high';
+  x.drawImage(img, 0, 0, w, h);
+  const blob = await toBlob(c, 'image/webp', 0.88);
+  await save('assets/img/room-empty.webp', blob);
+  log(`Backdrop: ${img.naturalWidth} x ${img.naturalHeight} -> assets/img/room-empty.webp ${w} x ${h}, ${(blob.size / 1e6).toFixed(2)} MB`);
+}
+
+// ---------- sprites ----------
+function bboxOf(a, w, h, x0, x1, th) {
+  let l = 1e9, t = 1e9, r = -1, b = -1;
+  for (let y = 0; y < h; y++) for (let x = x0; x < x1; x++) if (a[y * w + x] > th) { if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y; }
+  return r < 0 ? null : { l, t, r: r + 1, b: b + 1 };
+}
+// the empty gap between the two states, looked for around the middle of the sheet
+function findSplit(a, w, h) {
+  const empty = [];
+  for (let x = 0; x < w; x++) { let any = false; for (let y = 0; y < h; y += 2) if (a[y * w + x] > 24) { any = true; break; } empty.push(!any); }
+  let best = null, run = null;
+  for (let x = Math.floor(w * 0.25); x <= Math.ceil(w * 0.75); x++) {
+    if (x < w && empty[x] && x < Math.ceil(w * 0.75)) { run = run || { a: x, b: x }; run.b = x; }
+    else if (run) { const d = Math.abs((run.a + run.b) / 2 - w / 2); const len = run.b - run.a + 1; if (len >= 4 && (!best || len - d * 0.5 > best.score)) best = { ...run, score: len - d * 0.5 }; run = null; }
+  }
+  return best ? Math.round((best.a + best.b) / 2) : Math.round(w / 2);
+}
+// polygons around the solid parts of one state, in source pixels
+function outlines(a, w, box, th) {
+  const bw = box.r - box.l, bh = box.b - box.t;
+  const cell = Math.max(1, Math.max(bw, bh) / 150);
+  const gw = Math.ceil(bw / cell) + 4, gh = Math.ceil(bh / cell) + 4;   // 2 cells of margin all round
+  let m = new Uint8Array(gw * gh);
+  for (let y = box.t; y < box.b; y++) for (let x = box.l; x < box.r; x++) if (a[y * w + x] > th) m[(Math.floor((y - box.t) / cell) + 2) * gw + Math.floor((x - box.l) / cell) + 2] = 1;
+  // grow by one cell so a near miss still counts
+  const d = new Uint8Array(m);
+  for (let y = 1; y < gh - 1; y++) for (let x = 1; x < gw - 1; x++) if (m[y * gw + x]) { d[y * gw + x - 1] = d[y * gw + x + 1] = d[(y - 1) * gw + x] = d[(y + 1) * gw + x] = 1; }
+  m = d;
+  const F = (x, y) => x >= 0 && y >= 0 && x < gw && y < gh && m[y * gw + x] === 1;
+  // label the parts (4-connected)
+  const lab = new Int32Array(gw * gh), parts = [];
+  for (let i = 0; i < m.length; i++) {
+    if (!m[i] || lab[i]) continue;
+    const id = parts.length + 1, stack = [i]; let area = 0; lab[i] = id;
+    while (stack.length) {
+      const p = stack.pop(); area++;
+      const px = p % gw, py = (p / gw) | 0;
+      for (const [nx, ny] of [[px - 1, py], [px + 1, py], [px, py - 1], [px, py + 1]]) { const q = ny * gw + nx; if (F(nx, ny) && !lab[q]) { lab[q] = id; stack.push(q); } }
+    }
+    parts.push({ id, start: i, area });
+  }
+  const total = parts.reduce((s, p) => s + p.area, 0);
+  const polys = [];
+  for (const part of parts) {
+    if (part.area < Math.max(6, total * 0.004)) continue;   // specks
+    // walk the edge with the solid part on the right, starting along the top of its top-left cell
+    const sx = part.start % gw, sy = (part.start / gw) | 0;
+    let cx = sx, cy = sy, dir = 0;   // 0 east, 1 south, 2 west, 3 north
+    const pts = [[cx, cy]];
+    const R = [[0, 0], [-1, 0], [-1, -1], [0, -1]], L = [[0, -1], [0, 0], [-1, 0], [-1, -1]], D = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+    for (let guard = 0; guard < 200000; guard++) {
+      const r = F(cx + R[dir][0], cy + R[dir][1]), l = F(cx + L[dir][0], cy + L[dir][1]);
+      const nd = !r ? (dir + 1) % 4 : l ? (dir + 3) % 4 : dir;
+      if (nd !== dir && guard > 0) pts.push([cx, cy]);
+      dir = nd;
+      // after a right turn the cell ahead-right may still be missing: turn again next step without moving
+      if (!r && !F(cx + R[dir][0], cy + R[dir][1])) continue;
+      cx += D[dir][0]; cy += D[dir][1];
+      if (cx === sx && cy === sy) break;
+    }
+    const simp = simplify(pts, 1.1);
+    if (simp.length >= 3) polys.push(simp.map(([x, y]) => [box.l + (x - 2) * cell, box.t + (y - 2) * cell]));
+  }
+  return polys;
+}
+// Ramer-Douglas-Peucker on a closed loop
+function simplify(pts, eps) {
+  if (pts.length < 8) return pts;
+  let far = 0, fd = -1;
+  for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[0][0], pts[i][1] - pts[0][1]); if (d > fd) { fd = d; far = i; } }
+  const rdp = (a) => {
+    if (a.length < 3) return a;
+    const [x1, y1] = a[0], [x2, y2] = a[a.length - 1], len = Math.hypot(x2 - x1, y2 - y1) || 1e-9;
+    let idx = 0, md = 0;
+    for (let i = 1; i < a.length - 1; i++) { const d = Math.abs((y2 - y1) * a[i][0] - (x2 - x1) * a[i][1] + x2 * y1 - y2 * x1) / len; if (d > md) { md = d; idx = i; } }
+    if (md <= eps) return [a[0], a[a.length - 1]];
+    return [...rdp(a.slice(0, idx + 1)).slice(0, -1), ...rdp(a.slice(idx))];
+  };
+  const A = rdp(pts.slice(0, far + 1)), B = rdp([...pts.slice(far), pts[0]]);
+  return [...A.slice(0, -1), ...B.slice(0, -1)];
+}
+
+async function importSprites() {
+  const names = (await (await fetch('/api/src-list?dir=' + SPRITE_DIR)).json()).filter((n) => /\.png$/i.test(n)).map((n) => n.replace(/\.png$/i, '')).sort();
+  log('Sprites:', names.join(', '));
+  const manifest = { _help: 'Written by tools/import-art.html. Sizes are in units of the intact sprite height; x right, y down, from the point where the thing stands (floor) or its middle (wall).', sprites: {} };
+  $('#grid').textContent = '';
+  for (const name of names) {
+    const opt = OPTIONS[name] || {}, mount = opt.mount || 'floor', th = opt.outline || 128;
+    const img = await loadImg(`/_src/${SPRITE_DIR}/${name}.png`);
+    const w = img.naturalWidth, h = img.naturalHeight;
+    const src = document.createElement('canvas'); src.width = w; src.height = h;
+    const sx = src.getContext('2d', { willReadFrequently: true });
+    sx.drawImage(img, 0, 0);
+    const id = sx.getImageData(0, 0, w, h), d = id.data;
+    const a = new Uint8Array(w * h);
+    for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3];
+    if (opt.glass) {
+      // Clear glass painted over a plain backdrop: find the usual colour of the body (what shows through
+      // the glass) and make a pixel see-through the closer it is to that. Highlights and dark edges stay solid.
+      const hist = [new Uint32Array(256), new Uint32Array(256), new Uint32Array(256)]; let n = 0;
+      for (let i = 0; i < a.length; i++) if (a[i] > 200) { hist[0][d[i * 4]]++; hist[1][d[i * 4 + 1]]++; hist[2][d[i * 4 + 2]]++; n++; }
+      const med = hist.map((hh) => { let s = 0; for (let v = 0; v < 256; v++) { s += hh[v]; if (s >= n / 2) return v; } return 128; });
+      const GLASS_FLOOR = 0.14, GLASS_GAIN = 3.6;
+      for (let i = 0; i < a.length; i++) {
+        if (!a[i]) continue;
+        const dist = Math.max(Math.abs(d[i * 4] - med[0]), Math.abs(d[i * 4 + 1] - med[1]), Math.abs(d[i * 4 + 2] - med[2])) / 255;
+        d[i * 4 + 3] = Math.round(a[i] * Math.min(1, GLASS_FLOOR + dist * GLASS_GAIN));
+      }
+      sx.putImageData(id, 0, 0);
+    }
+    const split = findSplit(a, w, h);
+    const boxes = [bboxOf(a, w, h, 0, split, 6), bboxOf(a, w, h, split, w, 6)];
+    if (!boxes[0] || !boxes[1]) { log(`  ${name}: could not find two states, skipped`); continue; }
+    const H = boxes[0].b - boxes[0].t;                      // the unit: intact height in source px
+    const scale = Math.min(1, SPRITE_MAX / Math.max(boxes[0].r - boxes[0].l, H));
+    const entry = { mount, states: {} };
+    const anchors = [];
+    ['intact', 'broken'].forEach((state, k) => {
+      const box = boxes[k];
+      let ax, ay, base;
+      if (mount === 'floor') {
+        // where it stands: the middle of what touches the ground (the lowest few rows)
+        const band = Math.max(4, Math.round((box.b - box.t) * 0.03));
+        let l = 1e9, r = -1;
+        for (let y = box.b - band; y < box.b; y++) for (let x = box.l; x < box.r; x++) if (a[y * w + x] > 128) { if (x < l) l = x; if (x > r) r = x; }
+        if (r < 0) { l = box.l; r = box.r; }
+        ax = (l + r + 1) / 2; ay = box.b; base = [l, r + 1];
+      } else if (k === 0) { ax = (box.l + box.r) / 2; ay = (box.t + box.b) / 2; }
+      else { ax = anchors[0].ax + w / 2; ay = anchors[0].ay; }   // drawn in the same place in each half of the sheet
+      anchors.push({ ax, ay });
+      const n = (v) => +(v / H).toFixed(4);
+      const polys = outlines(a, w, box, th);
+      const ow = Math.max(1, Math.round((box.r - box.l) * scale)), oh = Math.max(1, Math.round((box.b - box.t) * scale));
+      const out = document.createElement('canvas'); out.width = ow; out.height = oh;
+      const ox = out.getContext('2d'); ox.imageSmoothingQuality = 'high';
+      ox.drawImage(src, box.l, box.t, box.r - box.l, box.b - box.t, 0, 0, ow, oh);
+      const file = state === 'intact' ? `${name}.webp` : `${name}_broken.webp`;
+      entry.states[state] = {
+        file, w: ow, h: oh,
+        box: [n(box.l - ax), n(box.t - ay), n(box.r - ax), n(box.b - ay)],
+        ...(base ? { base: [n(base[0] - ax), n(base[1] - ax)] } : {}),
+        shape: polys.map((p) => p.map(([x, y]) => [n(x - ax), n(y - ay)])),
+      };
+      entry.states[state]._canvas = out;
+      // preview card
+      const card = document.createElement('div'); card.className = 'card';
+      const pv = document.createElement('canvas'); const pad = 12; pv.width = ow + pad * 2; pv.height = oh + pad * 2;
+      const px = pv.getContext('2d'); px.drawImage(out, pad, pad);
+      const P = (x, y) => [pad + (x - box.l) * scale, pad + (y - box.t) * scale];
+      px.strokeStyle = '#ff0'; px.lineWidth = 1.5;
+      for (const p of polys) { px.beginPath(); p.forEach(([x, y], i) => { const q = P(x, y); i ? px.lineTo(...q) : px.moveTo(...q); }); px.closePath(); px.stroke(); }
+      const A = P(ax, ay); px.strokeStyle = '#f33'; px.lineWidth = 2; px.beginPath(); px.moveTo(A[0] - 8, A[1]); px.lineTo(A[0] + 8, A[1]); px.moveTo(A[0], A[1] - 8); px.lineTo(A[0], A[1] + 8); px.stroke();
+      if (base) { px.strokeStyle = '#3f6'; px.beginPath(); px.moveTo(...P(base[0], ay + 2)); px.lineTo(...P(base[1], ay + 2)); px.stroke(); }
+      const lab = document.createElement('div'); lab.textContent = `${file} ${ow}x${oh} · ${polys.length} part${polys.length === 1 ? '' : 's'}, ${polys.reduce((s, p) => s + p.length, 0)} points`;
+      card.append(lab, pv); $('#grid').append(card);
+    });
+    for (const st of Object.values(entry.states)) {
+      const blob = await toBlob(st._canvas, 'image/webp', 0.9);
+      await save(`assets/img/targets/${st.file}`, blob);
+      st.bytes = blob.size; delete st._canvas;
+    }
+    manifest.sprites[name] = entry;
+    log(`  ${name}: ${mount}${opt.glass ? ', glass' : ''}, split at x=${split} of ${w}, scale ${scale.toFixed(2)}, ${Object.values(entry.states).map((s) => `${s.w}x${s.h} ${(s.bytes / 1024) | 0} KB`).join(' + ')}`);
+  }
+  await save('assets/img/targets/sprites.json', JSON.stringify(manifest, null, 1));
+  log('Wrote assets/img/targets/sprites.json');
+}
+
+async function run(what) {
+  $('#log').textContent = '';
+  try {
+    if (what !== 'sprites') await importPlate();
+    if (what !== 'plate') await importSprites();
+    log('Done. Reload the game.');
+    document.title = 'done';
+  } catch (e) { log('FAILED: ' + e.message); document.title = 'failed'; console.error(e); }
+}
+$('#go').onclick = () => run('all');
+$('#goSprites').onclick = () => run('sprites');
+$('#goPlate').onclick = () => run('plate');
+const auto = new URLSearchParams(location.search).get('run');
+if (auto) run(auto);
+</script>

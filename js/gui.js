@@ -92,11 +92,31 @@ export function buildGui(sound, hooks = {}) {
   rd.add(R, 'flySpeed', 0.2, 3, 0.05).name('Fly speed');
   rd.add({ go: () => hooks.fillJar() }, 'go').name('Fill the jar (round after this bottle)');
   rd.add({ go: () => hooks.roundNow() }, 'go').name('Shooting round now');
+  // ---------- room layout ----------
+  const ed = hooks.editor;
+  const rl = gui.addFolder('Room layout (the things you can hit)').close();
+  const rs = { edit: false, shapes: false, view: false, old: 0, add: hooks.spriteNames()[0] || '' };
+  const editC = rl.add(rs, 'edit').name('Edit the room layout').onChange((v) => { if (ed.on !== v) ed.toggle(v); });
+  ed.onToggle = (v) => { rs.edit = v; editC.updateDisplay(); };
+  ed.onShapes = (v) => { rs.shapes = v; };
+  rl.add(rs, 'shapes').name('Show hit shapes').onChange((v) => { ed.showShapes = v; }).listen();
+  rl.add(rs, 'view').name('View as in a round (pushed in)').onChange((v) => { ed.roundView = v; });
+  rl.add(rs, 'old', 0, 1, 0.01).name('Old room picture on top').onChange((v) => ed.setOverlay(v));
+  rl.add(rs, 'add', hooks.spriteNames()).name('Thing to add');
+  rl.add({ add: () => ed.add(rs.add) }, 'add').name('Add it (turns editing on)');
+  rl.add({ brk: () => ed.breakAll(true) }, 'brk').name('Break everything (check the destroyed pictures)');
+  rl.add({ fix: () => ed.breakAll(false) }, 'fix').name('Repair everything');
+  rl.add(T.round, 'shadow', 0, 1, 0.01).name('Shadow strength').onChange(() => ed.touchLook());
+  rl.add(T.round, 'repair').name('Repair everything at the start of each round');
+  const layMsg = { msg: 'Click things in the room to move them' };
+  rl.add({ save: async () => { layMsg.msg = await ed.save(); } }, 'save').name('💾 Save layout (config/room.json)');
+  rl.add({ reload: async () => { layMsg.msg = await ed.reload(); } }, 'reload').name('↺ Reload the saved layout');
+  rl.add(layMsg, 'msg').name('').listen().disable();
+
   const fl = gui.addFolder('Cap fling (old: throw on the spot)').close();
   fl.add(f, 'capFling').name('Throw each loser right away');
   fl.add(f, 'throwMinDrag', 2, 80, 1).name('Drag needed to aim (px)');
   fl.add(f, 'flingScatter', 0, 3, 0.01).name('Shaky crosshair (x caffeine shakes)');
-  fl.add({ show: false }, 'show').name('Show fling targets').onChange((v) => hooks.showTargets(v));
   bl.add(f, 'bladderPerBottle', 0.02, 0.4, 0.005).name('Bladder per bottle (0.06 = ~17 bottles)');
   bl.add(f, 'bladderShowAt', 0, 0.9, 0.01).name('Gauge appears once this full');
   bl.add(f, 'bladderFillRate', 0.002, 0.08, 0.001).name('How fast it gets there (per s)');
@@ -157,7 +177,10 @@ export function buildGui(sound, hooks = {}) {
   snd.add(T.sound, 'heartPump', 0, 0.9, 0.01).name('Room ducks on each heartbeat');
   const labels = {
     pop: 'Pop (cap off)', open: 'Open (pop with tail)', hiss: 'Hiss', clink: 'Clink (cap lands, shaky opener knocks the cap)',
-    clunk: 'Clunk (bottle set down)', glug: 'Glug (drink)', burp: 'Burp (after drinking)', fizz: 'Fizz loop', spray: 'Spray (foam-over)', heart: 'Heartbeat (racing heart, one beat cut per thump)', flush: 'Flush (bathroom)', pee: 'Relief (bathroom, cut to 3 s)', ricochet: 'Ricochet (fling hits metal)', run: 'Running to the bathroom', door: 'Bathroom door slam', glass: 'Glass clink (fling hits glass)',
+    clunk: 'Clunk (bottle set down)', glug: 'Glug (drink)', burp: 'Burp (after drinking)', fizz: 'Fizz loop', spray: 'Spray (foam-over)', heart: 'Heartbeat (racing heart, one beat cut per thump)', flush: 'Flush (bathroom)', pee: 'Relief (bathroom, cut to 3 s)', ricochet: 'Ricochet (old cap fling metal hit)', run: 'Running to the bathroom', door: 'Bathroom door slam', tink: 'Tink (cap taps glass without breaking it)',
+    flick: 'Flick (firing a cap)', glass: 'Impact: glass breaking', metal: 'Impact: metal struck', metal_ping: 'Impact: metal ping (ricochet)', wood: 'Impact: wood struck',
+    crash: 'Impact: crash (heavy fall with debris)', hit_generic: 'Impact: plain hit', whoosh_hit: 'Impact: whoosh then hit', squeak: 'Blow-up chair: squeak', puncture: 'Blow-up chair: puncture',
+    tv_on: 'TV: switches on', tv_off: 'TV: switches off', tv_static_loop: 'TV: static (loops for the rest of the round)',
   };
   for (const [role, files] of Object.entries(SOUND_FILES)) {
     const r = T.sound.roles[role];
@@ -176,7 +199,7 @@ export function buildGui(sound, hooks = {}) {
     const test = { play: () => { sound.unlock(); role === 'fizz' ? sound.startFizz() : sound.play(role); } };
     fo.add(test, 'play').name('▶ Random pick (as in game)');
   }
-  const synthLabels = { punch: 'Pop punch (synth, layered on every pop)', psst: 'Gas escaping (synth, seal breaks)', creak: 'Creak (synth)', hook: 'Hook click (synth)', flip: 'Flip swish (synth)', lose: 'Lose sting (synth)', win: 'Win sting (synth)', slip: 'Slip (synth)', coin: 'Coin (deposit / cash, synth)', ding: 'Ding (opener taps the glass, synth)', steps: 'Footsteps (synth, used if the running file is off)', squirm: 'Squirming in the chair (synth)', whoosh: 'Cap fling whoosh (synth)', boing: 'Fling hits the blow-up chair (synth)', thud: 'Fling hits something soft (synth)', buzz: 'The fly buzzing (synth)', pack: 'New pack thud (synth)' };
+  const synthLabels = { punch: 'Pop punch (synth, layered on every pop)', psst: 'Gas escaping (synth, seal breaks)', creak: 'Creak (synth)', hook: 'Hook click (synth)', flip: 'Flip swish (synth)', lose: 'Lose sting (synth)', win: 'Win sting (synth)', slip: 'Slip (synth)', coin: 'Coin (deposit / cash, synth)', ding: 'Ding (opener taps the glass, synth)', steps: 'Footsteps (synth, used if the running file is off)', squirm: 'Squirming in the chair (synth)', whoosh: 'Cap in flight: whoosh (synth)', clatter: 'Missed cap clatters away (synth)', deflate: 'Blow-up chair deflating: slow hiss (synth)', boing: 'Boing (synth)', thud: 'Soft hit: thud (synth)', buzz: 'The fly buzzing (synth)', pack: 'New pack thud (synth)' };
   for (const role of SYNTH_ROLES) {
     const r = T.sound.roles[role];
     const fo = snd.addFolder(synthLabels[role]).close();

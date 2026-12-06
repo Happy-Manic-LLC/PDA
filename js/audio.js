@@ -520,15 +520,66 @@ export class Sound {
     c.connect(cf).connect(cg).connect(dest); c.start(t + 0.15); c.stop(t + 0.45);
   }
 
-  // a cap flicked across the room
-  whoosh(speed = 1) {
+  // is this a role with sound files (and not a synth)?
+  has(role) { return !!(SOUND_FILES[role] && SOUND_FILES[role].length); }
+
+  // loop a role's first enabled file until you call stop() on what this returns (null if it has none)
+  loop(role, { gain = 1, fadeIn = 0.15 } = {}) {
+    const r = this._role(role);
+    const name = (SOUND_FILES[role] || []).find((f) => r.files?.[f] !== false && this.buffers[f]);
+    if (!name) return null;
+    const src = this.ctx.createBufferSource(); src.buffer = this.buffers[name]; src.loop = true;
+    const g = this._gainNode(0), t = this.ctx.currentTime;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(r.volume * gain, t + fadeIn);
+    src.connect(g); src.start(t);
+    return {
+      stop: (fade = 0.3) => {
+        const n = this.ctx.currentTime;
+        g.gain.cancelScheduledValues(n); g.gain.setValueAtTime(g.gain.value, n); g.gain.linearRampToValueAtTime(0, n + fade);
+        src.stop(n + fade + 0.05);
+      },
+    };
+  }
+
+  // a cap spinning through the air for dur seconds: a rising whoosh, chopped by the spin
+  whoosh(speed = 1, dur = 0.4) {
     const r = this._role('whoosh'), t = this.ctx.currentTime, dest = this._gainNode(r.volume);
     const s = this.ctx.createBufferSource(); s.buffer = this.noise;
     const f = this.ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 2.5;
-    f.frequency.setValueAtTime(900, t); f.frequency.exponentialRampToValueAtTime(2600 + 1200 * speed, t + 0.12); f.frequency.exponentialRampToValueAtTime(700, t + 0.4);
+    f.frequency.setValueAtTime(900, t); f.frequency.exponentialRampToValueAtTime(2600 + 1200 * speed, t + dur * 0.3); f.frequency.exponentialRampToValueAtTime(700, t + dur);
     const g = this.ctx.createGain();
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.06); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
-    s.connect(f).connect(g).connect(dest); s.start(t, Math.random(), 0.45);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + dur * 0.15); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.02);
+    const am = this.ctx.createGain(); am.gain.value = 0.7;
+    const lfo = this.ctx.createOscillator(); lfo.frequency.setValueAtTime(36, t); lfo.frequency.linearRampToValueAtTime(22, t + dur);
+    const lg = this.ctx.createGain(); lg.gain.value = 0.3; lfo.connect(lg).connect(am.gain);
+    s.connect(f).connect(am).connect(g).connect(dest); s.start(t, Math.random(), dur + 0.05);
+    lfo.start(t); lfo.stop(t + dur + 0.1);
+  }
+  // a missed cap: it tinks off something and rattles to a stop
+  clatter() {
+    const r = this._role('clatter'), dest = this._gainNode(r.volume), p = 1 + rand(-r.pitchVar, r.pitchVar);
+    let t = this.ctx.currentTime + 0.02, gap = rand(0.09, 0.13), peak = 0.3;
+    for (let i = 0; i < 6; i++) {
+      this._ping(t, (3900 + rand(-500, 500)) * p, 0.05, peak, dest, 'triangle');
+      this._ping(t, (6100 + rand(-600, 600)) * p, 0.03, peak * 0.5, dest);
+      this._noiseBurst(t, 0.025, 5200, 1.5, peak * 0.6, dest, 'highpass');
+      t += gap; gap *= 0.68; peak *= 0.72;
+    }
+  }
+  // air leaving the blow-up chair: a long hiss that sags, with a rubbery flutter towards the end
+  deflate(dur = 1.8) {
+    const r = this._role('deflate'), t = this.ctx.currentTime + 0.05, dest = this._gainNode(r.volume);
+    const s = this.ctx.createBufferSource(); s.buffer = this.noise; s.loop = true;
+    const f = this.ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.1;
+    f.frequency.setValueAtTime(5200, t); f.frequency.exponentialRampToValueAtTime(1100, t + dur);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.42, t + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    const am = this.ctx.createGain(); am.gain.value = 0.75;
+    const lfo = this.ctx.createOscillator(); lfo.type = 'triangle'; lfo.frequency.setValueAtTime(16, t); lfo.frequency.exponentialRampToValueAtTime(5, t + dur);
+    const lg = this.ctx.createGain(); lg.gain.setValueAtTime(0.02, t); lg.gain.linearRampToValueAtTime(0.25, t + dur);
+    lfo.connect(lg).connect(am.gain);
+    s.connect(f).connect(am).connect(g).connect(dest); s.start(t, Math.random()); s.stop(t + dur + 0.1);
+    lfo.start(t); lfo.stop(t + dur + 0.1);
   }
   // hitting the blow-up chair
   boing() {

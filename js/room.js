@@ -1,0 +1,263 @@
+// The things in the room you can hit. Each one is a cut-out sprite with two pictures (intact and destroyed),
+// a hit shape traced from its outline, and a soft shadow. Where they stand comes from config/room.json
+// (edit it with the layout editor, js/roomedit.js), what they are worth from config/targets.json, and the
+// pictures and shapes from assets/img/targets (written by tools/import-art.html).
+import * as THREE from 'three';
+import { T } from './tuning.js';
+import { spriteTexture, spriteMaterial, shadowMaterial } from './backdrop.js';
+
+const loadImage = (src) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Could not load ' + src)); i.src = src; });
+const getJson = (url) => fetch(`${url}?v=${Date.now()}`, { cache: 'no-store' }).then((r) => r.json());
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const smooth = (x) => x * x * (3 - 2 * x);
+const hash = (n) => { const x = Math.sin(n * 127.1 + 3.7) * 43758.5453; return x - Math.floor(x); };
+const QUAD = new THREE.PlaneGeometry(1, 1);
+const SPRITE_DIR = 'assets/img/targets';
+
+function inPoly(poly, x, y) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+// a soft round blob for the shadow under things that stand on something
+function blobTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.35, 'rgba(0,0,0,0.75)'); g.addColorStop(0.7, 'rgba(0,0,0,0.25)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; return t;
+}
+// a blurred copy of a sprite's outline for the shadow of things on the wall; pad = extra room all round, as a fraction of the sprite
+const SIL_PAD = 0.12;
+function silhouetteTexture(img) {
+  const s = 64 / Math.max(img.width, img.height), w = Math.max(4, Math.round(img.width * s)), h = Math.max(4, Math.round(img.height * s));
+  const px = Math.round(w * SIL_PAD), py = Math.round(h * SIL_PAD);
+  const c = document.createElement('canvas'); c.width = w + px * 2; c.height = h + py * 2;
+  const x = c.getContext('2d');
+  x.globalCompositeOperation = 'lighter'; x.globalAlpha = 1 / 9;
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) x.drawImage(img, px + dx * 2.2, py + dy * 2.2, w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; return t;
+}
+
+class Thing {
+  constructor(room, d) {
+    this.room = room; this.d = d;     // d is the layout entry; the editor changes it in place
+    this.sprite = room.sprites[d.sprite];
+    this.broken = false; this.anim = null; this.hi = 0; this.hitAt = -9; this.preview = false;
+    const st = this.sprite.states;
+    this.group = new THREE.Group(); this.rotor = new THREE.Group(); this.group.add(this.rotor);
+    this.meshB = new THREE.Mesh(QUAD, spriteMaterial(room.tex[st.broken.file]));
+    this.meshI = new THREE.Mesh(QUAD, spriteMaterial(room.tex[st.intact.file]));
+    this.rotor.add(this.meshB, this.meshI);
+    this.floor = this.sprite.mount !== 'wall';
+    this.shadow = new THREE.Mesh(QUAD, shadowMaterial(this.floor ? room.blob : room.sil[st.intact.file]));
+    room.backdrop.things.add(this.group);
+    room.backdrop.shadows.add(this.shadow);
+    this.place();
+  }
+
+  // what the game asks about a target
+  get isThing() { return true; }
+  get id() { return this.d.id; }
+  get kind() { return this.d.sprite; }
+  get info() { return this.room.kinds[this.d.sprite] || {}; }
+  get name() { const n = this.info.name || this.d.sprite.toUpperCase(); return this.broken ? `${n} (BROKEN)` : n; }
+  get points() { const p = this.info.points || 0; return this.broken ? Math.max(5, Math.round(p * this.room.brokenPoints)) : p; }
+  get say() { return this.broken ? 'ALREADY BROKEN' : this.info.say || 'HIT!'; }
+  get sounds() { return this.info.sounds || ['thud']; }
+  get react() { return this.info.react || 'rock'; }
+  get shown() { return this.broken || this.preview; }   // which picture is up (the editor can preview the destroyed one)
+  get state() { return this.sprite.states[this.shown ? 'broken' : 'intact']; }
+  get nudge() { return (this.shown && this.room.layout.nudge?.[this.d.sprite]) || [0, 0]; }
+  get pivot() { const b = this.sprite.states.intact.box; return this.react === 'swing' ? [(b[0] + b[2]) / 2, b[1]] : [0, 0]; }
+
+  // picture fraction <-> this thing's own units (its intact height = 1, from where it stands, y down)
+  local(u, v) { const d = this.d; return [(u - d.x) * this.room.backdrop.aspect / d.h * (d.flip ? -1 : 1), (v - d.y) / d.h]; }
+  toPlate(lx, ly) { const d = this.d; return [d.x + (d.flip ? -1 : 1) * lx * d.h / this.room.backdrop.aspect, d.y + ly * d.h]; }
+  contains(u, v) { const [x, y] = this.local(u, v), n = this.nudge; return this.state.shape.some((p) => inPoly(p, x - n[0], y - n[1])); }
+  inBox(u, v) { const [x, y] = this.local(u, v), b = this.state.box, n = this.nudge; return x >= b[0] + n[0] && x <= b[2] + n[0] && y >= b[1] + n[1] && y <= b[3] + n[1]; }
+  get rect() {
+    const b = this.state.box, n = this.nudge, p = this.toPlate(b[0] + n[0], b[1] + n[1]), q = this.toPlate(b[2] + n[0], b[3] + n[1]);
+    return [Math.min(p[0], q[0]), p[1], Math.max(p[0], q[0]), q[1]];
+  }
+  // the hit shape of the state it's in, as picture fractions (for the editor's overlay)
+  outline() { const n = this.nudge; return this.state.shape.map((p) => p.map(([x, y]) => this.toPlate(x + n[0], y + n[1]))); }
+
+  place() {
+    const d = this.d, A = this.room.backdrop.aspect;
+    this.group.position.set(d.x * A, 1 - d.y, 0);
+    this.group.scale.set(d.flip ? -d.h : d.h, d.h, 1);
+    const order = 10 + (d.z || 0) * 2;
+    this.meshB.renderOrder = order; this.meshI.renderOrder = order + 1; this.shadow.renderOrder = 1;
+    this.pose(0);
+  }
+
+  hit(now) {
+    this.hitAt = now;
+    if (this.broken) { this.anim = { type: 'jiggle', t0: now, dur: 0.6 }; return false; }
+    this.broken = true;
+    const type = this.react, dur = { rock: 2.4, hop: 1.2, static: 1.2, swing: 3.2, flicker: 0.9, deflate: 1.9, shatter: 0.45 }[type] || 1;
+    this.anim = { type, t0: now, dur };
+    return true;
+  }
+  repair() { this.broken = false; this.anim = null; this.hitAt = -9; this.pose(0); }
+
+  // set everything from the current state and animation; returns true while it's still moving
+  pose(now) {
+    const d = this.d, st = this.sprite.states, A = this.room.backdrop.aspect;
+    let rot = 0, dy = 0, sc = 1, sy = 1, tint = 1, k = this.broken ? 1 : 0;
+    const a = this.anim;
+    if (a) {
+      const t = now - a.t0;
+      if (a.type === 'rock') rot = 0.13 * Math.sin(15 * t) * Math.exp(-2.6 * t);
+      else if (a.type === 'hop' || a.type === 'static') { dy = t < 0.28 ? Math.sin(Math.PI * t / 0.28) * 0.09 : 0; rot = 0.05 * Math.sin(22 * t) * Math.exp(-5 * t); }
+      else if (a.type === 'swing') rot = 0.11 * Math.sin(7.5 * t) * Math.exp(-1.5 * t);
+      else if (a.type === 'flicker') { k = t < 0.08 ? 0 : t < 0.8 ? (hash(Math.floor(t * 26)) > 0.5 ? 1 : 0) : 1; if (t < 0.08) tint = 1.7; }
+      else if (a.type === 'deflate') { k = smooth(clamp(t / 1.5, 0, 1)); sy = 1 - 0.22 * k; rot = 0.02 * Math.sin(26 * t) * Math.exp(-4 * t); }
+      else if (a.type === 'shatter') sc = 1 + 0.1 * Math.exp(-14 * t);
+      else if (a.type === 'jiggle') rot = 0.035 * Math.sin(34 * t) * Math.exp(-7 * t);
+      if (t > a.dur) this.anim = null;
+    }
+    if (this.preview) k = 1;
+    // a broken screen keeps flickering while a round is on
+    if (this.react === 'static' && this.broken && this.room.live) tint = 0.86 + 0.28 * hash(Math.floor(now * 14));
+    const P = this.pivot;
+    this.rotor.position.set(P[0], -P[1] + dy, 0);
+    this.rotor.rotation.z = rot;
+    this.rotor.scale.setScalar(sc);
+    const nb = this.room.layout.nudge?.[d.sprite] || [0, 0];
+    const set = (mesh, b, n, squash) => {
+      const bw = b[2] - b[0], bh = (b[3] - b[1]) * squash;
+      mesh.scale.set(bw, bh, 1);
+      mesh.position.set((b[0] + b[2]) / 2 + n[0] - P[0], -(b[3] + n[1] - bh / 2) + P[1], 0);
+    };
+    set(this.meshI, st.intact.box, [0, 0], sy);
+    set(this.meshB, st.broken.box, nb, 1);
+    const flash = Math.max(0, 0.55 * Math.exp(-(now - this.hitAt) * 14));
+    this.meshI.visible = k < 0.999; this.meshB.visible = k > 0.001;
+    this.meshI.material.uniforms.opacity.value = 1 - k;
+    for (const m of [this.meshI, this.meshB]) { const u = m.material.uniforms; u.hi.value = this.hi; u.flash.value = flash; u.tint.value = tint; }
+    // the shadow follows the state it's in
+    const cur = k > 0.5 ? st.broken : st.intact, n = k > 0.5 ? nb : [0, 0], f = d.flip ? -1 : 1;
+    const strength = (T.round.shadow ?? 0.5) * (this.info.shadow ?? 1);
+    const su = this.shadow.material.uniforms;
+    this.shadow.visible = strength > 0.001;
+    if (this.floor) {
+      const base = cur.base || [cur.box[0], cur.box[2]], w = (base[1] - base[0]) * d.h;
+      this.shadow.position.set(d.x * A + f * ((base[0] + base[1]) / 2 + n[0]) * d.h + w * 0.07, 1 - d.y - n[1] * d.h - w * 0.012, 0);
+      this.shadow.scale.set(w * 1.55, Math.max(w * 0.3, d.h * 0.03), 1);
+      su.opacity.value = Math.min(1, strength * 1.15);
+    } else {
+      const b = cur.box, bw = (b[2] - b[0]) * d.h, bh = (b[3] - b[1]) * d.h;
+      su.map.value = this.room.sil[cur.file];
+      this.shadow.position.set(d.x * A + f * ((b[0] + b[2]) / 2 + n[0]) * d.h + d.h * 0.035, 1 - d.y - ((b[1] + b[3]) / 2 + n[1]) * d.h - d.h * 0.05, 0);
+      this.shadow.scale.set(f * bw * (1 + 2 * SIL_PAD), bh * (1 + 2 * SIL_PAD), 1);
+      su.opacity.value = Math.min(1, strength * 0.9);
+    }
+    return !!this.anim || flash > 0.004;
+  }
+
+  dispose() {
+    this.room.backdrop.things.remove(this.group);
+    this.room.backdrop.shadows.remove(this.shadow);
+    this.meshI.material.dispose(); this.meshB.material.dispose(); this.shadow.material.dispose();
+  }
+}
+
+export class Room {
+  constructor(backdrop) {
+    this.backdrop = backdrop;
+    this.sprites = {}; this.kinds = {}; this.bg = []; this.things = [];
+    this.tex = {}; this.sil = {}; this.blob = blobTexture();
+    this.layout = { things: [], nudge: {} };
+    this.firstBonus = 0; this.brokenPoints = 0.1;
+    this.live = false;          // a shooting round is on
+    this.editing = false;
+    this._hi = null; this._moving = false;
+  }
+
+  async load() {
+    const [man, layout] = await Promise.all([getJson(`${SPRITE_DIR}/sprites.json`), getJson('config/room.json'), this.loadTargets()]);
+    this.sprites = man.sprites || {};
+    const files = Object.values(this.sprites).flatMap((s) => Object.values(s.states).map((st) => st.file));
+    await Promise.all(files.map(async (f) => {
+      const img = await loadImage(`${SPRITE_DIR}/${f}`);
+      this.tex[f] = spriteTexture(img);
+      this.sil[f] = silhouetteTexture(img);
+    }));
+    this.setLayout(layout);
+  }
+  async loadTargets() {
+    const j = await getJson('config/targets.json');
+    this.kinds = j.kinds || {};
+    this.bg = (j.targets || []).map((t) => ({ kind: t.id, sounds: t.sound ? [t.sound] : ['thud'], ...t }));
+    this.firstBonus = j.firstBonus || 0;
+    this.brokenPoints = j.brokenPoints ?? 0.1;
+  }
+
+  setLayout(layout) {
+    for (const t of this.things) t.dispose();
+    this.things = [];
+    this.layout = { ...layout, things: (layout.things || []).filter((d) => this.sprites[d.sprite]).map((d) => ({ ...d })), nudge: { ...(layout.nudge || {}) } };
+    for (const d of this.layout.things) this.things.push(new Thing(this, d));
+    this.backdrop.dirty = true;
+  }
+  add(sprite, x = 0.5, y = 0.3) {
+    let n = 1; while (this.things.some((t) => t.id === `${sprite}${n}`)) n++;
+    const like = this.things.find((t) => t.kind === sprite);
+    const d = { id: `${sprite}${n}`, sprite, x, y, h: like ? like.d.h : 0.12, z: Math.max(0, ...this.things.map((t) => t.d.z || 0)) };
+    this.layout.things.push(d);
+    const t = new Thing(this, d); this.things.push(t); this.backdrop.dirty = true;
+    return t;
+  }
+  remove(t) {
+    t.dispose();
+    this.things = this.things.filter((x) => x !== t);
+    this.layout.things = this.layout.things.filter((d) => d !== t.d);
+    this.backdrop.dirty = true;
+  }
+
+  // front to back: higher layers first, later in the list first on a tie
+  ordered() { return this.things.map((t, i) => [t, i]).sort((a, b) => (b[0].d.z || 0) - (a[0].d.z || 0) || b[1] - a[1]).map((p) => p[0]); }
+  targetAt(u, v) {
+    return this.ordered().find((t) => t.contains(u, v))
+      || this.bg.find((t) => u >= t.rect[0] && u <= t.rect[2] && v >= t.rect[1] && v <= t.rect[3]) || null;
+  }
+  // how many different kinds of thing there are to hit
+  get total() { return new Set([...this.things.map((t) => t.kind), ...this.bg.map((t) => t.kind)]).size; }
+
+  // returns true if this hit broke something
+  hit(target, now) {
+    if (!target.isThing) { this.backdrop.react(target.react || 'jiggle', target.rect, now); return false; }
+    const broke = target.hit(now);
+    this.backdrop.dirty = true;
+    return broke;
+  }
+  repairAll() {
+    if (!this.things.some((t) => t.broken)) return;
+    for (const t of this.things) t.repair();
+    this.backdrop.dirty = true;
+  }
+  get anyBroken() { return this.things.some((t) => t.broken); }
+
+  // every frame: hiTarget glows by hiAmt (0-1)
+  update(now, hiTarget, hiAmt) {
+    let moving = false;
+    for (const t of this.things) {
+      const hi = t === hiTarget ? hiAmt : 0;
+      if (hi !== t.hi) moving = true;
+      t.hi = hi;
+      if (t.pose(now)) moving = true;
+    }
+    const bg = hiTarget && !hiTarget.isThing && hiAmt > 0.01 ? hiTarget : null;
+    this.backdrop.hiRect = bg ? bg.rect : null;
+    this.backdrop.hiAmt = hiAmt;
+    // redo the blurred copy while anything moves, and once more when it stops
+    this.backdrop.animating = moving || this._moving;
+    this._moving = moving;
+  }
+}

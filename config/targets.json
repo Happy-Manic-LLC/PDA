@@ -1,27 +1,39 @@
 {
   "_help": [
-    "Cap fling targets: things in the room photo you can hit with a flicked losing cap.",
-    "rect: [left, top, right, bottom] as fractions of the room picture (0,0 = top left, 1,1 = bottom right). Turn on 'Show fling targets' in the Debug folder to see them.",
-    "The first target in the list that contains the aim point wins, so put small targets before big ones.",
-    "points: jet points for a hit. firstBonus: extra points the first time you ever hit it.",
-    "sound: ricochet (metal), glass, boing, thud (soft) or hard (wood/plastic).",
-    "say: the line in the HUD starburst.",
-    "react: what it does when hit: jiggle, swing (hangs from the top), spin, flicker (lights), static (screens) or squash (bouncy)."
+    "What you can hit with a thrown cap, and what each hit is worth.",
+    "'kinds' are the cut-out things in the room (one entry per sprite in assets/img/targets). Where they stand is in config/room.json: edit that with the layout editor (tuning panel > Room layout), not by hand.",
+    "'targets' are parts of the background picture itself, as rect: [left, top, right, bottom] in fractions of the picture (0,0 = top left). Cut-out things are checked first.",
+    "points: jet points for breaking it (kinds) or hitting it (targets). A thing that is already broken pays 'brokenPoints' of that (a fraction, set at the top).",
+    "firstBonus: extra points the first time you ever hit that kind of thing.",
+    "sounds: one or more sound roles, all played together. Any role on the Sound page works (glass, metal, metal_ping, wood, crash, hit_generic, whoosh_hit, squeak, puncture, tv_on, tink, ricochet...) and the synths boing, thud, deflate, clatter.",
+    "loop / loopEnd (optional): a sound role that keeps playing from the hit until the round ends, and one to play when it stops (the TV: static, then switching off).",
+    "say: the line that pops up.",
+    "react, for kinds: rock (wobbles on its base), hop (jumps), swing (hangs from the top), flicker (a light sputters out), deflate (sags slowly), shatter (breaks at once), static (hop, and its screen flickers for the rest of the round).",
+    "react, for targets: jiggle, swing, spin, flicker, static or squash (the picture itself is bent for a moment).",
+    "shadow: how strong the soft shadow under this kind is (1 = normal, 0 = none)."
   ],
   "firstBonus": 100,
+  "brokenPoints": 0.1,
+  "kinds": {
+    "neon": { "name": "NEON JET SIGN", "points": 250, "sounds": ["glass"], "say": "BZZT!", "react": "flicker", "shadow": 0 },
+    "trophy": { "name": "TROPHY", "points": 200, "sounds": ["metal", "metal_ping"], "say": "PING!", "react": "rock" },
+    "mug": { "name": "COFFEE MUG", "points": 180, "sounds": ["glass"], "say": "NO MORE COFFEE!", "react": "shatter" },
+    "lamp": { "name": "DESK LAMP", "points": 150, "sounds": ["metal", "glass"], "say": "LIGHTS OUT!", "react": "rock" },
+    "bottle": { "name": "EMPTY BOTTLE", "points": 125, "sounds": ["glass"], "say": "SMASH!", "react": "shatter" },
+    "globe": { "name": "GLOBE", "points": 120, "sounds": ["metal"], "say": "AROUND THE WORLD!", "react": "rock" },
+    "poster": { "name": "THE JET POSTER", "points": 100, "sounds": ["hit_generic"], "say": "RIGHT IN THE JET!", "react": "swing", "shadow": 0.6 },
+    "boombox": { "name": "BOOMBOX", "points": 80, "sounds": ["crash"], "say": "TURN IT UP!", "react": "hop" },
+    "tv": { "name": "THE TV", "points": 75, "sounds": ["glass", "tv_on"], "loop": "tv_static_loop", "loopEnd": "tv_off", "say": "CHANNEL CHANGED!", "react": "static" },
+    "chair": { "name": "BLOW-UP CHAIR", "points": 50, "sounds": ["puncture", "squeak", "deflate"], "say": "PSSSSHH...", "react": "deflate" }
+  },
   "targets": [
-    { "id": "neon", "name": "NEON JET SIGN", "rect": [0.652, 0.022, 0.718, 0.082], "points": 250, "sound": "glass", "say": "BZZT!", "react": "flicker" },
-    { "id": "trophy", "name": "TROPHY", "rect": [0.716, 0, 0.752, 0.115], "points": 200, "sound": "ricochet", "say": "PING!", "react": "jiggle" },
-    { "id": "lamp", "name": "DESK LAMP", "rect": [0.432, 0.088, 0.484, 0.228], "points": 150, "sound": "ricochet", "say": "CLANG!", "react": "swing" },
-    { "id": "globe", "name": "GLOBE", "rect": [0.756, 0, 0.818, 0.095], "points": 120, "sound": "hard", "say": "AROUND THE WORLD!", "react": "spin" },
-    { "id": "boombox", "name": "BOOMBOX", "rect": [0.625, 0.082, 0.7, 0.152], "points": 80, "sound": "hard", "say": "TURN IT UP!", "react": "squash" },
-    { "id": "jetposter", "name": "THE JET POSTER", "rect": [0.49, 0.01, 0.625, 0.17], "points": 100, "sound": "thud", "say": "RIGHT IN THE JET!", "react": "swing" },
-    { "id": "fridge", "name": "MINI FRIDGE", "rect": [0.686, 0.205, 0.748, 0.4], "points": 60, "sound": "ricochet", "say": "DONK!", "react": "jiggle" },
-    { "id": "tv", "name": "THE TV", "rect": [0.836, 0.03, 0.985, 0.29], "points": 75, "sound": "glass", "say": "CHANNEL CHANGED!", "react": "static" },
-    { "id": "chair", "name": "BLOW-UP CHAIR", "rect": [0.54, 0.21, 0.682, 0.41], "points": 50, "sound": "boing", "say": "BOING!", "react": "squash" },
-    { "id": "crates", "name": "BOTTLE CRATES", "rect": [0.632, 0.36, 0.83, 0.53], "points": 50, "sound": "glass", "say": "CLINK!", "react": "jiggle" },
-    { "id": "window", "name": "WINDOW", "rect": [0, 0, 0.17, 0.25], "points": 25, "sound": "glass", "say": "TINK!", "react": "jiggle" },
-    { "id": "posters", "name": "THE POSTERS", "rect": [0.18, 0, 0.34, 0.2], "points": 20, "sound": "thud", "say": "THWAP!", "react": "swing" },
-    { "id": "bed", "name": "THE BED", "rect": [0.21, 0.21, 0.535, 0.5], "points": 10, "sound": "thud", "say": "LOST IN THE BLANKETS", "react": "squash" }
+    { "id": "fridge", "name": "MINI FRIDGE", "rect": [0.687, 0.205, 0.772, 0.45], "points": 60, "sounds": ["metal"], "say": "DONK!", "react": "jiggle" },
+    { "id": "nightstand", "name": "NIGHTSTAND", "rect": [0.418, 0.235, 0.52, 0.305], "points": 40, "sounds": ["wood"], "say": "KNOCK!", "react": "jiggle" },
+    { "id": "crates", "name": "CRATES", "rect": [0.755, 0.172, 0.833, 0.43], "points": 40, "sounds": ["wood"], "say": "THUNK!", "react": "jiggle" },
+    { "id": "crates2", "kind": "crates", "name": "CRATES", "rect": [0.666, 0.42, 0.808, 0.54], "points": 40, "sounds": ["wood"], "say": "THUNK!", "react": "jiggle" },
+    { "id": "dresser", "name": "DRESSER", "rect": [0.82, 0.3, 1, 0.53], "points": 30, "sounds": ["wood"], "say": "KNOCK KNOCK!", "react": "jiggle" },
+    { "id": "window", "name": "WINDOW", "rect": [0, 0, 0.17, 0.25], "points": 25, "sounds": ["tink"], "say": "TINK!", "react": "jiggle" },
+    { "id": "posters", "name": "THE POSTERS", "rect": [0.182, 0, 0.474, 0.23], "points": 20, "sounds": ["thud"], "say": "THWAP!", "react": "swing" },
+    { "id": "bed", "name": "THE BED", "rect": [0.21, 0.21, 0.535, 0.5], "points": 10, "sounds": ["thud"], "say": "LOST IN THE BLANKETS", "react": "squash" }
   ]
 }

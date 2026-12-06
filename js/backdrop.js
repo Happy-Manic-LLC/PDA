@@ -1,9 +1,14 @@
-// Room plate behind the 3D scene, with an in-engine depth-of-field style blur:
-// strong at the top of the room, easing to nearly sharp on the desk.
-// For shooting rounds the same plate can also fade to the sharp photo and zoom in, glow softly over
-// whatever you're aiming at, and make things you hit react (jiggle, swing, spin, flicker, static, squash).
+// The room behind the 3D scene. The room is its own little flat scene: the empty-room picture, soft contact
+// shadows, and a sprite for every thing you can hit (js/room.js places and animates them).
+// - While you open bottles it is shown through an in-engine depth-of-field style blur: strong at the top
+//   of the room, easing to nearly sharp on the desk. The blur is only redone when something changes.
+// - For shooting rounds it fades to the sharp picture and pushes in, redrawn every frame so things can move.
+// Background targets (the fridge, the bed...) still get a soft glow when aimed at and a jiggle when hit.
 import * as THREE from 'three';
 import { T } from './tuning.js';
+
+const BLUR_W = 1920;          // width of the blurred copy
+const BLUR_REF = 1672;        // the blur sliders were tuned on a picture this wide
 
 const blurFrag = `
 precision highp float;
@@ -22,21 +27,21 @@ void main() {
   for (int i = -16; i <= 16; i++) {
     float x = float(i) / 16.0 * radius;
     float w = exp(-0.5 * x * x / (sigma * sigma));
-    // sample radius also by the blur at the sample's own height to avoid sharp halos
     acc += texture2D(tex, vUv + dir * texel * x) * w;
     wsum += w;
   }
   gl_FragColor = acc / wsum;
 }`;
 const vert = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+const sceneVert = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 
-// reactions a hit can set off (see config/targets.json "react")
+// reactions a hit on a background target can set off (see config/targets.json "react")
 export const FX_KINDS = { jiggle: 0, swing: 1, spin: 2, flicker: 3, static: 4, squash: 5 };
 const FX_SLOTS = 6;
 
 const displayFrag = `
-uniform sampler2D map, sharpMap;
-uniform float brightness, sharp, zoom, aspect, time, hiAmt;
+uniform sampler2D map, sharpMap, overlayMap;
+uniform float brightness, sharp, zoom, aspect, time, hiAmt, overlayAmt;
 uniform vec2 center;
 uniform vec4 hiRect;
 uniform vec4 fxRect[${FX_SLOTS}];
@@ -69,7 +74,7 @@ void main() {
       vec2 d = p - pv; d.x *= aspect;
       d = vec2(cos(a) * d.x - sin(a) * d.y, sin(a) * d.x + cos(a) * d.y);
       d.x /= aspect; p = pv + d;
-    } else if (k < 2.5) {     // spin (a globe): swirl sideways, most at the middle
+    } else if (k < 2.5) {     // spin: swirl sideways, most at the middle
       vec2 q = (p - c) / max(h, vec2(1e-4));
       float w = m * sqrt(max(0.0, 1.0 - q.y * q.y));
       p.x += sin(t * 11.0) * exp(-t * 1.1) * 0.4 * h.x * w;
@@ -77,7 +82,7 @@ void main() {
       float on = t < 0.1 ? 2.4 : t < 0.9 ? (hash(vec2(floor(t * 24.0), 1.0)) > 0.5 ? 1.0 : 0.3)
         : t < 3.0 ? 0.3 : t < 3.6 ? (hash(vec2(floor(t * 24.0), 2.0)) > 0.45 ? 1.0 : 0.3) : 1.0;
       mulB *= mix(1.0, on, m);
-    } else if (k < 4.5) {     // static (the TV)
+    } else if (k < 4.5) {     // static (a screen)
       vec2 q = abs(p - c) / max(h, vec2(1e-4));
       float rm = (1.0 - smoothstep(0.75, 0.95, q.x)) * (1.0 - smoothstep(0.7, 0.92, q.y));
       stat = max(stat, rm * clamp((2.2 - t) / 0.6, 0.0, 1.0));
@@ -89,7 +94,8 @@ void main() {
     }
   }
   vec2 uv = vec2(p.x, 1.0 - p.y);
-  vec3 col = mix(texture2D(map, uv).rgb, texture2D(sharpMap, uv).rgb, sharp);
+  vec3 col = texture2D(map, uv).rgb;
+  if (sharp > 0.0) col = mix(col, texture2D(sharpMap, uv).rgb, sharp);
   col *= mulB;
   if (stat > 0.0) {
     float n = hash(floor(vUv * vec2(260.0, 150.0)) + floor(time * 30.0));
@@ -101,28 +107,98 @@ void main() {
     col *= 1.0 + hiAmt * m * (0.32 + 0.1 * sin(time * 9.0));
     col += hiAmt * m * vec3(0.05, 0.035, 0.0);
   }
+  if (overlayAmt > 0.0) col = mix(col, texture2D(overlayMap, uv).rgb, overlayAmt);   // layout editor: the old room on top
   gl_FragColor = vec4(col * brightness, 1.0);
   #include <colorspace_fragment>
 }`;
+
+// A sprite in the room: a cut-out picture with soft edges. The texture is uploaded premultiplied and
+// unfiltered by colour space, so edges stay clean; the shader turns it into linear light itself.
+const spriteFrag = `
+uniform sampler2D map;
+uniform float opacity, hi, flash, tint, time;
+varying vec2 vUv;
+vec3 toLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c)); }
+void main() {
+  vec4 t = texture2D(map, vUv);
+  if (t.a < 0.003) discard;
+  vec3 c = toLinear(clamp(t.rgb / t.a, 0.0, 1.0)) * tint;
+  c *= 1.0 + hi * (0.26 + 0.09 * sin(time * 9.0));    // aim glow: brighter and a touch warmer, gently pulsing
+  c += hi * vec3(0.014, 0.009, 0.0) + flash;
+  float a = t.a * opacity;
+  gl_FragColor = vec4(c * a, a);
+}`;
+const shadowFrag = `
+uniform sampler2D map;
+uniform float opacity;
+varying vec2 vUv;
+void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, texture2D(map, vUv).a * opacity); }`;
+
+const sharedTime = { value: 0 };
+export function spriteTexture(image) {
+  const t = new THREE.Texture(image);
+  t.colorSpace = THREE.NoColorSpace;
+  t.premultiplyAlpha = true;
+  t.generateMipmaps = true;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.anisotropy = 4;
+  t.needsUpdate = true;
+  return t;
+}
+export function spriteMaterial(tex) {
+  return new THREE.ShaderMaterial({
+    vertexShader: sceneVert, fragmentShader: spriteFrag,
+    uniforms: { map: { value: tex }, opacity: { value: 1 }, hi: { value: 0 }, flash: { value: 0 }, tint: { value: 1 }, time: sharedTime },
+    transparent: true, premultipliedAlpha: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
+  });
+}
+export function shadowMaterial(tex) {
+  return new THREE.ShaderMaterial({
+    vertexShader: sceneVert, fragmentShader: shadowFrag,
+    uniforms: { map: { value: tex }, opacity: { value: 0.5 } },
+    transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
+  });
+}
 
 export class Backdrop {
   constructor(renderer, image) {
     this.renderer = renderer;
     const tex = new THREE.Texture(image);
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.minFilter = THREE.LinearFilter;
-    tex.generateMipmaps = false;
+    tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.anisotropy = 4;
     tex.needsUpdate = true;
     this.source = tex;
     const w = image.width, h = image.height;
     this.aspect = w / h;
+    this.plateW = w; this.plateH = h;
+
+    // The room scene, in units of the picture's height: x 0..aspect (left to right), y 0..1 (bottom to top).
+    const A = this.aspect;
+    this.roomScene = new THREE.Scene();
+    this.roomCam = new THREE.OrthographicCamera(0, A, 1, 0, -10, 10);
+    const plateMat = new THREE.ShaderMaterial({
+      vertexShader: sceneVert,
+      fragmentShader: `uniform sampler2D map; varying vec2 vUv; void main(){ gl_FragColor = vec4(texture2D(map, vUv).rgb, 1.0); }`,
+      uniforms: { map: { value: tex } }, depthTest: false, depthWrite: false,
+    });
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(A, 1), plateMat);
+    plate.position.set(A / 2, 0.5, 0); plate.renderOrder = 0;
+    this.shadows = new THREE.Group();     // room.js fills these
+    this.things = new THREE.Group();
+    this.roomScene.add(plate, this.shadows, this.things);
+
     const opt = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false };
-    this.rtA = new THREE.WebGLRenderTarget(w, h, opt);
-    this.rtB = new THREE.WebGLRenderTarget(w, h, opt);
+    const bw = Math.min(BLUR_W, w), bh = Math.round(bw / A);
+    this.rtSmall = new THREE.WebGLRenderTarget(bw, bh, opt);
+    this.rtA = new THREE.WebGLRenderTarget(bw, bh, opt);
+    this.rtB = new THREE.WebGLRenderTarget(bw, bh, opt);
+    this.rtSharp = new THREE.WebGLRenderTarget(16, 16, opt);   // sized to the screen when first needed
     this.blurMat = new THREE.ShaderMaterial({
       vertexShader: vert, fragmentShader: blurFrag,
       uniforms: {
-        tex: { value: null }, texel: { value: new THREE.Vector2(1 / w, 1 / h) }, dir: { value: new THREE.Vector2(1, 0) },
+        tex: { value: null }, texel: { value: new THREE.Vector2(1 / bw, 1 / bh) }, dir: { value: new THREE.Vector2(1, 0) },
         amount: { value: 0 }, startY: { value: 0 }, fullY: { value: 1 },
       },
       depthTest: false, depthWrite: false,
@@ -134,15 +210,19 @@ export class Backdrop {
     // The visible backdrop: a plane glued to the far end of the camera frustum.
     this.dim = 1;
     this.sharp = 0; this.zoom = 1; this.center = new THREE.Vector2(0.5, 0.5);
+    this.maxZoom = 1.5;           // the sharp copy is made big enough for this much push-in
     this.hiRect = null; this.hiAmt = 0;
+    this.overlay = null; this.overlayAmt = 0;
+    this.animating = false;       // room.js: something is moving, redo the blurred copy every frame too
     this.fx = [];                 // { rect, kind, start }
     const fxRect = [], fxInfo = [];
     for (let i = 0; i < FX_SLOTS; i++) { fxRect.push(new THREE.Vector4()); fxInfo.push(new THREE.Vector2(0, -1)); }
     this.mat = new THREE.ShaderMaterial({
-      vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+      vertexShader: sceneVert,
       fragmentShader: displayFrag,
       uniforms: {
-        map: { value: this.rtB.texture }, sharpMap: { value: tex }, brightness: { value: 1 },
+        map: { value: this.rtB.texture }, sharpMap: { value: this.rtSharp.texture }, overlayMap: { value: null }, overlayAmt: { value: 0 },
+        brightness: { value: 1 },
         sharp: { value: 0 }, zoom: { value: 1 }, center: { value: this.center }, aspect: { value: w / h }, time: { value: 0 },
         hiRect: { value: new THREE.Vector4() }, hiAmt: { value: 0 },
         fxRect: { value: fxRect }, fxInfo: { value: fxInfo },
@@ -172,7 +252,7 @@ export class Backdrop {
   toPlate(su, sv) { return { u: this.center.x + (su - 0.5) / this.zoom, v: this.center.y + (sv - 0.5) / this.zoom }; }
   toScreen(pu, pv) { return { u: 0.5 + (pu - this.center.x) * this.zoom, v: 0.5 + (pv - this.center.y) * this.zoom }; }
 
-  // something got hit: kind is a FX_KINDS name; rect [l, t, r, b] of the picture
+  // a background target got hit: kind is a FX_KINDS name; rect [l, t, r, b] of the picture
   react(kind, rect, now) {
     const k = FX_KINDS[kind] ?? 0;
     // the same thing hit again restarts its reaction instead of taking another slot
@@ -182,13 +262,27 @@ export class Backdrop {
     if (this.fx.length > FX_SLOTS) this.fx.shift();
   }
 
+  // layout editor: show another picture (the old room) on top, to line things up against
+  setOverlay(image, amt) {
+    if (image && !this.overlay) {
+      const t = new THREE.Texture(image);
+      t.colorSpace = THREE.SRGBColorSpace; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true;
+      this.overlay = t; this.mat.uniforms.overlayMap.value = t;
+    }
+    this.overlayAmt = this.overlay ? amt : 0;
+  }
+
   update(now = 0) {
     const s = T.scene;
     const key = [s.blurAmount, s.blurStart, s.blurFull].join();
-    if (key !== this._key) { this._key = key; this.render(); }
+    if (key !== this._key) { this._key = key; this.dirty = true; }
+    sharedTime.value = now;
+    if ((this.dirty || this.animating) && this.sharp < 0.999) { this.renderBlur(); this.dirty = false; }
+    if (this.sharp > 0.001) this.renderSharp();
     const u = this.mat.uniforms;
     u.brightness.value = s.backdropBrightness * this.dim;
     u.sharp.value = this.sharp; u.zoom.value = this.zoom; u.time.value = now;
+    u.overlayAmt.value = this.overlayAmt;
     u.hiAmt.value = this.hiRect ? this.hiAmt : 0;
     if (this.hiRect) u.hiRect.value.set(...this.hiRect);
     this.fx = this.fx.filter((f) => now - f.start < 5);
@@ -198,11 +292,28 @@ export class Backdrop {
     }
   }
 
-  render() {
+  _draw(target) {
+    const r = this.renderer, prev = r.getRenderTarget();
+    r.setRenderTarget(target); r.render(this.roomScene, this.roomCam);
+    r.setRenderTarget(prev);
+  }
+
+  // the sharp room, at the size the screen needs for the push-in
+  renderSharp() {
+    const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+    const w = Math.round(Math.min(this.plateW, Math.max(1024, size.x * this.maxZoom))), h = Math.round(w / this.aspect);
+    if (this.rtSharp.width !== w || this.rtSharp.height !== h) this.rtSharp.setSize(w, h);
+    this._draw(this.rtSharp);
+  }
+
+  // the blurred room
+  renderBlur() {
     const s = T.scene, u = this.blurMat.uniforms, r = this.renderer;
+    this._draw(this.rtSmall);
     const prev = r.getRenderTarget();
-    u.amount.value = s.blurAmount; u.startY.value = s.blurStart; u.fullY.value = Math.max(s.blurFull, s.blurStart + 0.01);
-    u.tex.value = this.source; u.dir.value.set(1, 0);
+    u.amount.value = s.blurAmount * this.rtSmall.width / BLUR_REF;
+    u.startY.value = s.blurStart; u.fullY.value = Math.max(s.blurFull, s.blurStart + 0.01);
+    u.tex.value = this.rtSmall.texture; u.dir.value.set(1, 0);
     r.setRenderTarget(this.rtA); r.render(this.quadScene, this.quadCam);
     u.tex.value = this.rtA.texture; u.dir.value.set(0, 1);
     r.setRenderTarget(this.rtB); r.render(this.quadScene, this.quadCam);

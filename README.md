@@ -69,22 +69,56 @@ Opening `index.html` directly from disk will not work, because browsers block lo
 - **Losing caps go in the cap jar.** Click a loser and it flies over into the green **CAP JAR** sticker on the right (it shows up with your first loser). Winning caps still go on the desk.
 - **A full jar (6 caps) is a shooting round.** It starts once the next bottle is in your hand. The bottle steps aside and the view pushes in on the room, sharp, with no blur. The corner stickers get out of the way.
 - **Throwing.** A crosshair follows your mouse and drifts a little. Caffeine shakes make it wobble much more. **Hold the button to steady your hand**: the crosshair tightens and a ring closes in. Hold too long and your arm tires: it turns red and shakes worse. **Let go to throw.** A quick click throws straight away, steadied or not.
-- **Aiming.** Whatever the crosshair is over glows softly, and its name and points show under the crosshair (no more box).
-- **Hits make the room react**:
-  - the lamp, the jet poster and the posters swing
-  - the globe spins
-  - the neon sign flashes, sputters and goes dark for a few seconds
-  - the TV turns to static
-  - the blow-up chair, the boombox and the bed squash and bounce
-  - everything else jiggles
+- **Aiming.** Whatever the crosshair is over glows softly, and its name and points show under the crosshair. Hits are judged against the thing's own outline, not a box around it.
+- **Things break.** The things in the room are cut-outs standing in an empty room, each with an intact and a destroyed picture. A hit breaks it:
+  - the neon sign sputters and goes dark
+  - the TV cracks and shows static (and hisses static until the round ends)
+  - the blow-up chair is punctured and slowly sags
+  - bottles and the mug shatter
+  - the lamp, the trophy and the globe get dented and rock on their bases
+  - the boomboxes jump and fall apart, the jet poster gets a hole and swings
+  - A thing that is already broken can be hit again for a tenth of its points.
+  - What you broke stays broken while you go back to drinking (you can see it in the blurred room). Everything is whole again when the next round starts.
+- **Parts of the room itself** (the fridge, the crates, the dresser, the nightstand, the window, the wall posters, the bed) can be hit too. They don't break; the picture jiggles.
+- **Sounds.** Each thing plays the impact sounds that suit what it's made of, a random one of the numbered files each time. A throw is a finger flick and a whoosh; a miss clatters away.
 - **Scoring.**
   - Every hit in a row raises a combo multiplier (×1.5, ×2, ×2.5, ...); a miss resets it.
   - Hitting something new this round pays a 25-point bonus, and the first hit ever on a thing pays 100.
   - Points land straight in your jet points.
 - **The fly.** Most rounds a fly buzzes in, wanders the room, lands now and then, and leaves after a few seconds. Swat it for 300 points (times your combo).
-- **The round card** shows your score, hits, best combo, things hit, whether you got the fly, your best round, and how many of the 13 things in the room you've ever hit. It can stamp it **PERFECT!**, **NEW RECORD!**, **SHARPSHOOTER!** or **NOT EVEN CLOSE**.
-- Targets are rectangles on the room picture in `config/targets.json`, with name, points, sound, the line it says and `react` (jiggle, swing, spin, flicker, static or squash). Tick **Show fling targets** in the old cap fling folder to see them while you edit.
+- **The round card** shows your score, hits, best combo, things hit and broken, whether you got the fly, your best round, and how many kinds of thing in the room you've ever hit. It can stamp it **PERFECT!**, **NEW RECORD!**, **SHARPSHOOTER!** or **NOT EVEN CLOSE**.
+- What each thing is worth, what it says, its sounds and how it reacts are in `config/targets.json` (notes at the top of the file). Where each thing stands is in `config/room.json`, which you edit in the game (see **The room** below).
 - The old throw-on-the-spot cap fling is still there, off by default: **Throw each loser right away** in **Cap fling (old)**.
+
+## The room: art, layout and sounds
+
+The room is the empty-room picture with a cut-out sprite on top for everything you can break. While you open bottles it is blurred in the engine; in a round it is fully sharp.
+
+### Move things around (no code)
+
+Press **Tab**, open **Room layout (the things you can hit)** and tick **Edit the room layout**. The game steps aside and you see the whole room, sharp.
+
+- **Click** a thing to pick it, **drag** to move it, **mouse wheel** to scale it (hold Shift for small steps). The red cross is where it stands.
+- **Arrow keys** nudge it (Shift = bigger steps). **[** and **]** move it a layer back or forward. **F** flips it. **D** duplicates it. **Delete** removes it.
+- **B** shows its destroyed picture. If that picture sits a little off, **Alt + arrow keys** line it up (this is shared by every copy of that thing).
+- **H** shows the hit shapes (also a checkbox, which works during a round too). **Z** shows the room framed as in a round. **O** lays the old room picture on top to line things up against (there is a slider for how much).
+- **Thing to add** + **Add it** puts a new copy in the middle. **Break everything** and **Repair everything** let you check all the destroyed pictures at once.
+- **Ctrl+S** or **Save layout** writes `config/room.json` (the previous one is kept as `room.backup.json`). **Esc** leaves. On the hosted version, Save downloads `room.json` instead: put it in `config/`.
+
+### Bring in new art
+
+The game does not load your source art directly. `tools/import-art.html` makes game-ready copies:
+
+1. Run the game (`npm start`), then open http://localhost:5173/tools/import-art.html and click **Import everything**.
+2. It reads `room-plate-empty_upscale.webp` from the project folder (the one above `game`) and writes a 3840-pixel-wide copy to `assets/img/room-empty.webp`.
+3. It reads every PNG in the project's `targets` folder (left half intact, right half destroyed), finds the gap between the two, trims the empty space, scales both by the same amount and writes them to `assets/img/targets` with their hit shapes in `sprites.json`. Each card on the page shows the result with the hit shape (yellow), where it stands (red cross) and its base (green).
+4. Reload the game. A new sheet also needs an entry under `kinds` in `config/targets.json` (points, sounds...), and a place in the room: **Thing to add** in the layout editor.
+
+Settings at the top of the page's script: the file names, the sprite size, and per sheet whether it hangs on the wall (`mount: 'wall'`, as the neon sign and the poster do) or is clear glass (`glass: true`, as the bottle is: the plain backdrop it was painted on is made see-through).
+
+### Impact sounds
+
+The files in `assets/audio/impacts` are named by role (`glass_01`...`glass_06`, `metal_01`...). Every role has a folder on the **Sound** page with a volume, and each file a **use** checkbox and a **▶** button. To add a variation, put the file in that folder with the next number and raise the count for that role near the top of `js/tuning.js`. `whoosh_hit` is loaded but nothing uses it yet: add it to a thing's `sounds` in `config/targets.json` if you want it.
 
 ## Tune it (no code)
 
@@ -105,7 +139,8 @@ Press **Tab** (or `` ` ``) for the tuning panel. Every change is live.
   - scoring: the **Combo** multiplier and where it stops growing, **Bonus: new thing this round**
   - the fly: its chance, points, how long it stays and its speed
   - test buttons: **Fill the jar** and **Shooting round now**
-- **Cap fling (old)**: **Throw each loser right away**, **Drag needed to aim**, **Shaky crosshair** (also how much the shakes move the round crosshair), and **Show fling targets**.
+- **Room layout (the things you can hit)**: the layout editor (see **The room** above), **Show hit shapes**, **Shadow strength** (the soft shadows under the things) and **Repair everything at the start of each round**.
+- **Cap fling (old)**: **Throw each loser right away**, **Drag needed to aim** and **Shaky crosshair** (also how much the shakes move the round crosshair).
 - **Bladder run**: **Bladder per bottle** (0.06 = about 17 bottles to bursting), **How fast it gets there**, **Gauge appears once this full**, **Leg starts bouncing at**, **Urgent (squirming) at**, and **Leg bounce amount**. In **Sound**, the **Flush** and **Relief** folders hold the bathroom files, and **Footsteps** and **Squirming** are synths.
 
 - **Debug**: **Next cap** lets you pick any prize to test it (it reprints the cap in your hand if you have not started levering). **Reload prizes.json** picks up edits to the prize table without restarting. **Give 100,000 jet points** to see the bar move. **+ Caffeine** and **Calm down** push your heart rate up or reset it, **+ Fullness** makes you six bottles fuller (for the burps), **Shake the bottle in hand** tests the foam-over, and **Finish this pack after the next bottle** gets you to the stats card quickly. **Play the opening again** reloads into the magazine-ad opening. **+ Bladder**, **Bladder to 79%** / **99%**, **Run to the bathroom now** and **Reset best run** are for testing the run. **Show the prize board**, **Give every letter except J** and **Reset saved progress** are for the rewards.
@@ -118,10 +153,13 @@ Click **💾 Save as defaults** to write your settings to `config/tuning.json`. 
 |---|---|
 | Tuning defaults (feel, scene, sound choices) | `config/tuning.json` (code fallbacks in `js/tuning.js`) |
 | Prize table (cap text, weights, fine print, awards) | `config/prizes.json`, with editing notes at the top of the file |
-| Things in the room you can hit (rounds and cap fling) | `config/targets.json` |
+| What each thing in the room is worth, says and sounds like | `config/targets.json` |
+| Where the things in the room stand | `config/room.json` (edit it in the game: Room layout) |
+| The empty room, and the sprites with their hit shapes | `assets/img/room-empty.webp`, `assets/img/targets/` (written by `tools/import-art.html`) |
+| Impact sounds for the rounds | `assets/audio/impacts/` (copied from `../audio/impacts`) |
 | Cap text printing (5x7 dot font, print flaws, `{count}` placeholder) | `js/dotmatrix.js` |
 | Sounds | `assets/audio/` (copied from `../audio`; the burps `burp_01`-`burp_09` are the MP3s from `../sfx/burp`, in the same order as that folder, `heart_01`-`heart_04` are the files from `../sfx/heart`, `flush_01`/`flush_02` are the two toilet flushes and `pee_01`/`pee_02` the other two files from `../sfx/flush`, `run_01` is from `../sfx/Running` and `door_01` from `../sfx/doorslam`) |
-| Room plate, cap reference | `assets/img/` |
+| Old room picture (only for lining things up in the layout editor), cap reference | `assets/img/` |
 
 ## The prize table
 
@@ -142,4 +180,4 @@ Everything is static, so no server is needed there. On the hosted version, **Sav
 
 - Three.js 0.187 and lil-gui 0.21 are included in `vendor/`, so there is no build step and nothing is fetched from the internet.
 - The bottle, cap and opener are built in code. The cap's metal top and liner are cropped from the reference sheet at runtime, and the text is printed onto the liner when each cap is made.
-- The backdrop blur runs on the GPU and is recomputed only when a blur slider changes.
+- The room is drawn as its own flat scene (picture, shadows, sprites). The blurred copy runs on the GPU and is redone only when something changes; the sharp one is redrawn every frame during a round.
