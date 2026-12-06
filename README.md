@@ -36,11 +36,16 @@ Opening `index.html` directly from disk will not work, because browsers block lo
 ### The pressure (milestone 3)
 
 - **Caffeine and heart rate.** Each bottle you finish adds caffeine, which wears off over time. From 125 BPM a heart monitor sticker pops up in the bottom left with the BPM and an ECG trace (yellow, then red from 140). It goes away again once you calm down. Some caps only turn up when your heart rate is 135 or higher.
-- **Jitters.** Once the caffeine builds up, both hands shake: the opener and the bottle. It is an uneven tremor with sudden jerks, and past about 150 BPM it keeps getting worse, with faster, bigger and more frequent jerks. The shake is mostly for laughs: it looks big, but only a part of it (**Shake difficulty**, 0.3) actually gets in your way. Now and then the opener misses the cap and knocks it with a clink (hold the button and it keeps trying), jerks while levering scrape along the cap edge, and jerks over the glass rap the bottle. Even at 200 BPM only about one lever in eight slips.
-- **Racing heart.** From 120 BPM you start to hear your heartbeat, barely at first, one thump on every spike of the ECG, building up to 175 BPM. The rest of the room gets a little muffled and ducks slightly on every beat.
+- **Jitters, on the beat.** Once the caffeine builds up, both hands shake: the opener and the bottle. The shake comes in pulses, one jolt on every heartbeat, with a calm gap before the next one. The faster your heart, the bigger the jolts and the shorter the gaps. On a jolt the opener can miss the cap and knock it with a clink (hold the button and it catches in the next gap), skitters along the cap edge while you lever, and raps the glass.
+- **Racing heart.** The heartbeat is one thump on every spike of the ECG. It is clearly audible from the moment the monitor shows, and from 120 BPM it builds up to 175 BPM, when the rest of the room gets a little muffled and ducks slightly on every beat.
+- **The clean pop.** Once the monitor is up, every pop is judged against your heartbeat. A ring round the cap shows it: red and wide while your hands jolt on a beat, tight and green in the calm. The opener glows and the monitor flashes on the same beats.
+  - Pop the cap **in the calm** and it is a **CLEAN POP!**: a crisp ting, a small flash, a bonus on that cap's points, and your streak grows. The bonus is +60% when the monitor first shows and grows to +250% at 200 BPM, while the calm gap shrinks from about a quarter of a second to about a tenth.
+  - Pop it **on a beat** and it is **SLOPPY!**: it froths up and runs over a little, there is no bonus and your streak is gone. Nothing else happens and nothing makes you wait.
+  - Below 125 BPM there is no monitor and nothing to judge: every pop just counts toward your streak.
+  - A heart rate never ends a run. Only the bladder does.
 - **Getting full.** Every bottle fills you up a bit more (it wears off slowly, halving every 4 minutes). After about six bottles in your belly the burp after drinking gets more likely with each extra bottle, and burps start slipping out at random, rocking your hands and the camera.
-- **Slips.** While you lever, your hand drifts along the cap edge. Drift too far and the opener slips off with a clank, and the bottle gets shaken. The harder you pull, the faster you drift.
-- **Shaken bottles.** A shaken bottle trembles and shows a **SHAKEN!** tag with a bar that empties as it settles. Open it before it settles and it foams over (the froth runs down the neck): you lose a lot of the drink, the cap gets soaked in syrup, and the prize is ruined. Wait a few seconds until it says **SETTLED** and it opens normally.
+- **Slips.** The opener only slips when you make it: a hard yank (the whole lever in about a tenth of a second) while your hand is jolting on a beat, with the monitor up. It skids off with a clank, the tag says **SLIPPED! yanked on a heartbeat**, your streak is gone and the bottle is shaken. Yank in the calm, or lever at any normal speed, and it never slips.
+- **Shaken bottles.** A shaken bottle trembles and shows a **SHAKEN!** tag with a bar that empties as it settles. Open it before it settles and it foams over (the froth runs down the neck): you lose a lot of the drink, the cap gets soaked in syrup, and the prize is ruined. Left alone it takes 4 seconds to settle. **Tap the bottle** (click on the glass) and each tap knocks a bit off the wait, with a tick and a jolt: about a second and a half of tapping does it. When it says **SETTLED** it opens normally. A full cap jar waits for the bottle to settle before the round starts.
 - **Stats card.** After the last bottle of a pack a small card slides in at the right with bottles opened, slips and foam-overs (this pack and the session), average time per open, total session time and your heart rate. The next pack lands straight away and the card slides out after a few seconds. To get the big card that stops the game until you click **Next six-pack** (or press Enter or Space), tick **Stats card pauses at end of pack** in Pressure.
 
 ### The run (milestone 4, part 1)
@@ -48,21 +53,21 @@ Opening `index.html` directly from disk will not work, because browsers block lo
 - **Bladder.** Every bottle you finish fills about 6% of your bladder (about 17 bottles to bursting). The gauge stays hidden until you are a third full, then slides in with a FILLING UP… banner. It doesn't land at once: the striped part of the gauge is what you have drunk that hasn't got there yet, so it keeps filling after you stop (caffeine speeds it up).
 - **Gotta go.** From 50% your leg starts bouncing and the view jiggles. From 80% the gauge turns red, you squirm in your chair and the **RUN!** button flashes.
 - **Run for it.** Press **R** (or click **RUN!**) whenever you like once the gauge is showing. You run down the hall (faster if you left it too late), the door slams, there is some relief and a flush, and you get the run card: bottles this run, how full you held it to, best run, slips, foam-overs, peak heart rate and time. **Back to the desk** starts a new run with an empty bladder, a bit less caffeine and a lot less fullness.
-- **Push your luck.** The more you drink before you go, the better your score, but if the gauge hits 100% you make a dash for it anyway, and that run is stamped **TOO LATE** and doesn't count for your record. Hold it past 90% and run in time for an **IRON BLADDER!** stamp.
+- **Push your luck.** The more you drink before you go, the better your score, but if the gauge hits 100% you make a dash for it anyway, and that run is stamped **TOO LATE** and doesn't count for your record. Hold it past 90% and run in time for an **IRON BLADDER!** stamp. Being too late also costs a **laundry bill**: $1.50 comes out of your cash (all of it if you have less; cash never goes below zero), shown in red on the run card with the fine print.
 - **Best run** is saved in the browser (it is still there next time you open the game in the same browser).
 - **The dash.** You stand up and the view whips sideways toward the door with motion blur, then back to the desk when you return. Untick **Bladder run on** (Bladder run folder) to play without the bladder at all.
 
 ### Rewards (milestone 4, part 2)
 
 - **Points on every cap.** Every cap you read pays 10-40 jet points, losers included (not foam-overs). Three things raise it, shown in the yellow pop-up by the jet panel:
-  - **Streak**: clean opens in a row (no slip, no foam-over), +25% each, up to ×8.
-  - **Heart**: above 120 BPM, up to +100% at 200 BPM.
+  - **Streak**: pops in a row without a sloppy pop, a slip or a foam-over, +25% each, up to ×8.
+  - **Clean pop**: +60% to +250% for popping between heartbeats (see **The clean pop** above). This replaces the old flat heart rate bonus.
   - **Squirm**: a bladder above 50% full, up to +100% at bursting.
-- **Mail-in prizes.** The jet panel shows the next prize in the catalog and the bar fills toward it: STICKER at 250 points, KEYCHAIN at 600, TRUCKER HAT, T-SHIRT, SUNGLASSES, ... up to the FIGHTER JET at 7,000,000. Passing a mark wins it.
+- **Mail-in prizes.** The jet panel shows the next prize in the catalog and the bar fills toward it: STICKER at 900 points (about two six-packs for a new player), KEYCHAIN at 2,200, TRUCKER HAT at 4,200, T-SHIRT at 7,000, SUNGLASSES at 11,000, DENIM JACKET at 16,000, ... up to the FIGHTER JET at 7,000,000. Passing a mark wins it.
 - **FIGHTER JET letters.** About one cap in eleven is a letter. The strip under the jet panel lights up the letters you have (T and E are needed twice, and J is very rare). Spell the whole thing for 50,000 points and a FIGHTER JET POSTER, then the letters reset.
 - **More wins.** New caps: 10 and 25 cents, a rare dollar, 250, 1,000 and 5,000 points. Together with the letters, about one cap in four is a win of some kind, and PLEASE DRINK AGAIN is still the most common cap.
 - **Prize board.** Press **P** or click **PRIZES** under the letter strip to see everything you have won, your letters and how far it is to the next mail-in prize. Physical prizes from caps (sock, llama, ice machine, submarine) go on it too.
-- **Saved.** Cash, points, prizes and letters are kept in the browser between visits. **Reset saved progress** in Debug starts over.
+- **Saved.** Cash, points, prizes and letters are kept in the browser between visits. **Reset progress** in Debug starts over.
 
 ### The cap jar and shooting rounds
 
@@ -81,12 +86,13 @@ Opening `index.html` directly from disk will not work, because browsers block lo
   - What you broke stays broken while you go back to drinking (you can see it in the blurred room). Everything is whole again when the next round starts.
 - **Parts of the room itself** (the fridge, the crates, the dresser, the nightstand, the window, the wall posters, the bed) can be hit too. They don't break; the picture jiggles.
 - **Sounds.** Each thing plays the impact sounds that suit what it's made of, a random one of the numbered files each time. A throw is a finger flick and a whoosh; a miss clatters away.
-- **Scoring.**
+- **Scoring.** Opening bottles is the main way to earn; a round is a bonus worth about what 8 to 10 plain bottles pay (usually 200 to 550 points). Everything a round pays is multiplied by **Round payout scale** (0.22), so the numbers below are before that.
   - Every hit in a row raises a combo multiplier (×1.5, ×2, ×2.5, ...); a miss resets it.
   - Hitting something new this round pays a 25-point bonus, and the first hit ever on a thing pays 100.
   - Points land straight in your jet points.
 - **The fly.** Most rounds a fly buzzes in, wanders the room, lands now and then, and leaves after a few seconds. Swat it for 300 points (times your combo).
 - **The round card** shows your score, hits, best combo, things hit and broken, whether you got the fly, your best round, and how many kinds of thing in the room you've ever hit. It can stamp it **PERFECT!**, **NEW RECORD!**, **SHARPSHOOTER!** or **NOT EVEN CLOSE**.
+- **First round.** A one-line hint tells you to hold the button to steady your aim and let go to throw. It goes away with your first hit and only comes back if you stand there 5 seconds without throwing.
 - What each thing is worth, what it says, its sounds and how it reacts are in `config/targets.json` (notes at the top of the file). Where each thing stands is in `config/room.json`, which you edit in the game (see **The room** below).
 - The old throw-on-the-spot cap fling is still there, off by default: **Throw each loser right away** in **Cap fling (old)**.
 
@@ -120,6 +126,20 @@ Settings at the top of the page's script: the file names, the sprite size, and p
 
 The files in `assets/audio/impacts` are named by role (`glass_01`...`glass_06`, `metal_01`...). Every role has a folder on the **Sound** page with a volume, and each file a **use** checkbox and a **▶** button. To add a variation, put the file in that folder with the next number and raise the count for that role near the top of `js/tuning.js`. Two of the glass files (`glass_02`, `glass_06`) start switched off because they sound dull and crunchy; tick **use** to bring them back. Breaking glass also gets a synthesized tinkle (**Glass shards** on the Sound page). `whoosh_hit` is loaded but nothing uses it yet: add it to a thing's `sounds` in `config/targets.json` if you want it.
 
+## First-time players
+
+- **Hints.** Two one-line hints sit above the bottom edge when they are needed. *Pop the cap between heartbeats* shows whenever the heart monitor is up, until your first clean pop. The shooting round hint shows in your first round until your first hit (and again whenever you go 5 seconds without throwing). Both are remembered with your progress, so **Reset progress** brings them back.
+- **No mouse.** On a phone or tablet (a device with no mouse or trackpad) the game does not load. A **BEST ON A COMPUTER** card shows in its place. Add `?touch=1` to the address to see the card on a computer, or `?desktop=1` to play anyway on a device the game got wrong.
+- **The line under the cash tag** ("Opened 12 · last 3.1s · avg 4.0s") is a debug readout and only shows while the tuning panel is open.
+
+## Running a playtest
+
+1. Before each tester sits down, press **Tab**, open **Debug** and click **Reset progress (fresh start for the next tester)**. It clears cash, points, prizes, letters, the cap jar, the hints and the best run, and reloads into the opening. Tuning is not touched.
+2. Let them play. Every visit is recorded in that browser from the first click: time on the opening ad, time to first pop, bottles opened, clean pops, sloppy pops, pops before the monitor was up, slips, foam-overs, taps to settle, rounds played, bathroom runs by choice and too late, points earned, best streak, peak heart rate, session length, and what they were doing when they stopped (with their heart rate and bladder at that moment).
+3. Afterwards, **Debug > Playtest sessions (copy as text)** shows every recorded session as plain text. **Copy as text** puts it on the clipboard, **Clear the log** empties it.
+
+The log lives in the browser the tester played in (up to 40 sessions). Nothing is sent anywhere, so for a tester on their own computer, ask them to open that page and send you the text. "What they were doing when they quit" is the last thing recorded before the page was closed, reloaded or left idle.
+
 ## Tune it (no code)
 
 Press **Tab** (or `` ` ``) for the tuning panel. Every change is live.
@@ -130,20 +150,22 @@ Press **Tab** (or `` ` ``) for the tuning panel. Every change is live.
 - **Light & bottle**: exposure, window key light, cool rim light, fill, reflections, cherry glow, condensation, glass highlights, contact shadow, red light on the desk.
 - **Sound**: master volume, pop variety (every open plays a different pop file, cycling through all of them, with its own pitch and tone, and sometimes a second pop layered on), and how often a longer "open" file replaces the pop (off by default). **Burp chance after drinking** sets how often a finished bottle gets a burp (0.3 = about one in three). One folder per role, each with a volume, pitch variation, and every file with a **use** checkbox and a **▶** play button. **Opening sequence**: as you lever near the end, the seal breaks and gas hisses out ("Gas hisses out at" in Open feel), then the pop follows a moment later ("Gas hiss lead before pop"). "Pop: punch/density" makes every pop hit harder. The synth sounds (pop punch, gas escaping, creak, hook click, flip, lose, win, slip) have their own folders. **Pop punch** is a low thump and click layered under every pop to make it hit harder; turn its volume up or down there.
 
-- **Pressure**: **Caffeine per bottle**, **Caffeine half-life** (seconds for the caffeine to halve, so lower means it wears off faster), **Jitter strength**, **Slip tolerance** (how far your hand can drift along the cap edge before it slips, in cm), **Settle time** (seconds for a shaken bottle to settle), **Jitter jerkiness** (how many sudden jerks ride on the tremor), **Shake difficulty** (how much of the shake gets in your way: 0 = pure comedy, 1 = all of it), **Heart monitor shows from** (BPM), **Stats card pauses at end of pack**, **Full after** (bottles) and **Fullness half-life**, and **Hook grip** (how much shake between your hands the opener tolerates before it misses the cap). In **Sound**: **Extra burp chance per bottle past full**, **Random burps per minute per bottle past full**, **Heartbeat sound starts at** / **full at** (BPM), **Racing heart muffles the room**, **Room ducks on each heartbeat**, and a **Heartbeat** folder with the four heartbeat files (each is cut into single beats when the game loads).
+- **Pressure**: **Caffeine per bottle**, **Caffeine half-life** (seconds for the caffeine to halve, so lower means it wears off faster), **Jitter strength**, **Settle time** (seconds for a shaken bottle to settle if you leave it alone), **Each tap on the bottle saves** (seconds each tap knocks off), **Jitter jerkiness** (how many sudden jerks ride on the tremor), **Shake difficulty** (how much of the shake gets in your way: 0 = pure comedy, 1 = all of it), **Stats card pauses at end of pack**, **Full after** (bottles) and **Fullness half-life**, and **Hook grip** (how much shake between your hands the opener tolerates before it misses the cap). In **Sound**: **Extra burp chance per bottle past full**, **Random burps per minute per bottle past full**, **Heartbeat sound starts at** / **full at** (BPM), **Racing heart muffles the room**, **Room ducks on each heartbeat**, and a **Heartbeat** folder with the four heartbeat files (each is cut into single beats when the game loads).
+
+- **Clean pop**: **Calm gap when the monitor shows** and **at 200 BPM** (how much of each beat is calm; the beats also come faster, so the gap in seconds shrinks more than these numbers suggest), **Timing forgiveness** (seconds of grace at each end of the shaky part), **Clean pop bonus** when the monitor shows and at 200 BPM, **Yank on a beat slips at** (lever lengths per second; raise it to make slips rarer), **Shake left in the calm gap**, **Jolt on each beat**, **Heartbeat volume while the monitor is up**, **Extra foam on a sloppy pop**, and **Monitor shows (and timing starts) from BPM**.
 
 - **Cap jar & shooting rounds**:
   - **Cap jar on**, **Caps per jar** (also the number of throws in a round)
   - framing: **Push in on the room** and where it pushes in to
   - aiming: **Crosshair drift when sober**, **Hold to steady**, **How steady a full hold gets**, **Arm tires after**, **Next cap in hand after**
-  - scoring: the **Combo** multiplier and where it stops growing, **Bonus: new thing this round**
+  - scoring: the **Combo** multiplier and where it stops growing, **Bonus: new thing this round**, and **Round payout scale** (what every round point is multiplied by; 1 = the old payouts of 1,000 to 2,700 a round)
   - the fly: its chance, points, how long it stays and its speed
   - test buttons: **Fill the jar** and **Shooting round now**
 - **Room layout (the things you can hit)**: the layout editor (see **The room** above), **Show hit shapes**, **Shadow strength** (the soft shadows under the things) and **Repair everything at the start of each round**.
 - **Cap fling (old)**: **Throw each loser right away**, **Drag needed to aim** and **Shaky crosshair** (also how much the shakes move the round crosshair).
-- **Bladder run**: **Bladder per bottle** (0.06 = about 17 bottles to bursting), **How fast it gets there**, **Gauge appears once this full**, **Leg starts bouncing at**, **Urgent (squirming) at**, and **Leg bounce amount**. In **Sound**, the **Flush** and **Relief** folders hold the bathroom files, and **Footsteps** and **Squirming** are synths.
+- **Bladder run**: **Bladder per bottle** (0.06 = about 17 bottles to bursting), **How fast it gets there**, **Gauge appears once this full**, **Leg starts bouncing at**, **Urgent (squirming) at**, **Leg bounce amount**, and **Laundry bill when too late** (cents). In **Sound**, the **Flush** and **Relief** folders hold the bathroom files, and **Footsteps** and **Squirming** are synths.
 
-- **Debug**: **Next cap** lets you pick any prize to test it (it reprints the cap in your hand if you have not started levering). **Reload prizes.json** picks up edits to the prize table without restarting. **Give 100,000 jet points** to see the bar move. **+ Caffeine** and **Calm down** push your heart rate up or reset it, **+ Fullness** makes you six bottles fuller (for the burps), **Shake the bottle in hand** tests the foam-over, and **Finish this pack after the next bottle** gets you to the stats card quickly. **Play the opening again** reloads into the magazine-ad opening. **+ Bladder**, **Bladder to 79%** / **99%**, **Run to the bathroom now** and **Reset best run** are for testing the run. **Show the prize board**, **Give every letter except J** and **Reset saved progress** are for the rewards.
+- **Debug**: **Next cap** lets you pick any prize to test it (it reprints the cap in your hand if you have not started levering). **Reload prizes.json** picks up edits to the prize table without restarting. **Give 100,000 jet points** to see the bar move. **+ Caffeine** and **Calm down** push your heart rate up or reset it, **+ Fullness** makes you six bottles fuller (for the burps), **Shake the bottle in hand** tests the foam-over, and **Finish this pack after the next bottle** gets you to the stats card quickly. **Play the opening again** reloads into the magazine-ad opening. **+ Bladder**, **Bladder to 79%** / **99%**, **Run to the bathroom now** and **Reset best run** are for testing the run. **Show the prize board** and **Give every letter except J** are for the rewards. **Reset progress** and **Playtest sessions** are for playtests (see **Running a playtest** below).
 
 Click **💾 Save as defaults** to write your settings to `config/tuning.json`. The previous file is kept as `config/tuning.backup.json`. **↺ Revert** reloads the saved defaults.
 
@@ -163,7 +185,7 @@ Click **💾 Save as defaults** to write your settings to `config/tuning.json`. 
 
 ## The prize table
 
-The numbers behind the rewards are at the top of `config/prizes.json`: `economy` (base points per cap and the streak, heart and squirm bonuses), `catalog` (the mail-in prizes and the points they need) and `letters` (the word to spell and its reward). A cap with `letter` is a letter cap, and `collect: true` puts a won prize on the prize board.
+The numbers behind the rewards are at the top of `config/prizes.json`: `economy` (base points per cap and the streak and squirm bonuses; the clean pop bonus is in the tuning panel), `catalog` (the mail-in prizes and the points they need) and `letters` (the word to spell and its reward). A cap with `letter` is a letter cap, and `collect: true` puts a won prize on the prize board.
 
 
 Each entry in `config/prizes.json` has the printed `lines`, a `size` (big or small) and a `weight`. A weight is relative: an entry with 300 comes up ten times as often as one with 30, and 0 means it never comes up at random. Optional fields: `finePrint` (HUD only), `win` (the prize name under YOU WON!), `award` (`cents`, `points` or `bottles`), `next` (the cap that always follows), `smudged`, and `onlyIf: "highHeartRate"` (only comes up when your heart rate is 135 BPM or higher). With the starter weights about 86% of caps are losers. If a line is too long for its size, the browser console says so and it prints smaller.

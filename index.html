@@ -32,7 +32,7 @@
   @keyframes tick { 0% { transform: scale(0) rotate(-30deg); opacity: 1; } 14% { transform: scale(1.15) rotate(var(--r)); }
     22% { transform: scale(1) rotate(var(--r)); } 70% { transform: translateY(0) rotate(var(--r)); opacity: 1; }
     100% { transform: translateY(-2.2em) rotate(var(--r)); opacity: 0; } }
-  #stats { margin: .9em 0 0 .6em; font-family: system-ui, sans-serif; font-weight: 700; font-size: .78em; color: #fff3dc;
+  #stats { display: none; margin: .9em 0 0 .6em; font-family: system-ui, sans-serif; font-weight: 700; font-size: .78em; color: #fff3dc;
     opacity: .7; text-shadow: 0 1px 2px #000; white-space: nowrap; }
 
   #jet { right: 1.6%; top: 1.6%; width: 19.5em; height: 11.4em; transform: rotate(1.5deg); text-align: center; }
@@ -367,6 +367,61 @@
   #hint { position: absolute; left: 50%; bottom: 3.5%; transform: translateX(-50%); padding: .45em 1.1em; border-radius: 2em;
     background: rgba(20,10,6,.62); font-family: system-ui, sans-serif; font-weight: 700; font-size: clamp(11px, 1.15vw, 18px);
     white-space: nowrap; transition: opacity .25s; }
+  body.debugOpen #stats { display: block; }
+  /* ---------- the beat, where you're working ---------- */
+  #beatRing { position: absolute; width: 10.5em; height: 10.5em; margin: -5.25em 0 0 -5.25em; display: none; }
+  #beatRing.on { display: block; }
+  #beatRing i { position: absolute; inset: 0; border-radius: 50%; border: .22em solid #58f08a; opacity: .9; transform: scale(.86);
+    box-shadow: 0 0 .5em rgba(88,240,138,.75), inset 0 0 .4em rgba(88,240,138,.45); transition: transform .14s ease-out, border-color .1s, border-width .1s, box-shadow .1s; }
+  #beatRing.shaky i { border-color: #ff3b2e; border-width: .5em; transform: scale(1.2); transition-duration: .04s;
+    box-shadow: 0 0 .8em rgba(255,59,46,.95), inset 0 0 .5em rgba(255,59,46,.55); }
+  #heart.inBeat .paper { box-shadow: inset 0 0 0 .22em #ff3b2e, inset 0 0 1.4em rgba(255,59,46,.55); }
+  #heart.inBeat .lbl { color: #ff8a7c; }
+  #roundPops .pop.verdict b { font-size: 3.2em; }
+  #roundPops .pop.verdict span { font-size: 1.35em; }
+  #roundPops .pop.verdict.good b { color: #7dffa8; }
+  #roundPops .pop.verdict.bad b { font-size: 2.8em; color: #ff6a5c; }
+  .tick.loss { background: #c8141c; color: #fff3dc; }
+  #shakenTag .bar.tap { animation: barTap .18s ease-out; }
+  @keyframes barTap { 0% { transform: scaleY(2.2); filter: brightness(2); } 100% { transform: none; filter: none; } }
+  /* ---------- one-line coaching for first-time players ---------- */
+  #teach { position: absolute; left: 50%; bottom: 10.5%; transform: translateX(-50%) rotate(-1deg); padding: .32em 1em .36em; white-space: nowrap;
+    font-family: Impact, 'Arial Black', sans-serif; font-size: 1.5em; letter-spacing: .02em; color: #16224a; background: linear-gradient(#ffd23a, #f4ac10);
+    border: .14em solid #3a1c00; border-radius: .25em; filter: drop-shadow(0 .2em .15em rgba(0,0,0,.6)); opacity: 0; transition: opacity .5s; }
+  #teach.on { opacity: 1; animation: teachIn .45s cubic-bezier(.2,1.5,.4,1); }
+  @keyframes teachIn { 0% { transform: translateX(-50%) translateY(120%) rotate(4deg); } 100% { transform: translateX(-50%) rotate(-1deg); } }
+  #hud.inRound #teach { bottom: 13%; }
+  #statsCard .rows tr.bad td { color: #c8141c; }
+  #statsCard .rows tr.fineRow td { border: 0; padding-top: .6em; font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-weight: 700; font-size: .72em;
+    line-height: 1.3; text-align: left; color: #4a3a2a; }
+  /* ---------- playtest log page (Debug > Playtest sessions) ---------- */
+  #logPage { position: fixed; inset: 0; z-index: 60; display: none; place-items: center; background: rgba(8,5,3,.8); font-family: system-ui, sans-serif; }
+  #logPage.on { display: grid; }
+  #logPage .in { width: min(860px, 92vw); padding: 18px 22px 16px; background: #fff3d6; color: #16224a; border: 3px solid #3a1c00; border-radius: 6px; }
+  #logPage h2 { margin: 0; font: 26px Impact, 'Arial Black', sans-serif; letter-spacing: .03em; color: #c8141c; }
+  #logPage p { margin: 4px 0 10px; font-size: 13px; }
+  #logPage textarea { display: block; width: 100%; height: min(62vh, 620px); box-sizing: border-box; padding: 10px; font: 13px/1.45 Consolas, 'Courier New', monospace;
+    color: #16224a; background: #fffaf0; border: 2px solid #3a1c00; border-radius: 4px; resize: vertical; white-space: pre; }
+  #logPage .row { display: flex; gap: 10px; align-items: center; margin-top: 12px; }
+  #logPage button { padding: 6px 16px; font: 17px Impact, 'Arial Black', sans-serif; letter-spacing: .03em; color: #16224a; cursor: pointer;
+    background: linear-gradient(#ffd23a, #f4ac10); border: 2px solid #3a1c00; border-radius: 4px; }
+  #logPage .msg { font-size: 13px; font-weight: 700; }
+  /* ---------- no mouse: best on a computer ---------- */
+  #touchCard { position: fixed; inset: 0; display: grid; place-items: center; overflow: auto; font-size: min(4.4vw, 2.5vh, 22px);
+    background: radial-gradient(circle at 50% 35%, #5a1416, #1a0907 70%); color: #16224a; }
+  #touchCard .card { position: relative; width: 19em; margin: 1.5em 0; padding: 1.6em 1.5em 1.4em; text-align: center; transform: rotate(-1.5deg);
+    filter: drop-shadow(0 .6em .6em rgba(0,0,0,.6)); }
+  #touchCard .card > *:not(.paper) { position: relative; }
+  #touchCard .paper { background: radial-gradient(rgba(0,0,0,.05) 1px, transparent 1.6px) 0 0/.45em .45em, linear-gradient(#fff3d6, #f1dfb6); border-radius: .4em; }
+  #touchCard .k { font-size: 1.05em; letter-spacing: .08em; color: #c8141c; }
+  #touchCard .big { margin-top: .15em; font-family: Impact, 'Arial Black', sans-serif; font-size: 3.5em; line-height: .98; text-shadow: .03em .04em 0 #ffc21a; }
+  #touchCard .burst { position: absolute !important; right: -1.4em; top: -5.2em; width: 7em; height: 7em; display: grid; place-items: center; transform: rotate(12deg);
+    background: #3a1c00; clip-path: polygon(50% 0, 59% 12%, 72% 5%, 76% 19%, 91% 17%, 88% 32%, 100% 38%, 91% 50%, 100% 62%, 88% 68%, 91% 83%, 76% 81%, 72% 95%, 59% 88%, 50% 100%, 41% 88%, 28% 95%, 24% 81%, 9% 83%, 12% 68%, 0 62%, 9% 50%, 0 38%, 12% 32%, 9% 17%, 24% 19%, 28% 5%, 41% 12%); }
+  #touchCard .burst .in { position: absolute; inset: .28em; display: grid; place-items: center; clip-path: inherit; background: radial-gradient(#fff2a0, #ffc21a 55%, #f29a00);
+    font-family: Impact, 'Arial Black', sans-serif; font-size: 1.12em; line-height: 1.05; color: #c8141c; }
+  #touchCard p { margin: .9em 0 0; font-family: system-ui, sans-serif; font-weight: 800; font-size: 1em; line-height: 1.35; }
+  #touchCard .fine { margin-top: .9em; font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-weight: 700; font-size: .72em; color: #4a3a2a; }
+  #touchCard a { display: inline-block; margin-top: 1.1em; font-family: system-ui, sans-serif; font-weight: 700; font-size: .72em; color: #1d3b80; }
   #tabtip { position: absolute; right: 1.2%; bottom: 1.5%; font-family: system-ui, sans-serif; font-size: 11px; opacity: .45; }
   #loading { position: absolute; inset: 0; display: grid; place-items: center; color: #fff3d6; font-size: 22px; }
   #clickToStart { position: absolute; inset: 0; display: none; place-items: center; background: rgba(0,0,0,.35); color: #fff3d6;

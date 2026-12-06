@@ -12,7 +12,7 @@ import { Foam, FoamHead, Shake } from './fx.js';
 import { buildGui } from './gui.js';
 import { fillPlaceholders } from './dotmatrix.js';
 import { prizes } from './prizes.js';
-import { Hud } from './hud.js';
+import { Hud, torn } from './hud.js';
 import { Shaker } from './shaker.js';
 
 const $ = (id) => document.getElementById(id);
@@ -171,16 +171,159 @@ async function main() {
     away: false, runQueued: null,       // in the bathroom; a run waiting to start ('chose' or 'forced')
     run: null,
   };
+  // ---------- playtest log: one record per visit, kept in this browser (Debug > Playtest sessions) ----------
+  const LOG_KEY = 'pda.sessions';
+  const session = {
+    started: Date.now(), t0: performance.now(), lastInput: performance.now(), inputs: 0, isNew: false, adSec: null, firstPop: null,
+    bottles: 0, clean: 0, sloppy: 0, plain: 0, foam: 0, slips: 0, taps: 0, rounds: 0, runsChose: 0, runsForced: 0,
+    bestStreak: 0, peak: 68, points0: 0,
+  };
+  const touched = (count) => { session.lastInput = performance.now(); if (count) session.inputs++; };
+  addEventListener('pointerdown', () => touched(true), true);
+  addEventListener('keydown', () => touched(true), true);
+  addEventListener('pointermove', () => touched(false), true);
+  // what the player is in the middle of, in plain words
+  function doingNow() {
+    if (g.intro) return 'looking at the opening ad (had not clicked in)';
+    const card = hud.el.card;
+    if (card.classList.contains('on') && !card.classList.contains('mini')) return `reading a card (${card.querySelector('.k')?.textContent || 'card'})`;
+    if (g.away) return 'on a bathroom run';
+    if (g.round) return `in a shooting round (${g.round.ammo} caps left)`;
+    const shaken = g.bottle?.shaken > 0 && !g.bottle.open;
+    switch (g.state) {
+      case 'hooked': return shaken ? 'levering the cap of a shaken bottle' : 'levering a cap';
+      case 'flying': case 'landed': return 'a popped cap on the desk, not picked up yet';
+      case 'flipping': case 'inspect': return 'reading a cap';
+      case 'putdown': case 'waiting': case 'flinging': return 'between bottles (drinking, next bottle coming up)';
+      default: return shaken ? 'holding a shaken bottle (waiting or tapping)' : 'holding an unopened bottle';
+    }
+  }
+  const readLog = () => { try { const a = JSON.parse(localStorage.getItem(LOG_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } };
+  function writeLog(ended = null) {
+    if (!session.inputs) return;            // nobody touched it: not a session
+    const s = session, now = performance.now();
+    const rec = {
+      started: s.started, newPlayer: s.isNew, length: (s.lastInput - s.t0) / 1000, idle: (now - s.lastInput) / 1000,
+      adSec: s.adSec, firstPop: s.firstPop, bottles: s.bottles, clean: s.clean, sloppy: s.sloppy, plain: s.plain, foam: s.foam,
+      slips: s.slips, taps: s.taps, rounds: s.rounds, runsChose: s.runsChose, runsForced: s.runsForced,
+      points: g.points - s.points0, bestStreak: s.bestStreak, peak: Math.round(s.peak),
+      doing: doingNow(), bpm: Math.round(bpm()), bladder: Math.round(g.bladder * 100), ended,
+    };
+    const log = readLog(), i = log.findIndex((r) => r.started === s.started);
+    if (i >= 0) log[i] = rec; else log.push(rec);
+    while (log.length > 40) log.shift();
+    try { localStorage.setItem(LOG_KEY, JSON.stringify(log)); } catch { /* private mode */ }
+  }
+  let logDirty = false;
+  const logSoon = () => { logDirty = true; };
+  setInterval(() => { if (logDirty || performance.now() - session.lastInput < 6000) { logDirty = false; writeLog(); } }, 4000);
+  // leaving: closing the tab, reloading and switching tabs all look the same from in here (coming back and playing on clears it)
+  const left = () => writeLog('left the page (closed it, reloaded or switched tabs)');
+  addEventListener('pagehide', left);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) left(); });
+  function logText() {
+    const log = readLog();
+    const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+    const secs = (v) => `${v.toFixed(1)} s`;
+    const out = [`PLEASE DRINK AGAIN playtest log: ${log.length} session${log.length === 1 ? '' : 's'}`, ''];
+    log.forEach((r, i) => {
+      const d = new Date(r.started), live = r.started === session.started;
+      out.push(`SESSION ${i + 1}   ${d.toLocaleDateString()} ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}   ${r.newPlayer ? 'new player' : 'returning player'}${live ? '   (this one, still open)' : ''}`);
+      const rows = [
+        ['Session length', `${mmss(r.length)} (to their last input)`],
+        ['Time to first pop', r.firstPop == null ? 'never popped one' : `${secs(r.firstPop)} with the bottle in hand${r.adSec != null ? `, after ${secs(r.adSec)} on the opening ad` : ''}`],
+        ['Bottles opened', r.bottles],
+        ['Clean pops', r.clean],
+        ['Sloppy pops', r.sloppy],
+        ['Pops before the monitor', `${r.plain} (heart rate too low to judge)`],
+        ['Slips', r.slips],
+        ['Foam-overs', r.foam],
+        ['Taps to settle', r.taps],
+        ['Rounds played', r.rounds],
+        ['Bathroom runs by choice', r.runsChose],
+        ['Bathroom runs too late', r.runsForced],
+        ['Points earned', r.points.toLocaleString('en-US')],
+        ['Best streak', `x${r.bestStreak}`],
+        ['Peak heart rate', `${r.peak} BPM`],
+        ['Doing when they quit', `${r.doing}; heart ${r.bpm} BPM, bladder ${r.bladder}%`],
+        ['How it ended', live ? 'still open' : `${r.ended || 'page left open, then nothing more'}${r.idle > 5 ? `, ${mmss(r.idle)} after their last input` : ''}`],
+      ];
+      for (const [k, v] of rows) out.push(`  ${(k + ' ').padEnd(27, '.')} ${v}`);
+      out.push('');
+    });
+    if (!log.length) out.push('Nothing recorded yet. A session is recorded from the first click or key press.');
+    return out.join('\n');
+  }
+  // the debug page: every recorded session as plain text, with a copy button
+  function showLog() {
+    writeLog();
+    let el = $('logPage');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'logPage';
+      el.innerHTML = '<div class="in"><h2>Playtest sessions</h2><p>One entry per visit in this browser, newest last. Reset progress between testers; the log is kept.</p>'
+        + '<textarea readonly spellcheck="false"></textarea><div class="row"><button class="copy">Copy as text</button><button class="clear">Clear the log</button>'
+        + '<button class="close">Close</button><span class="msg"></span></div></div>';
+      document.body.appendChild(el);
+      const ta = el.querySelector('textarea'), msg = el.querySelector('.msg');
+      for (const ev of ['keydown', 'pointerdown']) el.addEventListener(ev, (e) => e.stopPropagation());
+      el.querySelector('.copy').onclick = async () => {
+        try { await navigator.clipboard.writeText(ta.value); msg.textContent = 'Copied.'; }
+        catch { ta.focus(); ta.select(); msg.textContent = document.execCommand('copy') ? 'Copied.' : 'Select the text and press Ctrl+C.'; }
+      };
+      el.querySelector('.clear').onclick = () => {
+        if (!confirm('Clear every recorded session?')) return;
+        try { localStorage.removeItem(LOG_KEY); } catch { /* private mode */ }
+        ta.value = logText(); msg.textContent = 'Cleared.';
+      };
+      el.querySelector('.close').onclick = () => el.classList.remove('on');
+    }
+    el.querySelector('.msg').textContent = '';
+    el.querySelector('textarea').value = logText();
+    el.classList.add('on');
+  }
+  // a clean slate for the next tester: progress goes, the playtest log stays, and the opening plays again
+  function resetProgress() {
+    if (!confirm('Start fresh for the next tester?\n\nThis clears cash, points, prizes, letters, the cap jar, the first-time hints and the best run in this browser, then plays the opening again. The playtest log is kept.')) return;
+    writeLog('progress reset for the next tester');
+    session.inputs = 0;   // this session is closed
+    g.resetting = true;
+    try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem('pda.runs'); } catch { /* private mode */ }
+    location.href = location.pathname;
+  }
+
   // ---------- the run: how many bottles before you have to go ----------
   const saved = (() => { try { return JSON.parse(localStorage.getItem('pda.runs') || '{}'); } catch { return {}; } })();
-  const saveRuns = () => { try { localStorage.setItem('pda.runs', JSON.stringify(saved)); } catch { /* private mode */ } };
+  const saveRuns = () => { if (g.resetting) return; try { localStorage.setItem('pda.runs', JSON.stringify(saved)); } catch { /* private mode */ } };
   const newRun = () => ({
     n: (saved.runs || 0) + 1, bottles: 0, start: performance.now(), peak: 0,
     slips0: g.stats.slips, foam0: g.stats.foamOvers, fl0: g.stats.flings, fh0: g.stats.flingHits,
   });
   g.run = newRun();
   const hud = new Hud($('hud'));
-  hud.onBeat = (shownBpm) => sound.heartbeat(shownBpm);
+
+  // ---------- the heartbeat ----------
+  // Your shakes come in pulses: a jolt on every beat, then a calm gap before the next one.
+  // A cap that pops in the calm is a clean pop; one that pops on a beat is sloppy. (Only once the monitor is up.)
+  const beat = { on: false, since: 9, period: 1, len: 0.2, shaky: false, sloppy: false, pulse: 0, k: 0, bonus: 0 };
+  function updateBeat() {
+    const P = T.pop, h = hud.beat();
+    const k = clamp((h.bpm - T.feel.heartShowBpm) / Math.max(1, 200 - T.feel.heartShowBpm), 0, 1);
+    beat.on = h.on; beat.since = h.since; beat.period = h.period; beat.k = k;
+    beat.len = h.period * (1 - (P.gapLow + (P.gapHigh - P.gapLow) * k));       // the shaky part of the beat, in seconds
+    beat.shaky = h.since < beat.len;
+    beat.sloppy = h.on && h.since > P.forgive && h.since < beat.len - P.forgive;   // judged a little kindly at both ends
+    beat.pulse = beat.shaky ? 1 - 0.4 * h.since / Math.max(0.01, beat.len) : 0;    // hardest on the thump, easing off
+    beat.bonus = P.bonusLow + (P.bonusHigh - P.bonusLow) * k;
+    sound.heart.floor = h.on && !g.away ? P.beatVolume : 0;
+  }
+  // how much of your shakes gets through right now (all of it during a round: the crosshair is its own game)
+  const shakeNow = () => (g.round ? 1 : T.pop.calmShake + (1 - T.pop.calmShake) * beat.pulse);
+  hud.onBeat = (shownBpm) => {
+    sound.heartbeat(shownBpm);
+    const j = jitter() * T.pop.beatKick;
+    if (j > 0.01 && !g.away && !g.round) { handShake.bump(0.5 * j); bottleShake.bump(0.35 * j); }
+  };
 
   // ---------- caffeine / heart rate ----------
   const bpm = () => Math.min(200, 68 + 110 * g.caffeine);
@@ -274,13 +417,16 @@ async function main() {
   // ---------- progress that carries over between visits: cash, points, prizes, letters ----------
   const SAVE_KEY = 'pda.save';
   const save = (() => { try { return JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'); } catch { return {}; } })();
-  save.prizes ??= {}; save.letters ??= {}; save.sets ??= 0; save.tiers ??= 0;
+  save.prizes ??= {}; save.letters ??= {}; save.sets ??= 0; save.tiers ??= 0; save.taught ??= {};
+  // rounds used to pay about five times as much: bring an old best round down to the new scale
+  if ((save.econ || 1) < 2) { if (save.roundBest) save.roundBest = Math.round(save.roundBest * T.round.payScale); save.econ = 2; }
   g.cash = save.cash || 0; g.points = save.points || 0; g.streak = 0;
   const writeSave = () => {
+    if (g.resetting) return;
     save.cash = g.cash; save.points = g.points;
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch { /* private mode */ }
   };
-  const econ = () => ({ basePoints: [10, 40], streakStep: 0.25, streakMax: 8, heartFrom: 120, heartBonusAt200: 1, squirmFrom: 0.5, squirmBonusAt100: 1, ...(prizes.table.economy || {}) });
+  const econ = () => ({ basePoints: [10, 40], streakStep: 0.25, streakMax: 8, squirmFrom: 0.5, squirmBonusAt100: 1, ...(prizes.table.economy || {}) });
   const catalog = () => prizes.table.catalog || [];
   const lettersCfg = () => prizes.table.letters || { word: 'FIGHTER JET', reward: { points: 50000, prize: 'FIGHTER JET POSTER' } };
   const refreshProgress = (delta = 0) => {
@@ -298,6 +444,7 @@ async function main() {
   // and the first bottle comes up. Its cap is always PLEASE DRINK AGAIN, which is the title card.
   // Returning players skip it and get a welcome back. ?intro=1 in the address forces it.
   const returning = (save.points || 0) > 0 || Object.keys(save.prizes).length > 0;
+  session.isNew = !returning; session.points0 = g.points;
   function startIntro() {
     g.intro = true;
     canvas.classList.add('introZoom');
@@ -311,6 +458,7 @@ async function main() {
   function endIntro() {
     if (!g.intro) return;
     g.intro = false; g.introRising = true;
+    session.adSec = (performance.now() - session.t0) / 1000;
     sound.unlock();
     hud.intro(false);
     canvas.classList.add('introOut'); canvas.classList.remove('introZoom');
@@ -356,17 +504,18 @@ async function main() {
     });
   }
 
-  // Every cap you read pays some points; clean opens in a row, a racing heart and a full bladder raise them.
+  // Every cap you read pays some points. Three things raise them: your streak (it grows with every clean pop,
+  // and a sloppy pop, a slip or a foam-over ends it), a clean pop (worth more the faster your heart) and a full bladder.
   function payPoints(ruined) {
-    const e = econ(), b = g.bottle;
-    if (ruined || b?.slipped) g.streak = 0; else g.streak = Math.min(e.streakMax, g.streak + 1);
+    const e = econ();
     if (ruined) return 0;
     const base = Math.round(e.basePoints[0] + Math.random() * (e.basePoints[1] - e.basePoints[0]));
     const parts = [];
     let mult = 1;
     if (g.streak >= 2) { const k = (g.streak - 1) * e.streakStep; mult += k; parts.push(`STREAK ×${g.streak}`); }
-    const hb = bpm() > e.heartFrom ? e.heartBonusAt200 * (bpm() - e.heartFrom) / Math.max(1, 200 - e.heartFrom) : 0;
-    if (hb > 0.05) { mult += hb; parts.push(`HEART +${Math.round(hb * 100)}%`); }
+    const lp = g.lastPop || {};
+    if (lp.kind === 'clean' && lp.bonus > 0) { mult += lp.bonus; parts.push(`CLEAN POP +${Math.round(lp.bonus * 100)}%`); }
+    else if (lp.kind === 'sloppy') parts.push('SLOPPY POP');
     const sb = T.feel.bladderRun && g.bladder > e.squirmFrom ? e.squirmBonusAt100 * (g.bladder - e.squirmFrom) / Math.max(0.01, 1 - e.squirmFrom) : 0;
     if (sb > 0.05) { mult += sb; parts.push(`SQUIRM +${Math.round(sb * 100)}%`); }
     const pts = Math.round(base * mult);
@@ -434,6 +583,8 @@ async function main() {
     if (g.round) { if (g.round.phase === 'play') { g.round.pressing = true; g.round.holdT = 0; } return; }
     if (g.state === 'ready' && !g.swap && g.hookable) {
       tryHook(true);
+    } else if (g.state === 'ready' && !g.swap && g.bottle.shaken > 0 && !g.bottle.open && bottleUnder(mouse.x, mouse.y, 1) != null) {
+      tapBottle(bottleUnder(mouse.x, mouse.y, 1));
     } else if (g.state === 'landed' && capUnderMouse()) {
       startFlip();
     } else if (g.state === 'inspect') {
@@ -443,10 +594,15 @@ async function main() {
   });
 
   // ---------- slipping off the cap ----------
+  // A slip is only ever your own doing: a hard yank while your hand is jolting on a heartbeat.
   function slip() {
     g.state = 'ready';
-    if (g.bottle) g.bottle.slipped = true;
+    const lost = g.streak;
+    g.streak = 0;
     g.stats.slips++; g.stats.packSlips++;
+    session.slips++; logSoon();
+    const c = capScreen();
+    hud.roundPop(c.u + 0.1, c.v, 'SLIPPED!', `yanked on a heartbeat${lost >= 2 ? ` · streak ×${lost} lost` : ''}`, false, 'verdict');
     sound.slip();
     shake.add(0.45);
     g.openerAv += 10 * Math.sign(g.drift || 1);   // the handle flicks away
@@ -462,6 +618,34 @@ async function main() {
     b.fizz = Math.max(b.fizz, 2.5);
     hud.shaken(1, true);
   }
+  // is that point on screen over the bottle in your hand? Returns the height (cm up the bottle) it covers, or null
+  function bottleUnder(x, y, pad = 0.2) {
+    const b = g.bottle;
+    _ray.setFromCamera(new THREE.Vector2((x / W()) * 2 - 1, -(y / H()) * 2 + 1), camera);
+    const o = b.group.worldToLocal(_ray.ray.origin.clone());
+    const dir = b.group.worldToLocal(_ray.ray.origin.clone().add(_ray.ray.direction)).sub(o).normalize();
+    const dd = dir.x * dir.x + dir.z * dir.z;
+    const tt = dd > 1e-6 ? -(o.x * dir.x + o.z * dir.z) / dd : 0;
+    const local = o.clone().addScaledVector(dir, tt);
+    if (tt <= 0 || local.y < 0.3 || local.y > BOTTLE_TOP + 0.8) return null;
+    return Math.hypot(local.x, local.z) < radiusAt(bottleOutline(), clamp(local.y, 0.6, BOTTLE_TOP - 0.3)) + pad ? local.y : null;
+  }
+  // Tap a shaken bottle and it settles sooner: each tap knocks a bit off the wait, with a tick on the glass and a jolt.
+  function tapBottle(y) {
+    const b = g.bottle;
+    b.shaken = Math.max(1e-4, b.shaken - T.feel.settleTap / Math.max(0.2, T.feel.settleTime));
+    b.fizz = Math.max(b.fizz, 1.6);
+    sound.tap(clamp(y / BOTTLE_TOP, 0, 1));
+    dingState.wobV += (mouse.x < toScreen(b.group.position).x ? -1 : 1) * 0.75;   // it rocks away from your finger
+    g.tapKick = 1;
+    shake.add(0.03);
+    hud.shakenTap();
+    session.taps++;
+  }
+  const capScreen = () => {
+    const p = toScreen(g.bottle.group.localToWorld(new THREE.Vector3(0, BOTTLE_TOP, 0)));
+    return { u: p.x / W(), v: p.y / H() };
+  };
   function updateShaken(dt) {
     const b = g.bottle;
     if (!b || b.open || !b.shaken) { hud.shaken(0); return; }
@@ -520,6 +704,14 @@ async function main() {
     g.pack.opened++;
     g.stats.packOpened++;
     const foamOver = (g.bottle.shaken || 0) > 0;
+    // the verdict: in the calm between two beats it's clean, on a beat it's sloppy (before the monitor is up there is nothing to judge)
+    const kind = foamOver ? 'foam' : !beat.on ? 'plain' : beat.sloppy ? 'sloppy' : 'clean';
+    const lostStreak = g.streak;
+    if (kind === 'foam' || kind === 'sloppy') g.streak = 0; else g.streak = Math.min(econ().streakMax, g.streak + 1);
+    g.lastPop = { kind, bonus: kind === 'clean' ? beat.bonus : 0 };
+    session.bottles++; session[kind]++; session.bestStreak = Math.max(session.bestStreak, g.streak);
+    if (session.firstPop == null) session.firstPop = (now - g.readyAt) / 1000;
+    logSoon();
     hud.setPack(g.pack.total, g.pack.total - g.pack.opened, { peek: g.pack.total - g.pack.opened <= 1 });   // last bottle or none left
 
     // the gas always gets out a moment before the cap goes
@@ -580,8 +772,40 @@ async function main() {
       cap.ruin();
       shake.add(0.5);
     }
+    const c = capScreen();
+    if (kind === 'clean') {
+      sound.clean();
+      popFlash.position.copy(mouth); popFlash.visible = true; flashT = 0;
+      hud.roundPop(c.u + 0.1, c.v, 'CLEAN POP!', `+${Math.round(beat.bonus * 100)}%${g.streak >= 2 ? ` · STREAK ×${g.streak}` : ''}`, true, 'verdict');
+      if (!save.taught.clean) { save.taught.clean = true; writeSave(); }
+    } else if (kind === 'sloppy') {
+      // popped on a beat: it froths up and runs over a bit. No bonus and the streak is gone, nothing worse.
+      const more = T.pop.sloppyFoam;
+      foam.burst(mouth, fx * more);
+      b.foamHead.amount = Math.min(1.5, b.foamHead.amount + 0.15 * more);
+      b.foamHead.start();
+      b.surge = Math.max(b.surge, 1.5);
+      sound.play('spray', { gain: 0.3, rate: 1.25 });
+      hud.roundPop(c.u + 0.1, c.v, 'SLOPPY!', `popped on a beat${lostStreak >= 2 ? ` · streak ×${lostStreak} lost` : ''}`, false, 'verdict');
+    }
     g.popAt = time;
     b.putDown = { t: -T.feel.putDownDelay, from: null };
+  }
+  // the small flash of a clean pop
+  const popFlash = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: softDiscTexture('rgba(255,255,255,1)', 'rgba(255,236,170,0)'), transparent: true, depthTest: false,
+    blending: THREE.AdditiveBlending, opacity: 0,
+  }));
+  popFlash.renderOrder = 31; popFlash.visible = false;
+  scene.add(popFlash);
+  let flashT = -1;
+  function updateFlash(dt) {
+    if (flashT < 0) return;
+    flashT += dt;
+    const k = flashT / 0.3;
+    if (k >= 1) { flashT = -1; popFlash.visible = false; return; }
+    popFlash.scale.setScalar(2.5 + 9 * easeOutCubic(k));
+    popFlash.material.opacity = 0.95 * (1 - k) * (1 - k);
   }
 
   // Somewhere your left hand would naturally set it down: the left half of the desk, within reach,
@@ -874,6 +1098,8 @@ async function main() {
   // Off to the bathroom: footsteps, a door, relief, a flush, then the run's card.
   function startRun(kind) {
     g.away = true; g.runQueued = null;
+    if (kind === 'forced') session.runsForced++; else session.runsChose++;
+    logSoon();
     if (g.state === 'hooked') { g.state = 'ready'; hintForState(); }
     mouse.down = false;
     const r = g.run, held = g.bladder, forced = kind === 'forced';
@@ -898,6 +1124,10 @@ async function main() {
       saved.runs = (saved.runs || 0) + 1;
       if (record) saved.best = bottles;
       saveRuns();
+      // too late: the laundry bill comes out of your cash (never below zero)
+      const billWant = forced ? Math.max(0, Math.round(T.feel.laundryCents)) : 0, bill = Math.min(g.cash, billWant);
+      if (bill > 0) { g.cash -= bill; hud.setCash(g.cash, -bill); writeSave(); }
+      const money = (c) => `$${(c / 100).toFixed(2)}`;
       const sec = (performance.now() - r.start) / 1000;
       const mmss = `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
       hud.showCard({
@@ -912,7 +1142,9 @@ async function main() {
           ['Peak heart rate', '', `${Math.round(r.peak)} BPM`],
           ...(T.feel.capFling ? [['Caps flung', '', `${g.stats.flings - r.fl0} (${g.stats.flingHits - r.fh0} hits)`]] : []),
           ['Time', '', mmss],
+          ...(billWant ? [Object.assign([`Laundry bill*${bill < billWant ? (bill ? ' (all you had)' : ' (you were broke)') : ''}`, '', `−${money(bill)}`], { bad: true })] : []),
         ],
+        fine: billWant ? `*You left it too late, so the cleaners charge ${money(billWant)} to your cash. Go before the gauge hits 100% (press R) and it costs nothing. Cash cannot go below zero. Dignity can.` : '',
         button: 'BACK TO THE DESK ▶',
         onContinue: () => {
           // relieved, a bit calmer, a bit less full
@@ -1017,9 +1249,36 @@ async function main() {
     g.hookY = mouse.y; g.hookX = mouse.x;
     g.creakAcc = 0; g.warned = false;
     g.drift = 0; g.driftV = 0;
+    g.lastU = 0; g.yank = 0;
     sound.hook();
     hintForState();
     return true;
+  }
+
+  // The beat, shown where you're working: a ring round the cap (red and wide while your hands jolt, tight and green
+  // in the calm), the opener glowing on each thump, and the heart monitor flashing with them.
+  function updateBeatRing() {
+    opener.steel.emissive.setRGB(1, 0.16, 0.08);
+    opener.steel.emissiveIntensity = beat.on && !g.round ? 0.3 * beat.pulse : 0;
+    const show = beat.on && g.cap && !g.bottle.open && !g.swap && !g.round && !g.away && !g.intro && !g.introRising && !room.editing
+      && (g.state === 'ready' || g.state === 'hooked');
+    if (!show) { hud.beatRing(null); return; }
+    const p = toScreen(g.cap.group.getWorldPosition(new THREE.Vector3()));
+    hud.beatRing({ u: p.x / W(), v: p.y / H(), shaky: beat.shaky });
+  }
+  // One-line coaching for first-time players. The clean pop line shows whenever the monitor is up until the first
+  // clean pop; the round line shows until the first hit, and comes back if you stand there 5 seconds without throwing.
+  const TEACH = {
+    clean: 'Pop the cap between heartbeats: your hands hold still in the gap.',
+    round: 'Hold the mouse button to steady your aim, then let go to throw. Hold too long and your arm tires.',
+  };
+  function updateTeach() {
+    let text = '';
+    const r = g.round;
+    if (r) {
+      if (r.phase === 'play' && r.held && (!save.taught.round || r.t - (r.lastShotT ?? 0.9) > 5)) text = TEACH.round;
+    } else if (beat.on && !save.taught.clean && !g.away && !g.intro && !g.statsOpen && !room.editing) text = TEACH.clean;
+    hud.teach(text);
   }
 
   function updateLever(dt) {
@@ -1032,6 +1291,10 @@ async function main() {
       const dl = Math.hypot(0.35, 1);
       const drag = Math.max(0, ((mouse.x - g.hookX) * 0.35 / dl + (g.hookY - mouse.y) / dl) / H());
       const u = drag / (0.22 * f.leverResistance);
+      // how hard you're pulling right now, in lever lengths per second (smoothed over a few frames)
+      const du = Math.max(0, u - (g.lastU ?? u)) / Math.max(dt, 1e-4);
+      g.lastU = u;
+      g.yank = (g.yank || 0) + (du - (g.yank || 0)) * (1 - Math.exp(-dt / 0.04));
       const s = f.stiffening;
       target = (u * (1 + s)) / (1 + s * u);
       const w = f.openerFollow;
@@ -1055,9 +1318,9 @@ async function main() {
       if (Math.random() < tension * tension * dt * 5) sound.creak(tension, 0.3);
       if (!g.warned && tension > 0.86) { g.warned = true; sound.creak(1, 1.3); shake.add(0.12); }
       if (!g.bottle.gasT && tension >= f.gasAt) { g.bottle.gasT = performance.now(); sound.sealHiss(); }   // seal breaks: pssst
-      // Jittery hands: the opener wanders along the cap edge (a random walk pulled back toward center).
-      // More caffeine and more strain = bigger wander. Past the slip tolerance it skids off.
-      const j = jitter();
+      // Jittery hands: on each heartbeat the opener skitters along the cap edge (a random walk pulled back
+      // toward center), then holds still in the calm. It never skids off by itself.
+      const j = jitter() * shakeNow();
       if (j > 0) {
         const sig = 1.3 * j * T.feel.shakeBite * (0.3 + tension);
         let n = 0; for (let i = 0; i < 4; i++) n += Math.random() - 0.5;   // ~gaussian
@@ -1069,7 +1332,9 @@ async function main() {
           if (Math.abs(kick) > 0.25) sound.capTap(clamp(Math.abs(kick), 0.2, 0.7) * 0.6);
         }
       } else g.drift *= Math.exp(-dt * 4);
-      if (Math.abs(g.drift) > f.slipTolerance && g.p < f.popThreshold) { slip(); return; }
+      g.drift = clamp(g.drift, -0.7, 0.7);
+      // The only way to slip: a hard yank while your hand is jolting on a beat.
+      if (beat.sloppy && g.p > 0.12 && g.yank > T.pop.yankSlip) { slip(); return; }
       if (g.p >= f.popThreshold) pop();
     }
   }
@@ -1262,6 +1527,8 @@ async function main() {
   function stopLoops() {
     for (const [id, l] of Object.entries(loops)) { l.h?.stop(0.2); if (l.end) sound.play(l.end); delete loops[id]; }
   }
+  // every point a round pays goes through here (round payout scale)
+  const rp = (n) => (n > 0 ? Math.max(1, Math.round(n * T.round.payScale)) : 0);
   const isLoser = (i) => !!(i && (i.ruined || !i.entry || !prizes.isWin(i.entry)));
   function canFling() { return !!(T.feel.capFling && isLoser(g.inspect)); }
   function startFling(ax, ay, speed) {
@@ -1297,7 +1564,7 @@ async function main() {
     const a = aimPoint(), u = a.x / W(), v = a.y / H();
     const moved = Math.hypot(mouse.x - g.grab.x, mouse.y - g.grab.y) > T.feel.throwMinDrag * pxScale();
     const target = moved ? targetAt(u, v) : null;
-    hud.aim(moved ? { u, v, target } : null);
+    hud.aim(moved ? { u, v, target, pts: target ? rp(target.points) : 0 } : null);
     return target;
   }
   function landFling(f) {
@@ -1310,7 +1577,7 @@ async function main() {
     save.targets ??= {};
     const first = !save.targets[t.kind];
     save.targets[t.kind] = (save.targets[t.kind] || 0) + 1;
-    const pts = (t.points || 0) + (first ? room.firstBonus : 0), name = t.name, say = t.say || 'HIT!';
+    const pts = rp((t.points || 0) + (first ? room.firstBonus : 0)), name = t.name, say = t.say || 'HIT!';
     g.points += pts;
     g.stats.flingHits++;
     playHit(t, room.hit(t, time));
@@ -1418,6 +1685,7 @@ async function main() {
       dur: 0.3 + dist / 1000, spin: new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize(), spinRate: 22, scale: cap.group.scale.x,
     });
     r.reloadAt = r.t + T.round.reload;
+    r.lastShotT = r.t;
     g.stats.flings++;
     sound.play('flick', { rate: rand(0.95, 1.15) });
     sound.whoosh(0.9, 0.3 + dist / 1000);
@@ -1447,7 +1715,7 @@ async function main() {
     if (isFly) {
       fly.dead = true; fly.deadAt = r.t; r.flyHit = true;
       fly.buzz?.stop(); fly.buzz = null;
-      pts = Math.round(R.flyPoints * mult);
+      pts = rp(R.flyPoints * mult);
       say = 'SPLAT!';
       sound.splat(); sound.win();
       shake.add(0.2);
@@ -1457,7 +1725,8 @@ async function main() {
       save.targets[t.kind] = (save.targets[t.kind] || 0) + 1;
       const fresh = !r.hitIds.has(t.id);
       r.hitIds.add(t.id);
-      pts = Math.round((t.points || 0) * mult) + (fresh ? R.newTargetBonus : 0) + (firstEver ? room.firstBonus : 0);
+      pts = rp((t.points || 0) * mult + (fresh ? R.newTargetBonus : 0) + (firstEver ? room.firstBonus : 0));
+      if (!save.taught.round) save.taught.round = true;   // a first hit: the hint has done its job
       if (firstEver) extra.push('FIRST HIT EVER!');
       say = t.say || 'HIT!';
       const broke = room.hit(t, time);   // after the points: a broken thing is worth less from now on
@@ -1521,6 +1790,7 @@ async function main() {
     hud.aim(null);
     stopLoops();
     save.rounds++;
+    session.rounds++; logSoon();
     const record = r.points > (save.roundBest || 0);
     if (record) save.roundBest = r.points;
     writeSave();
@@ -1611,7 +1881,7 @@ async function main() {
     const p = backdrop.toPlate(su, sv);
     const overFly = r.fly && !r.fly.dead && Math.hypot(r.fly.x - a.x, r.fly.y - a.y) < 0.05 * H();
     const target = overFly ? null : targetAt(p.u, p.v);
-    hud.aim({ u: su, v: sv, target, fly: overFly, steady: r.steady, tired: r.tired });
+    hud.aim({ u: su, v: sv, target, pts: target ? rp(target.points) : 0, fly: overFly, steady: r.steady, tired: r.tired });
     return target;
   }
   // a soft glow over whatever you're aiming at (fades in and out)
@@ -1749,9 +2019,11 @@ async function main() {
 
     updateCamera();
     updateLights();
-    const jj = jitter();
+    updateBeat();
+    const jj = jitter() * shakeNow();
     handShake.update(dt, jj, T.feel.jitterErratic);
     bottleShake.update(dt, jj, T.feel.jitterErratic);
+    g.tapKick = (g.tapKick || 0) * Math.exp(-dt * 16);
     g.missCool = (g.missCool || 0) - dt;
     if (!g.swap && bottleIsHeld(g.bottle)) {
       poseBottle(g.bottle);
@@ -1759,12 +2031,17 @@ async function main() {
       const bg = g.bottle.group;
       bg.position.x += bottleShake.ox; bg.position.y += bottleShake.oy;
       bg.rotation.z += bottleShake.ox * 0.05; bg.rotation.x += bottleShake.oy * 0.03;
+      bg.position.y -= 0.45 * g.tapKick;   // a tap knocks it down a touch
     }
     updatePutDown(g.bottle, dt);
     updateLever(dt);
     updateOpener(dt);
     updateDing(dt);
     updateShaken(dt);
+    updateBeatRing();
+    updateFlash(realDt);
+    updateTeach();
+    session.peak = Math.max(session.peak, bpm());
     // caffeine wears off (real time, so a break cools you down)
     g.caffeine *= Math.pow(0.5, realDt / Math.max(1, T.feel.caffeineHalfLife));
     g.full *= Math.pow(0.5, realDt / Math.max(1, T.feel.fullHalfLife));
@@ -1781,7 +2058,7 @@ async function main() {
     updateSwap(dt);
     // a full cap jar: the round starts once the next bottle is in your hand
     if (g.roundQueued && !g.round && !room.editing && T.round.enabled && g.state === 'ready' && !g.swap && !g.drinking && !g.away && !g.runQueued
-      && !g.statsOpen && !g.intro && !g.introRising && g.p < 0.001 && performance.now() - g.readyAt > 600) startRound();
+      && !g.statsOpen && !g.intro && !g.introRising && g.p < 0.001 && !(g.bottle.shaken > 0) && performance.now() - g.readyAt > 600) startRound();
     g.bottle.update(dt);
     g.bottle.foamHead.update(dt, MOUTH_R, g.bottle);
     updateDrink(dt);
@@ -1824,7 +2101,8 @@ async function main() {
       return ok ? `Loaded ${prizes.table.entries.length} prizes` : 'Could not load prizes.json (see console)';
     },
     addPoints: (n) => { g.points += n; hud.setPoints(g.points, prizes.grand.points, n); checkTiers(0.2); writeSave(); setTimeout(() => refreshProgress(), 300); },
-    resetSave: () => { localStorage.removeItem(SAVE_KEY); for (const k of Object.keys(save)) delete save[k]; save.prizes = {}; save.letters = {}; save.sets = 0; save.tiers = 0; g.cash = 0; g.points = 0; g.streak = 0; hud.setCash(0); refreshProgress(); },
+    resetProgress,
+    showLog,
     giveLetters: () => { for (const c of 'FIGHTERET') save.letters[c] = Math.max(save.letters[c] || 0, [...'FIGHTERJET'].filter((x) => x === c).length); writeSave(); refreshProgress(); return 'All letters but J'; },
     prizeBoard: () => showPrizeBoard(),
     playIntro: () => { location.search = '?intro=1'; },
@@ -1846,12 +2124,39 @@ async function main() {
   // expose for debugging in the console
   window.PDA = {
     g, T, scene, camera, backdrop, room, editor, save, sound, mouse, renderer, foam, hud, prizes, opener,
-    fn: { startRound, endRound, throwRoundCap, startRun, pop, startFlip, startPutDown, startDrink, startSwap, slip, shakeBottle, shakeGap, jitter },
+    beat, session,
+    fn: { startRound, endRound, throwRoundCap, startRun, pop, startFlip, startPutDown, startDrink, startSwap, slip, shakeBottle, shakeGap, jitter, tapBottle, bottleUnder, tryHook, logText, doingNow, writeLog },
   };
   requestAnimationFrame(tick);
 }
 
-main().catch((e) => {
+// No mouse (a phone or tablet): the game is all wrist, so show a card instead of loading it.
+// ?touch in the address shows the card on a computer; ?desktop plays anyway.
+function noMouse() {
+  const q = new URLSearchParams(location.search);
+  if (q.has('desktop')) return false;
+  if (q.has('touch')) return true;
+  const mm = (s) => !!window.matchMedia?.(s).matches;
+  return !mm('(any-pointer: fine)') && (mm('(any-pointer: coarse)') || navigator.maxTouchPoints > 0);
+}
+function touchCard() {
+  document.getElementById('frame').remove();
+  const el = document.createElement('div');
+  el.id = 'touchCard';
+  el.innerHTML = `<div class="card"><div class="paper"></div>
+    <div class="k">PLEASE DRINK AGAIN</div>
+    <div class="burst"><div class="in">MOUSE<br>REQUIRED*</div></div>
+    <div class="big">BEST ON A<br>COMPUTER</div>
+    <p>You lever the caps off with a mouse, and it is all in the wrist. Open this page on a laptop or desktop to play.</p>
+    <div class="fine">*No purchase necessary. Mouse necessary. Thumbs not accepted at this time.</div>
+    <a href="?desktop=1">I have a mouse plugged in: play anyway</a>
+  </div>`;
+  document.body.appendChild(el);
+  torn(el.querySelector('.paper'), 1.2, 12);
+}
+
+if (noMouse()) touchCard();
+else main().catch((e) => {
   console.error(e);
   const l = document.getElementById('loading');
   if (l) l.textContent = 'Could not start: ' + e.message + ' (run it with npm start, not by opening the file)';

@@ -48,6 +48,20 @@ export function buildGui(sound, hooks = {}) {
   feel.add(f, 'printFlaw', 0, 1.5, 0.01).name('Cap print flaws (new caps)');
   feel.add(f, 'printContrast', 0, 2, 0.01).name('Cap print contrast (new caps)');
 
+  const cp = gui.addFolder('Clean pop (pop between heartbeats)').close();
+  const P = T.pop;
+  cp.add(P, 'gapLow', 0.1, 0.9, 0.01).name('Calm gap when the monitor shows (part of a beat)');
+  cp.add(P, 'gapHigh', 0.1, 0.9, 0.01).name('Calm gap at 200 BPM (part of a beat)');
+  cp.add(P, 'forgive', 0, 0.15, 0.005).name('Timing forgiveness (s at each end)');
+  cp.add(P, 'bonusLow', 0, 3, 0.05).name('Clean pop bonus when the monitor shows (0.6 = +60%)');
+  cp.add(P, 'bonusHigh', 0, 6, 0.05).name('Clean pop bonus at 200 BPM');
+  cp.add(P, 'yankSlip', 2, 30, 0.5).name('Yank on a beat slips at (lever lengths per s)');
+  cp.add(P, 'calmShake', 0, 1, 0.01).name('Shake left in the calm gap (1 = no pulses)');
+  cp.add(P, 'beatKick', 0, 3, 0.05).name('Jolt on each beat');
+  cp.add(P, 'beatVolume', 0, 1, 0.01).name('Heartbeat volume while the monitor is up');
+  cp.add(P, 'sloppyFoam', 0, 4, 0.05).name('Extra foam on a sloppy pop');
+  cp.add(f, 'heartShowBpm', 70, 200, 1).name('Monitor shows (and timing starts) from BPM');
+
   const loop = gui.addFolder('Loop (drink, pack, deposit)').close();
   loop.add(f, 'drinkSeconds', 0.3, 3, 0.05).name('Drink time (s)');
   loop.add(f, 'drinkTilt', 0, 1.2, 0.01).name('Drink tip toward you');
@@ -59,11 +73,10 @@ export function buildGui(sound, hooks = {}) {
   pr.add(f, 'caffeinePerBottle', 0, 0.6, 0.01).name('Caffeine per bottle');
   pr.add(f, 'caffeineHalfLife', 5, 180, 1).name('Caffeine half-life (s)');
   pr.add(f, 'jitterStrength', 0, 3, 0.01).name('Jitter strength');
-  pr.add(f, 'slipTolerance', 0.2, 3, 0.01).name('Slip tolerance (cm)');
   pr.add(f, 'settleTime', 0.5, 15, 0.1).name('Shaken bottle settle time (s)');
+  pr.add(f, 'settleTap', 0, 1.5, 0.01).name('Each tap on the bottle saves (s)');
   pr.add(f, 'jitterErratic', 0, 3, 0.01).name('Jitter jerkiness (sudden jerks)');
   pr.add(f, 'shakeBite', 0, 1, 0.01).name('Shake difficulty (how much it gets in your way)');
-  pr.add(f, 'heartShowBpm', 70, 200, 1).name('Heart monitor shows from (BPM)');
   pr.add(f, 'packStatsPause').name('Stats card pauses at end of pack');
   pr.add(f, 'fullAt', 1, 24, 1).name('Full after (bottles)');
   pr.add(f, 'fullHalfLife', 30, 1200, 10).name('Fullness half-life (s)');
@@ -75,6 +88,7 @@ export function buildGui(sound, hooks = {}) {
   const R = T.round;
   rd.add(R, 'enabled').name('Cap jar on (rounds)');
   rd.add(R, 'jarSize', 1, 20, 1).name('Caps per jar (throws per round)');
+  rd.add(R, 'payScale', 0.02, 1, 0.01).name('Round payout scale (1 = the old payouts)');
   rd.add(R, 'zoom', 1, 2, 0.01).name('Push in on the room');
   rd.add(R, 'centerX', 0.2, 0.8, 0.005).name('Push in toward (across)');
   rd.add(R, 'centerY', 0.1, 0.6, 0.005).name('Push in toward (down)');
@@ -123,6 +137,7 @@ export function buildGui(sound, hooks = {}) {
   bl.add(f, 'bladderWarn', 0.1, 0.95, 0.01).name('Leg starts bouncing at');
   bl.add(f, 'bladderUrgent', 0.2, 0.99, 0.01).name('Urgent (squirming) at');
   bl.add(f, 'legBounce', 0, 3, 0.01).name('Leg bounce amount');
+  bl.add(f, 'laundryCents', 0, 1000, 5).name('Laundry bill when too late (cents)');
 
   const s = T.scene;
   const bd = gui.addFolder('Backdrop & camera').close();
@@ -199,7 +214,7 @@ export function buildGui(sound, hooks = {}) {
     const test = { play: () => { sound.unlock(); role === 'fizz' ? sound.startFizz() : sound.play(role); } };
     fo.add(test, 'play').name('▶ Random pick (as in game)');
   }
-  const synthLabels = { shards: 'Glass shards (synth, the tinkle on breaking glass)', punch: 'Pop punch (synth, layered on every pop)', psst: 'Gas escaping (synth, seal breaks)', creak: 'Creak (synth)', hook: 'Hook click (synth)', flip: 'Flip swish (synth)', lose: 'Lose sting (synth)', win: 'Win sting (synth)', slip: 'Slip (synth)', coin: 'Coin (deposit / cash, synth)', ding: 'Ding (opener taps the glass, synth)', steps: 'Footsteps (synth, used if the running file is off)', squirm: 'Squirming in the chair (synth)', whoosh: 'Cap in flight: whoosh (synth)', clatter: 'Missed cap clatters away (synth)', deflate: 'Blow-up chair deflating: slow hiss (synth)', boing: 'Boing (synth)', thud: 'Soft hit: thud (synth)', buzz: 'The fly buzzing (synth)', pack: 'New pack thud (synth)' };
+  const synthLabels = { clean: 'Clean pop (synth, the crisp ting on a well-timed pop)', tap: 'Tap on the glass (synth, settling a shaken bottle)', shards: 'Glass shards (synth, the tinkle on breaking glass)', punch: 'Pop punch (synth, layered on every pop)', psst: 'Gas escaping (synth, seal breaks)', creak: 'Creak (synth)', hook: 'Hook click (synth)', flip: 'Flip swish (synth)', lose: 'Lose sting (synth)', win: 'Win sting (synth)', slip: 'Slip (synth)', coin: 'Coin (deposit / cash, synth)', ding: 'Ding (opener taps the glass, synth)', steps: 'Footsteps (synth, used if the running file is off)', squirm: 'Squirming in the chair (synth)', whoosh: 'Cap in flight: whoosh (synth)', clatter: 'Missed cap clatters away (synth)', deflate: 'Blow-up chair deflating: slow hiss (synth)', boing: 'Boing (synth)', thud: 'Soft hit: thud (synth)', buzz: 'The fly buzzing (synth)', pack: 'New pack thud (synth)' };
   for (const role of SYNTH_ROLES) {
     const r = T.sound.roles[role];
     const fo = snd.addFolder(synthLabels[role]).close();
@@ -220,6 +235,8 @@ export function buildGui(sound, hooks = {}) {
   }
 
   const dbg = gui.addFolder('Debug').close();
+  if (hooks.resetProgress) dbg.add({ c: () => hooks.resetProgress() }, 'c').name('Reset progress (fresh start for the next tester)');
+  if (hooks.showLog) dbg.add({ c: () => hooks.showLog() }, 'c').name('Playtest sessions (copy as text)');
   if (hooks.newBottle) dbg.add(hooks, 'newBottle').name('Skip to a fresh bottle');
   if (hooks.forceCap) {
     const pick = { next: '(random)' };
@@ -244,14 +261,14 @@ export function buildGui(sound, hooks = {}) {
     dbg.add({ c: () => hooks.prizeBoard() }, 'c').name('Show the prize board (P)');
     dbg.add({ c: () => hooks.playIntro() }, 'c').name('Play the opening again');
     dbg.add({ c: () => hooks.giveLetters() }, 'c').name('Give every letter except J');
-    dbg.add({ c: () => { if (confirm('Reset saved cash, points, prizes and letters?')) hooks.resetSave(); } }, 'c').name('Reset saved progress');
     dbg.add({ c: () => hooks.shakeBottle() }, 'c').name('Shake the bottle in hand');
     dbg.add({ c: () => hooks.endPack() }, 'c').name('Finish this pack after the next bottle');
     const dmsgCtl = dbg.add(dmsg, 'msg').name('').disable();
   }
 
   gui.hide();
-  const toggle = () => (gui._hidden ? gui.show() : gui.hide());
+  // the "Opened 12 · last 3.1s" line under the cash tag is a debug readout: only with the panel open
+  const toggle = () => { gui._hidden ? gui.show() : gui.hide(); document.body.classList.toggle('debugOpen', !gui._hidden); };
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Tab' || e.key === '`') { e.preventDefault(); toggle(); }
   });

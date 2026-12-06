@@ -37,7 +37,7 @@ export const SOUND_FILES = {
 };
 // roles whose files are not .wav (the burps are the original MP3 downloads, level-matched in the game)
 export const FILE_EXT = { burp: 'mp3', heart: 'mp3', flush: 'mp3', pee: 'mp3', ricochet: 'mp3', tink: 'mp3', run: 'mp3', door: 'mp3' };
-export const SYNTH_ROLES = ['punch', 'psst', 'creak', 'hook', 'flip', 'lose', 'win', 'slip', 'coin', 'pack', 'ding', 'steps', 'squirm', 'whoosh', 'boing', 'thud', 'buzz', 'clatter', 'deflate', 'shards'];
+export const SYNTH_ROLES = ['punch', 'psst', 'creak', 'hook', 'flip', 'lose', 'win', 'slip', 'coin', 'pack', 'ding', 'steps', 'squirm', 'whoosh', 'boing', 'thud', 'buzz', 'clatter', 'deflate', 'shards', 'clean', 'tap'];
 
 function soundDefaults() {
   const roles = {};
@@ -87,6 +87,8 @@ function soundDefaults() {
   Object.assign(roles.tv_static_loop, { volume: 0.3, pitchVar: 0 });
   roles.clatter.volume = 0.5;
   roles.shards.volume = 0.5;
+  roles.clean.volume = 0.7;
+  roles.tap.volume = 0.6;
   roles.deflate.volume = 0.6;
   roles.whoosh.volume = 0.5;
   roles.boing.volume = 0.6;
@@ -130,8 +132,9 @@ export const DEFAULTS = {
     caffeinePerBottle: 0.15, // caffeine each full bottle adds (heart rate = 68 + 110 x caffeine)
     caffeineHalfLife: 40,   // seconds for the caffeine to halve (a break calms you down)
     jitterStrength: 1.0,    // how much caffeine shakes the opener
-    slipTolerance: 0.9,     // cm the opener can wander along the cap edge before it slips off
-    settleTime: 4,          // seconds a shaken bottle takes to settle
+    settleTime: 4,          // seconds a shaken bottle takes to settle if you leave it alone
+    settleTap: 0.36,        // seconds each tap on the bottle knocks off that wait (0.36 = about 1.5 s of tapping instead of 4 s)
+    laundryCents: 150,      // the laundry bill when you leave the bathroom run too late (cents; cash never goes below zero)
     jitterErratic: 1,       // how many sudden jerks ride on the shake (0 = smooth tremor only)
     shakeBite: 0.3,         // how much the shake actually gets in your way (1 = all of it); the look stays the same
     heartShowBpm: 125,      // the heart monitor sticker only shows from this heart rate
@@ -153,7 +156,20 @@ export const DEFAULTS = {
     printFlaw: 0.55,        // cap print flaws: rotation, offset, uneven ink, missing dots, smears (0 = perfect)
     fizzVfx: 1.0,           // amount of spray, spritz, foam, vapour and bubbles when it opens
   },
+  pop: {                    // the clean pop: your shakes come in pulses, one on every heartbeat; pop the cap in the calm between two beats
+    gapLow: 0.55,           // how much of each beat is calm (0-1) when the heart monitor first shows
+    gapHigh: 0.38,          // ...and at 200 BPM. The beats also come faster, so the calm gap shrinks from about 0.26 s to 0.11 s
+    forgive: 0.03,          // seconds of grace at each end of the shaky part: a pop this close to the calm still counts as clean
+    bonusLow: 0.6,          // clean pop bonus when the monitor first shows (0.6 = +60% of the cap's points)
+    bonusHigh: 2.5,         // clean pop bonus at 200 BPM
+    yankSlip: 10,           // how hard a yank on a beat has to be to slip: lever lengths per second (10 = the whole lever in a tenth of a second; higher = harder to slip)
+    calmShake: 0.15,        // how much of the shake is left in the calm gap (0 = dead still, 1 = no pulses at all)
+    beatKick: 1,            // size of the jolt both hands get on each beat
+    beatVolume: 0.3,        // how loud the heartbeat is whenever the monitor is up, so the beat can always be heard (0-1)
+    sloppyFoam: 1.8,        // how much more foam a sloppy pop makes
+  },
   round: {
+    payScale: 0.22,         // every point a round pays is multiplied by this (1 = the old payouts of 1,000 to 2,700 a round)
     enabled: true,          // losing caps go in the cap jar; a full jar starts a shooting round
     jarSize: 6,             // caps the jar holds (= throws in a round)
     zoom: 1.45,             // how far the view pushes in on the room for a round

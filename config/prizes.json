@@ -10,7 +10,7 @@
     "next: the id of the cap that always comes right after this one.",
     "onlyIf: highHeartRate = only rolled when the heart rate is high (milestone 3).",
     "smudged: always printed smeared.",
-    "economy: every cap you read pays basePoints (a random amount in the range), raised by the bonuses: streak (clean opens in a row, no slip or foam-over), heart (heart rate above heartFrom), squirm (bladder above squirmFrom).",
+    "economy: every cap you read pays basePoints (a random amount in the range), raised by the bonuses: streak (+streakStep for each pop in a row without a sloppy pop, slip or foam-over, up to streakMax), a clean pop (popped between heartbeats; its size is in the tuning panel under Clean pop) and squirm (bladder above squirmFrom, up to squirmBonusAt100 at 100%).",
     "catalog: mail-in prizes you earn as your total jet points pass each amount. They go on your prize board.",
     "letter: a cap that carries one letter of the word in letters.word. Spell the whole word (repeated letters need repeat caps) to win letters.reward.",
     "collect: true puts a won prize on your prize board."
@@ -77,34 +77,32 @@
     ],
     "streakStep": 0.25,
     "streakMax": 8,
-    "heartFrom": 120,
-    "heartBonusAt200": 1,
     "squirmFrom": 0.5,
     "squirmBonusAt100": 1
   },
   "catalog": [
     {
-      "points": 250,
+      "points": 900,
       "name": "STICKER"
     },
     {
-      "points": 600,
+      "points": 2200,
       "name": "KEYCHAIN"
     },
     {
-      "points": 1200,
+      "points": 4200,
       "name": "TRUCKER HAT"
     },
     {
-      "points": 2500,
+      "points": 7000,
       "name": "T-SHIRT"
     },
     {
-      "points": 5000,
+      "points": 11000,
       "name": "SUNGLASSES"
     },
     {
-      "points": 10000,
+      "points": 16000,
       "name": "DENIM JACKET"
     },
     {

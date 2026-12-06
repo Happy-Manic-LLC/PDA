@@ -441,8 +441,9 @@ export class Sound {
 
   // One heartbeat (lub-dub), cut to fit the beat. The same file is kept for a whole racing spell.
   heartbeat(bpm) {
-    const x = this.heart.intensity;
-    if (x <= 0.001 || this.ctx.state !== 'running') return;
+    // 'floor' keeps the beat audible whenever the heart monitor is up: you time your pops to it
+    const x = this.heart.intensity, floor = this.heart.floor || 0;
+    if ((x <= 0.001 && floor <= 0) || this.ctx.state !== 'running') return;
     const r = this._role('heart'), t = this.ctx.currentTime, h = this.heart;
     if (!h.file || t - h.lastAt > 4 || r.files?.[h.file] === false) { h.file = this._fromBag('heart'); h.slice = 0; }
     h.lastAt = t;
@@ -454,7 +455,7 @@ export class Sound {
     const dur = Math.min(sl.len + 0.03, beat * 0.95 * rate) / rate;
     const src = this.ctx.createBufferSource(); src.buffer = this.buffers[h.file]; src.playbackRate.value = rate;
     const g = this.ctx.createGain();
-    const v = r.volume * (this.norm[h.file] || 1) * (0.05 + 0.5 * x * x);   // barely there at first
+    const v = r.volume * (this.norm[h.file] || 1) * Math.max(0.05 + 0.5 * x * x, floor);   // barely there at first
     g.gain.setValueAtTime(v, t); g.gain.setValueAtTime(v, t + dur * 0.8); g.gain.linearRampToValueAtTime(0, t + dur);
     src.connect(g).connect(this.heartBus);
     src.start(t, sl.at, dur * rate + 0.01);
@@ -643,6 +644,25 @@ export class Sound {
     const r = this._role('thud'), t = this.ctx.currentTime, dest = this._gainNode(r.volume);
     this._noiseBurst(t, 0.09, 1800, 0.8, 0.5, dest, 'bandpass');
     this._ping(t, 260, 0.08, 0.3, dest, 'triangle');
+  }
+
+  // a clean pop: a tight click and a bright two-note ting on top of the pop
+  clean() {
+    const r = this._role('clean'), dest = this._gainNode(r.volume), p = 1 + rand(-r.pitchVar, r.pitchVar);
+    const t = this.ctx.currentTime + 0.02;
+    this._noiseBurst(t, 0.025, 8000, 0.9, 0.5, dest, 'highpass');
+    this._ping(t, 2350 * p, 0.22, 0.32, dest);
+    this._ping(t + 0.055, 3520 * p, 0.3, 0.26, dest);
+    this._ping(t + 0.055, 7040 * p, 0.12, 0.06, dest, 'triangle');
+  }
+
+  // a fingernail on the glass: tapping a shaken bottle to settle it (where: 0 = base, 1 = top)
+  tap(where = 0.5) {
+    const r = this._role('tap'), dest = this._gainNode(r.volume), p = 1 + rand(-r.pitchVar, r.pitchVar);
+    const t = this.ctx.currentTime;
+    this._noiseBurst(t, 0.012, 3200, 1.2, 0.5, dest);
+    this._ping(t, (1500 - 500 * where) * p, 0.07, 0.3, dest, 'triangle');
+    this._ping(t, (3900 - 900 * where) * p, 0.05, 0.1, dest);
   }
 
   // the opener knocking the cap or neck when your hands won't hold still

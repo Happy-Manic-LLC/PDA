@@ -38,11 +38,12 @@ const BOTTLE_SVG = (cls) => `<svg viewBox="0 0 ${ICON_W} ${ICON_H}" class="bt ${
   <path class="outline" d="${GLASS_D}"/>
 </svg>`;
 
+const BEAT_AT = 0.29;   // where in the ECG cycle the spike (and the thump you hear) falls
 const fmtMoney = (cents) => `$${(cents / 100).toFixed(2)}`;
 const fmtInt = (n) => Math.round(n).toLocaleString('en-US');
 
 // Ragged sticker edge: a jittered polygon around the box.
-function torn(el, jag = 1.6, per = 9) {
+export function torn(el, jag = 1.6, per = 9) {
   const pts = [];
   const j = () => (Math.random() * jag).toFixed(2);
   for (let i = 0; i <= per; i++) pts.push(`${(i / per * 100).toFixed(1)}% ${j()}%`);
@@ -127,7 +128,9 @@ export class Hud {
         <button class="coupon"><span class="sc">✂</span>CLICK TO ENTER<small>or press Space</small></button>
       </div>
       <div id="titleCard"><div class="t">PLEASE<br>DRINK<br>AGAIN</div><div class="s">you didn't win. keep going.</div></div>
-      <div id="shakenTag"><div class="t">SHAKEN!</div><div class="s">let it settle</div><div class="bar"><i></i></div></div>
+      <div id="shakenTag"><div class="t">SHAKEN!</div><div class="s">tap the bottle to settle it</div><div class="bar"><i></i></div></div>
+      <div id="beatRing"><i></i></div>
+      <div id="teach"></div>
       <div id="statsCard">
         <div class="paper"></div>
         <div class="head"></div>
@@ -158,6 +161,7 @@ export class Hud {
       shaken: q('#shakenTag'), shakenT: q('#shakenTag .t'), shakenS: q('#shakenTag .s'), shakenBar: q('#shakenTag .bar i'),
       intro: q('#intro'), titleCard: q('#titleCard'), cashWrap: q('#cashWrap'),
       letters: q('#letters'), tiles: q('#letters .tiles'), prizeBtn: q('#letters .prizes'), prizeN: q('#letters .prizes .n'), ptTicks: q('#ptTicks'),
+      beatRing: q('#beatRing'), teach: q('#teach'),
       bladder: q('#bladder'), bFill: q('#bladder .fill'), bIn: q('#bladder .incoming'), bPct: q('#bladder .pct'),
       bN: q('#bladder .n'), bBest: q('#bladder .best'), bGo: q('#bladder .go'), away: q('#away'), awayT: q('#away .t'),
       card: q('#statsCard'), cardHead: q('#statsCard .head'), cardRows: q('#statsCard .rows'), cardBtn: q('#statsCard .next'),
@@ -192,7 +196,8 @@ export class Hud {
       restart(this.el.cash, 'bump');
       const t = document.createElement('div');
       t.className = 'tick';
-      t.textContent = `+${delta}¢`;
+      t.textContent = delta > 0 ? `+${delta}¢` : `−${fmtMoney(-delta)}`;
+      t.classList.toggle('loss', delta < 0);
       t.style.setProperty('--r', `${(Math.random() * 14 - 4).toFixed(1)}deg`);
       t.style.setProperty('--dx', `${(Math.random() * 1.2).toFixed(2)}em`);
       this.el.ticks.appendChild(t);
@@ -229,7 +234,7 @@ export class Hud {
     el.style.left = `${a.u * 100}%`; el.style.top = `${a.v * 100}%`;
     el.style.setProperty('--steady', (a.steady || 0).toFixed(3));
     el.classList.toggle('tired', !!a.tired);
-    const label = a.target ? `${a.target.name} +${a.target.points}` : a.fly ? 'THE FLY +???' : '';
+    const label = a.target ? `${a.target.name} +${a.pts ?? a.target.points}` : a.fly ? 'THE FLY +???' : '';
     const sp = el.querySelector('span');
     if (sp.textContent !== label) sp.textContent = label;
   }
@@ -294,9 +299,9 @@ export class Hud {
     }
   }
   // floating score where a cap hit: big text, smaller line under it
-  roundPop(u, v, big, small = '', good = true) {
+  roundPop(u, v, big, small = '', good = true, cls = '') {
     const d = document.createElement('div');
-    d.className = `pop ${good ? 'good' : 'bad'}`;
+    d.className = `pop ${good ? 'good' : 'bad'} ${cls}`;
     d.innerHTML = `<b>${big}</b>${small ? `<span>${small}</span>` : ''}`;
     d.style.left = `${u * 100}%`; d.style.top = `${v * 100}%`;
     d.style.setProperty('--r', `${(Math.random() * 12 - 6).toFixed(1)}deg`);
@@ -385,6 +390,27 @@ export class Hud {
     if (!on && bpm >= showAt) { this.el.heart.classList.add('show'); restart(this.el.heart, 'arrive'); setTimeout(() => this.el.heart.classList.remove('arrive'), 550); }
     else if (on && bpm < showAt - 10) this.el.heart.classList.remove('show', 'arrive');
   }
+  // where the heart is in its beat: seconds since the last thump, seconds per beat, and whether the monitor is up
+  beat() {
+    const h = this.heart, period = 60 / Math.max(40, h.shown);
+    return { since: ((h.phase - BEAT_AT + 1) % 1) * period, period, bpm: h.shown, on: this.el.heart.classList.contains('show') };
+  }
+  // the ring at the cap: red and wide while your hands jolt on a beat, tight and green in the calm (null hides it)
+  beatRing(r) {
+    const e = this.el.beatRing;
+    if (!r) { e.classList.remove('on'); this.el.heart.classList.remove('inBeat'); return; }
+    e.classList.add('on');
+    e.classList.toggle('shaky', r.shaky);
+    this.el.heart.classList.toggle('inBeat', r.shaky);
+    e.style.left = `${(r.u * 100).toFixed(2)}%`; e.style.top = `${(r.v * 100).toFixed(2)}%`;
+  }
+  // one-line coaching hints for first-time players ('' hides the line)
+  teach(text) {
+    const e = this.el.teach;
+    if (text === this._teach) return;
+    this._teach = text;
+    if (text) { e.textContent = text; restart(e, 'on'); } else e.classList.remove('on');
+  }
   _ecg() {
     const h = this.heart, now = performance.now();
     const dt = Math.min(0.1, (now - h.last) / 1000); h.last = now;
@@ -397,8 +423,10 @@ export class Hud {
     for (let i = 0; i < steps; i++) {
       const before = h.phase;
       h.phase = (h.phase + (h.shown / 60) / 75) % 1;
-      if (h.phase < before && !this.el.heart.classList.contains('arrive')) { this.el.heart.classList.remove('beat'); void this.el.heart.offsetWidth; this.el.heart.classList.add('beat'); }
-      if (before < 0.29 && (h.phase >= 0.29 || h.phase < before)) this.onBeat?.(h.shown);   // the QRS spike: thump
+      if (before < BEAT_AT && (h.phase >= BEAT_AT || h.phase < before)) {   // the QRS spike: thump
+        if (!this.el.heart.classList.contains('arrive')) restart(this.el.heart, 'beat');
+        this.onBeat?.(h.shown);
+      }
       h.buf.copyWithin(0, 1);
       h.buf[h.buf.length - 1] = wave(h.phase) + (Math.random() - 0.5) * 0.08 * h.jitter;
     }
@@ -423,10 +451,11 @@ export class Hud {
   shaken(level, fresh = false, sx = null, sy = null) {
     const e = this.el.shaken;
     if (level <= 0) { if (!e.classList.contains('settled')) e.classList.remove('on'); return; }
-    if (fresh) { e.classList.remove('settled'); e.classList.add('on'); restart(e, 'pop'); this.el.shakenT.textContent = 'SHAKEN!'; this.el.shakenS.textContent = 'wait for it to settle'; }
+    if (fresh) { e.classList.remove('settled'); e.classList.add('on'); restart(e, 'pop'); this.el.shakenT.textContent = 'SHAKEN!'; this.el.shakenS.textContent = 'tap the bottle to settle it'; }
     if (sx != null) { e.style.left = `${(sx * 100).toFixed(2)}%`; e.style.top = `${(sy * 100).toFixed(2)}%`; }
     this.el.shakenBar.style.width = `${(level * 100).toFixed(1)}%`;
   }
+  shakenTap() { restart(this.el.shakenBar.parentElement, 'tap'); }
   settled() {
     const e = this.el.shaken;
     e.classList.add('settled');
@@ -479,12 +508,13 @@ export class Hud {
   }
 
   // A big card in the middle: kicker line, big title, a stamp, rows of [label, a, b], one button.
-  showCard({ kicker = '', big = '', stamp = '', rows = [], button = 'OK ▶', onContinue = () => {} }) {
+  showCard({ kicker = '', big = '', stamp = '', rows = [], fine = '', button = 'OK ▶', onContinue = () => {} }) {
     const card = this.el.card;
     clearTimeout(this.cardTimer);
     card.classList.remove('out', 'mini');
     this.el.cardHead.innerHTML = `<div class="k">${kicker}</div><div class="big">${big}</div>${stamp ? `<div class="stamp">${stamp}</div>` : ''}`;
-    this.el.cardRows.innerHTML = rows.map((r, i) => `<tr class="${r.th ? 'th' : ''}"><td>${r[0]}</td><td>${r[1] ?? ''}</td><td>${r[2] ?? ''}</td></tr>`).join('');
+    this.el.cardRows.innerHTML = rows.map((r, i) => `<tr class="${r.th ? 'th' : ''}${r.bad ? ' bad' : ''}"><td>${r[0]}</td><td>${r[1] ?? ''}</td><td>${r[2] ?? ''}</td></tr>`).join('')
+      + (fine ? `<tr class="fineRow"><td colspan="3">${fine}</td></tr>` : '');
     this.el.cardBtn.textContent = button;
     torn(card.querySelector('.paper'), 1.2, 12);
     card.classList.add('on'); restart(card, 'pop');
