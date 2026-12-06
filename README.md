@@ -21,7 +21,7 @@ Opening `index.html` directly from disk will not work, because browsers block lo
 - The first time you play, the game opens close on the magazine ad on the desk: WIN A FIGHTER JET! 7,000,000 POINTS. JUST DRINK. Click the **CLICK TO ENTER** coupon (or anywhere, or press Space). The click also turns the sound on, which browsers only allow after a click.
 - The view pulls back to the desk, a six-pack lands and the first bottle comes up into your hand. Its cap is always PLEASE DRINK AGAIN, and when you read it the game's title stamps on screen.
 - The HUD builds up as you go: the jet panel appears with your first points, cash with your first deposit, the letter strip with your first letter or prize. The heart monitor and bladder gauge already wait until they're needed.
-- The pack panel (bottom right) only slides up when the pack changes: a new pack lands, a bonus bottle is added, or you're on the last bottle.
+- The pack panel (bottom right) slides up when the pack changes (a new pack lands, a bonus bottle is added, you're on the last bottle) and stays up whenever you have a bottle to choose (see **Bottle types and the mixed six-pack**).
 - Coming back later (with saved points or prizes) skips the opening and shows a WELCOME BACK banner with your points and the next mail-in prize. **Play the opening again** in Debug (or `?intro=1` at the end of the address) shows it again.
 
 ### Each bottle
@@ -32,6 +32,26 @@ Opening `index.html` directly from disk will not work, because browsers block lo
 - After the pop you set the bottle down on the desk, and the cursor turns into a grab hand. Grab the cap to flip it and read it. Click again to put it down.
 - Then the bottle is drunk (about a second, with a glug), the empty is tossed into the crate for the deposit, and the next bottle comes up into your hand. After the last bottle of a pack, a new six-pack lands.
 - HUD: cash and deposit ticks (top left), the bladder gauge with your bottle count and best run (left), grand prize jet points (top right), bottles left in the pack (bottom right), heart rate (bottom left, only once it gets unhealthy), and a starburst for wins and fine print (top center).
+
+### Bottle types and the mixed six-pack (step A)
+
+- **Every pack is a mix.** The six-pack panel shows each bottle with its colour, its size and a short name. A **NEW** badge marks a type you have never opened.
+- **You choose the order.** When the bottles left in the pack are not all the same, the panel stays up, bounces and says **PICK ONE**, and the hand stays empty until you click a bottle in the panel (or press its number, 1 to 6, counting left to right, top row first). While the panel is up with a bottle already in your hand, clicking another one marks it **NEXT**. When every bottle left is the same kind, the next one just comes up as before.
+- **You have to finish the pack.** The next six-pack only lands once all six are opened.
+- **Types unlock over time.** The first pack is all cherry cola. After that, at most one new type is added per pack, in this order: MINI (pack 2), ENERGY DRINK (pack 3), CAFFEINE-FREE (pack 4), GOLDEN BOTTLE (pack 6, rare, never more than one in a pack). Packs are counted over every visit. Once anything is unlocked, every pack holds at least one bottle that is not cola. The standard cola stays the most common.
+- **The first time a type turns up** the NEW SIX-PACK banner names it with a one-line hint, and the same line sits above the bottom edge while you hold it, until you have opened one.
+- **The types.** All numbers are multiples of the standard bottle and live in `config/bottles.json`.
+
+| Type | What it does | The catch |
+|---|---|---|
+| **CHERRY COLA** | The standard bottle, unchanged. | |
+| **MINI** | Half the caffeine, fullness and bladder, drinks in 0.6 of the time. Pays the same points for the pop itself. | 2 cent deposit instead of 5, and it draws from the "fun size" prize table: small prizes in small print, no letters, no bonus bottles. |
+| **ENERGY DRINK** (green) | Winning caps come up 25% more often. | Three times the caffeine: about +50 BPM from one bottle. |
+| **CAFFEINE-FREE** (blue) | Takes caffeine away: about 8 BPM down. | 1.6 times as filling (more burps), and winning caps come up 20% less often. |
+| **GOLDEN BOTTLE** | Winning caps weigh four times as much: about 6 caps in 10 win instead of 1 in 4. | Your heart pounds while you hold it (+60 BPM, so the monitor is always up and the pop is always judged), the calm gap is 0.6 of the usual, and a sloppy pop voids a winning cap: it is stamped VOID, the banner says PRIZE LOST! and you only get the base points. |
+
+- **The look.** Label art comes later. For now each type is the stock bottle with the drink tinted and a plain band in the type's colour.
+- **Bonus bottles** (YOU WON 1 MORE BOTTLE) are standard colas added to the pack.
 
 ### The pressure (milestone 3)
 
@@ -46,7 +66,7 @@ Opening `index.html` directly from disk will not work, because browsers block lo
 - **Getting full.** Every bottle fills you up a bit more (it wears off slowly, halving every 4 minutes). After about six bottles in your belly the burp after drinking gets more likely with each extra bottle, and burps start slipping out at random, rocking your hands and the camera.
 - **Slips.** The opener only slips when you make it: a hard yank (the whole lever in about a tenth of a second) while your hand is jolting on a beat, with the monitor up. It skids off with a clank, the tag says **SLIPPED! yanked on a heartbeat**, your streak is gone and the bottle is shaken. Yank in the calm, or lever at any normal speed, and it never slips.
 - **Shaken bottles.** A shaken bottle trembles and shows a **SHAKEN!** tag with a bar that empties as it settles. Open it before it settles and it foams over (the froth runs down the neck): you lose a lot of the drink, the cap gets soaked in syrup, and the prize is ruined. Left alone it takes 4 seconds to settle. **Tap the bottle** (click on the glass) and each tap knocks a bit off the wait, with a tick and a jolt: about a second and a half of tapping does it. When it says **SETTLED** it opens normally. A full cap jar waits for the bottle to settle before the round starts.
-- **Stats card.** After the last bottle of a pack a small card slides in at the right with bottles opened, slips and foam-overs (this pack and the session), average time per open, total session time and your heart rate. The next pack lands straight away and the card slides out after a few seconds. To get the big card that stops the game until you click **Next six-pack** (or press Enter or Space), tick **Stats card pauses at end of pack** in Pressure.
+- **Stats card.** After the last bottle of a pack a small card slides in at the right with bottles opened, slips and foam-overs (this pack and the session), average time per open, total session time and your heart rate. Once you have opened more than one kind of bottle it also lists how many of each type you opened (this pack and the session) and the order you chose in this pack. The pack number on the card counts every pack you have ever finished. The next pack lands straight away and the card slides out after a few seconds. To get the big card that stops the game until you click **Next six-pack** (or press Enter or Space), tick **Stats card pauses at end of pack** in Pressure.
 
 ### The run (milestone 4, part 1)
 
@@ -128,14 +148,14 @@ The files in `assets/audio/impacts` are named by role (`glass_01`...`glass_06`, 
 
 ## First-time players
 
-- **Hints.** Two one-line hints sit above the bottom edge when they are needed. *Pop the cap between heartbeats* shows whenever the heart monitor is up, until your first clean pop. The shooting round hint shows in your first round until your first hit (and again whenever you go 5 seconds without throwing). Both are remembered with your progress, so **Reset progress** brings them back.
+- **Hints.** One-line hints sit above the bottom edge when they are needed. *Pop the cap between heartbeats* shows whenever the heart monitor is up, until your first clean pop. The shooting round hint shows in your first round until your first hit (and again whenever you go 5 seconds without throwing). *Pick your next bottle* shows whenever the game is waiting for you to choose from the six-pack, and each new bottle type shows its own line until you have opened one. All are remembered with your progress, so **Reset progress** brings them back.
 - **No mouse.** On a phone or tablet (a device with no mouse or trackpad) the game does not load. A **BEST ON A COMPUTER** card shows in its place. Add `?touch=1` to the address to see the card on a computer, or `?desktop=1` to play anyway on a device the game got wrong.
 - **The line under the cash tag** ("Opened 12 · last 3.1s · avg 4.0s") is a debug readout and only shows while the tuning panel is open.
 
 ## Running a playtest
 
 1. Before each tester sits down, press **Tab**, open **Debug** and click **Reset progress (fresh start for the next tester)**. It clears cash, points, prizes, letters, the cap jar, the hints and the best run, and reloads into the opening. Tuning is not touched.
-2. Let them play. Every visit is recorded in that browser from the first click: time on the opening ad, time to first pop, bottles opened, clean pops, sloppy pops, pops before the monitor was up, slips, foam-overs, taps to settle, rounds played, bathroom runs by choice and too late, points earned, best streak, peak heart rate, session length, and what they were doing when they stopped (with their heart rate and bladder at that moment).
+2. Let them play. Every visit is recorded in that browser from the first click: time on the opening ad, time to first pop, bottles opened, how many of each bottle type, the order they chose within each pack, clean pops, sloppy pops, pops before the monitor was up, slips, foam-overs, taps to settle, rounds played, bathroom runs by choice and too late, points earned, best streak, peak heart rate, session length, and what they were doing when they stopped (with their heart rate and bladder at that moment).
 3. Afterwards, **Debug > Playtest sessions (copy as text)** shows every recorded session as plain text. **Copy as text** puts it on the clipboard, **Clear the log** empties it.
 
 The log lives in the browser the tester played in (up to 40 sessions). Nothing is sent anywhere, so for a tester on their own computer, ask them to open that page and send you the text. "What they were doing when they quit" is the last thing recorded before the page was closed, reloaded or left idle.
@@ -147,6 +167,7 @@ Press **Tab** (or `` ` ``) for the tuning panel. Every change is live.
 - **Open feel**: lever resistance, resistance build-up, pop threshold, opener weight, strain tremor, cap bend, let-go wobble, hook tolerance, launch force, spin, shake, slowdown, opener kick, the opener's resting angle, roll and handle direction, read distance, how long you hold the opened bottle and how fast you set it down, bottle slide time, and **Fizz VFX amount** (foam burst, spray and foam head on the pop).
 - **Backdrop & camera**: blur amount, where the blur starts and where it reaches full strength, backdrop brightness, dimming while reading, camera framing, where the held bottle sits, and the **set-down area** (the left-hand patch of desk where the opened bottle lands at a random spot).
 - **Loop**: drink time, how far the bottle tips toward you, toss-into-crate time, bottles per pack, deposit per empty. **Cap print flaws** and **Cap print contrast** are in Open feel (they apply to caps made after the change).
+- **Bottle types (the mixed six-pack)**: **At least this many non-standard bottles per pack**, and one folder per type with **How often it turns up** (a weight, compared with cola's 100), **First appears in pack number**, **Caffeine**, **Fullness**, **Bladder**, **Drink time**, **Deposit**, **Prize odds**, **Clean pop window**, **Heart jumps while in hand**, **A sloppy pop loses the prize**, and the look (**Size**, **Drink colour**, **Label colour** (the plain band), which apply to bottles that come up after the change). All of them are times the standard bottle: 1 = the same. These are saved with **💾 Save bottle types** to `config/bottles.json` (the previous file is kept as `bottles.backup.json`), not with the main Save button's `tuning.json`, though the main Save button also saves them if you changed any. **Reload bottles.json** picks up edits to the file. The standard bottle's own caffeine, bladder, drink time and deposit are still in **Pressure**, **Bladder run** and **Loop**.
 - **Light & bottle**: exposure, window key light, cool rim light, fill, reflections, cherry glow, condensation, glass highlights, contact shadow, red light on the desk.
 - **Sound**: master volume, pop variety (every open plays a different pop file, cycling through all of them, with its own pitch and tone, and sometimes a second pop layered on), and how often a longer "open" file replaces the pop (off by default). **Burp chance after drinking** sets how often a finished bottle gets a burp (0.3 = about one in three). One folder per role, each with a volume, pitch variation, and every file with a **use** checkbox and a **▶** play button. **Opening sequence**: as you lever near the end, the seal breaks and gas hisses out ("Gas hisses out at" in Open feel), then the pop follows a moment later ("Gas hiss lead before pop"). "Pop: punch/density" makes every pop hit harder. The synth sounds (pop punch, gas escaping, creak, hook click, flip, lose, win, slip) have their own folders. **Pop punch** is a low thump and click layered under every pop to make it hit harder; turn its volume up or down there.
 
@@ -165,7 +186,7 @@ Press **Tab** (or `` ` ``) for the tuning panel. Every change is live.
 - **Cap fling (old)**: **Throw each loser right away**, **Drag needed to aim** and **Shaky crosshair** (also how much the shakes move the round crosshair).
 - **Bladder run**: **Bladder per bottle** (0.06 = about 17 bottles to bursting), **How fast it gets there**, **Gauge appears once this full**, **Leg starts bouncing at**, **Urgent (squirming) at**, **Leg bounce amount**, and **Laundry bill when too late** (cents). In **Sound**, the **Flush** and **Relief** folders hold the bathroom files, and **Footsteps** and **Squirming** are synths.
 
-- **Debug**: **Next cap** lets you pick any prize to test it (it reprints the cap in your hand if you have not started levering). **Reload prizes.json** picks up edits to the prize table without restarting. **Give 100,000 jet points** to see the bar move. **+ Caffeine** and **Calm down** push your heart rate up or reset it, **+ Fullness** makes you six bottles fuller (for the burps), **Shake the bottle in hand** tests the foam-over, and **Finish this pack after the next bottle** gets you to the stats card quickly. **Play the opening again** reloads into the magazine-ad opening. **+ Bladder**, **Bladder to 79%** / **99%**, **Run to the bathroom now** and **Reset best run** are for testing the run. **Show the prize board** and **Give every letter except J** are for the rewards. **Reset progress** and **Playtest sessions** are for playtests (see **Running a playtest** below).
+- **Debug**: **Next cap** lets you pick any prize to test it (it reprints the cap in your hand if you have not started levering). **Reload prizes.json** picks up edits to the prize table without restarting. **Give 100,000 jet points** to see the bar move. **+ Caffeine** and **Calm down** push your heart rate up or reset it, **+ Fullness** makes you six bottles fuller (for the burps), **Shake the bottle in hand** tests the foam-over, and **Finish this pack after the next bottle** gets you to the stats card quickly. **Play the opening again** reloads into the magazine-ad opening. **+ Bladder**, **Bladder to 79%** / **99%**, **Run to the bathroom now** and **Reset best run** are for testing the run. **Show the prize board** and **Give every letter except J** are for the rewards. **Next bottle type** makes the next bottle any type you pick (it swaps the one in your hand if you have not started levering). **Unlock every bottle type now** deals the rest of the pack again with one of every type and keeps them all unlocked; **Lock them again** goes back to unlocking by pack number. **Skip to a fresh bottle** throws an unopened bottle out of the pack. **Reset progress** and **Playtest sessions** are for playtests (see **Running a playtest** below).
 
 Click **💾 Save as defaults** to write your settings to `config/tuning.json`. The previous file is kept as `config/tuning.backup.json`. **↺ Revert** reloads the saved defaults.
 
@@ -175,6 +196,7 @@ Click **💾 Save as defaults** to write your settings to `config/tuning.json`. 
 |---|---|
 | Tuning defaults (feel, scene, sound choices) | `config/tuning.json` (code fallbacks in `js/tuning.js`) |
 | Prize table (cap text, weights, fine print, awards) | `config/prizes.json`, with editing notes at the top of the file |
+| Bottle types (numbers, colours, how often, which pack they unlock in) | `config/bottles.json`, with editing notes at the top of the file (loaded by `js/bottles.js`) |
 | What each thing in the room is worth, says and sounds like | `config/targets.json` |
 | Where the things in the room stand | `config/room.json` (edit it in the game: Room layout) |
 | The empty room, and the sprites with their hit shapes | `assets/img/room-empty.webp`, `assets/img/targets/` (written by `tools/import-art.html`) |
@@ -188,7 +210,7 @@ Click **💾 Save as defaults** to write your settings to `config/tuning.json`. 
 The numbers behind the rewards are at the top of `config/prizes.json`: `economy` (base points per cap and the streak and squirm bonuses; the clean pop bonus is in the tuning panel), `catalog` (the mail-in prizes and the points they need) and `letters` (the word to spell and its reward). A cap with `letter` is a letter cap, and `collect: true` puts a won prize on the prize board.
 
 
-Each entry in `config/prizes.json` has the printed `lines`, a `size` (big or small) and a `weight`. A weight is relative: an entry with 300 comes up ten times as often as one with 30, and 0 means it never comes up at random. Optional fields: `finePrint` (HUD only), `win` (the prize name under YOU WON!), `award` (`cents`, `points` or `bottles`), `next` (the cap that always follows), `smudged`, and `onlyIf: "highHeartRate"` (only comes up when your heart rate is 135 BPM or higher). With the starter weights about 86% of caps are losers. If a line is too long for its size, the browser console says so and it prints smaller.
+Each entry in `config/prizes.json` has the printed `lines`, a `size` (big or small) and a `weight`. A weight is relative: an entry with 300 comes up ten times as often as one with 30, and 0 means it never comes up at random. Optional fields: `finePrint` (HUD only), `win` (the prize name under YOU WON!), `award` (`cents`, `points` or `bottles`), `next` (the cap that always follows), `smudged`, `onlyIf: "highHeartRate"` (only comes up when your heart rate is 135 BPM or higher), and `table` (which bottles draw this cap: leave it out for the main table, `"table": "fun"` for the MINI's fun size caps; a bottle type picks its table with `prizeTable` in `config/bottles.json`). With the starter weights about 86% of caps are losers. If a line is too long for its size, the browser console says so and it prints smaller.
 
 ## Put it on GitHub Pages
 
@@ -196,7 +218,7 @@ Each entry in `config/prizes.json` has the printed `lines`, a `size` (big or sma
 2. In the repository on GitHub: **Settings → Pages → Build and deployment → Source: Deploy from a branch**, choose `main` and `/ (root)`, then **Save**.
 3. After a minute the game is at `https://<your-user>.github.io/<repo-name>/`.
 
-Everything is static, so no server is needed there. On the hosted version, **Save as defaults** keeps your settings in that browser and downloads a `tuning.json`. Put that file in `config/` and upload it to make it the default for everyone.
+Everything is static, so no server is needed there. On the hosted version, **Save as defaults** keeps your settings in that browser and downloads a `tuning.json`. Put that file in `config/` and upload it to make it the default for everyone. **Save bottle types** downloads a `bottles.json` the same way.
 
 ## Tech notes
 

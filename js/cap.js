@@ -176,6 +176,20 @@ export class Cap {
     this.ruined = true;
   }
 
+  // A prize that was there and is lost (a golden bottle popped on a heartbeat): stamped VOID, still readable underneath.
+  voidPrize() {
+    const c = this.linerTex.image, x = c.getContext('2d'), S = c.width;
+    x.save();
+    x.translate(S / 2, S / 2); x.rotate(-0.38);
+    x.globalAlpha = 0.82;
+    x.strokeStyle = '#c8141c'; x.fillStyle = '#c8141c'; x.lineWidth = S * 0.022;
+    x.strokeRect(-S * 0.27, -S * 0.105, S * 0.54, S * 0.21);
+    x.font = `bold ${Math.round(S * 0.17)}px Impact, "Arial Black", sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText('VOID', 0, S * 0.012);
+    x.restore();
+    this.linerTex.needsUpdate = true;
+  }
+
   dispose() {
     this.geo.dispose(); this.linerGeo.dispose(); this.linerTex.dispose(); this.linerMat.dispose();
   }

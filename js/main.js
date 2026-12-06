@@ -12,6 +12,7 @@ import { Foam, FoamHead, Shake } from './fx.js';
 import { buildGui } from './gui.js';
 import { fillPlaceholders } from './dotmatrix.js';
 import { prizes } from './prizes.js';
+import { bottles } from './bottles.js';
 import { Hud, torn } from './hud.js';
 import { Shaker } from './shaker.js';
 
@@ -41,6 +42,7 @@ async function main() {
     loadImage('assets/img/cap-sheet.png'),
     sound.load('assets/audio'),
     prizes.load(),
+    bottles.load(),
   ]);
   $('loading').remove();
 
@@ -159,12 +161,14 @@ async function main() {
     count: 0, readyAt: performance.now(), times: [],
     firstOpenDone: false,
     cash: 0, points: 0,                 // cents, jet points
-    pack: { total: T.feel.packSize, opened: 0 },
+    pack: null,                         // the six-pack: dealt once the saved progress is loaded (see dealPack)
+    choosing: false,                    // nothing in your hand: waiting for you to pick the next bottle from the pack
+    nerves: 0,                          // BPM added by the bottle in your hand (a golden bottle makes your heart pound)
     drinking: null,
     full: 0,                            // bottles' worth in your belly; wears off slowly. Past fullAt you burp more
     caffeine: 0,                        // 0 = calm; each bottle adds some, it halves every caffeineHalfLife s
     drift: 0, driftV: 0,                // cm the opener has wandered along the cap edge while levering
-    stats: { slips: 0, foamOvers: 0, start: performance.now(), packs: 0, packOpened: 0, packSlips: 0, packFoam: 0, flings: 0, flingHits: 0 },
+    stats: { slips: 0, foamOvers: 0, start: performance.now(), packs: 0, packOpened: 0, packSlips: 0, packFoam: 0, flings: 0, flingHits: 0, types: {}, packTypes: {} },
     grab: null,                         // holding a losing cap, about to flick it
     statsOpen: false,
     bladder: 0, toBladder: 0,           // 0..1 full; what you drank that hasn't got there yet
@@ -177,6 +181,7 @@ async function main() {
     started: Date.now(), t0: performance.now(), lastInput: performance.now(), inputs: 0, isNew: false, adSec: null, firstPop: null,
     bottles: 0, clean: 0, sloppy: 0, plain: 0, foam: 0, slips: 0, taps: 0, rounds: 0, runsChose: 0, runsForced: 0,
     bestStreak: 0, peak: 68, points0: 0,
+    types: {}, packs: [],   // how many of each bottle type were opened; the order chosen within each pack
   };
   const touched = (count) => { session.lastInput = performance.now(); if (count) session.inputs++; };
   addEventListener('pointerdown', () => touched(true), true);
@@ -189,6 +194,7 @@ async function main() {
     if (card.classList.contains('on') && !card.classList.contains('mini')) return `reading a card (${card.querySelector('.k')?.textContent || 'card'})`;
     if (g.away) return 'on a bathroom run';
     if (g.round) return `in a shooting round (${g.round.ammo} caps left)`;
+    if (g.choosing) return 'choosing the next bottle from the six-pack';
     const shaken = g.bottle?.shaken > 0 && !g.bottle.open;
     switch (g.state) {
       case 'hooked': return shaken ? 'levering the cap of a shaken bottle' : 'levering a cap';
@@ -208,6 +214,7 @@ async function main() {
       slips: s.slips, taps: s.taps, rounds: s.rounds, runsChose: s.runsChose, runsForced: s.runsForced,
       points: g.points - s.points0, bestStreak: s.bestStreak, peak: Math.round(s.peak),
       doing: doingNow(), bpm: Math.round(bpm()), bladder: Math.round(g.bladder * 100), ended,
+      types: { ...s.types }, packs: s.packs.map((p) => `#${p.n}: ${p.order.join(' ')}`),
     };
     const log = readLog(), i = log.findIndex((r) => r.started === s.started);
     if (i >= 0) log[i] = rec; else log.push(rec);
@@ -233,6 +240,8 @@ async function main() {
         ['Session length', `${mmss(r.length)} (to their last input)`],
         ['Time to first pop', r.firstPop == null ? 'never popped one' : `${secs(r.firstPop)} with the bottle in hand${r.adSec != null ? `, after ${secs(r.adSec)} on the opening ad` : ''}`],
         ['Bottles opened', r.bottles],
+        ...(r.types && Object.keys(r.types).length ? [['Bottle types opened', Object.entries(r.types).map(([k, n]) => `${k} ${n}`).join(', ')]] : []),
+        ...(r.packs?.length ? r.packs.map((p, k) => [k ? '' : 'Order in each pack', p]) : []),
         ['Clean pops', r.clean],
         ['Sloppy pops', r.sloppy],
         ['Pops before the monitor', `${r.plain} (heart rate too low to judge)`],
@@ -248,7 +257,7 @@ async function main() {
         ['Doing when they quit', `${r.doing}; heart ${r.bpm} BPM, bladder ${r.bladder}%`],
         ['How it ended', live ? 'still open' : `${r.ended || 'page left open, then nothing more'}${r.idle > 5 ? `, ${mmss(r.idle)} after their last input` : ''}`],
       ];
-      for (const [k, v] of rows) out.push(`  ${(k + ' ').padEnd(27, '.')} ${v}`);
+      for (const [k, v] of rows) out.push(k ? `  ${(k + ' ').padEnd(27, '.')} ${v}` : `  ${' '.repeat(27)} ${v}`);
       out.push('');
     });
     if (!log.length) out.push('Nothing recorded yet. A session is recorded from the first click or key press.');
@@ -310,7 +319,9 @@ async function main() {
     const P = T.pop, h = hud.beat();
     const k = clamp((h.bpm - T.feel.heartShowBpm) / Math.max(1, 200 - T.feel.heartShowBpm), 0, 1);
     beat.on = h.on; beat.since = h.since; beat.period = h.period; beat.k = k;
-    beat.len = h.period * (1 - (P.gapLow + (P.gapHigh - P.gapLow) * k));       // the shaky part of the beat, in seconds
+    // some bottles have a tighter calm gap (popWindow in config/bottles.json), while they are in your hand unopened
+    const win = g.bottle && !g.bottle.open && g.cap ? g.bottle.type?.popWindow ?? 1 : 1;
+    beat.len = h.period * (1 - clamp((P.gapLow + (P.gapHigh - P.gapLow) * k) * win, 0.02, 0.98));       // the shaky part of the beat, in seconds
     beat.shaky = h.since < beat.len;
     beat.sloppy = h.on && h.since > P.forgive && h.since < beat.len - P.forgive;   // judged a little kindly at both ends
     beat.pulse = beat.shaky ? 1 - 0.4 * h.since / Math.max(0.01, beat.len) : 0;    // hardest on the thump, easing off
@@ -326,7 +337,7 @@ async function main() {
   };
 
   // ---------- caffeine / heart rate ----------
-  const bpm = () => Math.min(200, 68 + 110 * g.caffeine);
+  const bpm = () => Math.min(200, 68 + 110 * g.caffeine + g.nerves);
   // how shaky your hands are: 0 sober, 1 at about 150 BPM, and it keeps climbing past that (up to 3)
   const jitter = () => Math.min(3, smooth(clamp((g.caffeine - 0.2) / 0.6, 0, 1)) + Math.max(0, g.caffeine - 0.8) * 2.5) * T.feel.jitterStrength;
   // how many bottles past "full" you are (0 until then)
@@ -341,8 +352,9 @@ async function main() {
   const shakeGap = () => Math.hypot(handShake.ox - bottleShake.ox, handShake.oy - bottleShake.oy) * T.feel.shakeBite;
 
   // roll what's under the cap when the bottle is made; the payout happens when you read it
-  function newCapFor(count) {
-    const entry = prizes.roll({ highHeartRate: bpm() >= 135 });
+  // (the bottle's type picks the prize table and how often winners come up)
+  function newCapFor(count, type = bottles.standard) {
+    const entry = prizes.roll({ highHeartRate: bpm() >= 135, table: type.prizeTable, luck: type.luck });
     const lines = entry.lines.map((l) => fillPlaceholders(l, { count }));
     return { cap: new Cap(sheet, { lines, size: entry.size, smudged: entry.smudged, contrast: T.feel.printContrast }, T.feel.printFlaw), entry, lines };
   }
@@ -352,13 +364,17 @@ async function main() {
     const s = T.scene;
     b.group.position.set(s.heldX + dx, s.heldY + dy, s.heldZ);
     b.group.rotation.set(THREE.MathUtils.degToRad(s.heldLean), 0, -THREE.MathUtils.degToRad(s.heldTilt));
+    // a small bottle is held higher, so its cap is where the cap always is
+    if (b.size !== 1) b.group.position.add(_poseUp.set(0, 1, 0).applyEuler(b.group.rotation).multiplyScalar(BOTTLE_TOP * (1 - b.size)));
   }
+  const _poseUp = new THREE.Vector3();
 
-  function spawnBottle(dy = 0) {
-    const b = new Bottle();
+  function spawnBottle(dy = 0, type = bottles.standard) {
+    const b = new Bottle(type);
+    b.type = type;
     b.contactShadow.visible = false; b.glow.visible = false; // not on the desk
     poseBottle(b, dy);
-    const { cap, entry, lines } = newCapFor(g.count + 1);
+    const { cap, entry, lines } = newCapFor(g.count + 1, type);
     b.entry = entry; b.capLines = lines;
     b.capSeat.add(cap.group);
     b.foamHead = new FoamHead();
@@ -366,11 +382,6 @@ async function main() {
     b.group.add(b.foamHead.mesh);
     scene.add(b.group);
     return { b, cap };
-  }
-
-  {
-    const s = spawnBottle(0);
-    g.bottle = s.b; g.cap = s.cap;
   }
 
   // world position of the cap edge on a side, following the bend
@@ -445,6 +456,87 @@ async function main() {
   // Returning players skip it and get a welcome back. ?intro=1 in the address forces it.
   const returning = (save.points || 0) > 0 || Object.keys(save.prizes).length > 0;
   session.isNew = !returning; session.points0 = g.points;
+  const willIntro = new URLSearchParams(location.search).has('intro') || !returning;
+
+  // ---------- the six-pack: a mix of bottle types, opened in the order you pick ----------
+  // Each pack is dealt from config/bottles.json. Types unlock by pack number (counted over every pack you have ever
+  // finished), at most one new type per pack. You pick the next bottle by clicking it in the pack panel (or pressing
+  // its number); when every bottle left is the same type there is nothing to choose and the next one just comes up.
+  save.packs ??= 0; save.seenTypes ??= {};
+  function dealPack() {
+    const n = save.packs + 1;
+    const { ids, fresh } = bottles.deal(n, Math.max(1, Math.round(T.feel.packSize)), save.seenTypes, !!save.unlockAll);
+    return { n, total: ids.length, opened: 0, slots: ids.map((id) => ({ type: bottles.get(id), state: 'full' })), order: [], next: null, fresh };
+  }
+  function showPack(o = {}) {
+    const p = g.pack, std = bottles.standard;
+    hud.setPack(p.slots.map((s, i) => ({
+      state: s.state === 'full' && p.next === i ? 'next' : s.state,
+      tint: s.type.tint, band: s.type.labelColor, size: s.type.size, short: s.type.short, name: s.type.name, hint: s.type.hint,
+      isNew: s.type !== std && !save.seenTypes[s.type.id],
+    })), o);
+  }
+  const fullSlots = () => g.pack.slots.map((s, i) => (s.state === 'full' ? i : -1)).filter((i) => i >= 0);
+  // is there anything to choose between? (two different types still unopened)
+  const packChoice = () => new Set(fullSlots().map((i) => g.pack.slots[i].type.id)).size > 1;
+  // the bottle that comes up without asking: the one you picked ahead, or the only kind left
+  function autoPick() {
+    const p = g.pack, full = fullSlots();
+    if (p.next != null && p.slots[p.next]?.state === 'full') return p.next;
+    return full.length && !packChoice() ? full[0] : null;
+  }
+  // bring bottle i of the pack up into your hand
+  function bringUp(i, rise = true) {
+    const p = g.pack, slot = p.slots[i], old = g.bottle;
+    if (g.forceType) { slot.type = bottles.get(g.forceType) || slot.type; g.forceType = null; }   // debug: Next bottle type
+    slot.state = 'held'; p.next = null;
+    g.choosing = false;
+    const s = spawnBottle(rise ? -SWAP_DROP : 0, slot.type);
+    s.b.slot = slot;
+    if (rise) g.swap = { t: 0, landed: false };
+    g.bottle = s.b; g.cap = s.cap;
+    if (old && old.pendingDispose) old.dispose();
+    showPack();
+  }
+  // nothing in your hand until you pick: an unseen stand-in, so the rest of the game still has a bottle to point at
+  function emptyHand() {
+    const b = new Bottle(bottles.standard);
+    b.type = bottles.standard;
+    b.foamHead = new FoamHead();
+    b.group.add(b.foamHead.mesh);
+    b.group.position.set(0, -500, 0);
+    b.open = true; b.putDown = { t: 0, done: true }; b.pendingDispose = true;
+    g.bottle = b; g.cap = null;
+  }
+  // take the next bottle, or wait for the player to pick one
+  function takeNext() {
+    const i = autoPick();
+    if (i != null) { bringUp(i); return; }
+    g.choosing = true;
+    showPack({ peek: true });
+  }
+  function pickBottle(i) {
+    const p = g.pack, slot = p.slots[i];
+    if (!slot || slot.state !== 'full' || g.away || g.round || g.intro || g.introRising || g.statsOpen || room.editing) return;
+    sound.unlock();
+    sound.play('clink', { gain: 0.4, rate: 1.25 });
+    if (g.choosing) { bringUp(i); hintForState(); }
+    else { p.next = p.next === i ? null : i; showPack(); }   // picked ahead: it comes up when the one in your hand is done
+  }
+  hud.onPick = pickBottle;
+  addEventListener('keydown', (e) => {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || !/^[1-9]$/.test(e.key)) return;
+    if (e.target?.closest?.('.lil-gui, input, textarea, select')) return;   // typing a number into the tuning panel
+    pickBottle(+e.key - 1);
+  });
+  g.pack = dealPack();
+  {
+    // the first bottle: straight into your hand, unless there is a choice to make (the opening always starts with one in hand)
+    const i = autoPick() ?? (willIntro ? 0 : null);
+    if (i != null) bringUp(i, false);
+    else { emptyHand(); g.state = 'waiting'; g.choosing = true; }
+  }
+
   function startIntro() {
     g.intro = true;
     canvas.classList.add('introZoom');
@@ -463,7 +555,7 @@ async function main() {
     hud.intro(false);
     canvas.classList.add('introOut'); canvas.classList.remove('introZoom');
     setTimeout(() => canvas.classList.remove('introOut'), 1500);
-    setTimeout(() => { sound.pack(); shake.add(0.18); hud.setPack(g.pack.total, g.pack.total, { arrive: true }); }, 900);
+    setTimeout(() => { sound.pack(); shake.add(0.18); showPack({ arrive: true }); }, 900);
     setTimeout(() => {
       g.introRising = false;
       g.bottle.group.visible = true;
@@ -473,7 +565,7 @@ async function main() {
   }
   addEventListener('keydown', (e) => { if (g.intro && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); endIntro(); } });
   hud.el.intro.addEventListener('pointerdown', (e) => { e.stopPropagation(); endIntro(); });
-  if (new URLSearchParams(location.search).has('intro') || !returning) startIntro();
+  if (willIntro) startIntro();
   else setTimeout(() => {
     hud.peekPack(3.5);
     const next = catalog().slice(save.tiers)[0];
@@ -556,7 +648,7 @@ async function main() {
     if (r.prize) addPrize(r.prize);
     return r;
   }
-  hud.setPack(g.pack.total, g.pack.total);   // (it peeks in when the six-pack lands)
+  showPack();   // (it peeks in when the six-pack lands)
   function hintForState() {
     if (g.intro || g.introRising) { setHint(''); return; }
     if (g.round) { setHint(''); return; }
@@ -711,8 +803,18 @@ async function main() {
     g.lastPop = { kind, bonus: kind === 'clean' ? beat.bonus : 0 };
     session.bottles++; session[kind]++; session.bestStreak = Math.max(session.bestStreak, g.streak);
     if (session.firstPop == null) session.firstPop = (now - g.readyAt) / 1000;
+    // which type it was, and where it came in the order you chose for this pack
+    const type = g.bottle.type, tag = type.short;
+    session.types[tag] = (session.types[tag] || 0) + 1;
+    g.stats.types[tag] = (g.stats.types[tag] || 0) + 1; g.stats.packTypes[tag] = (g.stats.packTypes[tag] || 0) + 1;
+    g.pack.order.push(tag);
+    if (session.packs[session.packs.length - 1]?.order !== g.pack.order) session.packs.push({ n: g.pack.n, order: g.pack.order });
+    if (g.bottle.slot) g.bottle.slot.state = 'empty';
+    if (!save.seenTypes[type.id]) { save.seenTypes[type.id] = true; writeSave(); }
+    // some bottles (the golden one) only pay their prize on a pop that isn't sloppy
+    const lost = kind === 'sloppy' && !!type.sloppyLosesPrize && prizes.isWin(g.bottle.entry);
     logSoon();
-    hud.setPack(g.pack.total, g.pack.total - g.pack.opened, { peek: g.pack.total - g.pack.opened <= 1 });   // last bottle or none left
+    showPack({ peek: g.pack.total - g.pack.opened <= 1 });   // last bottle or none left
 
     // the gas always gets out a moment before the cap goes
     if (!g.bottle.gasT) { g.bottle.gasT = now; sound.sealHiss(); }
@@ -730,7 +832,9 @@ async function main() {
     cap.group.matrixWorld.decompose(pos, quat, scl);
     scene.add(cap.group);
     cap.group.position.copy(pos); cap.group.quaternion.copy(quat);
+    cap.group.scale.copy(scl);   // a small bottle has a small cap, and it stays small
     cap.setBend(cap.bend * 0.9, cap.bendAngle);
+    if (lost) cap.voidPrize();
 
     b.deskSpot = pickBottleSpot();
     const target = pickLandingSpot(1, b.deskSpot);
@@ -740,7 +844,7 @@ async function main() {
     const vel = new THREE.Vector3((target.x - pos.x) / tFlight, vy, (target.z - pos.z) / tFlight);
     const spin = new THREE.Vector3(rand(-1, 1) * 0.6, rand(-1, 1) * 0.4, rand(0.7, 1)).normalize()
       .multiplyScalar(rand(14, 22) * T.feel.capSpin);
-    g.flying = { cap, vel, spin, bounces: 0, phase: 'air', target, t: 0, entry: b.entry, lines: b.capLines, ruined: foamOver };
+    g.flying = { cap, vel, spin, bounces: 0, phase: 'air', target, t: 0, entry: b.entry, lines: b.capLines, ruined: foamOver, lost };
     g.cap = null;
     g.state = 'flying';
     g.p = 0; g.pv = 0;
@@ -786,7 +890,7 @@ async function main() {
       b.foamHead.start();
       b.surge = Math.max(b.surge, 1.5);
       sound.play('spray', { gain: 0.3, rate: 1.25 });
-      hud.roundPop(c.u + 0.1, c.v, 'SLOPPY!', `popped on a beat${lostStreak >= 2 ? ` · streak ×${lostStreak} lost` : ''}`, false, 'verdict');
+      hud.roundPop(c.u + 0.1, c.v, 'SLOPPY!', `popped on a beat${lost ? ' · PRIZE LOST' : ''}${lostStreak >= 2 ? ` · streak ×${lostStreak} lost` : ''}`, false, 'verdict');
     }
     g.popAt = time;
     b.putDown = { t: -T.feel.putDownDelay, from: null };
@@ -861,13 +965,13 @@ async function main() {
     g.state = 'flipping';
     const from = { pos: f.cap.group.position.clone(), q: f.cap.group.quaternion.clone() };
     const axis = new THREE.Vector3(1, 0, 0);
-    g.inspect = { cap: f.cap, t: 0, from, axis, rest: f.cap.group.position.clone(), entry: f.entry, lines: f.lines, ruined: f.ruined };
+    g.inspect = { cap: f.cap, t: 0, from, axis, rest: f.cap.group.position.clone(), entry: f.entry, lines: f.lines, ruined: f.ruined, lost: f.lost, s: f.cap.group.scale.x };
     hintForState();
   }
 
   function startPutDown() {
     const i = g.inspect;
-    i.cap.group.scale.setScalar(1);
+    i.cap.group.scale.setScalar(i.s);
     g.state = 'putdown';
     i.t = 0;
     i.from = { pos: i.cap.group.position.clone(), q: i.cap.group.quaternion.clone() };
@@ -875,7 +979,7 @@ async function main() {
     const flipQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI);
     // face the text roughly toward the camera so you can still read it on the desk
     i.toQ = yaw.multiply(flipQ);
-    i.toPos = new THREE.Vector3(i.rest.x, CAP_H + 0.02, i.rest.z);
+    i.toPos = new THREE.Vector3(i.rest.x, CAP_H * i.s + 0.02, i.rest.z);
     i.toJar = T.round.enabled && isLoser(i);
     if (i.toJar) { const jp = hud.jarPoint(); i.toPos = screenToPlaneAt(jp.x, jp.y, i.cap.group.position); hud.el.jar.classList.add('shown'); }
     backdropDimTarget = 1;
@@ -884,7 +988,7 @@ async function main() {
   }
 
   // ---------- reading the cap: pay out ----------
-  function reveal(entry, lines, ruined = false) {
+  function reveal(entry, lines, ruined = false, lost = false) {
     if (g.titlePending && entry?.id === 'please-drink-again') {
       g.titlePending = false;
       setTimeout(() => { hud.titleCard(); shake.add(0.25); sound.pack(); }, 650);
@@ -900,6 +1004,12 @@ async function main() {
       hud.callout({ title: 'FOAMED OVER!', sub: 'PRIZE RUINED', fine: 'Sticky caps void all prizes. Let shaken bottles settle.' });
       finish(); return;
     }
+    if (lost) {
+      // a prize you can still read, and don't get: this bottle only pays on a pop that isn't sloppy
+      setTimeout(() => sound.lose(), 160);
+      hud.callout({ title: 'PRIZE LOST!', sub: entry.win, fine: 'Popped on a heartbeat. A golden cap only pays if you pop it in the calm.' });
+      finish(); return;
+    }
     const a = entry.award || {};
     const win = prizes.isWin(entry);
     setTimeout(() => (win ? sound.win() : sound.lose()), 160);
@@ -912,9 +1022,11 @@ async function main() {
       setTimeout(() => { hud.setPoints(g.points, prizes.grand.points, a.points); sound.coin(true); }, 380);
     }
     if (a.bottles) {
-      g.pack.total += a.bottles;
+      // bonus bottles are standard ones, added to the pack you're on
+      for (let k = 0; k < a.bottles; k++) g.pack.slots.push({ type: bottles.standard, state: 'full' });
+      g.pack.total = g.pack.slots.length;
       setTimeout(() => {
-        hud.setPack(g.pack.total, g.pack.total - g.pack.opened, { added: true });
+        showPack({ added: true });
         sound.play('clunk', { gain: 0.5, rate: 1.3 });
       }, 380);
     }
@@ -945,7 +1057,8 @@ async function main() {
   function updateDrink(dt) {
     const b = g.drinking;
     if (!b) return;
-    const d = b.drink, f = T.feel;
+    const d = b.drink, f = T.feel, ty = b.type || bottles.standard;
+    const drinkSeconds = Math.max(0.15, f.drinkSeconds * ty.drinkTime);   // small bottles go down faster
     d.t += dt;
     const lifted = new THREE.Vector3(d.from.x + 2, 6, d.from.z + 5);
     if (d.phase === 'lift') {
@@ -956,11 +1069,11 @@ async function main() {
       if (d.t >= DRINK_LIFT) {
         d.phase = 'drain'; d.t = 0; d.startFill = b.fill;
         const buf = sound.buffers.glug_01;
-        sound.play('glug', { rate: buf ? clamp(buf.duration / f.drinkSeconds, 0.75, 1.4) : 1 });
-        sound.stopFizz(f.drinkSeconds * 0.8);
+        sound.play('glug', { rate: buf ? clamp(buf.duration / drinkSeconds, 0.75, 1.4) : 1 });
+        sound.stopFizz(drinkSeconds * 0.8);
       }
     } else if (d.phase === 'drain') {
-      const k = clamp(d.t / f.drinkSeconds, 0, 1);
+      const k = clamp(d.t / drinkSeconds, 0, 1);
       b.fill = (d.startFill ?? 1) * (1 - smooth(k));
       b.fizz = 0.6;
       // gulps: little bobs, and it tips a bit further as it empties
@@ -970,9 +1083,11 @@ async function main() {
         d.phase = 'toss'; d.t = 0;
         d.tossFrom = b.group.position.clone(); d.rot = b.group.rotation.x;
         b.fill = 0;
-        g.caffeine += T.feel.caffeinePerBottle * (d.startFill ?? 1);   // what you actually drank
-        g.full += d.startFill ?? 1;
-        g.toBladder += T.feel.bladderPerBottle * (d.startFill ?? 1);
+        // what you actually drank, times what this type of bottle does (a caffeine-free one takes caffeine away)
+        const drank = d.startFill ?? 1;
+        g.caffeine = Math.max(0, g.caffeine + T.feel.caffeinePerBottle * ty.caffeine * drank);
+        g.full = Math.max(0, g.full + ty.fullness * drank);
+        g.toBladder = Math.max(0, g.toBladder + T.feel.bladderPerBottle * ty.bladder * drank);
         g.run.bottles++;
         if (sound.maybeBurp(0.25, Math.min(0.95, T.sound.burpChance + overFull() * T.sound.fullBurpChance))) setTimeout(burpJolt, 300);
         startSwap();
@@ -987,11 +1102,12 @@ async function main() {
         if (g.bottle !== b) b.dispose(); else b.pendingDispose = true;   // still "current" while the stats card is up
         g.drinking = null;
         sound.play('clunk', { gain: 0.45, rate: 1.15 });   // into the crate
-        g.cash += f.depositCents;
-        hud.setCash(g.cash, f.depositCents);
+        const deposit = Math.max(0, Math.round(f.depositCents * ty.deposit));
+        g.cash += deposit;
+        if (deposit) hud.setCash(g.cash, deposit);
         writeSave();
-        setTimeout(() => sound.coin(), 90);
-        if (g.state === 'waiting' && !g.swap && !g.statsOpen) { g.state = 'ready'; g.readyAt = performance.now(); hintForState(); }
+        if (deposit) setTimeout(() => sound.coin(), 90);
+        if (g.state === 'waiting' && !g.swap && !g.statsOpen && !g.choosing) { g.state = 'ready'; g.readyAt = performance.now(); hintForState(); }
       }
     }
   }
@@ -1173,33 +1289,37 @@ async function main() {
       g.stats.packs++;
       const t = g.times;
       const s = g.stats;
+      // once you have opened more than one kind of bottle: how many of each, and the order you chose in this pack
+      const mixed = Object.keys(s.types).length > 1;
+      const packDone = () => { s.packOpened = 0; s.packSlips = 0; s.packFoam = 0; s.packTypes = {}; };
       if (pause || !g.away) hud.showStats({
-        pack: s.packs,
+        pack: g.pack.n,   // counted over every visit, like the pack numbers the bottle types unlock by
         packOpened: s.packOpened, packSlips: s.packSlips, packFoam: s.packFoam,
         opened: g.count,
         avg: t.length ? t.reduce((a, b) => a + b, 0) / t.length : 0,
         slips: s.slips, foamOvers: s.foamOvers,
         session: (performance.now() - s.start) / 1000,
         bpm: bpm(),
+        types: mixed ? Object.entries(s.types).map(([k, n]) => [k, s.packTypes[k] || 0, n]) : [],
+        order: mixed ? g.pack.order.join(' → ') : '',
       }, pause ? () => {
-        s.packOpened = 0; s.packSlips = 0; s.packFoam = 0;
+        packDone();
         g.statsOpen = false;
         startSwap(true);
       } : null, { mini: !pause, hold: 7 });
       if (pause) { sound.win(); return; }
-      s.packOpened = 0; s.packSlips = 0; s.packFoam = 0;
+      packDone();
     }
     if (g.pack.opened >= g.pack.total) {
-      g.pack = { total: T.feel.packSize, opened: 0 };
-      hud.setPack(g.pack.total, g.pack.total, { arrive: true });
-      hud.callout({ title: g.pack.total === 6 ? 'NEW SIX-PACK!' : 'NEW PACK!', hold: 1.8 });
+      save.packs++;   // types unlock by how many packs you have finished
+      g.pack = dealPack();
+      writeSave();
+      showPack({ arrive: true });
+      const fresh = g.pack.fresh, title = g.pack.total === 6 ? 'NEW SIX-PACK!' : 'NEW PACK!';
+      hud.callout(fresh ? { title, sub: `NEW: ${fresh.name}`, fine: fresh.hint, win: true, hold: 5 } : { title, hold: 1.8 });
       sound.pack();
     }
-    const old = g.bottle;
-    const s = spawnBottle(-SWAP_DROP);
-    g.swap = { t: 0, landed: false };
-    g.bottle = s.b; g.cap = s.cap;
-    if (old && old.pendingDispose) old.dispose();
+    takeNext();
   }
 
   // ---------- update ----------
@@ -1271,14 +1391,30 @@ async function main() {
   const TEACH = {
     clean: 'Pop the cap between heartbeats: your hands hold still in the gap.',
     round: 'Hold the mouse button to steady your aim, then let go to throw. Hold too long and your arm tires.',
+    pick: 'Pick your next bottle: click one in the six-pack.',
   };
   function updateTeach() {
     let text = '';
-    const r = g.round;
+    const r = g.round, b = g.bottle, quiet = g.away || g.intro || g.introRising || g.statsOpen || room.editing;
     if (r) {
       if (r.phase === 'play' && r.held && (!save.taught.round || r.t - (r.lastShotT ?? 0.9) > 5)) text = TEACH.round;
-    } else if (beat.on && !save.taught.clean && !g.away && !g.intro && !g.statsOpen && !room.editing) text = TEACH.clean;
+    } else if (quiet) text = '';
+    else if (g.choosing) text = TEACH.pick;
+    // the first time a type of bottle is in your hand: one line on what it does (until you open it)
+    else if (g.cap && !b.open && b.type?.hint && !save.seenTypes[b.type.id]) text = b.type.hint;
+    else if (beat.on && !save.taught.clean) text = TEACH.clean;
     hud.teach(text);
+  }
+  // The six-pack panel stays up while there is something to pick and your hands are free (between bottles),
+  // and bounces while the game is waiting for your pick.
+  function updatePackPanel(realDt) {
+    const busy = g.away || g.round || g.intro || g.introRising || room.editing;
+    const free = g.state !== 'ready' && g.state !== 'hooked';
+    hud.holdPack(!busy && (g.choosing || (free && packChoice())), g.choosing && !busy);
+    // the bottle in your hand can make your heart pound (heartJump): up fast, down slowly
+    const held = g.cap && !g.bottle.open && !busy ? g.bottle.type?.heartJump || 0 : 0;
+    g.nerves += (held - g.nerves) * (1 - Math.exp(-realDt * (held > g.nerves ? 8 : 1.5)));
+    if (Math.abs(held - g.nerves) < 0.05) g.nerves = held;
   }
 
   function updateLever(dt) {
@@ -1529,7 +1665,7 @@ async function main() {
   }
   // every point a round pays goes through here (round payout scale)
   const rp = (n) => (n > 0 ? Math.max(1, Math.round(n * T.round.payScale)) : 0);
-  const isLoser = (i) => !!(i && (i.ruined || !i.entry || !prizes.isWin(i.entry)));
+  const isLoser = (i) => !!(i && (i.ruined || i.lost || !i.entry || !prizes.isWin(i.entry)));
   function canFling() { return !!(T.feel.capFling && isLoser(g.inspect)); }
   function startFling(ax, ay, speed) {
     const i = g.inspect, c = i.cap.group;
@@ -1917,7 +2053,7 @@ async function main() {
           i.t = 0;
           i.reveal = 0;
           hintForState();
-          reveal(i.entry, i.lines, i.ruined);
+          reveal(i.entry, i.lines, i.ruined, i.lost);
         }
       }
     } else if (g.state === 'inspect') {
@@ -1930,7 +2066,7 @@ async function main() {
       const aimK = i.aimK = (i.aimK || 0) + ((g.grab ? 1 : 0) - (i.aimK || 0)) * (1 - Math.exp(-dt * 14));
       if (aimK > 0.001) {
         c.position.lerp(screenToPlaneAt(W() * 0.74, H() * 0.86, goal.pos), aimK);
-        c.scale.setScalar(1 - 0.6 * aimK);
+        c.scale.setScalar(i.s * (1 - 0.6 * aimK));
       }
       if (g.grab) { /* holding */ }
       else if (T.feel.inspectHold > 0 && i.t > T.feel.inspectHold) startPutDown();
@@ -1949,7 +2085,7 @@ async function main() {
         if (i.t > 0.55) {
           scene.remove(i.cap.group); i.cap.dispose();
           g.inspect = null; g.flying = null;
-          if (!g.swap && !g.drinking) { g.state = 'ready'; g.readyAt = performance.now(); }
+          if (!g.swap && !g.drinking && !g.choosing) { g.state = 'ready'; g.readyAt = performance.now(); }
           else g.state = 'waiting';
           hintForState();
         }
@@ -1959,13 +2095,13 @@ async function main() {
       const k = clamp(i.t / 0.5, 0, 1);
       c.position.copy(i.from.pos).lerp(i.toPos, smooth(k));
       c.position.y += Math.sin(k * Math.PI) * 2.5;
-      c.scale.setScalar(1 - 0.8 * k);
+      c.scale.setScalar(i.s * (1 - 0.8 * k));
       c.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), dt * 12));
       if (k >= 1) {
         scene.remove(c); i.cap.dispose();
         addToJar();
         g.inspect = null; g.flying = null;
-        if (!g.swap && !g.drinking) { g.state = 'ready'; g.readyAt = performance.now(); }
+        if (!g.swap && !g.drinking && !g.choosing) { g.state = 'ready'; g.readyAt = performance.now(); }
         else g.state = 'waiting';
         hintForState();
       }
@@ -1984,7 +2120,7 @@ async function main() {
         g.deskCaps.push(i.cap);
         while (g.deskCaps.length > 24) { const old = g.deskCaps.shift(); scene.remove(old.group); old.dispose(); }
         g.inspect = null; g.flying = null;
-        if (!g.swap && !g.drinking) { g.state = 'ready'; g.readyAt = performance.now(); }
+        if (!g.swap && !g.drinking && !g.choosing) { g.state = 'ready'; g.readyAt = performance.now(); }
         else g.state = 'waiting';
         hintForState();
       }
@@ -2041,6 +2177,7 @@ async function main() {
     updateBeatRing();
     updateFlash(realDt);
     updateTeach();
+    updatePackPanel(realDt);
     session.peak = Math.max(session.peak, bpm());
     // caffeine wears off (real time, so a break cools you down)
     g.caffeine *= Math.pow(0.5, realDt / Math.max(1, T.feel.caffeineHalfLife));
@@ -2074,21 +2211,74 @@ async function main() {
     if (g.state !== 'ready' || g.swap || !g.cap || g.p > 0.001) return false;
     const b = g.bottle;
     b.capSeat.remove(g.cap.group); g.cap.dispose();
-    const { cap, entry, lines } = newCapFor(g.count + 1);
+    const { cap, entry, lines } = newCapFor(g.count + 1, b.type);
     b.entry = entry; b.capLines = lines;
     b.capSeat.add(cap.group);
     g.cap = cap;
     return true;
   }
   const editor = new RoomEditor(room, backdrop, { canvas, frame: frameEl, setHint: (s) => setHint(s), onExit: () => hintForState(), canEdit: () => !g.round && !g.away && !g.intro && !g.introRising });
-  buildGui(sound, {
+  const guiHooks = {
     newBottle: () => {
-      if (g.swap || g.drinking || g.statsOpen || g.state === 'hooked') return;
+      if (g.swap || g.drinking || g.statsOpen || g.choosing || g.state === 'hooked') return;
       if (g.inspect) { startPutDown(); return; }
       if (g.flying) { scene.remove(g.flying.cap.group); g.flying = null; }
       g.state = 'waiting';
       if (g.bottle.open) startDrink(g.bottle);
-      else { scene.remove(g.bottle.group); g.bottle.dispose(); startSwap(); }
+      else {
+        // an unopened one is skipped: it counts as gone from the pack
+        const sl = g.bottle.slot;
+        if (sl?.state === 'held') { sl.state = 'empty'; g.pack.opened++; }
+        scene.remove(g.bottle.group); g.bottle.dispose();
+        emptyHand(); startSwap();
+      }
+    },
+    // ---------- bottle types ----------
+    bottleTypes: () => bottles.types,
+    bottlePack: () => bottles.data.pack,
+    bottlesTouched: () => { bottles.dirty = true; showPack(); },
+    bottlesDirty: () => bottles.dirty,
+    saveBottles: () => bottles.save(),
+    reloadBottles: async () => {
+      const ok = await bottles.load();
+      // bottles already dealt keep their place and take the reloaded numbers
+      const fresh = (t) => bottles.get(t?.id) || bottles.standard;
+      for (const s of g.pack.slots) s.type = fresh(s.type);
+      g.bottle.type = fresh(g.bottle.type);
+      if (g.drinking) g.drinking.type = fresh(g.drinking.type);
+      showPack();
+      return ok ? `Loaded ${bottles.types.length} bottle types` : 'Could not load bottles.json (see console)';
+    },
+    // the next bottle is this type (the one in your hand, if you have not started on it)
+    forceType: (id) => {
+      const t = bottles.get(id);
+      if (!t) return 'No such bottle type';
+      if (g.state === 'ready' && !g.swap && g.cap && g.p < 0.001 && !g.round && !g.away && !g.intro && !g.introRising) {
+        const slot = g.bottle.slot;
+        if (slot) slot.type = t;
+        g.bottle.capSeat.remove(g.cap.group); g.cap.dispose();
+        scene.remove(g.bottle.group); g.bottle.dispose();
+        const s = spawnBottle(-SWAP_DROP, t);
+        s.b.slot = slot;
+        g.swap = { t: 0, landed: false };
+        g.bottle = s.b; g.cap = s.cap;
+        showPack({ peek: true });
+        return `${t.name} is in your hand`;
+      }
+      g.forceType = id;
+      return `The next bottle is ${t.name}`;
+    },
+    // every type from the first pack on (or back to unlocking by pack number); the unopened bottles of this pack are dealt again
+    unlockAll: (on) => {
+      save.unlockAll = !!on; writeSave();
+      const full = fullSlots();
+      const { ids } = bottles.deal(g.pack.n, full.length, save.seenTypes, save.unlockAll);
+      // unlocking shows them off: one of every type first, as far as the pack has room, then the usual deal
+      if (on) bottles.types.filter((t) => t !== bottles.standard).forEach((t, k) => { if (k < ids.length) ids[k] = t.id; });
+      full.forEach((i, k) => { g.pack.slots[i].type = bottles.get(ids[k]) || bottles.standard; });
+      g.pack.next = null;
+      showPack({ peek: true });
+      return on ? `Every bottle type is unlocked (${bottles.types.length})` : `Types unlock by pack number again (this is pack ${g.pack.n})`;
     },
     prizeIds: () => prizes.table.entries.map((e) => e.id),
     forceCap: (id) => {
@@ -2118,14 +2308,24 @@ async function main() {
     shakeBottle: () => { if (g.state === 'ready' && !g.swap) { shakeBottle(g.bottle); sound.slip(); shake.add(0.3); } },
     fillJar: () => { save.jar = T.round.jarSize; hud.setJar(save.jar, T.round.jarSize, true); g.roundQueued = true; writeSave(); },
     roundNow: () => { if (g.round) return; if (save.jar <= 0) save.jar = T.round.jarSize; g.roundQueued = true; if (g.state !== 'ready') return; g.readyAt = 0; },
-    endPack: () => { g.pack.opened = Math.max(g.pack.opened, g.pack.total - 1); hud.setPack(g.pack.total, g.pack.total - g.pack.opened); },
-  });
+    endPack: () => {
+      // every bottle still in the pack is thrown out, so the one in your hand is the last
+      for (const s of g.pack.slots) if (s.state === 'full') s.state = 'empty';
+      g.pack.next = null;
+      g.pack.opened = g.pack.slots.filter((s) => s.state === 'empty').length;
+      showPack({ peek: true });
+      if (g.choosing) { g.choosing = false; startSwap(); }
+    },
+  };
+  buildGui(sound, guiHooks);
 
   // expose for debugging in the console
   window.PDA = {
     g, T, scene, camera, backdrop, room, editor, save, sound, mouse, renderer, foam, hud, prizes, opener,
-    beat, session,
-    fn: { startRound, endRound, throwRoundCap, startRun, pop, startFlip, startPutDown, startDrink, startSwap, slip, shakeBottle, shakeGap, jitter, tapBottle, bottleUnder, tryHook, logText, doingNow, writeLog },
+    beat, session, bottles,
+    debug: guiHooks,   // everything the Debug folder's buttons do (forceType, unlockAll, fillJar...)
+    fn: { startRound, endRound, throwRoundCap, startRun, pop, startFlip, startPutDown, startDrink, startSwap, slip, shakeBottle, shakeGap, jitter, tapBottle, bottleUnder, tryHook, logText, doingNow, writeLog,
+      pickBottle, dealPack, showPack, bpm },
   };
   requestAnimationFrame(tick);
 }

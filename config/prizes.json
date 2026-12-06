@@ -13,7 +13,8 @@
     "economy: every cap you read pays basePoints (a random amount in the range), raised by the bonuses: streak (+streakStep for each pop in a row without a sloppy pop, slip or foam-over, up to streakMax), a clean pop (popped between heartbeats; its size is in the tuning panel under Clean pop) and squirm (bladder above squirmFrom, up to squirmBonusAt100 at 100%).",
     "catalog: mail-in prizes you earn as your total jet points pass each amount. They go on your prize board.",
     "letter: a cap that carries one letter of the word in letters.word. Spell the whole word (repeated letters need repeat caps) to win letters.reward.",
-    "collect: true puts a won prize on your prize board."
+    "collect: true puts a won prize on your prize board.",
+    "table: which bottles draw this cap. Leave it out for the main table (most bottles). \"table\": \"fun\" is the fun size table the mini bottle draws from. A bottle type picks its table with prizeTable in config/bottles.json."
   ],
   "grandPrize": {
     "name": "FIGHTER JET",
@@ -68,7 +69,21 @@
     { "id": "letter-t", "lines": ["LETTER", "T", "COLLECT!"], "size": "big", "weight": 18, "letter": "T", "win": "LETTER T", "finePrint": "Spell FIGHTER JET to win!" },
     { "id": "letter-e", "lines": ["LETTER", "E", "COLLECT!"], "size": "big", "weight": 18, "letter": "E", "win": "LETTER E", "finePrint": "Spell FIGHTER JET to win!" },
     { "id": "letter-r", "lines": ["LETTER", "R", "COLLECT!"], "size": "big", "weight": 14, "letter": "R", "win": "LETTER R", "finePrint": "Spell FIGHTER JET to win!" },
-    { "id": "letter-j", "lines": ["LETTER", "J", "COLLECT!"], "size": "big", "weight": 1.5, "letter": "J", "win": "LETTER J", "finePrint": "The rare one!" }
+    { "id": "letter-j", "lines": ["LETTER", "J", "COLLECT!"], "size": "big", "weight": 1.5, "letter": "J", "win": "LETTER J", "finePrint": "The rare one!" },
+    { "id": "fun-pda", "table": "fun", "lines": ["PLEASE DRINK", "AGAIN", "(FUN SIZE)"], "size": "small", "weight": 200 },
+    { "id": "fun-loss", "table": "fun", "lines": ["FUN SIZE", "LOSS"], "size": "small", "weight": 60 },
+    { "id": "fun-travel", "table": "fun", "lines": ["NOT A WINNER", "(TRAVEL", "EDITION)"], "size": "small", "weight": 50 },
+    { "id": "fun-tiny-print", "table": "fun", "lines": ["TINY PRINT:", "YOU LOST"], "size": "small", "weight": 50 },
+    { "id": "fun-odds", "table": "fun", "lines": ["ACTUAL SIZE", "OF YOUR ODDS"], "size": "small", "weight": 45 },
+    { "id": "fun-half", "table": "fun", "lines": ["HALF BOTTLE", "HALF HOPE"], "size": "small", "weight": 40 },
+    { "id": "fun-one-cent", "table": "fun", "lines": ["1 CENT"], "size": "small", "weight": 45, "win": "1 CENT", "finePrint": "Fun size prize for a fun size bottle.", "award": { "cents": 1 } },
+    { "id": "fun-two-cents", "table": "fun", "lines": ["2 CENTS"], "size": "small", "weight": 25, "win": "2 CENTS", "award": { "cents": 2 } },
+    { "id": "fun-nickel", "table": "fun", "lines": ["A WHOLE", "NICKEL"], "size": "small", "weight": 10, "win": "5 CENTS", "award": { "cents": 5 } },
+    { "id": "fun-points-10", "table": "fun", "lines": ["10 POINTS"], "size": "small", "weight": 40, "win": "10 POINTS", "finePrint": "Only 6,999,990 to go.", "award": { "points": 10 } },
+    { "id": "fun-points-25", "table": "fun", "lines": ["25 POINTS"], "size": "small", "weight": 25, "win": "25 POINTS", "award": { "points": 25 } },
+    { "id": "fun-points-50", "table": "fun", "lines": ["50 POINTS"], "size": "small", "weight": 12, "win": "50 POINTS", "award": { "points": 50 } },
+    { "id": "fun-toothpick", "table": "fun", "lines": ["FREE", "TOOTHPICK*"], "size": "small", "weight": 6, "win": "FREE TOOTHPICK", "finePrint": "*Used.", "collect": true },
+    { "id": "fun-baby-sock", "table": "fun", "lines": ["FREE", "BABY SOCK"], "size": "small", "weight": 5, "win": "FREE BABY SOCK", "finePrint": "One sock. Small.", "collect": true }
   ],
   "economy": {
     "basePoints": [

@@ -42,15 +42,22 @@ export const prizes = {
   get(id) { return this.table.entries.find((e) => e.id === id) || null; },
   get grand() { return this.table.grandPrize; },
 
-  // ctx: { highHeartRate }
+  // the caps a bottle type draws from: "main" is every cap with no table of its own
+  inTable(e, table = 'main') { return (e.table || 'main') === (table || 'main'); },
+
+  // ctx: { highHeartRate, table, luck }  table = which caps to draw from, luck = how much more often winners come up
   roll(ctx = {}) {
     let pick = null;
     if (this.queued) { pick = this.get(this.queued); this.queued = null; }
     if (!pick) {
-      const pool = this.table.entries.filter((e) => (e.weight || 0) > 0 && (!e.onlyIf || ctx[e.onlyIf]));
+      const ok = (e) => (e.weight || 0) > 0 && (!e.onlyIf || ctx[e.onlyIf]);
+      let pool = this.table.entries.filter((e) => ok(e) && this.inTable(e, ctx.table));
+      if (!pool.length) pool = this.table.entries.filter((e) => ok(e) && this.inTable(e));   // a table with no caps: use the main one
+      const luck = Math.max(0, ctx.luck ?? 1);
+      const w = (e) => e.weight * (e.win ? luck : 1);
       const draw = () => {
-        let r = Math.random() * pool.reduce((s, e) => s + e.weight, 0);
-        for (const e of pool) { r -= e.weight; if (r <= 0) return e; }
+        let r = Math.random() * pool.reduce((s, e) => s + w(e), 0);
+        for (const e of pool) { r -= w(e); if (r <= 0) return e; }
         return pool[pool.length - 1];
       };
       pick = draw();

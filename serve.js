@@ -13,6 +13,7 @@ const ROOT = __dirname;
 const DEBUG = process.argv.includes('--debug');
 const TUNING = path.join(ROOT, 'config', 'tuning.json');
 const ROOM = path.join(ROOT, 'config', 'room.json');
+const BOTTLES = path.join(ROOT, 'config', 'bottles.json');
 const SRC = path.join(ROOT, '..');   // the project folder with the source art
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -63,6 +64,25 @@ const server = http.createServer((req, res) => {
         if (fs.existsSync(ROOM)) fs.copyFileSync(ROOM, ROOM.replace(/\.json$/, '.backup.json'));
         fs.writeFileSync(ROOM, JSON.stringify(data, null, 2) + '\n');
         console.log('Saved the room layout to config/room.json');
+        send(res, 200, '{"ok":true}', MIME['.json']);
+      } catch (e) {
+        send(res, 400, String(e));
+      }
+    });
+    return;
+  }
+
+  // The Bottle types folder's Save button writes config/bottles.json (the old one is kept as bottles.backup.json).
+  if (req.method === 'POST' && url.pathname === '/api/save-bottles') {
+    let body = '';
+    req.on('data', (c) => { body += c; if (body.length > 2e6) req.destroy(); });
+    req.on('end', () => {
+      try {
+        const data = JSON.parse(body);
+        if (!Array.isArray(data.types) || !data.types.length) throw new Error('no bottle types');
+        if (fs.existsSync(BOTTLES)) fs.copyFileSync(BOTTLES, BOTTLES.replace(/\.json$/, '.backup.json'));
+        fs.writeFileSync(BOTTLES, JSON.stringify(data, null, 2) + '\n');
+        console.log('Saved the bottle types to config/bottles.json');
         send(res, 200, '{"ok":true}', MIME['.json']);
       } catch (e) {
         send(res, 400, String(e));

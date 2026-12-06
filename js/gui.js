@@ -7,7 +7,13 @@ export function buildGui(sound, hooks = {}) {
   gui.domElement.style.zIndex = 50;
 
   const actions = {
-    save: async () => { status.setValue('Saving...'); status.setValue(await saveTuning()); },
+    save: async () => {
+      status.setValue('Saving...');
+      let msg = await saveTuning();
+      // bottle type sliders live in their own file: save that too if any of them moved
+      if (hooks.bottlesDirty?.()) msg += `. ${await hooks.saveBottles()}`;
+      status.setValue(msg);
+    },
     revert: () => resetTuning(),
     copy: () => { navigator.clipboard.writeText(JSON.stringify(T, null, 2)); status.setValue('Copied JSON to clipboard'); },
     msg: 'Changes are live. Save to keep them.',
@@ -68,6 +74,43 @@ export function buildGui(sound, hooks = {}) {
   loop.add(f, 'tossSeconds', 0.15, 1.5, 0.01).name('Toss into crate time (s)');
   loop.add(f, 'packSize', 1, 12, 1).name('Bottles per pack (next pack)');
   loop.add(f, 'depositCents', 0, 50, 1).name('Deposit per empty (cents)');
+
+  // ---------- bottle types (config/bottles.json) ----------
+  // One folder per type. The numbers are the same ones as in the file; Save writes them back to it.
+  if (hooks.bottleTypes) {
+    const bt = gui.addFolder('Bottle types (the mixed six-pack)').close();
+    const bmsg = { msg: 'Numbers are times the standard bottle (1 = the same)' };
+    const say = (m) => { bmsg.msg = m; bmsgCtl.updateDisplay(); };
+    const touched = () => hooks.bottlesTouched();
+    bt.add({ save: async () => say(await hooks.saveBottles()) }, 'save').name('💾 Save bottle types (config/bottles.json)');
+    bt.add({ reload: async () => { say(await hooks.reloadBottles()); fill(); } }, 'reload').name('↺ Reload bottles.json');
+    const bmsgCtl = bt.add(bmsg, 'msg').name('').disable();
+    bt.add(hooks.bottlePack(), 'minSpecial', 0, 5, 1).name('At least this many non-standard bottles per pack').onChange(touched);
+    let folders = [];
+    const fill = () => {
+      for (const fo of folders) fo.destroy();
+      folders = hooks.bottleTypes().map((t) => {
+        const fo = bt.addFolder(`${t.name} (${t.id})`).close();
+        const n = (key, lo, hi, step, name) => fo.add(t, key, lo, hi, step).name(name).onChange(touched);
+        n('weight', 0, 200, 1, 'How often it turns up (weight)');
+        n('firstPack', 1, 40, 1, 'First appears in pack number');
+        n('caffeine', -2, 6, 0.05, 'Caffeine (below 0 calms you)');
+        n('fullness', 0, 4, 0.05, 'Fullness');
+        n('bladder', 0, 4, 0.05, 'Bladder');
+        n('drinkTime', 0.2, 3, 0.05, 'Drink time');
+        n('deposit', 0, 5, 0.1, 'Deposit');
+        n('luck', 0, 10, 0.05, 'Prize odds (winners this much more often)');
+        n('popWindow', 0.2, 1.5, 0.05, 'Clean pop window (calm gap)');
+        n('heartJump', 0, 120, 1, 'Heart jumps while in hand (BPM)');
+        fo.add(t, 'sloppyLosesPrize').name('A sloppy pop loses the prize').onChange(touched);
+        n('size', 0.4, 1.2, 0.01, 'Size (new bottles)');
+        fo.addColor(t, 'tint').name('Drink colour (new bottles)').onChange(touched);
+        fo.addColor(t, 'labelColor').name('Label colour (new bottles)').onChange(touched);
+        return fo;
+      });
+    };
+    fill();
+  }
 
   const pr = gui.addFolder('Pressure (caffeine, slips, shaken)').close();
   pr.add(f, 'caffeinePerBottle', 0, 0.6, 0.01).name('Caffeine per bottle');
@@ -263,6 +306,14 @@ export function buildGui(sound, hooks = {}) {
     dbg.add({ c: () => hooks.giveLetters() }, 'c').name('Give every letter except J');
     dbg.add({ c: () => hooks.shakeBottle() }, 'c').name('Shake the bottle in hand');
     dbg.add({ c: () => hooks.endPack() }, 'c').name('Finish this pack after the next bottle');
+    if (hooks.forceType) {
+      // any bottle type, on demand: the one in your hand if you have not started levering it, otherwise the next one
+      const tp = { next: '(as dealt)' };
+      dbg.add(tp, 'next', ['(as dealt)', ...hooks.bottleTypes().map((t) => t.id)]).name('Next bottle type')
+        .onChange((id) => { if (id !== '(as dealt)') { dmsg.msg = hooks.forceType(id); dmsgCtl.updateDisplay(); } });
+      dbg.add({ c: () => { dmsg.msg = hooks.unlockAll(true); dmsgCtl.updateDisplay(); } }, 'c').name('Unlock every bottle type now');
+      dbg.add({ c: () => { dmsg.msg = hooks.unlockAll(false); dmsgCtl.updateDisplay(); } }, 'c').name('Lock them again (unlock by pack number)');
+    }
     const dmsgCtl = dbg.add(dmsg, 'msg').name('').disable();
   }
 

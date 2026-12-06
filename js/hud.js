@@ -344,20 +344,36 @@ export class Hud {
     if (prizeCount > 0 || html.includes('class="on"')) this.reveal('letters');
   }
 
-  // total slots, how many are still full; arrive = a fresh pack drops in; added = a bonus bottle
-  setPack(total, full, { arrive = false, added = false, peek = false } = {}) {
+  // The six-pack, one entry per bottle: { state: 'full' | 'next' | 'held' | 'empty', tint, band, size, short, name, hint, isNew }.
+  // 'next' is the one you have picked to come up next, 'held' the one in your hand. Full bottles can be clicked (onPick).
+  // arrive = a fresh pack drops in; added = a bonus bottle; peek = slide up for a moment
+  setPack(slots, { arrive = false, added = false, peek = false } = {}) {
     if (arrive || added || peek) this.peekPack(arrive ? 4 : 3.2);
-    const s = this.el.slots;
+    const s = this.el.slots, total = slots.length, left = slots.filter((b) => b.state !== 'empty').length;
+    const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    const html = slots.map((b, i) => `<div class="slot ${b.state}${b.isNew ? ' new' : ''}" data-i="${i}" title="${esc(b.hint || b.name)}"
+      style="--tint:${esc(b.tint)};--band:${esc(b.band)};--s:${(+b.size || 1).toFixed(2)}">${BOTTLE_SVG(b.state === 'empty' ? 'empty' : 'full')}<span class="nm">${esc(b.short)}</span></div>`).join('');
+    const changed = html !== this._packHtml;
+    if (changed) { s.innerHTML = html; this._packHtml = html; }
     s.style.setProperty('--cols', total > 6 ? 4 : 3);
-    s.innerHTML = '';
-    for (let i = 0; i < total; i++) {
-      const isFull = i < full;
-      s.insertAdjacentHTML('beforeend', BOTTLE_SVG(isFull ? 'full' : 'empty'));
-    }
     if (added) restart(s.lastElementChild || s, 'popin');
-    this.el.packVal.textContent = `${full} / ${total}`;
+    this.el.packVal.textContent = `${left} / ${total}`;
+    if (!this._packClicks) {
+      this._packClicks = true;
+      s.addEventListener('pointerdown', (e) => {
+        const el = e.target.closest('.slot');
+        if (!el) return;
+        e.stopPropagation(); e.preventDefault();
+        this.onPick?.(+el.dataset.i);
+      });
+    }
     if (arrive) restart(this.el.pack, 'arrive');
-    else restart(this.el.pack, 'nudge');
+    else if (changed) restart(this.el.pack, 'nudge');
+  }
+  // keep the pack panel up (there is a bottle to pick); choosing = the game is waiting for that pick
+  holdPack(on, choosing = false) {
+    this.el.pack.classList.toggle('hold', on);
+    this.el.pack.classList.toggle('choose', choosing);
   }
 
   // { title, sub, fine, win }  title/sub go in the yellow box, fine print underneath
@@ -542,8 +558,11 @@ export class Hud {
       ['Avg time per open', '', `${d.avg.toFixed(1)} s`],
       ['Session time', '', mmss(d.session)],
       ['Heart rate', '', `${Math.round(d.bpm)} BPM`],
+      // bottle types (only once there is more than one kind): how many of each, this pack and this session
+      ...(d.types || []),
     ];
-    this.el.cardRows.innerHTML = rows.map((r, i) => `<tr class="${i ? '' : 'th'}"><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+    this.el.cardRows.innerHTML = rows.map((r, i) => `<tr class="${i ? '' : 'th'}"><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')
+      + (d.order ? `<tr class="fineRow"><td colspan="3">Your order: ${d.order}</td></tr>` : '');
     this.el.cardBtn.textContent = 'NEXT SIX-PACK ▶';
     torn(this.el.card.querySelector('.paper'), 1.2, 12);
     const card = this.el.card;

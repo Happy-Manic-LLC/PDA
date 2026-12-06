@@ -21,17 +21,25 @@ function liquidRadius(pts, y) {
   return Math.max(0.05, y > 21.9 ? Math.min(r, 1.07) : r);
 }
 
-// the top of the soda seen from above: deep cherry, with a collar of small bubbles where it meets the glass
-function surfaceTexture() {
+// the top of the soda seen from above: deep cherry (or shades of the bottle's tint), with a collar of small bubbles where it meets the glass
+function surfaceTexture(tint = null) {
   const S = 256, c = document.createElement('canvas'); c.width = c.height = S;
   const x = c.getContext('2d'), m = S / 2;
   const g = x.createRadialGradient(m, m, 0, m, m, m);
-  g.addColorStop(0, '#6d040c'); g.addColorStop(0.72, '#8a0812'); g.addColorStop(0.94, '#ad141f'); g.addColorStop(1, '#cf3640');
+  let stops = ['#6d040c', '#8a0812', '#ad141f', '#cf3640'], pale = '255,170,178', paler = '255,232,232';
+  if (tint) {
+    const hsl = tint.getHSL({});
+    const shade = (l) => new THREE.Color().setHSL(hsl.h, hsl.s, Math.min(0.95, l));
+    const rgb = (l) => { const k = shade(l); return `${Math.round(k.r * 255)},${Math.round(k.g * 255)},${Math.round(k.b * 255)}`; };
+    stops = [0.49, 0.63, 0.84, 1.13].map((k) => `rgb(${rgb(hsl.l * k)})`);
+    pale = rgb(0.83); paler = rgb(0.95);
+  }
+  [0, 0.72, 0.94, 1].forEach((at, i) => g.addColorStop(at, stops[i]));
   x.fillStyle = g; x.fillRect(0, 0, S, S);
   const bubble = (bx, by, r, a) => {
     x.beginPath(); x.arc(bx, by, r, 0, 7);
-    x.fillStyle = `rgba(255,170,178,${0.22 * a})`; x.fill();
-    x.lineWidth = Math.max(0.8, r * 0.3); x.strokeStyle = `rgba(255,232,232,${0.8 * a})`; x.stroke();
+    x.fillStyle = `rgba(${pale},${0.22 * a})`; x.fill();
+    x.lineWidth = Math.max(0.8, r * 0.3); x.strokeStyle = `rgba(${paler},${0.8 * a})`; x.stroke();
     x.beginPath(); x.arc(bx - r * 0.35, by - r * 0.35, Math.max(0.5, r * 0.28), 0, 7);
     x.fillStyle = `rgba(255,255,255,${0.9 * a})`; x.fill();
   };
@@ -126,40 +134,40 @@ function condensationTextures(size = 1024) {
   return { normal, rough };
 }
 
-function labelTexture() {
-  const c = document.createElement('canvas'); c.width = 2048; c.height = 512;
-  const x = c.getContext('2d');
-  x.fillStyle = '#efe2c3'; x.fillRect(0, 0, 2048, 512);
-  // paper grain + wet blotches
-  for (let i = 0; i < 9000; i++) {
-    x.fillStyle = `rgba(${120 + Math.random() * 60},${90 + Math.random() * 40},50,${Math.random() * 0.06})`;
-    x.fillRect(Math.random() * 2048, Math.random() * 512, 2 + Math.random() * 3, 1 + Math.random() * 2);
+// ---------- the band ----------
+// A plain band in the bottle type's colour goes round the straight part of the body. It follows the glass.
+const BAND_U = 96, BAND_V = 6, BAND_Y0 = 6.3, BAND_Y1 = 10.9;   // cm up the bottle
+function gridGeo(nu, nv) {
+  const g = new THREE.BufferGeometry(), n = (nu + 1) * (nv + 1);
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+  const idx = [];
+  for (let iy = 0; iy < nv; iy++) for (let ix = 0; ix < nu; ix++) {
+    const a = iy * (nu + 1) + ix, b = a + nu + 1;
+    idx.push(a, b, a + 1, b, b + 1, a + 1);
   }
-  for (let i = 0; i < 40; i++) {
-    const g = x.createRadialGradient(0, 0, 0, 0, 0, 1);
-    g.addColorStop(0, 'rgba(150,110,60,0.10)'); g.addColorStop(1, 'rgba(150,110,60,0)');
-    x.save(); x.translate(Math.random() * 2048, Math.random() * 512); x.scale(20 + Math.random() * 60, 20 + Math.random() * 60);
-    x.fillStyle = g; x.beginPath(); x.arc(0, 0, 1, 0, 7); x.fill(); x.restore();
-  }
-  const red = '#b5121b';
-  x.fillStyle = red; x.fillRect(0, 0, 2048, 112); x.fillRect(0, 400, 2048, 112);
-  x.fillStyle = '#efe2c3'; x.fillRect(0, 124, 2048, 6); x.fillRect(0, 382, 2048, 6);
-  x.fillStyle = red; x.fillRect(0, 138, 2048, 8); x.fillRect(0, 366, 2048, 8);
-  // tiny generic promo mark (no brands): a starburst with "CHERRY"
-  for (const cx of [0, 1024, 2048]) {
-    x.save(); x.translate(cx, 256);
-    x.fillStyle = red; x.beginPath();
-    for (let i = 0; i < 32; i++) { const a = i / 32 * Math.PI * 2, rr = i % 2 ? 60 : 92; x.lineTo(Math.cos(a) * rr * 1.7, Math.sin(a) * rr * 0.85); }
-    x.closePath(); x.fill();
-    x.fillStyle = '#f7ecd0'; x.font = 'bold 64px Impact, "Arial Black", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.fillText('CHERRY', 0, 4);
-    x.restore();
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  return t;
+  g.setIndex(idx);
+  return g;
 }
-
+// lay a grid on the glass between two heights, from angle a0 to a1 (0 = the front, positive = to the right as you look at it)
+function wrapGeo(g, pts, nu, nv, y0, y1, a0, a1, lift) {
+  const P = g.attributes.position.array, N = g.attributes.normal.array, U = g.attributes.uv.array;
+  let k = 0;
+  for (let iy = 0; iy <= nv; iy++) {
+    const v = iy / nv, y = y1 + (y0 - y1) * v;                // rows run from the top edge down
+    const r = radiusAt(pts, y) + lift;
+    const slope = (radiusAt(pts, y + 0.06) - radiusAt(pts, y - 0.06)) / 0.12, len = Math.hypot(1, slope);
+    for (let ix = 0; ix <= nu; ix++, k++) {
+      const u = ix / nu, a = a0 + (a1 - a0) * u, sn = Math.sin(a), cs = Math.cos(a);
+      P[k * 3] = sn * r; P[k * 3 + 1] = y; P[k * 3 + 2] = cs * r;
+      N[k * 3] = sn / len; N[k * 3 + 1] = -slope / len; N[k * 3 + 2] = cs / len;
+      U[k * 2] = u; U[k * 2 + 1] = 1 - v;
+    }
+  }
+  g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = g.attributes.uv.needsUpdate = true;
+  g.computeBoundingSphere(); g.computeBoundingBox();
+}
 function softDiscTexture(inner = 'rgba(0,0,0,1)', outer = 'rgba(0,0,0,0)') {
   const c = document.createElement('canvas'); c.width = c.height = 128;
   const x = c.getContext('2d');
@@ -212,15 +220,14 @@ function shared() {
     emissive: new THREE.Color(0xc00012), emissiveIntensity: 0.5,
     specularIntensity: 0.4, depthWrite: false,
   });
-  const label = new THREE.MeshPhysicalMaterial({
-    map: labelTexture(), roughness: 0.55, clearcoat: 0.7, clearcoatRoughness: 0.08,
-    clearcoatNormalMap: cond.normal, clearcoatNormalScale: new THREE.Vector2(0.9, 0.9),
-  });
-  label.map.repeat.set(1, 1);
-  const labelGeo = new THREE.CylinderGeometry(3.24, 3.24, 4.6, 96, 1, true);
+  // the plain band round the body (its inside shows through the glass of an empty bottle)
+  const band = new THREE.MeshPhysicalMaterial({ roughness: 0.6, clearcoat: 0.5, clearcoatRoughness: 0.12, side: THREE.DoubleSide });
+  const bandGeo = gridGeo(BAND_U, BAND_V);
+  wrapGeo(bandGeo, outerPts, BAND_U, BAND_V, BAND_Y0, BAND_Y1, 0, Math.PI * 2, 0.04);
 
   const shadowTex = softDiscTexture('rgba(0,0,0,0.85)', 'rgba(0,0,0,0)');
   const glowTex = softDiscTexture('rgba(255,40,50,1)', 'rgba(255,20,30,0)');
+  const glowWhite = softDiscTexture('rgba(255,255,255,1)', 'rgba(255,255,255,0)');   // tinted per bottle type
   const bubbleTex = softDiscTexture('rgba(255,235,235,1)', 'rgba(255,200,200,0)');
 
   // Glass shell 3: stylised highlights (window streaks, cool rim, droplet sparkles), additive.
@@ -266,8 +273,35 @@ function shared() {
   });
 
   const surfaceTex = surfaceTexture();
-  SHARED = { outerPts, glassGeo, liquidGeo, glassTint, glassSpec, glassHi, liquid, label, labelGeo, cond, shadowTex, glowTex, bubbleTex, surfaceTex };
+  SHARED = { outerPts, glassGeo, liquidGeo, glassTint, glassSpec, glassHi, liquid, band, bandGeo, cond, shadowTex, glowTex, glowWhite, bubbleTex, surfaceTex };
   return SHARED;
+}
+
+// ---------- the look of a bottle type (config/bottles.json): drink colour, label, size ----------
+const STOCK_TINT = '#d4121e';   // this tint is the cherry soda exactly as it was painted
+const LOOKS = new Map();
+function lookFor(type) {
+  const s = shared();
+  const tintCss = String(type?.tint || STOCK_TINT).toLowerCase();
+  const band = type?.labelColor || '#b5121b';
+  const key = [tintCss, band].join('|');
+  let look = LOOKS.get(key);
+  if (look) return look;
+  const stock = tintCss === STOCK_TINT;
+  const tint = new THREE.Color(tintCss), hsl = tint.getHSL({});
+  // the plain band, in the type's colour
+  const back = s.band.clone();
+  back.color.set(band);
+  look = {
+    stock, tint, back,
+    surfaceTex: stock ? s.surfaceTex : surfaceTexture(tint),
+    // the same steps down from the tint as the cherry soda takes: the colour it soaks light to, and its glow
+    attenuation: new THREE.Color().setHSL(hsl.h, hsl.s, hsl.l * 0.6),
+    emissive: new THREE.Color().setHSL(hsl.h, hsl.s, hsl.l * 0.8),
+    bubbles: tint.clone().lerp(new THREE.Color(0xffffff), 0.8),
+  };
+  LOOKS.set(key, look);
+  return look;
 }
 
 export function applySceneLooks() {
@@ -277,31 +311,38 @@ export function applySceneLooks() {
   s.glassSpec.normalScale.set(c, c);
   s.glassSpec.clearcoatNormalScale.set(1.2 * c, 1.2 * c);
   s.glassTint.normalScale.set(0.5 * c, 0.5 * c);
-  s.label.clearcoatNormalScale.set(0.9 * c, 0.9 * c);
   s.glassHi.uniforms.cond.value = c;
   s.glassHi.uniforms.strength.value = T.scene.glassHighlights;
 }
 
 export class Bottle {
-  constructor() {
+  /** type: an entry from config/bottles.json (tint, label, size...). Leave it out for the standard bottle. */
+  constructor(type = null) {
     const s = shared();
+    const look = lookFor(type);
+    this.size = Math.max(0.3, type?.size || 1);
     this.group = new THREE.Group();
     this.group.name = 'bottle';
+    this.group.scale.setScalar(this.size);
 
     // each bottle gets its own liquid material so it can drain on its own (a clip plane at the surface)
     this.liquidMat = s.liquid.clone();
     this.clip = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1e4);
     this.liquidMat.clippingPlanes = [this.clip];
     this.liquidMat.clipShadows = true;
+    if (!look.stock) {
+      this.liquidMat.color.copy(look.tint);
+      this.liquidMat.attenuationColor.copy(look.attenuation);
+      this.liquidMat.emissive.copy(look.emissive);
+    }
     this.liquid = new THREE.Mesh(s.liquidGeo, this.liquidMat);
     this.liquid.renderOrder = 1;
     this.liquid.castShadow = true;
     this.group.add(this.liquid);
 
-    this.label = new THREE.Mesh(s.labelGeo, s.label);
-    this.label.position.y = 8.6;
-    this.label.castShadow = true;
-    this.group.add(this.label);
+    this.band = new THREE.Mesh(s.bandGeo, look.back);
+    this.band.castShadow = true;
+    this.group.add(this.band);
 
     const tint = new THREE.Mesh(s.glassGeo, s.glassTint);
     tint.renderOrder = 2;
@@ -315,7 +356,10 @@ export class Bottle {
     const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: s.shadowTex, transparent: true, depthWrite: false, opacity: 0.8 }));
     shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.02; shadow.scale.set(9.5, 9.5, 1);
     this.contactShadow = shadow;
-    const glow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: s.glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.35 }));
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({
+      map: look.stock ? s.glowTex : s.glowWhite, color: look.stock ? 0xffffff : look.tint,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.35,
+    }));
     glow.rotation.x = -Math.PI / 2; glow.position.set(3.5, 0.03, 4); glow.scale.set(12, 9, 1);
     this.glow = glow;
     this.group.add(shadow, glow);
@@ -331,7 +375,7 @@ export class Bottle {
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     this.bubbles = new THREE.Points(g, new THREE.PointsMaterial({
       map: s.bubbleTex, size: 0.14, transparent: true, depthWrite: false, opacity: 0.55,
-      blending: THREE.AdditiveBlending, color: 0xffd6d6,
+      blending: THREE.AdditiveBlending, color: look.stock ? 0xffd6d6 : look.bubbles,
     }));
     this.bubbles.renderOrder = 1.5;
     this.bubbles.frustumCulled = false;
@@ -340,7 +384,7 @@ export class Bottle {
 
     // the top of the soda: always level, however the bottle is held
     this.surface = new THREE.Mesh(new THREE.CircleGeometry(1, 64), new THREE.MeshStandardMaterial({
-      map: s.surfaceTex, emissive: 0xffffff, emissiveMap: s.surfaceTex, emissiveIntensity: 0.34, roughness: 0.12, transparent: true, opacity: 0.96,
+      map: look.surfaceTex, emissive: 0xffffff, emissiveMap: look.surfaceTex, emissiveIntensity: 0.34, roughness: 0.12, transparent: true, opacity: 0.96,
       side: THREE.DoubleSide, depthWrite: false,
     }));
     this.surfClip = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);   // never below the bottle's floor
