@@ -566,6 +566,20 @@ export class Sound {
       t += gap; gap *= 0.68; peak *= 0.72;
     }
   }
+  // glass going: a sharp crack, then the pieces ringing as they scatter
+  shards() {
+    const r = this._role('shards'), dest = this._gainNode(r.volume), p = 1 + rand(-r.pitchVar, r.pitchVar);
+    const t0 = this.ctx.currentTime + 0.005;
+    this._noiseBurst(t0, 0.05, 6500, 0.8, 0.5, dest, 'highpass');
+    this._noiseBurst(t0, 0.2, 9000, 0.7, 0.2, dest, 'highpass');
+    for (let i = 0; i < 16; i++) {
+      const dt = Math.pow(Math.random(), 1.6) * 0.55, k = 1 - dt / 0.6, t = t0 + dt;
+      const f = (3200 + Math.pow(Math.random(), 1.4) * 7800) * p;
+      this._ping(t, f, rand(0.05, 0.16), 0.03 + 0.15 * k, dest);
+      if (Math.random() < 0.5) this._ping(t, f * 1.52, 0.05, 0.01 + 0.07 * k, dest, 'triangle');
+      if (i % 4 === 0) this._noiseBurst(t, 0.02, 7000, 2, 0.02 + 0.1 * k, dest, 'highpass');
+    }
+  }
   // air leaving the blow-up chair: a long hiss that sags, with a rubbery flutter towards the end
   deflate(dur = 1.8) {
     const r = this._role('deflate'), t = this.ctx.currentTime + 0.05, dest = this._gainNode(r.volume);

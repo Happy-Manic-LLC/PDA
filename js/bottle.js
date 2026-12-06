@@ -12,7 +12,7 @@ export const PROFILE = [
 export const BOTTLE_TOP = 23.9;
 export const FILL_HEIGHT = 21.2;
 export const MOUTH_R = 1.0;
-const LIQ_TOP = 23.3;       // the soda's shape runs up into the neck, so a tilted bottle can fill its low side
+const LIQ_TOP = 23.7;       // the soda's shape runs up into the neck, so a tilted bottle can fill its low side
 const LIQ_INSET = 0.13;     // glass thickness between the outline and the soda
 
 // radius of the soda at a height: the glass outline less its thickness, and the bore of the neck near the top
@@ -321,10 +321,12 @@ export class Bottle {
     this.group.add(shadow, glow);
 
     // rising bubbles
-    const N = 320;
+    // the first 320 are the everyday fizz; the rest only come out in the rush after it is opened
+    const N = 760;
+    this.surge = 0;
     const pos = new Float32Array(N * 3);
     this.bubbleData = [];
-    for (let i = 0; i < N; i++) this.bubbleData.push(this._newBubble(true));
+    for (let i = 0; i < N; i++) { const q = this._newBubble(true); if (i >= 320) q.active = false; this.bubbleData.push(q); }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     this.bubbles = new THREE.Points(g, new THREE.PointsMaterial({
@@ -354,12 +356,12 @@ export class Bottle {
     this.open = false;
   }
 
-  _newBubble(anyHeight) {
+  _newBubble(anyHeight, top = FILL_HEIGHT, on = false) {
     const s = shared();
-    const y = anyHeight ? 0.5 + Math.random() * (FILL_HEIGHT - 1) : 0.5 + Math.random() * 2;
+    const y = anyHeight ? 0.5 + Math.random() * Math.max(0.5, top - 1) : 0.5 + Math.random() * 2;
     const rMax = Math.max(0.1, radiusAt(s.outerPts, y) - 0.45);
     const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * rMax;
-    return { x: Math.cos(a) * r, y, z: Math.sin(a) * r, v: 1.5 + Math.random() * 3, ph: Math.random() * 6, active: anyHeight ? Math.random() < 0.35 : true };
+    return { x: Math.cos(a) * r, y, z: Math.sin(a) * r, v: 1.5 + Math.random() * 3, ph: Math.random() * 6, active: on || !anyHeight || Math.random() < 0.35 };
   }
 
   update(dt) {
@@ -368,13 +370,18 @@ export class Bottle {
     const level = this.levelY();
     this._updateLevel(s, level);
     this.fizz = Math.max(this.open ? 0.35 : 0.12, this.fizz - dt * 0.12);
+    // the rush after opening: many more bubbles, bigger and brighter, forming all the way up and racing to the top
+    const sg = this.surge = Math.max(0, this.surge - dt / 3.4), rush = Math.min(1, sg);
+    this.bubbles.material.size = 0.14 * (1 + 1.5 * rush);
+    this.bubbles.material.opacity = 0.55 + 0.4 * rush;
     for (let i = 0; i < this.bubbleData.length; i++) {
       let b = this.bubbleData[i];
       if (!b.active) {
-        if (Math.random() < this.fizz * dt * 3) { b = this.bubbleData[i] = this._newBubble(false); }
-        else { arr[i * 3 + 1] = -100; continue; }
+        if (i < 320 ? Math.random() < (this.fizz * 3 + sg * 10) * dt : sg > 0.04 && Math.random() < sg * 9 * dt) {
+          b = this.bubbleData[i] = this._newBubble(sg > 0.04 && Math.random() < 0.75, level, true);
+        } else { arr[i * 3 + 1] = -100; continue; }
       }
-      b.y += b.v * dt * (0.6 + this.fizz * 2.5);
+      b.y += b.v * dt * (0.6 + this.fizz * 2.5) * (1 + 0.8 * rush);
       b.ph += dt * 9;
       const rMax = liquidRadius(s.outerPts, b.y) - 0.12;
       const rr = Math.hypot(b.x, b.z);
@@ -438,4 +445,5 @@ export class Bottle {
 }
 
 export { softDiscTexture };
+export const liquidShape = () => shared().liquidGeo;      // the inside of the bottle, base to mouth
 export const bottleOutline = () => shared().outerPts;

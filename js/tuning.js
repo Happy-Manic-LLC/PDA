@@ -37,7 +37,7 @@ export const SOUND_FILES = {
 };
 // roles whose files are not .wav (the burps are the original MP3 downloads, level-matched in the game)
 export const FILE_EXT = { burp: 'mp3', heart: 'mp3', flush: 'mp3', pee: 'mp3', ricochet: 'mp3', tink: 'mp3', run: 'mp3', door: 'mp3' };
-export const SYNTH_ROLES = ['punch', 'psst', 'creak', 'hook', 'flip', 'lose', 'win', 'slip', 'coin', 'pack', 'ding', 'steps', 'squirm', 'whoosh', 'boing', 'thud', 'buzz', 'clatter', 'deflate'];
+export const SYNTH_ROLES = ['punch', 'psst', 'creak', 'hook', 'flip', 'lose', 'win', 'slip', 'coin', 'pack', 'ding', 'steps', 'squirm', 'whoosh', 'boing', 'thud', 'buzz', 'clatter', 'deflate', 'shards'];
 
 function soundDefaults() {
   const roles = {};
@@ -71,6 +71,9 @@ function soundDefaults() {
   roles.tink.volume = 0.7;
   Object.assign(roles.flick, { volume: 0.5, pitchVar: 0.1 });
   roles.glass.volume = 0.55;
+  // two of the six are dull and crunchy (most of their sound is below 3 kHz), more like plastic than glass: off unless you tick them
+  roles.glass.files['impacts/glass_02'] = false;
+  roles.glass.files['impacts/glass_06'] = false;
   roles.metal.volume = 0.6;
   roles.metal_ping.volume = 0.5;
   roles.wood.volume = 0.6;
@@ -83,6 +86,7 @@ function soundDefaults() {
   roles.tv_off.volume = 0.6;
   Object.assign(roles.tv_static_loop, { volume: 0.3, pitchVar: 0 });
   roles.clatter.volume = 0.5;
+  roles.shards.volume = 0.5;
   roles.deflate.volume = 0.6;
   roles.whoosh.volume = 0.5;
   roles.boing.volume = 0.6;

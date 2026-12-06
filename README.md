@@ -118,7 +118,7 @@ Settings at the top of the page's script: the file names, the sprite size, and p
 
 ### Impact sounds
 
-The files in `assets/audio/impacts` are named by role (`glass_01`...`glass_06`, `metal_01`...). Every role has a folder on the **Sound** page with a volume, and each file a **use** checkbox and a **▶** button. To add a variation, put the file in that folder with the next number and raise the count for that role near the top of `js/tuning.js`. `whoosh_hit` is loaded but nothing uses it yet: add it to a thing's `sounds` in `config/targets.json` if you want it.
+The files in `assets/audio/impacts` are named by role (`glass_01`...`glass_06`, `metal_01`...). Every role has a folder on the **Sound** page with a volume, and each file a **use** checkbox and a **▶** button. To add a variation, put the file in that folder with the next number and raise the count for that role near the top of `js/tuning.js`. Two of the glass files (`glass_02`, `glass_06`) start switched off because they sound dull and crunchy; tick **use** to bring them back. Breaking glass also gets a synthesized tinkle (**Glass shards** on the Sound page). `whoosh_hit` is loaded but nothing uses it yet: add it to a thing's `sounds` in `config/targets.json` if you want it.
 
 ## Tune it (no code)
 

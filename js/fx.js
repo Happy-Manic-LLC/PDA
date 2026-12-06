@@ -1,6 +1,6 @@
 // Foam spray, cold CO2 vapour, the fizzing head of foam at the mouth, and screen shake.
 import * as THREE from 'three';
-import { softDiscTexture, bottleOutline, BOTTLE_TOP } from './bottle.js';
+import { softDiscTexture, bottleOutline, liquidShape, BOTTLE_TOP } from './bottle.js';
 
 const MIST = 0, BUBBLE = 1, DROP = 2;
 
@@ -330,18 +330,50 @@ export class FoamHead {
     this._m = new THREE.Matrix4();
     for (let i = 0; i < this.NB; i++) this.bubbles.setMatrixAt(i, this._m.makeScale(0, 0, 0));
 
-    this.mesh.add(this.dome, this.collar, this.bubbles);
+    // froth inside the bottle, from the top of the soda up the neck to the mouth (the shape of the bottle's inside)
+    const cu = this.cu = { time: u.time, hi: { value: 0 }, levelW: { value: 0 }, opacity: { value: 1 } };
+    this.column = new THREE.Mesh(liquidShape(), new THREE.ShaderMaterial({
+      uniforms: cu,
+      vertexShader: `varying vec3 vP; varying vec3 vN; varying vec3 vV; varying float vWy;
+        void main(){
+          vP = position;
+          vec4 w = modelMatrix * vec4(position, 1.0); vWy = w.y;
+          vec4 mv = viewMatrix * w;
+          vN = normalize(normalMatrix * normal); vV = -mv.xyz;
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: `uniform float time, opacity, hi, levelW; varying vec3 vP; varying vec3 vN; varying vec3 vV; varying float vWy;
+        ${FROTH_GLSL}
+        void main(){
+          // only above the soda (which stays level) and below the top of the foam
+          if (vWy < levelW - 0.03 || vP.y > hi) discard;
+          vec3 n = normalize(vN), v = normalize(vV);
+          float cover;
+          vec3 col = froth(vP * 3.3 - vec3(0.0, time * 1.1, 0.0), n, v, time, cover);
+          float a = opacity * clamp((hi - vP.y) * 3.0 + (cover - 0.75) * 1.6, 0.0, 1.0);
+          if (a < 0.03) discard;
+          gl_FragColor = vec4(col, a);
+          #include <colorspace_fragment>
+        }`,
+      transparent: true, depthWrite: false,
+    }));
+    this.column.position.y = -HEAD_Y;       // the head sits at the mouth; this is in the bottle's own heights
+    this.column.renderOrder = 1.6;          // inside the glass: after the soda, before the glass
+    this.column.visible = false;
+
+    this.mesh.add(this.column, this.dome, this.collar, this.bubbles);
     this.t = -1;
   }
 
   start() { this.t = 0; this.mesh.visible = true; for (const b of this.bub) b.on = false; }
 
-  update(dt, mouthR) {
+  update(dt, mouthR, bottle) {
     if (this.t < 0) return;
     this.t += dt;
     const t = this.t, swell = this.amount ?? 1;
     const over = Math.max(0, swell - 1);                      // more than the mouth can hold: it runs down the neck
-    const hold = 1.1 + over * 1.6, sink = 2.2, total = 0.3 + hold + sink;
+    const hold = 1.1 + over * 1.6, sink = 2.2;
+    const neckSink = sink * 1.5, linger = 2.4, total = 0.3 + hold + neckSink + linger;
     const up = t < 0.3 ? t / 0.3 : t < 0.3 + hold ? 1 : Math.max(0, 1 - (t - 0.3 - hold) / sink);
     const e = 1 - Math.pow(1 - up, 3);
     const sx = mouthR * (0.93 + 0.3 * e * Math.min(swell, 1.4)), sy = 0.04 + 0.8 * e * swell;
@@ -353,7 +385,20 @@ export class FoamHead {
     // the collar: runs down while the head is up, then thins away with it
     const len = Math.min(COLLAR_LEN - 0.3, over * 9) * (1 - Math.exp(-t * 2.4));
     u.len.value = len;
-    this.collar.visible = len > 0.25;
+    this.collar.visible = len > 0.25 && up > 0;
+    this.dome.visible = this.bubbles.visible = up > 0;
+
+    // inside the neck: the foam shoots up from the soda to the mouth, stays while the head is up,
+    // then sinks back to a thin layer on the soda, which fizzes away last
+    this.column.visible = !!bottle && bottle.fill > 0.004;
+    if (this.column.visible) {
+      const lvl = bottle.levelY(), topY = HEAD_Y, skin = 0.32;
+      const rise = Math.min(1, t / 0.22);
+      const frac = t < 0.3 + hold ? 1 - Math.pow(1 - rise, 2) : Math.max(0, 1 - (t - 0.3 - hold) / neckSink);
+      this.cu.hi.value = lvl + skin * Math.min(1, t / 0.1) + Math.max(0, topY - lvl - skin) * Math.pow(frac, 1.6);
+      this.cu.levelW.value = bottle.clip.constant;
+      this.cu.opacity.value = Math.min(1, Math.max(0, 1 - (t - 0.3 - hold - neckSink) / linger) * 1.6);
+    }
 
     // loose bubbles, more of them while the head is high
     const m = this._m;

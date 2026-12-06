@@ -562,6 +562,7 @@ async function main() {
     // keeps spritzing from the mouth, following the bottle as it is set down
     foam.spritz(() => b.group.localToWorld(new THREE.Vector3(0, BOTTLE_TOP + 0.1, 0)),
       () => new THREE.Vector3(0, 1, 0).applyQuaternion(b.group.quaternion), fx);
+    b.surge = Math.min(1.3, fx);          // the gas comes out of the soda all at once: a rush of bubbles
     b.foamHead.amount = Math.min(1.4, 0.5 + 0.6 * fx);
     b.foamHead.start();
     if (foamOver) {
@@ -572,6 +573,7 @@ async function main() {
       foam.spritz(() => b.group.localToWorld(new THREE.Vector3(0, BOTTLE_TOP + 0.1, 0)),
         () => new THREE.Vector3(0, 1, 0).applyQuaternion(b.group.quaternion), fx * 3);
       b.foamHead.amount = 1.6;
+      b.surge = 1.6;
       b.fill = 0.6;
       b.shaken = 0;
       hud.shaken(0);
@@ -1248,7 +1250,7 @@ async function main() {
   function hitSound(role) {
     if (sound.has(role)) sound.play(role);
     else if (role === 'hard') sound.thud(1);
-    else if (['boing', 'thud', 'deflate', 'clatter', 'splat'].includes(role)) sound[role]();
+    else if (['boing', 'thud', 'deflate', 'clatter', 'splat', 'shards'].includes(role)) sound[role]();
     else sound.thud(0);
   }
   function playHit(t, broke) {
@@ -1781,9 +1783,9 @@ async function main() {
     if (g.roundQueued && !g.round && !room.editing && T.round.enabled && g.state === 'ready' && !g.swap && !g.drinking && !g.away && !g.runQueued
       && !g.statsOpen && !g.intro && !g.introRising && g.p < 0.001 && performance.now() - g.readyAt > 600) startRound();
     g.bottle.update(dt);
-    g.bottle.foamHead.update(dt, MOUTH_R);
+    g.bottle.foamHead.update(dt, MOUTH_R, g.bottle);
     updateDrink(dt);
-    if (g.drinking && g.drinking !== g.bottle) { g.drinking.update(dt); g.drinking.foamHead.update(dt, MOUTH_R); }
+    if (g.drinking && g.drinking !== g.bottle) { g.drinking.update(dt); g.drinking.foamHead.update(dt, MOUTH_R, g.drinking); }
     foam.update(dt);
     shake.update(realDt, T.feel.shake);
     renderer.render(scene, camera);
