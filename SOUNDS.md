@@ -334,9 +334,9 @@ The music is the project's own: it is copied from `../audio/radio` by `node tool
 | Folder | Files | What they are |
 |---|---|---|
 | `assets/audio/radio/music` | `action-rock-01`, `action-rock-02` | Instrumental loops for shooting rounds (about 20.7 s each) |
-| `assets/audio/radio/music` | `instrumental-01`, `instrumental-02`, `lazy-afternoon-01`, `lazy-afternoon-02` | Instrumental loops for opening bottles (about 20.7 s each) |
-| `assets/audio/radio/songs` | `cardiac-event`, `cola-ish`, `ez-twist`, `regret-zero`, `smidge`, `trunk-temp` | Full brand songs with vocals (streamed when played) |
-| `assets/audio/radio/jingles` | the same six names | A 20 second cut of each song, for ad breaks; matched to the brand by file name |
+| `assets/audio/radio/music` | `hip-hop-groove-01`, `hip-hop-groove-02`, `instrumental-01`, `instrumental-02`, `lazy-afternoon-01`, `lazy-afternoon-02` | Instrumental loops for opening bottles (about 20.7 s each) |
+| `assets/audio/radio/songs` | `cardiac-event`, `cola-ish`, `ez-twist`, `grandpas-original`, `jackpot-gold`, `nap-time`, `regret-zero`, `smidge`, `trunk-temp` | Full brand songs with vocals, one for each of the nine brands (streamed when played, on the radio or as a cassette single) |
+| `assets/audio/radio/jingles` | the same nine names | A 20 second cut of each song, for ad breaks; matched to the brand by file name |
 | `assets/audio/radio/idents` | none yet | Station idents |
 
 ## Downloads not used

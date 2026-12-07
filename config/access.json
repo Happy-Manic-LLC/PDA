@@ -1,0 +1,20 @@
+{
+  "_help": [
+    "The tester lock (js/gate.js). Change this file with:  node tools/access-code.mjs \"YOUR-CODE\"   (see that file for more)",
+    "on: false lets everybody in. lockLocal: true asks for the code on your own machine too (or add ?lock to the address to see it once).",
+    "remember: false asks for the code on every visit.",
+    "codes: each one is a salted hash, not the code itself. label is only a name for you, and anyone can read it.",
+    "This keeps out people who stumble on the address. It is not security: the game is a static site anyone can read."
+  ],
+  "on": true,
+  "lockLocal": false,
+  "remember": true,
+  "codes": [
+    {
+      "label": "testers",
+      "salt": "8a73694d71d6b213",
+      "rounds": 20000,
+      "hash": "d3b561d041b36791a370a33fa710602cb260c25c8eda7e57a9e70cd1dedf82d2"
+    }
+  ]
+}

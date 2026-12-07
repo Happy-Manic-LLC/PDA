@@ -1,6 +1,6 @@
 // Cast pewter bar opener, modelled on reference/BottleCap_Opener_Reference.png:
 // rounded-triangle mouth with a bent tooth, tapered handle with a recessed
-// "JITTER JUICE" panel, and a ring at the end.
+// "PLEASE DRINK AGAIN" panel, and a ring at the end.
 // Origin = the tip of the tooth (the point that catches the cap edge). Handle runs along +x.
 import * as THREE from 'three';
 
@@ -78,10 +78,11 @@ function castTextures() {
 function labelTexture() {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 160;
   const x = c.getContext('2d');
-  x.font = 'bold 104px "Arial Narrow", "Roboto Condensed", Impact, sans-serif';
+  const text = 'PLEASE DRINK AGAIN';
+  // as big as fits between the two dashes
+  let px = 104, tw = 0;
+  for (; px > 40; px -= 2) { x.font = `bold ${px}px "Arial Narrow", "Roboto Condensed", Impact, sans-serif`; tw = x.measureText(text).width; if (tw + 2 * (34 + 90) <= 1000) break; }
   x.textAlign = 'center'; x.textBaseline = 'middle';
-  const text = 'JITTER JUICE';
-  const tw = x.measureText(text).width;
   const draw = (dx, dy, col) => {
     x.fillStyle = col;
     x.fillText(text, 512 + dx, 84 + dy);

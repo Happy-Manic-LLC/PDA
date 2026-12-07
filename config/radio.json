@@ -5,7 +5,8 @@
     "period: seconds from the start of one pass to the start of the next. It is a whole number of bars, so the beat carries straight on. The files are plain 20-second cuts, not whole bars, so looping them end to end would make the beat stumble.",
     "fade: seconds the outgoing pass fades over, just before the loop point. The next pass comes in at full on the loop point. Right for a file that starts on a hard hit.",
     "overlap (optional): for a file that starts softly. The outgoing pass carries on through the loop point and the two cross over for this many seconds after it, so the outgoing pass supplies the downbeat. Needs music in the file past the loop point. When it is set, fade is not used.",
-    "The last pass of a play runs on to the end of the file. If period is longer than the music in the file, there is a short rest before the next pass comes in.",
+    "fill (optional): for a file that stops a moment short of its loop point, which would leave a short silence before each repeat. len: how many seconds before the loop point the file's music runs out. back: how far back in the file to take the stand-in from; half a beat (30 / bpm) keeps it on the rhythm and in the same chord. The pass crosses over to that stand-in just before it runs out. Not used together with overlap.",
+    "The last pass of a play runs on to the end of the file. If period is longer than the music in the file and there is no fill, there is a short rest before the next pass comes in.",
     "A file with no entry here loops from where its sound starts to where it ends, with a 0.06 s fade: fine for a file that was cut as a loop.",
     "To hear a join: tuning panel (Tab) > Sound > Radio files: instrumental loops > the loop button beside the file. Change a number here, reload the page, listen again.",
     "beats and bpm are notes on how period was worked out (period = beats x 60 / bpm, plus up to 0.01 s to line the first note up with the beat). The game does not read them."
@@ -13,8 +14,10 @@
   "loops": {
     "action-rock-01.mp3": { "start": 0.05, "period": 14.05, "fade": 0.04, "beats": 32, "bpm": 136.7 },
     "action-rock-02.mp3": { "start": 0.05, "period": 17.72, "fade": 0.04, "beats": 40, "bpm": 135.4 },
-    "instrumental-01.mp3": { "start": 0.145, "period": 20.746, "fade": 0.04, "beats": 32, "bpm": 92.6 },
-    "instrumental-02.mp3": { "start": 0.155, "period": 20.73, "fade": 0.04, "beats": 32, "bpm": 92.7 },
+    "hip-hop-groove-01.mp3": { "start": 0.143, "period": 10.65, "fade": 0.04, "beats": 16, "bpm": 90.1 },
+    "hip-hop-groove-02.mp3": { "start": 0.148, "period": 10.661, "fade": 0.04, "beats": 16, "bpm": 90.0 },
+    "instrumental-01.mp3": { "start": 0.145, "period": 20.746, "fade": 0.04, "fill": { "len": 0.2, "back": 0.324 }, "beats": 32, "bpm": 92.6 },
+    "instrumental-02.mp3": { "start": 0.155, "period": 20.73, "fade": 0.04, "fill": { "len": 0.2, "back": 0.324 }, "beats": 32, "bpm": 92.7 },
     "lazy-afternoon-01.mp3": { "start": 0.184, "period": 12.0, "fade": 0.04, "overlap": 0.3, "beats": 16, "bpm": 80 },
     "lazy-afternoon-02.mp3": { "start": 0.155, "period": 12.0, "fade": 0.04, "overlap": 0.3, "beats": 16, "bpm": 80 }
   }

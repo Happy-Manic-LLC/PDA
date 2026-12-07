@@ -23,6 +23,7 @@ export class Sound {
     this.last = {};
     this.noise = this._makeNoise(2);
     this.fizz = null;
+    this.userVolume = 1;      // the player's own "Everything" volume (settings menu), on top of the tuned master
     this.onPop = null;     // called when a cap's gas or pop sounds (the radio dips out of the way)
   }
 
@@ -83,7 +84,7 @@ export class Sound {
     const g = this.ctx.createGain();
     g.gain.value = v;
     g.connect(this.bus);
-    this.master.gain.value = T.sound.master;
+    this.master.gain.value = T.sound.master * this.userVolume;
     return g;
   }
 
@@ -324,6 +325,13 @@ export class Sound {
     this._noiseBurst(t, 0.012, 3200 * p, 3, 0.6, dest);
     this._ping(t, 2350 * p, 0.09, 0.12, dest);
     this._ping(t, 5100 * p, 0.05, 0.05, dest);
+  }
+
+  // The digital pet wants feeding: two thin pips (happy = a little rising tune).
+  beep(happy = false, vol = 1) {
+    const t = this.ctx.currentTime, dest = this._gainNode(0.1 * vol);
+    if (happy) [1568, 1976, 2637].forEach((f, i) => this._ping(t + i * 0.09, f, 0.08, 0.5, dest, 'square'));
+    else { this._ping(t, 2093, 0.06, 0.5, dest, 'square'); this._ping(t + 0.12, 2093, 0.06, 0.5, dest, 'square'); }
   }
 
   // Swish when you flip the cap over.

@@ -7,6 +7,9 @@
 //
 // The playlist: instrumentals shuffled, each looped a few times; now and then a full song instead; a jingle
 // as an ad break between music items; a burst of static at every join. Nothing is fetched until start().
+//
+// A cassette (playTape) is one of the full songs played on demand, through the same speaker: no static going in (a
+// tape does not tune), the song in full, then the playlist carries on by itself. stopTape() goes back at once.
 import { T } from './tuning.js';
 
 const BASE = 'assets/audio/radio';
@@ -38,6 +41,8 @@ function roomIR(ctx, seconds = 0.45) {
 }
 
 // The small speaker. Built on any audio context, so the very same chain can be rendered offline to measure it.
+// Beside it runs a clean path (headphones): the whole band, in stereo, with none of the speaker in it. A mix says how
+// much of each you hear.
 // Returns { input, set(mix, seconds), snap(mix), duck(to, hold, back) }.
 export function buildSpeaker(ctx, dest) {
   const input = ctx.createGain();
@@ -58,24 +63,29 @@ export function buildSpeaker(ctx, dest) {
   const hp1 = f('highpass', 330), hp2 = f('highpass', 330), lp1 = f('lowpass', 3600), lp2 = f('lowpass', 3600);
   const honk = f('peaking', 1700, 0.9); honk.gain.value = 5;          // the nasal middle of a small cone
   const door = f('lowpass', 20000, 0.5);                              // a shut door between you and it
+  const spk = ctx.createGain();                                       // what the little speaker puts out...
+  const clean = ctx.createGain(); clean.gain.value = 0;               // ...and what comes down a headphone lead
   const duck = ctx.createGain();
   const level = ctx.createGain(); level.gain.value = 0;
   const pan = ctx.createStereoPanner();
   const conv = ctx.createConvolver(); conv.buffer = roomIR(ctx);
   const wet = ctx.createGain(); wet.gain.value = 0;
-  input.connect(mono).connect(delay).connect(pre).connect(sh).connect(post).connect(hp1).connect(hp2).connect(honk).connect(lp1).connect(lp2).connect(door).connect(duck).connect(level);
+  input.connect(delay);
+  delay.connect(mono).connect(pre).connect(sh).connect(post).connect(hp1).connect(hp2).connect(honk).connect(lp1).connect(lp2).connect(spk).connect(door);
+  delay.connect(clean).connect(door);
+  door.connect(duck).connect(level);
   level.connect(pan).connect(dest);
   level.connect(conv).connect(wet).connect(dest);
   const params = (m) => [
     [hp1.frequency, m.low], [hp2.frequency, m.low], [lp1.frequency, m.high], [lp2.frequency, m.high], [door.frequency, m.door],
-    [level.gain, m.level], [pan.pan, m.pan], [wet.gain, m.wet], ...wob.map(([g, depth]) => [g.gain, depth * m.warble]),
+    [level.gain, m.level], [pan.pan, m.pan], [wet.gain, m.wet], [spk.gain, m.speaker ?? 1], [clean.gain, m.clear ?? 0], ...wob.map(([g, depth]) => [g.gain, depth * m.warble]),
   ];
   return {
     input,
     set(m, tc = 0.25) { const t = ctx.currentTime; for (const [p, v] of params(m)) p.setTargetAtTime(v, t, tc); },
     snap(m) { for (const [p, v] of params(m)) p.value = v; },
     // where everything sits right now (for checking from the console: PDA.radio.sp.peek())
-    peek() { return { low: hp1.frequency.value, high: lp1.frequency.value, door: door.frequency.value, level: level.gain.value, pan: pan.pan.value, wet: wet.gain.value, duck: duck.gain.value, warble: wob[0][0].gain.value }; },
+    peek() { return { low: hp1.frequency.value, high: lp1.frequency.value, door: door.frequency.value, level: level.gain.value, pan: pan.pan.value, wet: wet.gain.value, speaker: spk.gain.value, clear: clean.gain.value, duck: duck.gain.value, warble: wob[0][0].gain.value }; },
     // dip out of the way, hold, come back
     duck(to, hold, back) {
       const t = ctx.currentTime, g = duck.gain;
@@ -85,16 +95,19 @@ export function buildSpeaker(ctx, dest) {
 }
 
 // how the mix sits for a given state (the game's radio and the offline measurements both use this)
-export function mixFor({ inRound = false, away = 0, broken = false, player = 1, boomboxX = 0.73, hidden = false } = {}) {
+export function mixFor({ inRound = false, away = 0, broken = false, player = 1, boomboxX = 0.73, hidden = false, phones = false } = {}) {
   const R = T.radio;
+  const ph = phones && !away;        // headphones on: the lead does not reach the bathroom, so in there it is the speaker through the door
   return {
     low: broken ? R.brokenLow : inRound ? R.roundLow : R.low,
     high: broken ? R.brokenHigh : inRound ? R.roundHigh : R.high,
     door: away === 2 ? R.awayCut : away === 1 ? 2400 : 20000,
     level: R.volume * player * (inRound ? R.roundBoost : 1) * (away === 2 ? R.awayVolume : away === 1 ? 0.5 + 0.5 * R.awayVolume : 1) * (hidden ? 0 : 1),
-    pan: clamp((boomboxX - 0.5) * 2 * R.pan, -1, 1),
-    wet: R.reverb * (away === 2 ? 0.25 : 1),
+    pan: ph ? 0 : clamp((boomboxX - 0.5) * 2 * R.pan, -1, 1),
+    wet: ph ? 0 : R.reverb * (away === 2 ? 0.25 : 1),
     warble: broken ? R.warble : 0,
+    speaker: ph ? 0 : 1,
+    clear: ph ? R.phonesLevel : 0,
   };
 }
 
@@ -104,12 +117,16 @@ export function mixFor({ inRound = false, away = 0, broken = false, player = 1, 
 //     (for a file that starts on a hard hit);
 //   overlap: the outgoing pass carries on through the loop point and the two cross over for that long after it
 //     (for a file that starts softly: the outgoing pass supplies the downbeat).
+// And for a file that stops a moment short of its loop point (fill: { len, back }): the last `len` seconds before
+// the loop point are played from `back` seconds earlier in the file, crossed in just before the file runs out.
 // (seam: play only the last 4 s of one pass into the first 4 s of the next, to listen to the join)
 const FADE_IN = Float32Array.from({ length: 33 }, (_, i) => Math.sin(i / 32 * Math.PI / 2));
 const FADE_OUT = Float32Array.from({ length: 33 }, (_, i) => Math.cos(i / 32 * Math.PI / 2));
+const FILL_X = 0.03;      // seconds over which a pass crosses to its fill
 export function scheduleLoop(ctx, buf, cfg, plays, at, dest, { seam = false } = {}) {
   const { start, period } = cfg, fade = Math.min(cfg.fade, period * 0.2);
   const lap = Math.max(0, Math.min(cfg.overlap || 0, period * 0.2, buf.duration - start - period - 0.01));   // only if there is music past the loop point
+  const fill = cfg.fill && cfg.fill.back > 0 && lap <= 0.01 ? Math.max(0, Math.min(cfg.fill.len || 0, 1, period * 0.1, start + period - 0.1 - cfg.fill.back)) : 0;
   const srcs = []; let t = at;
   const n = seam ? 2 : Math.max(1, plays);
   for (let k = 0; k < n; k++) {
@@ -122,7 +139,18 @@ export function scheduleLoop(ctx, buf, cfg, plays, at, dest, { seam = false } = 
     const len = period - from;
     if (!last) {
       if (lap > 0.01) { e.gain.setValueCurveAtTime(FADE_OUT, t + len, lap); s.start(t, start + from, len + lap + 0.02); }
-      else { e.gain.setValueAtTime(1, t + len - fade); e.gain.linearRampToValueAtTime(0, t + len); s.start(t, start + from, len + 0.02); }
+      else if (fill > 0.02) {
+        // the file stops short of the loop point: cross over to the same music from a little earlier (half a beat
+        // back, say) just before it runs out, and let that carry the last moment up to the loop point
+        const x0 = t + len - fill - FILL_X;
+        e.gain.setValueCurveAtTime(FADE_OUT, x0, FILL_X); s.start(t, start + from, len - fill + 0.02);
+        const s2 = ctx.createBufferSource(); s2.buffer = buf;
+        const e2 = ctx.createGain(); e2.gain.value = 0; s2.connect(e2).connect(dest);
+        e2.gain.setValueCurveAtTime(FADE_IN, x0, FILL_X);
+        e2.gain.setValueAtTime(1, t + len - fade); e2.gain.linearRampToValueAtTime(0, t + len);
+        s2.start(x0, start + period - fill - FILL_X - cfg.fill.back, fill + FILL_X + 0.02);
+        srcs.push(s2);
+      } else { e.gain.setValueAtTime(1, t + len - fade); e.gain.linearRampToValueAtTime(0, t + len); s.start(t, start + from, len + 0.02); }
       t += len;
     } else if (seam) {
       e.gain.setValueAtTime(1, t + 4); e.gain.linearRampToValueAtTime(0, t + 4.3);
@@ -147,6 +175,7 @@ export class Radio {
     this.slot = 'break'; this.mains = 0; this.lastMainSong = false; this.lastKey = null;
     this.bags = {}; this.want = null; this.wantAt = -1e9;
     this.boomboxX = 0.73;
+    this.phones = false;      // wearing the headphones from the catalogue: the clean path, not the speaker
     this.log = [];                         // the last few items that went on air (for the panel and for tests)
   }
 
@@ -212,7 +241,7 @@ export class Radio {
   }
   loopCfg(key, buf) {
     const c = this.loops[fileOf(key)] || this.loops[key];
-    if (c && c.period > 0) return { start: c.start || 0, period: c.period, fade: c.fade ?? 0.04, overlap: c.overlap || 0 };
+    if (c && c.period > 0) return { start: c.start || 0, period: c.period, fade: c.fade ?? 0.04, overlap: c.overlap || 0, fill: c.fill || null };
     const [a, z] = this._edges(key, buf);          // no entry: from where the music starts to where it ends
     return { start: a, period: Math.max(1, z - a), fade: 0.06 };
   }
@@ -221,7 +250,7 @@ export class Radio {
   async _prepare(pick) {
     const ctx = this.ctx, { key, kind } = pick;
     const g = ctx.createGain(); g.gain.value = 0; g.connect(this.sp.input);
-    const v = { key, kind, g, startAt: 0, endAt: Infinity, srcs: [], el: null, failed: false, seam: !!pick.seam };
+    const v = { key, kind, g, startAt: 0, endAt: Infinity, srcs: [], el: null, failed: false, seam: !!pick.seam, tape: !!pick.tape };
     const fadeOut = (at, fade) => {
       const t = Math.max(ctx.currentTime, at);
       if (g.gain.cancelAndHoldAtTime) g.gain.cancelAndHoldAtTime(t); else { g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); }
@@ -306,8 +335,9 @@ export class Radio {
     const sl = Math.max(0, R.staticLen) * (this.tuned ? 1 : 1.6);       // switching on takes a moment longer
     const old = this.cur;
     if (old && old !== v) { if (old === this.held) old.hold(t); else old.stop(t, 0.06); }
-    this._static(t, sl);
-    const begin = t + sl * 0.7;
+    if (!v.tape) this._static(t, sl);                                   // a cassette does not tune in: a short hush, then the song
+    const begin = t + (v.tape ? Math.max(0, R.tapeGap ?? 0.35) : sl * 0.7);
+    if (v.tape || old?.tape) this.tapeWant = null;
     v.g.gain.cancelScheduledValues(now); v.g.gain.setValueAtTime(0, now); v.g.gain.setValueAtTime(0, begin); v.g.gain.linearRampToValueAtTime(1, begin + 0.08);
     v.start(begin);
     this.cur = v; this.lastKey = v.key; this.tuned = true;
@@ -323,6 +353,7 @@ export class Radio {
     if (!v && pick) { try { v = await this._prepare(pick); } catch (e) { console.warn('Radio: skipping', pick.key, e); this.bad.add(pick.key); } }
     if (token !== this.token) { if (v && v !== resume) v.dispose(); return; }      // something newer was cued meanwhile
     this.cueing = false;
+    if (pick?.tape && !v) this.tapeWant = null;                                    // the cassette would not load
     if (!v) {
       if (pick) return this._cue(this._pick(), { now });       // that one would not load: the next
       this.idleUntil = performance.now() + 4000; return;       // nothing to play (every folder empty or switched off)
@@ -390,7 +421,7 @@ export class Radio {
     if (!this.sp) return;
     const P = this.player;
     const away = this.away ? (performance.now() >= this.away.shutAt ? 2 : 1) : 0;
-    const m = mixFor({ inRound: this.inRound, away, broken: this.broken, boomboxX: this.boomboxX, hidden: document.hidden,
+    const m = mixFor({ inRound: this.inRound, away, broken: this.broken, boomboxX: this.boomboxX, hidden: document.hidden, phones: this.phones,
       player: P.mute || P.vol <= 0 ? 0 : Math.pow(P.vol / 0.6, 1.36) });     // 60% is the tuned level; all the way up is twice that
     const key = JSON.stringify(m);
     if (key === this._mixKey && !force) return;
@@ -445,6 +476,32 @@ export class Radio {
     this.want = s;
     return true;
   }
+  // ---------- cassettes ----------
+  // play one of the full songs now, in full, as a cassette (key = "songs/cola-ish.mp3"). The playlist picks up after it.
+  playTape(key) {
+    this.start();
+    this.bad.delete(key);
+    this.slot = 'main'; this.mains++; this.lastMainSong = true;        // what follows is an ad break and then music, as after any song
+    this.tapeWant = key;
+    return this._cue({ key, kind: 'song', tape: true }, { now: true });
+  }
+  // back to the radio at once (the RADIO button): straight into music, not an ad
+  stopTape() {
+    if (!this.started || !(this.cur?.tape || this.tapeWant)) return false;
+    this.tapeWant = null;
+    this.slot = 'break';
+    this.skip();
+    return true;
+  }
+  // the cassette that is in the deck: { key, t, dur, loading }, or null when the radio is on
+  get tape() {
+    if (this.tapeWant && this.cur?.key !== this.tapeWant) return { key: this.tapeWant, t: 0, dur: 0, loading: true };
+    const c = this.cur;
+    if (!c?.tape || this.ctx.currentTime > c.endAt + 0.2) return null;
+    const el = c.el;
+    return { key: c.key, t: el?.currentTime || 0, dur: el && isFinite(el.duration) ? el.duration : 0, loading: false };
+  }
+
   // the Sound page: play this file now, through the radio (seam: just the loop join of an instrumental)
   audition(key, seam = false) {
     this.start();

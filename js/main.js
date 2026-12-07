@@ -5,7 +5,7 @@ import { Backdrop } from './backdrop.js';
 import { Room } from './room.js';
 import { RoomEditor } from './roomedit.js';
 import { Bottle, applySceneLooks, BOTTLE_TOP, MOUTH_R, softDiscTexture, radiusAt, bottleOutline } from './bottle.js';
-import { Cap, CAP_R, CAP_H, reprintTops } from './cap.js';
+import { Cap, CAP_R, CAP_H, reprintTops, linerCanvas } from './cap.js';
 import { kits } from './kits.js';
 import { Opener } from './opener.js';
 import { Sound } from './audio.js';
@@ -13,10 +13,14 @@ import { Radio } from './radio.js';
 import { RoomTone } from './roomtone.js';
 import { Foam, FoamHead, Shake } from './fx.js';
 import { buildGui } from './gui.js';
-import { fillPlaceholders } from './dotmatrix.js';
+import { fillPlaceholders, printCap } from './dotmatrix.js';
 import { prizes } from './prizes.js';
 import { bottles } from './bottles.js';
 import { stamps } from './stamps.js';
+import { catalogue } from './catalogue.js';
+import { CatView } from './catview.js';
+import { cassettes } from './cassettes.js';
+import { TapeDeck, casHtml } from './tapedeck.js';
 import { Hud, torn, SLAM_MS } from './hud.js';
 import { Shaker } from './shaker.js';
 
@@ -53,8 +57,10 @@ async function main() {
     kits.load(),
     stamps.load(),
     radio.init(),
+    catalogue.load(),
   ]);
   roomTone.setFiles(radio.list.ambience);
+  cassettes.setup(radio.list.songs, bottles.types);   // every full song is a cassette single (js/cassettes.js)
   if (new URLSearchParams(location.search).get('kits') === 'demo') kits.demo(true, bottles.types);   // made-up label art, to try the layout
   $('loading').remove();
 
@@ -172,7 +178,7 @@ async function main() {
     hitstop: 0, timeScale: 1,
     count: 0, readyAt: performance.now(), times: [],
     firstOpenDone: false,
-    cash: 0, points: 0,                 // cents, jet points
+    cash: 0, points: 0, earned: 0,      // cents; points to spend; points earned in total (spending does not lower it)
     pack: null,                         // the six-pack: dealt once the saved progress is loaded (see dealPack)
     choosing: false,                    // nothing in your hand: waiting for you to pick the next bottle from the pack
     nerves: 0,                          // BPM added by the bottle in your hand (a golden bottle makes your heart pound)
@@ -203,6 +209,7 @@ async function main() {
   // what the player is in the middle of, in plain words
   function doingNow() {
     if (g.intro) return 'looking at the opening ad (had not clicked in)';
+    if (g.paused) return g.paused === 'catalogue' ? 'reading the prize catalogue (game paused)' : g.paused === 'deck' ? 'at the tape deck (game paused)' : 'in the settings menu (game paused)';
     const card = hud.el.card;
     if (card.classList.contains('on') && !card.classList.contains('mini')) return `reading a card (${card.querySelector('.k')?.textContent || 'card'})`;
     if (g.away) return 'on a bathroom run';
@@ -226,7 +233,7 @@ async function main() {
       started: s.started, newPlayer: s.isNew, length: (s.lastInput - s.t0) / 1000, idle: (now - s.lastInput) / 1000,
       adSec: s.adSec, firstPop: s.firstPop, bottles: s.bottles, clean: s.clean, sloppy: s.sloppy, plain: s.plain, foam: s.foam,
       slips: s.slips, taps: s.taps, bends: s.bends, skids: s.skids, rounds: s.rounds, runsChose: s.runsChose, runsForced: s.runsForced,
-      points: g.points - s.points0, bestStreak: s.bestStreak, peak: Math.round(s.peak),
+      points: g.earned - s.points0, bestStreak: s.bestStreak, peak: Math.round(s.peak),
       doing: doingNow(), bpm: Math.round(bpm()), bladder: Math.round(g.bladder * 100), ended,
       types: { ...s.types }, packs: s.packs.map((p) => `#${p.n}: ${p.order.join(', ')}`),
       stamps: [...s.stamps],
@@ -266,6 +273,8 @@ async function main() {
         ['Rusty caps bent before they opened', r.bends ?? 0],
         ['Opener skids on a twist-off', r.skids ?? 0],
         ['Stamps earned', r.stamps?.length ? `${r.stamps.length} (${r.stamps.join(', ')})` : 0],
+        ['Cassettes earned', r.tapes?.length ? `${r.tapes.length} (${r.tapes.join(', ')})` : 0],
+        ['Cassettes played at the deck', r.tapePlays ?? 0],
         ['Rounds played', r.rounds],
         ['Bathroom runs by choice', r.runsChose],
         ['Bathroom runs too late', r.runsForced],
@@ -310,9 +319,11 @@ async function main() {
     el.classList.add('on');
   }
   // a clean slate for the next tester: progress goes, the playtest log stays, and the opening plays again
-  function resetProgress() {
-    if (!confirm('Start fresh for the next tester?\n\nThis clears cash, points, prizes, letters, the cap jar, the stamps, the first-time hints and the best run in this browser, then plays the opening again. The playtest log is kept.')) return;
-    writeLog('progress reset for the next tester');
+  function resetProgress(byPlayer = false) {
+    if (!confirm(byPlayer === true
+      ? 'Start over from the very beginning?\n\nThis clears your cash, points, prizes, letters, cap jar, stamps and best run in this browser, then plays the opening again. It cannot be undone. Your settings are kept.'
+      : 'Start fresh for the next tester?\n\nThis clears cash, points, prizes, letters, the cap jar, the stamps, the first-time hints and the best run in this browser, then plays the opening again. The playtest log is kept.')) return;
+    writeLog(byPlayer === true ? 'progress reset by the player (Start over in the settings menu)' : 'progress reset for the next tester');
     session.inputs = 0;   // this session is closed
     g.resetting = true;
     try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem('pda.runs'); } catch { /* private mode */ }
@@ -338,7 +349,7 @@ async function main() {
     const k = clamp((h.bpm - T.feel.heartShowBpm) / Math.max(1, 200 - T.feel.heartShowBpm), 0, 1);
     beat.on = h.on; beat.since = h.since; beat.period = h.period; beat.k = k;
     // some bottles have a tighter calm gap (popWindow in config/bottles.json), while they are in your hand unopened
-    const win = g.bottle && !g.bottle.open && g.cap ? g.bottle.type?.popWindow ?? 1 : 1;
+    const win = (g.bottle && !g.bottle.open && g.cap ? g.bottle.type?.popWindow ?? 1 : 1) * (perk('popWindow') ? T.prizes.braceWindow : 1);
     beat.len = h.period * (1 - clamp((P.gapLow + (P.gapHigh - P.gapLow) * k) * win, 0.02, 0.98));       // the shaky part of the beat, in seconds
     beat.shaky = h.since < beat.len;
     beat.sloppy = h.on && h.since > P.forgive && h.since < beat.len - P.forgive;   // judged a little kindly at both ends
@@ -372,7 +383,7 @@ async function main() {
   // roll what's under the cap when the bottle is made; the payout happens when you read it
   // (the bottle's type picks the prize table and how often winners come up)
   function newCapFor(count, type = bottles.standard) {
-    const entry = prizes.roll({ highHeartRate: bpm() >= 135, table: type.prizeTable, luck: type.luck });
+    const entry = prizes.roll({ highHeartRate: bpm() >= 135, table: type.prizeTable, luck: type.luck, cassetteLeft: cassettes.left.length > 0 });
     const lines = entry.lines.map((l) => fillPlaceholders(l, { count }));
     return { cap: new Cap(sheet, { lines, size: entry.size, smudged: entry.smudged, contrast: T.feel.printContrast }, T.feel.printFlaw, kits.get(type.id)?.cap, { rust: type.rule === 'rusty' }), entry, lines };
   }
@@ -555,22 +566,38 @@ async function main() {
   // ---------- progress that carries over between visits: cash, points, prizes, letters ----------
   const SAVE_KEY = 'pda.save';
   const save = (() => { try { return JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'); } catch { return {}; } })();
-  save.prizes ??= {}; save.letters ??= {}; save.sets ??= 0; save.tiers ??= 0; save.taught ??= {};
+  save.prizes ??= {}; save.letters ??= {}; save.sets ??= 0; save.taught ??= {};
   // rounds used to pay about five times as much: bring an old best round down to the new scale
   if ((save.econ || 1) < 2) { if (save.roundBest) save.roundBest = Math.round(save.roundBest * T.round.payScale); save.econ = 2; }
-  g.cash = save.cash || 0; g.points = save.points || 0; g.streak = 0;
+  // Points are a currency: you spend them in the catalogue. g.points is what you have; g.earned is everything you ever
+  // earned, which only goes up (it is what a later catalogue edition's arrival and the playtest log count).
+  g.cash = save.cash || 0; g.streak = 0;
+  g.earned = save.earned ?? save.points ?? 0;
+  {
+    let have = save.points || 0;
+    Object.defineProperty(g, 'points', { enumerable: true, get: () => have, set: (v) => { if (v > have) g.earned += v - have; have = v; } });
+  }
+  // The catalogue's memory (what is owned, in the post, circled). Points used to win the mail-in prizes by themselves
+  // as your total passed each mark: a save from then keeps the prizes it was given, and all its points to spend.
+  save.cat = catalogue.bind(save.cat || {});
+  save.tapes = cassettes.bind(save.tapes || {});   // cassette singles: which are owned, and bottles opened of each brand
+  if (save.tiers > 0) for (const id of ['sticker', 'keychain', 'trucker-hat', 't-shirt', 'sunglasses', 'denim-jacket', 'boombox', 'mountain-bike', 'leather-jacket', 'go-kart', 'speedboat', 'fighter-jet'].slice(0, save.tiers)) save.cat.owned[id] ||= 1;
+  delete save.tiers;
   const writeSave = () => {
     if (g.resetting) return;
-    save.cash = g.cash; save.points = g.points;
+    save.cash = g.cash; save.points = g.points; save.earned = g.earned;
     stamps.dirty = false;
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch { /* private mode */ }
   };
   const econ = () => ({ basePoints: [10, 40], streakStep: 0.25, streakMax: 8, squirmFrom: 0.5, squirmBonusAt100: 1, ...(prizes.table.economy || {}) });
-  const catalog = () => prizes.table.catalog || [];
+  // the catalogue: which edition is on the desk, and the thing circled in it
+  const catCtx = () => ({ earned: g.earned, bottles: save.cat.bottles, now: new Date() });
+  const grandPoints = () => catalogue.grand(catCtx())?.price || prizes.grand.points;
+  const goalNow = () => { const it = catalogue.circledItem(); return it ? { name: it.name, price: it.price } : null; };
   const lettersCfg = () => prizes.table.letters || { word: 'FIGHTER JET', reward: { points: 50000, prize: 'FIGHTER JET POSTER' } };
   const refreshProgress = (delta = 0) => {
-    hud.setTiers(catalog(), save.tiers);
-    hud.setPoints(g.points, prizes.grand.points, delta);
+    hud.setGoal(goalNow());
+    hud.setPoints(g.points, grandPoints(), delta);
     hud.setLetters(lettersCfg().word, save.letters, Object.values(save.prizes).reduce((a, b) => a + b, 0));
   };
   hud.setCash(g.cash);
@@ -582,8 +609,8 @@ async function main() {
   // New players: close on the magazine ad, click the coupon, pull back to the desk, a six-pack lands
   // and the first bottle comes up. Its cap is always PLEASE DRINK AGAIN, which is the title card.
   // Returning players skip it and get a welcome back. ?intro=1 in the address forces it.
-  const returning = (save.points || 0) > 0 || Object.keys(save.prizes).length > 0;
-  session.isNew = !returning; session.points0 = g.points;
+  const returning = g.earned > 0 || Object.keys(save.prizes).length > 0;
+  session.isNew = !returning; session.points0 = g.earned;
   const willIntro = new URLSearchParams(location.search).has('intro') || !returning;
 
   // ---------- the six-pack: a mix of bottle types, opened in the order you pick ----------
@@ -698,8 +725,9 @@ async function main() {
   if (willIntro) startIntro();
   else setTimeout(() => {
     hud.peekPack(3.5);
-    const next = catalog().slice(save.tiers)[0];
-    hud.callout({ title: 'WELCOME BACK!', sub: `${g.points.toLocaleString('en-US')} PTS`, fine: next ? `Next mail-in prize: ${next.name} at ${next.points.toLocaleString('en-US')} points.` : '', hold: 4 });
+    const goal = goalNow(), can = catalogue.affordable(g.points, catCtx()).length;
+    hud.callout({ title: 'WELCOME BACK!', sub: `${g.points.toLocaleString('en-US')} PTS`, hold: 4,
+      fine: can ? 'You can afford something in the catalogue on the desk.' : goal ? `Saving for: ${goal.name}. ${(goal.price - g.points).toLocaleString('en-US')} points to go.` : 'Spend them in the catalogue on the desk.' });
   }, 900);
   hud.el.prizeBtn.addEventListener('click', (e) => { e.stopPropagation(); showPrizeBoard(); });
   addEventListener('keydown', (e) => { if ((e.key === 'p' || e.key === 'P') && !e.repeat && !e.ctrlKey && !e.metaKey && !g.away && !room.editing) showPrizeBoard(); });
@@ -707,7 +735,7 @@ async function main() {
   function addPrize(name) { save.prizes[name] = (save.prizes[name] || 0) + 1; }
   function showPrizeBoard() {
     const won = Object.entries(save.prizes);
-    const next = catalog().slice(save.tiers)[0];
+    const goal = goalNow(), post = save.cat.orders.map((o) => catalogue.item(o.id)?.name).filter(Boolean);
     const word = lettersCfg().word;
     const have = { ...save.letters };
     const spelled = [...word].map((c) => (c === ' ' ? ' ' : (have[c] = (have[c] || 0) - 1) >= 0 ? c : '_')).join('');
@@ -720,7 +748,8 @@ async function main() {
         ...(save.sets ? [['Words spelled', '', save.sets]] : []),
         ...(save.rounds ? [['Shooting rounds', '', `${save.rounds} · best ${(save.roundBest || 0).toLocaleString('en-US')} pts`]] : []),
         ...(T.feel.capFling || save.rounds ? [['Things in the room hit', '', `${everHit()} / ${room.total}`]] : []),
-        [next ? `Next mail-in: ${next.name}` : 'Every mail-in prize won', '', next ? `${(next.points - g.points).toLocaleString('en-US')} pts to go` : ''],
+        ...(post.length ? [['In the post', '', post.join(', ')]] : []),
+        [goal ? `Saving for: ${goal.name}` : 'Points to spend (catalogue: C)', '', goal ? `${Math.max(0, goal.price - g.points).toLocaleString('en-US')} pts to go` : `${g.points.toLocaleString('en-US')} pts`],
       ],
       button: 'BACK ▶',
     });
@@ -740,29 +769,14 @@ async function main() {
     else if (lp.kind === 'sloppy') parts.push('SLOPPY POP');
     const sb = T.feel.bladderRun && g.bladder > e.squirmFrom ? e.squirmBonusAt100 * (g.bladder - e.squirmFrom) / Math.max(0.01, 1 - e.squirmFrom) : 0;
     if (sb > 0.05) { mult += sb; parts.push(`SQUIRM +${Math.round(sb * 100)}%`); }
-    const pts = Math.round(base * mult);
+    let pts = Math.round(base * mult);
+    const pp = petNow();
+    if (pp?.happy && T.prizes.petPay > 0) { pts += Math.round(T.prizes.petPay); parts.push(`PET +${Math.round(T.prizes.petPay)}`); }
     g.points += pts;
     hud.pointsTick(pts, parts);
     return pts;
   }
 
-  // Mail-in prizes: passing a points mark wins the next one in the catalog.
-  function checkTiers(delay) {
-    const cat = catalog();
-    const got = [];
-    while (save.tiers < cat.length && g.points >= cat[save.tiers].points) {
-      const item = cat[save.tiers++];
-      addPrize(item.name); got.push(item.name);
-    }
-    if (!got.length) return;
-    setTimeout(() => {
-      hud.callout(got.length === 1
-        ? { title: 'YOU EARNED!', sub: got[0], fine: 'Mail-in prize. Allow 6-8 weeks for delivery.', win: true, hold: 3.5 }
-        : { title: `${got.length} MAIL-IN PRIZES!`, sub: got.slice(-3).join(', '), fine: 'All on your prize board (P). Allow 6-8 weeks.', win: true, hold: 4 });
-      sound.win(); shake.add(0.2 + 0.05 * got.length);
-      refreshProgress();
-    }, delay * 1000);
-  }
 
   // Letter caps: collect the letters of the word; spelling it all pays the big reward.
   function addLetter(L) {
@@ -812,6 +826,8 @@ async function main() {
     stamps.mark('caps', null, 'capMessages', capIds());
     stamps.set('thingsTotal', thingIds().length);
     stamps.mark('things', null, 'thingsBroken', thingIds());
+    stamps.set('cassettesTotal', cassettes.total);
+    stamps.set('cassettes', cassettes.count);
     stamps.max('packs', save.packs || 0);
     stamps.max('rounds', save.rounds || 0);
     stamps.max('runs', saved.runs || 0);
@@ -820,7 +836,8 @@ async function main() {
   if (oldSave) stamps.max('bottles', (save.packs || 0) * Math.max(1, Math.round(T.feel.packSize)));
   syncStamps();
   const stampReward = (a) => [a.reward?.points && `+${a.reward.points} PTS`, a.reward?.cents && `+${a.reward.cents}¢`].filter(Boolean).join(' ');
-  const stampCount = () => hud.setStamps(stamps.earned - stampQueue.length, stamps.list.length);   // (one still waiting to land is not on the button yet)
+  const stampsWaiting = () => stampQueue.filter((a) => !a.tape).length, tapesWaiting = () => stampQueue.filter((a) => a.tape).length;
+  const stampCount = () => hud.setStamps(stamps.earned - stampsWaiting(), stamps.list.length);   // (one still waiting to land is not on the button yet)
   stampCount();
   // the slam: a big stamp comes down mid-screen with a thunk and a shake, then shrinks away into the STAMPS button
   function slamStamp(o, onArrive = null) {
@@ -830,6 +847,7 @@ async function main() {
   }
   function updateStamps(realDt) {
     stamps.max('peakBpm', Math.round(bpm()));
+    for (const c of cassettes.due()) earnTape(c);      // (the slider was lowered: a count that is already there earns now)
     stampWait -= realDt;
     if (!stampQueue.length || stampWait > 0) return;
     // It lands in the middle of the screen, so it picks its moment: never while you are opening a bottle or reaching
@@ -840,8 +858,9 @@ async function main() {
     const reading = g.state === 'flipping' || g.state === 'inspect' || hud.el.titleCard.classList.contains('show');
     if (opening || reaching || reading || g.intro || g.introRising || time - (g.popAt ?? -9) < T.stamps.afterPop) return;
     const a = stampQueue.shift(), r = a.reward || {};
-    slamStamp({ name: a.name, kind: a.kind, reward: stampReward(a), n: stamps.earned - stampQueue.length, total: stamps.list.length }, stampCount);
-    if (r.points) hud.setPoints(g.points, prizes.grand.points, r.points);
+    if (a.tape) { slamTape(a.tape, a.how); stampWait = T.stamps.hold + 1.5; return; }
+    slamStamp({ name: a.name, kind: a.kind, reward: stampReward(a), n: stamps.earned - stampsWaiting(), total: stamps.list.length }, stampCount);
+    if (r.points) hud.setPoints(g.points, grandPoints(), r.points);
     if (r.cents) hud.setCash(g.cash, r.cents);
     stampWait = T.stamps.hold + 0.9;
   }
@@ -876,7 +895,7 @@ async function main() {
   canvas.addEventListener('pointermove', (e) => { toLocal(e); mouse.inside = true; });
   canvas.addEventListener('pointerleave', () => { mouse.inside = false; });
   canvas.addEventListener('pointerdown', (e) => {
-    toLocal(e);
+    toLocal(e); mouse.inside = true;   // (a press without a move first: right after a card or the catalogue shuts)
     sound.unlock();
     if (room.editing) return;
     if (g.intro) { endIntro(); return; }
@@ -885,6 +904,14 @@ async function main() {
     g.needRelease = false;
     canvas.setPointerCapture(e.pointerId);
     if (g.round) { if (g.round.phase === 'play') { g.round.pressing = true; g.round.holdT = 0; } return; }
+    const pz = prizeUnder();
+    if (pz) {
+      // a toy on the desk: a plain click, not the start of a lever
+      mouse.down = false;
+      try { canvas.releasePointerCapture(e.pointerId); } catch { /* not captured */ }
+      clickPrize(pz);
+      return;
+    }
     if (g.bottle.arrive) g.bottle.arrive.fast = true;   // no waiting: any press brings the bottle to the cap view
     if (canHook() && g.bottle.twist && (g.hookable || nearCap())) {
       // a twist-off: which it turns out to be depends on where you drag (see updateTwist)
@@ -898,6 +925,18 @@ async function main() {
     } else if (g.state === 'inspect') {
       if (canFling()) g.grab = { x: mouse.x, y: mouse.y };   // hold to aim, let go to throw
       else startPutDown();
+    } else if (hud.parcelHit(mouse.x, mouse.y)) {
+      // a parcel on the desk: a plain click, not the start of a drag
+      mouse.down = false;
+      try { canvas.releasePointerCapture(e.pointerId); } catch { /* not captured */ }
+      openParcel();
+    } else if (deckUnder()) {
+      // the boom box (or the cassettes beside it): like the catalogue, it opens on a plain click, when the button comes back up
+      g.catPress = { x: mouse.x, y: mouse.y, t: performance.now(), deck: true };
+    } else if (catClickable()) {
+      // the catalogue lying on the desk. It fills the middle of the desk, where a lever that missed the cap also lands,
+      // so the press alone opens nothing: it opens if the button comes straight back up without the mouse moving (see release)
+      g.catPress = { x: mouse.x, y: mouse.y, t: performance.now() };
     }
   });
 
@@ -973,6 +1012,9 @@ async function main() {
     if (room.editing) { mouse.down = false; return; }
     mouse.down = false;
     g.needRelease = false;
+    const cp = g.catPress; g.catPress = null;
+    if (cp && e.type === 'pointerup' && performance.now() - cp.t <= T.catalogue.clickMs
+      && Math.hypot(mouse.x - cp.x, mouse.y - cp.y) <= T.catalogue.clickMove * pxScale() && (cp.deck ? deckUnder() && openDeck() : catClickable() && openCatalogue())) return;
     g.grip = null;
     if (g.round) {
       const r = g.round;
@@ -1112,6 +1154,8 @@ async function main() {
     stamps.add('bottles'); if (kind === 'clean') stamps.add('cleanPops');
     stamps.set('brands', brandIds().filter((id) => save.seenTypes[id]).length);
     stamps.emit('pop', { kind, brand: type.id, bpm: Math.round(bpm()), twist, streak: g.streak });
+    save.cat.bottles++;         // (parcels are counted in bottles)
+    { const tp = cassettes.opened(type.id); if (tp) earnTape(tp); }   // enough of this brand: its cassette single
     radio.request(type.name);   // a brand with a jingle: its jingle is the next ad break (not more often than every few minutes)
     // some bottles (the golden one) only pay their prize on a pop that isn't sloppy
     const lost = kind === 'sloppy' && !!type.sloppyLosesPrize && prizes.isWin(g.bottle.entry);
@@ -1285,7 +1329,8 @@ async function main() {
     i.toQ = yaw.multiply(flipQ);
     i.toPos = new THREE.Vector3(i.rest.x, CAP_H * i.s + 0.02, i.rest.z);
     i.toJar = T.round.enabled && isLoser(i);
-    if (i.toJar) { const jp = hud.jarPoint(); i.toPos = screenToPlaneAt(jp.x, jp.y, i.cap.group.position); hud.el.jar.classList.add('shown'); }
+    if (i.toPet) { const pt = hud.prizePoint(i.toPet); i.toJar = true; i.toPos = screenToPlaneAt(pt.x, pt.y, i.cap.group.position); }
+    else if (i.toJar) { const jp = hud.jarPoint(); i.toPos = screenToPlaneAt(jp.x, jp.y, i.cap.group.position); hud.el.jar.classList.add('shown'); }
     backdropDimTarget = 1;
     startDrink(g.bottle);
     hintForState();
@@ -1305,8 +1350,8 @@ async function main() {
     // every cap pays a few points (none if it foamed over)
     const before = g.points;
     const pts = payPoints(ruined || !entry);
-    setTimeout(() => { hud.setPoints(g.points, prizes.grand.points, g.points - before); if (pts) sound.coin(); }, 300);
-    const finish = (delay = 1.2) => { setTimeout(() => refreshProgress(), 420); checkTiers(delay); writeSave(); };
+    setTimeout(() => { hud.setPoints(g.points, grandPoints(), g.points - before); if (pts) sound.coin(); }, 300);
+    const finish = () => { setTimeout(() => refreshProgress(), 420); writeSave(); };
     if (!entry) { setTimeout(() => sound.lose(), 160); finish(); return; }
     if (ruined) {
       setTimeout(() => sound.lose(), 160);
@@ -1328,7 +1373,7 @@ async function main() {
     }
     if (a.points) {
       g.points += a.points;
-      setTimeout(() => { hud.setPoints(g.points, prizes.grand.points, a.points); sound.coin(true); }, 380);
+      setTimeout(() => { hud.setPoints(g.points, grandPoints(), a.points); sound.coin(true); }, 380);
     }
     if (a.bottles) {
       // bonus bottles are standard ones, added to the pack you're on
@@ -1340,15 +1385,27 @@ async function main() {
       }, 380);
     }
     if (entry.collect) addPrize(entry.win || entry.id);
+    // the cassette cap: a random single you do not own (or a few points, once you own them all)
+    let capTape = null, capNote = null;
+    if (a.cassette) {
+      capTape = cassettes.random();
+      if (capTape) { cassettes.grant(capTape.id); earnTape(capTape, 'cap'); capNote = [`CASSETTE: ${capTape.name}`, entry.finePrint || '']; }
+      else {
+        const p = Math.max(0, Math.round(T.tapes.capPoints));
+        g.points += p;
+        setTimeout(() => { hud.setPoints(g.points, grandPoints(), p); sound.coin(true); }, 380);
+        capNote = [`${p.toLocaleString('en-US')} POINTS`, 'You own every cassette there is. Have some points instead.'];
+      }
+    }
     let spelled = null;
     if (entry.letter) spelled = addLetter(entry.letter);
-    if (win) hud.callout({ title: 'YOU WON!', sub: entry.win, fine: entry.finePrint || '', win: true });
+    if (win) hud.callout({ title: 'YOU WON!', sub: capNote ? capNote[0] : entry.win, fine: capNote ? capNote[1] : entry.finePrint || '', win: true });
     else if (entry.finePrint) hud.callout({ title: (lines || entry.lines).join(' '), fine: entry.finePrint });
     if (spelled) {
       setTimeout(() => {
         hud.callout({ title: `YOU SPELLED ${lettersCfg().word}!`, sub: [spelled.points && `+${spelled.points.toLocaleString('en-US')} PTS`, spelled.prize].filter(Boolean).join(' + '), fine: 'Letters reset. Spell it again!', win: true, hold: 4 });
         sound.win(); shake.add(0.35);
-        hud.setPoints(g.points, prizes.grand.points, spelled.points || 0);
+        hud.setPoints(g.points, grandPoints(), spelled.points || 0);
       }, 2600);
     }
     finish(spelled ? 6.8 : 2.8);
@@ -1557,15 +1614,16 @@ async function main() {
       stamps.max('runs', saved.runs); if (forced) stamps.add('lateRuns');
       stamps.emit('run', { bottles, late: forced, held: Math.round(held * 100) });
       // too late: the laundry bill comes out of your cash (never below zero)
-      const billWant = forced ? Math.max(0, Math.round(T.feel.laundryCents)) : 0, bill = Math.min(g.cash, billWant);
+      const bucket = forced ? usePerk('bucket') : null;
+      const billWant = forced && !bucket ? Math.max(0, Math.round(T.feel.laundryCents)) : 0, bill = Math.min(g.cash, billWant);
       if (bill > 0) { g.cash -= bill; hud.setCash(g.cash, -bill); writeSave(); }
       const money = (c) => `$${(c / 100).toFixed(2)}`;
       const sec = (performance.now() - r.start) / 1000;
       const mmss = `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
       hud.showCard({
-        kicker: forced ? `RUN #${r.n} · BARELY MADE IT` : `RUN #${r.n}`,
+        kicker: bucket ? `RUN #${r.n} · DID NOT MAKE IT` : forced ? `RUN #${r.n} · BARELY MADE IT` : `RUN #${r.n}`,
         big: `${bottles} BOTTLE${bottles === 1 ? '' : 'S'}`,
-        stamp: forced ? 'TOO LATE: NO RECORD' : record ? 'NEW RECORD!' : held >= 0.9 ? 'IRON BLADDER!' : '',
+        stamp: bucket ? 'SAVED BY THE BUCKET' : forced ? 'TOO LATE: NO RECORD' : record ? 'NEW RECORD!' : held >= 0.9 ? 'IRON BLADDER!' : '',
         rows: [
           ['Held it to', '', `${Math.round(held * 100)}%`],
           ['Best run', '', saved.best ? `${saved.best} bottles` : '–'],
@@ -1574,9 +1632,10 @@ async function main() {
           ['Peak heart rate', '', `${Math.round(r.peak)} BPM`],
           ...(T.feel.capFling ? [['Caps flung', '', `${g.stats.flings - r.fl0} (${g.stats.flingHits - r.fh0} hits)`]] : []),
           ['Time', '', mmss],
+          ...(bucket ? [[`${bucket.name}*`, '', 'USED']] : []),
           ...(billWant ? [Object.assign([`Laundry bill*${bill < billWant ? (bill ? ' (all you had)' : ' (you were broke)') : ''}`, '', `−${money(bill)}`], { bad: true })] : []),
         ],
-        fine: billWant ? `*You left it too late, so the cleaners charge ${money(billWant)} to your cash. Go before the gauge hits 100% (press R) and it costs nothing. Cash cannot go below zero. Dignity can.` : '',
+        fine: bucket ? '*You left it too late, but the bucket was there. No laundry bill this time. The bucket is gone now (do not ask): order another from the catalogue.' : billWant ? `*You left it too late, so the cleaners charge ${money(billWant)} to your cash. Go before the gauge hits 100% (press R) and it costs nothing. Cash cannot go below zero. Dignity can.` : '',
         button: 'BACK TO THE DESK ▶',
         onContinue: () => {
           // relieved, a bit calmer, a bit less full
@@ -2044,11 +2103,10 @@ async function main() {
     playHit(t, room.hit(t, time));
     hud.hitFx(f.u, f.v, true);
     hud.pointsTick(pts, [name, ...(first ? ['FIRST HIT!'] : [])]);
-    hud.setPoints(g.points, prizes.grand.points, pts);
+    hud.setPoints(g.points, grandPoints(), pts);
     hud.callout({ title: say, sub: `${name} +${pts}`, fine: first ? 'First time! Bonus points.' : '', win: first, hold: 1.8 });
     shake.add(0.08);
     sound.coin();
-    checkTiers(2);
     writeSave();
     setTimeout(() => refreshProgress(), 400);
   }
@@ -2126,7 +2184,7 @@ async function main() {
     const tired = clamp((r.holdT - R.tireAfter) / 1.5, 0, 1);
     r.steady = smooth(clamp(r.holdT / Math.max(0.05, R.steadyTime), 0, 1)) * (1 - tired);
     r.tired = tired > 0.05;
-    const wob = (1 - R.steadyMax * r.steady) * (1 + 1.5 * tired);
+    const wob = (1 - R.steadyMax * r.steady) * (1 + 1.5 * tired) * (perk('slingshot') ? T.prizes.slingSway : 1);
     const s = R.sway * 14 * pxScale();
     const sx = s * (Math.sin(time * 1.1 + r.seed) * 0.6 + Math.sin(time * 2.7) * 0.4) + tired * 9 * pxScale() * Math.sin(time * 23);
     const sy = s * (Math.sin(time * 1.6 + 2) * 0.5 + Math.sin(time * 3.3 + r.seed) * 0.35) + tired * 7 * pxScale() * Math.sin(time * 19);
@@ -2144,7 +2202,7 @@ async function main() {
     r.holdT = 0; r.pressing = false;
     r.flights.push({
       cap, from: cap.group.position.clone(), to: camera.position.clone().addScaledVector(dir, dist), su, sv, x: a.x, y: a.y, t: 0, landed: false,
-      dur: 0.3 + dist / 1000, spin: new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize(), spinRate: 22, scale: cap.group.scale.x,
+      dur: (0.3 + dist / 1000) * (perk('slingshot') ? T.prizes.slingSpeed : 1), rocket: armRocket(r), spin: new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize(), spinRate: 22, scale: cap.group.scale.x,
     });
     r.reloadAt = r.t + T.round.reload;
     r.lastShotT = r.t;
@@ -2157,6 +2215,8 @@ async function main() {
   function landRoundCap(f) {
     const r = g.round, R = T.round;
     const p = backdrop.toPlate(f.su, f.sv);
+    if (f.rocket) { landRocket(f, p); return; }
+    if (hoopAt(p.u, p.v)) { landHoop(f); return; }
     // the fly first: is it near where the cap got to?
     const fly = r.fly;
     let t = null, isFly = false;
@@ -2188,7 +2248,7 @@ async function main() {
       save.targets[t.kind] = (save.targets[t.kind] || 0) + 1;
       const fresh = !r.hitIds.has(t.id);
       r.hitIds.add(t.id);
-      pts = rp((t.points || 0) * mult + (fresh ? R.newTargetBonus : 0) + (firstEver ? room.firstBonus : 0));
+      pts = Math.round(rp((t.points || 0) * mult + (fresh ? R.newTargetBonus : 0) + (firstEver ? room.firstBonus : 0)) * (perk('slingshot') ? T.prizes.slingPoints : 1));
       if (!save.taught.round) save.taught.round = true;   // a first hit: the hint has done its job
       if (firstEver) extra.push('FIRST HIT EVER!');
       say = t.say || 'HIT!';
@@ -2204,7 +2264,7 @@ async function main() {
     hud.hitFx(f.su, f.sv, true);
     hud.roundPop(f.su, f.sv, `+${pts}`, [say, ...extra].join('  '));
     hud.round({ points: r.points, combo: r.combo });
-    hud.setPoints(g.points, prizes.grand.points, pts);
+    hud.setPoints(g.points, grandPoints(), pts);
     sound.coin(r.combo >= 3);
     writeSave();
   }
@@ -2304,7 +2364,7 @@ async function main() {
         radio.setRound(false);
         room.live = false;
         hud.round({ on: false });
-        checkTiers(0.4); refreshProgress();
+        refreshProgress();
         if (g.state === 'ready') g.readyAt = performance.now();
         hintForState();
       }
@@ -2349,7 +2409,7 @@ async function main() {
     const p = backdrop.toPlate(su, sv);
     const overFly = r.fly && !r.fly.dead && Math.hypot(r.fly.x - a.x, r.fly.y - a.y) < 0.05 * H();
     const target = overFly ? null : targetAt(p.u, p.v);
-    hud.aim({ u: su, v: sv, target, pts: target ? rp(target.points) : 0, fly: overFly, steady: r.steady, tired: r.tired });
+    hud.aim({ u: su, v: sv, target, pts: target ? rp(target.points) : 0, fly: overFly, steady: r.steady, tired: r.tired, reach: r.rocketArmed ? T.prizes.rocketRadius * (backdrop.zoom || 1) : 0 });
     return target;
   }
   // a soft glow over whatever you're aiming at (fades in and out)
@@ -2431,7 +2491,7 @@ async function main() {
       c.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), dt * 12));
       if (k >= 1) {
         scene.remove(c); i.cap.dispose();
-        addToJar();
+        if (i.toPet) feedPet(); else addToJar();
         g.inspect = null; g.flying = null;
         if (!g.swap && !g.drinking && !g.choosing) { g.state = 'ready'; g.readyAt = performance.now(); }
         else g.state = 'waiting';
@@ -2478,6 +2538,437 @@ async function main() {
     }
   }
 
+  // ---------- the prize catalogue: points are spent there, and what you order comes in the post ----------
+  // The catalogue lies on the desk (it is part of the room picture). Click it, or press C, and it opens as a full-screen
+  // spread; the game waits while you read. What it sells is config/catalogue.json; js/catalogue.js keeps its memory.
+  const inQuad = (u, v, q) => {
+    let inside = false;
+    for (let i = 0, j = q.length - 1; i < q.length; j = i++) {
+      const [ui, vi] = q[i], [uj, vj] = q[j];
+      if ((vi > v) !== (vj > v) && u < (uj - ui) * (v - vi) / (vj - vi) + ui) inside = !inside;
+    }
+    return inside;
+  };
+  // not in the middle of anything: a lever, a cap being read, a round, a card
+  const catBusy = () => g.intro || g.introRising || g.away || g.round || roundK > 0.01 || room.editing || g.statsOpen || g.paused || hud.bookletOpen
+    || g.state === 'hooked' || g.state === 'flipping' || g.state === 'inspect' || g.grip || g.p > 0.02;
+  // is the mouse on the desk catalogue, with nothing in front of it that a click would go to instead?
+  function catClickable() {
+    if (catBusy() || !mouse.inside) return false;
+    const p = backdrop.toPlate(mouse.x / W(), mouse.y / H());
+    if (!inQuad(p.u, p.v, T.catalogue.quad)) return false;
+    if (g.state === 'landed' && capUnderMouse()) return false;
+    if (hud.prizeHit(mouse.x, mouse.y)) return false;
+    return !(g.bottle?.group.visible && bottleIsHeld(g.bottle) && bottleUnder(mouse.x, mouse.y, 0.2) != null);
+  }
+  const catView = new CatView($('hud'), {
+    model: () => ({ ed: catalogue.edition(catCtx()), points: g.points, circled: catalogue.circledItem()?.id || null, delay: T.catalogue.delay,
+      status: (id) => catalogue.status(id), uses: (id) => catalogue.uses(id), left: (id) => { const o = catalogue.order(id); return o ? catalogue.bottlesLeft(o) : 0; } }),
+    onCircle: (id) => { catalogue.circle(id); writeSave(); refreshProgress(); },
+    // the order form is stamped: the points go now, the parcel comes later
+    onOrder: (id) => {
+      const it = catalogue.item(id);
+      if (!catalogue.canBuy(it, g.points)) return false;
+      g.points -= it.price;
+      catalogue.place(id, T.catalogue.delay);
+      session.orders = (session.orders || 0) + 1;
+      shake.add(0.25);
+      writeSave(); refreshProgress(-it.price); logSoon();
+      return true;
+    },
+    onPage: (n) => { save.cat.page = n; },
+    onClose: () => { g.paused = false; writeSave(); if (g.state === 'ready') g.readyAt = performance.now(); hintForState(); },
+    sound: (name) => { if (name === 'flip') sound.flip(); else if (name === 'stamp') { sound.stamp(0); sound.coin(true); } else if (name === 'circle') sound.tap(0.85); else sound.hook(); },
+  });
+  function openCatalogue() {
+    if (catView.isOpen || catBusy() || mouse.down) return false;
+    sound.unlock();
+    g.paused = 'catalogue';      // the game waits (see tick)
+    hud.catTip(false);
+    save.cat.opens = (save.cat.opens || 0) + 1;
+    catView.open(save.cat.page);
+    sound.flip();
+    return true;
+  }
+  addEventListener('keydown', (e) => {
+    if ((e.key === 'c' || e.key === 'C') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target?.closest?.('.lil-gui, input, textarea')) openCatalogue();
+  });
+  // An order whose time has come lands on the desk as a parcel, at a quiet moment. One at a time: the next waits its turn.
+  function dropParcel(o) {
+    o.landed = true;
+    hud.parcelDrop();
+    setTimeout(() => { sound.pack(); shake.add(0.22); }, 300);
+    writeSave();
+  }
+  function openParcel() {
+    const o = catalogue.landed();
+    if (!o) return;
+    const it = catalogue.unwrap(o.id);
+    hud.parcelOpen();
+    if (it) {
+      addPrize(it.name);
+      hud.callout({ title: 'IT ARRIVED!', sub: it.name, fine: `${it.does || ''} ${whereItWent(it)}`.trim(), win: true, hold: 5.5 });
+      if (it.effect?.kind === 'pet') save.cat.pet = { fed: -999, beepAt: 0 };
+    }
+    sound.win(); shake.add(0.2);
+    writeSave(); refreshProgress(); logSoon();
+  }
+  let tipRest = { x: 0, y: 0, t: 0 };     // where the mouse last came to rest, and when
+  function updateCatalogue() {
+    const C = T.catalogue, hide = roundK > 0.01 || g.intro || g.introRising || g.away || room.editing;
+    if (!catalogue.landed()) {
+      const o = catalogue.nextDue();
+      if (o && !hide && !g.round && g.state === 'ready' && !g.swap && !g.statsOpen && !g.choosing && g.p < 0.02 && !mouse.down && !g.bottle.arrive
+        && performance.now() - g.readyAt > 700) dropParcel(o);
+    }
+    const at = backdrop.toScreen(C.parcelX, C.parcelY);
+    hud.parcel({ on: !!catalogue.landed() && !hide, u: at.u, v: at.v, size: C.parcelSize });
+    // the flash that says you can afford something: small, still, on the catalogue's near corner (out of the middle)
+    const mk = backdrop.toScreen(C.markX, C.markY);
+    hud.catMark(!hide && catalogue.affordable(g.points, catCtx()).length > 0, mk.u, mk.v, C.markSize);
+    // the tip: it does not pop up as the mouse passes over (the catalogue fills the middle of the desk). It shows once
+    // the mouse has rested there a moment, by the mouse, and not at all once you have opened the catalogue a few times.
+    // (the boom box has the same tip, for the tape deck)
+    const onDeck = !hide && !mouse.down && (save.tapes.opens || 0) < C.tipOpens && deckUnder();
+    const now = performance.now(), wants = onDeck || (!hide && !mouse.down && (save.cat.opens || 0) < C.tipOpens && catClickable());
+    if (!wants || Math.hypot(mouse.x - tipRest.x, mouse.y - tipRest.y) > 6 * pxScale()) tipRest = { x: mouse.x, y: mouse.y, t: now };
+    hud.catTip(wants && now - tipRest.t > C.tipDelay * 1000, mouse.x / W(), mouse.y / H(), onDeck ? 'deck' : 'cat');
+  }
+
+  // ---------- prizes that do things (catalogue, step B) ----------
+  // Every prize you own sits somewhere in the room (its "place" in config/catalogue.json) and does one thing, picked by
+  // effect.kind. perk(kind) is the owned item that does it, or null. How strong each one is: T.prizes.
+  function perk(kind) { return catalogue.data ? catalogue.withEffect(kind) : null; }
+  // one use of a consumable: the item if there was one to use
+  function usePerk(kind) {
+    const it = perk(kind);
+    if (!it) return null;
+    catalogue.use(it.id);
+    writeSave();
+    return it;
+  }
+  const whereItWent = (it) => {
+    const t = it.effect?.type;
+    return t === 'toy' ? 'It is on your desk: click it.' : t === 'passive' ? 'It is on your desk, working already.' : t === 'target' ? 'It is up on the wall: aim for it in the next shooting round.'
+      : t === 'decoration' ? 'It is on the fridge.' : t === 'consumable' ? (it.effect.kind === 'rocket' ? 'Press F in a shooting round to arm one.' : it.effect.kind === 'bucket' ? 'It waits by the desk, just in case.' : 'They are on your desk: click to take one.')
+      : 'It only took 6 to 8 weeks.';
+  };
+  const prizeAt = (it) => backdrop.toScreen(it.place.x, it.place.y);
+  const prizePop = (it, big, small = '', good = true) => { const a = prizeAt(it); hud.roundPop(a.u, a.v - 0.07, big, small, good, 'verdict'); };
+  // the pet: happy for a few bottles after a meal, then hungry (and noisy) until it gets a losing cap
+  function petNow() {
+    const it = perk('pet');
+    if (!it) return null;
+    const st = (save.cat.pet ||= { fed: -999, beepAt: 0 });
+    const since = save.cat.bottles - st.fed, left = Math.max(0, Math.round(T.prizes.petHappyFor) - since);
+    return { it, st, happy: left > 0, left };
+  }
+  function feedPet() {
+    const p = petNow();
+    if (!p) { addToJar(); return; }
+    p.st.fed = save.cat.bottles;
+    sound.beep(true); hud.prizeFx(p.it.id, 'squeeze');
+    prizePop(p.it, 'YUM!', `+${Math.round(T.prizes.petPay)} a cap for ${Math.round(T.prizes.petHappyFor)} bottles`);
+    session.petFed = (session.petFed || 0) + 1;
+    writeSave(); logSoon();
+  }
+  let ballAt = -1e9;      // when the stress ball was last squeezed
+  // what is under the mouse, if it is something you can click right now
+  function prizeUnder() {
+    if (!mouse.inside || g.intro || g.introRising || g.away || g.round || roundK > 0.01 || room.editing || g.paused || g.statsOpen || hud.bookletOpen) return null;
+    if (g.state === 'hooked' || g.grip || g.p > 0.02) return null;
+    const id = hud.prizeHit(mouse.x, mouse.y);
+    return id ? catalogue.item(id) : null;
+  }
+  // The fortune ball's answer, printed in dot-matrix on the bottle cap in its window like a prize cap. Until the ball has
+  // a picture the whole cap is drawn; once it has (its blank cap is at the item's `window` in config/catalogue.json:
+  // x, y = its centre, size = its width, as fractions of the picture; ink: "light" for a dark cap) only the ink is.
+  function showFortune(it, lines, fine, hold = 3.4) {
+    const pic = it.picture || '', w = it.window || null;
+    let c;
+    if (pic) {
+      c = document.createElement('canvas'); c.width = c.height = 384;
+      const x = c.getContext('2d');
+      printCap(x, lines, { cx: 192, cy: 192, r: 192 * 0.96, size: 'big', flaw: T.feel.printFlaw, contrast: T.feel.printContrast });
+      if (w?.ink === 'light') { x.globalCompositeOperation = 'source-in'; x.fillStyle = '#f4ecd8'; x.fillRect(0, 0, 384, 384); }
+    } else c = linerCanvas(sheet, lines, 'big', T.feel.printFlaw, false, T.feel.printContrast);
+    hud.fortune({ canvas: c, pic, win: w, fine, hold });
+  }
+  // the headphones: on your head, or put down (the desk prize and the music player both do this)
+  function togglePhones() {
+    const it = perk('headphones');
+    if (!it) return false;
+    const off = save.cat.phonesOff = !save.cat.phonesOff;
+    hud.prizeFx(it.id, 'squeeze'); sound.tap(off ? 0.35 : 0.6);
+    if (!g.paused) prizePop(it, off ? 'HEADPHONES OFF' : 'HEADPHONES ON', off ? 'back to the little speaker' : 'loud and clear', !off);
+    writeSave();
+    return true;
+  }
+  function clickPrize(it) {
+    const kind = it.effect?.kind, P = T.prizes, now = performance.now();
+    sound.unlock();
+    if (kind === 'calm') {
+      const wait = P.ballCooldown - (now - ballAt) / 1000;
+      if (wait > 0) { hud.prizeFx(it.id, 'no'); sound.tap(0.3); prizePop(it, 'STILL SQUISHED', `${Math.ceil(wait)} s`, false); return; }
+      const before = bpm();
+      g.caffeine = Math.max(0, g.caffeine - P.ballCalm);
+      ballAt = now;
+      hud.prizeFx(it.id, 'squash'); sound.play('clunk', { gain: 0.2, rate: 0.6 }) || sound.tap(0.2);
+      const drop = Math.round(before - bpm());
+      prizePop(it, drop > 0 ? `−${drop} BPM` : 'CALM ALREADY', 'squeeze…');
+      session.squeezes = (session.squeezes || 0) + 1;
+    } else if (kind === 'antacid') {
+      if (g.full < P.antacidMin) { hud.prizeFx(it.id, 'no'); sound.tap(0.3); prizePop(it, 'NOT FULL YET', 'save it', false); return; }
+      g.full = 0;
+      const left = catalogue.use(it.id);
+      hud.prizeFx(it.id, 'squeeze'); sound.coin();
+      prizePop(it, 'FULLNESS CLEARED', left ? `${left} left` : 'that was the last one');
+      writeSave();
+    } else if (kind === 'fortune') {
+      const b = g.bottle, canAsk = b && !b.open && g.cap && b.entry && (g.state === 'ready' || g.state === 'waiting') && !g.swap;
+      hud.prizeFx(it.id, 'shake'); sound.tap(0.5); setTimeout(() => sound.tap(0.7), 120);
+      if (!canAsk) { showFortune(it, ['ASK', 'AGAIN', 'LATER'], 'It only speaks about a bottle you have not opened yet.', 2.8); return; }
+      if (!b.fortune && Math.random() < P.fortuneMom) {
+        // now and then it will not commit
+        b.fortune = ['ASK', 'YOUR', 'MOM']; b.fortuneShrug = true;
+        session.fortunes = (session.fortunes || 0) + 1; session.fortunesMom = (session.fortunesMom || 0) + 1;
+      }
+      if (!b.fortune) {
+        const truth = prizes.isWin(b.entry), says = Math.random() < P.fortuneRight ? truth : !truth;
+        // (short lines: they are printed on a bottle cap)
+        const yes = [['SIGNS', 'POINT TO', 'A WINNER'], ['SMELLS', 'LIKE A', 'PRIZE'], ['OUTLOOK', 'SHINY'], ['BUBBLES', 'SAY YES']];
+        const no = [['OUTLOOK', 'NOT SO', 'GOOD'], ['PLEASE', 'DRINK', 'AGAIN'], ['DO NOT', 'GET YOUR', 'HOPES UP'], ['BUBBLES', 'SAY NO']];
+        const list = says ? yes : no;
+        b.fortune = list[Math.floor(Math.random() * list.length)];
+        session.fortunes = (session.fortunes || 0) + 1; if (says === truth) session.fortunesRight = (session.fortunesRight || 0) + 1;
+      }
+      showFortune(it, b.fortune, b.fortuneShrug ? 'About this bottle. It would rather not say.' : 'About this bottle. Right about two times in three.');
+    } else if (kind === 'headphones') {
+      togglePhones();
+    } else if (kind === 'pet') {
+      const p = petNow(), i = g.inspect;
+      if (g.state === 'inspect' && i && isLoser(i) && !g.grab) {
+        if (p.happy) { hud.prizeFx(it.id, 'no'); prizePop(it, 'NOT HUNGRY', `happy for ${p.left} more bottle${p.left === 1 ? '' : 's'}`, false); return; }
+        i.toPet = it.id;
+        startPutDown();
+      } else if (p.happy) { hud.prizeFx(it.id, 'squeeze'); sound.beep(true, 0.6); prizePop(it, '♥', `happy for ${p.left} more bottle${p.left === 1 ? '' : 's'}`); }
+      else { hud.prizeFx(it.id, 'wiggle'); sound.beep(false); prizePop(it, 'FEED ME!', 'click me while you hold a losing cap', false); }
+    } else {
+      // passive things and decorations: say what it is doing
+      hud.prizeFx(it.id, 'squeeze'); sound.tap(0.5);
+      prizePop(it, it.name, kind === 'popWindow' ? 'wider clean pop window: on' : kind === 'slingshot' ? 'works in shooting rounds' : kind === 'bucket' ? 'for emergencies only' : kind === 'rocket' ? 'press F in a shooting round, then throw' : '');
+    }
+  }
+  // ----- in a shooting round -----
+  // the hoop: is that point of the room picture in the hole?
+  function hoopAt(u, v) {
+    const it = perk('hoop');
+    if (!it?.place) return false;
+    return Math.hypot((u - it.place.x) * backdrop.aspect, v - it.place.y) <= T.prizes.hoopRadius * (it.place.size || 1) / 0.75;
+  }
+  function landHoop(f) {
+    const r = g.round, R = T.round, it = perk('hoop');
+    r.hits++; r.combo++; r.bestCombo = Math.max(r.bestCombo, r.combo);
+    g.stats.flingHits++;
+    const mult = 1 + R.comboStep * Math.min(r.combo - 1, R.comboMax);
+    // the first one through in a round pays in full; after that it pays a fraction (like a thing that is already broken)
+    const again = (r.swishes || 0) > 0;
+    const pts = Math.round(rp(T.prizes.hoopPoints * (again ? T.prizes.hoopAgain : 1) * mult) * (perk('slingshot') ? T.prizes.slingPoints : 1));
+    r.points += pts; g.points += pts; r.swishes = (r.swishes || 0) + 1;
+    stamps.emit('hit', { thing: 'hoop', broke: false });
+    hud.prizeFx(it.id, 'shake');
+    hud.hitFx(f.su, f.sv, true);
+    hud.roundPop(f.su, f.sv, `+${pts}`, [again ? 'SWISH AGAIN' : 'SWISH!', ...(r.combo >= 2 ? [`×${+mult.toFixed(2)}`] : [])].join('  '));
+    hud.round({ points: r.points, combo: r.combo });
+    hud.setPoints(g.points, grandPoints(), pts);
+    sound.win(); sound.coin(true); shake.add(0.15);
+    writeSave();
+  }
+  // bottle rockets: F (or the button) arms one for the next throw; it is spent when you throw
+  const rocketItem = () => catalogue.data ? catalogue.everyItem().find((it) => it.effect?.kind === 'rocket') || null : null;
+  function toggleRocket() {
+    const r = g.round;
+    if (!r || (r.phase !== 'play' && r.phase !== 'in')) return;      // (you can light one while the round is still coming in)
+    if (!perk('rocket') && !r.rocketArmed) {
+      // none left: say so, if you ever had some
+      const it = rocketItem();
+      if (it && save.cat.owned[it.id]) { sound.tap(0.3); hud.roundPop(0.12, 0.84, 'NO ROCKETS LEFT', 'order more from the catalogue', false); }
+      return;
+    }
+    r.rocketArmed = !r.rocketArmed;
+    sound.tap(r.rocketArmed ? 0.9 : 0.3);
+    if (r.rocketArmed) hud.callout({ title: 'ROCKET ARMED', sub: 'NEXT THROW', fine: 'It hits everything near where it lands. F again to put it back.', hold: 1.6 });
+  }
+  hud.onRocket = toggleRocket;
+  addEventListener('keydown', (e) => {
+    if ((e.key !== 'f' && e.key !== 'F') || e.repeat || e.ctrlKey || e.metaKey || e.altKey || g.paused || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '')) return;
+    if (g.round) { toggleRocket(); return; }
+    // at the desk: the rockets say when they can be used
+    const it = perk('rocket');
+    if (!it || g.intro || g.introRising || g.away || g.statsOpen || hud.bookletOpen || room.editing) return;
+    sound.tap(0.3); hud.prizeFx(it.id, 'no');
+    prizePop(it, 'NOT YET', 'for a shooting round: fill the cap jar first', false);
+  });
+  function armRocket(r) {
+    if (!r.rocketArmed) return false;
+    r.rocketArmed = false;
+    return !!usePerk('rocket');
+  }
+  function landRocket(f, p) {
+    const r = g.round, R = T.round, rad = T.prizes.rocketRadius;
+    // everything within reach: look around the landing point in rings
+    const found = new Map();
+    const look = (u, v) => { const t = targetAt(u, v); if (t && !found.has(t.id)) found.set(t.id, t); };
+    look(p.u, p.v);
+    for (const [k, n] of [[0.35, 8], [0.7, 12], [1, 16]]) for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; look(p.u + Math.cos(a) * rad * k / backdrop.aspect, p.v + Math.sin(a) * rad * k); }
+    const fly = r.fly, flyHit = fly && !fly.dead && Math.hypot(fly.x - f.su * W(), fly.y - f.sv * H()) < rad * H() * (backdrop.zoom || 1);
+    const hoop = perk('hoop'), hoopHit = hoop?.place && Math.hypot((p.u - hoop.place.x) * backdrop.aspect, p.v - hoop.place.y) <= rad;
+    sound.thud(1); sound.clatter(); sound.whoosh(1.4, 0.25); shake.add(0.5);
+    hud.hitFx(f.su, f.sv, true);
+    hud.blast(f.su, f.sv, rad * (backdrop.zoom || 1));
+    const n = found.size + (flyHit ? 1 : 0) + (hoopHit ? 1 : 0);
+    if (!n) { r.combo = 0; hud.roundPop(f.su, f.sv, 'KABOOM!', 'and nothing near it', false); hud.round({ combo: 0 }); return; }
+    r.hits++; r.combo++; r.bestCombo = Math.max(r.bestCombo, r.combo);
+    g.stats.flingHits++;
+    const mult = 1 + R.comboStep * Math.min(r.combo - 1, R.comboMax);
+    let raw = 0;
+    save.targets ??= {};
+    for (const t of found.values()) {
+      const firstEver = !save.targets[t.kind];
+      save.targets[t.kind] = (save.targets[t.kind] || 0) + 1;
+      const fresh = !r.hitIds.has(t.id);
+      r.hitIds.add(t.id);
+      raw += (t.points || 0) * mult + (fresh ? R.newTargetBonus : 0) + (firstEver ? room.firstBonus : 0);
+      const broke = room.hit(t, time);
+      playHit(t, broke);
+      if (t.kind === 'boombox') radio.knock(broke);
+      if (broke) { r.broke = (r.broke || 0) + 1; stamps.mark('things', t.id, 'thingsBroken', thingIds()); }
+      stamps.emit('hit', { thing: t.kind, broke });
+    }
+    if (flyHit) { fly.dead = true; fly.deadAt = r.t; r.flyHit = true; fly.buzz?.stop(); fly.buzz = null; stamps.emit('hit', { thing: 'fly', broke: false }); raw += R.flyPoints * mult; sound.splat(); }
+    if (hoopHit) { raw += T.prizes.hoopPoints * 0.5 * mult; }
+    if (!save.taught.round) save.taught.round = true;
+    const pts = Math.round(rp(raw) * (perk('slingshot') ? T.prizes.slingPoints : 1));
+    r.points += pts; g.points += pts; r.rockets = (r.rockets || 0) + 1;
+    hud.roundPop(f.su, f.sv, `+${pts}`, `KABOOM!  ${n} thing${n === 1 ? '' : 's'}${r.combo >= 2 ? `  ×${+mult.toFixed(2)}` : ''}`);
+    hud.round({ points: r.points, combo: r.combo });
+    hud.setPoints(g.points, grandPoints(), pts);
+    sound.coin(true);
+    writeSave();
+  }
+  // ----- every frame: where each prize is on the screen, and what state it is in -----
+  function updatePrizes() {
+    const now = performance.now(), P = T.prizes, r = g.round;
+    const gone = g.intro || g.introRising || g.away || room.editing;
+    const inRound = roundK > 0.01;
+    const hot = prizeUnder();
+    const list = [];
+    if (!gone && catalogue.data) for (const it of catalogue.ownedItems()) {
+      if (!it.place) continue;
+      const far = !!it.place.far;
+      if (inRound && !far) continue;          // the desk is out of sight in a round
+      const a = prizeAt(it), kind = it.effect?.kind, type = it.effect?.type;
+      const cls = [far ? 'far' : 'near'];
+      let n = '', tag = it.name;
+      if (!inRound && !far) cls.push('click');
+      if (it.effect?.uses) n = `×${catalogue.uses(it.id)}`;
+      if (kind === 'calm') { const wait = P.ballCooldown - (now - ballAt) / 1000; if (wait > 0) { cls.push('cool', 'alt'); tag = `resting: ${Math.ceil(wait)} s`; } else tag = 'STRESS BALL: click to squeeze'; }
+      else if (kind === 'pet') {
+        const p = petNow();
+        if (p.happy) { cls.push('happy'); n = '♥'; tag = `happy for ${p.left} more bottle${p.left === 1 ? '' : 's'}`; }
+        else {
+          cls.push('hungry', 'alt'); n = '!'; tag = 'hungry: click it while you hold a losing cap';
+          if (!inRound && !g.paused && sound.ctx.state === 'running' && now > (p.st.beepAt || 0)) { p.st.beepAt = now + P.petBeep * 1000; sound.beep(false, 0.7); hud.prizeFx(it.id, 'wiggle'); }
+        }
+      }
+      else if (kind === 'fortune') tag = 'FORTUNE BALL: click to shake';
+      else if (kind === 'headphones') { if (save.cat.phonesOff) { cls.push('cool'); tag = 'HEADPHONES: click to put on'; } else { n = 'ON'; tag = 'HEADPHONES ON: click to take off'; } }
+      else if (kind === 'antacid') tag = 'ANTACIDS: click to take one';
+      else if (type === 'passive') tag = `${it.name}: always on`;
+      if (hot?.id === it.id) cls.push('hot');
+      const sp = room.sprites?.[it.id]?.states;
+      list.push({ id: it.id, icon: it.icon, pic: it.picture || null, art: sp?.intact?.file ? [sp.intact.file, sp.broken?.file || ''] : null, u: a.u, v: a.v, size: (it.place.size || 1) * (far ? (backdrop.zoom || 1) : 1), blur: far ? 1 - clamp(roundK, 0, 1) : 0, cls: cls.join(' '), n, tag });
+    }
+    // the cassettes you own lie by the boom box (the newest on top); one that is still on its way in a toast is not there yet
+    const pn = cassettes.count - tapesWaiting() - tapesFlying, pileP = pn > 0 && !gone ? pilePoint() : null;
+    if (pileP) {
+      const top = cassettes.newest;
+      list.push({ id: `_tapes-${pn}-${top.id}`, html: casHtml(top), u: pileP.u, v: pileP.v, size: T.tapes.pileSize * (backdrop.zoom || 1), blur: 1 - clamp(roundK, 0, 1),
+        cls: `far pile n${Math.min(3, pn)}${inRound ? '' : ' click'}${!inRound && deckUnder() ? ' hot' : ''}`, n: pn > 1 ? `×${pn}` : '', tag: '' });
+    }
+    hud.prizes(list);
+    const rk = perk('rocket');
+    hud.rocket({ on: !!r && r.phase === 'play' && (!!rk || r.rocketArmed), n: rk ? catalogue.uses(rk.id) : 0, armed: !!r?.rocketArmed });
+  }
+
+  // ---------- cassette singles and the tape deck ----------
+  // Every full song is a cassette (js/cassettes.js keeps score). Open enough bottles of a brand and its single is yours;
+  // a rare cap gives a random one. It arrives as a slam like a stamp, then lies by the boom box. Click the boom box (or
+  // press T) for the tape deck (js/tapedeck.js): pick a cassette and the radio plays that song in full, then carries on.
+  const boomBox = () => room.things.find((t) => t.kind === 'boombox') || null;    // the one the radio plays from
+  function pilePoint() { const b = boomBox(); if (!b) return null; const r = b.rect; return backdrop.toScreen(r[0] + T.tapes.pileX, r[3] + T.tapes.pileY); }
+  function earnTape(c, how = 'brand', quiet = false) {
+    (session.tapes ||= []).push(c.name);
+    if (!quiet) stampQueue.push({ tape: c, how });
+    stamps.set('cassettes', cassettes.count);
+    writeSave(); logSoon();
+  }
+  // the slam, as for a stamp, with the cassette on it: it flies off to the boom box
+  let tapesFlying = 0;        // slams on the screen right now: their cassettes have not reached the boom box yet
+  function slamTape(c, how) {
+    const S = T.stamps;
+    tapesFlying++;
+    hud.stampSlam({ name: c.name, cls: 'tapeToast', head: how === 'cap' ? 'A CASSETTE, FROM A LUCKY CAP!' : 'NEW CASSETTE SINGLE!', badge: casHtml(c),
+      line: `${cassettes.count - tapesWaiting() - tapesFlying + 1} OF ${cassettes.total} · CLICK THE BOOM BOX TO PLAY IT (T)`, hold: S.hold + 0.6, size: S.size, y: S.y,
+      onLand: () => shake.add(S.shake),
+      to: () => { const p = pilePoint(), f = $('hud').getBoundingClientRect(); return p ? { x: f.left + p.u * f.width, y: f.top + p.v * f.height } : null; },
+      onArrive: () => { tapesFlying = Math.max(0, tapesFlying - 1); sound.play('clunk', { gain: 0.4, rate: 1.4 }); } });
+    sound.stamp(SLAM_MS / 1000 - 0.01);
+  }
+  // is the mouse on the boom box or its cassettes, with nothing in front that a click would go to instead?
+  function deckUnder() {
+    if (catBusy() || !mouse.inside) return false;
+    if (g.state === 'landed' && capUnderMouse()) return false;
+    if (g.bottle?.group.visible && bottleIsHeld(g.bottle) && bottleUnder(mouse.x, mouse.y, 0.2) != null) return false;
+    const hit = hud.prizeHit(mouse.x, mouse.y);
+    if (hit) return String(hit).startsWith('_tapes');
+    const b = boomBox(), p = backdrop.toPlate(mouse.x / W(), mouse.y / H());
+    return !!b && b.inBox(p.u, p.v);
+  }
+  const deck = new TapeDeck($('hud'), {
+    model: () => {
+      const tp = radio.tape, c = tp && cassettes.list.find((x) => x.key === tp.key);
+      const hp = catalogue.data ? catalogue.everyItem().find((it) => it.effect?.kind === 'headphones') : null;
+      return { need: cassettes.need, tapes: cassettes.list.map((x) => ({ ...x, own: cassettes.has(x.id), ...cassettes.progress(x) })), now: c ? { ...c, t: tp.t, dur: tp.dur, loading: tp.loading } : null,
+        phones: hp ? { own: !!catalogue.owned(hp.id), on: !!catalogue.owned(hp.id) && !save.cat.phonesOff, price: hp.price, status: catalogue.status(hp.id) } : null };
+    },
+    onPlay: (id) => {
+      const c = cassettes.get(id);
+      if (!c || !cassettes.has(id)) return;
+      sound.unlock();
+      sound.play('clunk', { gain: 0.5, rate: 1.25 });
+      radio.playTape(c.key);
+      session.tapePlays = (session.tapePlays || 0) + 1; logSoon();
+    },
+    onRadio: () => { if (radio.stopTape()) sound.tap(0.6); },
+    onPhones: () => { if (!togglePhones()) sound.tap(0.3); },
+    onLocked: () => sound.tap(0.3),
+    onClose: () => { g.paused = false; writeSave(); if (g.state === 'ready') g.readyAt = performance.now(); hintForState(); },
+  });
+  function openDeck() {
+    if (deck.isOpen || catView.isOpen || hud.settingsOpen || catBusy() || mouse.down) return false;
+    sound.unlock();
+    g.paused = 'deck';           // the game waits; the radio does not (see tick)
+    hud.catTip(false);
+    save.tapes.opens = (save.tapes.opens || 0) + 1;
+    deck.open();
+    sound.play('clunk', { gain: 0.45, rate: 1.5 });
+    return true;
+  }
+  addEventListener('keydown', (e) => {
+    if ((e.key === 't' || e.key === 'T') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target?.closest?.('.lil-gui, input, textarea')) openDeck();
+  });
+
   // ---------- the radio and the room tone ----------
   // Both start once the game has (the first click, past the opening ad), so the music is no part of the first load.
   let radioOn = false;
@@ -2489,21 +2980,76 @@ async function main() {
     }
     const box = room.things.find((t) => t.kind === 'boombox');   // it plays from the first boom box in the room
     if (box) radio.boomboxX = box.d.x;
+    // the headphones from the catalogue: on your head unless you have put them down (click them on the desk)
+    const ph = !!perk('headphones') && !save.cat.phonesOff;
+    radio.phones = ph;
+    if (roomTone.phones !== (ph && !radio.away)) { roomTone.phones = ph && !radio.away; roomTone._levels(0.3); }
     radio.update(); roomTone.update(realDt);
   }
-  // the player's own radio volume and mute (the sticker under the cash tag, or M)
+  // the radio's mute (the sticker under the cash tag, or M)
   hud.setMusic(radio.player.vol, radio.player.mute);
   hud.onMusic = (o) => {
     sound.unlock();
     if (o.mute === 'toggle') radio.setMute(!radio.player.mute); else if (o.vol != null) radio.setVolume(o.vol);
     hud.setMusic(radio.player.vol, radio.player.mute);
   };
+
+  // ---------- the settings menu (Esc, or the gear on the HUD) ----------
+  // The player's own settings: kept in the browser under their own key, so Start over and Reset progress leave them
+  // alone. Each is 0..1 on top of the tuned value (1 = as tuned). The radio keeps its own two (radio.player).
+  const PREFS_KEY = 'pda.settings';
+  const prefs = { master: 1, tone: 1, shake: 1 };
+  try { const p = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'); for (const k of Object.keys(prefs)) if (typeof p[k] === 'number' && isFinite(p[k])) prefs[k] = clamp(p[k], 0, 1); } catch { /* private mode */ }
+  const loud = (v) => v * v;      // a volume slider's travel to loudness: halfway sounds about half as loud
+  function applyPrefs() {
+    sound.userVolume = loud(prefs.master);
+    sound.master.gain.value = T.sound.master * sound.userVolume;
+    roomTone.player = loud(prefs.tone); roomTone._levels(0.05);
+  }
+  applyPrefs();
+  const canFull = () => !!document.documentElement.requestFullscreen && document.fullscreenEnabled !== false;
+  const settingsNow = () => ({ ...prefs, music: radio.player.vol, mute: radio.player.mute, full: !!document.fullscreenElement, canFull: canFull() });
+  // The game waits while the menu is open (see tick). Not during the opening ad or a bathroom run (both run on their own
+  // clocks), nor with the mouse button down (a lever or a throw is in progress and would be left hanging).
+  function openSettings() {
+    if (hud.settingsOpen || catView.isOpen || deck.isOpen || g.intro || g.introRising || g.away || room.editing || mouse.down || g.state === 'hooked' || g.grip) return;
+    sound.unlock();
+    g.paused = true;
+    hud.settings(settingsNow());
+  }
+  hud.onGear = openSettings;
+  hud.onSettingsClosed = () => { g.paused = false; logSoon(); };
+  hud.onSetting = (k, v) => {
+    if (k === 'music') { radio.setVolume(v); hud.setMusic(radio.player.vol, radio.player.mute); }
+    else if (k === 'mute') { radio.setMute(v); hud.setMusic(radio.player.vol, radio.player.mute); }
+    else if (k === 'full') { (v ? document.documentElement.requestFullscreen() : document.exitFullscreen())?.catch?.(() => hud.setSettings({ full: !!document.fullscreenElement })); }
+    else if (k in prefs) {
+      prefs[k] = clamp(v, 0, 1);
+      try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch { /* private mode */ }
+      applyPrefs();
+      if (k === 'shake') shake.add(0.3);      // so you can see what you chose
+    }
+  };
+  hud.onStartOver = () => resetProgress(true);
+  document.addEventListener('fullscreenchange', () => { if (hud.settingsOpen) hud.setSettings({ full: !!document.fullscreenElement }); });
+  addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    openSettings();
+  });
   addEventListener('keydown', (e) => {
     if ((e.key === 'm' || e.key === 'M') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target?.closest?.('.lil-gui, textarea')) hud.onMusic({ mute: 'toggle' });
   });
 
   function tick() {
     const nowT = performance.now(); const realDt = Math.min((nowT - lastT) / 1000, 1 / 20); lastT = nowT;
+    if (g.paused) {
+      // the settings menu is open: nothing moves but the radio (so you can hear the volume you are setting) and the shake
+      updateRadio(realDt);
+      shake.update(realDt, T.feel.shake * prefs.shake);
+      renderer.render(scene, camera);
+      requestAnimationFrame(tick);
+      return;
+    }
     if (g.hitstop > 0) { g.hitstop -= realDt; g.timeScale = T.feel.hitstopScale; }
     else g.timeScale += (1 - g.timeScale) * (1 - Math.exp(-realDt * 14));
     const dt = realDt * g.timeScale;
@@ -2545,6 +3091,8 @@ async function main() {
     hud.setHeart(bpm(), jitter(), T.feel.heartShowBpm);
     updateBladder(realDt);
     updateStamps(realDt);
+    updateCatalogue();
+    updatePrizes();
     updateRadio(realDt);
     sound.setHeartIntensity(smooth(clamp((bpm() - T.sound.heartFrom) / Math.max(1, T.sound.heartFull - T.sound.heartFrom), 0, 1)));
     updateFlying(dt);
@@ -2563,7 +3111,7 @@ async function main() {
     updateDrink(dt);
     if (g.drinking && g.drinking !== g.bottle) { g.drinking.update(dt); g.drinking.foamHead.update(dt, MOUTH_R, g.drinking); }
     foam.update(dt);
-    shake.update(realDt, T.feel.shake);
+    shake.update(realDt, T.feel.shake * prefs.shake);
     renderer.render(scene, camera);
     requestAnimationFrame(tick);
   }
@@ -2666,10 +3214,40 @@ async function main() {
     },
     reloadPrizes: async () => {
       const ok = await prizes.load();
-      hud.setPoints(g.points, prizes.grand.points);
+      hud.setPoints(g.points, grandPoints());
       return ok ? `Loaded ${prizes.table.entries.length} prizes` : 'Could not load prizes.json (see console)';
     },
-    addPoints: (n) => { g.points += n; hud.setPoints(g.points, prizes.grand.points, n); checkTiers(0.2); writeSave(); setTimeout(() => refreshProgress(), 300); },
+    addPoints: (n) => { g.points += n; hud.setPoints(g.points, grandPoints(), n); writeSave(); setTimeout(() => refreshProgress(), 300); },
+    // the catalogue: open it, bring every order to the desk, forget what is owned and ordered, pick up edits to the file
+    openCatalogue: () => (openCatalogue() ? '' : 'Not now: your hands are busy'),
+    deliverNow: () => { const n = save.cat.orders.filter((o) => !o.landed).length; for (const o of save.cat.orders) o.due = save.cat.bottles; writeSave(); return n ? `${n} on the way: a parcel lands when your hands are free` : 'Nothing is in the post'; },
+    resetCatalogue: () => { catalogue.reset(); hud.parcel({ on: false }); writeSave(); refreshProgress(); return 'Nothing owned, nothing ordered, nothing circled (points and the prize board are untouched)'; },
+    prizeIds: () => catalogue.everyItem().filter((it) => it.effect?.type && it.effect.type !== 'keepsake').map((it) => it.id),
+    grantPrize: (id) => {
+      const ids = id ? [id] : catalogue.everyItem().filter((it) => it.effect?.type !== 'keepsake').map((it) => it.id);
+      for (const i of ids) { const it = catalogue.grant(i); if (it?.effect?.kind === 'pet') save.cat.pet ||= { fed: -999, beepAt: 0 }; }
+      writeSave(); refreshProgress(); catView.refresh();
+      return id ? `${catalogue.item(id)?.name || id}: yours${catalogue.uses(id) ? ` (${catalogue.uses(id)} uses)` : ''}` : `${ids.length} prizes granted`;
+    },
+    resetPrizes: () => { catalogue.reset(); hud.parcel({ on: false }); writeSave(); refreshProgress(); catView.refresh(); return 'No prizes owned, nothing ordered (points and the prize board are untouched)'; },
+    // cassettes: give one (or all), wipe them, open the deck
+    tapeIds: () => cassettes.list.map((c) => c.id),
+    grantTape: (id) => {
+      if (!cassettes.total) return 'There are no songs (run node tools/import-radio.mjs)';
+      const got = (id ? [cassettes.grant(id)] : cassettes.left.map((c) => cassettes.grant(c.id))).filter(Boolean);
+      got.forEach((c) => earnTape(c, 'debug', !id));        // one cassette gets its toast; all of them at once come quietly
+      deck.refresh();
+      return got.length ? `Yours: ${got.map((c) => c.name).join(', ')}` : 'You already own that';
+    },
+    resetTapes: () => {
+      radio.stopTape(); cassettes.reset();
+      for (let i = stampQueue.length - 1; i >= 0; i--) if (stampQueue[i].tape) stampQueue.splice(i, 1);
+      stamps.set('cassettes', 0); writeSave(); deck.refresh();
+      return 'No cassettes owned, every count back to 0 (a stamp already earned stays stamped)';
+    },
+    openDeck: () => (openDeck() ? 'Opened' : 'Not now: finish what you are doing first'),
+    hungryPet: () => { if (!perk('pet')) return 'You do not own the pet'; save.cat.pet = { fed: -999, beepAt: 0 }; writeSave(); return 'The pet is hungry'; },
+    reloadCatalogue: async () => { const ok = await catalogue.load(); refreshProgress(); catView.refresh(); return ok ? `Loaded ${catalogue.data.editions.length} edition(s), ${catalogue.edition(catCtx()).items.length} items in this one` : 'Could not load catalogue.json (see console)'; },
     resetProgress,
     showLog,
     giveLetters: () => { for (const c of 'FIGHTERET') save.letters[c] = Math.max(save.letters[c] || 0, [...'FIGHTERJET'].filter((x) => x === c).length); writeSave(); refreshProgress(); return 'All letters but J'; },
@@ -2718,10 +3296,11 @@ async function main() {
   // expose for debugging in the console
   window.PDA = {
     g, T, scene, camera, backdrop, room, editor, save, sound, mouse, renderer, foam, hud, prizes, opener,
-    beat, session, bottles, kits, stamps, radio, roomTone,
+    beat, session, bottles, kits, stamps, radio, roomTone, catalogue, catView,
     debug: guiHooks,   // everything the Debug folder's buttons do (forceType, unlockAll, fillJar...)
     fn: { startRound, endRound, throwRoundCap, startRun, pop, startFlip, startPutDown, startDrink, startSwap, slip, shakeBottle, shakeGap, jitter, tapBottle, bottleUnder, tryHook, logText, doingNow, writeLog,
-      pickBottle, dealPack, showPack, bpm, canHook, beginArrival },
+      pickBottle, dealPack, showPack, bpm, canHook, beginArrival, openSettings, openCatalogue, openParcel },
+    prefs,
   };
   requestAnimationFrame(tick);
 }

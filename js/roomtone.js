@@ -13,7 +13,9 @@ export class RoomTone {
     this.sound = sound; this.ctx = sound.ctx;
     this.on = false;
     this.files = [];          // ambience file names from the radio list
+    this.phones = false;      // headphones on: the room is a little further off
     this.away = false;        // in the bathroom: the room is a door away
+    this.player = 1;          // the player's own room tone volume (settings menu), on top of the tuned one
     this.fileLoop = null;     // { name, buf, nextAt, voices }
     this.birdIn = 2; this.mowerIn = 0; this.fridge = { on: true, until: 0 };
   }
@@ -93,7 +95,7 @@ export class RoomTone {
     const A = T.ambience, t = this.ctx.currentTime;
     const fileOn = !!this.fileLoop;
     const hidden = document.hidden ? 0 : 1;
-    this.out.gain.setTargetAtTime(A.volume * (this.away ? A.awayVolume : 1) * hidden, t, tc);
+    this.out.gain.setTargetAtTime(A.volume * this.player * (this.away ? A.awayVolume : 1) * (this.phones ? T.radio.phonesRoom ?? 1 : 1) * hidden, t, tc);
     this.synth.gain.setTargetAtTime(fileOn ? 0 : 1, t, 0.8);
     this.fileOut.gain.setTargetAtTime(fileOn ? 1 : 0, t, 0.8);
     this.air.gain.setTargetAtTime(A.air, t, tc);

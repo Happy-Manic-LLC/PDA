@@ -103,7 +103,7 @@ export class Hud {
       <div id="ptTicks"></div>
       <div id="hitFx"></div>
       <div id="targetsDbg"></div>
-      <div id="aim"><b></b><i></i><span></span></div>
+      <div id="aim"><u></u><b></b><i></i><span></span></div>
       <div id="throwTag">HOLD &amp; AIM<br><b>TO THROW IT!</b></div>
       <div id="pack" class="sticker">
         <div class="paper"></div>
@@ -135,7 +135,12 @@ export class Hud {
         <div class="fine">No purchase necessary.* &nbsp; *Purchase necessary.</div>
         <button class="coupon"><span class="sc">✂</span>CLICK TO ENTER<small>or press Space</small></button>
       </div>
-      <div id="musicCtl"><button class="mute" title="Mute the radio (M)">♪</button><input type="range" min="0" max="100" step="1" value="60" title="Radio volume" aria-label="Radio volume"><small>M</small></div>
+      <div id="musicCtl"><button class="mute" title="Mute the radio (M)">♪</button><button class="gear" title="Settings: volume, screen, controls (Esc)">⚙ <span>SETTINGS</span> <small>(Esc)</small></button></div>
+      <div id="prizes"></div>
+      <button id="rocketBtn" title="Arm a bottle rocket for your next throw (F)"><span>🚀</span><b>×3</b><small>(F)</small></button>
+      <div id="catMark"><div class="in">ORDER<br>NOW!</div></div>
+      <div id="catTip">PRIZE CATALOGUE <small>click to open (C)</small></div>
+      <div id="parcel"><div class="box"><i class="tape"></i><i class="tape2"></i><span class="lbl"><b>TO: YOU</b><small>FRAGILE-ISH</small></span><em class="stp">6-8<br>WEEKS</em></div><div class="tag">A PARCEL! <small>click to open</small></div></div>
       <div id="titleCard"><div class="t">PLEASE<br>DRINK<br>AGAIN</div><div class="s">you didn't win. keep going.</div></div>
       <div id="shakenTag"><div class="t">SHAKEN!</div><div class="s">tap the bottle to settle it</div><div class="bar"><i></i></div></div>
       <div id="beatRing"><i></i></div>
@@ -171,6 +176,48 @@ export class Hud {
             <button class="close">BACK TO THE DESK ▶</button>
           </div>
         </div>
+      </div>
+      <div id="settings">
+        <div class="sheet">
+          <div class="paper"></div>
+          <div class="head"><div class="k">GAME PAUSED</div><div class="big">SETTINGS</div></div>
+          <div class="cols">
+            <div class="col">
+              <h3>SOUND</h3>
+              <label class="row"><span>Everything</span><input type="range" min="0" max="100" step="1" data-k="master" aria-label="Volume of everything"><b></b></label>
+              <label class="row"><span>Radio music</span><input type="range" min="0" max="100" step="1" data-k="music" aria-label="Radio music volume"><b></b></label>
+              <label class="chk"><input type="checkbox" data-k="mute"><span>Mute the radio <small>(M)</small></span></label>
+              <label class="row"><span>Room tone <small>birds, mower, fridge</small></span><input type="range" min="0" max="100" step="1" data-k="tone" aria-label="Room tone volume"><b></b></label>
+              <h3>SCREEN</h3>
+              <label class="row"><span>Screen shake</span><input type="range" min="0" max="100" step="1" data-k="shake" aria-label="Screen shake"><b></b></label>
+              <label class="chk full"><input type="checkbox" data-k="full"><span>Full screen</span></label>
+            </div>
+            <div class="col">
+              <h3>CONTROLS</h3>
+              <dl>
+                <dt>Mouse</dt><dd>Put the opener on the front edge of the cap, hold the button and drag up to pop it.</dd>
+                <dt>Click</dt><dd>Grab the popped cap to read it. Click again to put it down.</dd>
+                <dt>Click the bottle</dt><dd>Settles a shaken one, a tap at a time.</dd>
+                <dt>Twist-off</dt><dd>Press on the cap and drag right, a few times.</dd>
+                <dt>Shooting round</dt><dd>Hold the button to steady your aim. Let go to throw.</dd>
+                <dt><kbd>1</kbd>–<kbd>6</kbd></dt><dd>Pick your next bottle (or click it in the six-pack).</dd>
+                <dt><kbd>R</kbd></dt><dd>Run to the bathroom.</dd>
+                <dt><kbd>C</kbd></dt><dd>The prize catalogue (or click it on the desk).</dd>
+                <dt><kbd>T</kbd></dt><dd>The tape deck: your cassette singles (or click the boom box).</dd>
+                <dt><kbd>F</kbd></dt><dd>In a shooting round: light a bottle rocket, if you own any.</dd>
+                <dt><kbd>P</kbd> <kbd>B</kbd></dt><dd>Prize board. Stamp booklet.</dd>
+                <dt><kbd>M</kbd></dt><dd>Mute the radio.</dd>
+                <dt><kbd>Space</kbd></dt><dd>Continue, on any card.</dd>
+                <dt><kbd>Esc</kbd></dt><dd>This menu. The game waits while it is open.</dd>
+              </dl>
+            </div>
+          </div>
+          <div class="foot">
+            <button class="reset">START OVER…</button>
+            <span class="fine">Settings are kept in this browser, and starting over leaves them alone.</span>
+            <button class="close">BACK TO THE DESK ▶</button>
+          </div>
+        </div>
       </div>`);
     const q = (s) => root.querySelector(s);
     this.el = {
@@ -195,14 +242,31 @@ export class Hud {
       card: q('#statsCard'), cardHead: q('#statsCard .head'), cardRows: q('#statsCard .rows'), cardBtn: q('#statsCard .next'),
       stampBtn: q('#stampBtn'), stampN: q('#stampBtn .n'), stampSlams: q('#stampSlams'),
       booklet: q('#booklet'), bookPages: q('#booklet .pages'), bookCount: q('#booklet .count'),
-      music: q('#musicCtl'), musicBtn: q('#musicCtl .mute'), musicVol: q('#musicCtl input'),
+      music: q('#musicCtl'), musicBtn: q('#musicCtl .mute'), gearBtn: q('#musicCtl .gear'), settings: q('#settings'),
+      jetLbl: q('#jet .lbl'), catMark: q('#catMark'), prizes: q('#prizes'), rocketBtn: q('#rocketBtn'), catTip: q('#catTip'), parcel: q('#parcel'),
     });
-    // the radio's volume and mute: the one thing on the HUD that is a setting. onMusic({ vol }) or onMusic({ mute: 'toggle' })
-    this.onMusic = null;
+    // the two settings on the HUD itself: mute the radio, and open the settings menu. onMusic({ mute: 'toggle' }), onGear()
+    this.onMusic = null; this.onGear = null;
     for (const ev of ['pointerdown', 'pointerup', 'click']) this.el.music.addEventListener(ev, (e) => e.stopPropagation());
     this.el.musicBtn.addEventListener('click', () => { this.onMusic?.({ mute: 'toggle' }); this.el.musicBtn.blur(); });
-    this.el.musicVol.addEventListener('input', () => this.onMusic?.({ vol: this.el.musicVol.value / 100 }));
-    this.el.musicVol.addEventListener('change', () => this.el.musicVol.blur());
+    this.el.gearBtn.addEventListener('click', () => { this.el.gearBtn.blur(); this.onGear?.(); });
+    // the settings menu. onSetting(key, value): master, music, tone, shake are 0..1; mute and full are true or false.
+    // onSettingsClosed() when it shuts; onStartOver() for its red button.
+    this.settingsOpen = false; this.onSetting = null; this.onSettingsClosed = null; this.onStartOver = null;
+    {
+      const s = this.el.settings;
+      for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'click', 'wheel']) s.addEventListener(ev, (e) => e.stopPropagation());
+      s.addEventListener('pointerdown', (e) => { if (e.target === s) this.closeSettings(); });
+      s.querySelector('.close').addEventListener('click', () => this.closeSettings());
+      s.querySelector('.reset').addEventListener('click', () => this.onStartOver?.());
+      for (const inp of s.querySelectorAll('input[data-k]')) {
+        const k = inp.dataset.k, box = inp.type === 'checkbox';
+        inp.addEventListener(box ? 'change' : 'input', () => {
+          if (!box) inp.parentElement.querySelector('b').textContent = `${inp.value}%`;
+          this.onSetting?.(k, box ? inp.checked : inp.value / 100);
+        });
+      }
+    }
     this.bookletOpen = false;
     q('#booklet .burst').style.clipPath = starPolygon(16, 0.7);
     q('#booklet .close').addEventListener('click', () => this.closeBooklet());
@@ -223,8 +287,7 @@ export class Hud {
       this.el.cashVal.textContent = fmtMoney(Math.round(s.cash));
       this.el.jetVal.textContent = fmtInt(s.points);
       // nearly empty, but never invisible: a sliver of red is the joke
-      const nx = this.tiers?.[this.tierIdx], pv = this.tiers?.[this.tierIdx - 1];
-      const f = nx ? Math.min(1, Math.max(0, (s.points - (pv?.points || 0)) / (nx.points - (pv?.points || 0)))) : Math.min(1, s.points / this.goal);
+      const f = Math.min(1, s.points / Math.max(1, this.goalItem ? this.goalItem.price : this.goal));      // toward the circled thing, or the jet
       this.el.jetBar.style.width = `${Math.max(1.6, f * 100)}%`;
       this._ecg();
       requestAnimationFrame(step);
@@ -249,17 +312,117 @@ export class Hud {
     }
   }
 
+  // points: what you have to spend. goal: the grand prize's price (what the panel counts toward when nothing is circled)
   setPoints(points, goal, delta = 0) {
     this.points = points; this.goal = goal;
-    const next = this.tiers?.[this.tierIdx];
-    const short = (n) => (n >= 1e6 ? `${+(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${Math.round(n / 1e3)}K` : fmtInt(n));
-    this.el.jetSub.textContent = next && next.points < goal ? `NEXT: ${next.name} @ ${short(next.points)}` : `OF ${fmtInt(goal)} PTS`;
+    this._goalText();
     if (delta > 0) this.reveal('jet');
     if (delta) restart(this.el.jet, 'bump');
   }
+  // the thing circled in the catalogue ({ name, price }), or null: the panel then shows it and how close you are
+  setGoal(item) { this.goalItem = item || null; this._goalText(); }
+  _goalText() {
+    const it = this.goalItem, e = this.el, ready = !!it && this.points >= it.price;
+    e.jetLbl.textContent = it ? 'SAVING FOR' : 'GRAND PRIZE';
+    e.jetSub.textContent = it ? (ready ? `${it.name}: ORDER IT NOW!` : `${it.name} · ${fmtInt(it.price)} PTS`) : `OF ${fmtInt(this.goal)} PTS`;
+    e.jet.classList.toggle('saving', !!it); e.jet.classList.toggle('ready', ready);
+  }
 
-  // mail-in catalog; the bar shows progress from the last prize won to the next one
-  setTiers(list, idx) { this.tiers = list; this.tierIdx = idx; }
+  // ---------- the catalogue on the desk ----------
+  // (u, v = where on the screen, 0..1.) The marker shows when you can afford something; the tip while the mouse is on it.
+  _at(el, on, u, v) { el.classList.toggle('on', !!on); if (on) { el.style.left = `${(u * 100).toFixed(2)}%`; el.style.top = `${(v * 100).toFixed(2)}%`; } }
+  catMark(on, u = 0, v = 0, size = 1) { this._at(this.el.catMark, on && size > 0, u, v); this.el.catMark.style.setProperty('--size', size); }
+  // (what: 'cat' = the catalogue, 'deck' = the boom box)
+  catTip(on, u = 0, v = 0, what = 'cat') {
+    const el = this.el.catTip;
+    if (on && el._what !== what) { el._what = what; el.innerHTML = what === 'deck' ? 'TAPE DECK <small>click to open (T)</small>' : 'PRIZE CATALOGUE <small>click to open (C)</small>'; }
+    this._at(el, on, u, v);
+  }
+  // a parcel sitting on the desk (its bottom middle at u, v); parcelDrop() makes it fall in, parcelOpen() bursts it
+  parcel({ on, u = 0, v = 0, size = 1 }) {
+    const p = this.el.parcel;
+    if (p.classList.contains('open')) return;
+    this._at(p, on, u, v); p.style.setProperty('--size', size);
+  }
+  parcelDrop() { const p = this.el.parcel; p.classList.remove('open'); p.classList.add('on'); restart(p, 'drop'); }
+  parcelOpen() { const p = this.el.parcel; p.classList.remove('drop'); p.classList.add('open'); setTimeout(() => p.classList.remove('open', 'on'), 450); }
+  // is that point (pixels from the frame's corner) on the parcel?
+  parcelHit(x, y) {
+    const p = this.el.parcel;
+    if (!p.classList.contains('on') || p.classList.contains('open')) return false;
+    const r = p.querySelector('.box').getBoundingClientRect(), f = this.root.getBoundingClientRect();
+    return x >= r.left - f.left - 6 && x <= r.right - f.left + 6 && y >= r.top - f.top - 6 && y <= r.bottom - f.top + 6;
+  }
+
+  _wireRocket() {
+    if (this._rocketWired) return; this._rocketWired = true;
+    const b = this.el.rocketBtn;
+    for (const ev of ['pointerdown', 'pointerup']) b.addEventListener(ev, (e) => e.stopPropagation());
+    b.addEventListener('click', (e) => { e.stopPropagation(); b.blur(); this.onRocket?.(); });
+  }
+  // ---------- prizes in the room ----------
+  // list = [{ id, icon (or html, drawn as it is), art, u, v, size, blur, cls, n, tag }] (art = [intact file, used-up file] in assets/img/targets, once imported): what you own and where it is on the screen right now.
+  // Nothing here takes clicks itself: main.js asks prizeHit() what is under the mouse.
+  prizes(list) {
+    const layer = this.el.prizes, have = (this._prz ||= new Map()), seen = new Set();
+    for (const p of list) {
+      seen.add(p.id);
+      let e = have.get(p.id);
+      if (!e) {
+        e = document.createElement('div');
+        e.dataset.id = p.id;
+        e.innerHTML = '<div class="in"><span class="ico"></span></div><b class="n"></b><em class="tag"></em>';
+        if (p.html) e.querySelector('.ico').innerHTML = p.html; else e.querySelector('.ico').textContent = p.icon || '?';
+        layer.appendChild(e); have.set(p.id, e);
+        // real art, if it has been imported with the other targets (main.js finds it in assets/img/targets/sprites.json)
+        const add = (file, c, flag) => { if (!file) return; const im = new Image(); im.className = `art ${c}`; im.draggable = false; im.src = `assets/img/targets/${file}`; e.querySelector('.in').append(im); e.classList.add(flag); };
+        add(p.art?.[0], 'a', 'hasArt'); add(p.art?.[1], 'b', 'hasAlt');
+        // or its picture from the catalogue (assets/img/prizes, or wherever the item's `picture` points)
+        if (!p.art?.[0] && p.pic) { const im = new Image(); im.className = 'art a'; im.draggable = false; im.src = `assets/img/${p.pic}`; e.querySelector('.in').append(im); e.classList.add('hasArt', 'pic'); }
+        e._fx = '';
+      }
+      const cls = `prz ${p.cls || ''} ${e.classList.contains('hasArt') ? 'hasArt' : ''} ${e.classList.contains('hasAlt') ? 'hasAlt' : ''} ${e.classList.contains('pic') ? 'pic' : ''} ${e._fx}`;
+      if (e._cls !== cls) { e.className = cls; e._cls = cls; }
+      e.style.left = `${(p.u * 100).toFixed(2)}%`; e.style.top = `${(p.v * 100).toFixed(2)}%`;
+      e.style.setProperty('--size', p.size || 1); e.style.setProperty('--blur', (p.blur || 0).toFixed(2));
+      const n = e.querySelector('.n'), tag = e.querySelector('.tag');
+      if (n.textContent !== (p.n || '')) n.textContent = p.n || '';
+      if (tag.textContent !== (p.tag || '')) tag.textContent = p.tag || '';
+    }
+    for (const [id, e] of have) if (!seen.has(id)) { e.remove(); have.delete(id); }
+  }
+  // which prize is at that point (pixels from the frame's corner), if any
+  prizeHit(x, y) {
+    if (!this._prz) return null;
+    const f = this.root.getBoundingClientRect();
+    for (const [id, e] of this._prz) {
+      if (!e.classList.contains('click')) continue;
+      const r = e.querySelector('.in').getBoundingClientRect();
+      if (x >= r.left - f.left && x <= r.right - f.left && y >= r.top - f.top && y <= r.bottom - f.top) return id;
+    }
+    return null;
+  }
+  // its middle, in pixels from the frame's corner (where a fed cap flies to)
+  prizePoint(id) {
+    const e = this._prz?.get(id), f = this.root.getBoundingClientRect();
+    if (!e) return { x: f.width / 2, y: f.height * 0.9 };
+    const r = e.querySelector('.in').getBoundingClientRect();
+    return { x: (r.left + r.right) / 2 - f.left, y: (r.top + r.bottom) / 2 - f.top };
+  }
+  // a little animation on one: 'squeeze', 'shake', 'wiggle', 'no'
+  prizeFx(id, fx) {
+    const e = this._prz?.get(id);
+    if (!e) return;
+    e._fx = ''; e.classList.remove('squeeze', 'shake', 'wiggle', 'no'); void e.offsetWidth;
+    e._fx = fx; e.classList.add(fx); e._cls = null;
+    clearTimeout(e._fxT); e._fxT = setTimeout(() => { e._fx = ''; e.classList.remove(fx); e._cls = null; }, 700);
+  }
+  // the bottle rocket button in a shooting round: { on, n, armed }
+  rocket({ on, n = 0, armed = false }) {
+    const b = this.el.rocketBtn; this._wireRocket();
+    b.classList.toggle('on', !!on); b.classList.toggle('armed', !!armed);
+    b.querySelector('b').textContent = armed ? 'ARMED' : `×${n}`;
+  }
 
   // where a flung cap landed: a comic star for a hit, a little dust puff for a miss (u, v = 0..1 of the picture)
   hitFx(u, v, hit) {
@@ -269,6 +432,36 @@ export class Hud {
     this.root.querySelector('#hitFx').appendChild(d);
     setTimeout(() => d.remove(), 900);
   }
+  // The fortune ball speaks: its answer is printed on the bottle cap in its window. canvas = the print (the whole cap
+  // liner when there is no picture of the ball yet; ink only when there is, to lie on the blank cap in the picture).
+  // win = { x, y, size } where that cap is in the picture (its centre and width, as fractions of the picture).
+  fortune({ canvas, pic = '', win = null, fine = '', hold = 3.4 } = {}) {
+    let e = this._fortune;
+    if (!e) {
+      e = this._fortune = document.createElement('div'); e.id = 'fortune';
+      e.innerHTML = '<div class="say">THE FORTUNE BALL SAYS</div><div class="ball"><img alt="" draggable="false"><div class="win"></div></div><div class="fine"></div>';
+      this.root.appendChild(e);
+    }
+    const img = e.querySelector('img'), w = e.querySelector('.win');
+    e.classList.toggle('hasPic', !!pic);
+    if (pic && img.getAttribute('src') !== `assets/img/${pic}`) img.src = `assets/img/${pic}`;
+    const k = pic ? { x: 0.5, y: 0.5, size: 0.3, ...(win || {}) } : { x: 0.5, y: 0.5, size: 0.8 };
+    w.style.left = `${k.x * 100}%`; w.style.top = `${k.y * 100}%`; w.style.width = w.style.height = `${k.size * 100}%`;
+    w.replaceChildren(canvas);
+    e.querySelector('.fine').textContent = fine;
+    e.classList.remove('on'); void e.offsetWidth; e.classList.add('on');
+    clearTimeout(this._fortuneT); this._fortuneT = setTimeout(() => e.classList.remove('on'), hold * 1000);
+  }
+  // a bottle rocket went off: a ring out to its reach (a fraction of the screen's height) and a flash
+  blast(u, v, reach) {
+    const d = document.createElement('div');
+    d.className = 'blast';
+    d.style.left = `${u * 100}%`; d.style.top = `${v * 100}%`;
+    d.style.setProperty('--reach', `${(reach * 60).toFixed(2)}em`);
+    d.innerHTML = '<i></i><b></b>';
+    this.root.querySelector('#hitFx').appendChild(d);
+    setTimeout(() => d.remove(), 1000);
+  }
   // the throw crosshair while you hold a losing cap: a = { u, v, target } or null to hide
   aim(a) {
     const el = this.root.querySelector('#aim');
@@ -277,6 +470,9 @@ export class Hud {
     el.style.left = `${a.u * 100}%`; el.style.top = `${a.v * 100}%`;
     el.style.setProperty('--steady', (a.steady || 0).toFixed(3));
     el.classList.toggle('tired', !!a.tired);
+    // a bottle rocket is armed: a ring as wide as its reach (a fraction of the screen's height)
+    el.classList.toggle('rocket', a.reach > 0);
+    if (a.reach > 0) el.style.setProperty('--reach', `${(a.reach * 60).toFixed(2)}em`);
     const label = a.target ? `${a.target.name} +${a.pts ?? a.target.points}` : a.fly ? 'THE FLY +???' : '';
     const sp = el.querySelector('span');
     if (sp.textContent !== label) sp.textContent = label;
@@ -586,9 +782,45 @@ export class Hud {
   // the radio control: where the slider sits, and whether it is muted
   setMusic(vol, mute) {
     const e = this.el, off = !!mute || vol <= 0;
-    if (document.activeElement !== e.musicVol) e.musicVol.value = Math.round(vol * 100);
     e.music.classList.toggle('muted', off);
     e.musicBtn.title = off ? 'The radio is muted: click to turn it back on (M)' : 'Mute the radio (M)';
+    if (this.settingsOpen) this.setSettings({ music: vol, mute: !!mute });
+  }
+
+  // ---------- the settings menu ----------
+  // values: { master, music, tone, shake } 0..1, { mute, full } true or false, canFull: whether full screen is on offer
+  settings(values = {}) {
+    const s = this.el.settings;
+    this.setSettings(values);
+    if (this.settingsOpen) return;
+    this.settingsOpen = true;
+    torn(s.querySelector('.paper'), 0.8, 14);
+    s.classList.add('on'); restart(s, 'pop');
+    // while it is open the keyboard belongs to it: Esc or Enter shuts it, M still mutes, nothing else reaches the game
+    this._setKey = (e) => {
+      if (e.key === 'Escape' || (e.key === 'Enter' && !e.target?.closest?.('button'))) { e.stopPropagation(); e.preventDefault(); this.closeSettings(); }
+      else if (e.key !== 'm' && e.key !== 'M') e.stopPropagation();
+    };
+    window.addEventListener('keydown', this._setKey, true);
+  }
+  setSettings(values = {}) {
+    const s = this.el.settings;
+    for (const inp of s.querySelectorAll('input[data-k]')) {
+      const v = values[inp.dataset.k];
+      if (v === undefined) continue;
+      if (inp.type === 'checkbox') inp.checked = !!v;
+      else { if (document.activeElement !== inp) inp.value = Math.round(v * 100); inp.parentElement.querySelector('b').textContent = `${Math.round(v * 100)}%`; }
+    }
+    if (values.mute !== undefined) s.classList.toggle('muted', !!values.mute);
+    if (values.canFull !== undefined) s.querySelector('.chk.full').style.display = values.canFull ? '' : 'none';
+  }
+  closeSettings() {
+    if (!this.settingsOpen) return;
+    this.settingsOpen = false;
+    this.el.settings.classList.remove('on', 'pop');
+    window.removeEventListener('keydown', this._setKey, true);
+    document.activeElement?.blur?.();
+    this.onSettingsClosed?.();
   }
   setStamps(n, total) {
     this.el.stampN.textContent = `${n}/${total}`;
@@ -601,11 +833,13 @@ export class Hud {
   // A stamp earned: it slams down in the middle of the screen, sits there a moment, then shrinks away into the STAMPS
   // button. hold = seconds it sits, size = how big (1 = usual), y = where its middle is down the screen (0 top, 1 bottom).
   // onLand runs as it hits (the shake), onArrive as it reaches the button. It never takes a click: the game goes on under it.
-  stampSlam({ name, kind = 'discovery', reward = '', n = 0, total = 0, hold = 1.5, size = 1, y = 0.36, onLand = null, onArrive = null }) {
+  // The same slam announces a cassette: head = the small line on top, line = the one underneath, badge = what is drawn
+  // in place of the ink stamp, to() = where it flies off to ({ x, y } in page pixels) instead of the STAMPS button.
+  stampSlam({ name, kind = 'discovery', reward = '', n = 0, total = 0, hold = 1.5, size = 1, y = 0.36, onLand = null, onArrive = null, head = 'STAMP EARNED!', line = null, badge = '', to = null, cls = '' }) {
     const d = document.createElement('div');
-    d.className = `stampSlam ${kind}`;
-    d.innerHTML = `<i class="ring"></i><div class="paper"></div><div class="ink"><b>★</b><span>${INK_WORD[kind] || 'STAMPED'}</span></div>`
-      + `<div class="tx"><span class="k">STAMP EARNED!</span><b class="nm">${name}</b><span class="s">${[reward, `${n} OF ${total}`, 'BOOKLET: B'].filter(Boolean).join(' · ')}</span></div>`;
+    d.className = `stampSlam ${kind} ${cls}`;
+    d.innerHTML = `<i class="ring"></i><div class="paper"></div>${badge ? `<div class="bdg">${badge}</div>` : `<div class="ink"><b>★</b><span>${INK_WORD[kind] || 'STAMPED'}</span></div>`}`
+      + `<div class="tx"><span class="k">${head}</span><b class="nm">${name}</b><span class="s">${line ?? [reward, `${n} OF ${total}`, 'BOOKLET: B'].filter(Boolean).join(' · ')}</span></div>`;
     d.style.setProperty('--r', `${(Math.random() * 7 - 3.5).toFixed(1)}deg`);
     d.style.setProperty('--size', size);
     d.style.top = `${y * 100}%`;
@@ -615,8 +849,9 @@ export class Hud {
     setTimeout(() => {
       // off to the booklet: it shrinks toward the STAMPS button
       const a = d.getBoundingClientRect(), b = this.el.stampBtn.getBoundingClientRect();
-      d.style.setProperty('--dx', `${(b.left + b.width / 2 - a.left - a.width / 2).toFixed(1)}px`);
-      d.style.setProperty('--dy', `${(b.top + b.height / 2 - a.top - a.height / 2).toFixed(1)}px`);
+      const p = to?.() || { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+      d.style.setProperty('--dx', `${(p.x - a.left - a.width / 2).toFixed(1)}px`);
+      d.style.setProperty('--dy', `${(p.y - a.top - a.height / 2).toFixed(1)}px`);
       d.classList.add('fly');
       setTimeout(() => { d.remove(); onArrive?.(); }, 430);
     }, SLAM_MS + hold * 1000);

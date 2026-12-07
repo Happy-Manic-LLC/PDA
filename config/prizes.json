@@ -6,12 +6,12 @@
     "{count} prints the bottle number as 1ST, 2ND, 9TH...",
     "finePrint: shown in the HUD starburst, never on the cap.",
     "win: shown in the starburst under YOU WON! Leave it out for losers.",
-    "award: cents (cash), points (toward the jet) or bottles (added to the six-pack).",
+    "award: cents (cash), points (toward the jet), bottles (added to the six-pack) or cassette (a random cassette single you do not own; see free-cassette).",
     "next: the id of the cap that always comes right after this one.",
-    "onlyIf: highHeartRate = only rolled when the heart rate is high (milestone 3).",
+    "onlyIf: highHeartRate = only rolled when the heart rate is high (milestone 3). cassetteLeft = only rolled while there is a cassette single you do not own.",
     "smudged: always printed smeared.",
     "economy: every cap you read pays basePoints (a random amount in the range), raised by the bonuses: streak (+streakStep for each pop in a row without a sloppy pop, slip or foam-over, up to streakMax), a clean pop (popped between heartbeats; its size is in the tuning panel under Clean pop) and squirm (bladder above squirmFrom, up to squirmBonusAt100 at 100%).",
-    "catalog: mail-in prizes you earn as your total jet points pass each amount. They go on your prize board.",
+    "Points are spent in the prize catalogue: its items and prices are in config/catalogue.json. grandPrize here is only used if that file has no grand prize.",
     "letter: a cap that carries one letter of the word in letters.word. Spell the whole word (repeated letters need repeat caps) to win letters.reward.",
     "collect: true puts a won prize on your prize board.",
     "table: which bottles draw this cap. Leave it out for the main table (most bottles). \"table\": \"fun\" is the fun size table the mini bottle draws from. A bottle type picks its table with prizeTable in config/bottles.json."
@@ -62,6 +62,7 @@
     { "id": "used-ice-machine", "lines": ["USED ICE", "MACHINE"], "size": "big", "weight": 2, "win": "USED ICE MACHINE", "collect": true },
     { "id": "free-submarine", "lines": ["FREE", "SUBMARINE*"], "size": "big", "weight": 1, "win": "FREE SUBMARINE", "finePrint": "*Pickup only", "collect": true },
     { "id": "free-jet", "lines": ["FREE JET*"], "size": "big", "weight": 0, "win": "FREE JET", "finePrint": "*Pilot, fuel, and runway sold separately", "collect": true },
+    { "id": "free-cassette", "lines": ["FREE", "CASSETTE", "SINGLE"], "size": "big", "weight": 8, "onlyIf": "cassetteLeft", "win": "A CASSETTE SINGLE", "finePrint": "Be kind, rewind. Find it by the boom box.", "award": { "cassette": 1 } },
     { "id": "letter-f", "lines": ["LETTER", "F", "COLLECT!"], "size": "big", "weight": 14, "letter": "F", "win": "LETTER F", "finePrint": "Spell FIGHTER JET to win!" },
     { "id": "letter-i", "lines": ["LETTER", "I", "COLLECT!"], "size": "big", "weight": 14, "letter": "I", "win": "LETTER I", "finePrint": "Spell FIGHTER JET to win!" },
     { "id": "letter-g", "lines": ["LETTER", "G", "COLLECT!"], "size": "big", "weight": 14, "letter": "G", "win": "LETTER G", "finePrint": "Spell FIGHTER JET to win!" },
@@ -95,56 +96,6 @@
     "squirmFrom": 0.5,
     "squirmBonusAt100": 1
   },
-  "catalog": [
-    {
-      "points": 900,
-      "name": "STICKER"
-    },
-    {
-      "points": 2200,
-      "name": "KEYCHAIN"
-    },
-    {
-      "points": 4200,
-      "name": "TRUCKER HAT"
-    },
-    {
-      "points": 7000,
-      "name": "T-SHIRT"
-    },
-    {
-      "points": 11000,
-      "name": "SUNGLASSES"
-    },
-    {
-      "points": 16000,
-      "name": "DENIM JACKET"
-    },
-    {
-      "points": 25000,
-      "name": "BOOMBOX"
-    },
-    {
-      "points": 50000,
-      "name": "MOUNTAIN BIKE"
-    },
-    {
-      "points": 100000,
-      "name": "LEATHER JACKET"
-    },
-    {
-      "points": 250000,
-      "name": "GO-KART"
-    },
-    {
-      "points": 1000000,
-      "name": "SPEEDBOAT"
-    },
-    {
-      "points": 7000000,
-      "name": "FIGHTER JET"
-    }
-  ],
   "letters": {
     "word": "FIGHTER JET",
     "reward": {

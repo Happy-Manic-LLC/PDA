@@ -149,7 +149,7 @@ export function reprintTops() {
   for (const pair of PRINTED.values()) for (const p of pair) if (p && p.size !== T.labels.capPrint) drawPrint(p);
 }
 
-function linerCanvas(sheet, lines, size, flaw, smudged, contrast = 1) {
+export function linerCanvas(sheet, lines, size, flaw, smudged, contrast = 1) {
   const S = 512;
   const c = document.createElement('canvas'); c.width = c.height = S;
   const x = c.getContext('2d');

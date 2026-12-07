@@ -1,0 +1,22 @@
+{
+  "bottle-rockets": {
+    "file": "bottle-rockets.webp",
+    "w": 512,
+    "h": 310
+  },
+  "bucket": {
+    "file": "bucket.webp",
+    "w": 457,
+    "h": 512
+  },
+  "slingshot": {
+    "file": "slingshot.webp",
+    "w": 512,
+    "h": 474
+  },
+  "stress-ball": {
+    "file": "stress-ball.webp",
+    "w": 498,
+    "h": 512
+  }
+}

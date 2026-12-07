@@ -306,6 +306,8 @@ export function buildGui(sound, hooks = {}) {
     mix.add(R, 'roundHigh', 1000, 16000, 50).name('Shooting round: opens up to (Hz)');
     mix.add(R, 'awayVolume', 0, 1, 0.01).name('Bathroom: how much gets through the door');
     mix.add(R, 'awayCut', 100, 3000, 10).name('Bathroom: nothing above (Hz)');
+    mix.add(R, 'phonesLevel', 0, 2.5, 0.01).name('Headphones: clear sound level');
+    mix.add(R, 'phonesRoom', 0, 1, 0.01).name('Headphones: room tone that gets in');
     mix.add(R, 'brokenLow', 100, 2000, 10).name('Broken boom box: nothing below (Hz)');
     mix.add(R, 'brokenHigh', 800, 8000, 50).name('Broken boom box: nothing above (Hz)');
     mix.add(R, 'warble', 0, 3, 0.01).name('Broken boom box: warble');
@@ -402,6 +404,81 @@ export function buildGui(sound, hooks = {}) {
   stp.add(T.stamps, 'afterPop', 0, 2, 0.05).name('Wait after a pop before it lands (s)');
   if (hooks.testStamp) stp.add({ c: () => { sound.unlock(); hooks.testStamp(); } }, 'c').name('▶ Slam a test stamp (earns nothing)');
 
+  const ctl = gui.addFolder('Catalogue & parcels').close();
+  ctl.add(T.catalogue, 'delay', 0, 12, 1).name('A parcel arrives this many bottles after you order');
+  ctl.add(T.catalogue, 'parcelX', 0.05, 0.95, 0.005).name('Parcel lands: across the picture (0 left, 1 right)');
+  ctl.add(T.catalogue, 'parcelY', 0.5, 1, 0.005).name('Parcel lands: down the picture (its bottom edge)');
+  ctl.add(T.catalogue, 'parcelSize', 0.5, 2, 0.05).name('Parcel size');
+  ctl.add(T.catalogue, 'markX', 0.05, 0.95, 0.005).name('ORDER NOW flash: across the picture');
+  ctl.add(T.catalogue, 'markY', 0.4, 1, 0.005).name('ORDER NOW flash: down the picture');
+  ctl.add(T.catalogue, 'markSize', 0, 2, 0.05).name('ORDER NOW flash: size (0 = off)');
+  ctl.add(T.catalogue, 'tipDelay', 0.2, 4, 0.1).name('Tip: mouse must rest on the catalogue this long (s)');
+  ctl.add(T.catalogue, 'tipOpens', 0, 20, 1).name('Tip: stop after the catalogue was opened this often (0 = never show)');
+  ctl.add(T.catalogue, 'clickMs', 100, 1500, 10).name('Desk click: longest press that still opens it (ms)');
+  ctl.add(T.catalogue, 'clickMove', 2, 60, 1).name('Desk click: furthest the mouse may move (px)');
+  if (hooks.openCatalogue) {
+    const cmsg = { msg: 'Items and prices: config/catalogue.json' };
+    let cmsgCtl = null;
+    const say = (s) => { cmsg.msg = s || ''; cmsgCtl?.updateDisplay(); };
+    ctl.add({ c: () => { sound.unlock(); say(hooks.openCatalogue()); } }, 'c').name('▶ Open the catalogue (C)');
+    ctl.add({ c: () => hooks.addPoints(1000) }, 'c').name('Give 1,000 points');
+    ctl.add({ c: () => say(hooks.deliverNow()) }, 'c').name('Deliver every order now');
+    ctl.add({ c: () => say(hooks.resetCatalogue()) }, 'c').name('Reset the catalogue (owned, orders, circle)');
+    ctl.add({ c: async () => say(await hooks.reloadCatalogue()) }, 'c').name('Reload catalogue.json');
+    cmsgCtl = ctl.add(cmsg, 'msg').name('').disable();
+  }
+
+  const pz = gui.addFolder('Prizes that do things').close();
+  const PZ = T.prizes;
+  pz.add(PZ, 'ballCalm', 0, 0.3, 0.01).name('Stress ball: caffeine off per squeeze (0.07 = about 8 BPM)');
+  pz.add(PZ, 'ballCooldown', 0, 180, 1).name('Stress ball: rest between squeezes (s)');
+  pz.add(PZ, 'braceWindow', 1, 2, 0.01).name('Wrist brace: clean pop window × this');
+  pz.add(PZ, 'fortuneRight', 0.5, 1, 0.01).name('Fortune ball: how often it is right');
+  pz.add(PZ, 'fortuneMom', 0, 1, 0.01).name('Fortune ball: how often it says ASK YOUR MOM');
+  pz.add(PZ, 'antacidMin', 0, 6, 0.1).name('Antacids: only work once this full (bottles)');
+  pz.add(PZ, 'petHappyFor', 1, 30, 1).name('Pet: happy for this many bottles after a meal');
+  pz.add(PZ, 'petPay', 0, 100, 1).name('Pet: points added to every cap while happy');
+  pz.add(PZ, 'petBeep', 3, 60, 1).name('Pet: a hungry pet beeps every (s)');
+  pz.add(PZ, 'slingSway', 0, 1, 0.05).name('Slingshot: crosshair wander × this');
+  pz.add(PZ, 'slingSpeed', 0.2, 1, 0.05).name('Slingshot: flight time × this');
+  pz.add(PZ, 'slingPoints', 1, 3, 0.05).name('Slingshot: hit points × this');
+  pz.add(PZ, 'hoopPoints', 0, 10000, 50).name('Hoop: round points for a cap through it');
+  pz.add(PZ, 'hoopAgain', 0, 1, 0.05).name('Hoop: later ones in the same round pay this much of that');
+  pz.add(PZ, 'hoopRadius', 0.005, 0.1, 0.001).name('Hoop: size of the hole (of the picture height)');
+  pz.add(PZ, 'rocketRadius', 0.02, 0.4, 0.005).name('Bottle rocket: blast reach (of the picture height)');
+  if (hooks.grantPrize) {
+    const pmsg = { msg: 'Where each prize sits: "place" in config/catalogue.json' };
+    let pmsgCtl = null;
+    const psay = (s) => { pmsg.msg = s || ''; pmsgCtl?.updateDisplay(); };
+    const pick = { id: hooks.prizeIds()[0] || '' };
+    pz.add(pick, 'id', hooks.prizeIds()).name('Prize');
+    pz.add({ c: () => psay(hooks.grantPrize(pick.id)) }, 'c').name('▶ Grant this prize now');
+    pz.add({ c: () => psay(hooks.grantPrize(null)) }, 'c').name('Grant every prize now');
+    pz.add({ c: () => psay(hooks.resetPrizes()) }, 'c').name('Reset all prizes (none owned, nothing ordered)');
+    pz.add({ c: () => psay(hooks.hungryPet()) }, 'c').name('Make the pet hungry now');
+    pmsgCtl = pz.add(pmsg, 'msg').name('').disable();
+  }
+
+  const tp = gui.addFolder('Cassettes & the tape deck').close();
+  tp.add(T.tapes, 'bottles', 1, 50, 1).name('Bottles of a brand that earn its cassette');
+  tp.add(T.tapes, 'capPoints', 0, 2000, 10).name('The cassette cap pays this once you own them all');
+  tp.add(T.tapes, 'pileX', -0.1, 0.1, 0.001).name('Cassettes by the boom box: across');
+  tp.add(T.tapes, 'pileY', -0.1, 0.1, 0.001).name('Cassettes by the boom box: down');
+  tp.add(T.tapes, 'pileSize', 0.2, 2, 0.01).name('Cassettes by the boom box: size');
+  if (hooks.grantTape) {
+    const tmsg = { msg: 'How rare the cassette cap is: "free-cassette" in config/prizes.json' };
+    let tmsgCtl = null;
+    const tsay = (s) => { tmsg.msg = s || ''; tmsgCtl?.updateDisplay(); };
+    const ids = hooks.tapeIds();
+    const pick = { id: ids[0] || '' };
+    if (ids.length) tp.add(pick, 'id', ids).name('Cassette');
+    tp.add({ c: () => tsay(hooks.grantTape(pick.id)) }, 'c').name('▶ Grant this cassette now');
+    tp.add({ c: () => tsay(hooks.grantTape(null)) }, 'c').name('Grant every cassette now');
+    tp.add({ c: () => tsay(hooks.resetTapes()) }, 'c').name('Reset the cassettes (none owned, every count back to 0)');
+    tp.add({ c: () => tsay(hooks.openDeck()) }, 'c').name('Open the tape deck (T)');
+    tmsgCtl = tp.add(tmsg, 'msg').name('').disable();
+  }
+
   const dbg = gui.addFolder('Debug').close();
   if (hooks.resetProgress) dbg.add({ c: () => hooks.resetProgress() }, 'c').name('Reset progress (fresh start for the next tester)');
   if (hooks.showLog) dbg.add({ c: () => hooks.showLog() }, 'c').name('Playtest sessions (copy as text)');
@@ -417,7 +494,7 @@ export function buildGui(sound, hooks = {}) {
     };
     fill();
     dbg.add({ reload: async () => { dmsg.msg = await hooks.reloadPrizes(); dmsgCtl.updateDisplay(); fill(); } }, 'reload').name('Reload prizes.json');
-    dbg.add({ add: () => hooks.addPoints(100000) }, 'add').name('Give 100,000 jet points');
+    dbg.add({ add: () => hooks.addPoints(100000) }, 'add').name('Give 100,000 points');
     dbg.add({ c: () => hooks.addCaffeine(0.3) }, 'c').name('+ Caffeine (as if 2 bottles)');
     dbg.add({ c: () => hooks.calmDown() }, 'c').name('Calm down (no caffeine)');
     dbg.add({ c: () => hooks.addFull(6) }, 'c').name('+ Fullness (as if 6 more bottles)');

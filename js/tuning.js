@@ -257,6 +257,51 @@ export const DEFAULTS = {
     shake: 0.3,             // screen shake as it lands
     afterPop: 0.9,          // seconds after a pop before one may land (so the pop's own verdict is read first)
   },
+  // the prize catalogue on the desk, and the parcels it sends (items and prices: config/catalogue.json)
+  catalogue: {
+    delay: 3,               // a parcel turns up this many bottles after you order ("allow 6 to 8 weeks")
+    parcelX: 0.775,         // where a parcel lands on the desk, across the room picture (0 = left edge, 1 = right)...
+    parcelY: 0.86,          // ...and down it (the bottom of the box)
+    parcelSize: 1,          // how big the parcel is
+    // the small flash that says you can afford something: it sits on the catalogue's near left corner, out of the way
+    markX: 0.262,           // across the room picture (0 = left edge, 1 = right)...
+    markY: 0.79,            // ...and down it
+    markSize: 1,            // how big it is
+    // the "click to open" tip: only once the mouse has rested on the catalogue this long (seconds)...
+    tipDelay: 1.2,
+    tipOpens: 2,            // ...and not at all once you have opened the catalogue this many times (0 = no tip, ever)
+    clickMs: 450,           // a click on the desk catalogue opens it only if the button comes up again within this long (ms)...
+    clickMove: 12,          // ...and the mouse moved less than this (pixels at the picture's own size): a missed lever is not a click
+    // the four corners of the catalogue lying on the desk, in the room picture (0-1 across, 0-1 down):
+    // far left, far right, near right, near left. A click inside opens it.
+    quad: [[0.344, 0.578], [0.713, 0.573], [0.754, 0.891], [0.2225, 0.807]],
+  },
+  // what the catalogue's prizes do (which prize does what: config/catalogue.json)
+  tapes: {
+    bottles: 10,            // open this many bottles of a brand and its cassette single is yours
+    capPoints: 250,         // the cassette cap pays this instead once you own every cassette
+    pileX: -0.012,          // the cassettes by the boom box: across from its left edge (of the room picture's width)
+    pileY: -0.012,          // ...and down from its bottom edge (of the picture's height)
+    pileSize: 0.5,          // ...and how big they are
+  },
+  prizes: {
+    ballCalm: 0.07,         // stress ball: caffeine one squeeze takes off (0.07 = about 8 BPM)
+    ballCooldown: 40,       // ...and how long it rests before the next squeeze works (seconds)
+    braceWindow: 1.15,      // wrist brace: the calm gap between heartbeats is this many times as wide
+    fortuneRight: 0.67,     // fortune ball: how often its hint is true (0.5 = a coin toss, 1 = always)
+    fortuneMom: 0.12,       // fortune ball: how often it says ASK YOUR MOM (no hint at all)
+    antacidMin: 1,          // antacids: you must be at least this full (in bottles) for one to be worth taking
+    petHappyFor: 6,         // digital pet: after a meal it is happy for this many bottles, then it beeps again
+    petPay: 15,             // ...and while happy it adds this many points to every cap you read
+    petBeep: 14,            // ...a hungry pet beeps this often (seconds)
+    slingSway: 0.6,         // slingshot: the crosshair wanders this much (1 = as without it)
+    slingSpeed: 0.65,       // ...the cap takes this much of the usual time to get there
+    slingPoints: 1.2,       // ...and every hit pays this many times as much
+    hoopPoints: 1500,       // hoop: round points for a cap through it (before the round payout scale, like the targets)
+    hoopAgain: 0.2,         // ...a second one in the same round pays this much of that
+    hoopRadius: 0.028,      // ...how big the hole is, as a fraction of the picture's height
+    rocketRadius: 0.12,     // bottle rocket: everything within this far of where it lands is hit (fraction of the picture's height)
+  },
   // the radio: music from the boom box in the room, under everything else (files: assets/audio/radio, see tools/import-radio.mjs)
   radio: {
     volume: 0.3,            // how loud the radio is at the desk, against the other sounds (the player's own slider multiplies this)
@@ -281,6 +326,8 @@ export const DEFAULTS = {
     roundHigh: 8000,        // ...and up to this
     awayVolume: 0.45,       // bathroom run: how much gets through the door
     awayCut: 380,           // bathroom run: nothing above this (Hz)
+    phonesLevel: 1.1,       // headphones (a catalogue prize): the clear sound's level (1 = the file as it is; 1.1 measures as loud as the speaker)
+    phonesRoom: 0.7,        // headphones: how much of the room tone still gets in
     brokenLow: 800,         // a destroyed boom box: thin, nothing below this (Hz)...
     brokenHigh: 2300,       // ...or above this
     warble: 1,              // a destroyed boom box: how much the pitch wobbles
