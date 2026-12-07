@@ -1,0 +1,29 @@
+{
+  "_help": "Written by tools/import-radio.mjs: the audio files in each folder. Do not edit by hand; run the tool again.",
+  "music": [
+    "action-rock-01.mp3",
+    "action-rock-02.mp3",
+    "instrumental-01.mp3",
+    "instrumental-02.mp3",
+    "lazy-afternoon-01.mp3",
+    "lazy-afternoon-02.mp3"
+  ],
+  "songs": [
+    "cardiac-event.mp3",
+    "cola-ish.mp3",
+    "ez-twist.mp3",
+    "regret-zero.mp3",
+    "smidge.mp3",
+    "trunk-temp.mp3"
+  ],
+  "jingles": [
+    "cardiac-event.mp3",
+    "cola-ish.mp3",
+    "ez-twist.mp3",
+    "regret-zero.mp3",
+    "smidge.mp3",
+    "trunk-temp.mp3"
+  ],
+  "idents": [],
+  "ambience": []
+}

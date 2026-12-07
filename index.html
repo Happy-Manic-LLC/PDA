@@ -473,6 +473,21 @@
   #clickToStart { position: absolute; inset: 0; display: none; place-items: center; background: rgba(0,0,0,.35); color: #fff3d6;
     font-size: clamp(18px, 2.6vw, 40px); cursor: pointer; text-shadow: 0 3px 0 #7a0c12; }
 
+  /* ---------- the radio's volume and mute (a player setting, so it is on the HUD and not in the tuning panel) ---------- */
+  #musicCtl { position: absolute; left: 1.6%; top: 18.5%; display: flex; align-items: center; gap: .35em; padding: .14em .5em .14em .22em; pointer-events: auto;
+    background: linear-gradient(#fff3d6, #efdcae); border: .14em solid #1d3b80; border-radius: 1.2em; transform: rotate(-1.5deg);
+    box-shadow: 0 .2em .25em rgba(0,0,0,.5); opacity: .8; transition: opacity .2s; }
+  #musicCtl:hover, #musicCtl:focus-within { opacity: 1; }
+  #musicCtl .mute { position: relative; width: 1.55em; height: 1.55em; padding: 0; border: 0; border-radius: 50%; cursor: pointer; background: #1d3b80; color: #ffcf1a;
+    font: 1em/1.55em 'Arial Black', sans-serif; text-align: center; }
+  #musicCtl .mute:hover { filter: brightness(1.25); }
+  #musicCtl.muted .mute { background: #c8141c; color: #fff3d6; }
+  #musicCtl.muted .mute::after { content: ''; position: absolute; left: 12%; right: 12%; top: 46%; height: .16em; background: #fff3d6; transform: rotate(-45deg); }
+  #musicCtl input { width: 5.4em; height: 1em; margin: 0; font-size: 1em; accent-color: #c8141c; cursor: pointer; }
+  #musicCtl.muted input { opacity: .45; }
+  #musicCtl small { font-family: Impact, 'Arial Black', sans-serif; font-size: .7em; color: #16224a; opacity: .65; }
+  #hud.inRound #musicCtl { opacity: .55; }
+  #intro.on ~ #musicCtl, #away.on ~ #musicCtl { display: none; }   /* not over the opening ad or the bathroom run */
   /* ---------- proof of purchase stamps: the button, the slam, the booklet ---------- */
   .ink { --ink: #1d3b80; flex: none; width: 3.5em; height: 3.5em; border-radius: 50%; display: grid; place-content: center; text-align: center; color: var(--ink);
     border: .2em solid var(--ink); box-shadow: inset 0 0 0 .13em #fff3d6, inset 0 0 0 .24em var(--ink); transform: rotate(var(--r, -8deg)); opacity: .88;

@@ -325,6 +325,20 @@ These 23 sounds are synthesized in `js/audio.js`, so there is nothing to credit.
 | `tap` | Tap on the glass (settling a shaken bottle) |
 | `stamp` | Stamp thunk (a proof of purchase stamp earned) |
 
+The room tone (`js/roomtone.js`) is also made in code: a soft room rumble, the fridge hum, a distant lawnmower and bird calls, each with a slider under **Room tone** on the Sound page. So is the burst of static between radio items (`js/radio.js`). A recording in `assets/audio/ambience` replaces the made-up room tone; there is none at present.
+
+## The radio
+
+The music is the project's own: it is copied from `../audio/radio` by `node tools/import-radio.mjs`, and the README in that folder says how the files were made (MP3, 128 kbps, about -16 LUFS). Each file has a **use** tick and a **▶** button under **Radio files** on the Sound page. Where the music itself came from, and its licence, is not recorded here.
+
+| Folder | Files | What they are |
+|---|---|---|
+| `assets/audio/radio/music` | `action-rock-01`, `action-rock-02` | Instrumental loops for shooting rounds (about 20.7 s each) |
+| `assets/audio/radio/music` | `instrumental-01`, `instrumental-02`, `lazy-afternoon-01`, `lazy-afternoon-02` | Instrumental loops for opening bottles (about 20.7 s each) |
+| `assets/audio/radio/songs` | `cardiac-event`, `cola-ish`, `ez-twist`, `regret-zero`, `smidge`, `trunk-temp` | Full brand songs with vocals (streamed when played) |
+| `assets/audio/radio/jingles` | the same six names | A 20 second cut of each song, for ad breaks; matched to the brand by file name |
+| `assets/audio/radio/idents` | none yet | Station idents |
+
 ## Downloads not used
 
 31 of the 105 downloads in `sfx` are not in the game (alternates that were not picked). They are not listed here.

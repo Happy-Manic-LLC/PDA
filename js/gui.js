@@ -275,6 +275,81 @@ export function buildGui(sound, hooks = {}) {
   snd.add(T.sound, 'heartFull', 80, 200, 1).name('Heartbeat full at (BPM)');
   snd.add(T.sound, 'heartMuffle', 0, 1, 0.01).name('Racing heart muffles the room');
   snd.add(T.sound, 'heartPump', 0, 0.9, 0.01).name('Room ducks on each heartbeat');
+  // ---------- the radio and the room tone ----------
+  if (hooks.radio) {
+    const radio = hooks.radio, R = T.radio, A = T.ambience;
+    const rf = snd.addFolder('Radio (music from the boom box)').close();
+    const air = { now: '' };
+    rf.add(air, 'now').name('On air').disable().listen();
+    setInterval(() => { if (!gui._hidden) air.now = radio.nowPlaying; }, 500);
+    rf.add({ c: () => { sound.unlock(); radio.start(); radio.skip(); } }, 'c').name('▶ Skip to the next item');
+    rf.add(R, 'volume', 0, 1, 0.01).name('Radio volume (against everything else)');
+    rf.add(R, 'songChance', 0, 1, 0.01).name('How often a full song plays (0.2 = one music item in five)');
+    rf.add(R, 'playsMin', 1, 8, 1).name('An instrumental loops at least (times)');
+    rf.add(R, 'playsMax', 1, 8, 1).name('...and at most (times)');
+    rf.add(R, 'brandGap', 0, 900, 5).name('Jingle of the brand you opened: at most every (s)');
+    rf.add(R, 'identChance', 0, 1, 0.05).name('Station ident in a break: chance (when there are any)');
+    rf.add(R, 'staticLen', 0, 1.5, 0.01).name('Static between items (s)');
+    rf.add(R, 'staticLevel', 0, 3, 0.01).name('Static loudness');
+    rf.add(R, 'roundMatch').name('Shooting-round loops: file names with');
+    const mix = rf.addFolder('The speaker and the mix').close();
+    mix.add(R, 'low', 60, 1500, 5).name('Small speaker: nothing below (Hz)');
+    mix.add(R, 'high', 1000, 12000, 50).name('Small speaker: nothing above (Hz)');
+    mix.add(R, 'reverb', 0, 1, 0.01).name('Room reverb');
+    mix.add(R, 'pan', 0, 1.5, 0.01).name('How far to its side of the room (0 = centre)');
+    mix.add(R, 'duckPop', 0, 1, 0.01).name('On a pop it dips to (1 = no dip)');
+    mix.add(R, 'duckReveal', 0, 1, 0.01).name('On a cap reveal it dips to');
+    mix.add(R, 'duckHold', 0.1, 2, 0.01).name('The dip lasts (s)');
+    mix.add(R, 'duckBack', 0.1, 3, 0.01).name('...and comes back over (s)');
+    mix.add(R, 'roundBoost', 0.5, 3, 0.01).name('Shooting round: louder by (x)');
+    mix.add(R, 'roundLow', 40, 1500, 5).name('Shooting round: opens down to (Hz)');
+    mix.add(R, 'roundHigh', 1000, 16000, 50).name('Shooting round: opens up to (Hz)');
+    mix.add(R, 'awayVolume', 0, 1, 0.01).name('Bathroom: how much gets through the door');
+    mix.add(R, 'awayCut', 100, 3000, 10).name('Bathroom: nothing above (Hz)');
+    mix.add(R, 'brokenLow', 100, 2000, 10).name('Broken boom box: nothing below (Hz)');
+    mix.add(R, 'brokenHigh', 800, 8000, 50).name('Broken boom box: nothing above (Hz)');
+    mix.add(R, 'warble', 0, 3, 0.01).name('Broken boom box: warble');
+    mix.add({ c: () => { sound.unlock(); radio.start(); radio.knock(true); } }, 'c').name('▶ Break the boom box (and skip)');
+    mix.add({ c: () => { radio.broken = false; } }, 'c').name('Mend it');
+    mix.add({ c: () => { sound.unlock(); radio.duck('pop'); } }, 'c').name('▶ Dip as on a pop');
+    // every file, by folder: a tick to use it, a button to hear it through the radio, and for instrumentals a button for the loop join
+    const none = 'none yet: add files to the project\'s audio folder, then run  node tools/import-radio.mjs';
+    const FOLDERS = [
+      ['music', 'Radio files: instrumental loops'], ['songs', 'Radio files: full songs'], ['jingles', 'Radio files: jingles (ad breaks)'],
+      ['idents', 'Radio files: station idents'], ['ambience', 'Room tone files (one replaces the made-up room tone)'],
+    ];
+    R.files ??= {};
+    for (const [folder, title] of FOLDERS) {
+      const names = radio.list[folder] || [];
+      const fo = snd.addFolder(`${title} (${names.length})`).close();
+      if (!names.length) { fo.add({ msg: none }, 'msg').name('').disable(); continue; }
+      const use = {};
+      for (const name of names) {
+        const key = `${folder}/${name}`;
+        use[name] = R.files[key] !== false;
+        const c = fo.add(use, name).name(`use ${name.replace(/\.[a-z0-9]+$/i, '')}`).onChange((v) => { if (v) delete R.files[key]; else R.files[key] = false; });
+        if (folder === 'ambience') continue;
+        const btn = (text, tip, seam) => {
+          const b = document.createElement('button');
+          b.textContent = text; b.title = tip;
+          b.style.cssText = 'margin-left:6px;padding:0 8px;cursor:pointer;';
+          b.onclick = (e) => { e.stopPropagation(); sound.unlock(); radio.audition(key, seam); };
+          c.$widget.appendChild(b);
+        };
+        btn('▶', `Play ${name} on the radio now`, false);
+        if (folder === 'music') btn('⟲', 'Hear the loop join: the last 4 s of one pass into the first 4 s of the next', true);
+      }
+    }
+    const rt = snd.addFolder('Room tone (birds, a mower, the fridge)').close();
+    rt.add(A, 'volume', 0, 2, 0.01).name('Room tone volume');
+    rt.add(A, 'birds', 0, 3, 0.01).name('Birds outside');
+    rt.add(A, 'birdsPerMin', 1, 60, 1).name('Bird calls a minute (about)');
+    rt.add(A, 'mower', 0, 3, 0.01).name('Distant lawnmower');
+    rt.add(A, 'fridge', 0, 3, 0.01).name('Fridge hum');
+    rt.add(A, 'air', 0, 3, 0.01).name('The room itself (soft rumble)');
+    rt.add(A, 'awayVolume', 0, 1, 0.01).name('Heard from the bathroom');
+  }
+
   const labels = {
     pop: 'Pop (cap off)', open: 'Open (pop with tail)', hiss: 'Hiss', clink: 'Clink (cap lands, shaky opener knocks the cap)',
     clunk: 'Clunk (bottle set down)', glug: 'Glug (drink)', burp: 'Burp (after drinking)', fizz: 'Fizz loop', spray: 'Spray (foam-over)', heart: 'Heartbeat (racing heart, one beat cut per thump)', flush: 'Flush (bathroom)', pee: 'Relief (bathroom, cut to 3 s)', ricochet: 'Ricochet (old cap fling metal hit)', run: 'Running to the bathroom', door: 'Bathroom door slam', tink: 'Tink (cap taps glass without breaking it)',

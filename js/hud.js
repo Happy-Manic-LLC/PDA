@@ -135,6 +135,7 @@ export class Hud {
         <div class="fine">No purchase necessary.* &nbsp; *Purchase necessary.</div>
         <button class="coupon"><span class="sc">✂</span>CLICK TO ENTER<small>or press Space</small></button>
       </div>
+      <div id="musicCtl"><button class="mute" title="Mute the radio (M)">♪</button><input type="range" min="0" max="100" step="1" value="60" title="Radio volume" aria-label="Radio volume"><small>M</small></div>
       <div id="titleCard"><div class="t">PLEASE<br>DRINK<br>AGAIN</div><div class="s">you didn't win. keep going.</div></div>
       <div id="shakenTag"><div class="t">SHAKEN!</div><div class="s">tap the bottle to settle it</div><div class="bar"><i></i></div></div>
       <div id="beatRing"><i></i></div>
@@ -194,7 +195,14 @@ export class Hud {
       card: q('#statsCard'), cardHead: q('#statsCard .head'), cardRows: q('#statsCard .rows'), cardBtn: q('#statsCard .next'),
       stampBtn: q('#stampBtn'), stampN: q('#stampBtn .n'), stampSlams: q('#stampSlams'),
       booklet: q('#booklet'), bookPages: q('#booklet .pages'), bookCount: q('#booklet .count'),
+      music: q('#musicCtl'), musicBtn: q('#musicCtl .mute'), musicVol: q('#musicCtl input'),
     });
+    // the radio's volume and mute: the one thing on the HUD that is a setting. onMusic({ vol }) or onMusic({ mute: 'toggle' })
+    this.onMusic = null;
+    for (const ev of ['pointerdown', 'pointerup', 'click']) this.el.music.addEventListener(ev, (e) => e.stopPropagation());
+    this.el.musicBtn.addEventListener('click', () => { this.onMusic?.({ mute: 'toggle' }); this.el.musicBtn.blur(); });
+    this.el.musicVol.addEventListener('input', () => this.onMusic?.({ vol: this.el.musicVol.value / 100 }));
+    this.el.musicVol.addEventListener('change', () => this.el.musicVol.blur());
     this.bookletOpen = false;
     q('#booklet .burst').style.clipPath = starPolygon(16, 0.7);
     q('#booklet .close').addEventListener('click', () => this.closeBooklet());
@@ -575,6 +583,13 @@ export class Hud {
 
   // ---------- proof of purchase stamps ----------
   // the STAMPS button under the prize panels: appears with your first stamp
+  // the radio control: where the slider sits, and whether it is muted
+  setMusic(vol, mute) {
+    const e = this.el, off = !!mute || vol <= 0;
+    if (document.activeElement !== e.musicVol) e.musicVol.value = Math.round(vol * 100);
+    e.music.classList.toggle('muted', off);
+    e.musicBtn.title = off ? 'The radio is muted: click to turn it back on (M)' : 'Mute the radio (M)';
+  }
   setStamps(n, total) {
     this.el.stampN.textContent = `${n}/${total}`;
     const b = this.el.stampBtn;

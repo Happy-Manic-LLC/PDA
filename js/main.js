@@ -9,6 +9,8 @@ import { Cap, CAP_R, CAP_H, reprintTops } from './cap.js';
 import { kits } from './kits.js';
 import { Opener } from './opener.js';
 import { Sound } from './audio.js';
+import { Radio } from './radio.js';
+import { RoomTone } from './roomtone.js';
 import { Foam, FoamHead, Shake } from './fx.js';
 import { buildGui } from './gui.js';
 import { fillPlaceholders } from './dotmatrix.js';
@@ -39,6 +41,9 @@ function loadImage(src) {
 async function main() {
   await loadTuning();
   const sound = new Sound();
+  // the radio and the room tone: only two small lists are read here; the music itself loads once the game is going
+  const radio = new Radio(sound), roomTone = new RoomTone(sound);
+  sound.onPop = () => radio.duck('pop');
   const [plate, sheet] = await Promise.all([
     loadImage('assets/img/room-empty.webp'),
     loadImage('assets/img/cap-sheet.png'),
@@ -47,7 +52,9 @@ async function main() {
     bottles.load(),
     kits.load(),
     stamps.load(),
+    radio.init(),
   ]);
+  roomTone.setFiles(radio.list.ambience);
   if (new URLSearchParams(location.search).get('kits') === 'demo') kits.demo(true, bottles.types);   // made-up label art, to try the layout
   $('loading').remove();
 
@@ -1105,6 +1112,7 @@ async function main() {
     stamps.add('bottles'); if (kind === 'clean') stamps.add('cleanPops');
     stamps.set('brands', brandIds().filter((id) => save.seenTypes[id]).length);
     stamps.emit('pop', { kind, brand: type.id, bpm: Math.round(bpm()), twist, streak: g.streak });
+    radio.request(type.name);   // a brand with a jingle: its jingle is the next ad break (not more often than every few minutes)
     // some bottles (the golden one) only pay their prize on a pop that isn't sloppy
     const lost = kind === 'sloppy' && !!type.sloppyLosesPrize && prizes.isWin(g.bottle.entry);
     logSoon();
@@ -1285,6 +1293,7 @@ async function main() {
 
   // ---------- reading the cap: pay out ----------
   function reveal(entry, lines, ruined = false, lost = false) {
+    radio.duck('reveal');
     if (g.titlePending && entry?.id === 'please-drink-again') {
       g.titlePending = false;
       setTimeout(() => { hud.titleCard(); shake.add(0.25); sound.pack(); }, 650);
@@ -1531,6 +1540,7 @@ async function main() {
     later(0.32, () => hud.away(true, forced ? "CAN'T HOLD IT!" : 'RUN!'));
     shake.add(0.25);
     const doorAt = sound.footsteps(forced ? 9 : 7, 0.25);
+    radio.setAway(true, doorAt); roomTone.setAway(true);   // the radio through a shut door (a broken boom box is mended by the time you are back)
     later(doorAt, () => hud.away(true, 'SLAM!', true));
     const peeAt = doorAt + 0.45;
     const peeLen = sound.clip('pee', { delay: peeAt, maxDur: 3.2, fade: 0.8 }) || 2.5;
@@ -1578,6 +1588,7 @@ async function main() {
           canvas.classList.remove('whipOut'); void canvas.offsetWidth; canvas.classList.add('whipIn');
           setTimeout(() => { canvas.classList.remove('whipIn'); sound.play('clunk', { gain: 0.35, rate: 0.7 }); shake.add(0.15); }, 650);
           g.away = false;
+          radio.setAway(false); roomTone.setAway(false);
         },
       });
       sound.win();
@@ -2091,6 +2102,7 @@ async function main() {
     hud.setJar(0, T.round.jarSize);
     if (T.round.repair) room.repairAll();
     room.live = true;
+    radio.setRound(true);
     g.round = {
       n: save.rounds + 1, phase: 'in', t: 0, ammo, shots: 0, hits: 0, combo: 0, bestCombo: 0, points: 0, hitIds: new Set(),
       held: null, reloadAt: 0, flights: [], pressing: false, holdT: 0, steady: 0, seed: Math.random() * 100,
@@ -2182,6 +2194,7 @@ async function main() {
       say = t.say || 'HIT!';
       const broke = room.hit(t, time);   // after the points: a broken thing is worth less from now on
       playHit(t, broke);
+      if (t.kind === 'boombox') radio.knock(broke);   // it skips to the next item; destroyed, it stays warbly until the next bathroom trip
       if (broke) { r.broke = (r.broke || 0) + 1; stamps.mark('things', t.id, 'thingsBroken', thingIds()); }
       stamps.emit('hit', { thing: t.kind, broke });
       shake.add(broke ? 0.12 : 0.05);
@@ -2263,7 +2276,7 @@ async function main() {
         ['Things in the room hit (ever)', '', `${everHit()} / ${room.total}`],
       ],
       button: 'BACK TO DRINKING ▶',
-      onContinue: () => { r.phase = 'out'; hud.round({ on: false }); },
+      onContinue: () => { r.phase = 'out'; hud.round({ on: false }); radio.setRound(false); },
     });
     sound.win();
   }
@@ -2288,6 +2301,7 @@ async function main() {
     if (r.phase === 'out') {
       if (roundK <= 0.002) {
         g.round = null;
+        radio.setRound(false);
         room.live = false;
         hud.round({ on: false });
         checkTiers(0.4); refreshProgress();
@@ -2464,6 +2478,30 @@ async function main() {
     }
   }
 
+  // ---------- the radio and the room tone ----------
+  // Both start once the game has (the first click, past the opening ad), so the music is no part of the first load.
+  let radioOn = false;
+  function updateRadio(realDt) {
+    if (!radioOn) {
+      if (sound.ctx.state !== 'running' || g.intro) return;
+      radioOn = true;
+      roomTone.start(); radio.start();
+    }
+    const box = room.things.find((t) => t.kind === 'boombox');   // it plays from the first boom box in the room
+    if (box) radio.boomboxX = box.d.x;
+    radio.update(); roomTone.update(realDt);
+  }
+  // the player's own radio volume and mute (the sticker under the cash tag, or M)
+  hud.setMusic(radio.player.vol, radio.player.mute);
+  hud.onMusic = (o) => {
+    sound.unlock();
+    if (o.mute === 'toggle') radio.setMute(!radio.player.mute); else if (o.vol != null) radio.setVolume(o.vol);
+    hud.setMusic(radio.player.vol, radio.player.mute);
+  };
+  addEventListener('keydown', (e) => {
+    if ((e.key === 'm' || e.key === 'M') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target?.closest?.('.lil-gui, textarea')) hud.onMusic({ mute: 'toggle' });
+  });
+
   function tick() {
     const nowT = performance.now(); const realDt = Math.min((nowT - lastT) / 1000, 1 / 20); lastT = nowT;
     if (g.hitstop > 0) { g.hitstop -= realDt; g.timeScale = T.feel.hitstopScale; }
@@ -2507,6 +2545,7 @@ async function main() {
     hud.setHeart(bpm(), jitter(), T.feel.heartShowBpm);
     updateBladder(realDt);
     updateStamps(realDt);
+    updateRadio(realDt);
     sound.setHeartIntensity(smooth(clamp((bpm() - T.sound.heartFrom) / Math.max(1, T.sound.heartFull - T.sound.heartFrom), 0, 1)));
     updateFlying(dt);
     updateInspect(dt);
@@ -2652,6 +2691,7 @@ async function main() {
       return ok ? `Loaded ${stamps.list.length} stamps` : 'Could not load achievements.json (see console)';
     },
     playIntro: () => { location.search = '?intro=1'; },
+    radio, roomTone,
     editor,
     spriteNames: () => Object.keys(room.sprites),
     addCaffeine: (n) => { g.caffeine = Math.max(0, g.caffeine + n); },
@@ -2678,7 +2718,7 @@ async function main() {
   // expose for debugging in the console
   window.PDA = {
     g, T, scene, camera, backdrop, room, editor, save, sound, mouse, renderer, foam, hud, prizes, opener,
-    beat, session, bottles, kits, stamps,
+    beat, session, bottles, kits, stamps, radio, roomTone,
     debug: guiHooks,   // everything the Debug folder's buttons do (forceType, unlockAll, fillJar...)
     fn: { startRound, endRound, throwRoundCap, startRun, pop, startFlip, startPutDown, startDrink, startSwap, slip, shakeBottle, shakeGap, jitter, tapBottle, bottleUnder, tryHook, logText, doingNow, writeLog,
       pickBottle, dealPack, showPack, bpm, canHook, beginArrival },

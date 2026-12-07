@@ -257,6 +257,45 @@ export const DEFAULTS = {
     shake: 0.3,             // screen shake as it lands
     afterPop: 0.9,          // seconds after a pop before one may land (so the pop's own verdict is read first)
   },
+  // the radio: music from the boom box in the room, under everything else (files: assets/audio/radio, see tools/import-radio.mjs)
+  radio: {
+    volume: 0.3,            // how loud the radio is at the desk, against the other sounds (the player's own slider multiplies this)
+    songChance: 0.2,        // how often the next music item is a full song with vocals (0.2 = about one in five; the rest are instrumentals)
+    playsMin: 3,            // an instrumental loops this many times per play, at least...
+    playsMax: 4,            // ...and at most
+    brandGap: 180,          // seconds: open a brand that has a jingle and its jingle is the next ad break, at most this often
+    identChance: 0.5,       // chance a break also plays a station ident (when there are any)
+    staticLen: 0.35,        // seconds of static between items (0 = none)
+    staticLevel: 1,         // how loud that static is
+    roundMatch: 'action',   // instrumentals with this in their file name play during shooting rounds; the others while you open bottles
+    low: 330,               // the small speaker: nothing below this (Hz)...
+    high: 3600,             // ...and nothing above this
+    reverb: 0.22,           // how much of the room is on it
+    pan: 0.8,               // how far to its side of the room it sits (0 = dead centre)
+    duckPop: 0.3,           // the radio dips to this on a pop (1 = no dip)
+    duckReveal: 0.55,       // ...and to this when a cap is read
+    duckHold: 0.55,         // seconds the dip lasts
+    duckBack: 0.9,          // seconds it takes to come back up
+    roundBoost: 1.35,       // shooting round: louder by this much
+    roundLow: 150,          // shooting round: the speaker opens down to this (Hz)
+    roundHigh: 8000,        // ...and up to this
+    awayVolume: 0.45,       // bathroom run: how much gets through the door
+    awayCut: 380,           // bathroom run: nothing above this (Hz)
+    brokenLow: 800,         // a destroyed boom box: thin, nothing below this (Hz)...
+    brokenHigh: 2300,       // ...or above this
+    warble: 1,              // a destroyed boom box: how much the pitch wobbles
+    files: {},              // files switched off on the Sound page, as 'folder/file.mp3': false
+  },
+  // the room tone under everything: a quiet suburban afternoon (made in code unless there are files in assets/audio/ambience)
+  ambience: {
+    volume: 0.5,            // the whole room tone
+    birds: 1,               // birds outside the window
+    birdsPerMin: 12,        // about how many bird calls a minute
+    mower: 0.7,             // the lawnmower a few gardens away
+    fridge: 0.35,           // the mini fridge's hum
+    air: 1,                 // the soft rumble of the room itself
+    awayVolume: 0.3,        // how much of it you hear from the bathroom
+  },
   sound: soundDefaults(),
 };
 

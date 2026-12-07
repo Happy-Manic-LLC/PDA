@@ -23,6 +23,7 @@ export class Sound {
     this.last = {};
     this.noise = this._makeNoise(2);
     this.fizz = null;
+    this.onPop = null;     // called when a cap's gas or pop sounds (the radio dips out of the way)
   }
 
   async load(base) {
@@ -182,6 +183,7 @@ export class Sound {
 
   // The seal breaking: a sharp pssst of gas that drops in pitch as the pressure goes.
   sealHiss() {
+    this.onPop?.();
     const r = this._role('psst');
     if (r.volume) {
       const t = this.ctx.currentTime;
@@ -207,6 +209,7 @@ export class Sound {
 
   popOpen({ delay = 0 } = {}) {
     if (delay > 0.005) { setTimeout(() => this.popOpen(), delay * 1000); return; }
+    this.onPop?.();
     this.popPunch();
     if (Math.random() < T.sound.openChance && this.play('open')) return;
     const a = this._fromBag('pop');
