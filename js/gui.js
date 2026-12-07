@@ -299,7 +299,7 @@ export function buildGui(sound, hooks = {}) {
     const test = { play: () => { sound.unlock(); role === 'fizz' ? sound.startFizz() : sound.play(role); } };
     fo.add(test, 'play').name('▶ Random pick (as in game)');
   }
-  const synthLabels = { clean: 'Clean pop (synth, the crisp ting on a well-timed pop)', tap: 'Tap on the glass (synth, settling a shaken bottle)', shards: 'Glass shards (synth, the tinkle on breaking glass)', punch: 'Pop punch (synth, layered on every pop)', psst: 'Gas escaping (synth, seal breaks)', creak: 'Creak (synth)', hook: 'Hook click (synth)', flip: 'Flip swish (synth)', lose: 'Lose sting (synth)', win: 'Win sting (synth)', slip: 'Slip (synth)', coin: 'Coin (deposit / cash, synth)', ding: 'Ding (opener taps the glass, synth)', steps: 'Footsteps (synth, used if the running file is off)', squirm: 'Squirming in the chair (synth)', whoosh: 'Cap in flight: whoosh (synth)', clatter: 'Missed cap clatters away (synth)', deflate: 'Blow-up chair deflating: slow hiss (synth)', boing: 'Boing (synth)', thud: 'Soft hit: thud (synth)', buzz: 'The fly buzzing (synth)', pack: 'New pack thud (synth)' };
+  const synthLabels = { stamp: 'Stamp thunk (synth, a proof of purchase stamp earned)', clean: 'Clean pop (synth, the crisp ting on a well-timed pop)', tap: 'Tap on the glass (synth, settling a shaken bottle)', shards: 'Glass shards (synth, the tinkle on breaking glass)', punch: 'Pop punch (synth, layered on every pop)', psst: 'Gas escaping (synth, seal breaks)', creak: 'Creak (synth)', hook: 'Hook click (synth)', flip: 'Flip swish (synth)', lose: 'Lose sting (synth)', win: 'Win sting (synth)', slip: 'Slip (synth)', coin: 'Coin (deposit / cash, synth)', ding: 'Ding (opener taps the glass, synth)', steps: 'Footsteps (synth, used if the running file is off)', squirm: 'Squirming in the chair (synth)', whoosh: 'Cap in flight: whoosh (synth)', clatter: 'Missed cap clatters away (synth)', deflate: 'Blow-up chair deflating: slow hiss (synth)', boing: 'Boing (synth)', thud: 'Soft hit: thud (synth)', buzz: 'The fly buzzing (synth)', pack: 'New pack thud (synth)' };
   for (const role of SYNTH_ROLES) {
     const r = T.sound.roles[role];
     const fo = snd.addFolder(synthLabels[role]).close();
@@ -318,6 +318,14 @@ export function buildGui(sound, hooks = {}) {
     };
     fo.add(test, 'play').name('▶ Play');
   }
+
+  const stp = gui.addFolder('Stamps (the slam when one is earned)').close();
+  stp.add(T.stamps, 'hold', 0.5, 4, 0.1).name('How long it stays (s)');
+  stp.add(T.stamps, 'size', 0.5, 1.6, 0.05).name('Size');
+  stp.add(T.stamps, 'y', 0.15, 0.8, 0.01).name('How far down the screen (0 top, 1 bottom)');
+  stp.add(T.stamps, 'shake', 0, 1, 0.05).name('Screen shake when it lands');
+  stp.add(T.stamps, 'afterPop', 0, 2, 0.05).name('Wait after a pop before it lands (s)');
+  if (hooks.testStamp) stp.add({ c: () => { sound.unlock(); hooks.testStamp(); } }, 'c').name('▶ Slam a test stamp (earns nothing)');
 
   const dbg = gui.addFolder('Debug').close();
   if (hooks.resetProgress) dbg.add({ c: () => hooks.resetProgress() }, 'c').name('Reset progress (fresh start for the next tester)');
@@ -355,6 +363,25 @@ export function buildGui(sound, hooks = {}) {
         .onChange((id) => { if (id !== '(as dealt)') { dmsg.msg = hooks.forceType(id); dmsgCtl.updateDisplay(); } });
       dbg.add({ c: () => { dmsg.msg = hooks.unlockAll(true); dmsgCtl.updateDisplay(); } }, 'c').name('Unlock every bottle type now');
       dbg.add({ c: () => { dmsg.msg = hooks.unlockAll(false); dmsgCtl.updateDisplay(); } }, 'c').name('Lock them again (unlock by pack number)');
+    }
+    if (hooks.unlockStamp) {
+      // proof of purchase stamps: open the booklet, stamp any one now, wipe them, show the secret ones
+      const sp = { next: '(pick one)', hidden: false };
+      let sctl = null;
+      dbg.add({ c: () => hooks.booklet() }, 'c').name('Open the stamp booklet (B)');
+      const sfill = () => {
+        // (after a reload the list is made again, in the same place)
+        const after = sctl ? sctl.domElement.nextSibling : null;
+        if (sctl) sctl.destroy();
+        sctl = dbg.add(sp, 'next', ['(pick one)', ...hooks.stampIds()]).name('Stamp this one now')
+          .onChange((id) => { if (id !== '(pick one)') { dmsg.msg = hooks.unlockStamp(id); dmsgCtl.updateDisplay(); } });
+        if (after) after.before(sctl.domElement);
+      };
+      sfill();
+      dbg.add({ c: () => { for (const id of hooks.stampIds()) hooks.unlockStamp(id); dmsg.msg = 'Every stamp stamped'; dmsgCtl.updateDisplay(); } }, 'c').name('Stamp every one now');
+      dbg.add({ c: () => { dmsg.msg = hooks.resetStamps(); dmsgCtl.updateDisplay(); } }, 'c').name('Reset all stamps');
+      dbg.add(sp, 'hidden').name('Show the hidden stamps in the booklet').onChange((v) => hooks.showHiddenStamps(v));
+      dbg.add({ c: async () => { dmsg.msg = await hooks.reloadStamps(); dmsgCtl.updateDisplay(); sp.next = '(pick one)'; sfill(); } }, 'c').name('Reload achievements.json');
     }
     const dmsgCtl = dbg.add(dmsg, 'msg').name('').disable();
   }

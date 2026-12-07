@@ -297,7 +297,7 @@ Loaded, but nothing plays it yet. A thing in the room can use it: add `ricochet`
 
 ## Made in code (no file)
 
-These 22 sounds are synthesized in `js/audio.js`, so there is nothing to credit. The names are the ones on the **Sound** page of the tuning panel.
+These 23 sounds are synthesized in `js/audio.js`, so there is nothing to credit. The names are the ones on the **Sound** page of the tuning panel.
 
 | Role | What it is |
 |---|---|
@@ -323,6 +323,7 @@ These 22 sounds are synthesized in `js/audio.js`, so there is nothing to credit.
 | `shards` | Glass shards (the tinkle on breaking glass) |
 | `clean` | Clean pop (the crisp ting on a well-timed pop) |
 | `tap` | Tap on the glass (settling a shaken bottle) |
+| `stamp` | Stamp thunk (a proof of purchase stamp earned) |
 
 ## Downloads not used
 

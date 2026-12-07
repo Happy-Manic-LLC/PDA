@@ -1,0 +1,219 @@
+{
+  "_help": [
+    "Achievements: the proof of purchase stamps in the collector's booklet (press B in the game). Edit this file and refresh the page, or press Reload achievements.json in the tuning panel (Debug folder).",
+    "To add a stamp: copy one of the blocks under stamps, give it a new id, and change what you like. No code needed.",
+    "id: never change one once players have it. Earned stamps are saved by id, and the ids are what will map to Steam achievements later. Lower case, no spaces.",
+    "name: what is printed on the stamp. description: the condition in plain words, shown under a stamp that is not earned yet.",
+    "kind: skill, discovery or failure. It decides which page of the booklet the stamp is on and the colour of its ink.",
+    "hidden: true = the booklet shows ??? until it is earned, and it never appears among the next goals on the six-pack card.",
+    "reward: { \"points\": 40 } or { \"cents\": 5 } (or both). Keep them small: a cap pays 10 to 40 points and a bottle 5 cents, and stamps must not out-earn opening bottles.",
+    "condition, first form, something that happens: { \"on\": event, \"when\": { fact: value, ... }, \"count\": 10, \"inARow\": true, \"skip\": { fact: value } }.",
+    "  on: the event (list below). when: every fact listed must match (leave it out and any such event counts). A value can be a plain value (must be equal), a list like [\"a\", \"b\"] (any of them), or a range: { \"min\": 160 }, { \"max\": 0 }, { \"above\": 160 }, { \"below\": 10 }.",
+    "  count: how many times (1 if left out); the progress is saved. inARow: true = an event of the same kind that does not match starts the count again. skip: events that neither count nor start it again.",
+    "condition, second form, a number the game keeps: { \"stat\": name, \"min\": 100 }. min can be another stat's name, for 'all of them': { \"stat\": \"brands\", \"min\": \"brandsTotal\" }.",
+    "  from (optional): where that number starts, when it is not nothing. A heart rate rests at 68, so { \"stat\": \"peakBpm\", \"min\": 180, \"from\": 68 } shows its progress bar from 68 and not from 0.",
+    "Events and their facts:",
+    "  pop (a bottle is opened): kind (clean, sloppy, plain = not judged, foam = foamed over), brand (the bottle type id from bottles.json), bpm (heart rate), twist (true for a twisted-off cap), streak.",
+    "  cap (you read what is under a cap): id (from prizes.json), win (true or false), countCap (true if it mentions your bottle count), letter, ruined (foamed over, unreadable), lost (a golden cap voided by a sloppy pop).",
+    "  round (a shooting round ends): shots, hits, misses, broke (things broken), points, combo (best run of hits).",
+    "  hit (a cap hits something in a round): thing (its kind from targets.json, or fly), broke (true if that broke it).",
+    "  run (a bathroom run ends): bottles, late (true if you did not make it), held (how full, 0 to 100).",
+    "  skid (the opener skids off a twist-off): brand.   bend (a rusty cap bends without opening): brand.   slip (the opener slips off the cap).",
+    "  pack (a six-pack is finished): slips, foam (foam-overs in that pack), opened.",
+    "Stats (numbers kept in the save, over every visit):",
+    "  bottles (opened ever), cleanPops, packs (six-packs finished), rounds (shooting rounds played), runs (bathroom runs), lateRuns (runs you did not make),",
+    "  bestRun (most bottles in one bathroom run), peakBpm (highest heart rate ever), brands / brandsTotal (different brands opened / brands there are),",
+    "  capMessages / capMessagesTotal (different cap messages read), letters / lettersTotal (different letters of the word you hold), thingsBroken / thingsTotal (different things in the room you have broken at least once)."
+  ],
+  "stamps": [
+    {
+      "id": "first_sip",
+      "name": "FIRST ONE'S FREE*",
+      "description": "Open a bottle. (*It was not free.)",
+      "kind": "discovery",
+      "hidden": false,
+      "reward": { "points": 10 },
+      "condition": { "stat": "bottles", "min": 1 }
+    },
+    {
+      "id": "winner",
+      "name": "TECHNICALLY A WINNER",
+      "description": "Find a cap that wins something.",
+      "kind": "discovery",
+      "hidden": false,
+      "reward": { "points": 15 },
+      "condition": { "on": "cap", "when": { "win": true, "ruined": false, "lost": false } }
+    },
+    {
+      "id": "six_down",
+      "name": "SIX DOWN",
+      "description": "Finish a whole six-pack.",
+      "kind": "discovery",
+      "hidden": false,
+      "reward": { "points": 20 },
+      "condition": { "stat": "packs", "min": 1 }
+    },
+    {
+      "id": "clean_living",
+      "name": "CLEAN LIVING",
+      "description": "10 clean pops in a row.",
+      "kind": "skill",
+      "hidden": false,
+      "reward": { "points": 100 },
+      "condition": { "on": "pop", "when": { "kind": "clean" }, "count": 10, "inARow": true, "skip": { "kind": "plain" } }
+    },
+    {
+      "id": "steady_hands",
+      "name": "STEADY HANDS",
+      "description": "A clean pop above 160 BPM.",
+      "kind": "skill",
+      "hidden": false,
+      "reward": { "points": 60 },
+      "condition": { "on": "pop", "when": { "kind": "clean", "bpm": { "above": 160 } } }
+    },
+    {
+      "id": "gold_standard",
+      "name": "GOLD STANDARD",
+      "description": "A clean pop on a JACKPOT GOLD.",
+      "kind": "skill",
+      "hidden": false,
+      "reward": { "points": 75 },
+      "condition": { "on": "pop", "when": { "kind": "clean", "brand": "golden" } }
+    },
+    {
+      "id": "sharpshooter",
+      "name": "SHARPSHOOTER",
+      "description": "Hit something with all six caps in one shooting round.",
+      "kind": "skill",
+      "hidden": false,
+      "reward": { "points": 80 },
+      "condition": { "on": "round", "when": { "misses": 0, "shots": { "min": 6 } } }
+    },
+    {
+      "id": "iron_bladder",
+      "name": "IRON BLADDER",
+      "description": "20 bottles in a single run, before you go.",
+      "kind": "skill",
+      "hidden": false,
+      "reward": { "points": 80 },
+      "condition": { "stat": "bestRun", "min": 20 }
+    },
+    {
+      "id": "variety_pack",
+      "name": "VARIETY PACK",
+      "description": "Open every brand at least once.",
+      "kind": "discovery",
+      "hidden": false,
+      "reward": { "points": 100 },
+      "condition": { "stat": "brands", "min": "brandsTotal" }
+    },
+    {
+      "id": "well_read",
+      "name": "WELL READ",
+      "description": "Find 20 different cap messages.",
+      "kind": "discovery",
+      "hidden": false,
+      "reward": { "points": 60 },
+      "condition": { "stat": "capMessages", "min": 20 }
+    },
+    {
+      "id": "they_know",
+      "name": "THEY KNOW",
+      "description": "Find a cap that mentions your bottle count.",
+      "kind": "discovery",
+      "hidden": true,
+      "reward": { "points": 40 },
+      "condition": { "on": "cap", "when": { "countCap": true, "ruined": false } }
+    },
+    {
+      "id": "home_wrecker",
+      "name": "HOME WRECKER",
+      "description": "Break every thing in the room at least once.",
+      "kind": "discovery",
+      "hidden": false,
+      "reward": { "points": 100 },
+      "condition": { "stat": "thingsBroken", "min": "thingsTotal" }
+    },
+    {
+      "id": "halfway_to_nowhere",
+      "name": "HALFWAY TO NOWHERE",
+      "description": "Hold 5 different FIGHTER JET letters.",
+      "kind": "discovery",
+      "hidden": false,
+      "reward": { "points": 50 },
+      "condition": { "stat": "letters", "min": 5 }
+    },
+    {
+      "id": "loyal_customer",
+      "name": "LOYAL CUSTOMER",
+      "description": "Open 100 bottles.",
+      "kind": "discovery",
+      "hidden": false,
+      "reward": { "cents": 25 },
+      "condition": { "stat": "bottles", "min": 100 }
+    },
+    {
+      "id": "too_late",
+      "name": "TOO LATE",
+      "description": "Don't make it to the bathroom.",
+      "kind": "failure",
+      "hidden": false,
+      "reward": { "cents": 5 },
+      "condition": { "stat": "lateRuns", "min": 1 }
+    },
+    {
+      "id": "repeat_offender",
+      "name": "REPEAT OFFENDER",
+      "description": "Don't make it to the bathroom three times.",
+      "kind": "failure",
+      "hidden": false,
+      "reward": { "cents": 10 },
+      "condition": { "stat": "lateRuns", "min": 3 }
+    },
+    {
+      "id": "premium_foam",
+      "name": "PREMIUM FOAM",
+      "description": "Foam over a JACKPOT GOLD.",
+      "kind": "failure",
+      "hidden": false,
+      "reward": { "cents": 5 },
+      "condition": { "on": "pop", "when": { "kind": "foam", "brand": "golden" } }
+    },
+    {
+      "id": "warning_shots",
+      "name": "WARNING SHOTS",
+      "description": "Miss with all six caps in one shooting round.",
+      "kind": "failure",
+      "hidden": false,
+      "reward": { "cents": 5 },
+      "condition": { "on": "round", "when": { "hits": 0, "shots": { "min": 6 } } }
+    },
+    {
+      "id": "fell_for_it",
+      "name": "FELL FOR IT",
+      "description": "Try the opener on an EZ TWIST three times.",
+      "kind": "failure",
+      "hidden": true,
+      "reward": { "cents": 5 },
+      "condition": { "on": "skid", "count": 3 }
+    },
+    {
+      "id": "please_drink_again",
+      "name": "PLEASE DRINK AGAIN",
+      "description": "Get that cap 4 times in a row.",
+      "kind": "failure",
+      "hidden": true,
+      "reward": { "points": 40 },
+      "condition": { "on": "cap", "when": { "id": ["please-drink-again", "fun-pda"] }, "count": 4, "inARow": true, "skip": { "ruined": true } }
+    },
+    {
+      "id": "palpitations",
+      "name": "PALPITATIONS",
+      "description": "Reach 180 BPM.",
+      "kind": "failure",
+      "hidden": false,
+      "reward": { "points": 30 },
+      "condition": { "stat": "peakBpm", "min": 180, "from": 68 }
+    }
+  ]
+}

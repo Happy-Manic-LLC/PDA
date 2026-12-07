@@ -64,6 +64,14 @@ function starPolygon(n = 14, inner = 0.72) {
 }
 
 function restart(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
+// the booklet's three pages, and the word inked on each kind of stamp
+const PAGE = {
+  skill: ['SKILL', 'for the steady of hand'],
+  discovery: ['DISCOVERY', 'for the curious'],
+  failure: ['FAILURE', 'for taking part'],
+};
+const INK_WORD = { skill: 'PRO', discovery: 'FOUND', failure: 'OOPS' };
+export const SLAM_MS = 170;   // how long a stamp takes to come down (the thunk is timed to this)
 
 export class Hud {
   constructor(root) {
@@ -144,6 +152,24 @@ export class Hud {
           <div class="box"><div class="paper"></div><div class="t1"></div><div class="t2"></div></div>
         </div>
         <div class="fine"></div>
+      </div>
+      <button id="stampBtn">STAMPS <span class="n">0/0</span> <small>(B)</small></button>
+      <div id="stampSlams"></div>
+      <div id="booklet">
+        <div class="book">
+          <div class="paper"></div>
+          <div class="cover">
+            <div class="burst"><div class="in">COLLECT<br><b>'EM ALL!</b></div></div>
+            <div class="k">OFFICIAL COLLECTOR'S BOOKLET</div>
+            <div class="big">PROOF OF PURCHASE STAMPS</div>
+            <div class="count"></div>
+          </div>
+          <div class="pages"></div>
+          <div class="foot">
+            <span class="fine">*Stamps have no cash value. Booklet is not a passport. Void where prohibited, and in Guam on Tuesdays. Allow 6-8 weeks for a sense of achievement.</span>
+            <button class="close">BACK TO THE DESK ▶</button>
+          </div>
+        </div>
       </div>`);
     const q = (s) => root.querySelector(s);
     this.el = {
@@ -166,7 +192,15 @@ export class Hud {
       bladder: q('#bladder'), bFill: q('#bladder .fill'), bIn: q('#bladder .incoming'), bPct: q('#bladder .pct'),
       bN: q('#bladder .n'), bBest: q('#bladder .best'), bGo: q('#bladder .go'), away: q('#away'), awayT: q('#away .t'),
       card: q('#statsCard'), cardHead: q('#statsCard .head'), cardRows: q('#statsCard .rows'), cardBtn: q('#statsCard .next'),
+      stampBtn: q('#stampBtn'), stampN: q('#stampBtn .n'), stampSlams: q('#stampSlams'),
+      booklet: q('#booklet'), bookPages: q('#booklet .pages'), bookCount: q('#booklet .count'),
     });
+    this.bookletOpen = false;
+    q('#booklet .burst').style.clipPath = starPolygon(16, 0.7);
+    q('#booklet .close').addEventListener('click', () => this.closeBooklet());
+    // the booklet is a page of its own: what you do on it does not reach the desk
+    for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'click', 'wheel']) this.el.booklet.addEventListener(ev, (e) => e.stopPropagation());
+    this.el.booklet.addEventListener('pointerdown', (e) => { if (e.target === this.el.booklet) this.closeBooklet(); });
     this.heart = { bpm: 68, shown: 68, phase: 0, buf: new Float32Array(120), jitter: 0, last: performance.now() };
     this._roundInit();
     this._tween();
@@ -539,6 +573,81 @@ export class Hud {
     if (text) { this.el.awayT.textContent = text; restart(this.el.awayT, 'pop'); }
   }
 
+  // ---------- proof of purchase stamps ----------
+  // the STAMPS button under the prize panels: appears with your first stamp
+  setStamps(n, total) {
+    this.el.stampN.textContent = `${n}/${total}`;
+    const b = this.el.stampBtn;
+    if (n > 0 && !b.classList.contains('shown')) { b.classList.add('shown', 'slap'); setTimeout(() => b.classList.remove('slap'), 600); }
+    else if (n > 0 && this._stampN !== undefined && n !== this._stampN) restart(b, 'bump');
+    if (n <= 0) b.classList.remove('shown');
+    this._stampN = n;
+  }
+  // A stamp earned: it slams down in the middle of the screen, sits there a moment, then shrinks away into the STAMPS
+  // button. hold = seconds it sits, size = how big (1 = usual), y = where its middle is down the screen (0 top, 1 bottom).
+  // onLand runs as it hits (the shake), onArrive as it reaches the button. It never takes a click: the game goes on under it.
+  stampSlam({ name, kind = 'discovery', reward = '', n = 0, total = 0, hold = 1.5, size = 1, y = 0.36, onLand = null, onArrive = null }) {
+    const d = document.createElement('div');
+    d.className = `stampSlam ${kind}`;
+    d.innerHTML = `<i class="ring"></i><div class="paper"></div><div class="ink"><b>★</b><span>${INK_WORD[kind] || 'STAMPED'}</span></div>`
+      + `<div class="tx"><span class="k">STAMP EARNED!</span><b class="nm">${name}</b><span class="s">${[reward, `${n} OF ${total}`, 'BOOKLET: B'].filter(Boolean).join(' · ')}</span></div>`;
+    d.style.setProperty('--r', `${(Math.random() * 7 - 3.5).toFixed(1)}deg`);
+    d.style.setProperty('--size', size);
+    d.style.top = `${y * 100}%`;
+    this.el.stampSlams.appendChild(d);
+    torn(d.querySelector('.paper'), 1.2, 11);
+    setTimeout(() => onLand?.(), SLAM_MS);
+    setTimeout(() => {
+      // off to the booklet: it shrinks toward the STAMPS button
+      const a = d.getBoundingClientRect(), b = this.el.stampBtn.getBoundingClientRect();
+      d.style.setProperty('--dx', `${(b.left + b.width / 2 - a.left - a.width / 2).toFixed(1)}px`);
+      d.style.setProperty('--dy', `${(b.top + b.height / 2 - a.top - a.height / 2).toFixed(1)}px`);
+      d.classList.add('fly');
+      setTimeout(() => { d.remove(); onArrive?.(); }, 430);
+    }, SLAM_MS + hold * 1000);
+  }
+  // The booklet. list: [{ id, name, text, kind, hidden, at (when it was stamped, 0 = not yet), reward, have, need, frac, counted }]
+  booklet({ list = [], showHidden = false } = {}) {
+    const date = (ms) => new Date(ms).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+    const tilt = (id) => { let h = 7; for (const c of id) h = (h * 31 + c.charCodeAt(0)) % 997; return (h % 17) - 8; };   // each stamp sits a little crooked, always the same way
+    const slot = (o) => {
+      const secret = o.hidden && !o.at && !showHidden;
+      const cls = o.at ? 'got' : secret ? 'secret' : 'locked';
+      const bar = !o.at && !secret && o.counted ? `<div class="pr"><div class="pg"><i style="width:${Math.round(o.frac * 100)}%"></i></div><span class="ct">${fmtInt(o.have)} / ${fmtInt(o.need)}</span></div>` : '';
+      const note = o.at ? `STAMPED ${date(o.at).toUpperCase()}${o.reward ? ` · ${o.reward}` : ''}` : secret ? '' : o.reward ? `REWARD: ${o.reward}` : '';
+      return `<div class="slot ${cls} ${o.kind}" style="--r:${tilt(o.id)}deg">`
+        + `<div class="box">${o.at ? `<div class="ink"><b>★</b><span>${INK_WORD[o.kind] || 'STAMPED'}</span></div>` : `<span>${secret ? '?' : 'PLACE<br>STAMP<br>HERE'}</span>`}</div>`
+        + `<div class="tx"><b class="nm">${secret ? '? ? ?' : o.name}${o.hidden && !secret ? '<small>SECRET</small>' : ''}</b>`
+        + `<span class="ds">${secret ? 'A secret stamp. Keep drinking.' : o.text}</span>${bar}${note ? `<span class="rw">${note}</span>` : ''}</div></div>`;
+    };
+    const got = list.filter((o) => o.at).length;
+    this.el.bookCount.innerHTML = `<b>${got}</b> OF ${list.length} STAMPED`;
+    this.el.bookPages.innerHTML = Object.keys(PAGE).map((kind) => {
+      const of = list.filter((o) => o.kind === kind);
+      if (!of.length) return '';
+      return `<section class="${kind}"><h3>${PAGE[kind][0]} <small>${PAGE[kind][1]}</small><span>${of.filter((o) => o.at).length} / ${of.length}</span></h3><div class="grid">${of.map(slot).join('')}</div></section>`;
+    }).join('');
+    const b = this.el.booklet;
+    torn(b.querySelector('.paper'), 0.8, 14);
+    if (!this.bookletOpen) {
+      this.bookletOpen = true;
+      b.classList.add('on'); restart(b, 'pop');
+      this.el.bookPages.scrollTop = 0;
+      // while it is open the keyboard belongs to it: Esc or B shuts it, nothing else gets through to the game
+      this._bookKey = (e) => {
+        if (e.key === 'Escape' || e.key === 'Enter') { e.stopPropagation(); e.preventDefault(); this.closeBooklet(); }
+        else if (e.key !== 'b' && e.key !== 'B' && e.key !== 'Tab') e.stopPropagation();
+      };
+      window.addEventListener('keydown', this._bookKey, true);
+    }
+  }
+  closeBooklet() {
+    if (!this.bookletOpen) return;
+    this.bookletOpen = false;
+    this.el.booklet.classList.remove('on', 'pop');
+    window.removeEventListener('keydown', this._bookKey, true);
+  }
+
   // A big card in the middle: kicker line, big title, a stamp, rows of [label, a, b], one button.
   showCard({ kicker = '', big = '', stamp = '', rows = [], fine = '', button = 'OK ▶', onContinue = () => {} }) {
     const card = this.el.card;
@@ -576,9 +685,13 @@ export class Hud {
       ['Heart rate', '', `${Math.round(d.bpm)} BPM`],
       // bottle types (only once there is more than one kind): how many of each, this pack and this session
       ...(d.types || []),
+      ...(d.stamps ? [['Stamps earned', d.stamps[0], d.stamps[1]]] : []),
     ];
+    // the three stamps you are closest to: name, what it takes, and how far along you are
+    const goals = (d.goals || []).map((o) => `<tr class="goal"><td colspan="2"><b>${o.name}</b><span>${o.text}</span></td><td>${o.counted ? `${fmtInt(o.have)} / ${fmtInt(o.need)}` : '<i></i>'}</td></tr>`).join('');
     this.el.cardRows.innerHTML = rows.map((r, i) => `<tr class="${i ? '' : 'th'}"><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')
-      + (d.order ? `<tr class="fineRow"><td colspan="3">Your order: ${d.order}</td></tr>` : '');
+      + (d.order ? `<tr class="fineRow"><td colspan="3">Your order: ${d.order}</td></tr>` : '')
+      + (goals ? `<tr class="th goalsHead"><td colspan="3">NEXT STAMPS <small>(booklet: B)</small></td></tr>${goals}` : '');
     this.el.cardBtn.textContent = 'NEXT SIX-PACK ▶';
     torn(this.el.card.querySelector('.paper'), 1.2, 12);
     const card = this.el.card;

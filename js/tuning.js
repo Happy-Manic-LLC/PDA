@@ -37,7 +37,7 @@ export const SOUND_FILES = {
 };
 // roles whose files are not .wav (the burps are the original MP3 downloads, level-matched in the game)
 export const FILE_EXT = { burp: 'mp3', heart: 'mp3', flush: 'mp3', pee: 'mp3', ricochet: 'mp3', tink: 'mp3', run: 'mp3', door: 'mp3' };
-export const SYNTH_ROLES = ['punch', 'psst', 'creak', 'hook', 'flip', 'lose', 'win', 'slip', 'coin', 'pack', 'ding', 'steps', 'squirm', 'whoosh', 'boing', 'thud', 'buzz', 'clatter', 'deflate', 'shards', 'clean', 'tap'];
+export const SYNTH_ROLES = ['punch', 'psst', 'creak', 'hook', 'flip', 'lose', 'win', 'slip', 'coin', 'pack', 'ding', 'steps', 'squirm', 'whoosh', 'boing', 'thud', 'buzz', 'clatter', 'deflate', 'shards', 'clean', 'tap', 'stamp'];
 
 function soundDefaults() {
   const roles = {};
@@ -248,6 +248,14 @@ export const DEFAULTS = {
     rustyBend: 0.3,         // how bent the cap stays after a lever that did not open it (0-0.6)
     twistDrags: 3,          // sideways drags it takes to twist a cap off
     twistDrag: 0.16,        // how far one drag goes before your hand has to let go and grip again (fraction of the screen height)
+  },
+  // a stamp (achievement) earned: it slams down mid-screen, then shrinks away into the STAMPS button
+  stamps: {
+    hold: 1.5,              // seconds it sits there before it goes
+    size: 1,                // how big it is (1 = the usual size)
+    y: 0.36,                // where its middle is, down the screen (0 = top, 1 = bottom)
+    shake: 0.3,             // screen shake as it lands
+    afterPop: 0.9,          // seconds after a pop before one may land (so the pop's own verdict is read first)
   },
   sound: soundDefaults(),
 };

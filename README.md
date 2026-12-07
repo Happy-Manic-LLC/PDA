@@ -142,6 +142,44 @@ Three more types. Their numbers are the standard bottle's except where the table
 - What each thing is worth, what it says, its sounds and how it reacts are in `config/targets.json` (notes at the top of the file). Where each thing stands is in `config/room.json`, which you edit in the game (see **The room** below).
 - The old throw-on-the-spot cap fling is still there, off by default: **Throw each loser right away** in **Cap fling (old)**.
 
+### Proof of purchase stamps (achievements)
+
+- **What they are.** Achievements, shown as stamps in a collector's booklet. There are 21, of three kinds: **skill** (blue ink), **discovery** (green) and **failure** (red). Progress is kept in the save, over every visit.
+- **Earning one.** The stamp slams down in the middle of the screen: it drops in big, lands with a thunk, a ring of ink and a small screen shake, shows the stamp's name, its reward and your count for a second and a half, then shrinks away into the **STAMPS** button, which ticks up as it arrives. It never stops the game and clicks pass straight through it. Because it lands over the bottle, it picks its moment: never while you are levering or twisting a cap, never while the opener is at the cap or the mouse is held down on a fresh bottle, never while you are reading a cap or the title is up, and not until about a second after a pop. Two earned together land one after the other. The points or cents are yours the moment it is earned; only the slam waits.
+- **Tuning the slam.** **Stamps (the slam when one is earned)**, just above Debug in the tuning panel: how long it stays, its size, how far down the screen it lands, the screen shake, and the wait after a pop. **▶ Slam a test stamp** shows one without earning anything. The thunk has its own folder with the other synthesized sounds (**Stamp thunk**).
+- **The booklet.** Press **B** (or click **STAMPS**, which appears with your first stamp). Every stamp is there: earned ones are inked with the date; the others show their name, what it takes, the reward and a progress count where there is one. Hidden stamps show **? ? ?** until they are earned. **B**, **Esc** or **BACK TO THE DESK** shuts it. It does not open during a shooting round, a bathroom run or while you are levering.
+- **Next goals.** The six-pack card (end of every pack) ends with **NEXT STAMPS**: the three unearned stamps you are closest to, with their progress. Hidden stamps are never listed there. It also has a **Stamps earned** row, this pack and this session.
+- **Rewards are small**: 10 to 100 points or 5 to 25 cents each. All 21 together pay 860 points and 55 cents; a cap pays 10 to 40 points before bonuses and a bottle 5 cents.
+- **The list** is `config/achievements.json`, and adding or changing a stamp needs no code: the notes at the top of that file explain how to write a condition (something that happens, or a number the game keeps), list every event and number there is, and say how hidden stamps and rewards work. **Never change an `id`**: earned stamps are saved by id, and the ids are what will map to Steam achievements.
+- **How many a new player earns**: `node --no-warnings tools/sim-stamps.mjs` plays a few thousand made-up new players against the real config files and prints how many stamps they have after ten minutes, and which. It is a model (its guesses about players are at the top of the file), not a measurement; the playtest log's **Stamps earned** row is the measurement.
+
+| Stamp | What it takes | |
+|---|---|---|
+| **Skill** | | |
+| CLEAN LIVING | 10 clean pops in a row (a pop that is not judged neither counts nor breaks it) | |
+| STEADY HANDS | A clean pop above 160 BPM | |
+| GOLD STANDARD | A clean pop on a JACKPOT GOLD | |
+| SHARPSHOOTER | Hit something with all six caps in one shooting round | |
+| IRON BLADDER | 20 bottles in a single run, before you go | |
+| **Discovery** | | |
+| FIRST ONE'S FREE* | Open a bottle | |
+| TECHNICALLY A WINNER | Find a cap that wins something | |
+| SIX DOWN | Finish a whole six-pack | |
+| VARIETY PACK | Open every brand at least once | |
+| WELL READ | Find 20 different cap messages | |
+| THEY KNOW | Find a cap that mentions your bottle count | hidden |
+| HOME WRECKER | Break every thing in the room at least once (over any number of rounds) | |
+| HALFWAY TO NOWHERE | Hold 5 different FIGHTER JET letters | |
+| LOYAL CUSTOMER | Open 100 bottles | |
+| **Failure** | | |
+| TOO LATE | Don't make it to the bathroom | |
+| REPEAT OFFENDER | Don't make it three times | |
+| PREMIUM FOAM | Foam over a JACKPOT GOLD | |
+| WARNING SHOTS | Miss with all six caps in one shooting round | |
+| FELL FOR IT | Try the opener on an EZ TWIST three times | hidden |
+| PLEASE DRINK AGAIN | Get that cap 4 times in a row | hidden |
+| PALPITATIONS | Reach 180 BPM | |
+
 ## The room: art, layout and sounds
 
 The room is the empty-room picture with a cut-out sprite on top for everything you can break. While you open bottles it is blurred in the engine; in a round it is fully sharp.
@@ -187,8 +225,8 @@ The files in `assets/audio/impacts` are named by role (`glass_01`...`glass_06`, 
 
 ## Running a playtest
 
-1. Before each tester sits down, press **Tab**, open **Debug** and click **Reset progress (fresh start for the next tester)**. It clears cash, points, prizes, letters, the cap jar, the hints and the best run, and reloads into the opening. Tuning is not touched.
-2. Let them play. Every visit is recorded in that browser from the first click: time on the opening ad, time to first pop, bottles opened, how many of each bottle type, the order they chose within each pack, clean pops, sloppy pops, pops before the monitor was up, slips, foam-overs, taps to settle, rounds played, bathroom runs by choice and too late, points earned, best streak, peak heart rate, session length, and what they were doing when they stopped (with their heart rate and bladder at that moment).
+1. Before each tester sits down, press **Tab**, open **Debug** and click **Reset progress (fresh start for the next tester)**. It clears cash, points, prizes, letters, the cap jar, the stamps, the hints and the best run, and reloads into the opening. Tuning is not touched.
+2. Let them play. Every visit is recorded in that browser from the first click: time on the opening ad, time to first pop, bottles opened, how many of each bottle type, the order they chose within each pack, the stamps they earned, clean pops, sloppy pops, pops before the monitor was up, slips, foam-overs, taps to settle, rounds played, bathroom runs by choice and too late, points earned, best streak, peak heart rate, session length, and what they were doing when they stopped (with their heart rate and bladder at that moment).
 3. Afterwards, **Debug > Playtest sessions (copy as text)** shows every recorded session as plain text. **Copy as text** puts it on the clipboard, **Clear the log** empties it.
 
 The log lives in the browser the tester played in (up to 40 sessions). Nothing is sent anywhere, so for a tester on their own computer, ask them to open that page and send you the text. "What they were doing when they quit" is the last thing recorded before the page was closed, reloaded or left idle.
@@ -220,7 +258,7 @@ Press **Tab** (or `` ` ``) for the tuning panel. Every change is live.
 - **Cap fling (old)**: **Throw each loser right away**, **Drag needed to aim** and **Shaky crosshair** (also how much the shakes move the round crosshair).
 - **Bladder run**: **Bladder per bottle** (0.06 = about 17 bottles to bursting), **How fast it gets there**, **Gauge appears once this full**, **Leg starts bouncing at**, **Urgent (squirming) at**, **Leg bounce amount**, and **Laundry bill when too late** (cents). In **Sound**, the **Flush** and **Relief** folders hold the bathroom files, and **Footsteps** and **Squirming** are synths.
 
-- **Debug**: **Next cap** lets you pick any prize to test it (it reprints the cap in your hand if you have not started levering). **Reload prizes.json** picks up edits to the prize table without restarting. **Give 100,000 jet points** to see the bar move. **+ Caffeine** and **Calm down** push your heart rate up or reset it, **+ Fullness** makes you six bottles fuller (for the burps), **Shake the bottle in hand** tests the foam-over, and **Finish this pack after the next bottle** gets you to the stats card quickly. **Play the opening again** reloads into the magazine-ad opening. **+ Bladder**, **Bladder to 79%** / **99%**, **Run to the bathroom now** and **Reset best run** are for testing the run. **Show the prize board** and **Give every letter except J** are for the rewards. **Next bottle type** makes the next bottle any type you pick (it swaps the one in your hand if you have not started levering). **Unlock every bottle type now** deals the rest of the pack again with one of every type and keeps them all unlocked; **Lock them again** goes back to unlocking by pack number. **Skip to a fresh bottle** throws an unopened bottle out of the pack. **Reset progress** and **Playtest sessions** are for playtests (see **Running a playtest** below).
+- **Debug**: **Next cap** lets you pick any prize to test it (it reprints the cap in your hand if you have not started levering). **Reload prizes.json** picks up edits to the prize table without restarting. **Give 100,000 jet points** to see the bar move. **+ Caffeine** and **Calm down** push your heart rate up or reset it, **+ Fullness** makes you six bottles fuller (for the burps), **Shake the bottle in hand** tests the foam-over, and **Finish this pack after the next bottle** gets you to the stats card quickly. **Play the opening again** reloads into the magazine-ad opening. **+ Bladder**, **Bladder to 79%** / **99%**, **Run to the bathroom now** and **Reset best run** are for testing the run. **Show the prize board** and **Give every letter except J** are for the rewards. **Next bottle type** makes the next bottle any type you pick (it swaps the one in your hand if you have not started levering). **Unlock every bottle type now** deals the rest of the pack again with one of every type and keeps them all unlocked; **Lock them again** goes back to unlocking by pack number. For the stamps: **Open the stamp booklet**, **Stamp this one now** (pick any), **Stamp every one now**, **Reset all stamps** (the stamps and every count kept for them; one whose condition is already met, such as SIX DOWN, comes straight back), **Show the hidden stamps in the booklet**, and **Reload achievements.json**. **Skip to a fresh bottle** throws an unopened bottle out of the pack. **Reset progress** and **Playtest sessions** are for playtests (see **Running a playtest** below).
 
 Click **💾 Save as defaults** to write your settings to `config/tuning.json`. The previous file is kept as `config/tuning.backup.json`. **↺ Revert** reloads the saved defaults.
 
@@ -231,6 +269,7 @@ Click **💾 Save as defaults** to write your settings to `config/tuning.json`. 
 | Tuning defaults (feel, scene, sound choices) | `config/tuning.json` (code fallbacks in `js/tuning.js`) |
 | Prize table (cap text, weights, fine print, awards) | `config/prizes.json`, with editing notes at the top of the file |
 | Bottle types (numbers, colours, how often, which pack they unlock in) | `config/bottles.json`, with editing notes at the top of the file (loaded by `js/bottles.js`) |
+| Achievements: the proof of purchase stamps (names, conditions, hidden or not, rewards) | `config/achievements.json`, with editing notes at the top of the file (score kept by `js/stamps.js`; `tools/sim-stamps.mjs` estimates how many a new player earns) |
 | Label art on the bottle: front label, neck label, cap top per type, and the promo sticker | `assets/img/kits/` with `kits.json` (written by `tools/import-kits.html` from `../labels/kits`; loaded by `js/kits.js`, cut by `js/kitslice.js`) |
 | Wide flat labels for the six-pack panel and the album | `assets/img/labels/` with `labels.json` (written by `tools/import-labels.html` from `../labels`) |
 | What each thing in the room is worth, says and sounds like | `config/targets.json` |

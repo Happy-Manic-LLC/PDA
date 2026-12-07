@@ -665,6 +665,17 @@ export class Sound {
     this._ping(t, (3900 - 900 * where) * p, 0.05, 0.1, dest);
   }
 
+  // a rubber stamp coming down on the booklet: a short low thunk, the pad's slap, and a little rattle of the desk
+  stamp(delay = 0.2) {
+    const r = this._role('stamp'), dest = this._gainNode(r.volume), p = 1 + rand(-r.pitchVar, r.pitchVar);
+    const t = this.ctx.currentTime + delay;
+    const o = this._ping(t, 150 * p, 0.16, 0.9, dest, 'sine');
+    o.frequency.exponentialRampToValueAtTime(58 * p, t + 0.11);        // the thunk drops as it lands
+    this._noiseBurst(t, 0.035, 900, 0.8, 0.5, dest, 'lowpass');         // the pad slapping the paper
+    this._noiseBurst(t + 0.012, 0.05, 2600, 2, 0.12, dest);             // a touch of click, so it reads on small speakers
+    this._ping(t + 0.05, 310 * p, 0.07, 0.08, dest, 'triangle');        // the desk answers
+  }
+
   // the opener knocking the cap or neck when your hands won't hold still
   capTap(strength = 0.5) {
     this.play('clink', { gain: 0.18 + 0.4 * strength, rate: 1.2 + Math.random() * 0.35 });

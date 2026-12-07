@@ -14,7 +14,8 @@ import { buildGui } from './gui.js';
 import { fillPlaceholders } from './dotmatrix.js';
 import { prizes } from './prizes.js';
 import { bottles } from './bottles.js';
-import { Hud, torn } from './hud.js';
+import { stamps } from './stamps.js';
+import { Hud, torn, SLAM_MS } from './hud.js';
 import { Shaker } from './shaker.js';
 
 const $ = (id) => document.getElementById(id);
@@ -45,6 +46,7 @@ async function main() {
     prizes.load(),
     bottles.load(),
     kits.load(),
+    stamps.load(),
   ]);
   if (new URLSearchParams(location.search).get('kits') === 'demo') kits.demo(true, bottles.types);   // made-up label art, to try the layout
   $('loading').remove();
@@ -171,7 +173,7 @@ async function main() {
     full: 0,                            // bottles' worth in your belly; wears off slowly. Past fullAt you burp more
     caffeine: 0,                        // 0 = calm; each bottle adds some, it halves every caffeineHalfLife s
     drift: 0, driftV: 0,                // cm the opener has wandered along the cap edge while levering
-    stats: { slips: 0, foamOvers: 0, start: performance.now(), packs: 0, packOpened: 0, packSlips: 0, packFoam: 0, flings: 0, flingHits: 0, types: {}, packTypes: {} },
+    stats: { slips: 0, foamOvers: 0, start: performance.now(), packs: 0, packOpened: 0, packSlips: 0, packFoam: 0, flings: 0, flingHits: 0, types: {}, packTypes: {}, stamps: 0, packStamps: 0 },
     grab: null,                         // holding a losing cap, about to flick it
     statsOpen: false,
     bladder: 0, toBladder: 0,           // 0..1 full; what you drank that hasn't got there yet
@@ -185,6 +187,7 @@ async function main() {
     bottles: 0, clean: 0, sloppy: 0, plain: 0, foam: 0, slips: 0, taps: 0, bends: 0, skids: 0, rounds: 0, runsChose: 0, runsForced: 0,
     bestStreak: 0, peak: 68, points0: 0,
     types: {}, packs: [],   // how many of each bottle type were opened; the order chosen within each pack
+    stamps: [],             // the stamps earned this visit, by name
   };
   const touched = (count) => { session.lastInput = performance.now(); if (count) session.inputs++; };
   addEventListener('pointerdown', () => touched(true), true);
@@ -219,6 +222,7 @@ async function main() {
       points: g.points - s.points0, bestStreak: s.bestStreak, peak: Math.round(s.peak),
       doing: doingNow(), bpm: Math.round(bpm()), bladder: Math.round(g.bladder * 100), ended,
       types: { ...s.types }, packs: s.packs.map((p) => `#${p.n}: ${p.order.join(', ')}`),
+      stamps: [...s.stamps],
     };
     const log = readLog(), i = log.findIndex((r) => r.started === s.started);
     if (i >= 0) log[i] = rec; else log.push(rec);
@@ -227,9 +231,9 @@ async function main() {
   }
   let logDirty = false;
   const logSoon = () => { logDirty = true; };
-  setInterval(() => { if (logDirty || performance.now() - session.lastInput < 6000) { logDirty = false; writeLog(); } }, 4000);
+  setInterval(() => { if (logDirty || performance.now() - session.lastInput < 6000) { logDirty = false; writeLog(); } if (stamps.dirty) writeSave(); }, 4000);
   // leaving: closing the tab, reloading and switching tabs all look the same from in here (coming back and playing on clears it)
-  const left = () => writeLog('left the page (closed it, reloaded or switched tabs)');
+  const left = () => { writeLog('left the page (closed it, reloaded or switched tabs)'); if (stamps.dirty) writeSave(); };
   addEventListener('pagehide', left);
   document.addEventListener('visibilitychange', () => { if (document.hidden) left(); });
   function logText() {
@@ -254,6 +258,7 @@ async function main() {
         ['Taps to settle', r.taps],
         ['Rusty caps bent before they opened', r.bends ?? 0],
         ['Opener skids on a twist-off', r.skids ?? 0],
+        ['Stamps earned', r.stamps?.length ? `${r.stamps.length} (${r.stamps.join(', ')})` : 0],
         ['Rounds played', r.rounds],
         ['Bathroom runs by choice', r.runsChose],
         ['Bathroom runs too late', r.runsForced],
@@ -299,7 +304,7 @@ async function main() {
   }
   // a clean slate for the next tester: progress goes, the playtest log stays, and the opening plays again
   function resetProgress() {
-    if (!confirm('Start fresh for the next tester?\n\nThis clears cash, points, prizes, letters, the cap jar, the first-time hints and the best run in this browser, then plays the opening again. The playtest log is kept.')) return;
+    if (!confirm('Start fresh for the next tester?\n\nThis clears cash, points, prizes, letters, the cap jar, the stamps, the first-time hints and the best run in this browser, then plays the opening again. The playtest log is kept.')) return;
     writeLog('progress reset for the next tester');
     session.inputs = 0;   // this session is closed
     g.resetting = true;
@@ -550,6 +555,7 @@ async function main() {
   const writeSave = () => {
     if (g.resetting) return;
     save.cash = g.cash; save.points = g.points;
+    stamps.dirty = false;
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch { /* private mode */ }
   };
   const econ = () => ({ basePoints: [10, 40], streakStep: 0.25, streakMax: 8, squirmFrom: 0.5, squirmBonusAt100: 1, ...(prizes.table.economy || {}) });
@@ -754,6 +760,7 @@ async function main() {
   // Letter caps: collect the letters of the word; spelling it all pays the big reward.
   function addLetter(L) {
     save.letters[L] = (save.letters[L] || 0) + 1;
+    stamps.max('letters', heldLetters());
     const word = lettersCfg().word.replace(/ /g, '');
     const need = {}; for (const c of word) need[c] = (need[c] || 0) + 1;
     const done = Object.entries(need).every(([c, n]) => (save.letters[c] || 0) >= n);
@@ -766,6 +773,84 @@ async function main() {
     return r;
   }
   showPack();   // (it peeks in when the six-pack lands)
+
+  // ---------- achievements: proof of purchase stamps (config/achievements.json, score kept by js/stamps.js) ----------
+  // The game tells the stamp keeper what happens (stamps.emit) and what the running numbers are (stamps.set, add, max,
+  // mark). A stamp that is earned pays its small reward at once and joins a queue; its toast and thunk wait until you
+  // are not in the middle of an open.
+  save.stamps ??= {};
+  const stampQueue = [];
+  let stampWait = 3, showHiddenStamps = false;
+  const oldSave = !save.stamps.stat;      // a save from before there were stamps: count what can still be counted
+  stamps.bind(save.stamps, (a) => {
+    const r = a.reward || {};
+    if (r.points) g.points += r.points;
+    if (r.cents) g.cash += r.cents;
+    session.stamps.push(a.name); g.stats.stamps++; g.stats.packStamps++;
+    stampQueue.push(a);
+    writeSave(); logSoon();
+  });
+  const brandIds = () => bottles.types.filter((t) => t.weight > 0 || t === bottles.standard).map((t) => t.id);
+  const capIds = () => prizes.table.entries.map((e) => e.id);
+  const thingIds = () => room.things.map((t) => t.id);
+  const wordLetters = () => [...new Set(lettersCfg().word.replace(/ /g, ''))];
+  const heldLetters = () => wordLetters().filter((c) => (save.letters[c] || 0) > 0).length;
+  // the numbers that follow from the rest of the save and from the config files
+  function syncStamps() {
+    stamps.set('brandsTotal', brandIds().length);
+    stamps.set('brands', brandIds().filter((id) => save.seenTypes[id]).length);
+    stamps.set('lettersTotal', wordLetters().length);
+    stamps.max('letters', heldLetters());
+    stamps.set('capMessagesTotal', capIds().length);
+    stamps.mark('caps', null, 'capMessages', capIds());
+    stamps.set('thingsTotal', thingIds().length);
+    stamps.mark('things', null, 'thingsBroken', thingIds());
+    stamps.max('packs', save.packs || 0);
+    stamps.max('rounds', save.rounds || 0);
+    stamps.max('runs', saved.runs || 0);
+    stamps.check();
+  }
+  if (oldSave) stamps.max('bottles', (save.packs || 0) * Math.max(1, Math.round(T.feel.packSize)));
+  syncStamps();
+  const stampReward = (a) => [a.reward?.points && `+${a.reward.points} PTS`, a.reward?.cents && `+${a.reward.cents}¢`].filter(Boolean).join(' ');
+  const stampCount = () => hud.setStamps(stamps.earned - stampQueue.length, stamps.list.length);   // (one still waiting to land is not on the button yet)
+  stampCount();
+  // the slam: a big stamp comes down mid-screen with a thunk and a shake, then shrinks away into the STAMPS button
+  function slamStamp(o, onArrive = null) {
+    const S = T.stamps;
+    hud.stampSlam({ ...o, hold: S.hold, size: S.size, y: S.y, onLand: () => shake.add(S.shake), onArrive });
+    sound.stamp(SLAM_MS / 1000 - 0.01);
+  }
+  function updateStamps(realDt) {
+    stamps.max('peakBpm', Math.round(bpm()));
+    stampWait -= realDt;
+    if (!stampQueue.length || stampWait > 0) return;
+    // It lands in the middle of the screen, so it picks its moment: never while you are opening a bottle or reaching
+    // for the cap, never over a cap you are reading, and a beat after a pop so the verdict is read first. In practice
+    // it comes down as the cap settles on the desk, or as you put a cap down.
+    const opening = g.state === 'hooked' || g.grip?.mode === 'twist' || g.p > 0.02;
+    const reaching = g.state === 'ready' && !g.round && !g.swap && !g.choosing && !!g.cap && (mouse.down || g.hookable);
+    const reading = g.state === 'flipping' || g.state === 'inspect' || hud.el.titleCard.classList.contains('show');
+    if (opening || reaching || reading || g.intro || g.introRising || time - (g.popAt ?? -9) < T.stamps.afterPop) return;
+    const a = stampQueue.shift(), r = a.reward || {};
+    slamStamp({ name: a.name, kind: a.kind, reward: stampReward(a), n: stamps.earned - stampQueue.length, total: stamps.list.length }, stampCount);
+    if (r.points) hud.setPoints(g.points, prizes.grand.points, r.points);
+    if (r.cents) hud.setCash(g.cash, r.cents);
+    stampWait = T.stamps.hold + 0.9;
+  }
+  // the booklet: every stamp, earned or not (B, or the STAMPS button)
+  function openBooklet() {
+    if (g.away || room.editing || g.intro || g.introRising || g.round || g.state === 'hooked' || g.grip) return;
+    syncStamps();
+    hud.booklet({
+      showHidden: showHiddenStamps,
+      list: stamps.list.map((a) => ({ id: a.id, name: a.name, text: a.description, kind: a.kind, hidden: a.hidden, at: stamps.state.got[a.id] || 0, reward: stampReward(a), ...stamps.progress(a) })),
+    });
+  }
+  addEventListener('keydown', (e) => {
+    if ((e.key === 'b' || e.key === 'B') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) { if (hud.bookletOpen) hud.closeBooklet(); else openBooklet(); }
+  });
+  hud.el.stampBtn.addEventListener('click', (e) => { e.stopPropagation(); sound.unlock(); openBooklet(); });
   function hintForState() {
     if (g.intro || g.introRising) { setHint(''); return; }
     if (g.round) { setHint(''); return; }
@@ -817,6 +902,7 @@ async function main() {
     g.streak = 0;
     g.stats.slips++; g.stats.packSlips++;
     session.slips++; logSoon();
+    stamps.emit('slip', { brand: g.bottle.type.id });
     const c = capScreen();
     hud.roundPop(c.u + 0.1, c.v, 'SLIPPED!', `yanked on a heartbeat${lost >= 2 ? ` · streak ×${lost} lost` : ''}`, false, 'verdict');
     sound.slip();
@@ -923,6 +1009,7 @@ async function main() {
   function bendOnly() {
     const b = g.bottle;
     b.leversLeft--;
+    stamps.emit('bend', { brand: b.type.id });
     b.stuck = Math.min(0.6, (b.stuck || 0) + T.rules.rustyBend);
     g.state = 'ready';
     g.needRelease = true;              // let go of the button before the next lever
@@ -941,6 +1028,7 @@ async function main() {
     g.grip = null;
     b.twist.skids++;
     session.skids++; logSoon();
+    stamps.emit('skid', { brand: b.type.id });
     sound.play('clink', { gain: 0.7, rate: 1.15 });
     sound.slip();
     shake.add(0.15);
@@ -1014,6 +1102,9 @@ async function main() {
     if (session.packs[session.packs.length - 1]?.order !== g.pack.order) session.packs.push({ n: g.pack.n, order: g.pack.order });
     if (g.bottle.slot) g.bottle.slot.state = 'empty';
     if (!save.seenTypes[type.id]) { save.seenTypes[type.id] = true; writeSave(); }
+    stamps.add('bottles'); if (kind === 'clean') stamps.add('cleanPops');
+    stamps.set('brands', brandIds().filter((id) => save.seenTypes[id]).length);
+    stamps.emit('pop', { kind, brand: type.id, bpm: Math.round(bpm()), twist, streak: g.streak });
     // some bottles (the golden one) only pay their prize on a pop that isn't sloppy
     const lost = kind === 'sloppy' && !!type.sloppyLosesPrize && prizes.isWin(g.bottle.entry);
     logSoon();
@@ -1198,6 +1289,10 @@ async function main() {
       g.titlePending = false;
       setTimeout(() => { hud.titleCard(); shake.add(0.25); sound.pack(); }, 650);
     }
+    if (entry) {
+      stamps.emit('cap', { id: entry.id, win: prizes.isWin(entry), countCap: (entry.lines || []).some((l) => l.includes('{count}')), letter: entry.letter || '', ruined, lost });
+      if (!ruined) stamps.mark('caps', entry.id, 'capMessages', capIds());
+    }
     // every cap pays a few points (none if it foamed over)
     const before = g.points;
     const pts = payPoints(ruined || !entry);
@@ -1294,6 +1389,7 @@ async function main() {
         g.full = Math.max(0, g.full + ty.fullness * drank);
         g.toBladder = Math.max(0, g.toBladder + T.feel.bladderPerBottle * ty.bladder * drank);
         g.run.bottles++;
+        stamps.max('bestRun', g.run.bottles);
         if (sound.maybeBurp(0.25, Math.min(0.95, T.sound.burpChance + overFull() * T.sound.fullBurpChance))) setTimeout(burpJolt, 300);
         startSwap();
       }
@@ -1448,6 +1544,8 @@ async function main() {
       saved.runs = (saved.runs || 0) + 1;
       if (record) saved.best = bottles;
       saveRuns();
+      stamps.max('runs', saved.runs); if (forced) stamps.add('lateRuns');
+      stamps.emit('run', { bottles, late: forced, held: Math.round(held * 100) });
       // too late: the laundry bill comes out of your cash (never below zero)
       const billWant = forced ? Math.max(0, Math.round(T.feel.laundryCents)) : 0, bill = Math.min(g.cash, billWant);
       if (bill > 0) { g.cash -= bill; hud.setCash(g.cash, -bill); writeSave(); }
@@ -1497,9 +1595,11 @@ async function main() {
       g.stats.packs++;
       const t = g.times;
       const s = g.stats;
+      stamps.max('packs', save.packs + 1);
+      stamps.emit('pack', { opened: s.packOpened, slips: s.packSlips, foam: s.packFoam });
       // once you have opened more than one kind of bottle: how many of each, and the order you chose in this pack
       const mixed = Object.keys(s.types).length > 1;
-      const packDone = () => { s.packOpened = 0; s.packSlips = 0; s.packFoam = 0; s.packTypes = {}; };
+      const packDone = () => { s.packOpened = 0; s.packSlips = 0; s.packFoam = 0; s.packTypes = {}; s.packStamps = 0; };
       if (pause || !g.away) hud.showStats({
         pack: g.pack.n,   // counted over every visit, like the pack numbers the bottle types unlock by
         packOpened: s.packOpened, packSlips: s.packSlips, packFoam: s.packFoam,
@@ -1510,6 +1610,9 @@ async function main() {
         bpm: bpm(),
         types: mixed ? Object.entries(s.types).map(([k, n]) => [k, s.packTypes[k] || 0, n]) : [],
         order: mixed ? g.pack.order.join(' → ') : '',
+        // stamps: how many this pack and this visit, and the three unearned ones you are closest to
+        stamps: stamps.list.length ? [s.packStamps, s.stamps] : null,
+        goals: stamps.goals(3).map(({ a, p }) => ({ name: a.name, text: a.description, have: p.have, need: p.need, counted: p.counted })),
       }, pause ? () => {
         packDone();
         g.statsOpen = false;
@@ -2062,6 +2165,7 @@ async function main() {
     if (isFly) {
       fly.dead = true; fly.deadAt = r.t; r.flyHit = true;
       fly.buzz?.stop(); fly.buzz = null;
+      stamps.emit('hit', { thing: 'fly', broke: false });
       pts = rp(R.flyPoints * mult);
       say = 'SPLAT!';
       sound.splat(); sound.win();
@@ -2078,7 +2182,8 @@ async function main() {
       say = t.say || 'HIT!';
       const broke = room.hit(t, time);   // after the points: a broken thing is worth less from now on
       playHit(t, broke);
-      if (broke) r.broke = (r.broke || 0) + 1;
+      if (broke) { r.broke = (r.broke || 0) + 1; stamps.mark('things', t.id, 'thingsBroken', thingIds()); }
+      stamps.emit('hit', { thing: t.kind, broke });
       shake.add(broke ? 0.12 : 0.05);
     }
     if (r.combo >= 2) extra.unshift(`×${+mult.toFixed(2)}`);
@@ -2138,6 +2243,8 @@ async function main() {
     stopLoops();
     save.rounds++;
     session.rounds++; logSoon();
+    stamps.max('rounds', save.rounds);
+    stamps.emit('round', { shots: r.shots, hits: r.hits, misses: r.shots - r.hits, broke: r.broke || 0, points: r.points, combo: r.bestCombo });
     const record = r.points > (save.roundBest || 0);
     if (record) save.roundBest = r.points;
     writeSave();
@@ -2399,6 +2506,7 @@ async function main() {
     if (Math.random() < overFull() * T.sound.fullBurpsPerMin / 60 * realDt && sound.burp()) setTimeout(burpJolt, 120);
     hud.setHeart(bpm(), jitter(), T.feel.heartShowBpm);
     updateBladder(realDt);
+    updateStamps(realDt);
     sound.setHeartIntensity(smooth(clamp((bpm() - T.sound.heartFrom) / Math.max(1, T.sound.heartFull - T.sound.heartFrom), 0, 1)));
     updateFlying(dt);
     updateInspect(dt);
@@ -2527,6 +2635,22 @@ async function main() {
     showLog,
     giveLetters: () => { for (const c of 'FIGHTERET') save.letters[c] = Math.max(save.letters[c] || 0, [...'FIGHTERJET'].filter((x) => x === c).length); writeSave(); refreshProgress(); return 'All letters but J'; },
     prizeBoard: () => showPrizeBoard(),
+    // stamps: the booklet, stamp any one now, wipe them all, show the hidden ones, pick up edits to the file
+    booklet: () => openBooklet(),
+    testStamp: () => slamStamp({ name: 'TEST STAMP', kind: stamps.KINDS[Math.floor(Math.random() * 3)], reward: '+0 PTS', n: stamps.earned, total: stamps.list.length }),
+    stampIds: () => stamps.list.map((a) => a.id),
+    unlockStamp: (id) => (stamps.unlock(id) ? `Stamped ${stamps.get(id).name}` : 'That one is already stamped'),
+    resetStamps: () => {
+      stamps.reset(); stampQueue.length = 0;
+      syncStamps(); stampCount(); writeSave();
+      return 'Every stamp and count wiped (a stamp whose condition is already met comes straight back)';
+    },
+    showHiddenStamps: (on) => { showHiddenStamps = !!on; if (hud.bookletOpen) openBooklet(); },
+    reloadStamps: async () => {
+      const ok = await stamps.load();
+      syncStamps(); stampCount();
+      return ok ? `Loaded ${stamps.list.length} stamps` : 'Could not load achievements.json (see console)';
+    },
     playIntro: () => { location.search = '?intro=1'; },
     editor,
     spriteNames: () => Object.keys(room.sprites),
@@ -2554,7 +2678,7 @@ async function main() {
   // expose for debugging in the console
   window.PDA = {
     g, T, scene, camera, backdrop, room, editor, save, sound, mouse, renderer, foam, hud, prizes, opener,
-    beat, session, bottles, kits,
+    beat, session, bottles, kits, stamps,
     debug: guiHooks,   // everything the Debug folder's buttons do (forceType, unlockAll, fillJar...)
     fn: { startRound, endRound, throwRoundCap, startRun, pop, startFlip, startPutDown, startDrink, startSwap, slip, shakeBottle, shakeGap, jitter, tapBottle, bottleUnder, tryHook, logText, doingNow, writeLog,
       pickBottle, dealPack, showPack, bpm, canHook, beginArrival },
