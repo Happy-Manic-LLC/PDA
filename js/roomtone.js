@@ -18,6 +18,7 @@ export class RoomTone {
     this.player = 1;          // the player's own room tone volume (settings menu), on top of the tuned one
     this.fileLoop = null;     // { name, buf, nextAt, voices }
     this.birdIn = 2; this.mowerIn = 0; this.fridge = { on: true, until: 0 };
+    this.mowing = false; this.mowLeft = rand(40, 110);      // the mower is not running; seconds until somebody starts it
   }
 
   // is this ambience file switched on in the tuning panel?
@@ -122,9 +123,21 @@ export class RoomTone {
       this.birdIn = rand(0.35, 1.65) * 60 / perMin;
     }
     // the mower: every so often it turns, comes nearer, goes behind a house or stops
+    // It is not out all afternoon: somebody mows for a minute or so (A.mowerFor), then it is quiet for a few minutes
+    // (A.mowerEvery). 0 minutes between = it never stops, as it used to be.
+    this.mowLeft -= dt;
+    if (this.mowLeft <= 0) {
+      const always = A.mowerEvery <= 0;
+      this.mowing = always || !this.mowing;
+      this.mowLeft = this.mowing ? Math.max(8, A.mowerFor) * rand(0.6, 1.4) : Math.max(0.1, A.mowerEvery) * 60 * rand(0.55, 1.6);
+      this.mowerIn = 0;
+    }
     this.mowerIn -= dt;
-    if (this.mowerIn <= 0) {
-      const near = Math.random() < 0.3 ? 0 : rand(0.15, 1);
+    if (this.mowerIn <= 0 && !this.mowing) {
+      this.mowerNear.gain.setTargetAtTime(0, t, 1.6);      // it winds down
+      this.mowerIn = 1e9;
+    } else if (this.mowerIn <= 0) {
+      const near = Math.random() < 0.2 ? 0.08 : rand(0.15, 1);
       this.mowerNear.gain.setTargetAtTime(near, t, rand(2, 5));
       const load = rand(0.95, 1.06);
       for (const [o, f] of this.mowerOsc) o.frequency.setTargetAtTime(f * load, t, 1.5);

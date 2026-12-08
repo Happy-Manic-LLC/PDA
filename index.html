@@ -516,9 +516,36 @@
     font-family: Impact, 'Arial Black', sans-serif; font-size: calc(1.12em * var(--fit, 1)); line-height: 1.05; color: #c8141c; align-content: center; }
   #turnCard p { margin: .9em 0 0; font-family: system-ui, sans-serif; font-weight: 800; font-size: 1em; line-height: 1.35; }
   #turnCard .fine { margin-top: .9em; font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-weight: 700; font-size: .72em; color: #4a3a2a; }
-  #turnCard .phone { margin: .7em auto 0; width: 3.1em; height: 5.4em; border: .28em solid #16224a; border-radius: .7em; position: relative; animation: turnPhone 2.4s ease-in-out infinite; }
-  #turnCard .phone::after { content: ''; position: absolute; left: 50%; bottom: .3em; width: 1em; height: .16em; margin-left: -.5em; border-radius: .1em; background: #16224a; }
-  @keyframes turnPhone { 0%, 22% { transform: rotate(0); } 55%, 82% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
+  /* The picture: the game's bottle stands up when the phone is on its side, so on an upright phone it lies on its side
+     and pours out. Turn the phone and it is standing: the pouring stops, the card says so for a moment (html.righted,
+     set by the script at the foot of the page) and goes. */
+  #turnCard .spill { display: block; width: 14em; height: 14em; margin: -3em auto -.9em; overflow: visible; }
+  html.righted #turnCard .spill { width: 10em; height: 10em; margin: .3em auto .2em; }
+  #turnCard .spill .btl { transform: rotate(90deg); transform-origin: 80px 80px; }
+  #turnCard .spill .glass { fill: rgba(190,215,205,.5); stroke: #16224a; stroke-width: 3; stroke-linejoin: round; }
+  #turnCard .spill .soda { fill: #5a2814; }
+  #turnCard .spill .soda.up { display: none; }
+  #turnCard .spill .band { fill: #c8141c; } #turnCard .spill .dot { fill: #fff3d6; }
+  #turnCard .spill .shine { fill: none; stroke: rgba(255,255,255,.65); stroke-width: 2.4; stroke-linecap: round; }
+  #turnCard .spill .pour { fill: none; stroke: #5a2814; stroke-width: 7; stroke-linecap: round; stroke-dasharray: 13 5; animation: turnPour .5s linear infinite; }
+  #turnCard .spill .pour.lt { stroke: #a8683c; stroke-width: 2.2; stroke-dasharray: 5 13; }
+  #turnCard .spill .pud { fill: #5a2814; transform-origin: 138px 150px; animation: turnPud 2.6s ease-in-out infinite; }
+  #turnCard .spill .drop { fill: #5a2814; animation: turnDrop .9s ease-in infinite; }
+  #turnCard .spill .drop.b { animation-delay: .45s; }
+  #turnCard .spill .foam { fill: #fff3d6; stroke: #16224a; stroke-width: 1; animation: turnFoam .8s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
+  @keyframes turnPour { to { stroke-dashoffset: -18; } }
+  @keyframes turnPud { 0%, 100% { transform: scale(.55, .8); } 55% { transform: scale(1.12, 1.05); } }
+  @keyframes turnDrop { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(34px); opacity: 0; } }
+  @keyframes turnFoam { from { transform: scale(.8); } to { transform: scale(1.2); } }
+  #turnCard .ok { display: none; color: #1d7a3a; }
+  html.touch.righted #turnCard { display: grid; font-size: min(2.4vw, 3.3vh, 22px); pointer-events: none; animation: turnDone 1.3s ease-in both; }
+  html.righted #turnCard .spill .btl { transform: none; }
+  html.righted #turnCard .spill :is(.pour, .pud, .drop, .foam, .soda.side) { display: none; }
+  html.righted #turnCard .spill .soda.up { display: inline; }
+  html.righted #turnCard :is(.say, p, .fine, .burst) { display: none; }
+  html.righted #turnCard .ok { display: block; }
+  @keyframes turnDone { 0%, 68% { opacity: 1; } 100% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { #turnCard .spill :is(.pour, .pud, .drop, .foam) { animation: none; } }
   /* ---------- a finger: the tip a long press shows (js/touch.js), and what only a mouse or only a finger is told ---------- */
   #tip { position: fixed; z-index: 80; left: 0; top: 0; max-width: min(74vw, 25em); padding: .45em .8em .5em; display: none; pointer-events: none;
     font: 700 14px/1.3 system-ui, sans-serif; color: #16224a; background: linear-gradient(#fff3d6, #efdcae); border: 2px solid #16224a; border-radius: 8px;
@@ -593,6 +620,14 @@
     font-size: .95em; padding: .18em .6em; color: #16224a; background: linear-gradient(#fff3d6, #efdcae); border: .14em dashed #c8141c; border-radius: .3em; transform: rotate(-2deg);
     box-shadow: 0 .2em .25em rgba(0,0,0,.5); transition: opacity .4s; }
   #stampBtn.shown { visibility: visible; }
+  /* TAPES: on a touch screen, a tag beside STAMPS that opens the tape deck (the boom box itself is tiny on a phone) */
+  #tapeBtn { position: absolute; right: calc(1.6% + 6.3em); top: calc(1.6% + 17.95em); display: none; pointer-events: auto; cursor: pointer; font-family: Impact, 'Arial Black', sans-serif;
+    padding: .18em .6em; color: #f4ead6; background: linear-gradient(#3b3733, #23201d); border: .14em solid #19b5a5; border-radius: .3em; transform: rotate(1.5deg);
+    box-shadow: 0 .2em .25em rgba(0,0,0,.5); transition: opacity .4s; }
+  #tapeBtn .n { color: #ffcf1a; }
+  #tapeBtn.off .n::after { content: ' OFF'; color: #ff8a80; }
+  html.touch #tapeBtn.shown { display: block; }
+  #hud.inRound #tapeBtn { opacity: 0; pointer-events: none; }
   #stampBtn.slap { animation: slapIn .5s cubic-bezier(.2,1.6,.4,1); }
   #stampBtn.bump { animation: stampBump .45s cubic-bezier(.2,1.5,.4,1); }
   @keyframes stampBump { 0% { transform: rotate(-2deg) scale(1); } 35% { transform: rotate(1deg) scale(1.18); } 100% { transform: rotate(-2deg) scale(1); } }
@@ -724,6 +759,16 @@
   #deck button { font-family: Impact, 'Arial Black', sans-serif; color: #16224a; cursor: pointer; }
   #deck .close { padding: .2em .8em .24em; font-size: 1.1em; letter-spacing: .04em; background: linear-gradient(#ffd23a, #f4ac10); border: .14em solid #3a1c00; border-radius: .25em; box-shadow: 0 .14em 0 #3a1c00; }
   #deck .close small, #deck .radio small, #deck .phones small { font: 700 .62em system-ui, sans-serif; letter-spacing: 0; }
+  /* POWER: a rocker with a red lamp. Off, the whole unit goes dark and the lamp with it. */
+  #deck .pwr { display: flex; align-items: center; gap: .45em; padding: .2em .7em .24em .5em; font-size: 1.1em; letter-spacing: .04em; color: #f4ead6; background: linear-gradient(#4a443e, #2a2623); border: .14em solid #0e0c0b; border-radius: .25em; box-shadow: 0 .14em 0 #0e0c0b; }
+  #deck .pwr b { font-weight: normal; }
+  #deck .pwr i { width: .7em; height: .7em; border-radius: 50%; background: #ff3b30; box-shadow: 0 0 .5em #ff3b30, inset 0 -.1em .15em rgba(0,0,0,.4); }
+  #deck.off .pwr { box-shadow: inset 0 .15em .3em rgba(0,0,0,.6); transform: translateY(.14em); color: #b9b1a3; }
+  #deck.off .pwr i { background: #4a1512; box-shadow: inset 0 .1em .15em rgba(0,0,0,.6); }
+  #deck.off .lcd { color: #39442c; background: linear-gradient(#6f7a5c, #626c50); }
+  #deck.off .dial i { background: #4a1512; box-shadow: none; animation: none; }
+  #deck.off .dial b { color: #8a8378; }
+  #deck.off .spk, #deck.off .stripes { filter: brightness(.6) saturate(.4); }
   #deck .face { display: grid; grid-template-columns: 9.4em 18.6em 1fr 9.4em; gap: 1.1em; align-items: center; margin-top: .6em; padding: .85em 1em; border-radius: .8em;
     background: linear-gradient(#1e1b19, #2b2724); box-shadow: inset 0 .2em .5em rgba(0,0,0,.7); }
   #deck .spk { aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #5a544d 0 13%, #171412 14% 17%, transparent 18%), radial-gradient(#0b0908 .1em, transparent .12em) 0 0 / .44em .44em, #2c2825;
@@ -976,6 +1021,99 @@
   html.touch :is(#booklet .close, #settings .close, #settings .reset, #catalogue .close, #catalogue .no, #deck .close, #deck .radio, #statsCard .next)::after { content: ''; position: absolute; inset: -14px -8px; }
   html.touch #frame.compact #pack { font-size: calc(1.3em * var(--hudk)); }
   html.touch #frame.compact #pack:not(.peek):not(.hold) { bottom: -64%; }      /* (it is taller here: put away, none of it shows) */
+  /* ---------- a phone (a finger, and a screen small enough that the HUD is drawn bigger): bigger print ---------- */
+  /* Nothing you are meant to read is under about 9 pixels. Where the bigger print does not fit, the thing scrolls,
+     shows less at a time (the catalogue: one page, not two) or leaves a part out (the six-pack card's next stamps). */
+  html.touch #frame.compact #pack .slot .nm { font-size: .74em; }
+  html.touch #frame.compact #statsCard { font-size: 1.32em; max-height: 97%; z-index: 8; }      /* (above the jar and the toys, which stand where it opens on a phone) */
+  html.touch #frame.compact #statsCard.mini { left: 19%; right: auto; top: 24%; bottom: auto; transform: rotate(-1.5deg) scale(.8); transform-origin: left top; }
+  html.touch #frame.compact #statsCard.mini .rows { font-size: 1.2em; }
+  html.touch #frame.compact #statsCard.mini .rows tr.th td { font-size: .78em; }
+  html.touch #frame.compact #statsCard.mini .rows :is(tr.goalsHead, tr.goal, tr.fineRow) { display: none; }
+  html.touch #frame.compact #booklet .book { width: 98%; max-width: 98%; height: 98%; max-height: 98%; }
+  html.touch #frame.compact #booklet .pages { font-size: 1.85em; padding-left: 1em; padding-right: 1em; }
+  html.touch #frame.compact #booklet .ds { font-size: .84em; }
+  html.touch #frame.compact #booklet .rw { font-size: .64em; }
+  html.touch #frame.compact #booklet .cover { padding-top: .4em; padding-bottom: .3em; }
+  html.touch #frame.compact #booklet .foot { padding-top: .35em; padding-bottom: .6em; }
+  html.touch #frame.compact #booklet .foot .fine { font-size: 1.1em; }
+  html.touch #frame.compact #settings .sheet { font-size: 1.62em; width: 60em; max-width: 98%; max-height: 98%; }
+  html.touch #frame.compact #settings .head { padding-top: .35em; padding-bottom: .25em; }
+  html.touch #frame.compact #settings .head .big { font-size: 2.1em; }
+  html.touch #frame.compact #settings .row small { font-size: .8em; }
+  html.touch #frame.compact #settings .foot { padding-top: .3em; padding-bottom: .55em; }
+  html.touch #frame.compact #deck .unit { font-size: 1.5em; width: 66em; max-width: 98%; max-height: 98%; overflow-y: auto; padding: .6em 1em .7em; }
+  html.touch #frame.compact #deck .head { height: 2.5em; }
+  html.touch #frame.compact #deck .face { grid-template-columns: 6.4em 13em 1fr 6.4em; gap: .8em; margin-top: .4em; padding: .55em .8em; }
+  html.touch #frame.compact #deck .door { height: 7.6em; } html.touch #frame.compact #deck .door .in { font-size: 1.05em; }
+  html.touch #frame.compact #deck .dial { width: 8em; height: 5em; }
+  html.touch #frame.compact #deck .btns { margin-top: .4em; gap: .35em; flex-direction: row; } html.touch #frame.compact #deck .btns > * { flex: 1; }
+  html.touch #frame.compact #deck .lcd .l1 { font-size: .86em; } html.touch #frame.compact #deck .lcd .l3 { font-size: .95em; }
+  html.touch #frame.compact #deck :is(.close, .radio, .phones) small { font-size: .7em; }
+  html.touch #frame.compact #deck .rackHead { margin: .5em .3em .3em; }
+  html.touch #frame.compact #deck .rack { gap: .4em; }
+  html.touch #frame.compact #deck .slot { padding: .35em .1em .3em; } html.touch #frame.compact #deck .slot .cas { font-size: .92em; }
+  html.touch #frame.compact #deck .fine { display: none; }
+  html.touch #frame.compact #catalogue .card { font-size: 1.45em; }
+  html.touch #frame.compact #catalogue .card td { font-size: 1em; }
+  html.touch #frame.compact #catalogue .card .fine { font-size: .9em; }
+  html.touch #frame.compact #catalogue .card .h small { font-size: .4em; }
+  /* the catalogue on a phone (js/catview.js: single): the cover as it is, then one page at a time, on its side */
+  #catalogue.single .top { left: 1.2em; right: 1.2em; top: .35em; height: 3.7em; font-size: 1.25em; }
+  #catalogue.single .nav { display: none; }
+  #catalogue.single .book { top: 5.3em; }
+  #catalogue.single .slip { left: 3em; right: 1.5em; top: 6em; padding: 1.2em 1.6em 1.3em; }
+  #catalogue.single .slip td { font-size: 1.25em; } #catalogue.single .slip td + td { font-size: 1.7em; }
+  #catalogue.single .slip .sn { font-size: 1.35em; }
+  #catalogue.single .cv .fine { font-size: 1.05em; } #catalogue.single .cv .kick { font-size: 1.2em; }
+  #catalogue.single .book.one { font-size: 1.55em; top: 3.35em; width: 67em; height: 34.9em; margin-left: -33.5em; }
+  #catalogue.single .book.one .pg.left { display: none; }
+  #catalogue.single .book.one .pg.right { left: 0; width: 100%; }
+  #catalogue.single .book.one .right::after { display: none; }
+  #catalogue.single .book.slideF .pg.right { animation: catSlideF .24s ease-out; }
+  #catalogue.single .book.slideB .pg.right { animation: catSlideB .24s ease-out; }
+  @keyframes catSlideF { 0% { transform: translateX(9%); opacity: 0; } 100% { transform: none; opacity: 1; } }
+  @keyframes catSlideB { 0% { transform: translateX(-9%); opacity: 0; } 100% { transform: none; opacity: 1; } }
+  #catalogue.single .one .band { margin: .8em 1.4em 0; font-size: 1.9em; display: inline-block; }
+  #catalogue.single .one .foot { left: 7em; right: 7em; bottom: .5em; font-size: 1em; }
+  #catalogue.single .pts small { font-size: 1em; } #catalogue.single .ttl small { font-size: .5em; }
+  #catalogue.single .one .items { flex-direction: row; left: 1em; right: 1em; top: 4.5em; bottom: 2.2em; }
+  #catalogue.single .one .items .item { grid-template-columns: 1fr; grid-template-rows: auto 1fr; gap: .45em; align-items: start; padding: .5em .9em .2em; border-bottom: 0; border-right: .12em dashed rgba(22,34,74,.4); }
+  #catalogue.single .one .items .item:last-child, #catalogue.single .one .items .filler:last-child { border-right: 0; }
+  #catalogue.single .one .pic { width: 9.6em; height: 9.6em; margin-left: .8em; }
+  #catalogue.single .one .price { left: auto; right: 1.2em; top: 2em; margin-top: 0; width: 7.6em; height: 7.6em; }
+  #catalogue.single .one .price small, #catalogue.single .one .gprice small { font-size: .78em; }
+  #catalogue.single .one .tx { justify-content: flex-start; gap: .2em; }
+  #catalogue.single .one .nm { font-size: 1.95em; }
+  #catalogue.single .one .kind { font-size: .84em; }
+  #catalogue.single .one .does { font-size: 1.2em; }
+  #catalogue.single .one .fp { font-size: .9em; }
+  #catalogue.single .one .act { margin-top: .2em; font-size: .95em; }
+  #catalogue.single .one .can .act { font-size: 1.35em; }
+  #catalogue.single .one .items .ring { left: 0; top: .1em; width: 100%; height: 10em; }
+  #catalogue.single .one .items .mark { left: .8em; top: 2.7em; }
+  #catalogue.single .one .filler { margin: 2em .8em; }
+  #catalogue.single .one .steps { display: grid; grid-template-columns: 1fr 1fr; gap: .3em 2.4em; margin: 1.3em 2.2em 0; }
+  #catalogue.single .one .steps li { min-height: 0; margin-bottom: .5em; font-size: 1.15em; }
+  #catalogue.single .one.k-howto .small, #catalogue.single .one .k-howto .small { font-size: .95em; }
+  #catalogue.single .one .teaser { left: 7em; right: 7em; bottom: 3em; padding: .35em 1.2em .45em; }
+  #catalogue.single .one .teaser span { font-size: 1.05em; }
+  #catalogue.single .one .adpage { inset: 4.8em 2em 2.6em; } #catalogue.single .one .adpage b { font-size: 4.6em; line-height: .92; }
+  #catalogue.single .one .gp { display: grid; grid-template-columns: 25em 1fr; grid-auto-rows: min-content; column-gap: 1.5em; align-content: start; padding: 0 2.4em; text-align: left; }
+  #catalogue.single .one .gk { grid-column: 1 / -1; margin-top: .5em; text-align: center; font-size: 2.1em; }
+  #catalogue.single .one .gpic { grid-column: 1; grid-row: 2 / span 6; height: 21em; margin-top: 0; align-self: center; }
+  #catalogue.single .one .gpic .ico { font-size: 15em; }
+  #catalogue.single .one .gname { grid-column: 2; margin-top: .25em; font-size: 5em; }
+  #catalogue.single .one .gp .does { font-size: 1.45em; }
+  #catalogue.single .one .gp .does, #catalogue.single .one .gbar, #catalogue.single .one .gtxt, #catalogue.single .one .gp .act { grid-column: 2; justify-self: start; }
+  #catalogue.single .one .gbar { margin: .8em 0 0; width: 100%; box-sizing: border-box; }
+  #catalogue.single .one .gtxt { font-size: 1.05em; }
+  #catalogue.single .one .gp .act { margin-top: .5em; font-size: 1.1em; }
+  #catalogue.single .one .gp.can .act { font-size: 1.7em; }
+  #catalogue.single .one .gprice { left: auto; right: 2.6em; top: auto; bottom: 3.4em; width: 11em; height: 11em; }
+  #catalogue.single .one .gp .fp { position: static; grid-column: 2; margin-top: .7em; }
+  #catalogue.single .one .gp .ring { left: 1.5%; top: 4.6em; width: 44%; height: 20em; }
+  #catalogue.single .one .gp .mark { left: 14em; top: 15em; }
   #catalogue .book.noL .corner.l, #catalogue .book.noR .corner.r, #catalogue .book.turning .corner { display: none; }
   #catalogue .nav .where { min-width: 13em; text-align: center; font: 800 .95em 'Arial Black', sans-serif; letter-spacing: .14em; color: #e8d9b6; }
 
@@ -1145,7 +1283,22 @@
   #cashWrap, #jet, #letters, #ptTicks, #pack, #heart, #bladder, #musicCtl, #brand, #callout, #round, #shakenTag, #catTip, #roundPops, #stampSlams { font-size: calc(1em * var(--hudk)); }
   #teach, #rocketBtn { font-size: calc(1.5em * var(--hudk)); }
   #throwTag { font-size: calc(1.05em * var(--hudk)); }
-  #stampBtn { font-size: calc(.95em * var(--hudk)); }
+  #stampBtn, #tapeBtn { font-size: calc(.95em * var(--hudk)); }
+  /* a cap held up to read on a phone: the desk things fade back (js/main.js sets --rf, see readFade) */
+  #hud.reading :is(#prizes .prz:not(.feedme), #bag, #capJar, #catMark, #catTip, #parcel, #pack, #stampBtn, #tapeBtn, #rocketBtn) { filter: opacity(var(--rf, 1)) !important; }
+  /* the pet when it is hungry: it asks for the cap you hold up (its line shows without hovering), and on a phone,
+     where a toy is the size of a fingertip, it is drawn bigger: hungry, and bigger again while it asks */
+  .prz.feedme { z-index: 4; }
+  .prz.feedme .tag { display: block; left: 3.1em; top: -.9em; transform: none !important; background: #d4141c; color: #fff3d6; animation: catPulse .7s ease-in-out infinite; }   /* (beside it: over it, it would lie on the cap you are reading) */
+  .prz.feedme .in { animation: przShake .6s ease-in-out infinite; }
+  html.touch #frame.compact .prz.desk { transition: font-size .25s cubic-bezier(.2,1.5,.4,1); }
+  html.touch #frame.compact .prz.desk.hungry { font-size: calc(1em * var(--size, 1) * var(--petBig, 1.35)); z-index: 3; }
+  html.touch #frame.compact .prz.desk.feedme { font-size: calc(1em * var(--size, 1) * var(--petBig, 1.35) * 1.3); }
+  /* a shooting round on a phone: a bigger crosshair, and the how-to note stands above the round's panel */
+  html.touch #frame.compact #aim { font-size: 1.35em; }
+  html.touch #frame.compact #hud.inRound #teach { bottom: 27%; }
+  /* a finger gets more of the two tags to hit than their print */
+  html.touch :is(#stampBtn, #tapeBtn)::after { content: ''; position: absolute; inset: -.9em -.35em; }
   /* the hint line makes way for the backpack and the six-pack panel: narrower, on two lines if it must */
   #frame.compact #hint { left: 57%; max-width: 37%; white-space: normal; text-align: center; line-height: 1.2; border-radius: 1em; }
   /* while the six-pack is up on a small screen the hint stands to the left of it, so neither covers the other */
@@ -1171,16 +1324,41 @@
     var d = document.documentElement, q = new URLSearchParams(location.search);
     var mm = function (s) { return !!(window.matchMedia && window.matchMedia(s).matches); };
     if (q.has('touch') || q.has('phone') || (!q.has('desktop') && !mm('(any-pointer: fine)') && (mm('(any-pointer: coarse)') || navigator.maxTouchPoints > 0))) d.classList.add('touch');
-    var turn = function () { d.classList.toggle('portrait', window.innerHeight > window.innerWidth); };
+    // (righted: for a moment after the phone is turned onto its side, the card shows the bottle standing up again)
+    var turn = function () {
+      var was = d.classList.contains('portrait'), p = window.innerHeight > window.innerWidth;
+      d.classList.toggle('portrait', p);
+      if (p) d.classList.remove('righted');
+      else if (was) { d.classList.add('righted'); clearTimeout(turn.t); turn.t = setTimeout(function () { d.classList.remove('righted'); }, 1350); }
+    };
     window.addEventListener('resize', turn); window.addEventListener('orientationchange', function () { setTimeout(turn, 200); }); turn();
   })();
 </script>
 <div id="turnCard"><div class="card"><div class="paper"></div>
   <div class="k">PLEASE DRINK AGAIN</div>
   <div class="burst"><div class="in">SIDEWAYS<br>ONLY*</div></div>
-  <div class="big">TURN YOUR<br>PHONE</div>
-  <div class="phone"></div>
-  <p>The bottles are opened sideways. Turn your phone on its side and they will be waiting.</p>
+  <div class="big say">TURN YOUR<br>PHONE</div>
+  <svg class="spill" viewBox="0 0 160 160" aria-hidden="true">
+    <defs>
+      <clipPath id="turnIn"><path d="M76 21h8v22c0 14 12 18 12 35v55a6 6 0 0 1-6 6H70a6 6 0 0 1-6-6V78c0-17 12-21 12-35z"/></clipPath>
+    </defs>
+    <ellipse class="pud" cx="138" cy="150" rx="30" ry="5.5"/>
+    <path class="pour" d="M140 83c11 1 13 9 13 22v40"/>
+    <path class="pour lt" d="M140 83c11 1 13 9 13 22v40"/>
+    <circle class="drop" cx="143" cy="104" r="2.6"/><circle class="drop b" cx="160" cy="112" r="2.2"/>
+    <g class="btl">
+      <path class="glass" d="M74 18h12v24c0 14 13 18 13 36v56a8 8 0 0 1-8 8H69a8 8 0 0 1-8-8V78c0-18 13-22 13-36z"/>
+      <g clip-path="url(#turnIn)">
+        <rect class="soda side" x="83" y="14" width="24" height="132"/>
+        <rect class="soda up" x="56" y="56" width="48" height="90"/>
+      </g>
+      <rect class="band" x="62.5" y="90" width="35" height="30"/><ellipse class="dot" cx="80" cy="105" rx="12" ry="8.5"/>
+      <path class="shine" d="M67 84v44"/>
+    </g>
+    <circle class="foam" cx="145" cy="79" r="4.2"/><circle class="foam" cx="150" cy="85" r="3"/><circle class="foam" cx="143" cy="88" r="2.4"/>
+  </svg>
+  <div class="big ok">THAT'S<br>BETTER</div>
+  <p>You are holding the bottle on its side and it is going everywhere. Turn your phone and it stands up again.</p>
   <div class="fine">*No purchase necessary. Contents may have settled during rotation.</div>
 </div></div>
 <div id="frame">

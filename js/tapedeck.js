@@ -1,8 +1,8 @@
 // The music player: click the boom box (or press T) and it opens over the desk. It shows the cassette singles you own,
 // a locked slot for each one you do not (with the brand and how far along you are), what is playing, a RADIO button
-// that goes back to the station, and the headphones option. It is drawn in CSS (index.html: #deck). It only draws and
+// that goes back to the station, a POWER button that switches the boom box off (and on again), and the headphones option. It is drawn in CSS (index.html: #deck). It only draws and
 // listens for clicks: main.js tells it what there is (hooks.model) and does the playing (hooks.onPlay, hooks.onRadio,
-// hooks.onPhones). Which cassettes exist is kept by cassettes.js.
+// hooks.onPhones, hooks.onPower). Which cassettes exist is kept by cassettes.js.
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const mmss = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
 
@@ -25,7 +25,8 @@ export class TapeDeck {
           <span class="brand">PDA<small>FM</small></span>
           <span class="ttl">TAPE DECK</span>
           <span class="stripes"><i></i><i></i><i></i></span>
-          <button class="close" title="Shut the music player (Esc)">EJECT <small>(Esc)</small></button>
+          <button class="pwr" title="Switch the boom box off, or on again (P)"><i></i><b>POWER</b></button>
+          <button class="close" title="Shut the music player (Esc)">EJECT <small class="keyOnly">(Esc)</small></button>
         </div>
         <div class="face">
           <div class="spk"></div>
@@ -33,7 +34,7 @@ export class TapeDeck {
           <div class="side">
             <div class="lcd"><span class="l1"></span><span class="l2"></span><span class="l3"></span></div>
             <div class="btns">
-              <button class="radio" title="Back to the radio (R)"><b>RADIO</b><small>back to the station (R)</small></button>
+              <button class="radio" title="Back to the radio (R)"><b>RADIO</b><small>back to the station <span class="keyOnly">(R)</span></small></button>
               <button class="phones" hidden><img src="assets/img/ui/headphones.webp" alt="" draggable="false"><b>HEADPHONES</b><small></small></button>
             </div>
           </div>
@@ -45,7 +46,8 @@ export class TapeDeck {
       </div>`;
     root.appendChild(el);
     const q = (s) => el.querySelector(s);
-    this.el = { root: el, door: q('.door .in'), l1: q('.lcd .l1'), l2: q('.lcd .l2'), l3: q('.lcd .l3'), radio: q('.radio'), rack: q('.rack'), ct: q('.rackHead .ct'), fine: q('.fine'), unit: q('.unit'), phones: q('.phones'), phB: q('.phones b'), phS: q('.phones small') };
+    this.el = { root: el, door: q('.door .in'), l1: q('.lcd .l1'), l2: q('.lcd .l2'), l3: q('.lcd .l3'), radio: q('.radio'), rack: q('.rack'), ct: q('.rackHead .ct'), fine: q('.fine'), unit: q('.unit'), phones: q('.phones'), phB: q('.phones b'), phS: q('.phones small'), pwr: q('.pwr') };
+    this.words = hooks.words || ((s) => s);        // key names are left out when a finger is in use (js/main.js)
     // it is a thing of its own: what you do on it does not reach the desk
     for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'wheel']) el.addEventListener(ev, (e) => e.stopPropagation());
     el.addEventListener('click', (e) => { e.stopPropagation(); this._click(e); });
@@ -65,6 +67,7 @@ export class TapeDeck {
       if (e.repeat) return;
       if (e.key === 'Escape' || e.key === 't' || e.key === 'T') { e.preventDefault(); this.close(); }
       else if (e.key === 'r' || e.key === 'R') this.hooks.onRadio?.();
+      else if (e.key === 'p' || e.key === 'P') { this.hooks.onPower?.(); this._draw(); }
       else if (e.key === 'h' || e.key === 'H') this._phones();
       else if (/^[1-9]$/.test(e.key)) { const t = this._m?.tapes[Number(e.key) - 1]; if (t) this._pick(t); }
     };
@@ -98,6 +101,7 @@ export class TapeDeck {
   _click(e) {
     const t = e.target;
     if (t === this.el.root || t.closest('.close')) { this.close(); return; }
+    if (t.closest('.pwr')) { this.hooks.onPower?.(); this._draw(); return; }
     if (t.closest('.radio')) { this.hooks.onRadio?.(); this._draw(); return; }
     if (t.closest('.phones')) { this._phones(); return; }
     const s = t.closest('.slot');
@@ -105,18 +109,18 @@ export class TapeDeck {
   }
 
   // m = { tapes: [{ id, name, tint, ink, label, own, have, need, byBottle }], now: null | { id, name, t, dur, loading }, need,
-  //       phones: null | { own, on, price, status } }
+  //       phones: null | { own, on, price, status }, power: false when the boom box is switched off }
   _draw() {
-    const m = (this._m = this.hooks.model()), now = m.now, e = this.el;
+    const m = (this._m = this.hooks.model()), now = m.now, e = this.el, on = m.power !== false;
     const own = m.tapes.filter((t) => t.own).length;
     // the slots are only rebuilt when something about them changes (not four times a second)
-    const sig = JSON.stringify([m.tapes.map((t) => [t.id, t.own, t.have, t.need]), now?.id || '']);
+    const sig = JSON.stringify([m.tapes.map((t) => [t.id, t.own, t.have, t.need]), now?.id || '', on]);
     if (sig !== this._sig) {
       this._sig = sig;
       e.rack.innerHTML = m.tapes.map((t, i) => {
         const playing = now?.id === t.id;
         const foot = t.own
-          ? `<span class="st">${playing ? '♪ PLAYING' : '▶ PLAY'}</span>`
+          ? `<span class="st">${playing ? (on ? '♪ PLAYING' : 'IN THE DECK') : '▶ PLAY'}</span>`
           : t.byBottle
             ? `<span class="pg"><i style="width:${Math.round(100 * t.have / t.need)}%"></i></span><span class="st">${t.have} / ${t.need} BOTTLES</span>`
             : '<span class="st">UNDER A LUCKY CAP</span>';
@@ -124,7 +128,7 @@ export class TapeDeck {
           + `${casHtml(t, t.own ? '' : 'locked')}${foot}</button>`;
       }).join('') || '<div class="none">No songs here yet. Run node tools/import-radio.mjs.</div>';
       e.ct.textContent = `${own} OF ${m.tapes.length}`;
-      e.door.innerHTML = now ? casHtml(now, 'spin') : '<div class="dial"><i></i><b>ON AIR</b><span>the radio</span></div>';
+      e.door.innerHTML = now ? casHtml(now, on ? 'spin' : '') : `<div class="dial"><i></i><b>${on ? 'ON AIR' : 'OFF'}</b><span>${on ? 'the radio' : 'not a sound'}</span></div>`;
       e.fine.textContent = own >= m.tapes.length && own > 0
         ? 'Every single there is. The neighbours have been informed.'
         : `Open ${m.need} bottles of a brand and its single turns up by the boom box. A very lucky cap has one too.`;
@@ -136,16 +140,18 @@ export class TapeDeck {
       const cls = `phones ${ph.own ? 'own' : 'locked'} ${ph.on ? 'on' : ''} ${e.phones.classList.contains('no') ? 'no' : ''}`;
       if (e.phones.className !== cls) e.phones.className = cls;
       const b = ph.own ? (ph.on ? 'HEADPHONES ON' : 'HEADPHONES OFF') : 'HEADPHONES';
-      const s = ph.own ? (ph.on ? 'loud and clear · take off (H)' : 'the little speaker · put on (H)')
+      const s = ph.own ? this.words(ph.on ? 'loud and clear · take off (H)' : 'the little speaker · put on (H)')
         : ph.status === 'parcel' ? 'in the parcel on your desk' : ph.status === 'post' ? 'in the post' : `in the catalogue · ${Number(ph.price).toLocaleString('en-US')} pts`;
       if (e.phB.textContent !== b) e.phB.textContent = b;
       if (e.phS.textContent !== s) e.phS.textContent = s;
       e.phones.title = ph.own ? 'Headphones: the radio and your cassettes come in clear (H)' : 'Order the stereo headphones from the prize catalogue';
     }
     e.root.classList.toggle('tape', !!now);
-    e.l1.textContent = (now ? (now.loading ? 'LOADING TAPE' : '▶ PLAY  SIDE A') : 'TUNER  FM') + (ph?.on ? '   ♫ PHONES' : '');
-    e.l2.textContent = now ? now.name : 'PDA-FM, THE RADIO';
-    e.l3.textContent = now ? (now.loading || !now.dur ? '-:-- / -:--' : `${mmss(now.t)} / ${mmss(now.dur)}`) : own ? 'PICK A CASSETTE BELOW' : 'NO CASSETTES YET';
-    e.radio.disabled = !now;
+    e.root.classList.toggle('off', !on);
+    e.pwr.title = this.words(on ? 'Switch the boom box off (P)' : 'Switch the boom box back on (P)');
+    e.l1.textContent = !on ? 'POWER OFF' : (now ? (now.loading ? 'LOADING TAPE' : '▶ PLAY  SIDE A') : 'TUNER  FM') + (ph?.on ? '   ♫ PHONES' : '');
+    e.l2.textContent = !on ? 'THE BOOM BOX IS OFF' : now ? now.name : 'PDA-FM, THE RADIO';
+    e.l3.textContent = !on ? 'PRESS POWER FOR MUSIC' : now ? (now.loading || !now.dur ? '-:-- / -:--' : `${mmss(now.t)} / ${mmss(now.dur)}`) : own ? 'PICK A CASSETTE BELOW' : 'NO CASSETTES YET';
+    e.radio.disabled = !now || !on;
   }
 }

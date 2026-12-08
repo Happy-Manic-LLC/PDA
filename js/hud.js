@@ -183,6 +183,7 @@ export class Hud {
         <div class="fine"></div>
       </div>
       <button id="stampBtn">STAMPS <span class="n">0/0</span> <small>(B)</small></button>
+      <button id="tapeBtn" data-tip="The tape deck: your cassette singles, the radio and its power switch">TAPES <span class="n">0/0</span></button>
       <div id="stampSlams"></div>
       <div id="booklet">
         <div class="book">
@@ -277,7 +278,7 @@ export class Hud {
       bladder: q('#bladder'), bFill: q('#bladder .fill'), bIn: q('#bladder .incoming'), bPct: q('#bladder .pct'),
       bN: q('#bladder .n'), bBest: q('#bladder .best'), bGo: q('#bladder .go'), away: q('#away'), awayT: q('#away .t'), flush: q('#flush'), flushRig: q('#flush .rig'), flushHandle: q('#flush .handle'), flushNote: q('#flush .note'),
       card: q('#statsCard'), cardHead: q('#statsCard .head'), cardRows: q('#statsCard .rows'), cardBtn: q('#statsCard .next'),
-      stampBtn: q('#stampBtn'), stampN: q('#stampBtn .n'), stampSlams: q('#stampSlams'),
+      stampBtn: q('#stampBtn'), stampN: q('#stampBtn .n'), tapeBtn: q('#tapeBtn'), tapeN: q('#tapeBtn .n'), stampSlams: q('#stampSlams'),
       booklet: q('#booklet'), bookPages: q('#booklet .pages'), bookCount: q('#booklet .count'),
       music: q('#musicCtl'), musicBtn: q('#musicCtl .mute'), gearBtn: q('#musicCtl .gear'), settings: q('#settings'),
       jetLbl: q('#jet .lbl'), catMark: q('#catMark'), prizes: q('#prizes'), rocketBtn: q('#rocketBtn'), catTip: q('#catTip'), parcel: q('#parcel'),
@@ -625,14 +626,14 @@ export class Hud {
   }
   // The cap jar on the desk (js/capjar.js draws it). n caps in a jar that holds size; added = one just dropped in;
   // tops = the picture on each cap's top (its brand's), where there is one.
-  setJar(n, size, added = false, tops = []) {
-    const e = this.el, key = `${size}|${tops.slice(0, n).join(',')}`;
+  setJar(n, size, added = false, tops = [], pics = []) {
+    const e = this.el, key = `${size}|${tops.slice(0, n).join(',')}|${pics.slice(0, n).map((p) => (p ? 1 : 0)).join('')}`;
     // only touch the caps that changed, so the ones lying there do not flicker
     if (e.jarCaps._key !== key || e.jarCaps.childElementCount > n) {
       const have = e.jarCaps._size === size ? Math.min(e.jarCaps.childElementCount, n) : 0;
       while (e.jarCaps.childElementCount > have) e.jarCaps.lastElementChild.remove();
       let html = '';
-      for (let i = have; i < n; i++) html += capSvg(capSpot(i, size), tops[i] || '');
+      for (let i = have; i < n; i++) html += capSvg(capSpot(i, size), pics[i] || '', tops[i] || '');
       if (html) e.jarCaps.insertAdjacentHTML('beforeend', html);
       e.jarCaps._key = key; e.jarCaps._size = size;
       if (added && e.jarCaps.lastElementChild) e.jarCaps.lastElementChild.classList.add('drop');
@@ -642,13 +643,49 @@ export class Hud {
     e.jar.classList.toggle('isFull', n >= size && size > 0);
     if (added) restart(e.jarIn, n >= size ? 'rattle' : 'bump');
   }
-  // where it stands: null hides it; { u, v (its base, across and down the view), size }
+  // where it stands: null hides it; { u, v (its base, across and down the view), size, clear }
+  // clear: keep it left of where the six-pack panel comes up (a phone, where that panel is big), whatever u says
   jarAt(o) {
     const e = this.el.jar;
     e.classList.toggle('off', !o);
     if (!o) return;
+    e.style.setProperty('--size', o.size || 1);
+    if (o.clear) {
+      const W = this.root.clientWidth || 1, half = this.el.jarIn.offsetWidth / 2, left = this.el.pack.offsetLeft;
+      if (left > 0 && half > 0) o = { ...o, u: Math.min(o.u, (left - half - 0.012 * W) / W) };
+    }
     e.style.left = `${(o.u * 100).toFixed(2)}%`; e.style.top = `${(o.v * 100).toFixed(2)}%`;
     e.style.setProperty('--size', o.size || 1);
+  }
+  // Where a popped cap should not come down: under a sticker, or behind a thing that takes a tap of its own (a toy, the
+  // backpack, the jar, the six-pack where it comes up). Boxes in pixels from the frame's corner, each with a margin.
+  keepOut(pad = 0) {
+    const f = this.root.getBoundingClientRect(), out = [];
+    const box = (e) => {
+      let r = e.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2) {
+        // a zero-size anchor (the ORDER NOW sticker, a parcel): what it holds is what is seen
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        for (const k of e.children) { const q = k.getBoundingClientRect(); if (q.width < 2 || q.height < 2) continue; x0 = Math.min(x0, q.left); y0 = Math.min(y0, q.top); x1 = Math.max(x1, q.right); y1 = Math.max(y1, q.bottom); }
+        if (x1 < x0) return null;
+        r = { left: x0, top: y0, right: x1, bottom: y1 };
+      }
+      return r;
+    };
+    const add = (e, m = pad) => {
+      if (!e) return;
+      const cs = getComputedStyle(e);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity < 0.05) return;
+      const r = box(e);
+      if (r) out.push({ x0: r.left - f.left - m, y0: r.top - f.top - m, x1: r.right - f.left + m, y1: r.bottom - f.top + m });
+    };
+    const el = this.el;
+    if (this._prz) for (const e of this._prz.values()) add(e.querySelector('.in'));
+    if (this._bag && this._bag._cls) add(this._bag.querySelector('.pack'));
+    for (const e of [el.jarIn, el.catMark, el.catTip, el.parcel, document.getElementById('hint'), el.stampBtn, el.tapeBtn, el.heart, el.bladder, el.cashWrap, el.flush, el.rocketBtn, el.letters, el.musicCtl]) add(e);
+    // the six-pack panel is put away most of the time: keep clear of where it stands when it comes up
+    if (el.pack) { const r = el.pack.getBoundingClientRect(), h = r.height; if (r.width > 2) out.push({ x0: r.left - f.left - pad, y0: f.height * 0.984 - h - pad, x1: r.right - f.left + pad, y1: f.height + pad, soft: true }); }   // (soft: second choice, not out of bounds)
+    return out;
   }
   // where a cap should fly to get into the jar: the slot in its lid (px in the frame)
   jarPoint() {
@@ -1050,6 +1087,14 @@ export class Hud {
     window.removeEventListener('keydown', this._setKey, true);
     document.activeElement?.blur?.();
     this.onSettingsClosed?.();
+  }
+  // the TAPES tag (touch screens): how many cassettes you own, whether the boom box is off, and whether to show it at all
+  setTapes(n, total, shown, off = false) {
+    const b = this.el.tapeBtn, key = `${n}/${total}|${shown ? 1 : 0}${off ? 1 : 0}`;
+    if (this._tapeKey === key) return;
+    this._tapeKey = key;
+    this.el.tapeN.textContent = `${n}/${total}`;
+    b.classList.toggle('shown', !!shown); b.classList.toggle('off', !!off);
   }
   setStamps(n, total) {
     this.el.stampN.textContent = `${n}/${total}`;

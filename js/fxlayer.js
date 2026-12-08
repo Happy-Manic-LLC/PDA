@@ -267,6 +267,27 @@ export class FxLayer {
     c.globalAlpha = 1;
   }
 
+  // The power gauge again, as a ring around the crosshair (for a finger: the eyes are on the target, the hand is over
+  // the corner where the bar is). It starts lower left and runs clockwise over the top; the gap is at the bottom,
+  // where the name of what you aim at is written.
+  powerRing(c, { x, y, r, at = 0, z0 = 0.2, z1 = 0.5, s = 12, holding = false }) {
+    const A0 = Math.PI * 0.75, SW = Math.PI * 1.5, ang = (q) => A0 + SW * clamp(q, 0, 1);
+    const arc = (q0, q1, w, col) => { if (q1 <= q0) return; c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.arc(x, y, r, ang(q0), ang(q1)); c.stroke(); };
+    const inZone = holding && at >= z0 && at <= z1;
+    c.save(); c.lineCap = 'butt'; c.globalAlpha = holding ? 1 : 0.6;
+    arc(0, 1, 1.05 * s, 'rgba(12,8,5,.72)');
+    arc(z1, 1, 0.62 * s, 'rgba(232,36,44,.85)');
+    if (inZone) arc(z0, z1, 1.25 * s, 'rgba(125,255,168,.45)');
+    arc(z0, z1, 0.62 * s, inZone ? '#7dffa8' : '#2fc65a');
+    if (holding) {
+      arc(0, Math.min(at, z0), 0.24 * s, '#fff3d6');
+      const a = ang(at), mx = x + Math.cos(a) * r, my = y + Math.sin(a) * r;
+      c.fillStyle = '#fff'; c.strokeStyle = '#1b1b1b'; c.lineWidth = 0.16 * s;
+      c.beginPath(); c.arc(mx, my, 0.62 * s, 0, TAU); c.fill(); c.stroke();
+    }
+    c.restore();
+  }
+
   // The power gauge: a bar that fills as you hold the button. The green part is the power zone (your aim is at its
   // steadiest there); past it your arm tires. x, y: its bottom middle; h: its height; at: where you are (0-1 up the
   // bar); z0, z1: the zone; big: the slingshot's wider zone (it gets a tag saying so).

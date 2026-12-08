@@ -9,6 +9,7 @@ import { fitBurst } from './fit.js';
 //   onCircle(id)   the player circled (or un-circled) something they cannot afford yet
 //   onOrder(id)    the player stamped the order form: take the points and place the order. Returns true if it went through.
 //   onPage(n)      the spread it is open at (so it reopens there)
+//   single()       true on a phone: one page at a time, laid out sideways with bigger print (index.html: #catalogue.single)
 //   onClose()
 //   sound(name)    'flip', 'circle', 'stamp', 'no'
 const fmt = (n) => Math.round(n).toLocaleString('en-US');
@@ -29,6 +30,7 @@ export class CatView {
     this.hooks = hooks;
     this.words = hooks.words || ((s) => s);        // "click" becomes "tap" when a finger is in use (js/main.js)
     this.isOpen = false; this.spread = 0; this.busy = false; this.formId = null; this.pages = [];
+    this.single = false;                           // a phone: this.spread is then the page number, not the spread
     root.insertAdjacentHTML('beforeend', `
       <div id="catalogue">
         <div class="top">
@@ -87,7 +89,9 @@ export class CatView {
   // ---------- open and shut ----------
   open(spread = null) {
     const m = this.hooks.model();
+    if (!this.isOpen) { this.single = !!this.hooks.single?.(); this.el.root.classList.toggle('single', this.single); }
     this._build(m);
+    if (spread != null && this.single) spread = spread <= 0 ? 0 : 2 * spread - 1;      // (it is remembered by spread)
     this.spread = Math.max(0, Math.min(this.max, spread ?? this.spread));
     this._show();
     if (this.isOpen) return;
@@ -113,7 +117,7 @@ export class CatView {
     this.el.root.classList.remove('on', 'pop');
     this.el.form.classList.remove('on', 'done');
     this.el.leaf.className = 'leaf';
-    this.el.book.classList.remove('turning', 'hl', 'hr');
+    this.el.book.classList.remove('turning', 'hl', 'hr', 'slideF', 'slideB');
     window.removeEventListener('keydown', this._key, true);
     this.hooks.onClose?.();
   }
@@ -131,7 +135,7 @@ export class CatView {
     pages.push({ kind: 'howto', grand });
     if (grand) pages.push({ kind: 'grand', item: grand });
     this.pages = pages;
-    this.max = Math.ceil((pages.length - 1) / 2);
+    this.max = this.single ? pages.length - 1 : Math.ceil((pages.length - 1) / 2);
     this.el.pts.textContent = fmt(m.points);
     this.el.ttl.innerHTML = `${esc(ed.title || 'PRIZE CATALOGUE')} <small>VOL. ${esc(ed.volume)} · ${esc(ed.season || '')}</small>`;
   }
@@ -143,6 +147,19 @@ export class CatView {
   }
   _show() {
     const s = this.spread;
+    if (this.single) {
+      // a phone: the cover with your account slip beside it, then one page at a time, as wide as the book
+      const last = this.pages.length - 1;
+      this._set(this.el.left, s === 0 ? -1 : this.pages.length, 'left');
+      this._set(this.el.right, s, 'right');
+      this.el.book.classList.toggle('one', s > 0);
+      this.el.book.classList.toggle('noL', s <= 0); this.el.book.classList.toggle('noR', s >= this.max);
+      this.el.where.textContent = s === 0 ? 'THE COVER' : `PAGE ${s} OF ${last}`;
+      this.hooks.onPage?.(Math.ceil(s / 2));
+      this._fit();
+      return;
+    }
+    this.el.book.classList.remove('one');
     this._set(this.el.left, 2 * s - 1, 'left');
     this._set(this.el.right, 2 * s, 'right');
     this.el.book.classList.toggle('noL', s <= 0); this.el.book.classList.toggle('noR', s >= this.max);
@@ -161,6 +178,14 @@ export class CatView {
     if (this.busy || this.formId || to < 0 || to > this.max) return;
     this.busy = true;
     this.hooks.sound?.('flip');
+    if (this.single) {
+      // no leaf to turn: the next page slides in from the side it comes from
+      const b = this.el.book;
+      this.spread = to; this._show();
+      b.classList.remove('slideF', 'slideB'); void b.offsetWidth; b.classList.add(dir > 0 ? 'slideF' : 'slideB');
+      this._flipT = setTimeout(() => { this.busy = false; }, 240);
+      return;
+    }
     const { left, right, leaf, front, back } = this.el, s = this.spread;
     if (dir > 0) {
       // the right-hand page lifts and turns over to the left: its back is the next left-hand page

@@ -6,6 +6,7 @@ import { Room } from './room.js';
 import { RoomEditor } from './roomedit.js';
 import { Bottle, applySceneLooks, BOTTLE_TOP, MOUTH_R, softDiscTexture, radiusAt, bottleOutline } from './bottle.js';
 import { Cap, CAP_R, CAP_H, reprintTops, linerCanvas } from './cap.js';
+import { capSprite } from './capsprite.js';
 import { kits } from './kits.js';
 import { Opener } from './opener.js';
 import { Sound } from './audio.js';
@@ -173,6 +174,10 @@ async function main() {
   // On a small screen the HUD's stickers are bigger (hudK), so the things standing on the desk make way for them:
   // small(a, b) is a on a computer and b on the smallest phone (hudK at T.touch.hudMax), and in between in between.
   const small = (a, b) => a + (b - a) * clamp((hudK - 1) / Math.max(0.01, T.touch.hudMax - 1), 0, 1);
+  // a phone: a finger, and a screen small enough that the HUD is drawn bigger. Some things are laid out differently there.
+  const phoneUI = () => touch.on && hudK > 1.02;
+  const capInk = () => (phoneUI() ? Math.max(T.feel.printContrast, T.touch.capInk) : T.feel.printContrast);   // a phone's cap is printed bolder
+  let readFade = 1;      // how much of the desk things shows (a phone fades them while a cap is held up: see updateReadFade)
   // a phone held upright: the game waits behind the "turn your phone" card (index.html: #turnCard)
   const turned = () => touch.on && document.documentElement.classList.contains('portrait');
 
@@ -420,7 +425,7 @@ async function main() {
   function newCapFor(count, type = bottles.standard) {
     const entry = prizes.roll({ highHeartRate: bpm() >= 135, table: type.prizeTable, luck: type.luck, cassetteLeft: cassettes.left.length > 0 });
     const lines = entry.lines.map((l) => fillPlaceholders(l, { count }));
-    return { cap: new Cap(sheet, { lines, size: entry.size, smudged: entry.smudged, contrast: T.feel.printContrast }, T.feel.printFlaw, kits.get(type.id)?.cap, { rust: type.rule === 'rusty' }), entry, lines, queued: prizes.wasQueued };
+    return { cap: new Cap(sheet, { lines, size: entry.size, smudged: entry.smudged, contrast: capInk() }, T.feel.printFlaw, kits.get(type.id)?.cap, { rust: type.rule === 'rusty' }), entry, lines, queued: prizes.wasQueued };
   }
 
   // ---------- caps that talk back (js/capwriter.js, config/prizes.json "messages") ----------
@@ -448,7 +453,7 @@ async function main() {
     if (e.next && prizes.queued === e.next) prizes.queued = null;      // (only the debug picker gets here)
     if (win && !prizes.queued) prizes.queued = e.id;                   // the prize waits under the next cap
     const lines = m.lines.map((l) => fillPlaceholders(l, { count: g.count }));
-    g.cap.reprint(sheet, { lines, size: m.size, smudged: m.smudged, contrast: T.feel.printContrast, handwritten: m.handwritten }, T.feel.printFlaw);
+    g.cap.reprint(sheet, { lines, size: m.size, smudged: m.smudged, contrast: capInk(), handwritten: m.handwritten }, T.feel.printFlaw);
     b.entry = m; b.capLines = lines;
   }
 
@@ -942,6 +947,7 @@ async function main() {
     if ((e.key === 'b' || e.key === 'B') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) { if (hud.bookletOpen) hud.closeBooklet(); else openBooklet(); }
   });
   hud.el.stampBtn.addEventListener('click', (e) => { e.stopPropagation(); sound.unlock(); openBooklet(); });
+  hud.el.tapeBtn.addEventListener('click', (e) => { e.stopPropagation(); sound.unlock(); if (prizesFree()) openDeck(); });
   function hintForState() {
     if (g.intro || g.introRising) { setHint(''); return; }
     if (g.round) { setHint(''); return; }
@@ -950,6 +956,7 @@ async function main() {
     else if (g.state === 'ready') setHint(g.firstOpenDone ? '' : touch.on ? 'Take the opener by its handle and lift it to lever the cap off' : 'Put the opener on the edge of the cap, hold the mouse button, and lever it up');
     else if (g.state === 'hooked') setHint(g.firstOpenDone ? '' : 'Keep dragging up…');
     else if (g.state === 'landed' || g.state === 'flying') setHint(touch.on ? 'Tap the cap to flip it over' : 'Grab the cap and flip it over');
+    else if (g.state === 'inspect' && isLoser(g.inspect) && petNow() && !petNow().happy) setHint(`Loser! Click your hungry pet to feed it, or anywhere else ${T.round.enabled ? 'for the cap jar' : 'to put it down'}`);
     else if (g.state === 'inspect') setHint(canFling() ? (touch.on ? 'Loser! Hold, drag to aim at something in the room, let go to throw it (or just tap to put it down)' : 'Loser! Hold the button, aim at something in the room, let go to throw it (or just click to put it down)')
       : T.round.enabled && isLoser(g.inspect) ? 'Loser! Click to toss it in the cap jar' : 'Click to put it down');
     else setHint('');
@@ -983,7 +990,9 @@ async function main() {
       return;
     }
     // the backpack: a click on it opens it; open, a click on a thing uses it and a click anywhere else shuts it
-    const bh = bagShown && prizesFree() ? hud.bagHit(mouse.x, mouse.y) : null;
+    // (a cap that came down in front of it is on top: the tap picks the cap up)
+    const capFirst = !bagOpen && g.state === 'landed' && capUnderMouse();
+    const bh = !capFirst && bagShown && prizesFree() ? hud.bagHit(mouse.x, mouse.y) : null;
     if (bagOpen || bh) {
       mouse.down = false;
       if (!touch.on) { try { canvas.releasePointerCapture(e.pointerId); } catch { /* not captured */ } }
@@ -1185,7 +1194,7 @@ async function main() {
     const c = g.flying?.cap;
     if (!c) return false;
     const s = toScreen(c.group.position);
-    return Math.hypot(mouse.x - s.x, mouse.y - s.y) < Math.max(60 * pxScale(), touch.on ? touch.minHit * 0.8 : 0);
+    return Math.hypot(mouse.x - s.x, mouse.y - s.y) < Math.max(60 * pxScale() * (g.flying.big || 1), touch.on ? T.touch.capTap : 0);
   }
 
   // ---------- the bottles that open differently ----------
@@ -1331,10 +1340,13 @@ async function main() {
     const H0 = 8 * T.feel.launchForce * (twist ? 0.3 : 1);   // a twisted-off cap is only tossed down
     const vy = Math.sqrt(2 * GRAVITY * H0);
     const tFlight = (vy + Math.sqrt(vy * vy + 2 * GRAVITY * pos.y)) / GRAVITY;
-    const vel = new THREE.Vector3((target.x - pos.x) / tFlight, vy, (target.z - pos.z) / tFlight);
+    // it comes to rest on the spot picked for it: the hop and the slide after the first bounce (see updateFlying) are part of the way there
+    const tRoll = 0.45 * (0.6 * Math.sqrt(vy * vy + 2 * GRAVITY * Math.max(0, pos.y - 0.15)) / GRAVITY + 1 / 9);
+    const vel = new THREE.Vector3((target.x - pos.x) / (tFlight + tRoll), vy, (target.z - pos.z) / (tFlight + tRoll));
     const spin = new THREE.Vector3(rand(-1, 1) * 0.6, rand(-1, 1) * 0.4, rand(0.7, 1)).normalize()
       .multiplyScalar(rand(14, 22) * T.feel.capSpin * (twist ? 0.5 : 1));
-    g.flying = { cap, vel, spin, bounces: 0, phase: 'air', target, t: 0, entry: b.entry, lines: b.capLines, ruined: foamOver, lost, brand: type.id };
+    g.flying = { cap, vel, spin, bounces: 0, phase: 'air', target, t: 0, entry: b.entry, lines: b.capLines, ruined: foamOver, lost, brand: type.id,
+      s0: scl.x, big: phoneUI() ? T.touch.capSize : 1 };      // (on a phone it grows as it flies: a cap the size of a lentil is hard to find and to hit)
     g.cap = null;
     g.state = 'flying';
     g.p = 0; g.pv = 0;
@@ -1421,32 +1433,63 @@ async function main() {
     return best || new THREE.Vector3((a.putDownMinX + a.putDownMaxX) / 2, 0, (a.putDownMinZ + a.putDownMaxZ) / 2);
   }
 
+  // On the screen a cap should not come down under a sticker, behind something that takes a tap of its own (the
+  // backpack, a toy, the jar, the six-pack) or behind the bottle where that is set down. A finger is blunt and a phone
+  // is small, so there the margins are wider and the magazine's busy pages are second choice.
+  function landingKeepOut(avoid) {
+    const m = Math.max(30 * pxScale(), touch.on ? T.touch.capClear : 0);
+    const keep = hud.keepOut(m);
+    if (avoid) {
+      const a = toScreen(avoid), top = toScreen(avoid.clone().setY(BOTTLE_TOP)), w = Math.abs(toScreen(avoid.clone().add(new THREE.Vector3(2.3, 0, 0))).x - a.x) + m;
+      keep.push({ x0: a.x - w, x1: a.x + w, y0: top.y - m, y1: a.y + m });
+    }
+    // the line at the bottom that says what to do with the cap is not written yet when the cap comes off: where it will be
+    keep.push(barsAside ? { x0: W() * 0.56, x1: W(), y0: H() * 0.8, y1: H() } : { x0: W() * 0.26, x1: W() * 0.74, y0: H() * 0.85, y1: H() });
+    return keep;
+  }
   function pickLandingSpot(prefSide, avoid) {
     const bx = g.bottle.group.position.x;
+    const keep = landingKeepOut(avoid);
+    const onMag = (s) => { const p = backdrop.toPlate(s.x / W(), s.y / H()); return inQuad(p.u, p.v, T.catalogue.quad); };
     let best = null, bestScore = -Infinity;
-    for (let i = 0; i < 24; i++) {
+    const tryAt = (p, s, bias) => {
+      if (s.x < W() * 0.08 || s.x > W() * 0.92 || s.y > H() * 0.93 || s.y < H() * 0.45) return;
+      if (avoid && p.distanceTo(avoid) < 7) return;
+      let minD = 99;
+      for (const c of g.deskCaps) minD = Math.min(minD, c.group.position.distanceTo(p));
+      let score = Math.min(minD, 5) + Math.random() * 0.5 + bias;
+      for (const r of keep) if (s.x > r.x0 && s.x < r.x1 && s.y > r.y0 && s.y < r.y1) score -= r.soft ? 4 : 30;
+      if (touch.on && onMag(s)) score -= T.touch.capOffMag;
+      if (score > bestScore) { bestScore = score; best = p; }
+    };
+    // first choice: beside the bottle, where a cap that is levered off would fall
+    for (let i = 0; i < 48; i++) {
       const side = Math.random() < 0.75 ? prefSide : -prefSide;
       const p = new THREE.Vector3(bx + side * rand(6.5, 15), 0, rand(-12, 3));
-      const s = toScreen(p);
-      if (s.x < W() * 0.08 || s.x > W() * 0.92 || s.y > H() * 0.93 || s.y < H() * 0.45) continue;
-      let minD = 99;
-      if (avoid && p.distanceTo(avoid) < 7) continue;
-      for (const c of g.deskCaps) minD = Math.min(minD, c.group.position.distanceTo(p));
-      const score = Math.min(minD, 5) + Math.random() * 0.5;
-      if (score > bestScore) { bestScore = score; best = p; }
+      tryAt(p, toScreen(p), 0);
+    }
+    // nothing free there (a phone's desk is crowded), or a finger has to find it: anywhere on the desk that is clear
+    if (bestScore < 1 || touch.on) for (let i = 0; i < 70; i++) {
+      const s = { x: rand(0.09, 0.91) * W(), y: rand(0.47, 0.92) * H() };
+      _ray.setFromCamera(new THREE.Vector2((s.x / W()) * 2 - 1, -(s.y / H()) * 2 + 1), camera);
+      const o = _ray.ray.origin, d = _ray.ray.direction;
+      if (d.y > -1e-4) continue;
+      const p = o.clone().addScaledVector(d, -o.y / d.y);
+      if (p.z < -20 || p.z > 8) continue;
+      tryAt(p, s, -1.5);
     }
     return best || new THREE.Vector3(bx + prefSide * 9, 0, -4);
   }
 
   // ---------- flip / inspect / put down ----------
-  function inspectPose() {
+  function inspectPose(read = true) {
     const camQ = camera.quaternion.clone();
     const basis = new THREE.Matrix4().makeBasis(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 1, 0));
     const local = new THREE.Quaternion().setFromRotationMatrix(basis);
     const tilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.22);
     const q = camQ.multiply(tilt).multiply(local);
     // center of the cap (not its rim) should sit in front of the camera
-    const pos = camera.localToWorld(new THREE.Vector3(0, -0.4, -T.feel.inspectDistance));
+    const pos = camera.localToWorld(new THREE.Vector3(0, -0.4, -(read && phoneUI() ? T.touch.readDistance : T.feel.inspectDistance)));   // (a phone: nearer, so it fills the screen)
     const offset = new THREE.Vector3(0, CAP_H * 0.5, 0).applyQuaternion(q);
     return { pos: pos.sub(offset), q };
   }
@@ -1940,7 +1983,7 @@ async function main() {
     desk.material.opacity = s.shadowOpacity;
     applySceneLooks();
     reprintTops();
-    backdrop.dim += (backdropDimTarget * 1 + (1 - backdropDimTarget) * T.scene.inspectDim - backdrop.dim) * 0.12;
+    backdrop.dim += (backdropDimTarget * 1 + (1 - backdropDimTarget) * (phoneUI() ? T.touch.readDim : T.scene.inspectDim) - backdrop.dim) * 0.12;
     backdrop.update(time);
   }
 
@@ -2133,13 +2176,27 @@ async function main() {
     opener.root.quaternion.copy(openerQuat(f.openerYaw + 0.3 * g.tilt, g.openerAngle, f.openerRoll * g.tilt));
 
     const reading = g.state === 'flipping' || g.state === 'inspect' || g.state === 'putdown';
+    // On a phone the cap held up to read fills the screen, and the toys, the jar and the stickers are drawn over the
+    // picture: they fade back while you read, so nothing sits on the cap.
+    const rfTo = phoneUI() && (g.state === 'flipping' || g.state === 'inspect') && !g.grab ? T.touch.readFade : 1;
+    if (readFade !== rfTo) {
+      readFade = Math.abs(rfTo - readFade) < 0.01 ? rfTo : readFade + (rfTo - readFade) * 0.2;
+      hudEl.style.setProperty('--rf', readFade.toFixed(3));
+      hudEl.classList.toggle('reading', readFade < 1);
+    }
     // after the pop the opener is put away (once its kick has played) and you get a hand to grab the cap
     const grabbing = g.state === 'flying' || g.state === 'landed' || reading;
     const openerOut = !grabbing || (g.state === 'flying' && time - (g.popAt ?? -9) < 0.3);
     const twisting = g.grip?.mode === 'twist';   // the opener is put down while your hand twists a cap off
     opener.root.visible = (mouse.inside || g.state === 'hooked' || parked) && openerOut && !twisting && !g.intro && !g.introRising && roundK < 0.01 && !room.editing && !bagOpen;   // (put down while you look in the backpack)
     canvas.style.cursor = bagOpen ? 'pointer' : twisting ? 'grabbing' : openerOut ? 'none' : (g.state === 'flipping' || g.state === 'inspect') ? 'grabbing' : 'grab';
-    if (g.state === 'landed' && capUnderMouse()) {
+    if (g.state === 'landed' && touch.on && T.touch.capGlow > 0) {
+      // with a finger there is no hovering: the cap on the desk beats with a slow light, so it can be found at a glance
+      const beat = 0.5 + 0.5 * Math.sin(time * 4.2);
+      glint.position.copy(g.flying.cap.group.position).add(new THREE.Vector3(0, 0.6, 0));
+      glint.scale.setScalar(T.touch.capGlow * (g.flying.big || 1) * (0.85 + 0.3 * beat));
+      glint.material.opacity = 0.42 + 0.38 * beat;
+    } else if (g.state === 'landed' && capUnderMouse()) {
       glint.position.copy(g.flying.cap.group.position).add(new THREE.Vector3(0, 0.6, 0));
       glint.scale.setScalar(3.2);
       glint.material.opacity = 0.45 + 0.25 * Math.sin(time * 9);
@@ -2199,6 +2256,7 @@ async function main() {
     if (!f || f.phase === 'rest' || f.phase === 'inspect') return;
     const c = f.cap.group;
     f.t += dt;
+    if (f.big > 1 && !f.grown) { const k = smooth(Math.min(1, f.t / 0.3)); c.scale.setScalar(f.s0 * (1 + (f.big - 1) * k)); f.grown = k >= 1; }
     if (f.phase === 'air') {
       f.vel.y -= GRAVITY * dt;
       c.position.addScaledVector(f.vel, dt);
@@ -2339,7 +2397,9 @@ async function main() {
   // (jarTops: the brand of each cap in it, so the caps in the jar wear their own tops)
   save.jarTops = Array.isArray(save.jarTops) ? save.jarTops.slice(0, save.jar) : [];
   const jarTops = () => save.jarTops.map((id) => { const c = id && kits.get(id)?.cap; return c?.src || ''; });
-  const showJar = (added = false) => hud.setJar(save.jar, Math.max(1, Math.round(T.round.jarSize)), added, jarTops());
+  // (and a small picture of each as the real 3D cap, lying its own way: js/capsprite.js)
+  const jarPics = () => save.jarTops.map((id, i) => capSprite(renderer, scene.environment, sheet, (id && kits.get(id)?.cap) || null, id || '-', i));
+  const showJar = (added = false) => hud.setJar(save.jar, Math.max(1, Math.round(T.round.jarSize)), added, jarTops(), jarPics());
   showJar();
   if (save.jar >= T.round.jarSize && T.round.enabled) g.roundQueued = true;
   let roundK = 0, deskHidden = false;
@@ -2404,8 +2464,12 @@ async function main() {
   const em = () => H() / 60;                 // one "em" of the HUD, in pixels
   // The slingshot in your hand (once you own it). Its pouch sits between the fork's tips; holding the button pulls it
   // back toward you (pull 0-1), and letting go whips it forward past the tips before it settles (pull below 0).
+  // Where the throwing hand is, across the screen. With a mouse: bottom right. With a finger it stands further in,
+  // clear of where a thumb comes down, and (on a phone) everything in it is drawn a little bigger.
+  const handX = (sling) => (touch.on ? T.touch.handX : sling ? 0.79 : 0.82);
+  const roundScale = () => (phoneUI() ? T.touch.roundSize : 1);
   function slingPose(r, aim) {
-    const s = em() * 1.6, x = W() * 0.79, y = H() * 0.9;
+    const s = em() * 1.6 * roundScale(), x = W() * handX(true), y = H() * 0.9;
     const ax = (aim?.x ?? mouse.x) - x, ay = (aim?.y ?? mouse.y) - (y - 5.4 * s), d = Math.hypot(ax, ay) || 1;
     const lean = clamp(Math.atan2(ax, -ay) * 0.3, -0.3, 0.3);
     const rx = x + Math.sin(lean) * 5.4 * s, ry = y - Math.cos(lean) * 5.4 * s, back = r.pull * 5.6 * s;
@@ -2416,11 +2480,11 @@ async function main() {
   // where the thing you are about to throw is, on the screen
   function handPoint(r, aim) {
     if (perk('slingshot')) { const p = slingPose(r, aim); return { x: p.px, y: p.py, sling: p }; }
-    return { x: W() * 0.82, y: H() * 0.9, sling: null };
+    return { x: W() * handX(false), y: H() * 0.9, sling: null };
   }
   function heldPose(drop = 0, at = null) {
-    const goal = inspectPose();
-    return { pos: screenToPlaneAt(at ? at.x : W() * 0.82, at ? at.y : H() * (0.9 + drop), goal.pos), q: goal.q };
+    const goal = inspectPose(false);
+    return { pos: screenToPlaneAt(at ? at.x : W() * handX(false), at ? at.y : H() * (0.9 + drop), goal.pos), q: goal.q };
   }
   // The power zone: how long to hold the button. From z0 seconds your aim is at its steadiest and the shot leaves at
   // full power; past z1 your arm tires and the aim falls apart. The slingshot draws quicker and holds far longer.
@@ -2717,7 +2781,10 @@ async function main() {
     const rise = loaded ? 0.25 * Math.pow(1 - clamp(r.heldT / 0.22, 0, 1), 2) * H() : 0;      // the next one comes up from below
     if (sl) {
       fx.draws.push((c, L) => L.sling(c, { x: sl.x, y: sl.y, lean: sl.lean, px: sl.px, py: sl.py + rise * 0.4, pull: sl.pull, s: sl.s, cap: loaded && !armed }));
-      if (loaded && (mouse.inside || touch.on) && !r.ending) fx.draws.push((c, L) => L.aimLine(c, { x0: sl.px, y0: sl.py - sl.s, x1: aim.x, y1: aim.y, s, t: time, locked: r.steady > 0.9 }));
+      if (loaded && (mouse.inside || touch.on) && !r.ending) fx.draws.push((c, L) => L.aimLine(c, { x0: sl.px, y0: sl.py - sl.s, x1: aim.x, y1: aim.y, s: s * roundScale(), t: time, locked: r.steady > 0.9 }));
+    } else if (touch.on && loaded && !r.ending) {
+      // a finger does not point at the target the way a mouse does: the same dotted arc as the slingshot's, from the hand to the crosshair
+      fx.draws.push((c, L) => L.aimLine(c, { x0: hand.x, y0: hand.y - 2.4 * s, x1: aim.x, y1: aim.y, s: s * roundScale(), t: time, locked: r.steady > 0.9 }));
     }
     if (touch.on && r.drag && r.pressing && mouse.down && !r.ending) {
       // a finger's pull: a dotted band from where it landed to where it is now (short of T.touch.minPull it is red: no throw yet)
@@ -2738,8 +2805,19 @@ async function main() {
     }
     if (!r.ending) {
       const ratio = (Z.z1 - Z.z0) / Math.max(0.05, Z.bare1 - Z.bare0);
-      fx.draws.push((c, L) => L.gauge(c, { x: W() * 0.905, y: H() * 0.93, h: 17 * s, at: clamp(r.holdT / Z.span, 0, 1), z0: Z.z0 / Z.span, z1: Math.min(1, Z.z1 / Z.span), s,
-        big: Z.sling, holding: r.pressing && mouse.down && loaded, label: Z.sling ? `SLINGSHOT ×${ratio.toFixed(1)}` : '' }));
+      const o = { at: clamp(r.holdT / Z.span, 0, 1), z0: Z.z0 / Z.span, z1: Math.min(1, Z.z1 / Z.span), s,
+        big: Z.sling, holding: r.pressing && mouse.down && loaded, label: Z.sling ? `SLINGSHOT ×${ratio.toFixed(1)}` : '' };
+      if (touch.on) {
+        // A finger: the hand is on the glass and covers a bar in the corner. So the gauge is a ring around the crosshair,
+        // where you are looking, and the bar stands bigger at mid-height on the side the finger is not on.
+        const P = T.touch, gs = s * P.gaugeSize, plate = (1.25 + (o.label ? 9.6 : 6.4)) * gs;
+        if (r.drag && mouse.down) r.gaugeLeft = r.drag.x > W() * 0.5;
+        const gx = (r.gaugeLeft ?? true) ? W() * 0.02 + 2.125 * gs : W() * 0.98 - plate + 2.125 * gs;
+        fx.draws.push((c, L) => {
+          L.gauge(c, { ...o, s: gs, x: gx, y: H() * P.gaugeY, h: 17 * gs });
+          if (P.aimRing > 0 && loaded) L.powerRing(c, { ...o, x: aim.x, y: aim.y, r: P.aimRing * s });
+        });
+      } else fx.draws.push((c, L) => L.gauge(c, { ...o, x: W() * 0.905, y: H() * 0.93, h: 17 * s }));
     }
   }
   // a soft glow over whatever you're aiming at (fades in and out)
@@ -2893,6 +2971,7 @@ async function main() {
   }
   const catView = new CatView($('hud'), {
     words: (s) => say(s),
+    single: () => phoneUI(),
     model: () => ({ ed: catalogue.edition(catCtx()), points: g.points, circled: catalogue.circledItem()?.id || null, delay: T.catalogue.delay,
       status: (id) => catalogue.status(id), uses: (id) => catalogue.uses(id), left: (id) => { const o = catalogue.order(id); return o ? catalogue.bottlesLeft(o) : 0; } }),
     onCircle: (id) => { catalogue.circle(id); writeSave(); refreshProgress(); },
@@ -2998,7 +3077,7 @@ async function main() {
   const prizePop = (it, big, small = '', good = true) => {
     let a = prizeAt(it), up = 0.07;
     if (bagShown && bagList.some((x) => x.id === it.id)) { const p = hud.prizePoint(it.id); a = { u: p.x / W(), v: p.y / H() }; up = bagOpen ? 0.2 : 0.13; }
-    hud.roundPop(clamp(a.u, 0.12, 0.88), Math.max(0.16, a.v - up), big, small, good, 'verdict');
+    hud.roundPop(clamp(a.u, 0.12, 0.88), Math.max(0.16, a.v - up), big, say(small), good, 'verdict');
   };
   // the pet: happy for a few bottles after a meal, then hungry (and noisy) until it gets a losing cap
   function petNow() {
@@ -3008,6 +3087,9 @@ async function main() {
     const since = save.cat.bottles - st.fed, left = Math.max(0, Math.round(T.prizes.petHappyFor) - since);
     return { it, st, happy: left > 0, left };
   }
+  // a hungry pet takes a cap out of the jar when you click it: not from a jar that is full (those caps are for the round)
+  // and not while a cap is in your hand (that click is about the cap you hold)
+  const petCanEatFromJar = () => save.jar > 0 && !g.roundQueued && !g.round && g.state !== 'flipping' && g.state !== 'inspect' && g.state !== 'putdown';
   function feedPet(brand) {
     const p = petNow();
     if (!p) { addToJar(brand); return; }
@@ -3103,7 +3185,16 @@ async function main() {
         i.toPet = it.id;
         startPutDown();
       } else if (p.happy) { hud.prizeFx(it.id, 'squeeze'); sound.beep(true, 0.6); prizePop(it, '♥', `happy for ${p.left} more bottle${p.left === 1 ? '' : 's'}`); }
-      else { hud.prizeFx(it.id, 'wiggle'); sound.beep(false); prizePop(it, 'FEED ME!', 'click me while you hold a losing cap', false); }
+      else if (petCanEatFromJar()) {
+        // hungry, and no cap in your hand: it eats the last loser you put in the cap jar. No hurry, and nothing to catch
+        // in time: the cap you are reading is fed by a tap on the pet too, but that one is gone at the next tap anywhere.
+        const brand = save.jarTops[save.jar - 1] || '';
+        save.jar--; save.jarTops.length = save.jar;
+        showJar();
+        sound.play('clink', { gain: 0.4, rate: 1.5 });
+        feedPet(brand);
+      }
+      else { hud.prizeFx(it.id, 'wiggle'); sound.beep(false); prizePop(it, 'FEED ME!', g.roundQueued || g.round ? 'after the shooting round' : save.jar > 0 ? 'click me while you hold a losing cap' : 'the cap jar is empty: click me while you hold a losing cap', false); }
     } else {
       // passive things and decorations: say what it is doing
       hud.prizeFx(it.id, 'squeeze'); sound.tap(0.5);
@@ -3348,7 +3439,14 @@ async function main() {
     } else if (kind === 'pet') {
       pet = petNow();
       if (pet.happy) { cls.push('happy'); bag.push('happy'); n = chip = '♥'; tag = `happy for ${pet.left} more bottle${pet.left === 1 ? '' : 's'}`; note = `Happy for ${pet.left} more bottle${pet.left === 1 ? '' : 's'}`; }
-      else { cls.push('hungry', 'alt'); bag.push('want'); n = '!'; chip = 'HUNGRY'; tag = 'hungry: click it while you hold a losing cap'; note = 'Hungry: click it while you hold a losing cap'; want = true; }
+      else {
+        // hungry. While you hold a losing cap up it asks for that one (and stays bright on a phone, where the other desk things fade)
+        const hold = g.state === 'inspect' && isLoser(g.inspect) && !g.grab, jar = petCanEatFromJar();
+        cls.push('hungry', 'alt'); bag.push('want'); n = '!'; chip = 'HUNGRY'; want = true;
+        if (hold) cls.push('feedme');
+        tag = hold ? 'FEED ME! click me' : jar ? 'hungry: click it to feed it a cap from the jar' : 'hungry: click it while you hold a losing cap';
+        note = jar ? 'Hungry: click it to feed it a cap from the jar' : 'Hungry: click it while you hold a losing cap';
+      }
     } else if (kind === 'fortune') { tag = 'FORTUNE BALL: click to shake'; note = 'Click to shake it'; }
     else if (kind === 'headphones') {
       if (save.cat.phonesOff) { cls.push('cool'); bag.push('cool'); tag = 'HEADPHONES: click to put on'; chip = 'OFF'; note = 'Off: click to put them on'; }
@@ -3406,7 +3504,7 @@ async function main() {
     ballCooling = cooling;
     bagList = !gone && !inRound ? bagItems() : [];
     toyRow = catalogue.data ? catalogue.ownedItems().filter((it) => it.place?.desk).map((it) => it.id) : [];
-    hud.jarAt(T.round.enabled && !gone ? { u: small(T.jar.x, T.touch.jarX), v: small(T.jar.y, T.touch.jarY), size: small(T.jar.size, T.touch.jarSize) } : null);
+    hud.jarAt(T.round.enabled && !gone ? (phoneUI() ? { u: T.touch.jarX, v: T.touch.jarY, size: T.touch.jarSize, clear: true } : { u: T.jar.x, v: T.jar.y, size: T.jar.size }) : null);
     bagShown = bagList.length > 0;
     if (bagOpen && (!bagShown || !prizesFree())) bagOpen = false;
     const inBag = new Set(bagList.map((it) => it.id));
@@ -3434,6 +3532,7 @@ async function main() {
         cls: `far pile n${Math.min(3, pn)}${inRound ? '' : ' click'}${!inRound && deckUnder() ? ' hot' : ''}`, n: pn > 1 ? `×${pn}` : '', tag: '' });
     }
     hud.prizes(list);
+    hud.setTapes(Math.max(0, pn), cassettes.total, !gone && (g.count >= 1 || cassettes.count > 0), radio.player.mute || radio.player.vol <= 0);
     if (bagShown) {
       const items = bagList.map((it) => { const st = states.get(it.id) || prizeState(it, now); return { id: it.id, icon: it.icon, pic: it.picture || null, name: it.name, does: it.does || '', note: st.note, chip: st.chip, cls: st.bagCls, want: st.want }; });
       hud.bag({ u: small(T.bag.x, T.touch.bagX), peek: T.bag.peek, size: small(T.bag.size, T.touch.bagSize), open: bagOpen, hot: mouse.inside && prizesFree() ? hud.bagHit(mouse.x, mouse.y) : null, badge: items.filter((x) => x.want).length, items });
@@ -3482,11 +3581,20 @@ async function main() {
     const m = touch.minHit * 0.3;
     return [[m, 0], [-m, 0], [0, m], [0, -m], [m, m], [-m, m], [m, -m], [-m, -m]].some(([dx, dy]) => { const q = backdrop.toPlate((mouse.x + dx) / W(), (mouse.y + dy) / H()); return b.inBox(q.u, q.v); });
   }
+  // POWER on the tape deck: the boom box off, or on again (the same switch as the radio's mute)
+  function setRadioPower(on) {
+    radio.setMute(!on);
+    hud.setMusic(radio.player.vol, radio.player.mute);
+    sound.play('clunk', { gain: 0.5, rate: on ? 1.5 : 1.1 }) || sound.tap(0.5);
+    session.radioOff = (session.radioOff || 0) + (on ? 0 : 1);
+  }
   const deck = new TapeDeck($('hud'), {
+    words: (s) => say(s),
+    onPower: () => setRadioPower(radio.player.mute || radio.player.vol <= 0),
     model: () => {
       const tp = radio.tape, c = tp && cassettes.list.find((x) => x.key === tp.key);
       const hp = catalogue.data ? catalogue.everyItem().find((it) => it.effect?.kind === 'headphones') : null;
-      return { need: cassettes.need, tapes: cassettes.list.map((x) => ({ ...x, own: cassettes.has(x.id), ...cassettes.progress(x) })), now: c ? { ...c, t: tp.t, dur: tp.dur, loading: tp.loading } : null,
+      return { need: cassettes.need, power: !radio.player.mute && radio.player.vol > 0, tapes: cassettes.list.map((x) => ({ ...x, own: cassettes.has(x.id), ...cassettes.progress(x) })), now: c ? { ...c, t: tp.t, dur: tp.dur, loading: tp.loading } : null,
         phones: hp ? { own: !!catalogue.owned(hp.id), on: !!catalogue.owned(hp.id) && !save.cat.phonesOff, price: hp.price, status: catalogue.status(hp.id) } : null };
     },
     onPlay: (id) => {
@@ -3494,6 +3602,7 @@ async function main() {
       if (!c || !cassettes.has(id)) return;
       sound.unlock();
       sound.play('clunk', { gain: 0.5, rate: 1.25 });
+      if (radio.player.mute || radio.player.vol <= 0) { radio.setMute(false); hud.setMusic(radio.player.vol, radio.player.mute); }      // a cassette goes in: it is on
       radio.playTape(c.key);
       session.tapePlays = (session.tapePlays || 0) + 1; logSoon();
     },
@@ -3535,6 +3644,24 @@ async function main() {
     radio.phones = ph;
     if (roomTone.phones !== (ph && !radio.away)) { roomTone.phones = ph && !radio.away; roomTone._levels(0.3); }
     radio.update(); roomTone.update(realDt);
+    updateListen(realDt);
+  }
+  // A cassette heard from its start to its end, with the boom box on all the way, is worth a stamp (the event "song"
+  // in config/achievements.json). Going back to the radio, another cassette or the power switch starts the count again.
+  let heard = null;      // { key, t: seconds of it you heard, dur, at: where the tape is }
+  function updateListen(realDt) {
+    const tp = radio.tape;
+    if (tp && !tp.loading && tp.dur > 0) {
+      if (!heard || heard.key !== tp.key || tp.t < heard.at - 1) heard = { key: tp.key, t: 0, dur: tp.dur, at: tp.t, from: tp.t };
+      if (!radio.player.mute && radio.player.vol > 0) heard.t += Math.max(0, tp.t - heard.at);
+      heard.at = tp.t; heard.dur = tp.dur;
+      if (!heard.done && heard.from < 3 && heard.at >= heard.dur - 1.5 && heard.t >= heard.dur * 0.9) {
+        heard.done = true;
+        session.songsHeard = (session.songsHeard || 0) + 1;
+        stamps.emit('song', { tape: tp.key.split('/').pop().replace(/\.[a-z0-9]+$/i, '') });
+        writeSave(); logSoon();
+      }
+    } else if (!tp) heard = null;
   }
   // the radio's mute (the sticker under the cash tag, or M)
   hud.setMusic(radio.player.vol, radio.player.mute);
@@ -3881,7 +4008,7 @@ async function main() {
     beat, session, bottles, kits, stamps, radio, roomTone, catalogue, catView, capWriter, talk,
     debug: guiHooks,   // everything the Debug folder's buttons do (forceType, unlockAll, fillJar...)
     fn: { startRound, endRound, throwRoundCap, startRun, pop, startFlip, startPutDown, startDrink, startSwap, slip, shakeBottle, shakeGap, jitter, tapBottle, bottleUnder, tryHook, logText, doingNow, writeLog,
-      pickBottle, dealPack, showPack, bpm, canHook, rimPoint: () => toScreen(rimWorld()), capScreen, aimBase, rimNear, gripNear, gripPoint: (t = 0.8) => toScreen(opener.handlePoint(t)), beginArrival, openSettings, openCatalogue, openParcel, toggleRocket, setBag, clickPrize, showSlingCard },
+      pickBottle, dealPack, showPack, bpm, canHook, rimPoint: () => toScreen(rimWorld()), capScreen, aimBase, rimNear, gripNear, gripPoint: (t = 0.8) => toScreen(opener.handlePoint(t)), beginArrival, openSettings, openCatalogue, openParcel, toggleRocket, setBag, clickPrize, showSlingCard, showJar, openDeck, pickLandingSpot, landingKeepOut, toScreen },
     prefs,
   };
   requestAnimationFrame(tick);

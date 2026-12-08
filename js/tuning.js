@@ -340,9 +340,24 @@ export const DEFAULTS = {
     aimGain: 2.3,           // shooting rounds: how far the crosshair moves for each bit a finger pulls back
     aimRestY: 0.7,          // ...where the crosshair waits before you pull, down the screen (0 = top, 1 = bottom)
     minPull: 0.04,          // ...how far you must pull back for letting go to be a throw (share of the screen's height)
+    handX: 0.68,            // ...where the throwing hand (or the slingshot) stands, across: clear of the thumb in the corner
+    roundSize: 1.3,         // ...how much bigger the slingshot and the dotted arc are drawn on a phone
+    aimRing: 5.2,           // ...the power gauge as a ring around the crosshair: how wide (0 = none)
+    gaugeSize: 1.5,         // ...the power bar: how much bigger, and
+    gaugeY: 0.74,           //    where its foot is, down the screen (it stands on the side your finger is not on)
+    // the popped cap, on a phone (a cap drawn to scale there is a few millimetres across):
+    capSize: 1.45,          // how much bigger it is drawn once it is off the bottle
+    capGlow: 6.5,           // the slow light that beats on it while it lies on the desk: how wide (0 = none; any touch screen)
+    capTap: 40,             // px: how near it a finger has to land to pick it up
+    capClear: 20,           // px: it lands at least this far from stickers, toys, the backpack, the jar and the bottle
+    capOffMag: 3,           // how much it would rather land off the magazine (0 = does not care)
+    readDistance: 11,       // cm from the camera when you hold it up to read (with a mouse: Read distance)
+    readDim: 0.3,           // how dark the room goes behind it then (with a mouse: Dim while reading)
+    readFade: 0.2,          // ...and how much of the desk things (toys, jar, backpack, stickers) still shows
+    capInk: 1.6,            // how bold the print under the cap is there (never fainter than Cap print contrast)
     // where the things on the desk stand on the smallest phone, when the HUD is at its biggest (in between, in between):
-    toysX: 0.572, toysGap: 0.056,              // the toy row starts a little further left and stands closer together
-    jarX: 0.69, jarY: 0.6, jarSize: 1,         // the jar stands left of the six-pack panel, not above it
+    toysX: 0.548, toysGap: 0.055,              // the toy row starts a little further left and stands closer together
+    jarX: 0.72, jarY: 0.6, jarSize: 1.05,      // the jar: no further right than this, and always left of where the six-pack panel comes up
     bagX: 0.27, bagSize: 0.86,                 // the backpack clears the bigger heart monitor
   },
   // how much is drawn when the frame rate drops (js/main.js: updateQuality)
@@ -410,6 +425,8 @@ export const DEFAULTS = {
     birds: 1,               // birds outside the window
     birdsPerMin: 12,        // about how many bird calls a minute
     mower: 0.7,             // the lawnmower a few gardens away
+    mowerEvery: 4,          // ...it starts up about this often (minutes of quiet between; 0 = it never stops)
+    mowerFor: 55,           // ...and runs for about this long each time (seconds)
     fridge: 0.35,           // the mini fridge's hum
     air: 1,                 // the soft rumble of the room itself
     awayVolume: 0.3,        // how much of it you hear from the bathroom

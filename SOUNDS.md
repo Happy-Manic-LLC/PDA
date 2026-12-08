@@ -335,7 +335,7 @@ These 30 sounds are synthesized in `js/audio.js`, so there is nothing to credit.
 
 The five rocket sounds are stand-ins. A recording dropped in `../audio/impacts` and imported with `node tools/import-rockets.mjs` replaces the synth for its role (see **Bottle rockets** in the README); none has been added yet, so there is nothing to credit. The slingshot's stretch uses `creak`.
 
-The room tone (`js/roomtone.js`) is also made in code: a soft room rumble, the fridge hum, a distant lawnmower and bird calls, each with a slider under **Room tone** on the Sound page. So is the burst of static between radio items (`js/radio.js`). A recording in `assets/audio/ambience` replaces the made-up room tone; there is none at present.
+The room tone (`js/roomtone.js`) is also made in code: a soft room rumble, the fridge hum, a distant lawnmower and bird calls, each with a slider under **Room tone** on the Sound page. The lawnmower comes and goes: about a minute of it, then about four minutes without (two more sliders there). So is the burst of static between radio items (`js/radio.js`). A recording in `assets/audio/ambience` replaces the made-up room tone; there is none at present.
 
 ## The radio
 

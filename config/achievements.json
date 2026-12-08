@@ -20,6 +20,7 @@
     "  run (a bathroom run ends): bottles, late (true if you did not make it), held (how full, 0 to 100).",
     "  skid (the opener skids off a twist-off): brand.   bend (a rusty cap bends without opening): brand.   slip (the opener slips off the cap).",
     "  pack (a six-pack is finished): slips, foam (foam-overs in that pack), opened.",
+    "  song (a cassette single plays from its start to its end with the boom box switched on): tape (its file name, like cola-ish).",
     "Stats (numbers kept in the save, over every visit):",
     "  bottles (opened ever), cleanPops, packs (six-packs finished), rounds (shooting rounds played), runs (bathroom runs), lateRuns (runs you did not make),",
     "  bestRun (most bottles in one bathroom run), peakBpm (highest heart rate ever), brands / brandsTotal (different brands opened / brands there are),",
@@ -160,6 +161,15 @@
       "hidden": false,
       "reward": { "points": 150 },
       "condition": { "stat": "cassettes", "min": "cassettesTotal" }
+    },
+    {
+      "id": "no_skipping",
+      "name": "NO SKIPPING",
+      "description": "Play a cassette single from start to finish.",
+      "kind": "discovery",
+      "hidden": false,
+      "reward": { "points": 60 },
+      "condition": { "on": "song" }
     },
     {
       "id": "too_late",
