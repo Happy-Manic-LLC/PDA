@@ -358,6 +358,7 @@ export const DEFAULTS = {
     // where the things on the desk stand on the smallest phone, when the HUD is at its biggest (in between, in between):
     toysX: 0.548, toysGap: 0.055,              // the toy row starts a little further left and stands closer together
     jarX: 0.72, jarY: 0.6, jarSize: 1.05,      // the jar: no further right than this, and always left of where the six-pack panel comes up
+    jarAside: true,                            // ...and it steps out of the way while a bottle is up in your hand (it is back once the cap is off)
     bagX: 0.27, bagSize: 0.86,                 // the backpack clears the bigger heart monitor
   },
   // how much is drawn when the frame rate drops (js/main.js: updateQuality)

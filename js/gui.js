@@ -551,6 +551,7 @@ export function buildGui(sound, hooks = {}) {
     pd.add(P, 'jarX', 0.4, 0.97, 0.002).name('Cap jar: where, across').onChange(lay);
     pd.add(P, 'jarY', 0.3, 0.98, 0.002).name('Cap jar: how far down').onChange(lay);
     pd.add(P, 'jarSize', 0.4, 2, 0.02).name('Cap jar: size').onChange(lay);
+    pd.add(P, 'jarAside').name('Cap jar: steps aside while a bottle is in your hand');
     pd.add(P, 'bagX', 0.05, 0.6, 0.002).name('Backpack: where, across').onChange(lay);
     pd.add(P, 'bagSize', 0.4, 1.6, 0.02).name('Backpack: size').onChange(lay);
     const pf = ph.addFolder('Frame rate').close();

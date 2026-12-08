@@ -193,6 +193,7 @@ export class Hud {
             <div class="k">OFFICIAL COLLECTOR'S BOOKLET</div>
             <div class="big">PROOF OF PURCHASE STAMPS</div>
             <div class="count"></div>
+            <button class="close top">BACK ▶</button>
           </div>
           <div class="pages"></div>
           <div class="foot">
@@ -307,7 +308,7 @@ export class Hud {
     }
     this.bookletOpen = false;
     q('#booklet .burst').style.clipPath = starPolygon(16, 0.7);
-    q('#booklet .close').addEventListener('click', () => this.closeBooklet());
+    for (const b of this.el.booklet.querySelectorAll('.close')) b.addEventListener('click', () => this.closeBooklet());
     // the booklet is a page of its own: what you do on it does not reach the desk
     for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'click', 'wheel']) this.el.booklet.addEventListener(ev, (e) => e.stopPropagation());
     this.el.booklet.addEventListener('pointerdown', (e) => { if (e.target === this.el.booklet) this.closeBooklet(); });
@@ -645,9 +646,11 @@ export class Hud {
   }
   // where it stands: null hides it; { u, v (its base, across and down the view), size, clear }
   // clear: keep it left of where the six-pack panel comes up (a phone, where that panel is big), whatever u says
-  jarAt(o) {
+  // aside: it has stepped out of the way (a phone, while a bottle is up in your hand): still in its place, not drawn
+  jarAt(o, aside = false) {
     const e = this.el.jar;
     e.classList.toggle('off', !o);
+    e.classList.toggle('aside', !!o && aside);
     if (!o) return;
     e.style.setProperty('--size', o.size || 1);
     if (o.clear) {
@@ -682,7 +685,9 @@ export class Hud {
     const el = this.el;
     if (this._prz) for (const e of this._prz.values()) add(e.querySelector('.in'));
     if (this._bag && this._bag._cls) add(this._bag.querySelector('.pack'));
-    for (const e of [el.jarIn, el.catMark, el.catTip, el.parcel, document.getElementById('hint'), el.stampBtn, el.tapeBtn, el.heart, el.bladder, el.cashWrap, el.flush, el.rocketBtn, el.letters, el.musicCtl]) add(e);
+    // the jar by where it stands, not by how it is drawn just now: it may have stepped aside and be about to come back
+    if (el.jar && el.jarIn.offsetWidth > 2) { const x = el.jar.offsetLeft + el.jarIn.offsetLeft, y = el.jar.offsetTop + el.jarIn.offsetTop; out.push({ x0: x - pad, y0: y - pad, x1: x + el.jarIn.offsetWidth + pad, y1: y + el.jarIn.offsetHeight + pad }); }
+    for (const e of [el.catMark, el.catTip, el.parcel, document.getElementById('hint'), el.stampBtn, el.tapeBtn, el.heart, el.bladder, el.cashWrap, el.flush, el.rocketBtn, el.letters, el.musicCtl]) add(e);
     // the six-pack panel is put away most of the time: keep clear of where it stands when it comes up
     if (el.pack) { const r = el.pack.getBoundingClientRect(), h = r.height; if (r.width > 2) out.push({ x0: r.left - f.left - pad, y0: f.height * 0.984 - h - pad, x1: r.right - f.left + pad, y1: f.height + pad, soft: true }); }   // (soft: second choice, not out of bounds)
     return out;

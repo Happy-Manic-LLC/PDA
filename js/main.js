@@ -2399,6 +2399,7 @@ async function main() {
   const jarTops = () => save.jarTops.map((id) => { const c = id && kits.get(id)?.cap; return c?.src || ''; });
   // (and a small picture of each as the real 3D cap, lying its own way: js/capsprite.js)
   const jarPics = () => save.jarTops.map((id, i) => capSprite(renderer, scene.environment, sheet, (id && kits.get(id)?.cap) || null, id || '-', i));
+  let jarShowUntil = -1;      // a phone's jar stays out until then, whatever is in your hand (a cap just went in, or came out)
   const showJar = (added = false) => hud.setJar(save.jar, Math.max(1, Math.round(T.round.jarSize)), added, jarTops(), jarPics());
   showJar();
   if (save.jar >= T.round.jarSize && T.round.enabled) g.roundQueued = true;
@@ -2410,6 +2411,7 @@ async function main() {
     if (save.jar < size) save.jarTops[save.jar] = brand || '';
     save.jar = Math.min(size, save.jar + 1);
     save.jarTops.length = save.jar;
+    jarShowUntil = time + 2.1;
     showJar(true);
     const full = save.jar >= size;
     setTimeout(() => { sound.play('clink', { gain: 0.6, rate: 1.3 + Math.random() * 0.15 }); }, 290);
@@ -3190,6 +3192,7 @@ async function main() {
         // in time: the cap you are reading is fed by a tap on the pet too, but that one is gone at the next tap anywhere.
         const brand = save.jarTops[save.jar - 1] || '';
         save.jar--; save.jarTops.length = save.jar;
+        jarShowUntil = time + 2.4;
         showJar();
         sound.play('clink', { gain: 0.4, rate: 1.5 });
         feedPet(brand);
@@ -3504,7 +3507,11 @@ async function main() {
     ballCooling = cooling;
     bagList = !gone && !inRound ? bagItems() : [];
     toyRow = catalogue.data ? catalogue.ownedItems().filter((it) => it.place?.desk).map((it) => it.id) : [];
-    hud.jarAt(T.round.enabled && !gone ? (phoneUI() ? { u: T.touch.jarX, v: T.touch.jarY, size: T.touch.jarSize, clear: true } : { u: T.jar.x, v: T.jar.y, size: T.jar.size }) : null);
+    // On a phone the jar stands where the opener's handle and the bottle in your hand are. So it steps aside while a
+    // bottle is up to be opened, and is back the moment the cap is off: for the cap to be read, tossed in and counted,
+    // while you pick the next bottle, and for a couple of seconds whenever a cap goes in or the pet takes one out.
+    const jarAside = phoneUI() && T.touch.jarAside && (g.state === 'ready' || g.state === 'hooked') && time > jarShowUntil;
+    hud.jarAt(T.round.enabled && !gone ? (phoneUI() ? { u: T.touch.jarX, v: T.touch.jarY, size: T.touch.jarSize, clear: true } : { u: T.jar.x, v: T.jar.y, size: T.jar.size }) : null, jarAside);
     bagShown = bagList.length > 0;
     if (bagOpen && (!bagShown || !prizesFree())) bagOpen = false;
     const inBag = new Set(bagList.map((it) => it.id));

@@ -253,6 +253,8 @@
   /* The cap jar: a glass jar standing on the desk (drawn by js/capjar.js). Its left/top is the middle of its base. */
   #capJar { position: absolute; width: 0; height: 0; font-size: calc(1em * var(--size, 1)); pointer-events: none; transition: opacity .3s; }
   #capJar.off { display: none; }
+  #capJar { transition: opacity .3s, transform .32s cubic-bezier(.2,1.5,.4,1); }
+  #capJar.aside { opacity: 0; transform: translateY(2.2em) scale(.55); transition: opacity .18s, transform .2s ease-in; }      /* (a phone: out of the opener's way, see jarAside in js/main.js) */
   #capJar::before { content: ''; position: absolute; left: -6.6em; top: -1.5em; width: 14em; height: 2.9em; border-radius: 50%;
     background: radial-gradient(ellipse at 46% 50%, rgba(0,0,0,.62), rgba(0,0,0,.3) 45%, rgba(0,0,0,0) 70%); }
   #capJar .in { position: absolute; left: -5.6em; top: -12.1em; width: 11.2em; height: 12.32em; transform-origin: 50% 96%; filter: drop-shadow(0 .15em .25em rgba(0,0,0,.35)); }
@@ -705,6 +707,7 @@
   #booklet .foot .fine { flex: 1; font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-weight: 700; font-size: .72em; color: #4a3a2a; }
   #booklet .close { flex: none; padding: .35em 1.1em; font: 1.3em Impact, 'Arial Black', sans-serif; letter-spacing: .04em; color: #16224a; cursor: pointer;
     background: linear-gradient(#ffd23a, #f4ac10); border: .14em solid #3a1c00; border-radius: .3em; box-shadow: 0 .18em 0 #3a1c00; }
+  #booklet .close.top { display: none; }      /* a second way out, at the top, on a phone: see the phone rules */
   #booklet .close:hover { filter: brightness(1.08); } #booklet .close:active { transform: translateY(.12em); box-shadow: 0 .06em 0 #3a1c00; }
   /* ---------- the prize catalogue (js/catview.js): a mail-order spread, pages that flip, an order form ---------- */
   #jet.saving .jetsvg { opacity: .22; }
@@ -1011,6 +1014,9 @@
   #catalogue .book.hl .corner.l, #catalogue .book.hr .corner.r { --c: 5.4em; }
   #catalogue .book .corner:hover { --c: 6.6em; }
   html.touch #catalogue .book .corner { --c: max(5.4em, 46px); }        /* no hover under a finger: the corners stay curled, and big enough to hit */
+  /* (said on everything inside them as well: the page itself takes no touches, and a finger nearly always lands on a stamp or a row, not on the list) */
+  html.touch :is(#settings .cols, #booklet .pages, #deck .unit) * { touch-action: pan-y; }
+  html.touch #deck .unit { touch-action: pan-y; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
   html.touch #settings .cols, html.touch #booklet .pages { touch-action: pan-y; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
   html.touch #musicCtl { opacity: 1; }
   /* the booklet on a small screen: two columns of bigger print, and it scrolls under a finger */
@@ -1030,8 +1036,12 @@
   html.touch #frame.compact #statsCard.mini .rows { font-size: 1.2em; }
   html.touch #frame.compact #statsCard.mini .rows tr.th td { font-size: .78em; }
   html.touch #frame.compact #statsCard.mini .rows :is(tr.goalsHead, tr.goal, tr.fineRow) { display: none; }
-  html.touch #frame.compact #booklet .book { width: 98%; max-width: 98%; height: 98%; max-height: 98%; }
+  /* (the one row is given the screen's height: in a grid whose row sizes itself to what is in it, a height in percent
+     means "as tall as the stamps", and then nothing scrolls and the BACK button is below the screen) */
+  html.touch #frame.compact :is(#booklet, #settings, #deck) { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }      /* (Settings and the tape deck are held to the screen the same way) */
+  html.touch #frame.compact #booklet .book { width: 98%; max-width: 98%; height: 98%; max-height: 98%; min-height: 0; }
   html.touch #frame.compact #booklet .pages { font-size: 1.85em; padding-left: 1em; padding-right: 1em; }
+  html.touch #frame.compact #booklet .close.top { display: block; position: absolute; right: 13.5em; top: .75em; padding: .25em .9em .3em; font-size: 1.45em; }
   html.touch #frame.compact #booklet .ds { font-size: .84em; }
   html.touch #frame.compact #booklet .rw { font-size: .64em; }
   html.touch #frame.compact #booklet .cover { padding-top: .4em; padding-bottom: .3em; }
