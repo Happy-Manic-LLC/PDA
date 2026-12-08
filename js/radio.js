@@ -170,6 +170,7 @@ export class Radio {
   constructor(sound, { lite = false } = {}) {
     this.sound = sound; this.ctx = sound.ctx;
     this.wantLite = !!lite;                // (a phone: js/main.js) take the lighter copies of the music
+    this.songPlain = false; this.plainNoUse = false;     // full songs from the MP3 after all (see v.direct in _prepare), unless that was no better
     this.lite = new Set();                 // the files that have one, until one fails to load or play: then that file goes back to its MP3
     this.list = { music: [], songs: [], jingles: [], idents: [], ambience: [] };
     this.loops = {};                       // config/radio.json: where each instrumental loops
@@ -290,9 +291,20 @@ export class Radio {
         el.addEventListener('canplay', ok); el.addEventListener('error', bad);
         el.src = src; el.load();
       });
-      try { await ready(this._url(key)); }
-      catch (e) { if (!this._noLite(key, e)) throw e; await ready(urlOf(key)); }
-      ctx.createMediaElementSource(el).connect(g);
+      v.lite = this.lite.has(key) && !this.songPlain;
+      try { await ready(v.lite ? liteUrlOf(key) : urlOf(key)); }
+      catch (e) { if (!this._noLite(key, e)) throw e; v.lite = false; await ready(urlOf(key)); }
+      el.muted = !!this._mixNow && !(this._mixNow.level > 0.0005);       // switched off before it was loaded: it starts silent
+      const src = ctx.createMediaElementSource(el); src.connect(g);
+      // Does the song's sound really arrive here? On some phones (an iPhone playing the lighter WebM copy) the file goes
+      // straight out of the phone's speaker and the mixer is handed silence: then nothing downstream (mute, POWER, the
+      // volume) reaches it. A listener on the way in tells: playing for a few seconds with nothing arriving means it is
+      // going out direct (v.direct), and _elMix then works the element's own controls. The next song then tries the MP3
+      // in case that one does come through (the speaker's tone and the volume need it to); if it does not either, the
+      // lighter copies are as good and it goes back to them.
+      const an = ctx.createAnalyser(); an.fftSize = 256; src.connect(an);
+      const probe = new Float32Array(an.fftSize);
+      v.heard = false; v.direct = false; v.deaf = 0; v.lastT = 0;
       el.addEventListener('ended', () => { v.endAt = Math.min(v.endAt, ctx.currentTime); });
       v.start = (at) => {
         v.startAt = at;
@@ -300,7 +312,22 @@ export class Radio {
         v.endAt = at + left;
         v.timer = setTimeout(() => el.play().catch((e) => { console.warn('Radio: the song would not play', key, e); v.failed = true; }), Math.max(0, at - ctx.currentTime) * 1000);
       };
-      v.tick = () => { if (!el.paused && isFinite(el.duration)) v.endAt = ctx.currentTime + (el.duration - el.currentTime); };
+      v.tick = () => {
+        if (!el.paused && isFinite(el.duration)) v.endAt = ctx.currentTime + (el.duration - el.currentTime);
+        if (v.heard || v.direct) return;
+        const now = ctx.currentTime;
+        if (el.paused || el.muted || el.currentTime < 0.5) { v.lastT = 0; return; }
+        an.getFloatTimeDomainData(probe);
+        let pk = 0; for (let i = 0; i < probe.length; i++) pk = Math.max(pk, Math.abs(probe[i]));
+        if (pk > 1e-4) { v.heard = true; return; }
+        if (v.lastT) v.deaf += Math.min(0.25, now - v.lastT);
+        v.lastT = now;
+        if (v.deaf > 3 && el.currentTime > 4) {
+          v.direct = true;
+          if (v.lite) this.songPlain = !this.plainNoUse; else { this.songPlain = false; this.plainNoUse = true; }
+          console.info(`Radio: this song is not coming through the mixer (${v.lite ? 'the lighter copy' : 'the MP3'}), working its own volume and mute:`, key);
+        }
+      };
       v.stop = (at, fade = 0.06) => { const t = fadeOut(at, fade); v.endAt = Math.min(v.endAt, t); clearTimeout(v.timer); setTimeout(v.dispose, (t + fade - ctx.currentTime + 0.1) * 1000); };
       // set aside (a shooting round cuts in): it picks up where it left off
       v.hold = (at, fade = 0.06) => { const t = fadeOut(at, fade); clearTimeout(v.timer); v.endAt = Infinity; setTimeout(() => { try { el.pause(); } catch { /* gone */ } }, (t + fade - ctx.currentTime + 0.05) * 1000); };
@@ -425,6 +452,7 @@ export class Radio {
   update() {
     if (!this.started || this.ctx.state !== 'running') return;
     this._mix();
+    this._elMix();
     const now = this.ctx.currentTime, cur = this.cur;
     if (cur) {
       cur.tick?.();
@@ -443,10 +471,26 @@ export class Radio {
     const away = this.away ? (performance.now() >= this.away.shutAt ? 2 : 1) : 0;
     const m = mixFor({ inRound: this.inRound, away, broken: this.broken, boomboxX: this.boomboxX, hidden: document.hidden, phones: this.phones,
       player: P.mute || P.vol <= 0 ? 0 : Math.pow(P.vol / 0.6, 1.36) });     // 60% is the tuned level; all the way up is twice that
+    this._mixNow = m;
     const key = JSON.stringify(m);
     if (key === this._mixKey && !force) return;
     this._mixKey = key;
     this.sp.set(m, away === 2 ? 0.04 : 0.22);
+  }
+  // A full song (on the radio, or a cassette) plays from an <audio> element, not from memory. Silence is said to the
+  // element itself as well as to the mixer: mute, POWER, the volume at nothing, the page out of sight. On a phone
+  // that sends the element's sound straight out (see v.direct in _prepare) that is the only switch that reaches it.
+  // There the element's own volume follows the mix too, where the phone lets a page set it (an iPhone does not).
+  _elMix() {
+    const m = this._mixNow;
+    if (!m) return;
+    const quiet = !(m.level > 0.0005);
+    for (const v of [this.cur, this.ready, this.held]) {
+      const el = v?.el;
+      if (!el) continue;
+      if (el.muted !== quiet) el.muted = quiet;
+      if (v.direct) { const vol = clamp(m.level, 0, 1); if (Math.abs(el.volume - vol) > 0.01) { try { el.volume = vol; } catch { /* not ours to set */ } } }
+    }
   }
   // dip out of the way of a pop, or of a cap being read
   duck(kind = 'pop') {
@@ -534,7 +578,7 @@ export class Radio {
   // ---------- the player's own controls ----------
   setVolume(v) { this.player.vol = clamp(v, 0, 1); if (this.player.vol > 0) this.player.mute = false; this._savePlayer(); }
   setMute(m) { this.player.mute = !!m; if (!m && this.player.vol <= 0) this.player.vol = 0.6; this._savePlayer(); }
-  _savePlayer() { try { localStorage.setItem(PLAYER_KEY, JSON.stringify(this.player)); } catch { /* private mode */ } this._mix(true); }
+  _savePlayer() { try { localStorage.setItem(PLAYER_KEY, JSON.stringify(this.player)); } catch { /* private mode */ } this._mix(true); this._elMix(); }
 
   // in plain words, for the tuning panel
   get nowPlaying() {
