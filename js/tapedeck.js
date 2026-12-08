@@ -1,10 +1,8 @@
 // The music player: click the boom box (or press T) and it opens over the desk. It shows the cassette singles you own,
 // a locked slot for each one you do not (with the brand and how far along you are), what is playing, a RADIO button
-// that goes back to the station, and the headphones option. Its body is a picture (assets/img/ui/boombox-panel.webp):
-// the track name goes on the green screen, the playing tape in the cassette door, the cassettes and the controls on the
-// lower plate (index.html: #deck places them). It only draws and listens for clicks: main.js tells it what there is
-// (hooks.model) and does the playing (hooks.onPlay, hooks.onRadio, hooks.onPhones). Which cassettes exist is kept by
-// cassettes.js.
+// that goes back to the station, and the headphones option. It is drawn in CSS (index.html: #deck). It only draws and
+// listens for clicks: main.js tells it what there is (hooks.model) and does the playing (hooks.onPlay, hooks.onRadio,
+// hooks.onPhones). Which cassettes exist is kept by cassettes.js.
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const mmss = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
 
@@ -23,23 +21,31 @@ export class TapeDeck {
     el.id = 'deck';
     el.innerHTML = `
       <div class="unit">
-        <span class="brand">PDA<small>FM</small></span>
-        <button class="close" title="Shut the music player (Esc)">EJECT <small>(Esc)</small></button>
-        <div class="door"><div class="in"></div></div>
-        <div class="lcd"><span class="l1"></span><span class="l2"></span><span class="l3"></span></div>
-        <div class="strip"><b>CASSETTE SINGLES</b><span class="ct"></span></div>
-        <div class="plate">
-          <div class="rack"></div>
-          <div class="side">
-            <button class="radio" title="Back to the radio (R)"><b>RADIO</b><small>back to the station (R)</small></button>
-            <button class="phones" hidden><img src="assets/img/ui/headphones.webp" alt="" draggable="false"><b>HEADPHONES</b><small></small></button>
-            <div class="fine"></div>
-          </div>
+        <div class="head">
+          <span class="brand">PDA<small>FM</small></span>
+          <span class="ttl">TAPE DECK</span>
+          <span class="stripes"><i></i><i></i><i></i></span>
+          <button class="close" title="Shut the music player (Esc)">EJECT <small>(Esc)</small></button>
         </div>
+        <div class="face">
+          <div class="spk"></div>
+          <div class="door"><div class="in"></div></div>
+          <div class="side">
+            <div class="lcd"><span class="l1"></span><span class="l2"></span><span class="l3"></span></div>
+            <div class="btns">
+              <button class="radio" title="Back to the radio (R)"><b>RADIO</b><small>back to the station (R)</small></button>
+              <button class="phones" hidden><img src="assets/img/ui/headphones.webp" alt="" draggable="false"><b>HEADPHONES</b><small></small></button>
+            </div>
+          </div>
+          <div class="spk"></div>
+        </div>
+        <div class="rackHead"><b>CASSETTE SINGLES</b><span class="ct"></span></div>
+        <div class="rack"></div>
+        <div class="fine"></div>
       </div>`;
     root.appendChild(el);
     const q = (s) => el.querySelector(s);
-    this.el = { root: el, door: q('.door .in'), l1: q('.lcd .l1'), l2: q('.lcd .l2'), l3: q('.lcd .l3'), radio: q('.radio'), rack: q('.rack'), ct: q('.strip .ct'), fine: q('.fine'), unit: q('.unit'), phones: q('.phones'), phB: q('.phones b'), phS: q('.phones small') };
+    this.el = { root: el, door: q('.door .in'), l1: q('.lcd .l1'), l2: q('.lcd .l2'), l3: q('.lcd .l3'), radio: q('.radio'), rack: q('.rack'), ct: q('.rackHead .ct'), fine: q('.fine'), unit: q('.unit'), phones: q('.phones'), phB: q('.phones b'), phS: q('.phones small') };
     // it is a thing of its own: what you do on it does not reach the desk
     for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'wheel']) el.addEventListener(ev, (e) => e.stopPropagation());
     el.addEventListener('click', (e) => { e.stopPropagation(); this._click(e); });
@@ -118,7 +124,7 @@ export class TapeDeck {
           + `${casHtml(t, t.own ? '' : 'locked')}${foot}</button>`;
       }).join('') || '<div class="none">No songs here yet. Run node tools/import-radio.mjs.</div>';
       e.ct.textContent = `${own} OF ${m.tapes.length}`;
-      e.door.innerHTML = now ? casHtml(now, 'spin') : '<div class="dial"><b>ON AIR</b><span>the radio</span></div>';
+      e.door.innerHTML = now ? casHtml(now, 'spin') : '<div class="dial"><i></i><b>ON AIR</b><span>the radio</span></div>';
       e.fine.textContent = own >= m.tapes.length && own > 0
         ? 'Every single there is. The neighbours have been informed.'
         : `Open ${m.need} bottles of a brand and its single turns up by the boom box. A very lucky cap has one too.`;
@@ -130,8 +136,8 @@ export class TapeDeck {
       const cls = `phones ${ph.own ? 'own' : 'locked'} ${ph.on ? 'on' : ''} ${e.phones.classList.contains('no') ? 'no' : ''}`;
       if (e.phones.className !== cls) e.phones.className = cls;
       const b = ph.own ? (ph.on ? 'HEADPHONES ON' : 'HEADPHONES OFF') : 'HEADPHONES';
-      const s = ph.own ? (ph.on ? 'loud and clear · take off (H)' : 'through the little speaker · put on (H)')
-        : ph.status === 'parcel' ? 'in the parcel on your desk' : ph.status === 'post' ? 'in the post' : `in the prize catalogue · ${Number(ph.price).toLocaleString('en-US')} pts`;
+      const s = ph.own ? (ph.on ? 'loud and clear · take off (H)' : 'the little speaker · put on (H)')
+        : ph.status === 'parcel' ? 'in the parcel on your desk' : ph.status === 'post' ? 'in the post' : `in the catalogue · ${Number(ph.price).toLocaleString('en-US')} pts`;
       if (e.phB.textContent !== b) e.phB.textContent = b;
       if (e.phS.textContent !== s) e.phS.textContent = s;
       e.phones.title = ph.own ? 'Headphones: the radio and your cassettes come in clear (H)' : 'Order the stereo headphones from the prize catalogue';

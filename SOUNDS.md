@@ -1,6 +1,6 @@
 # Sound effects
 
-Every sound the game plays, and where it came from: 76 sound files in `assets/audio`, cut from 74 downloads, and 22 sounds made in code.
+Every sound the game plays, and where it came from: 76 sound files in `assets/audio`, cut from 74 downloads, and 30 sounds made in code.
 
 - **Where the files are.** The game's copies are in `assets/audio` (the shooting round's in `assets/audio/impacts`). The untouched downloads are in the project's `sfx` folder, one level above the game folder, so they are not in the game's repository.
 - **Roles.** The game plays a sound by role (`pop`, `clink`...) and picks one of that role's numbered files each time. Each role has a folder on the **Sound** page of the tuning panel (Tab), with a volume, a **use** checkbox and a play button for every file. The roles and their files are listed near the top of `js/tuning.js`.
@@ -297,7 +297,7 @@ Loaded, but nothing plays it yet. A thing in the room can use it: add `ricochet`
 
 ## Made in code (no file)
 
-These 23 sounds are synthesized in `js/audio.js`, so there is nothing to credit. The names are the ones on the **Sound** page of the tuning panel.
+These 30 sounds are synthesized in `js/audio.js`, so there is nothing to credit. The names are the ones on the **Sound** page of the tuning panel.
 
 | Role | What it is |
 |---|---|
@@ -324,6 +324,15 @@ These 23 sounds are synthesized in `js/audio.js`, so there is nothing to credit.
 | `clean` | Clean pop (the crisp ting on a well-timed pop) |
 | `tap` | Tap on the glass (settling a shaken bottle) |
 | `stamp` | Stamp thunk (a proof of purchase stamp earned) |
+| `fuse` | Bottle rocket: the fuse burning, a spitting hiss until you throw |
+| `launch` | Bottle rocket: the launch whistle (a rising scream with a wobble for SKY SCREAMER) |
+| `boom` | Bottle rocket: the boom, the loudest thing in the game |
+| `crackle` | Bottle rocket: the crackle after SKY SCREAMER |
+| `outside` | After a rocket: a car alarm or a dog barking outside |
+| `zip` | The backpack's zip, opening and closing |
+| `twang` | The slingshot snapping forward |
+
+The five rocket sounds are stand-ins. A recording dropped in `../audio/impacts` and imported with `node tools/import-rockets.mjs` replaces the synth for its role (see **Bottle rockets** in the README); none has been added yet, so there is nothing to credit. The slingshot's stretch uses `creak`.
 
 The room tone (`js/roomtone.js`) is also made in code: a soft room rumble, the fridge hum, a distant lawnmower and bird calls, each with a slider under **Room tone** on the Sound page. So is the burst of static between radio items (`js/radio.js`). A recording in `assets/audio/ambience` replaces the made-up room tone; there is none at present.
 

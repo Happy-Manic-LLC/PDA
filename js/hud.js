@@ -64,6 +64,18 @@ function starPolygon(n = 14, inner = 0.72) {
 }
 
 function restart(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
+// Where the things from the backpack fan out to: n spots on one or two arcs above it (in em, from the backpack's
+// middle; the arcs lean right, away from the stickers down the left edge). The first arc holds up to four.
+function fanSpots(n) {
+  const out = [], n1 = n <= 4 ? n : Math.min(4, Math.ceil(n / 2));
+  const arc = (k, r, mid, step, max) => {
+    const span = Math.min(max, (k - 1) * step);
+    for (let i = 0; i < k; i++) { const a = (mid + (k > 1 ? span * (i / (k - 1) - 0.5) : 0)) * Math.PI / 180; out.push({ x: Math.sin(a) * r, y: -Math.cos(a) * r }); }
+  };
+  arc(n1, 13.5, 19, 31, 93);
+  arc(n - n1, 21.5, 33, 18, 76);
+  return out;
+}
 // the booklet's three pages, and the word inked on each kind of stamp
 const PAGE = {
   skill: ['SKILL', 'for the steady of hand'],
@@ -137,7 +149,7 @@ export class Hud {
       </div>
       <div id="musicCtl"><button class="mute" title="Mute the radio (M)">♪</button><button class="gear" title="Settings: volume, screen, controls (Esc)">⚙ <span>SETTINGS</span> <small>(Esc)</small></button></div>
       <div id="prizes"></div>
-      <button id="rocketBtn" title="Arm a bottle rocket for your next throw (F)"><span>🚀</span><b>×3</b><small>(F)</small></button>
+      <button id="rocketBtn" title="Light a bottle rocket for your next throw (F)"><span>🚀</span><b>×3</b><em></em><small>(F)</small></button>
       <div id="catMark"><div class="in">ORDER<br>NOW!</div></div>
       <div id="catTip">PRIZE CATALOGUE <small>click to open (C)</small></div>
       <div id="parcel"><div class="box"><i class="tape"></i><i class="tape2"></i><span class="lbl"><b>TO: YOU</b><small>FRAGILE-ISH</small></span><em class="stp">6-8<br>WEEKS</em></div><div class="tag">A PARCEL! <small>click to open</small></div></div>
@@ -204,6 +216,7 @@ export class Hud {
                 <dt><kbd>R</kbd></dt><dd>Run to the bathroom.</dd>
                 <dt><kbd>C</kbd></dt><dd>The prize catalogue (or click it on the desk).</dd>
                 <dt><kbd>T</kbd></dt><dd>The tape deck: your cassette singles (or click the boom box).</dd>
+                <dt><kbd>I</kbd></dt><dd>Your backpack (or click it). While it is open, <kbd>1</kbd>–<kbd>9</kbd> use the things in it.</dd>
                 <dt><kbd>F</kbd></dt><dd>In a shooting round: light a bottle rocket, if you own any.</dd>
                 <dt><kbd>P</kbd> <kbd>B</kbd></dt><dd>Prize board. Stamp booklet.</dd>
                 <dt><kbd>M</kbd></dt><dd>Mute the radio.</dd>
@@ -404,24 +417,95 @@ export class Hud {
   }
   // its middle, in pixels from the frame's corner (where a fed cap flies to)
   prizePoint(id) {
-    const e = this._prz?.get(id), f = this.root.getBoundingClientRect();
+    const f = this.root.getBoundingClientRect();
+    const e = this._prz?.get(id)?.querySelector('.in') || this._bagEl(id);
     if (!e) return { x: f.width / 2, y: f.height * 0.9 };
-    const r = e.querySelector('.in').getBoundingClientRect();
+    const r = e.getBoundingClientRect();
     return { x: (r.left + r.right) / 2 - f.left, y: (r.top + r.bottom) / 2 - f.top };
   }
   // a little animation on one: 'squeeze', 'shake', 'wiggle', 'no'
   prizeFx(id, fx) {
-    const e = this._prz?.get(id);
+    const e = this._prz?.get(id) || this._bagEl(id);
     if (!e) return;
-    e._fx = ''; e.classList.remove('squeeze', 'shake', 'wiggle', 'no'); void e.offsetWidth;
+    e._fx = ''; e.classList.remove('squeeze', 'shake', 'wiggle', 'no', 'squash'); void e.offsetWidth;
     e._fx = fx; e.classList.add(fx); e._cls = null;
     clearTimeout(e._fxT); e._fxT = setTimeout(() => { e._fx = ''; e.classList.remove(fx); e._cls = null; }, 700);
   }
-  // the bottle rocket button in a shooting round: { on, n, armed }
-  rocket({ on, n = 0, armed = false }) {
+  // ---------- the backpack ----------
+  // Once you own a few things they live in a backpack on the desk. o = null (no backpack), or
+  // { u, v, size, open, hot (an item's id, 'bag' or null), badge (how many of them want you),
+  //   items: [{ id, icon, pic, name, does, note, chip, cls }] } in the order of their number keys.
+  // Like the prizes it takes no clicks itself: main.js asks bagHit() what is under the mouse.
+  bag(o) {
+    let e = this._bag;
+    if (!o) { if (e && e._cls) { e.className = ''; e._cls = ''; } return; }
+    if (!e) {
+      e = this._bag = document.createElement('div'); e.id = 'bag';
+      e.innerHTML = '<div class="pack"><img src="assets/img/ui/backpack.webp" alt="" draggable="false"><b class="bdg"></b><em class="tag"></em></div><div class="fan"></div><div class="tip"><b></b><span></span><i></i></div>';
+      this.el.prizes.after(e);
+      this._bagIt = new Map(); e._key = null; e._cls = '';
+    }
+    const fan = e.querySelector('.fan'), key = o.items.map((i) => i.id).join(' ');
+    if (key !== e._key) {
+      e._key = key; fan.replaceChildren(); this._bagIt.clear();
+      const spots = fanSpots(o.items.length);
+      // the tooltip goes above the whole fan, so it never covers a thing you might want next
+      e._tip = spots.length ? { x: spots.reduce((a, p) => a + p.x, 0) / spots.length, y: Math.min(...spots.map((p) => p.y)) - 4.3 } : { x: 0, y: 0 };
+      o.items.forEach((it, i) => {
+        const d = document.createElement('div');
+        d.dataset.id = it.id;
+        d.innerHTML = `<div class="in">${it.pic ? `<img src="assets/img/${it.pic}" alt="" draggable="false">` : '<span class="ico"></span>'}</div><kbd>${i < 9 ? i + 1 : ''}</kbd><b class="chip"></b>`;
+        if (!it.pic) d.querySelector('.ico').textContent = it.icon || '?';
+        d.style.setProperty('--x', `${spots[i].x.toFixed(2)}em`); d.style.setProperty('--y', `${spots[i].y.toFixed(2)}em`); d.style.setProperty('--d', `${(i * 0.04).toFixed(2)}s`);
+        d._at = spots[i]; d._fx = '';
+        fan.appendChild(d); this._bagIt.set(it.id, d);
+      });
+    }
+    const cls = `on${o.open ? ' open' : ''}${o.hot === 'bag' ? ' hot' : ''}`;
+    if (e._cls !== cls) { e.className = cls; e._cls = cls; }
+    e.style.left = `${(o.u * 100).toFixed(2)}%`; e.style.top = `${(o.v * 100).toFixed(2)}%`; e.style.setProperty('--size', o.size || 1);
+    const set = (el, t) => { if (el.textContent !== t) el.textContent = t; };
+    set(e.querySelector('.bdg'), o.badge ? String(o.badge) : '');
+    set(e.querySelector('.tag'), o.open ? 'click a thing to use it' : 'BACKPACK: click to open (I)');
+    let hot = null;
+    for (const it of o.items) {
+      const d = this._bagIt.get(it.id), c = `it ${it.cls || ''}${o.open && o.hot === it.id ? ' hot' : ''} ${d._fx}`;
+      if (d._cls !== c) { d.className = c; d._cls = c; }
+      set(d.querySelector('.chip'), it.chip || '');
+      if (o.open && o.hot === it.id) hot = it;
+    }
+    const tip = e.querySelector('.tip');
+    tip.classList.toggle('on', !!hot);
+    if (hot) {
+      tip.style.left = `${e._tip.x.toFixed(2)}em`; tip.style.top = `${(e._tip.y - 5.5).toFixed(2)}em`;
+      set(tip.querySelector('b'), hot.name || ''); set(tip.querySelector('span'), hot.does || ''); set(tip.querySelector('i'), hot.note || '');
+    }
+  }
+  // what of the backpack is at that point (pixels from the frame's corner): an item's id (when it is open), 'bag', or null
+  bagHit(x, y) {
+    const e = this._bag;
+    if (!e || !e._cls) return null;
+    const f = this.root.getBoundingClientRect(), px = x + f.left, py = y + f.top;
+    if (e._cls.includes('open')) for (const [id, d] of this._bagIt) {
+      const r = d.getBoundingClientRect();
+      if (Math.hypot(px - (r.left + r.right) / 2, py - (r.top + r.bottom) / 2) <= r.width / 2) return id;
+    }
+    const r = e.querySelector('.pack').getBoundingClientRect();
+    return px >= r.left + r.width * 0.1 && px <= r.right - r.width * 0.1 && py >= r.top + r.height * 0.04 && py <= r.bottom ? 'bag' : null;
+  }
+  // the element that stands for a thing in the backpack: itself when the backpack is open, the backpack when it is shut
+  _bagEl(id) {
+    const e = this._bag;
+    if (!e || !e._cls || !this._bagIt.has(id)) return null;
+    return e._cls.includes('open') ? this._bagIt.get(id) : e.querySelector('.pack');
+  }
+  // the bottle rocket button in a shooting round: { on, n, armed, name, color } (name: the rocket that goes next)
+  rocket({ on, n = 0, armed = false, name = '', color = '' }) {
     const b = this.el.rocketBtn; this._wireRocket();
     b.classList.toggle('on', !!on); b.classList.toggle('armed', !!armed);
-    b.querySelector('b').textContent = armed ? 'ARMED' : `×${n}`;
+    const t = armed ? 'LIT!' : `×${n}`, bb = b.querySelector('b'), em = b.querySelector('em');
+    if (bb.textContent !== t) bb.textContent = t;
+    if (em.textContent !== name) { em.textContent = name; em.style.background = color; }
   }
 
   // where a flung cap landed: a comic star for a hit, a little dust puff for a miss (u, v = 0..1 of the picture)
@@ -451,16 +535,6 @@ export class Hud {
     e.querySelector('.fine').textContent = fine;
     e.classList.remove('on'); void e.offsetWidth; e.classList.add('on');
     clearTimeout(this._fortuneT); this._fortuneT = setTimeout(() => e.classList.remove('on'), hold * 1000);
-  }
-  // a bottle rocket went off: a ring out to its reach (a fraction of the screen's height) and a flash
-  blast(u, v, reach) {
-    const d = document.createElement('div');
-    d.className = 'blast';
-    d.style.left = `${u * 100}%`; d.style.top = `${v * 100}%`;
-    d.style.setProperty('--reach', `${(reach * 60).toFixed(2)}em`);
-    d.innerHTML = '<i></i><b></b>';
-    this.root.querySelector('#hitFx').appendChild(d);
-    setTimeout(() => d.remove(), 1000);
   }
   // the throw crosshair while you hold a losing cap: a = { u, v, target } or null to hide
   aim(a) {
@@ -904,7 +978,8 @@ export class Hud {
     clearTimeout(this.cardTimer);
     card.classList.remove('out', 'mini');
     this.el.cardHead.innerHTML = `<div class="k">${kicker}</div><div class="big">${big}</div>${stamp ? `<div class="stamp">${stamp}</div>` : ''}`;
-    this.el.cardRows.innerHTML = rows.map((r, i) => `<tr class="${r.th ? 'th' : ''}${r.bad ? ' bad' : ''}"><td>${r[0]}</td><td>${r[1] ?? ''}</td><td>${r[2] ?? ''}</td></tr>`).join('')
+    this.el.cardRows.innerHTML = rows.map((r, i) => r.wide ? `<tr class="wide"><td colspan="3">${r[0]}</td></tr>`       // (wide: one line of text across the card)
+      : `<tr class="${r.th ? 'th' : ''}${r.bad ? ' bad' : ''}"><td>${r[0]}</td><td>${r[1] ?? ''}</td><td>${r[2] ?? ''}</td></tr>`).join('')
       + (fine ? `<tr class="fineRow"><td colspan="3">${fine}</td></tr>` : '');
     this.el.cardBtn.textContent = button;
     torn(card.querySelector('.paper'), 1.2, 12);

@@ -376,7 +376,8 @@ export function buildGui(sound, hooks = {}) {
     const test = { play: () => { sound.unlock(); role === 'fizz' ? sound.startFizz() : sound.play(role); } };
     fo.add(test, 'play').name('▶ Random pick (as in game)');
   }
-  const synthLabels = { stamp: 'Stamp thunk (synth, a proof of purchase stamp earned)', clean: 'Clean pop (synth, the crisp ting on a well-timed pop)', tap: 'Tap on the glass (synth, settling a shaken bottle)', shards: 'Glass shards (synth, the tinkle on breaking glass)', punch: 'Pop punch (synth, layered on every pop)', psst: 'Gas escaping (synth, seal breaks)', creak: 'Creak (synth)', hook: 'Hook click (synth)', flip: 'Flip swish (synth)', lose: 'Lose sting (synth)', win: 'Win sting (synth)', slip: 'Slip (synth)', coin: 'Coin (deposit / cash, synth)', ding: 'Ding (opener taps the glass, synth)', steps: 'Footsteps (synth, used if the running file is off)', squirm: 'Squirming in the chair (synth)', whoosh: 'Cap in flight: whoosh (synth)', clatter: 'Missed cap clatters away (synth)', deflate: 'Blow-up chair deflating: slow hiss (synth)', boing: 'Boing (synth)', thud: 'Soft hit: thud (synth)', buzz: 'The fly buzzing (synth)', pack: 'New pack thud (synth)' };
+  const synthLabels = { fuse: 'Bottle rocket: fuse burning (synth)', launch: 'Bottle rocket: launch whistle (synth)', boom: 'Bottle rocket: the boom (synth)', crackle: 'Bottle rocket: crackle after the screamer (synth)',
+    outside: 'After a rocket: car alarm or dog outside (synth)', zip: 'Backpack zip (synth)', twang: 'Slingshot snap (synth)', stamp: 'Stamp thunk (synth, a proof of purchase stamp earned)', clean: 'Clean pop (synth, the crisp ting on a well-timed pop)', tap: 'Tap on the glass (synth, settling a shaken bottle)', shards: 'Glass shards (synth, the tinkle on breaking glass)', punch: 'Pop punch (synth, layered on every pop)', psst: 'Gas escaping (synth, seal breaks)', creak: 'Creak (synth)', hook: 'Hook click (synth)', flip: 'Flip swish (synth)', lose: 'Lose sting (synth)', win: 'Win sting (synth)', slip: 'Slip (synth)', coin: 'Coin (deposit / cash, synth)', ding: 'Ding (opener taps the glass, synth)', steps: 'Footsteps (synth, used if the running file is off)', squirm: 'Squirming in the chair (synth)', whoosh: 'Cap in flight: whoosh (synth)', clatter: 'Missed cap clatters away (synth)', deflate: 'Blow-up chair deflating: slow hiss (synth)', boing: 'Boing (synth)', thud: 'Soft hit: thud (synth)', buzz: 'The fly buzzing (synth)', pack: 'New pack thud (synth)' };
   for (const role of SYNTH_ROLES) {
     const r = T.sound.roles[role];
     const fo = snd.addFolder(synthLabels[role]).close();
@@ -390,6 +391,9 @@ export function buildGui(sound, hooks = {}) {
         else if (role === 'psst') sound.sealHiss();
         else if (role === 'ding') sound.ding(Math.random(), 1, true);
         else if (role === 'buzz') { const b = sound.buzz(); b.set(0, 1); setTimeout(() => b.stop(), 1500); }
+        else if (role === 'fuse') { const f = sound.fuse(); setTimeout(() => f.stop(), 1500); }
+        else if (role === 'launch') sound.launch((test.n = ((test.n ?? -1) + 1) % 3), 0.6);     // each of the three in turn
+        else if (role === 'outside') sound.outside((test.n = !test.n) ? 'alarm' : 'dog');
         else sound[role]();
       },
     };
@@ -442,10 +446,22 @@ export function buildGui(sound, hooks = {}) {
   pz.add(PZ, 'slingSway', 0, 1, 0.05).name('Slingshot: crosshair wander × this');
   pz.add(PZ, 'slingSpeed', 0.2, 1, 0.05).name('Slingshot: flight time × this');
   pz.add(PZ, 'slingPoints', 1, 3, 0.05).name('Slingshot: hit points × this');
+  pz.add(PZ, 'slingDraw', 0.2, 1, 0.05).name('Slingshot: power zone starts sooner (× the steady time)');
+  pz.add(PZ, 'slingHold', 1, 3, 0.05).name('Slingshot: power zone lasts longer (× the time before your arm tires)');
   pz.add(PZ, 'hoopPoints', 0, 10000, 50).name('Hoop: round points for a cap through it');
   pz.add(PZ, 'hoopAgain', 0, 1, 0.05).name('Hoop: later ones in the same round pay this much of that');
   pz.add(PZ, 'hoopRadius', 0.005, 0.1, 0.001).name('Hoop: size of the hole (of the picture height)');
-  pz.add(PZ, 'rocketRadius', 0.02, 0.4, 0.005).name('Bottle rocket: blast reach (of the picture height)');
+  pz.add(PZ, 'rocketRadius', 0.02, 0.4, 0.005).name('Bottle rocket: blast radius (of the picture height)');
+  pz.add(PZ, 'rocketBig', 1, 2.5, 0.05).name('Bottle rocket: BLAST-OFF reaches × this');
+  pz.add(PZ, 'rocketShake', 0, 1.2, 0.05).name('Bottle rocket: screen shake');
+  pz.add(PZ, 'rocketFlash', 0, 1, 0.05).name('Bottle rocket: flash (0 = none, and no light flicker)');
+  pz.add(PZ, 'rocketSlowMs', 0, 800, 10).name('Bottle rocket: slowdown, how long (ms)');
+  pz.add(PZ, 'rocketSlow', 0.05, 1, 0.01).name('Bottle rocket: slowdown, how slow (1 = none)');
+  pz.add(PZ, 'rocketChain', 0, 1, 0.05).name('Bottle rocket: bonus per extra thing destroyed');
+  pz.add(PZ, 'rocketOutside', 0, 1, 0.05).name('Bottle rocket: how often something outside reacts');
+  pz.add(T.bag, 'x', 0, 1, 0.002).name('Backpack: where, across the room picture');
+  pz.add(T.bag, 'y', 0, 1, 0.002).name('Backpack: where, down it (its bottom edge)');
+  pz.add(T.bag, 'size', 0.4, 2, 0.02).name('Backpack: size');
   if (hooks.grantPrize) {
     const pmsg = { msg: 'Where each prize sits: "place" in config/catalogue.json' };
     let pmsgCtl = null;

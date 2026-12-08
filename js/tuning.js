@@ -37,7 +37,7 @@ export const SOUND_FILES = {
 };
 // roles whose files are not .wav (the burps are the original MP3 downloads, level-matched in the game)
 export const FILE_EXT = { burp: 'mp3', heart: 'mp3', flush: 'mp3', pee: 'mp3', ricochet: 'mp3', tink: 'mp3', run: 'mp3', door: 'mp3' };
-export const SYNTH_ROLES = ['punch', 'psst', 'creak', 'hook', 'flip', 'lose', 'win', 'slip', 'coin', 'pack', 'ding', 'steps', 'squirm', 'whoosh', 'boing', 'thud', 'buzz', 'clatter', 'deflate', 'shards', 'clean', 'tap', 'stamp'];
+export const SYNTH_ROLES = ['punch', 'psst', 'creak', 'hook', 'flip', 'lose', 'win', 'slip', 'coin', 'pack', 'ding', 'steps', 'squirm', 'whoosh', 'boing', 'thud', 'buzz', 'clatter', 'deflate', 'shards', 'clean', 'tap', 'stamp', 'fuse', 'launch', 'boom', 'crackle', 'outside', 'zip', 'twang'];
 
 function soundDefaults() {
   const roles = {};
@@ -94,6 +94,13 @@ function soundDefaults() {
   roles.boing.volume = 0.6;
   roles.thud.volume = 0.8;
   roles.heart.pitchVar = 0.02;
+  roles.fuse.volume = 0.5;
+  roles.launch.volume = 0.75;
+  roles.boom.volume = 1.4;          // the loudest thing in the game
+  roles.crackle.volume = 0.7;
+  roles.outside.volume = 0.5;
+  roles.zip.volume = 0.6;
+  roles.twang.volume = 0.6;
   return { master: 0.9, openChance: 0, popLayerChance: 0.35, popToneVar: 0.6, popDrive: 1.5, hissLead: 0.07, hissWithPop: true, burpChance: 0.3, fizzSeconds: 4, heartFrom: 120, heartFull: 175, heartMuffle: 0.35, heartPump: 0.2, fullBurpChance: 0.12, fullBurpsPerMin: 1.2, roles };
 }
 
@@ -297,10 +304,25 @@ export const DEFAULTS = {
     slingSway: 0.6,         // slingshot: the crosshair wanders this much (1 = as without it)
     slingSpeed: 0.65,       // ...the cap takes this much of the usual time to get there
     slingPoints: 1.2,       // ...and every hit pays this many times as much
+    slingDraw: 0.6,         // ...the power zone starts this much sooner (x the time it takes to steady your hand)
+    slingHold: 1.7,         // ...and lasts this much longer before your arm tires: together a zone about twice as wide
     hoopPoints: 1500,       // hoop: round points for a cap through it (before the round payout scale, like the targets)
     hoopAgain: 0.2,         // ...a second one in the same round pays this much of that
     hoopRadius: 0.028,      // ...how big the hole is, as a fraction of the picture's height
     rocketRadius: 0.12,     // bottle rocket: everything within this far of where it lands is hit (fraction of the picture's height)
+    rocketBig: 1.4,         // ...BLAST-OFF, the first of the three, reaches this many times as far
+    rocketShake: 1,         // ...how hard the screen shakes when one goes off (0 = not at all; the player's own Screen shake setting still applies)
+    rocketFlash: 0.8,       // ...how bright the flash is (0 = none, which also switches off the flicker of the room lights after it)
+    rocketSlowMs: 260,      // ...the slowdown as it goes off: how long (milliseconds, 0 = none)
+    rocketSlow: 0.16,       // ...and how slow (1 = full speed)
+    rocketChain: 0.25,      // ...every extra thing one blast destroys adds this much to each thing's own points, not its bonuses (0.25 = +25% each, up to 8)
+    rocketOutside: 0.8,     // ...how often something outside reacts (a car alarm, a dog)
+  },
+  // the backpack: with two or more desk prizes they live in it, and it sits on the desk in their place
+  bag: {
+    x: 0.175,               // where it sits, across the room picture (0 = left edge, 1 = right)...
+    y: 0.925,               // ...and down it (its bottom edge)
+    size: 1.15,             // how big it is (the fan of things grows with it)
   },
   // the radio: music from the boom box in the room, under everything else (files: assets/audio/radio, see tools/import-radio.mjs)
   radio: {

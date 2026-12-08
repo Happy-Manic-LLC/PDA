@@ -23,6 +23,7 @@ import { cassettes } from './cassettes.js';
 import { TapeDeck, casHtml } from './tapedeck.js';
 import { Hud, torn, SLAM_MS } from './hud.js';
 import { Shaker } from './shaker.js';
+import { FxLayer, ROCKETS } from './fxlayer.js';
 
 const $ = (id) => document.getElementById(id);
 const frameEl = $('frame'), stageEl = $('stage');
@@ -120,6 +121,7 @@ async function main() {
 
   const foam = new Foam(scene);
   const shake = new Shake(stageEl);
+  const fx = new FxLayer(stageEl);          // rockets and the slingshot are drawn on a flat layer over the scene (js/fxlayer.js)
   const opener = new Opener();
   scene.add(opener.root);
 
@@ -141,6 +143,7 @@ async function main() {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(w, h, false);
     canvas.style.width = '100%'; canvas.style.height = '100%';
+    fx.resize(w, h);
   }
   window.addEventListener('resize', resize);
   resize();
@@ -903,7 +906,20 @@ async function main() {
     mouse.down = true;
     g.needRelease = false;
     canvas.setPointerCapture(e.pointerId);
-    if (g.round) { if (g.round.phase === 'play') { g.round.pressing = true; g.round.holdT = 0; } return; }
+    if (g.round) {
+      if (g.round.phase === 'play') { g.round.pressing = true; g.round.holdT = 0; if (g.round.held && perk('slingshot')) sound.creak(0.18, 0.35); }
+      return;
+    }
+    // the backpack: a click on it opens it; open, a click on a thing uses it and a click anywhere else shuts it
+    const bh = bagShown && prizesFree() ? hud.bagHit(mouse.x, mouse.y) : null;
+    if (bagOpen || bh) {
+      mouse.down = false;
+      try { canvas.releasePointerCapture(e.pointerId); } catch { /* not captured */ }
+      if (!bagOpen) setBag(true);
+      else if (bh && bh !== 'bag') useBagItem(catalogue.item(bh));
+      else setBag(false);
+      return;
+    }
     const pz = prizeUnder();
     if (pz) {
       // a toy on the desk: a plain click, not the start of a lever
@@ -1920,8 +1936,8 @@ async function main() {
     const grabbing = g.state === 'flying' || g.state === 'landed' || reading;
     const openerOut = !grabbing || (g.state === 'flying' && time - (g.popAt ?? -9) < 0.3);
     const twisting = g.grip?.mode === 'twist';   // the opener is put down while your hand twists a cap off
-    opener.root.visible = (mouse.inside || g.state === 'hooked') && openerOut && !twisting && !g.intro && !g.introRising && roundK < 0.01 && !room.editing;
-    canvas.style.cursor = twisting ? 'grabbing' : openerOut ? 'none' : (g.state === 'flipping' || g.state === 'inspect') ? 'grabbing' : 'grab';
+    opener.root.visible = (mouse.inside || g.state === 'hooked') && openerOut && !twisting && !g.intro && !g.introRising && roundK < 0.01 && !room.editing && !bagOpen;   // (put down while you look in the backpack)
+    canvas.style.cursor = bagOpen ? 'pointer' : twisting ? 'grabbing' : openerOut ? 'none' : (g.state === 'flipping' || g.state === 'inspect') ? 'grabbing' : 'grab';
     if (g.state === 'landed' && capUnderMouse()) {
       glint.position.copy(g.flying.cap.group.position).add(new THREE.Vector3(0, 0.6, 0));
       glint.scale.setScalar(3.2);
@@ -2165,6 +2181,7 @@ async function main() {
       n: save.rounds + 1, phase: 'in', t: 0, ammo, shots: 0, hits: 0, combo: 0, bestCombo: 0, points: 0, hitIds: new Set(),
       held: null, reloadAt: 0, flights: [], pressing: false, holdT: 0, steady: 0, seed: Math.random() * 100,
       fly: null, flyAt: rand(1.5, 5), flySeen: false, flyHit: false, ending: false,
+      air: [], pull: 0, snap: null, rocketArmed: false, rocketKind: 0, fuse: null,     // rockets in the air, the slingshot's bands, a lit rocket
     };
     mouse.down = false;
     hud.hideCallout();
@@ -2174,15 +2191,40 @@ async function main() {
     hud.round({ on: true, points: 0, ammo, combo: 0 });
     hintForState();
   }
-  function heldPose(drop = 0) {
+  const em = () => H() / 60;                 // one "em" of the HUD, in pixels
+  // The slingshot in your hand (once you own it). Its pouch sits between the fork's tips; holding the button pulls it
+  // back toward you (pull 0-1), and letting go whips it forward past the tips before it settles (pull below 0).
+  function slingPose(r, aim) {
+    const s = em() * 1.6, x = W() * 0.79, y = H() * 0.9;
+    const ax = (aim?.x ?? mouse.x) - x, ay = (aim?.y ?? mouse.y) - (y - 5.4 * s), d = Math.hypot(ax, ay) || 1;
+    const lean = clamp(Math.atan2(ax, -ay) * 0.3, -0.3, 0.3);
+    const rx = x + Math.sin(lean) * 5.4 * s, ry = y - Math.cos(lean) * 5.4 * s, back = r.pull * 5.6 * s;
+    // back is toward you: mostly down the screen, and a little away from where you aim
+    const bx = -ax / d * 0.4, by = 1 - ay / d * 0.4, bd = Math.hypot(bx, by) || 1;
+    return { s, x, y, lean, px: rx + bx / bd * back, py: ry + by / bd * back, pull: Math.max(0, r.pull) };
+  }
+  // where the thing you are about to throw is, on the screen
+  function handPoint(r, aim) {
+    if (perk('slingshot')) { const p = slingPose(r, aim); return { x: p.px, y: p.py, sling: p }; }
+    return { x: W() * 0.82, y: H() * 0.9, sling: null };
+  }
+  function heldPose(drop = 0, at = null) {
     const goal = inspectPose();
-    return { pos: screenToPlaneAt(W() * 0.82, H() * (0.9 + drop), goal.pos), q: goal.q };
+    return { pos: screenToPlaneAt(at ? at.x : W() * 0.82, at ? at.y : H() * (0.9 + drop), goal.pos), q: goal.q };
+  }
+  // The power zone: how long to hold the button. From z0 seconds your aim is at its steadiest and the shot leaves at
+  // full power; past z1 your arm tires and the aim falls apart. The slingshot draws quicker and holds far longer.
+  // (bare0, bare1: the zone without it; span: the seconds the gauge shows from bottom to top, the same either way)
+  function holdZone() {
+    const R = T.round, P = T.prizes, s = !!perk('slingshot');
+    return { z0: Math.max(0.05, R.steadyTime * (s ? P.slingDraw : 1)), z1: R.tireAfter * (s ? P.slingHold : 1), bare0: Math.max(0.05, R.steadyTime), bare1: R.tireAfter,
+      span: Math.max(4.5, R.tireAfter * Math.max(1, P.slingHold) * 1.2), sling: s };
   }
   // where the crosshair is: your aim, plus drift, plus your shakes; holding the button calms it, too long and it gets worse
   function roundAim() {
-    const r = g.round, R = T.round;
-    const tired = clamp((r.holdT - R.tireAfter) / 1.5, 0, 1);
-    r.steady = smooth(clamp(r.holdT / Math.max(0.05, R.steadyTime), 0, 1)) * (1 - tired);
+    const r = g.round, R = T.round, Z = holdZone();
+    const tired = clamp((r.holdT - Z.z1) / 1.5, 0, 1);
+    r.steady = smooth(clamp(r.holdT / Z.z0, 0, 1)) * (1 - tired);
     r.tired = tired > 0.05;
     const wob = (1 - R.steadyMax * r.steady) * (1 + 1.5 * tired) * (perk('slingshot') ? T.prizes.slingSway : 1);
     const s = R.sway * 14 * pxScale();
@@ -2192,22 +2234,38 @@ async function main() {
     return { x: mouse.x + (handShake.ox * k + sx) * wob, y: mouse.y + (-handShake.oy * k + sy) * wob };
   }
   function throwRoundCap() {
-    const r = g.round, cap = r.held;
-    const a = roundAim();
+    const r = g.round, cap = r.held, Z = holdZone(), full = r.holdT >= Z.z0 && r.holdT <= Z.z1;   // let go in the power zone: full power
+    const a = roundAim(), hand = handPoint(r, a);
     const su = clamp(a.x / W(), 0.005, 0.995), sv = clamp(a.y / H(), 0.005, 0.995);
     const pv = backdrop.toPlate(su, sv).v;
     const dir = new THREE.Vector3(su * 2 - 1, -(sv * 2 - 1), 0.5).unproject(camera).sub(camera.position).normalize();
     const dist = 140 + (1 - clamp(pv, 0, 1)) * 170;   // the higher up the picture, the further back in the room
     r.held = null; r.ammo--; r.shots++;
     r.holdT = 0; r.pressing = false;
+    cap.group.visible = true;
+    if (hand.sling) { r.snap = { t: 0, from: r.pull }; sound.twang(0.5 + 0.5 * clamp(r.pull, 0, 1)); }
+    if (r.rocketArmed) {
+      // a lit rocket goes instead of the cap
+      const kind = r.rocketKind || 0;
+      r.rocketArmed = false; stopFuse(r);
+      if (usePerk('rocket')) {
+        scene.remove(cap.group); cap.dispose();
+        launchRocket(r, kind, hand, su * W(), sv * H());
+        r.reloadAt = r.t + T.round.reload + 0.4; r.lastShotT = r.t;
+        g.stats.flings++;
+        hud.round({ ammo: r.ammo });
+        hintForState();
+        return;
+      }
+    }
     r.flights.push({
       cap, from: cap.group.position.clone(), to: camera.position.clone().addScaledVector(dir, dist), su, sv, x: a.x, y: a.y, t: 0, landed: false,
-      dur: (0.3 + dist / 1000) * (perk('slingshot') ? T.prizes.slingSpeed : 1), rocket: armRocket(r), spin: new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize(), spinRate: 22, scale: cap.group.scale.x,
+      dur: (0.3 + dist / 1000) * (perk('slingshot') ? T.prizes.slingSpeed : 1) * (full ? 0.8 : 1), spin: new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize(), spinRate: 22, scale: cap.group.scale.x,
     });
     r.reloadAt = r.t + T.round.reload;
     r.lastShotT = r.t;
     g.stats.flings++;
-    sound.play('flick', { rate: rand(0.95, 1.15) });
+    if (!hand.sling) sound.play('flick', { rate: rand(0.95, 1.15) });
     sound.whoosh(0.9, 0.3 + dist / 1000);
     hud.round({ ammo: r.ammo });
     hintForState();
@@ -2215,7 +2273,6 @@ async function main() {
   function landRoundCap(f) {
     const r = g.round, R = T.round;
     const p = backdrop.toPlate(f.su, f.sv);
-    if (f.rocket) { landRocket(f, p); return; }
     if (hoopAt(p.u, p.v)) { landHoop(f); return; }
     // the fly first: is it near where the cap got to?
     const fly = r.fly;
@@ -2287,7 +2344,7 @@ async function main() {
       if (r.t - f.deadAt > 1.2) { r.fly = null; hud.fly(null); }
       return;
     }
-    const leaving = f.t > R.flyLife || r.ending || r.ammo <= 0 && !r.held && !r.flights.length;
+    const leaving = f.t > R.flyLife || r.ending || r.ammo <= 0 && !r.held && !r.flights.length && !r.air.length;
     f.wpT -= dt;
     if (leaving) f.wp = { x: f.x < W() / 2 ? -0.1 * W() : 1.1 * W(), y: f.y - 0.2 * H() };
     else if (!f.wp || f.wpT <= 0) {
@@ -2312,6 +2369,7 @@ async function main() {
   function endRound() {
     const r = g.round;
     r.phase = 'card';
+    r.rocketArmed = false; stopFuse(r);
     hud.aim(null);
     stopLoops();
     save.rounds++;
@@ -2388,29 +2446,66 @@ async function main() {
       }
     }
     r.flights = r.flights.filter((f) => !f.done);
+    updateRockets(r, dt);
     updateFly(r, dt);
     if (r.phase !== 'play') return null;
     // the next cap comes up into your throwing hand
     if (!r.held && r.ammo > 0 && r.t >= r.reloadAt) { r.held = roundCap(); r.heldT = 0; }
+    if (r.pressing && mouse.down) r.holdT += dt; else r.holdT = 0;
+    if (r.rocketArmed && !r.fuse) r.fuse = sound.fuse();      // (it went quiet while the game was paused)
+    const aimNow = roundAim(), Z = holdZone();
+    // the slingshot's bands: they follow the button; let go and they whip forward, then settle
+    if (r.snap && r.pressing && r.held) r.snap = null;
+    if (r.snap) {
+      r.snap.t += dt;
+      r.pull = r.snap.from * Math.exp(-r.snap.t * 12) * Math.cos(r.snap.t * 34);
+      if (r.snap.t > 0.6) { r.snap = null; r.pull = 0; }
+    } else {
+      const want = r.pressing && mouse.down && r.held ? smooth(clamp(r.holdT / Z.z0, 0, 1)) * (0.8 + 0.2 * clamp((r.holdT - Z.z0) / Math.max(0.1, Z.z1 - Z.z0), 0, 1)) : 0;
+      r.pull += (want - r.pull) * (1 - Math.exp(-dt * 16));
+    }
+    const hand = handPoint(r, aimNow);
     if (r.held) {
       r.heldT += dt;
-      const pose = heldPose(0.25 * Math.pow(1 - clamp(r.heldT / 0.22, 0, 1), 2));
+      const pose = heldPose(0.25 * Math.pow(1 - clamp(r.heldT / 0.22, 0, 1), 2), hand.sling ? hand : null);
       const c = r.held.group;
       c.position.copy(pose.pos);
-      c.position.x += handShake.ox * 0.3; c.position.y += handShake.oy * 0.3;
+      if (!hand.sling) { c.position.x += handShake.ox * 0.3; c.position.y += handShake.oy * 0.3; }
       c.quaternion.copy(pose.q).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.sin(time * 1.7) * 0.06, Math.sin(time * 1.3) * 0.08, 0)));
       c.scale.setScalar(0.5);
+      c.visible = !hand.sling && !r.rocketArmed;     // in the slingshot the cap is drawn in the pouch; a lit rocket takes its place
     }
-    if (r.pressing && mouse.down) r.holdT += dt; else r.holdT = 0;
-    // out of caps: wait for the last one to land, then the card
-    if (r.ammo <= 0 && !r.held && !r.flights.length && !r.ending) { r.ending = true; setTimeout(endRound, 900); }
+    drawHand(r, hand, aimNow, Z);
+    // out of caps: wait for the last one to land (and a rocket's dust to settle), then the card
+    if (r.ammo <= 0 && !r.held && !r.flights.length && !r.air.length && !r.ending) { r.ending = true; setTimeout(endRound, r.lastBoomT != null && r.t - r.lastBoomT < 1.5 ? 2000 : 900); }
     if (!mouse.inside || r.ending) { hud.aim(null); return null; }
-    const a = roundAim(), su = a.x / W(), sv = a.y / H();
+    const a = aimNow, su = a.x / W(), sv = a.y / H();
     const p = backdrop.toPlate(su, sv);
     const overFly = r.fly && !r.fly.dead && Math.hypot(r.fly.x - a.x, r.fly.y - a.y) < 0.05 * H();
     const target = overFly ? null : targetAt(p.u, p.v);
-    hud.aim({ u: su, v: sv, target, pts: target ? rp(target.points) : 0, fly: overFly, steady: r.steady, tired: r.tired, reach: r.rocketArmed ? T.prizes.rocketRadius * (backdrop.zoom || 1) : 0 });
+    hud.aim({ u: su, v: sv, target, pts: target ? rp(target.points) : 0, fly: overFly, steady: r.steady, tired: r.tired, reach: r.rocketArmed ? rocketReach(r.rocketKind) * (backdrop.zoom || 1) : 0 });
     return target;
+  }
+  // What is drawn in your throwing hand in a round (on the flat layer over the scene): the slingshot if you own it,
+  // with the cap in its pouch and a dotted line to where the shot will go; a lit rocket if one is armed; the power gauge.
+  function drawHand(r, hand, aim, Z) {
+    const s = em(), sl = hand.sling, loaded = !!r.held, armed = r.rocketArmed && loaded, kind = r.rocketKind || 0;
+    const rise = loaded ? 0.25 * Math.pow(1 - clamp(r.heldT / 0.22, 0, 1), 2) * H() : 0;      // the next one comes up from below
+    if (sl) {
+      fx.draws.push((c, L) => L.sling(c, { x: sl.x, y: sl.y, lean: sl.lean, px: sl.px, py: sl.py + rise * 0.4, pull: sl.pull, s: sl.s, cap: loaded && !armed }));
+      if (loaded && mouse.inside && !r.ending) fx.draws.push((c, L) => L.aimLine(c, { x0: sl.px, y0: sl.py - sl.s, x1: aim.x, y1: aim.y, s, t: time, locked: r.steady > 0.9 }));
+    }
+    if (armed) {
+      // the rocket points where you aim, its fuse spitting
+      const len = 8.5 * s, ang = Math.atan2(aim.y - hand.y, aim.x - hand.x);
+      const cx = sl ? sl.px + Math.cos(ang) * len * 0.32 : hand.x - 0.02 * W() + handShake.ox * 2, cy = sl ? sl.py + Math.sin(ang) * len * 0.32 : hand.y - 0.05 * H() + rise - handShake.oy * 2;
+      fx.draws.push((c, L) => { const q = L.rocket(c, cx, cy, ang, len, kind, true); L.sputter(q.x, q.y, s, 2); });
+    }
+    if (!r.ending) {
+      const ratio = (Z.z1 - Z.z0) / Math.max(0.05, Z.bare1 - Z.bare0);
+      fx.draws.push((c, L) => L.gauge(c, { x: W() * 0.905, y: H() * 0.93, h: 17 * s, at: clamp(r.holdT / Z.span, 0, 1), z0: Z.z0 / Z.span, z1: Math.min(1, Z.z1 / Z.span), s,
+        big: Z.sling, holding: r.pressing && mouse.down && loaded, label: Z.sling ? `SLINGSHOT ×${ratio.toFixed(1)}` : '' }));
+    }
   }
   // a soft glow over whatever you're aiming at (fades in and out)
   function setAimHighlight(target, dt) {
@@ -2558,7 +2653,7 @@ async function main() {
     const p = backdrop.toPlate(mouse.x / W(), mouse.y / H());
     if (!inQuad(p.u, p.v, T.catalogue.quad)) return false;
     if (g.state === 'landed' && capUnderMouse()) return false;
-    if (hud.prizeHit(mouse.x, mouse.y)) return false;
+    if (hud.prizeHit(mouse.x, mouse.y) || bagOver()) return false;
     return !(g.bottle?.group.visible && bottleIsHeld(g.bottle) && bottleUnder(mouse.x, mouse.y, 0.2) != null);
   }
   const catView = new CatView($('hud'), {
@@ -2607,7 +2702,8 @@ async function main() {
     hud.parcelOpen();
     if (it) {
       addPrize(it.name);
-      hud.callout({ title: 'IT ARRIVED!', sub: it.name, fine: `${it.does || ''} ${whereItWent(it)}`.trim(), win: true, hold: 5.5 });
+      // (the slingshot has a card of its own: it comes up as soon as the desk is quiet, see showSlingCard)
+      if (it.effect?.kind !== 'slingshot' || save.cat.cards?.slingshot) hud.callout({ title: 'IT ARRIVED!', sub: it.name, fine: `${it.does || ''} ${whereItWent(it)}`.trim(), win: true, hold: 5.5 });
       if (it.effect?.kind === 'pet') save.cat.pet = { fed: -999, beepAt: 0 };
     }
     sound.win(); shake.add(0.2);
@@ -2648,13 +2744,18 @@ async function main() {
     return it;
   }
   const whereItWent = (it) => {
-    const t = it.effect?.type;
-    return t === 'toy' ? 'It is on your desk: click it.' : t === 'passive' ? 'It is on your desk, working already.' : t === 'target' ? 'It is up on the wall: aim for it in the next shooting round.'
-      : t === 'decoration' ? 'It is on the fridge.' : t === 'consumable' ? (it.effect.kind === 'rocket' ? 'Press F in a shooting round to arm one.' : it.effect.kind === 'bucket' ? 'It waits by the desk, just in case.' : 'They are on your desk: click to take one.')
+    const t = it.effect?.type, home = bagItems().some((x) => x.id === it.id) ? 'in your backpack' : 'on your desk';
+    return t === 'toy' ? `It is ${home}: click it.` : t === 'passive' ? `It is ${home}, working already.` : t === 'target' ? 'It is up on the wall: aim for it in the next shooting round.'
+      : t === 'decoration' ? 'It is on the fridge.' : t === 'consumable' ? (it.effect.kind === 'rocket' ? 'Press F in a shooting round to light one.' : it.effect.kind === 'bucket' ? 'It waits by the desk, just in case.' : `They are ${home}: click to take one.`)
       : 'It only took 6 to 8 weeks.';
   };
   const prizeAt = (it) => backdrop.toScreen(it.place.x, it.place.y);
-  const prizePop = (it, big, small = '', good = true) => { const a = prizeAt(it); hud.roundPop(a.u, a.v - 0.07, big, small, good, 'verdict'); };
+  // a word from a prize, over it (or over the backpack, when that is where it lives)
+  const prizePop = (it, big, small = '', good = true) => {
+    let a = prizeAt(it), up = 0.07;
+    if (bagShown && bagList.some((x) => x.id === it.id)) { const p = hud.prizePoint(it.id); a = { u: p.x / W(), v: p.y / H() }; up = bagOpen ? 0.2 : 0.13; }
+    hud.roundPop(clamp(a.u, 0.12, 0.88), Math.max(0.16, a.v - up), big, small, good, 'verdict');
+  };
   // the pet: happy for a few bottles after a meal, then hungry (and noisy) until it gets a losing cap
   function petNow() {
     const it = perk('pet');
@@ -2673,10 +2774,15 @@ async function main() {
     writeSave(); logSoon();
   }
   let ballAt = -1e9;      // when the stress ball was last squeezed
+  let ballCooling = false, ballReady = false;     // it has rested since its last squeeze, and you have not looked yet (the backpack's badge)
+  let bagShown = false, bagOpen = false, bagList = [];      // the backpack: on the desk, open, and what is in it (in number-key order)
+  // can the things on the desk be clicked right now? (not in the middle of a lever, a round, a card...)
+  const prizesFree = () => !(g.intro || g.introRising || g.away || g.round || roundK > 0.01 || room.editing || g.paused || g.statsOpen || hud.bookletOpen
+    || g.state === 'hooked' || g.grip || g.p > 0.02);
+  const bagOver = () => bagOpen || (bagShown && !!hud.bagHit(mouse.x, mouse.y));
   // what is under the mouse, if it is something you can click right now
   function prizeUnder() {
-    if (!mouse.inside || g.intro || g.introRising || g.away || g.round || roundK > 0.01 || room.editing || g.paused || g.statsOpen || hud.bookletOpen) return null;
-    if (g.state === 'hooked' || g.grip || g.p > 0.02) return null;
+    if (!mouse.inside || !prizesFree()) return null;
     const id = hud.prizeHit(mouse.x, mouse.y);
     return id ? catalogue.item(id) : null;
   }
@@ -2712,7 +2818,7 @@ async function main() {
       if (wait > 0) { hud.prizeFx(it.id, 'no'); sound.tap(0.3); prizePop(it, 'STILL SQUISHED', `${Math.ceil(wait)} s`, false); return; }
       const before = bpm();
       g.caffeine = Math.max(0, g.caffeine - P.ballCalm);
-      ballAt = now;
+      ballAt = now; ballReady = false;
       hud.prizeFx(it.id, 'squash'); sound.play('clunk', { gain: 0.2, rate: 0.6 }) || sound.tap(0.2);
       const drop = Math.round(before - bpm());
       prizePop(it, drop > 0 ? `−${drop} BPM` : 'CALM ALREADY', 'squeeze…');
@@ -2756,7 +2862,8 @@ async function main() {
     } else {
       // passive things and decorations: say what it is doing
       hud.prizeFx(it.id, 'squeeze'); sound.tap(0.5);
-      prizePop(it, it.name, kind === 'popWindow' ? 'wider clean pop window: on' : kind === 'slingshot' ? 'works in shooting rounds' : kind === 'bucket' ? 'for emergencies only' : kind === 'rocket' ? 'press F in a shooting round, then throw' : '');
+      prizePop(it, it.name, kind === 'popWindow' ? 'EQUIPPED · wider clean pop window' : kind === 'slingshot' ? 'EQUIPPED · in your hand in every shooting round' : kind === 'bucket' ? 'for emergencies only: it works by itself'
+        : kind === 'rocket' ? `next: ${ROCKETS[rocketKind()].name} · press F in a shooting round, then throw` : '');
     }
   }
   // ----- in a shooting round -----
@@ -2784,8 +2891,13 @@ async function main() {
     sound.win(); sound.coin(true); shake.add(0.15);
     writeSave();
   }
-  // bottle rockets: F (or the button) arms one for the next throw; it is spent when you throw
+  // Bottle rockets: F (or the button) lights one for the next throw, and it is spent when you throw. The three in a
+  // bundle go in order, each with its own way of going off (js/fxlayer.js ROCKETS): BLAST-OFF is the biggest bang,
+  // ROCKET FUEL is fast and skips off the first thing it meets, SKY SCREAMER corkscrews in and leaves a purple crackle.
   const rocketItem = () => catalogue.data ? catalogue.everyItem().find((it) => it.effect?.kind === 'rocket') || null : null;
+  const rocketKind = () => { const it = rocketItem(); return it ? (3 - (catalogue.uses(it.id) % 3)) % 3 : 0; };      // which goes next
+  const rocketReach = (kind) => T.prizes.rocketRadius * (kind === 0 ? T.prizes.rocketBig : kind === 2 ? 1.1 : 1);   // how far its blast gets, of the picture's height
+  const stopFuse = (r, fade = 0.08) => { if (r?.fuse) { r.fuse.stop(fade); r.fuse = null; } };
   function toggleRocket() {
     const r = g.round;
     if (!r || (r.phase !== 'play' && r.phase !== 'in')) return;      // (you can light one while the round is still coming in)
@@ -2796,8 +2908,14 @@ async function main() {
       return;
     }
     r.rocketArmed = !r.rocketArmed;
-    sound.tap(r.rocketArmed ? 0.9 : 0.3);
-    if (r.rocketArmed) hud.callout({ title: 'ROCKET ARMED', sub: 'NEXT THROW', fine: 'It hits everything near where it lands. F again to put it back.', hold: 1.6 });
+    if (r.rocketArmed) {
+      // the fuse is lit: it hisses and spits until you throw
+      const k = r.rocketKind = rocketKind();
+      r.fuse = sound.fuse();
+      sound.tap(0.9);
+      hud.callout({ title: ROCKETS[k].name, sub: 'FUSE LIT!', hold: 1.7,
+        fine: `${['The biggest bang of the three.', 'Fast. It skips off the first thing it meets, then goes off.', 'It screams and corkscrews in, then crackles.'][k]} F again to pinch it out.` });
+    } else { stopFuse(r); sound.tap(0.3); }
   }
   hud.onRocket = toggleRocket;
   addEventListener('keydown', (e) => {
@@ -2809,85 +2927,256 @@ async function main() {
     sound.tap(0.3); hud.prizeFx(it.id, 'no');
     prizePop(it, 'NOT YET', 'for a shooting round: fill the cap jar first', false);
   });
-  function armRocket(r) {
-    if (!r.rocketArmed) return false;
-    r.rocketArmed = false;
-    return !!usePerk('rocket');
+  // It leaves your hand: a flat path over the room from `from` to x1, y1 (pixels of the frame). kind: 0, 1, 2 as above.
+  function launchRocket(r, kind, from, x1, y1) {
+    const dur = (kind === 1 ? 0.3 : kind === 2 ? 1.05 : 0.5) * (perk('slingshot') ? 0.88 : 1);
+    r.air.push({ kind, x0: from.x, y0: from.y, x1, y1, x: from.x, y: from.y, t: 0, dur, leg: 0, lift: kind === 1 ? 0.03 : 0.07, len0: 8.5, len1: 3.4, len: 8.5 * em(),
+      ang: Math.atan2(y1 - from.y, x1 - from.x), knocked: null });
+    sound.launch(kind, kind === 1 ? dur + 0.36 : dur);
+    shake.add(0.25 * T.prizes.rocketShake);
+    for (let i = 0; i < 12; i++) fx.sputter(from.x, from.y, em() * 1.4, 2);     // it leaves in a spit of sparks
   }
-  function landRocket(f, p) {
-    const r = g.round, R = T.round, rad = T.prizes.rocketRadius;
-    // everything within reach: look around the landing point in rings
+  // every frame of a round: the rockets in the air, their smoke, the shake as they go
+  function updateRockets(r, dt) {
+    if (!r.air.length) return;
+    const s = em();
+    for (const f of r.air.slice()) {
+      f.t += dt;
+      const k = clamp(f.t / f.dur, 0, 1), e = f.kind === 1 ? k : Math.pow(k, 1.25);
+      const dx = f.x1 - f.x0, dy = f.y1 - f.y0, d = Math.hypot(dx, dy) || 1;
+      let x = f.x0 + dx * e, y = f.y0 + dy * e - Math.sin(k * Math.PI) * f.lift * H();
+      if (f.kind === 2) {
+        // the screamer corkscrews in, tighter as it gets there
+        const a = k * Math.PI * 7, w = 0.055 * H() * (1 - k * k);
+        x += -dy / d * Math.sin(a) * w; y += dx / d * Math.sin(a) * w + Math.cos(a) * w * 0.35;
+      }
+      if (Math.hypot(x - f.x, y - f.y) > 0.5) f.ang = Math.atan2(y - f.y, x - f.x);
+      f.x = x; f.y = y;
+      f.len = (f.len0 + (f.len1 - f.len0) * e) * s;
+      const hx = Math.cos(f.ang), hy = Math.sin(f.ang);
+      fx.trail(x - hx * f.len * 0.5, y - hy * f.len * 0.5, hx, hy, Math.max(s * 0.9, f.len * 0.17), f.kind);
+      shake.trauma = Math.max(shake.trauma, 0.3 * T.prizes.rocketShake);
+      if (k >= 1) { f.done = true; if (f.kind === 1 && !f.leg) bounceRocket(r, f); else burstRocket(r, f); }
+      else fx.draws.push((c, L) => L.rocket(c, f.x, f.y, f.ang, f.len, f.kind, true));
+    }
+    r.air = r.air.filter((f) => !f.done);
+  }
+  // ROCKET FUEL meets something and skips off it: on to the nearest thing still standing (or just onward), then it goes off
+  function bounceRocket(r, f) {
+    const A = backdrop.aspect, p = backdrop.toPlate(f.x1 / W(), f.y1 / H());
+    fx.knock(f.x1, f.y1, em());
+    sound.thud(0.8); sound.play('tink', { gain: 0.5, rate: 0.8 });
+    shake.add(0.2 * T.prizes.rocketShake);
+    const t = targetAt(p.u, p.v);      // what it glanced off: it counts with the rest when the rocket goes off
+    let best = null, bd = 0.42;
+    for (const o of room.things) {
+      if (o.broken || o === t) continue;
+      const q = o.rect, cu = (q[0] + q[2]) / 2, cv = (q[1] + q[3]) / 2, d = Math.hypot((cu - p.u) * A, cv - p.v);
+      if (d > 0.07 && d < bd) { bd = d; best = { u: cu, v: cv }; }
+    }
+    if (!best) { const dir = Math.sign(f.x1 - f.x0) || 1; best = { u: clamp(p.u + dir * 0.17 / A, 0.04, 0.96), v: clamp(p.v - 0.06, 0.05, 0.95) }; }
+    const to = backdrop.toScreen(best.u, best.v);
+    r.air.push({ ...f, done: false, leg: 1, knocked: t, x0: f.x1, y0: f.y1, x: f.x1, y: f.y1, x1: clamp(to.u, 0.02, 0.98) * W(), y1: clamp(to.v, 0.02, 0.98) * H(), t: 0, dur: 0.36, lift: 0.13, len0: f.len1, len1: f.len1 });
+  }
+  // It goes off: everything within reach is knocked into its broken state, each thing pays (more, the more of them
+  // there are), and the room takes a while to get over it.
+  function burstRocket(r, f) {
+    const P = T.prizes, R = T.round, kind = f.kind, s = em(), z = backdrop.zoom || 1, A = backdrop.aspect;
+    const su = clamp(f.x1 / W(), 0.005, 0.995), sv = clamp(f.y1 / H(), 0.005, 0.995), p = backdrop.toPlate(su, sv);
+    const rad = rocketReach(kind), reach = rad * z * H(), power = kind === 0 ? 1.5 : kind === 2 ? 1.15 : 1;
+    // what is within reach: how far the blast is from each thing's box
+    const off = (q) => Math.hypot(Math.max(q[0] - p.u, 0, p.u - q[2]) * A, Math.max(q[1] - p.v, 0, p.v - q[3]));
     const found = new Map();
-    const look = (u, v) => { const t = targetAt(u, v); if (t && !found.has(t.id)) found.set(t.id, t); };
-    look(p.u, p.v);
-    for (const [k, n] of [[0.35, 8], [0.7, 12], [1, 16]]) for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; look(p.u + Math.cos(a) * rad * k / backdrop.aspect, p.v + Math.sin(a) * rad * k); }
-    const fly = r.fly, flyHit = fly && !fly.dead && Math.hypot(fly.x - f.su * W(), fly.y - f.sv * H()) < rad * H() * (backdrop.zoom || 1);
-    const hoop = perk('hoop'), hoopHit = hoop?.place && Math.hypot((p.u - hoop.place.x) * backdrop.aspect, p.v - hoop.place.y) <= rad;
-    sound.thud(1); sound.clatter(); sound.whoosh(1.4, 0.25); shake.add(0.5);
-    hud.hitFx(f.su, f.sv, true);
-    hud.blast(f.su, f.sv, rad * (backdrop.zoom || 1));
+    for (const t of [...room.things, ...room.bg]) if (t.rect && off(t.rect) <= rad) found.set(t.id, t);
+    if (f.knocked) found.set(f.knocked.id, f.knocked);
+    const fly = r.fly, flyHit = !!fly && !fly.dead && Math.hypot(fly.x - f.x1, fly.y - f.y1) < reach;
+    const hoop = perk('hoop'), hoopHit = !!hoop?.place && Math.hypot((p.u - hoop.place.x) * A, p.v - hoop.place.y) <= rad;
+    // the bang: flash, shockwave, sparks, smoke, the boom, a beat of slow motion, the shake, and soot on the wall
+    fx.burst(f.x1, f.y1, reach, { kind, power, flash: clamp(P.rocketFlash * (kind === 0 ? 0.7 : 0.5), 0, 0.8), s });   // (the whole screen whitens for a blink; the fireball does the rest)
+    if (kind === 2) { fx.crackle(f.x1, f.y1, reach * 1.2, 1.6, 2, s); sound.crackle(1.6); }
+    sound.boom(power);
+    g.hitstop = P.rocketSlowMs / 1000 * (kind === 0 ? 1.3 : 1); g.hitScale = clamp(P.rocketSlow, 0.03, 1);
+    shake.add(P.rocketShake * (kind === 0 ? 1.2 : 0.95));
+    backdrop.scorch(p.u, p.v, rad * 0.85);
+    r.lastBoomT = r.t; r.rockets = (r.rockets || 0) + 1;
+    session.rockets = (session.rockets || 0) + 1;
     const n = found.size + (flyHit ? 1 : 0) + (hoopHit ? 1 : 0);
-    if (!n) { r.combo = 0; hud.roundPop(f.su, f.sv, 'KABOOM!', 'and nothing near it', false); hud.round({ combo: 0 }); return; }
+    let boxHit = '';
+    if (!n) {
+      r.combo = 0;
+      hud.roundPop(su, clamp(sv, 0.22, 0.95), 'KABOOM!', 'and nothing near it', false, 'kaboom');
+      hud.round({ combo: 0 });
+      rocketAftermath(kind, boxHit);
+      return;
+    }
     r.hits++; r.combo++; r.bestCombo = Math.max(r.bestCombo, r.combo);
     g.stats.flingHits++;
-    const mult = 1 + R.comboStep * Math.min(r.combo - 1, R.comboMax);
-    let raw = 0;
+    const mult = 1 + R.comboStep * Math.min(r.combo - 1, R.comboMax), chain = 1 + P.rocketChain * Math.min(n - 1, 8);
+    const sl = perk('slingshot') ? P.slingPoints : 1;
+    let total = 0, i = 0;
     save.targets ??= {};
     for (const t of found.values()) {
-      const firstEver = !save.targets[t.kind];
+      const firstEver = !save.targets[t.kind], fresh = !r.hitIds.has(t.id);
       save.targets[t.kind] = (save.targets[t.kind] || 0) + 1;
-      const fresh = !r.hitIds.has(t.id);
       r.hitIds.add(t.id);
-      raw += (t.points || 0) * mult + (fresh ? R.newTargetBonus : 0) + (firstEver ? room.firstBonus : 0);
-      const broke = room.hit(t, time);
-      playHit(t, broke);
-      if (t.kind === 'boombox') radio.knock(broke);
+      const pts = Math.round(rp((t.points || 0) * mult * chain + (fresh ? R.newTargetBonus : 0) + (firstEver ? room.firstBonus : 0)) * sl);   // (the chain is on what the thing is worth, not on its bonuses)
+      total += pts;
+      const say = t.say || 'HIT!', q = t.rect, at = backdrop.toScreen((q[0] + q[2]) / 2, (q[1] + q[3]) / 2);
+      const broke = room.hit(t, time);      // after the points: a broken thing is worth less from now on
+      if (i < 5) setTimeout(() => { if (g.round === r && r.phase === 'play') playHit(t, broke); }, 70 + i * 80);
+      if (t.kind === 'boombox') boxHit = broke ? 'broke' : 'hit';
       if (broke) { r.broke = (r.broke || 0) + 1; stamps.mark('things', t.id, 'thingsBroken', thingIds()); }
       stamps.emit('hit', { thing: t.kind, broke });
+      // each one says what it paid, one after another, where it stands (a wall or the floor: by the blast)
+      const wide = q[2] - q[0] > 0.3 || q[3] - q[1] > 0.3;
+      const pu = clamp(wide ? su + rand(-0.07, 0.07) : at.u, 0.05, 0.95), pv = clamp(wide ? sv + rand(0.03, 0.1) : at.v, 0.14, 0.95);
+      setTimeout(() => hud.roundPop(pu, pv, `+${pts}`, broke ? say : '', true, 'mini'), 240 + i * 95);
+      i++;
     }
-    if (flyHit) { fly.dead = true; fly.deadAt = r.t; r.flyHit = true; fly.buzz?.stop(); fly.buzz = null; stamps.emit('hit', { thing: 'fly', broke: false }); raw += R.flyPoints * mult; sound.splat(); }
-    if (hoopHit) { raw += T.prizes.hoopPoints * 0.5 * mult; }
+    if (flyHit) {
+      fly.dead = true; fly.deadAt = r.t; r.flyHit = true; fly.buzz?.stop(); fly.buzz = null;
+      stamps.emit('hit', { thing: 'fly', broke: false });
+      const pts = Math.round(rp(R.flyPoints * mult * chain) * sl), fu = fly.x / W(), fv = fly.y / H();
+      total += pts; sound.splat();
+      setTimeout(() => hud.roundPop(fu, fv, `+${pts}`, 'SPLAT!', true, 'mini'), 240 + i++ * 95);
+    }
+    if (hoopHit) total += Math.round(rp(P.hoopPoints * 0.5 * mult * chain) * sl);
     if (!save.taught.round) save.taught.round = true;
-    const pts = Math.round(rp(raw) * (perk('slingshot') ? T.prizes.slingPoints : 1));
-    r.points += pts; g.points += pts; r.rockets = (r.rockets || 0) + 1;
-    hud.roundPop(f.su, f.sv, `+${pts}`, `KABOOM!  ${n} thing${n === 1 ? '' : 's'}${r.combo >= 2 ? `  ×${+mult.toFixed(2)}` : ''}`);
+    r.points += total; g.points += total;
+    hud.roundPop(su, clamp(sv - 0.03, 0.24, 0.95), `+${total.toLocaleString('en-US')}`,
+      `KABOOM!  ${n} THING${n === 1 ? '' : 'S'}${n > 1 ? `  ×${+chain.toFixed(2)} CHAIN` : ''}${r.combo >= 2 ? `  ×${+mult.toFixed(2)} COMBO` : ''}`, true, 'kaboom');
     hud.round({ points: r.points, combo: r.combo });
-    hud.setPoints(g.points, grandPoints(), pts);
-    sound.coin(true);
+    hud.setPoints(g.points, grandPoints(), total);
+    setTimeout(() => sound.coin(true), 380);
     writeSave();
+    rocketAftermath(kind, boxHit);
+  }
+  // afterwards: the lights flicker, the radio skips, and somebody outside noticed
+  let outsideAt = -1e9;
+  function rocketAftermath(kind, boxHit) {
+    const P = T.prizes, now = performance.now();
+    if (P.rocketFlash > 0) g.flick = { t: 0, amt: clamp(P.rocketFlash, 0, 1) * (kind === 0 ? 0.5 : 0.4) };
+    if (boxHit) radio.knock(boxHit === 'broke'); else radio.skip();
+    if (Math.random() < P.rocketOutside && now - outsideAt > 6000) { outsideAt = now; setTimeout(() => sound.outside(Math.random() < 0.5 ? 'alarm' : 'dog'), 900); }
+  }
+  // The slingshot's card: once, at the first quiet moment after it is yours, so you know what it is and what it changes.
+  const deskIdle = () => !g.round && !room.editing && g.state === 'ready' && !g.swap && !g.drinking && !g.away && !g.runQueued && !g.statsOpen && !g.paused && !g.intro && !g.introRising
+    && g.p < 0.001 && !mouse.down && performance.now() - g.readyAt > 600;
+  const slingCardDue = () => !!catalogue.data && !save.cat.cards?.slingshot && !!perk('slingshot') && deskIdle() && !catalogue.landed();
+  function showSlingCard() {
+    const P = T.prizes, R = T.round, Z = holdZone(), pc = (x) => `${Math.round(x * 100)}%`, sec = (x) => `${x.toFixed(1)} s`;
+    (save.cat.cards ||= {}).slingshot = 1; writeSave();
+    g.statsOpen = true;
+    bagOpen = false;
+    hud.hideCallout();
+    hud.showCard({
+      kicker: 'NEW IN YOUR HAND',
+      big: 'THE SLINGSHOT',
+      stamp: 'EQUIPPED',
+      rows: [
+        Object.assign(['In every shooting round your caps go in its pouch, in place of the bare flick. Hold the button to pull back, let go to shoot.'], { wide: true }),
+        Object.assign(['WHAT IT CHANGES', 'BARE HAND', 'SLINGSHOT'], { th: true }),
+        ['Power zone: how long you can hold a steady aim', sec(Z.bare1 - Z.bare0), sec(Z.z1 - Z.z0)],
+        ['Time to pull back to full power', sec(Z.bare0), sec(Z.z0)],
+        ['How much your aim wanders', '100%', pc(P.slingSway)],
+        ['Time a shot takes to get there', '100%', pc(P.slingSpeed)],
+        ['Points for a hit', '×1', `×${+P.slingPoints.toFixed(2)}`],
+        ['Where the shot will go', 'a guess', 'dotted line'],
+      ],
+      fine: 'It is always on: nothing to switch. Watch the green POWER ZONE on the gauge at the right of a round.',
+      button: 'GOT IT ▶',
+      onContinue: () => { g.statsOpen = false; if (g.state === 'ready') g.readyAt = performance.now(); hintForState(); },
+    });
+    sound.win();
   }
   // ----- every frame: where each prize is on the screen, and what state it is in -----
+  // What one prize is up to. n, tag: its little badge and its line when it sits on the desk. chip, note, bagCls: the
+  // same in the backpack (the chip under it, the last line of its tooltip). want: it is asking for you right now.
+  function prizeState(it, now) {
+    const P = T.prizes, kind = it.effect?.kind, type = it.effect?.type, cls = [], bag = [];
+    const uses = it.effect?.uses ? catalogue.uses(it.id) : 0;
+    let n = it.effect?.uses ? `×${uses}` : '', tag = it.name, chip = n, note = it.effect?.uses ? `${uses} left` : '', want = false, pet = null;
+    if (kind === 'calm') {
+      const wait = P.ballCooldown - (now - ballAt) / 1000;
+      if (wait > 0) { cls.push('cool', 'alt'); bag.push('cool'); tag = `resting: ${Math.ceil(wait)} s`; chip = `${Math.ceil(wait)} s`; note = `Resting: ready again in ${Math.ceil(wait)} s`; }
+      else { tag = 'STRESS BALL: click to squeeze'; chip = 'READY'; note = 'Ready: click to squeeze'; want = ballReady; }
+    } else if (kind === 'pet') {
+      pet = petNow();
+      if (pet.happy) { cls.push('happy'); bag.push('happy'); n = chip = '♥'; tag = `happy for ${pet.left} more bottle${pet.left === 1 ? '' : 's'}`; note = `Happy for ${pet.left} more bottle${pet.left === 1 ? '' : 's'}`; }
+      else { cls.push('hungry', 'alt'); bag.push('want'); n = '!'; chip = 'HUNGRY'; tag = 'hungry: click it while you hold a losing cap'; note = 'Hungry: click it while you hold a losing cap'; want = true; }
+    } else if (kind === 'fortune') { tag = 'FORTUNE BALL: click to shake'; note = 'Click to shake it'; }
+    else if (kind === 'headphones') {
+      if (save.cat.phonesOff) { cls.push('cool'); bag.push('cool'); tag = 'HEADPHONES: click to put on'; chip = 'OFF'; note = 'Off: click to put them on'; }
+      else { n = chip = 'ON'; tag = 'HEADPHONES ON: click to take off'; note = 'On: click to take them off'; }
+    } else if (kind === 'antacid') {
+      const full = g.full >= P.antacidMin;
+      tag = 'ANTACIDS: click to take one'; note = `${uses} left · ${full ? 'you are full: click to take one' : 'for when you are full'}`;
+      want = full && uses > 0; if (want) bag.push('want');
+    } else if (kind === 'bucket') note = `${uses} left · it works by itself, if you leave it too late`;
+    else if (kind === 'rocket') note = `${uses} left · next: ${ROCKETS[rocketKind()].name} · F in a shooting round`;
+    else if (type === 'passive') {
+      tag = `${it.name}: always on`; chip = 'EQUIPPED'; bag.push('equipped');
+      note = kind === 'popWindow' ? 'EQUIPPED: working on every bottle' : kind === 'slingshot' ? 'EQUIPPED: in your hand in every shooting round' : 'EQUIPPED: always working';
+    }
+    return { n, tag, cls, chip, note, want, pet, bagCls: bag.join(' ') };
+  }
+  // The backpack. With two or more things you can use (toys and consumables), everything you own that would sit on
+  // the desk goes in it instead: the ones you use first, in catalogue order, then the ones that are just working
+  // (EQUIPPED). That order is their number keys. With fewer, there is no backpack and each thing sits on the desk.
+  function bagItems() {
+    if (!catalogue.data) return [];
+    const near = catalogue.ownedItems().filter((it) => it.place && !it.place.far);
+    const usable = near.filter((it) => it.effect?.type === 'toy' || it.effect?.type === 'consumable');
+    return usable.length >= 2 ? [...usable, ...near.filter((it) => !usable.includes(it))] : [];
+  }
+  function setBag(open) {
+    if (bagOpen === open) return;
+    bagOpen = open;
+    sound.unlock(); sound.zip(open);
+    if (open) { ballReady = false; hud.catTip(false); }
+  }
+  function useBagItem(it) {
+    if (!it) return;
+    clickPrize(it);
+    if (it.effect?.kind === 'fortune') setBag(false);     // its answer comes up where the fan is
+  }
+  // I opens and shuts it. While it is open the number keys use the things in it (shut, they still pick your next
+  // bottle), and Esc shuts it. (capture: so the keys do not also reach the six-pack or the settings menu)
+  addEventListener('keydown', (e) => {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target?.closest?.('.lil-gui, input, textarea, select')) return;
+    if (e.key === 'i' || e.key === 'I') { if (bagShown && prizesFree()) setBag(!bagOpen); return; }
+    if (!bagOpen) return;
+    if (e.key === 'Escape') { setBag(false); e.stopImmediatePropagation(); }
+    else if (/^[1-9]$/.test(e.key)) { e.stopImmediatePropagation(); useBagItem(bagList[+e.key - 1]); }
+  }, true);
   function updatePrizes() {
     const now = performance.now(), P = T.prizes, r = g.round;
     const gone = g.intro || g.introRising || g.away || room.editing;
     const inRound = roundK > 0.01;
     const hot = prizeUnder();
-    const list = [];
+    const list = [], states = new Map();
+    // has the stress ball had its rest? (the backpack's badge says so until you look)
+    const cooling = P.ballCooldown - (now - ballAt) / 1000 > 0;
+    if (ballCooling && !cooling) ballReady = true;
+    ballCooling = cooling;
+    bagList = !gone && !inRound ? bagItems() : [];
+    bagShown = bagList.length > 0;
+    if (bagOpen && (!bagShown || !prizesFree())) bagOpen = false;
+    const inBag = new Set(bagList.map((it) => it.id));
     if (!gone && catalogue.data) for (const it of catalogue.ownedItems()) {
       if (!it.place) continue;
       const far = !!it.place.far;
       if (inRound && !far) continue;          // the desk is out of sight in a round
-      const a = prizeAt(it), kind = it.effect?.kind, type = it.effect?.type;
-      const cls = [far ? 'far' : 'near'];
-      let n = '', tag = it.name;
+      const st = prizeState(it, now);
+      states.set(it.id, st);
+      // the pet beeps when it is hungry, wherever it is
+      if (st.pet && !st.pet.happy && !g.paused && sound.ctx.state === 'running' && now > (st.pet.st.beepAt || 0)) { st.pet.st.beepAt = now + P.petBeep * 1000; sound.beep(false, 0.7); hud.prizeFx(it.id, 'wiggle'); }
+      if (inBag.has(it.id)) continue;
+      const a = prizeAt(it), cls = [far ? 'far' : 'near', ...st.cls];
       if (!inRound && !far) cls.push('click');
-      if (it.effect?.uses) n = `×${catalogue.uses(it.id)}`;
-      if (kind === 'calm') { const wait = P.ballCooldown - (now - ballAt) / 1000; if (wait > 0) { cls.push('cool', 'alt'); tag = `resting: ${Math.ceil(wait)} s`; } else tag = 'STRESS BALL: click to squeeze'; }
-      else if (kind === 'pet') {
-        const p = petNow();
-        if (p.happy) { cls.push('happy'); n = '♥'; tag = `happy for ${p.left} more bottle${p.left === 1 ? '' : 's'}`; }
-        else {
-          cls.push('hungry', 'alt'); n = '!'; tag = 'hungry: click it while you hold a losing cap';
-          if (!inRound && !g.paused && sound.ctx.state === 'running' && now > (p.st.beepAt || 0)) { p.st.beepAt = now + P.petBeep * 1000; sound.beep(false, 0.7); hud.prizeFx(it.id, 'wiggle'); }
-        }
-      }
-      else if (kind === 'fortune') tag = 'FORTUNE BALL: click to shake';
-      else if (kind === 'headphones') { if (save.cat.phonesOff) { cls.push('cool'); tag = 'HEADPHONES: click to put on'; } else { n = 'ON'; tag = 'HEADPHONES ON: click to take off'; } }
-      else if (kind === 'antacid') tag = 'ANTACIDS: click to take one';
-      else if (type === 'passive') tag = `${it.name}: always on`;
       if (hot?.id === it.id) cls.push('hot');
       const sp = room.sprites?.[it.id]?.states;
-      list.push({ id: it.id, icon: it.icon, pic: it.picture || null, art: sp?.intact?.file ? [sp.intact.file, sp.broken?.file || ''] : null, u: a.u, v: a.v, size: (it.place.size || 1) * (far ? (backdrop.zoom || 1) : 1), blur: far ? 1 - clamp(roundK, 0, 1) : 0, cls: cls.join(' '), n, tag });
+      list.push({ id: it.id, icon: it.icon, pic: it.picture || null, art: sp?.intact?.file ? [sp.intact.file, sp.broken?.file || ''] : null, u: a.u, v: a.v, size: (it.place.size || 1) * (far ? (backdrop.zoom || 1) : 1), blur: far ? 1 - clamp(roundK, 0, 1) : 0, cls: cls.join(' '), n: st.n, tag: st.tag });
     }
     // the cassettes you own lie by the boom box (the newest on top); one that is still on its way in a toast is not there yet
     const pn = cassettes.count - tapesWaiting() - tapesFlying, pileP = pn > 0 && !gone ? pilePoint() : null;
@@ -2897,8 +3186,13 @@ async function main() {
         cls: `far pile n${Math.min(3, pn)}${inRound ? '' : ' click'}${!inRound && deckUnder() ? ' hot' : ''}`, n: pn > 1 ? `×${pn}` : '', tag: '' });
     }
     hud.prizes(list);
-    const rk = perk('rocket');
-    hud.rocket({ on: !!r && r.phase === 'play' && (!!rk || r.rocketArmed), n: rk ? catalogue.uses(rk.id) : 0, armed: !!r?.rocketArmed });
+    if (bagShown) {
+      const at = backdrop.toScreen(T.bag.x, T.bag.y);
+      const items = bagList.map((it) => { const st = states.get(it.id) || prizeState(it, now); return { id: it.id, icon: it.icon, pic: it.picture || null, name: it.name, does: it.does || '', note: st.note, chip: st.chip, cls: st.bagCls, want: st.want }; });
+      hud.bag({ u: at.u, v: at.v, size: T.bag.size, open: bagOpen, hot: mouse.inside && prizesFree() ? hud.bagHit(mouse.x, mouse.y) : null, badge: items.filter((x) => x.want).length, items });
+    } else hud.bag(null);
+    const rk = perk('rocket'), kind = r?.rocketArmed ? r.rocketKind || 0 : rocketKind();
+    hud.rocket({ on: !!r && r.phase === 'play' && (!!rk || r.rocketArmed), n: rk ? catalogue.uses(rk.id) : 0, armed: !!r?.rocketArmed, name: ROCKETS[kind].name, color: ROCKETS[kind].body });
   }
 
   // ---------- cassette singles and the tape deck ----------
@@ -2930,6 +3224,7 @@ async function main() {
     if (catBusy() || !mouse.inside) return false;
     if (g.state === 'landed' && capUnderMouse()) return false;
     if (g.bottle?.group.visible && bottleIsHeld(g.bottle) && bottleUnder(mouse.x, mouse.y, 0.2) != null) return false;
+    if (bagOver()) return false;
     const hit = hud.prizeHit(mouse.x, mouse.y);
     if (hit) return String(hit).startsWith('_tapes');
     const b = boomBox(), p = backdrop.toPlate(mouse.x / W(), mouse.y / H());
@@ -3045,15 +3340,23 @@ async function main() {
     if (g.paused) {
       // the settings menu is open: nothing moves but the radio (so you can hear the volume you are setting) and the shake
       updateRadio(realDt);
+      stopFuse(g.round);          // (a lit fuse does not hiss through the menu: it picks up again after)
       shake.update(realDt, T.feel.shake * prefs.shake);
       renderer.render(scene, camera);
       requestAnimationFrame(tick);
       return;
     }
-    if (g.hitstop > 0) { g.hitstop -= realDt; g.timeScale = T.feel.hitstopScale; }
+    // a slowdown: the beat at a pop, or the longer one when a rocket goes off (g.hitScale: how slow, for that one)
+    if (g.hitstop > 0) { g.hitstop -= realDt; g.timeScale = g.hitScale || T.feel.hitstopScale; if (g.hitstop <= 0) g.hitScale = 0; }
     else g.timeScale += (1 - g.timeScale) * (1 - Math.exp(-realDt * 14));
     const dt = realDt * g.timeScale;
     time += dt;
+    if (g.flick) {
+      // after a rocket the room lights dip three times in a little over a second (slow and soft: it must never strobe)
+      const f = g.flick, tt = (f.t += realDt) - 0.3;
+      backdrop.flick = tt < 0 || tt > 1.3 ? 1 : 1 - f.amt * (1 - tt / 1.3) * Math.pow(Math.sin(tt * Math.PI * 2.3), 2);
+      if (tt > 1.3) g.flick = null;
+    }
 
     updateCamera();
     updateLights();
@@ -3103,6 +3406,7 @@ async function main() {
     updateSwap(dt);
     updateArrival(dt);
     updateHintClear();
+    if (slingCardDue()) showSlingCard();
     // a full cap jar: the round starts once the next bottle is in your hand
     if (g.roundQueued && !g.round && !room.editing && T.round.enabled && g.state === 'ready' && !g.swap && !g.drinking && !g.away && !g.runQueued
       && !g.statsOpen && !g.intro && !g.introRising && g.p < 0.001 && !(g.bottle.shaken > 0) && performance.now() - g.readyAt > 600) startRound();
@@ -3111,6 +3415,7 @@ async function main() {
     updateDrink(dt);
     if (g.drinking && g.drinking !== g.bottle) { g.drinking.update(dt); g.drinking.foamHead.update(dt, MOUTH_R, g.drinking); }
     foam.update(dt);
+    fx.render(dt, realDt);
     shake.update(realDt, T.feel.shake * prefs.shake);
     renderer.render(scene, camera);
     requestAnimationFrame(tick);
@@ -3295,11 +3600,11 @@ async function main() {
 
   // expose for debugging in the console
   window.PDA = {
-    g, T, scene, camera, backdrop, room, editor, save, sound, mouse, renderer, foam, hud, prizes, opener,
+    g, T, scene, camera, backdrop, room, editor, save, sound, mouse, renderer, foam, fx, shake, hud, prizes, opener,
     beat, session, bottles, kits, stamps, radio, roomTone, catalogue, catView,
     debug: guiHooks,   // everything the Debug folder's buttons do (forceType, unlockAll, fillJar...)
     fn: { startRound, endRound, throwRoundCap, startRun, pop, startFlip, startPutDown, startDrink, startSwap, slip, shakeBottle, shakeGap, jitter, tapBottle, bottleUnder, tryHook, logText, doingNow, writeLog,
-      pickBottle, dealPack, showPack, bpm, canHook, beginArrival, openSettings, openCatalogue, openParcel },
+      pickBottle, dealPack, showPack, bpm, canHook, beginArrival, openSettings, openCatalogue, openParcel, toggleRocket, setBag, clickPrize, showSlingCard },
     prefs,
   };
   requestAnimationFrame(tick);

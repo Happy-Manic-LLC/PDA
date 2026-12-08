@@ -69,6 +69,23 @@ export class Sound {
       this.heartSlices[n] = starts.map((t, i) => ({ at: Math.max(0, t - 0.03), len: Math.min(0.8, (starts[i + 1] ?? b.duration) - t) }));
       this.norm[n] = Math.min(4, 0.89 / (pk || 1));
     }
+    await this.loadRocketFiles(base);
+  }
+  // Recordings for the bottle rockets, if there are any: assets/audio/impacts/rockets.json lists them by role
+  // (node tools/import-rockets.mjs writes it from the project's audio/impacts folder). A role with a file plays the
+  // file; a role without one is made in code (fuse, launch, boom, crackle below).
+  async loadRocketFiles(base) {
+    let roles = {};
+    try { const r = await fetch(`${base}/impacts/rockets.json?v=${Date.now()}`, { cache: 'no-store' }); if (r.ok) roles = (await r.json()).roles || {}; } catch { /* none */ }
+    for (const [role, files] of Object.entries(roles)) {
+      const names = [];
+      for (const f of files) {
+        const name = `impacts/${f.replace(/\.[a-z0-9]+$/i, '')}`;
+        try { this.buffers[name] = await this.ctx.decodeAudioData(await (await fetch(`${base}/impacts/${f}`)).arrayBuffer()); names.push(name); }
+        catch (e) { console.warn('Could not load rocket sound', f, e); }
+      }
+      if (names.length) SOUND_FILES[role] = names;
+    }
   }
 
   _makeDrive(k) {
@@ -685,6 +702,147 @@ export class Sound {
     this._noiseBurst(t, 0.035, 900, 0.8, 0.5, dest, 'lowpass');         // the pad slapping the paper
     this._noiseBurst(t + 0.012, 0.05, 2600, 2, 0.12, dest);             // a touch of click, so it reads on small speakers
     this._ping(t + 0.05, 310 * p, 0.07, 0.08, dest, 'triangle');        // the desk answers
+  }
+
+  // a long noise that fades away (the buffer loops, so it can be longer than the noise itself)
+  _noiseTail(t, dur, freq, q, peak, dest, type = 'lowpass') {
+    const s = this.ctx.createBufferSource(); s.buffer = this.noise; s.loop = true;
+    const f = this.ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f).connect(g).connect(dest); s.start(t, Math.random() * 1.5); s.stop(t + dur + 0.05);
+  }
+
+  // ---------- bottle rockets ----------
+  // (each of these plays a recording instead when there is one: see loadRocketFiles)
+  // a fuse burning: a thin, spitting hiss until you stop() what this returns
+  fuse() {
+    if (this.has('rocket_fuse')) { const l = this.loop('rocket_fuse'); if (l) return l; }
+    const r = this._role('fuse'), ctx = this.ctx, t = ctx.currentTime, dest = this._gainNode(r.volume);
+    const s = ctx.createBufferSource(); s.buffer = this.noise; s.loop = true;
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 4200; hp.Q.value = 0.6;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.03); g.gain.exponentialRampToValueAtTime(0.24, t + 0.3);
+    // it spits: the level jumps about (the same noise, played very slowly, is a random wobble)
+    const am = ctx.createGain(); am.gain.value = 0.65;
+    const sp = ctx.createBufferSource(); sp.buffer = this.noise; sp.loop = true; sp.playbackRate.value = 0.0022;
+    const sg = ctx.createGain(); sg.gain.value = 0.55; sp.connect(sg).connect(am.gain);
+    s.connect(hp).connect(am).connect(g).connect(dest); s.start(t, Math.random()); sp.start(t, Math.random());
+    this._noiseBurst(t, 0.12, 6000, 0.8, 0.6, dest, 'highpass');     // the match
+    return {
+      stop: (fade = 0.08) => {
+        const n = ctx.currentTime;
+        g.gain.cancelScheduledValues(n); g.gain.setValueAtTime(g.gain.value, n); g.gain.linearRampToValueAtTime(0, n + fade);
+        s.stop(n + fade + 0.05); sp.stop(n + fade + 0.05);
+      },
+    };
+  }
+  // a rocket leaving: a roar of gas under a rising whistle, for dur seconds. kind: 0 the plain one, 1 the fast one,
+  // 2 the screamer (a harsh, wavering scream).
+  launch(kind = 0, dur = 0.5) {
+    const file = kind === 2 && this.has('rocket_scream') ? 'rocket_scream' : this.has('rocket_whistle') ? 'rocket_whistle' : '';
+    if (file && this.play(file)) return;
+    const r = this._role('launch'), ctx = this.ctx, t = ctx.currentTime, dest = this._gainNode(r.volume);
+    const s = ctx.createBufferSource(); s.buffer = this.noise; s.loop = true;
+    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 0.9;
+    f.frequency.setValueAtTime(500, t); f.frequency.exponentialRampToValueAtTime(2600, t + dur * 0.5); f.frequency.exponentialRampToValueAtTime(900, t + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.9, t + 0.03); g.gain.exponentialRampToValueAtTime(0.25, t + dur); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.08);
+    s.connect(f).connect(g).connect(dest); s.start(t, Math.random()); s.stop(t + dur + 0.15);
+    const o = ctx.createOscillator(); o.type = kind === 2 ? 'sawtooth' : 'triangle';
+    const [f0, f1] = kind === 2 ? [1500, 3300] : kind === 1 ? [1700, 3600] : [1100, 2700];
+    o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur * (kind === 2 ? 0.55 : 1));
+    if (kind === 2) o.frequency.exponentialRampToValueAtTime(2300, t + dur);
+    const vib = ctx.createOscillator(); vib.frequency.value = kind === 2 ? 26 : 9;
+    const vg = ctx.createGain(); vg.gain.value = kind === 2 ? 260 : 30; vib.connect(vg).connect(o.frequency);
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2600; bp.Q.value = 0.7;
+    const og = ctx.createGain(), pk = kind === 2 ? 0.34 : 0.2;
+    og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(pk, t + 0.05); og.gain.setValueAtTime(pk, t + dur * 0.85); og.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.03);
+    o.connect(bp).connect(og).connect(dest); o.start(t); o.stop(t + dur + 0.1); vib.start(t); vib.stop(t + dur + 0.1);
+  }
+  // it goes off: a crack, a deep boom that drops away, and the room rumbling after it. power: about 0.6 to 1.4
+  boom(power = 1) {
+    this.onPop?.();      // the radio gets out of the way
+    if (this.has('rocket_boom') && this.play('rocket_boom', { gain: Math.min(1.5, power) })) return;
+    const r = this._role('boom'), ctx = this.ctx, t = ctx.currentTime, dest = this._gainNode(r.volume * Math.min(1.5, power));
+    for (const [f0, f1, dur, pk] of [[170, 30, 0.9, 1], [95, 24, 1.5, 0.8]]) {
+      const o = ctx.createOscillator(); o.type = 'sine';
+      o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur * 0.5);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(pk, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g).connect(dest); o.start(t); o.stop(t + dur + 0.05);
+    }
+    this._noiseBurst(t, 0.05, 2800, 0.6, 1, dest);                          // the crack
+    this._noiseTail(t, 0.5, 700, 0.5, 0.8, dest);                           // the body of it
+    this._noiseTail(t + 0.05, 1.9, 170, 0.6, 0.5, dest);                    // the room rumbling
+    this._noiseTail(t + 0.02, 0.4, 5200, 0.7, 0.25, dest, 'highpass');      // bits in the air
+  }
+  // the crackle after a screamer: a lot of tiny snaps, thinning out over dur seconds
+  crackle(dur = 1.4) {
+    if (this.has('rocket_crackle') && this.play('rocket_crackle')) return;
+    const r = this._role('crackle'), t0 = this.ctx.currentTime, dest = this._gainNode(r.volume);
+    const n = Math.round(65 * dur);
+    for (let i = 0; i < n; i++) {
+      const k = Math.pow(Math.random(), 1.7), t = t0 + k * dur, loud = 1 - 0.75 * k;
+      this._noiseBurst(t, rand(0.006, 0.02), rand(2500, 9000), rand(1, 4), rand(0.15, 0.6) * loud, dest);
+      if (i % 6 === 0) this._ping(t, rand(3000, 7000), 0.03, 0.08 * loud, dest, 'triangle');
+    }
+  }
+  // something outside heard that: a car alarm down the road ('alarm') or a dog ('dog'). Dull, through the window.
+  outside(what = 'alarm') {
+    const r = this._role('outside'), ctx = this.ctx, t = ctx.currentTime, out = this._gainNode(r.volume);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1500; lp.Q.value = 0.5; lp.connect(out);
+    if (what === 'alarm') {
+      const o = ctx.createOscillator(); o.type = 'square';
+      const g = ctx.createGain(), n = 9, step = 0.34;
+      for (let i = 0; i < n; i++) { o.frequency.setValueAtTime(700, t + i * step); o.frequency.linearRampToValueAtTime(1500, t + i * step + step * 0.9); }
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.16, t + 0.08); g.gain.setValueAtTime(0.16, t + n * step - 0.5); g.gain.exponentialRampToValueAtTime(0.0001, t + n * step);
+      o.connect(g).connect(lp); o.start(t); o.stop(t + n * step + 0.05);
+      return;
+    }
+    let at = t;
+    const barks = 3 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < barks; i++) {
+      const p = rand(0.92, 1.1);
+      const o = ctx.createOscillator(); o.type = 'sawtooth';
+      o.frequency.setValueAtTime(330 * p, at); o.frequency.exponentialRampToValueAtTime(170 * p, at + 0.13);
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 850 * p; bp.Q.value = 1.6;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.7, at + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.16);
+      o.connect(bp).connect(g).connect(lp); o.start(at); o.stop(at + 0.2);
+      this._noiseBurst(at, 0.1, 1100 * p, 1.2, 0.35, lp);
+      at += rand(0.26, 0.42) + (i === 1 ? rand(0.15, 0.4) : 0);
+    }
+  }
+
+  // the backpack's zip: open runs up in pitch, shut runs down
+  zip(open = true) {
+    const r = this._role('zip'), ctx = this.ctx, t = ctx.currentTime, dest = this._gainNode(r.volume), dur = open ? 0.26 : 0.2;
+    const s = ctx.createBufferSource(); s.buffer = this.noise;
+    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 3;
+    const [a, b] = open ? [1700, 5200] : [4600, 1500];
+    f.frequency.setValueAtTime(a, t); f.frequency.exponentialRampToValueAtTime(b, t + dur);
+    // the teeth: the level is chopped, faster as the pull speeds up
+    const am = ctx.createGain(); am.gain.value = 0.5;
+    const lfo = ctx.createOscillator(); lfo.type = 'square';
+    lfo.frequency.setValueAtTime(open ? 55 : 120, t); lfo.frequency.linearRampToValueAtTime(open ? 150 : 60, t + dur);
+    const lg = ctx.createGain(); lg.gain.value = 0.5; lfo.connect(lg).connect(am.gain);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.55, t + 0.02); g.gain.setValueAtTime(0.55, t + dur - 0.04); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f).connect(am).connect(g).connect(dest); s.start(t, Math.random(), dur + 0.05); lfo.start(t); lfo.stop(t + dur + 0.05);
+    this._ping(t + dur - 0.01, open ? 2400 : 1500, 0.04, 0.12, dest, 'triangle');   // the pull reaches the end
+  }
+  // the slingshot let go: the bands snap forward
+  twang(power = 1) {
+    const r = this._role('twang'), ctx = this.ctx, t = ctx.currentTime, dest = this._gainNode(r.volume * (0.5 + 0.5 * power));
+    const o = ctx.createOscillator(); o.type = 'triangle';
+    o.frequency.setValueAtTime(260, t); o.frequency.exponentialRampToValueAtTime(95, t + 0.16);
+    const vib = ctx.createOscillator(); vib.frequency.value = 42;
+    const vg = ctx.createGain(); vg.gain.setValueAtTime(40, t); vg.gain.exponentialRampToValueAtTime(1, t + 0.2); vib.connect(vg).connect(o.frequency);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.7, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+    o.connect(g).connect(dest); o.start(t); o.stop(t + 0.25); vib.start(t); vib.stop(t + 0.25);
+    this._noiseBurst(t, 0.03, 3800, 1.2, 0.5, dest);
   }
 
   // the opener knocking the cap or neck when your hands won't hold still

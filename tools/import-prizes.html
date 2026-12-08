@@ -17,7 +17,7 @@ Run the game with <code>npm start</code> first, then open this page from it (<co
   <li><code>prizes/&lt;prize&gt;.png</code>: one picture per prize, on a transparent background, named by the prize's id or by its name
     (<code>emergency-bucket.png</code> is the EMERGENCY BUCKET). Trimmed, shrunk, saved as <code>assets/img/prizes/&lt;id&gt;.webp</code> and listed in
     <code>assets/img/prizes/prizes.json</code>. A prize with no picture keeps its emoji.</li>
-  <li><code>ui/*.png</code>: pictures for the screens (the music player's panel, the headphones). Saved as <code>assets/img/ui/&lt;name&gt;.webp</code>.</li>
+  <li><code>ui/*.png</code>: pictures for the screens (the headphones, the backpack). Saved as <code>assets/img/ui/&lt;name&gt;.webp</code>.</li>
 </ul>
 <p><button id="go">Import everything</button></p>
 <div id="log"></div>
@@ -29,6 +29,7 @@ const UI_MAX = 1672;          // longest side of a screen picture (px)
 const QUALITY = 0.9;
 const ALPHA_MIN = 10;         // fainter than this is treated as nothing (stray specks do not widen the trim)
 const ALPHA_FULL = 245;       // this solid or more is made fully solid
+const UI_SKIP = ['boombox-panel'];   // pictures in ui/ the game does not use (the music player is drawn in CSS)
 
 const $ = (id) => document.getElementById(id);
 const log = (s) => { $('log').textContent += s + '\n'; };
@@ -100,6 +101,7 @@ async function run() {
 
   for (const name of await list('ui')) {
     const base = slug(name.replace(/\.[a-z0-9]+$/i, ''));
+    if (UI_SKIP.includes(base)) { log(`SKIPPED ui/${name}: the game does not use it`); continue; }
     try {
       const im = await load('/_src/ui/' + encodeURIComponent(name));
       // a picture with see-through corners is a cut-out (trim it); a full rectangle is kept as it is

@@ -134,6 +134,29 @@ uniform float opacity;
 varying vec2 vUv;
 void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, texture2D(map, vUv).a * opacity); }`;
 
+// soot: a dark blotch with a ragged edge and a few streaks thrown outward (only its alpha is used).
+// The room is blended in linear light, where 80% black still looks only half dark: so the middle is nearly solid.
+function scorchTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d');
+  const g = x.createRadialGradient(64, 64, 0, 64, 64, 60);
+  g.addColorStop(0, 'rgba(0,0,0,.975)'); g.addColorStop(0.45, 'rgba(0,0,0,.93)'); g.addColorStop(0.75, 'rgba(0,0,0,.58)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 26; i++) {
+    const a = Math.random() * Math.PI * 2, d = 14 + Math.random() * 34, r = 4 + Math.random() * 11;
+    const b = x.createRadialGradient(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, 0, 64 + Math.cos(a) * d, 64 + Math.sin(a) * d, r);
+    b.addColorStop(0, `rgba(0,0,0,${0.25 + Math.random() * 0.4})`); b.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = b; x.fillRect(0, 0, 128, 128);
+  }
+  x.lineCap = 'round';
+  for (let i = 0; i < 14; i++) {
+    const a = Math.random() * Math.PI * 2, d0 = 18 + Math.random() * 12, d1 = 40 + Math.random() * 20;
+    x.strokeStyle = `rgba(0,0,0,${0.2 + Math.random() * 0.3})`; x.lineWidth = 1 + Math.random() * 3;
+    x.beginPath(); x.moveTo(64 + Math.cos(a) * d0, 64 + Math.sin(a) * d0); x.lineTo(64 + Math.cos(a) * d1, 64 + Math.sin(a) * d1); x.stroke();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; return t;
+}
+
 const sharedTime = { value: 0 };
 export function spriteTexture(image) {
   const t = new THREE.Texture(image);
@@ -187,7 +210,8 @@ export class Backdrop {
     plate.position.set(A / 2, 0.5, 0); plate.renderOrder = 0;
     this.shadows = new THREE.Group();     // room.js fills these
     this.things = new THREE.Group();
-    this.roomScene.add(plate, this.shadows, this.things);
+    this.marks = new THREE.Group();       // scorch marks: soot over the wall and whatever stood in front of it
+    this.roomScene.add(plate, this.shadows, this.marks, this.things);
 
     const opt = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false };
     const bw = Math.min(BLUR_W, w), bh = Math.round(bw / A);
@@ -209,6 +233,7 @@ export class Backdrop {
 
     // The visible backdrop: a plane glued to the far end of the camera frustum.
     this.dim = 1;
+    this.flick = 1;               // the room lights flickering (1 = steady)
     this.sharp = 0; this.zoom = 1; this.center = new THREE.Vector2(0.5, 0.5);
     this.maxZoom = 1.5;           // the sharp copy is made big enough for this much push-in
     this.hiRect = null; this.hiAmt = 0;
@@ -262,6 +287,21 @@ export class Backdrop {
     if (this.fx.length > FX_SLOTS) this.fx.shift();
   }
 
+  // A scorch mark where a bottle rocket went off: u, v = where in the picture, r = its radius (of the picture's height).
+  // It is part of the room from then on (until the page is reloaded); only the newest dozen are kept.
+  scorch(u, v, r) {
+    this.scorchTex ||= scorchTexture();
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), shadowMaterial(this.scorchTex));
+    m.material.uniforms.opacity.value = 1;
+    m.position.set(u * this.aspect, 1 - v, 0);
+    m.scale.set(r * 2 * (1.05 + Math.random() * 0.3), r * 2 * (0.85 + Math.random() * 0.2), 1);
+    m.rotation.z = Math.random() * Math.PI * 2;
+    m.renderOrder = 200;      // over the things too: the rocket went off in front of them
+    this.marks.add(m);
+    while (this.marks.children.length > 12) { const old = this.marks.children[0]; this.marks.remove(old); old.geometry.dispose(); old.material.dispose(); }
+    this.dirty = true;
+  }
+
   // layout editor: show another picture (the old room) on top, to line things up against
   setOverlay(image, amt) {
     if (image && !this.overlay) {
@@ -280,7 +320,7 @@ export class Backdrop {
     if ((this.dirty || this.animating) && this.sharp < 0.999) { this.renderBlur(); this.dirty = false; }
     if (this.sharp > 0.001) this.renderSharp();
     const u = this.mat.uniforms;
-    u.brightness.value = s.backdropBrightness * this.dim;
+    u.brightness.value = s.backdropBrightness * this.dim * this.flick;
     u.sharp.value = this.sharp; u.zoom.value = this.zoom; u.time.value = now;
     u.overlayAmt.value = this.overlayAmt;
     u.hiAmt.value = this.hiRect ? this.hiAmt : 0;
