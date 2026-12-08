@@ -225,7 +225,7 @@ export class Hud {
                 <dt>Tap</dt><dd>Tap the popped cap to read it. Tap again to put it down.</dd>
                 <dt>Tap the bottle</dt><dd>Settles a shaken one, a tap at a time.</dd>
                 <dt>Twist-off</dt><dd>Press on the cap and drag right, a few times.</dd>
-                <dt>Shooting round</dt><dd>Drag down anywhere on the lower part of the screen to pull back. The crosshair moves the other way. Let go to throw.</dd>
+                <dt>Shooting round</dt><dd>Put your thumb down (on the cap is a good place) and slide it toward what you want to hit. The crosshair runs ahead of your thumb. Hold to steady, let go to throw.</dd>
                 <dt>Hold</dt><dd>Rest a finger on a toy, a prize, a stamp or a button to read what it is. Lifting it does nothing else.</dd>
                 <dt>Six-pack</dt><dd>Tap a bottle in it to pick the next one.</dd>
                 <dt>The desk</dt><dd>Tap the catalogue, the boom box, the backpack, the toys and the flush handle.</dd>

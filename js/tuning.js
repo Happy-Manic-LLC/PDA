@@ -337,9 +337,13 @@ export const DEFAULTS = {
     drinkY: 6,              //   how high it is lifted
     drinkZ: 6,              //   how far toward you it comes
     drinkLift: 0.34,        //   seconds to get there
-    aimGain: 2.3,           // shooting rounds: how far the crosshair moves for each bit a finger pulls back
-    aimRestY: 0.7,          // ...where the crosshair waits before you pull, down the screen (0 = top, 1 = bottom)
-    minPull: 0.04,          // ...how far you must pull back for letting go to be a throw (share of the screen's height)
+    aimPush: true,          // shooting rounds: the thumb slides toward the target and the crosshair runs ahead of it (off: pull back like a slingshot, the crosshair goes the other way)
+    aimGain: 2.3,           // ...how far the crosshair moves for each bit the thumb slides
+    aimRestY: 0.7,          // ...where the crosshair waits before the thumb moves, down the screen (0 = top, 1 = bottom)
+    aimLead: 0.2,           // ...and it never starts closer above the thumb than this (share of the screen's height), so a thumb that lands high does not cover it
+    minPull: 0.04,          // ...how far the thumb must slide for letting go to be a throw (share of the screen's height)
+    liftMs: 70,             // ...the throw goes where the thumb was this long before it lifted (ms): a thumb twitches as it comes off the glass (0 = where it was at the very end)
+    thumbRing: 6,           // ...the ring drawn round the thumb while it aims, and round the cap before the first throw: how wide (0 = none round the cap)
     handX: 0.68,            // ...where the throwing hand (or the slingshot) stands, across: clear of the thumb in the corner
     roundSize: 1.3,         // ...how much bigger the slingshot and the dotted arc are drawn on a phone
     aimRing: 5.2,           // ...the power gauge as a ring around the crosshair: how wide (0 = none)

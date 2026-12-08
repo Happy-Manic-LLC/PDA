@@ -968,7 +968,11 @@ async function main() {
   // a second one while the first is down is ignored. A thing you can use (a toy, something in the backpack) is used
   // by a quick tap; rest your finger on it and it tells you what it is instead (see release and updateTouchTip).
   const otherFinger = (e) => mouse.down && mouse.id != null && e.pointerId !== mouse.id;
-  canvas.addEventListener('pointermove', (e) => { if (otherFinger(e)) return; touch.note(e); if (touch.on && !mouse.down && !g.tapItem) return; toLocal(e); mouse.inside = true; });
+  canvas.addEventListener('pointermove', (e) => {
+    if (otherFinger(e)) return; touch.note(e); if (touch.on && !mouse.down && !g.tapItem) return; toLocal(e); mouse.inside = true;
+    const dg = g.round?.drag;       // a thumb aiming in a round: where it has just been (a thumb twitches as it lifts, see T.touch.liftMs)
+    if (dg) { const n = performance.now(); dg.trail.push({ t: n, x: mouse.x, y: mouse.y }); while (dg.trail.length > 2 && dg.trail[1].t < n - 400) dg.trail.shift(); }
+  });
   canvas.addEventListener('pointerleave', (e) => { if (otherFinger(e)) return; mouse.inside = false; });
   canvas.addEventListener('pointerdown', (e) => {
     if (otherFinger(e) || g.tapItem) return;
@@ -984,7 +988,7 @@ async function main() {
       const r = g.round;
       if (r.phase === 'play') {
         r.pressing = true; r.holdT = 0;
-        r.drag = touch.on ? { x: mouse.x, y: mouse.y } : null;      // a finger pulls back from wherever it lands (see aimBase)
+        r.drag = touch.on ? { x: mouse.x, y: mouse.y, trail: [{ t: performance.now(), x: mouse.x, y: mouse.y }] } : null;      // a thumb aims from wherever it lands (see aimBase)
         if (r.held && perk('slingshot')) sound.creak(0.18, 0.35);
       }
       return;
@@ -1166,10 +1170,21 @@ async function main() {
     g.grip = null;
     if (g.round) {
       const r = g.round;
-      // a finger has to pull back a little before letting go counts as a throw (a tap is not one)
+      // A thumb twitches as it comes off the glass, and the crosshair moves further than the thumb does: the throw goes
+      // where the thumb was a moment before it lifted (T.touch.liftMs), not where the twitch left it.
+      if (r.drag && touch.on && e.type === 'pointerup' && T.touch.liftMs > 0) {
+        const cut = performance.now() - T.touch.liftMs; let was = r.drag.trail[0];
+        for (const q of r.drag.trail) { if (q.t <= cut) was = q; else break; }
+        mouse.x = was.x; mouse.y = was.y;
+        r.aimAt = aimFrom(r.drag, was.x, was.y);
+      }
+      // a thumb has to slide a little before letting go counts as a throw (a tap is not one)
       const pulled = !r.drag || Math.hypot(mouse.x - r.drag.x, mouse.y - r.drag.y) >= T.touch.minPull * H();
       if (r.pressing && r.held && r.phase === 'play' && e.type === 'pointerup' && pulled) throwRoundCap();
-      else if (r.pressing && r.held && r.phase === 'play' && !pulled) { hud.roundPop(mouse.x / W(), mouse.y / H() - 0.08, 'PULL BACK', 'drag down, then let go', false, 'verdict'); }
+      else if (r.pressing && r.held && r.phase === 'play' && !pulled) {
+        if (T.touch.aimPush) hud.roundPop(mouse.x / W(), mouse.y / H() - 0.12, 'SLIDE IT', 'toward your target, then let go', false, 'verdict');
+        else hud.roundPop(mouse.x / W(), mouse.y / H() - 0.08, 'PULL BACK', 'drag down, then let go', false, 'verdict');
+      }
       r.pressing = false;
       return;
     }
@@ -2025,14 +2040,16 @@ async function main() {
   const TEACH = {
     clean: 'Pop the cap between heartbeats: your hands hold still in the gap.',
     round: 'Hold the mouse button to steady your aim, then let go to throw. Hold too long and your arm tires.',
-    roundTouch: 'Drag back from the bottom of the screen to aim. Hold to steady, then let go to throw.',
+    roundTouch: 'Thumb on the cap, slide toward your target. Hold to steady, then let go to throw.',
+    roundTouchPull: 'Drag back from the bottom of the screen to aim. Hold to steady, then let go to throw.',
     pick: 'Pick your next bottle: click one in the six-pack.',
   };
   function updateTeach() {
     let text = '';
     const r = g.round, b = g.bottle, quiet = g.away || g.intro || g.introRising || g.statsOpen || room.editing;
     if (r) {
-      if (r.phase === 'play' && r.held && (!save.taught.round || r.t - (r.lastShotT ?? 0.9) > 5)) text = touch.on ? TEACH.roundTouch : TEACH.round;
+      // (a thumb that is down is aiming: the note steps out of the way of the room until it lifts)
+      if (r.phase === 'play' && r.held && !(touch.on && r.drag && mouse.down) && (!save.taught.round || r.t - (r.lastShotT ?? 0.9) > 5)) text = touch.on ? (T.touch.aimPush ? TEACH.roundTouch : TEACH.roundTouchPull) : TEACH.round;
     } else if (quiet) text = '';
     else if (g.choosing) text = TEACH.pick;
     // the first time a type of bottle is in your hand: one line on what it does (until you open it)
@@ -2458,7 +2475,7 @@ async function main() {
     mouse.down = false;
     hud.hideCallout();
     hud.aim(null);
-    setTimeout(() => hud.callout({ title: 'SHOOTING ROUND!', sub: `${ammo} CAPS`, fine: touch.on ? 'Drag back to aim. Hold to steady. Let go to throw.' : 'Hold to steady your hand. Let go to throw.', win: true, hold: 2 }), 100);
+    setTimeout(() => hud.callout({ title: 'SHOOTING ROUND!', sub: `${ammo} CAPS`, fine: !touch.on ? 'Hold to steady your hand. Let go to throw.' : T.touch.aimPush ? 'Slide toward your target. Hold to steady. Let go to throw.' : 'Drag back to aim. Hold to steady. Let go to throw.', win: true, hold: 2 }), 100);
     sound.whoosh(1); sound.pack(); shake.add(0.2);
     hud.round({ on: true, points: 0, ammo, combo: 0 });
     hintForState();
@@ -2510,17 +2527,25 @@ async function main() {
     const b = aimBase();
     return { x: b.x + (handShake.ox * k + sx) * wob, y: b.y + (-handShake.oy * k + sy) * wob };
   }
-  // Where you are aiming, before your shakes are added. A mouse: where it is. A finger pulls back like a slingshot from
-  // wherever it lands, and the crosshair goes the other way from its resting place in the room: pull down and it
-  // climbs, pull left and it goes right. Your hand stays at the bottom of the screen, off what you are aiming at.
+  // Where you are aiming, before your shakes are added. A mouse: where it is. A thumb: it comes down anywhere (on the
+  // cap is the natural place) and slides toward the target; the crosshair starts from its resting place low in the
+  // room and runs the same way, further than the thumb does (T.touch.aimGain), so it is always out ahead of the thumb
+  // and a short stroke from the bottom edge reaches the top of the room. Nothing has to be dragged off the screen.
+  // (T.touch.aimPush off: the old way, pull back like a slingshot and the crosshair goes the other way.)
+  // The resting place: the middle, a little above the hand; never under the thumb (it starts at least aimLead above it).
+  function aimRest(d = null) {
+    const P = T.touch, y = H() * P.aimRestY;
+    return { x: W() * 0.5, y: d && P.aimPush ? Math.max(H() * 0.08, Math.min(y, d.y - P.aimLead * H())) : y };
+  }
+  function aimFrom(d, x, y) {
+    const P = T.touch, rest = aimRest(d), k = P.aimPush ? P.aimGain : -P.aimGain;
+    return { x: clamp(rest.x + (x - d.x) * k, W() * 0.02, W() * 0.98), y: clamp(rest.y + (y - d.y) * k, H() * 0.03, H() * 0.97) };
+  }
   function aimBase() {
     const r = g.round;
     if (!touch.on || !r) return { x: mouse.x, y: mouse.y };
-    const P = T.touch, rest = { x: W() * 0.5, y: H() * P.aimRestY };
-    if (r.drag && mouse.down) {
-      r.aimAt = { x: clamp(rest.x - (mouse.x - r.drag.x) * P.aimGain, W() * 0.02, W() * 0.98), y: clamp(rest.y - (mouse.y - r.drag.y) * P.aimGain, H() * 0.03, H() * 0.97) };
-    }
-    return r.aimAt || rest;
+    if (r.drag && mouse.down) { r.aimAt = aimFrom(r.drag, mouse.x, mouse.y); r.aimIdle = 0; }
+    return r.aimAt || aimRest();
   }
   function throwRoundCap() {
     const r = g.round, cap = r.held, Z = holdZone(), full = r.holdT >= Z.z0 && r.holdT <= Z.z1;   // let go in the power zone: full power
@@ -2743,6 +2768,11 @@ async function main() {
     if (!r.held && r.ammo > 0 && r.t >= r.reloadAt) { r.held = roundCap(); r.heldT = 0; }
     if (r.pressing && mouse.down) r.holdT += dt; else r.holdT = 0;
     if (r.rocketArmed && !r.fuse) r.fuse = sound.fuse();      // (it went quiet while the game was paused)
+    if (touch.on && r.aimAt && !(r.drag && mouse.down)) {
+      // a thumb's crosshair: it stays a moment where the shot went, then goes back to where the next stroke starts
+      r.aimIdle = (r.aimIdle || 0) + dt;
+      if (r.aimIdle > 0.3) { const q = aimRest(), k = 1 - Math.exp(-dt * 9); r.aimAt.x += (q.x - r.aimAt.x) * k; r.aimAt.y += (q.y - r.aimAt.y) * k; }
+    }
     const aimNow = roundAim(), Z = holdZone();
     // the slingshot's bands: they follow the button; let go and they whip forward, then settle
     if (r.snap && r.pressing && r.held) r.snap = null;
@@ -2789,15 +2819,14 @@ async function main() {
       fx.draws.push((c, L) => L.aimLine(c, { x0: hand.x, y0: hand.y - 2.4 * s, x1: aim.x, y1: aim.y, s: s * roundScale(), t: time, locked: r.steady > 0.9 }));
     }
     if (touch.on && r.drag && r.pressing && mouse.down && !r.ending) {
-      // a finger's pull: a dotted band from where it landed to where it is now (short of T.touch.minPull it is red: no throw yet)
+      // the thumb's stroke, drawn big enough to show round a thumb: a ring where it came down, a ring that rides with
+      // it, a streak between and (sliding toward the target) arrowheads out ahead of it. Short of T.touch.minPull it
+      // is red: letting go would throw nothing yet.
       const d = r.drag, mx = mouse.x, my = mouse.y, ok = Math.hypot(mx - d.x, my - d.y) >= T.touch.minPull * H();
-      fx.draws.push((c) => {
-        c.save(); c.lineCap = 'round'; c.lineWidth = Math.max(2, 0.4 * s);
-        c.strokeStyle = ok ? 'rgba(255,243,214,.9)' : 'rgba(255,120,100,.9)'; c.setLineDash([s, s]);
-        c.beginPath(); c.moveTo(d.x, d.y); c.lineTo(mx, my); c.stroke(); c.setLineDash([]);
-        c.beginPath(); c.arc(d.x, d.y, 1.3 * s, 0, Math.PI * 2); c.stroke();
-        c.restore();
-      });
+      fx.draws.push((c, L) => L.thumbStroke(c, { x0: d.x, y0: d.y, x1: mx, y1: my, s: s * roundScale(), r: T.touch.thumbRing * s, ok, push: T.touch.aimPush, t: time }));
+    } else if (touch.on && loaded && !r.ending && !r.shots && T.touch.aimPush && T.touch.thumbRing > 0 && r.heldT > 0.3) {
+      // before the round's first throw: a ring beats round the cap in your hand (thumb here), arrowheads climbing from it
+      fx.draws.push((c, L) => L.thumbHere(c, { x: hand.x, y: hand.y - (sl ? 0 : 0.4 * s), x1: aim.x, y1: aim.y, s: s * roundScale(), r: T.touch.thumbRing * s, t: time }));
     }
     if (armed) {
       // the rocket points where you aim, its fuse spitting

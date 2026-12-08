@@ -267,6 +267,55 @@ export class FxLayer {
     c.globalAlpha = 1;
   }
 
+  // A thumb aiming in a round. Where it came down: a thin ring. Where it is now: a ring that rides with it, wide enough
+  // to show round the thumb. Between them a streak that fattens toward the thumb. And out ahead of the thumb, clear of
+  // it, arrowheads marching the way the cap will go (push) or, pulling back, the other way from the landing ring.
+  thumbStroke(c, { x0, y0, x1, y1, s = 12, r = 40, ok = true, push = true, t = 0 }) {
+    const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy), ux = len > 1 ? dx / len : 0, uy = len > 1 ? dy / len : -1;
+    const ink = ok ? '255,243,214' : '255,120,100';
+    c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
+    const ring = (x, y, rad, w, a) => {
+      c.strokeStyle = `rgba(12,8,5,${0.55 * a})`; c.lineWidth = w + 0.3 * s; c.beginPath(); c.arc(x, y, rad, 0, TAU); c.stroke();
+      c.strokeStyle = `rgba(${ink},${a})`; c.lineWidth = w; c.beginPath(); c.arc(x, y, rad, 0, TAU); c.stroke();
+    };
+    ring(x0, y0, r * 0.62, 0.16 * s, 0.5);
+    if (len > 1) {
+      // the streak: a wedge from a point at the landing place to the thumb's ring
+      const nx = -uy, ny = ux, w = 0.5 * s;
+      c.fillStyle = `rgba(${ink},.55)`; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1 + nx * w, y1 + ny * w); c.lineTo(x1 - nx * w, y1 - ny * w); c.closePath(); c.fill();
+    }
+    ring(x1, y1, r, 0.3 * s, 0.9);
+    if (len > 0.35 * r) {
+      const sgn = push ? 1 : -1, bx = push ? x1 : x0, by = push ? y1 : y0, nx = -uy, ny = ux;
+      for (let i = 0; i < 3; i++) {
+        const q = (i + (t * 2.2) % 1) / 3, at = r + (0.9 + 3.6 * q) * s, w = (1.15 - 0.35 * q) * s;
+        const px = bx + sgn * ux * at, py = by + sgn * uy * at;
+        const head = () => { c.beginPath(); c.moveTo(px - sgn * ux * w * 0.8 + nx * w, py - sgn * uy * w * 0.8 + ny * w); c.lineTo(px, py); c.lineTo(px - sgn * ux * w * 0.8 - nx * w, py - sgn * uy * w * 0.8 - ny * w); c.stroke(); };
+        c.globalAlpha = Math.sin(q * Math.PI) * 0.95;
+        c.strokeStyle = 'rgba(12,8,5,.6)'; c.lineWidth = 0.62 * s; head();
+        c.strokeStyle = `rgb(${ink})`; c.lineWidth = 0.36 * s; head();
+      }
+    }
+    c.restore();
+  }
+  // Before the first throw of a round on a touch screen: a ring beating round the cap in your hand, and arrowheads
+  // climbing from it toward the crosshair. It says where a thumb goes and which way to slide it.
+  thumbHere(c, { x, y, x1, y1, s = 12, r = 40, t = 0 }) {
+    const beat = 0.5 + 0.5 * Math.sin(t * 5.2), dx = x1 - x, dy = y1 - y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
+    c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
+    const rad = r * (0.92 + 0.12 * beat);
+    c.strokeStyle = 'rgba(12,8,5,.5)'; c.lineWidth = 0.55 * s; c.beginPath(); c.arc(x, y, rad, 0, TAU); c.stroke();
+    c.strokeStyle = `rgba(255,243,214,${0.55 + 0.4 * beat})`; c.lineWidth = 0.28 * s; c.beginPath(); c.arc(x, y, rad, 0, TAU); c.stroke();
+    for (let i = 0; i < 3; i++) {
+      const q = (i + (t * 1.4) % 1) / 3, at = r + (1 + 5 * q) * s, w = (1.25 - 0.35 * q) * s, px = x + ux * at, py = y + uy * at;
+      const head = () => { c.beginPath(); c.moveTo(px - ux * w * 0.8 + nx * w, py - uy * w * 0.8 + ny * w); c.lineTo(px, py); c.lineTo(px - ux * w * 0.8 - nx * w, py - uy * w * 0.8 - ny * w); c.stroke(); };
+      c.globalAlpha = Math.sin(q * Math.PI) * 0.95;
+      c.strokeStyle = 'rgba(12,8,5,.6)'; c.lineWidth = 0.62 * s; head();
+      c.strokeStyle = '#fff3d6'; c.lineWidth = 0.36 * s; head();
+    }
+    c.restore();
+  }
+
   // The power gauge again, as a ring around the crosshair (for a finger: the eyes are on the target, the hand is over
   // the corner where the bar is). It starts lower left and runs clockwise over the top; the gap is at the bottom,
   // where the name of what you aim at is written.
