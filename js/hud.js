@@ -219,7 +219,7 @@ export class Hud {
             <div class="col">
               <h3>CONTROLS</h3>
               <dl class="touchOnly">
-                <dt>The cap</dt><dd>Put a finger on its front edge and drag up to pop it. The opener comes to your finger.</dd>
+                <dt>The cap</dt><dd>The opener waits hooked on the cap. Take it by its handle and lift to pop it, so your hand is clear of the cap.</dd>
                 <dt>Tap</dt><dd>Tap the popped cap to read it. Tap again to put it down.</dd>
                 <dt>Tap the bottle</dt><dd>Settles a shaken one, a tap at a time.</dd>
                 <dt>Twist-off</dt><dd>Press on the cap and drag right, a few times.</dd>
@@ -1068,7 +1068,7 @@ export class Hud {
     const d = document.createElement('div');
     d.className = `stampSlam ${kind} ${cls}`;
     d.innerHTML = `<i class="ring"></i><div class="paper"></div>${badge ? `<div class="bdg">${badge}</div>` : `<div class="ink"><b>★</b><span>${INK_WORD[kind] || 'STAMPED'}</span></div>`}`
-      + `<div class="tx"><span class="k">${head}</span><b class="nm">${name}</b><span class="s">${line ?? [reward, `${n} OF ${total}`, 'BOOKLET: B'].filter(Boolean).join(' · ')}</span></div>`;
+      + `<div class="tx"><span class="k">${head}</span><b class="nm">${name}</b><span class="s">${line ?? [reward, `${n} OF ${total}`, this.minHit ? 'TAP STAMPS TO SEE' : 'BOOKLET: B'].filter(Boolean).join(' · ')}</span></div>`;
     d.style.setProperty('--r', `${(Math.random() * 7 - 3.5).toFixed(1)}deg`);
     d.style.setProperty('--size', size);
     d.style.top = `${y * 100}%`;

@@ -332,6 +332,11 @@ export const DEFAULTS = {
     hudMin: 8.2,            // px: on a small screen the HUD is drawn bigger, so that its text unit is at least this many pixels...
     hudMax: 1.35,           // ...but never more than this many times its usual size (1 = never bigger)
     hookPx: 30,             // px: a finger catches the cap's edge from at least this far (a mouse uses Hook tolerance alone)
+    gripPx: 34,             // px: how near the opener's handle a finger has to land to take it
+    drinkX: 0,              // where the bottle is drunk on a phone: across (0 = the middle of the screen; with a mouse it stays left)
+    drinkY: 6,              //   how high it is lifted
+    drinkZ: 6,              //   how far toward you it comes
+    drinkLift: 0.34,        //   seconds to get there
     aimGain: 2.3,           // shooting rounds: how far the crosshair moves for each bit a finger pulls back
     aimRestY: 0.7,          // ...where the crosshair waits before you pull, down the screen (0 = top, 1 = bottom)
     minPull: 0.04,          // ...how far you must pull back for letting go to be a throw (share of the screen's height)

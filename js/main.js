@@ -947,7 +947,7 @@ async function main() {
     if (g.round) { setHint(''); return; }
     if (g.state === 'ready' && g.bottle.twist?.skids > 0 && !g.bottle.open) setHint('A twist-off: press on the cap and drag it to the right, a few times');
     else if (g.state === 'ready' && g.bottle.stuck > 0 && !g.bottle.open) setHint('The cap is rusted on: lever it again');
-    else if (g.state === 'ready') setHint(g.firstOpenDone ? '' : touch.on ? 'Put your finger on the edge of the cap and drag up to lever it off' : 'Put the opener on the edge of the cap, hold the mouse button, and lever it up');
+    else if (g.state === 'ready') setHint(g.firstOpenDone ? '' : touch.on ? 'Take the opener by its handle and lift it to lever the cap off' : 'Put the opener on the edge of the cap, hold the mouse button, and lever it up');
     else if (g.state === 'hooked') setHint(g.firstOpenDone ? '' : 'Keep dragging up…');
     else if (g.state === 'landed' || g.state === 'flying') setHint(touch.on ? 'Tap the cap to flip it over' : 'Grab the cap and flip it over');
     else if (g.state === 'inspect') setHint(canFling() ? (touch.on ? 'Loser! Hold, drag to aim at something in the room, let go to throw it (or just tap to put it down)' : 'Loser! Hold the button, aim at something in the room, let go to throw it (or just click to put it down)')
@@ -992,7 +992,8 @@ async function main() {
       else setBag(false);
       return;
     }
-    const pz = prizeUnder();
+    const grab = touch.on && gripNear();      // a finger on the opener's handle takes the opener, whatever lies under it
+    const pz = grab ? null : prizeUnder();
     if (pz) {
       // a toy on the desk: a plain click, not the start of a lever
       mouse.down = false;
@@ -1002,7 +1003,7 @@ async function main() {
       return;
     }
     if (g.bottle.arrive) g.bottle.arrive.fast = true;   // no waiting: any press brings the bottle to the cap view
-    if (touch.on) g.hookable = rimNear();               // (a finger did not hover there first)
+    if (touch.on) g.hookable = grab;                    // (a finger did not hover there first)
     if (canHook() && g.bottle.twist && (g.hookable || nearCap())) {
       // a twist-off: which it turns out to be depends on where you drag (see updateTwist)
       g.grip = { x0: mouse.x, y0: mouse.y, lastX: mouse.x, mode: null, used: 0 };
@@ -1035,6 +1036,18 @@ async function main() {
     if (!canHook() || g.round) return false;
     const rim = toScreen(rimWorld());
     return Math.hypot(mouse.x - rim.x, mouse.y - rim.y) < hookTol();
+  }
+  // With a finger the opener waits on the cap, hooked, and is taken by its handle: the hand is then to one side and the
+  // whole pop can be seen (a thumb on the cap's edge hid it). How far the finger is from the handle, in pixels:
+  function gripDist() {
+    const a = toScreen(opener.handlePoint(0.2)), b = toScreen(opener.handlePoint(1));
+    const vx = b.x - a.x, vy = b.y - a.y, t = clamp(((mouse.x - a.x) * vx + (mouse.y - a.y) * vy) / Math.max(1, vx * vx + vy * vy), 0, 1);
+    return Math.hypot(mouse.x - (a.x + vx * t), mouse.y - (a.y + vy * t));
+  }
+  // ...and whether that counts as taking it. The cap's edge itself still works, for a finger that goes there.
+  function gripNear() {
+    if (!canHook() || g.round) return false;
+    return rimNear() || (opener.root.visible && gripDist() < T.touch.gripPx);
   }
   // A finger resting on something: say what it is (a mouse gets this by hovering). The press then does nothing else.
   function updateTouchTip() {
@@ -1547,7 +1560,7 @@ async function main() {
   function startDrink(b) {
     if (!b || !b.open) { startSwap(); return; }
     finishPutDown(b);
-    b.drink = { t: 0, phase: 'lift', from: b.group.position.clone() };
+    b.drink = { t: 0, phase: 'lift', from: b.group.position.clone(), mid: touch.on };
     g.drinking = b;
   }
   const DRINK_LIFT = 0.25;
@@ -1558,13 +1571,17 @@ async function main() {
     const d = b.drink, f = T.feel, ty = b.type || bottles.standard;
     const drinkSeconds = Math.max(0.15, f.drinkSeconds * ty.drinkTime);   // small bottles go down faster
     d.t += dt;
-    const lifted = new THREE.Vector3(d.from.x + 2, 6, d.from.z + 5);
+    // With a mouse the bottle is drunk about where it stands, off to the left. On a phone it comes up to the middle of
+    // the screen and tips toward you, as if the phone in your hands were the bottle at your mouth.
+    const P = T.touch;
+    const lifted = d.mid ? new THREE.Vector3(P.drinkX, P.drinkY, P.drinkZ) : new THREE.Vector3(d.from.x + 2, 6, d.from.z + 5);
+    const liftT = d.mid ? Math.max(0.05, P.drinkLift) : DRINK_LIFT;
     if (d.phase === 'lift') {
-      const k = smooth(clamp(d.t / DRINK_LIFT, 0, 1));
+      const k = smooth(clamp(d.t / liftT, 0, 1));
       b.group.position.copy(d.from).lerp(lifted, k);
       b.group.rotation.set(f.drinkTilt * k, 0, 0);
       b.contactShadow.visible = b.glow.visible = k < 0.3;
-      if (d.t >= DRINK_LIFT) {
+      if (d.t >= liftT) {
         d.phase = 'drain'; d.t = 0; d.startFill = b.fill;
         const buf = sound.buffers.glug_01;
         sound.play('glug', { rate: buf ? clamp(buf.duration / drinkSeconds, 0.75, 1.4) : 1 });
@@ -2059,6 +2076,7 @@ async function main() {
     let liftTarget = -f.openerRestAngle;
     let tiltTarget = 1;
     g.hookable = false;
+    let parked = false;
     glint.material.opacity *= 0.8;
     const toCam = camera.position.clone().sub(anchor).normalize();
 
@@ -2078,7 +2096,14 @@ async function main() {
       tiltTarget = 0;
     } else {
       let pos = cursor;
-      if (canHook() && mouse.inside && !g.round) {
+      if (touch.on && canHook() && !g.round) {
+        // a finger does not hover: the opener waits on the cap's edge, hooked, to be taken by its handle
+        parked = true;
+        pos = rimWorld(); liftTarget = HOOK_LIFT; tiltTarget = 0;
+        g.hookable = mouse.down && gripNear();
+        // a slow glint on the handle shows where to take hold, until the first cap is off
+        if (!g.firstOpenDone) { opener.handlePoint(0.78, glint.position).addScaledVector(toCam, 0.7); glint.material.opacity = 0.3 + 0.22 * Math.sin(time * 5); }
+      } else if (canHook() && mouse.inside && !g.round) {
         const rimW = rimWorld();
         const rim = toScreen(rimW);
         const d = Math.hypot(mouse.x - rim.x, mouse.y - rim.y);
@@ -2094,7 +2119,7 @@ async function main() {
         }
       }
       // caffeine shakes in the hand holding the opener
-      pos = pos.clone().add(new THREE.Vector3(handShake.ox, handShake.oy, 0));
+      pos = pos.clone().add(new THREE.Vector3(handShake.ox, handShake.oy, 0).multiplyScalar(parked ? 0.25 : 1));     // (on the cap it only trembles)
       opener.root.position.copy(pos);
       // holding the button on the cap: keep trying to catch it
       if (g.hookable && mouse.down && canHook() && g.missCool <= 0 && !g.needRelease && !g.bottle.twist) tryHook(false);
@@ -2112,7 +2137,7 @@ async function main() {
     const grabbing = g.state === 'flying' || g.state === 'landed' || reading;
     const openerOut = !grabbing || (g.state === 'flying' && time - (g.popAt ?? -9) < 0.3);
     const twisting = g.grip?.mode === 'twist';   // the opener is put down while your hand twists a cap off
-    opener.root.visible = (mouse.inside || g.state === 'hooked') && openerOut && !twisting && !g.intro && !g.introRising && roundK < 0.01 && !room.editing && !bagOpen;   // (put down while you look in the backpack)
+    opener.root.visible = (mouse.inside || g.state === 'hooked' || parked) && openerOut && !twisting && !g.intro && !g.introRising && roundK < 0.01 && !room.editing && !bagOpen;   // (put down while you look in the backpack)
     canvas.style.cursor = bagOpen ? 'pointer' : twisting ? 'grabbing' : openerOut ? 'none' : (g.state === 'flipping' || g.state === 'inspect') ? 'grabbing' : 'grab';
     if (g.state === 'landed' && capUnderMouse()) {
       glint.position.copy(g.flying.cap.group.position).add(new THREE.Vector3(0, 0.6, 0));
@@ -3856,7 +3881,7 @@ async function main() {
     beat, session, bottles, kits, stamps, radio, roomTone, catalogue, catView, capWriter, talk,
     debug: guiHooks,   // everything the Debug folder's buttons do (forceType, unlockAll, fillJar...)
     fn: { startRound, endRound, throwRoundCap, startRun, pop, startFlip, startPutDown, startDrink, startSwap, slip, shakeBottle, shakeGap, jitter, tapBottle, bottleUnder, tryHook, logText, doingNow, writeLog,
-      pickBottle, dealPack, showPack, bpm, canHook, rimPoint: () => toScreen(rimWorld()), capScreen, aimBase, rimNear, beginArrival, openSettings, openCatalogue, openParcel, toggleRocket, setBag, clickPrize, showSlingCard },
+      pickBottle, dealPack, showPack, bpm, canHook, rimPoint: () => toScreen(rimWorld()), capScreen, aimBase, rimNear, gripNear, gripPoint: (t = 0.8) => toScreen(opener.handlePoint(t)), beginArrival, openSettings, openCatalogue, openParcel, toggleRocket, setBag, clickPrize, showSlingCard },
     prefs,
   };
   requestAnimationFrame(tick);

@@ -519,6 +519,12 @@ export function buildGui(sound, hooks = {}) {
     ph.add(P, 'hudMin', 5, 12, 0.1).name('HUD text: never smaller than this (px per unit)').onChange(lay);
     ph.add(P, 'hudMax', 1, 1.8, 0.01).name('HUD: most it may grow on a small screen').onChange(lay);
     ph.add(P, 'hookPx', 10, 60, 1).name('Finger: how near the cap edge counts (px)');
+    ph.add(P, 'gripPx', 14, 70, 1).name('Finger: how near the opener handle counts (px)');
+    const dr = ph.addFolder('Drinking (the bottle comes to the middle)').close();
+    dr.add(P, 'drinkX', -14, 14, 0.25).name('Across (0 = the middle)');
+    dr.add(P, 'drinkY', 0, 16, 0.25).name('How high');
+    dr.add(P, 'drinkZ', -6, 20, 0.25).name('How far toward you');
+    dr.add(P, 'drinkLift', 0.1, 0.8, 0.01).name('Seconds to get there');
     ph.add(P, 'aimGain', 1, 4, 0.05).name('Rounds: crosshair travel per finger pull');
     ph.add(P, 'aimRestY', 0.4, 0.9, 0.01).name('Rounds: where the crosshair rests (down the screen)');
     ph.add(P, 'minPull', 0, 0.15, 0.005).name('Rounds: shortest pull that throws (share of height)');

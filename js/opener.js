@@ -147,8 +147,16 @@ export class Opener {
     this.flip.add(this.pivot);
     this.pivot.add(this.tilt);
     this.tilt.add(body);
+    this.body = body;
     this.root.renderOrder = 10;
     this.root.scale.setScalar(0.85);
+  }
+
+  // A point along the handle, in the world: 0 = where the handle leaves the head, 1 = its far end (the hanging hole).
+  // (With a finger the opener is taken by its handle: js/main.js, gripNear.)
+  handlePoint(t, out = new THREE.Vector3()) {
+    this.root.updateWorldMatrix(true, true);
+    return this.body.localToWorld(out.set(2 + 8.4 * t, 0, 0));
   }
 
 }
