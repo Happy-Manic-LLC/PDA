@@ -1,0 +1,254 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Please Drink Again: phone files</title>
+<style>
+  body { background: #2b3440; color: #eee; font: 14px system-ui, sans-serif; margin: 16px; max-width: 980px; }
+  button { font: 700 15px system-ui; padding: .5em 1em; cursor: pointer; }
+  #log { white-space: pre-wrap; font: 12px ui-monospace, monospace; margin: 12px 0; color: #bcd; }
+  .grid { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+  .card { background: repeating-conic-gradient(#56606c 0 25%, #4a535e 0 50%) 0 0 / 20px 20px; padding: 4px; border-radius: 4px; }
+  .card div { font: 11px ui-monospace, monospace; background: #0008; padding: 2px 4px; }
+  canvas, img { display: block; max-width: 420px; height: auto; }
+  label { margin-right: 1.2em; }
+  input[type=number] { width: 5em; }
+</style>
+<h2>Phone files</h2>
+<p>Makes the lighter copies of the game's files that a phone loads instead of the full ones, and the home-screen icons.
+Run the game with <code>npm start</code> first, then open this page from it (<code>/tools/import-phone.html</code>).
+Run it again whenever the backdrop or the radio's music changes. Nothing here changes the full-size files.</p>
+<ul>
+  <li><b>Backdrop</b>: <code>assets/img/room-empty.webp</code>, made 2000 pixels wide, to <code>assets/img/room-empty-2k.webp</code>.</li>
+  <li><b>Icons</b>: the game's own cap, liner up, to <code>assets/img/icons</code> (for the home screen, see <code>manifest.webmanifest</code>).</li>
+  <li><b>Music</b>: every file in <code>assets/audio/radio</code>, written again as Opus in a WebM file at a lower bitrate, to
+    <code>assets/audio/radio-lite</code>, with a list of them in <code>lite.json</code>. A phone that can play them takes these; one that cannot takes the MP3s.
+    This needs a browser with WebCodecs (Chrome or Edge).</li>
+</ul>
+<p>
+  <label>Backdrop width <input id="bw" type="number" value="2000" min="800" max="3840" step="10"></label>
+  <label>Backdrop quality <input id="bq" type="number" value="0.8" min="0.3" max="1" step="0.02"></label>
+  <label>Music kbps <input id="kb" type="number" value="48" min="24" max="128" step="4"></label>
+</p>
+<p><button id="go">Make everything</button> <button id="goPlate">Backdrop only</button> <button id="goIcons">Icons only</button> <button id="goMusic">Music only</button></p>
+<div id="log"></div>
+<div class="grid" id="grid"></div>
+<script type="module">
+const $ = (s) => document.querySelector(s);
+const log = (...a) => { $('#log').textContent += a.join(' ') + '\n'; };
+const kb = (n) => `${(n / 1024).toFixed(0)} KB`;
+const loadImg = async (src) => { const i = new Image(); i.src = src; await i.decode(); return i; };
+const toBlob = (c, type, q) => new Promise((r) => c.toBlob(r, type, q));
+async function save(path, body) {
+  const r = await fetch('/api/save-asset?path=' + encodeURIComponent(path), { method: 'POST', body });
+  if (!r.ok) throw new Error('Could not save ' + path + ': ' + (await r.text()));
+}
+const show = (el, text) => { const d = document.createElement('div'); d.className = 'card'; d.append(el); const t = document.createElement('div'); t.textContent = text; d.append(t); $('#grid').append(d); };
+window.job = { busy: false, done: [], failed: [], bytes: { plate: 0, icons: 0, musicBefore: 0, musicAfter: 0 } };
+
+// ---------- the backdrop ----------
+async function makePlate() {
+  const W = +$('#bw').value || 2000, q = +$('#bq').value || 0.8;
+  const src = 'assets/img/room-empty.webp';
+  const [img, head] = await Promise.all([loadImg('../' + src + '?' + Date.now()), fetch('../' + src, { cache: 'no-store' })]);
+  const before = (await head.arrayBuffer()).byteLength;
+  const c = document.createElement('canvas'); c.width = W; c.height = Math.round(img.naturalHeight * W / img.naturalWidth);
+  const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, c.width, c.height);
+  const blob = await toBlob(c, 'image/webp', q);
+  await save('assets/img/room-empty-2k.webp', blob);
+  job.bytes.plate = blob.size;
+  log(`Backdrop: ${img.naturalWidth}x${img.naturalHeight} (${kb(before)}) -> ${c.width}x${c.height} (${kb(blob.size)})  assets/img/room-empty-2k.webp`);
+  show(c, `room-empty-2k.webp ${c.width}x${c.height} ${kb(blob.size)}`);
+}
+
+// ---------- the icons ----------
+// The game's own cap (the liner side, from the cap sheet) lying on the red of the cash tag, with the yellow starburst
+// behind it and the game's name printed in the liner the way a prize is. Opaque and square: a phone rounds the corners itself.
+// "maskable" keeps everything that matters inside the middle 80%, for launchers that cut icons to a circle.
+const CAP = { x: 298, y: 692, r: 226 };          // the liner-up cap in assets/img/cap-sheet.png: centre and radius, in pixels
+function drawIcon(sheet, size, maskable) {
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  const g = c.getContext('2d'), m = size / 2;
+  g.fillStyle = '#b3121a'; g.fillRect(0, 0, size, size);
+  const bg = g.createRadialGradient(m, m * 0.9, size * 0.1, m, m, size * 0.75);
+  bg.addColorStop(0, '#d9222b'); bg.addColorStop(1, '#8f0d14');
+  g.fillStyle = bg; g.fillRect(0, 0, size, size);
+  const R = size * (maskable ? 0.37 : 0.47);       // the starburst's outer points
+  g.save(); g.translate(m, m); g.rotate(-0.14);
+  g.beginPath();
+  for (let i = 0; i < 32; i++) { const a = (i / 32) * Math.PI * 2, r = i % 2 ? R * 0.8 : R; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+  g.closePath();
+  g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = size * 0.03; g.shadowOffsetY = size * 0.012;
+  g.fillStyle = '#ffcf1a'; g.fill();
+  g.restore();
+  const capR = R * 0.84;
+  g.save();
+  g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = size * 0.035; g.shadowOffsetY = size * 0.018;
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(sheet, CAP.x - CAP.r, CAP.y - CAP.r, CAP.r * 2, CAP.r * 2, m - capR, m - capR, capR * 2, capR * 2);
+  g.restore();
+  // the name, printed in the liner
+  g.save(); g.translate(m, m + capR * 0.02); g.rotate(-0.1);
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#16224a';
+  const f = capR * 0.33;
+  g.font = `${f * 0.72}px Impact, 'Arial Black', sans-serif`; g.fillText('PLEASE', 0, -f * 0.86);
+  g.fillStyle = '#c8141c'; g.font = `${f}px Impact, 'Arial Black', sans-serif`; g.fillText('DRINK', 0, 0);
+  g.fillStyle = '#16224a'; g.font = `${f * 0.72}px Impact, 'Arial Black', sans-serif`; g.fillText('AGAIN', 0, f * 0.86);
+  g.restore();
+  return c;
+}
+async function makeIcons() {
+  const sheet = await loadImg('../assets/img/cap-sheet.png');
+  const out = [['icon-512.png', 512, false], ['icon-192.png', 192, false], ['icon-maskable-512.png', 512, true], ['apple-touch-icon.png', 180, false]];
+  let total = 0;
+  for (const [name, size, mask] of out) {
+    const big = drawIcon(sheet, 1024, mask);       // drawn large, then made small, so the small ones are not jagged
+    const c = document.createElement('canvas'); c.width = c.height = size;
+    const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(big, 0, 0, size, size);
+    const blob = await toBlob(c, 'image/png');
+    await save('assets/img/icons/' + name, blob);
+    total += blob.size;
+    log(`Icon: ${name} ${size}x${size} ${kb(blob.size)}`);
+    show(c, `${name} ${kb(blob.size)}`);
+  }
+  job.bytes.icons = total;
+}
+
+// ---------- the music ----------
+// A WebM file holding one Opus track, written by hand (there is nothing to install): the header, the track's
+// description, then the sound in clusters of about five seconds.
+const te = new TextEncoder();
+const cat = (parts) => { let n = 0; for (const p of parts) n += p.length; const o = new Uint8Array(n); let at = 0; for (const p of parts) { o.set(p, at); at += p.length; } return o; };
+const idBytes = (id) => { const b = []; for (let v = id; v > 0; v = Math.floor(v / 256)) b.unshift(v % 256); return Uint8Array.from(b); };
+// (a size is written in as few bytes as hold it: 1 for under 127, 2 for under 16383, and so on, the first bits saying how many)
+const sizeBytes = (n) => { let len = 1; while (len < 8 && n >= 2 ** (7 * len) - 1) len++; const b = new Uint8Array(len); let v = n; for (let i = len - 1; i >= 0; i--) { b[i] = v % 256; v = Math.floor(v / 256); } b[0] |= 1 << (8 - len); return b; };
+const el = (id, body) => { const data = body instanceof Uint8Array ? body : cat(body); return cat([idBytes(id), sizeBytes(data.length), data]); };
+const uint = (n) => { const b = []; let v = Math.max(0, Math.round(n)); do { b.unshift(v % 256); v = Math.floor(v / 256); } while (v > 0); return Uint8Array.from(b); };
+const f64 = (x) => { const b = new Uint8Array(8); new DataView(b.buffer).setFloat64(0, x); return b; };
+const str = (s) => te.encode(s);
+function opusHead(channels, preskip) {
+  const b = new Uint8Array(19), v = new DataView(b.buffer);
+  b.set(te.encode('OpusHead'), 0); b[8] = 1; b[9] = channels; v.setUint16(10, preskip, true); v.setUint32(12, 48000, true); v.setInt16(16, 0, true); b[18] = 0;
+  return b;
+}
+function webm({ head, packets, seconds, channels }) {
+  const preskip = new DataView(head.buffer, head.byteOffset, head.byteLength).getUint16(10, true);
+  const info = el(0x1549A966, [el(0x2AD7B1, uint(1000000)), el(0x4D80, str('Please Drink Again')), el(0x5741, str('tools/import-phone.html')), el(0x4489, f64(seconds * 1000))]);
+  const tracks = el(0x1654AE6B, [el(0xAE, [
+    el(0xD7, uint(1)), el(0x73C5, uint(1)), el(0x9C, uint(0)), el(0x83, uint(2)), el(0x86, str('A_OPUS')),
+    el(0x56AA, uint(Math.round(preskip / 48000 * 1e9))), el(0x56BB, uint(80000000)), el(0x63A2, head),
+    el(0xE1, [el(0xB5, f64(48000)), el(0x9F, uint(channels))]),
+  ])]);
+  const clusters = [];
+  let blocks = [], t0 = -1;
+  const flush = () => { if (blocks.length) clusters.push(el(0x1F43B675, [el(0xE7, uint(t0)), ...blocks])); blocks = []; t0 = -1; };
+  for (const p of packets) {
+    const ms = Math.round(p.t / 1000);
+    if (t0 < 0) t0 = ms;
+    if (ms - t0 > 5000) { flush(); t0 = ms; }
+    const rel = ms - t0, hd = Uint8Array.of(0x81, (rel >> 8) & 255, rel & 255, 0x80);
+    blocks.push(el(0xA3, [hd, p.data]));
+  }
+  flush();
+  const header = el(0x1A45DFA3, [el(0x4286, uint(1)), el(0x42F7, uint(1)), el(0x42F2, uint(4)), el(0x42F3, uint(8)), el(0x4282, str('webm')), el(0x4287, uint(4)), el(0x4285, uint(2))]);
+  return cat([header, el(0x18538067, [info, tracks, ...clusters])]);
+}
+async function encodeOpus(buf, bitrate) {
+  const ch = Math.min(2, buf.numberOfChannels), n = buf.length;
+  const packets = []; let head = null, err = null;
+  const enc = new AudioEncoder({
+    output: (chunk, meta) => {
+      if (!head && meta?.decoderConfig?.description) { const d = meta.decoderConfig.description; head = new Uint8Array(d.buffer ? d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength) : d); }
+      const data = new Uint8Array(chunk.byteLength); chunk.copyTo(data);
+      packets.push({ t: chunk.timestamp, data });
+    },
+    error: (e) => { err = e; },
+  });
+  enc.configure({ codec: 'opus', sampleRate: 48000, numberOfChannels: ch, bitrate });
+  const STEP = 48000;      // a second at a time
+  const chans = []; for (let c = 0; c < ch; c++) chans.push(buf.getChannelData(c));
+  for (let at = 0; at < n; at += STEP) {
+    const len = Math.min(STEP, n - at), data = new Float32Array(len * ch);
+    for (let c = 0; c < ch; c++) data.set(chans[c].subarray(at, at + len), c * len);
+    const ad = new AudioData({ format: 'f32-planar', sampleRate: 48000, numberOfFrames: len, numberOfChannels: ch, timestamp: Math.round(at / 48000 * 1e6), data });
+    enc.encode(ad); ad.close();
+    if (enc.encodeQueueSize > 20) await new Promise((r) => setTimeout(r, 0));
+    if (err) throw err;
+  }
+  await enc.flush(); enc.close();
+  if (err) throw err;
+  if (!head || te.encode('OpusHead').some((b, i) => head[i] !== b)) head = opusHead(ch, 312);
+  return webm({ head, packets, seconds: n / 48000, channels: ch });
+}
+// How alike two sounds are. Opus does not keep the exact wave, so they are compared the way an ear would: the low part of
+// the sound (under about 1.5 kHz) lined up against itself to find how far the copy has slid, and how loud each twentieth
+// of a second is. Returns { low: 1 = the same wave, env: 1 = the same loudness all the way through, lagMs: the slide }.
+function alike(a, b) {
+  const D = 16, mono = (buf) => {
+    const n = Math.floor(buf.length / D), o = new Float32Array(n), ch = Math.min(2, buf.numberOfChannels);
+    for (let c = 0; c < ch; c++) { const x = buf.getChannelData(c); for (let i = 0; i < n; i++) { let s = 0; for (let k = 0; k < D; k++) s += x[i * D + k]; o[i] += s / (D * ch); } }
+    return o;
+  };
+  const x = mono(a), y = mono(b), n = Math.min(x.length, y.length), from = Math.floor(n * 0.2), to = Math.min(n - 200, from + 3000 * 20);
+  let low = -1, lag = 0;
+  for (let L = -150; L <= 150; L++) {
+    let xy = 0, xx = 0, yy = 0;
+    for (let i = from; i < to; i += 3) { const p = x[i], q = y[i + L] || 0; xy += p * q; xx += p * p; yy += q * q; }
+    const r = xy / Math.sqrt(xx * yy || 1);
+    if (r > low) { low = r; lag = L; }
+  }
+  const W = 150, m = Math.floor((n - 300) / W), ex = new Float32Array(m), ey = new Float32Array(m);
+  for (let w = 0; w < m; w++) { let p = 0, q = 0; for (let i = 0; i < W; i++) { const u = x[w * W + i], v = y[w * W + i + lag] || 0; p += u * u; q += v * v; } ex[w] = Math.sqrt(p / W); ey[w] = Math.sqrt(q / W); }
+  let mx = 0, my = 0; for (let w = 0; w < m; w++) { mx += ex[w]; my += ey[w]; } mx /= m; my /= m;
+  let sxy = 0, sxx = 0, syy = 0; for (let w = 0; w < m; w++) { const p = ex[w] - mx, q = ey[w] - my; sxy += p * q; sxx += p * p; syy += q * q; }
+  return { low, env: sxy / Math.sqrt(sxx * syy || 1), lagMs: lag * D / 48, gain: my / (mx || 1) };
+}
+async function makeMusic() {
+  if (typeof AudioEncoder !== 'function') throw new Error('This browser has no WebCodecs audio encoder: open this page in Chrome or Edge.');
+  const bitrate = (+$('#kb').value || 48) * 1000;
+  const ok = await AudioEncoder.isConfigSupported({ codec: 'opus', sampleRate: 48000, numberOfChannels: 2, bitrate });
+  if (!ok.supported) throw new Error('This browser cannot write Opus.');
+  const list = await (await fetch('../assets/audio/radio/radio.json', { cache: 'no-store' })).json();
+  const ctx = new OfflineAudioContext(2, 1, 48000);
+  const files = [];
+  let before = 0, after = 0;
+  for (const folder of ['music', 'jingles', 'songs', 'idents']) {
+    for (const name of list[folder] || []) {
+      const key = `${folder}/${name}`;
+      try {
+        const raw = await (await fetch(`../assets/audio/radio/${folder}/${encodeURIComponent(name)}`, { cache: 'no-store' })).arrayBuffer();
+        const buf = await ctx.decodeAudioData(raw.slice(0));
+        const out = await encodeOpus(buf, bitrate);
+        // read it back before keeping it: the same length, and the same sound
+        const back = await ctx.decodeAudioData(out.buffer.slice(0));
+        const dt = back.duration - buf.duration, same = alike(buf, back);
+        const told = `length ${dt >= 0 ? '+' : ''}${(dt * 1000).toFixed(0)} ms, slid ${same.lagMs.toFixed(1)} ms, wave ${same.low.toFixed(3)}, loudness ${same.env.toFixed(3)}, level x${same.gain.toFixed(2)}`;
+        if (Math.abs(dt) > 0.08 || Math.abs(same.lagMs) > 12 || same.low < 0.6 || same.env < 0.97 || Math.abs(same.gain - 1) > 0.15) throw new Error(`the copy does not match (${told})`);
+        const rel = `${folder}/${name.replace(/\.[a-z0-9]+$/i, '')}.webm`;
+        await save('assets/audio/radio-lite/' + rel, out);
+        files.push(key); before += raw.byteLength; after += out.length;
+        job.done.push(key);
+        log(`Music: ${key}  ${buf.duration.toFixed(1)} s  ${kb(raw.byteLength)} -> ${kb(out.length)}  (${told})`);
+      } catch (e) { job.failed.push(key); log(`Music: ${key} FAILED: ${e.message || e}`); }
+      await new Promise((r) => setTimeout(r, 0));
+    }
+  }
+  const json = { _help: 'Written by tools/import-phone.html: the radio files that have a lighter Opus copy here (same name, .webm). Do not edit by hand; run the tool again.', kbps: bitrate / 1000, files };
+  await save('assets/audio/radio-lite/lite.json', JSON.stringify(json, null, 2) + '\n');
+  Object.assign(job.bytes, { musicBefore: before, musicAfter: after });
+  log(`Music: ${files.length} files, ${kb(before)} -> ${kb(after)} at ${bitrate / 1000} kbps. Listed in assets/audio/radio-lite/lite.json`);
+}
+
+async function run(...jobs) {
+  if (job.busy) return;
+  job.busy = true;
+  for (const b of document.querySelectorAll('button')) b.disabled = true;
+  for (const j of jobs) { try { await j(); } catch (e) { log('FAILED: ' + (e.message || e)); job.failed.push(j.name); } }
+  log('Done.');
+  for (const b of document.querySelectorAll('button')) b.disabled = false;
+  job.busy = false; job.finished = true;
+}
+window.run = run; window.jobs = { makePlate, makeIcons, makeMusic, encodeOpus, alike };
+$('#go').onclick = () => run(makePlate, makeIcons, makeMusic);
+$('#goPlate').onclick = () => run(makePlate);
+$('#goIcons').onclick = () => run(makeIcons);
+$('#goMusic').onclick = () => run(makeMusic);
+</script>

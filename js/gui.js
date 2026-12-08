@@ -169,10 +169,21 @@ export function buildGui(sound, hooks = {}) {
 
   const bl = gui.addFolder('Bladder run (how many bottles before you go)').close();
   bl.add(f, 'bladderRun').name('Bladder run on');
+  {
+    const fl2 = bl.addFolder('The flush handle').close();
+    fl2.add(T.flush, 'catchDeg', 20, 85, 1).name('How far down it turns before it catches (degrees)');
+    fl2.add(T.flush, 'nagAfter', 1, 15, 0.5).name('Seconds before "...you gonna flush?"');
+    fl2.add(T.flush, 'cardAfter', 0.8, 4, 0.1).name('Seconds from the flush to the run card');
+    fl2.add(T.flush, 'jamHold', 1, 6, 0.1).name('Too late: seconds the jammed handle is shown');
+    fl2.add(T.flush, 'size', 0.5, 1.6, 0.02).name('Size');
+  }
   const rd = gui.addFolder('Cap jar & shooting rounds').close();
   const R = T.round;
   rd.add(R, 'enabled').name('Cap jar on (rounds)');
   rd.add(R, 'jarSize', 1, 20, 1).name('Caps per jar (throws per round)');
+  rd.add(T.jar, 'x', 0.05, 0.97, 0.002).name('The jar on the desk: where, across');
+  rd.add(T.jar, 'y', 0.3, 0.98, 0.002).name('The jar on the desk: how far down (its base)');
+  rd.add(T.jar, 'size', 0.4, 2, 0.02).name('The jar on the desk: size');
   rd.add(R, 'payScale', 0.02, 1, 0.01).name('Round payout scale (1 = the old payouts)');
   rd.add(R, 'zoom', 1, 2, 0.01).name('Push in on the room');
   rd.add(R, 'centerX', 0.2, 0.8, 0.005).name('Push in toward (across)');
@@ -377,7 +388,7 @@ export function buildGui(sound, hooks = {}) {
     fo.add(test, 'play').name('▶ Random pick (as in game)');
   }
   const synthLabels = { fuse: 'Bottle rocket: fuse burning (synth)', launch: 'Bottle rocket: launch whistle (synth)', boom: 'Bottle rocket: the boom (synth)', crackle: 'Bottle rocket: crackle after the screamer (synth)',
-    outside: 'After a rocket: car alarm or dog outside (synth)', zip: 'Backpack zip (synth)', twang: 'Slingshot snap (synth)', stamp: 'Stamp thunk (synth, a proof of purchase stamp earned)', clean: 'Clean pop (synth, the crisp ting on a well-timed pop)', tap: 'Tap on the glass (synth, settling a shaken bottle)', shards: 'Glass shards (synth, the tinkle on breaking glass)', punch: 'Pop punch (synth, layered on every pop)', psst: 'Gas escaping (synth, seal breaks)', creak: 'Creak (synth)', hook: 'Hook click (synth)', flip: 'Flip swish (synth)', lose: 'Lose sting (synth)', win: 'Win sting (synth)', slip: 'Slip (synth)', coin: 'Coin (deposit / cash, synth)', ding: 'Ding (opener taps the glass, synth)', steps: 'Footsteps (synth, used if the running file is off)', squirm: 'Squirming in the chair (synth)', whoosh: 'Cap in flight: whoosh (synth)', clatter: 'Missed cap clatters away (synth)', deflate: 'Blow-up chair deflating: slow hiss (synth)', boing: 'Boing (synth)', thud: 'Soft hit: thud (synth)', buzz: 'The fly buzzing (synth)', pack: 'New pack thud (synth)' };
+    outside: 'After a rocket: car alarm or dog outside (synth)', zip: 'Backpack zip (synth)', gurgle: 'Flush: the weak gurgle of a second pull (synth)', twang: 'Slingshot snap (synth)', stamp: 'Stamp thunk (synth, a proof of purchase stamp earned)', clean: 'Clean pop (synth, the crisp ting on a well-timed pop)', tap: 'Tap on the glass (synth, settling a shaken bottle)', shards: 'Glass shards (synth, the tinkle on breaking glass)', punch: 'Pop punch (synth, layered on every pop)', psst: 'Gas escaping (synth, seal breaks)', creak: 'Creak (synth)', hook: 'Hook click (synth)', flip: 'Flip swish (synth)', lose: 'Lose sting (synth)', win: 'Win sting (synth)', slip: 'Slip (synth)', coin: 'Coin (deposit / cash, synth)', ding: 'Ding (opener taps the glass, synth)', steps: 'Footsteps (synth, used if the running file is off)', squirm: 'Squirming in the chair (synth)', whoosh: 'Cap in flight: whoosh (synth)', clatter: 'Missed cap clatters away (synth)', deflate: 'Blow-up chair deflating: slow hiss (synth)', boing: 'Boing (synth)', thud: 'Soft hit: thud (synth)', buzz: 'The fly buzzing (synth)', pack: 'New pack thud (synth)' };
   for (const role of SYNTH_ROLES) {
     const r = T.sound.roles[role];
     const fo = snd.addFolder(synthLabels[role]).close();
@@ -459,8 +470,13 @@ export function buildGui(sound, hooks = {}) {
   pz.add(PZ, 'rocketSlow', 0.05, 1, 0.01).name('Bottle rocket: slowdown, how slow (1 = none)');
   pz.add(PZ, 'rocketChain', 0, 1, 0.05).name('Bottle rocket: bonus per extra thing destroyed');
   pz.add(PZ, 'rocketOutside', 0, 1, 0.05).name('Bottle rocket: how often something outside reacts');
-  pz.add(T.bag, 'x', 0, 1, 0.002).name('Backpack: where, across the room picture');
-  pz.add(T.bag, 'y', 0, 1, 0.002).name('Backpack: where, down it (its bottom edge)');
+  pz.add(T.toys, 'x', 0.3, 0.95, 0.002).name('Toys on the desk: where the first one stands, across');
+  pz.add(T.toys, 'y', 0.5, 0.95, 0.002).name('Toys on the desk: how far down');
+  pz.add(T.toys, 'gap', 0.03, 0.15, 0.001).name('Toys on the desk: gap from one to the next');
+  pz.add(T.toys, 'stagger', 0, 0.1, 0.001).name('Toys on the desk: every other one stands this much further back');
+  pz.add(T.toys, 'size', 0.4, 2, 0.02).name('Toys on the desk: size');
+  pz.add(T.bag, 'x', 0.05, 0.95, 0.002).name('Backpack: where, across the bottom of the view');
+  pz.add(T.bag, 'peek', 0.2, 1, 0.01).name('Backpack: how much of it shows (1 = all of it)');
   pz.add(T.bag, 'size', 0.4, 2, 0.02).name('Backpack: size');
   if (hooks.grantPrize) {
     const pmsg = { msg: 'Where each prize sits: "place" in config/catalogue.json' };
@@ -495,6 +511,34 @@ export function buildGui(sound, hooks = {}) {
     tmsgCtl = tp.add(tmsg, 'msg').name('').disable();
   }
 
+  // Phones and touch: how much the HUD grows on a small screen, how a finger hooks the cap and pulls back a throw, where
+  // the desk things sit when the HUD is bigger, and when effects are turned down to keep the frame rate up.
+  {
+    const P = T.touch, ph = gui.addFolder('Phones & touch').close();
+    const lay = () => hooks.resize?.();
+    ph.add(P, 'hudMin', 5, 12, 0.1).name('HUD text: never smaller than this (px per unit)').onChange(lay);
+    ph.add(P, 'hudMax', 1, 1.8, 0.01).name('HUD: most it may grow on a small screen').onChange(lay);
+    ph.add(P, 'hookPx', 10, 60, 1).name('Finger: how near the cap edge counts (px)');
+    ph.add(P, 'aimGain', 1, 4, 0.05).name('Rounds: crosshair travel per finger pull');
+    ph.add(P, 'aimRestY', 0.4, 0.9, 0.01).name('Rounds: where the crosshair rests (down the screen)');
+    ph.add(P, 'minPull', 0, 0.15, 0.005).name('Rounds: shortest pull that throws (share of height)');
+    const pd = ph.addFolder('Desk on a small screen (blends in as the HUD grows)').close();
+    pd.add(P, 'toysX', 0.4, 0.9, 0.002).name('Toys: where the row starts').onChange(lay);
+    pd.add(P, 'toysGap', 0.03, 0.1, 0.001).name('Toys: gap between them').onChange(lay);
+    pd.add(P, 'jarX', 0.4, 0.97, 0.002).name('Cap jar: where, across').onChange(lay);
+    pd.add(P, 'jarY', 0.3, 0.98, 0.002).name('Cap jar: how far down').onChange(lay);
+    pd.add(P, 'jarSize', 0.4, 2, 0.02).name('Cap jar: size').onChange(lay);
+    pd.add(P, 'bagX', 0.05, 0.6, 0.002).name('Backpack: where, across').onChange(lay);
+    pd.add(P, 'bagSize', 0.4, 1.6, 0.02).name('Backpack: size').onChange(lay);
+    const pf = ph.addFolder('Frame rate').close();
+    pf.add(T.perf, 'auto', { 'On phones and tablets': 'phones', 'Everywhere': 'always', 'Never': 'off' }).name('Turn effects down when it runs slow');
+    pf.add(T.perf, 'minFps', 30, 60, 1).name('Slow means under this many frames a second');
+    if (hooks.setQuality) {
+      const q = { level: hooks.quality?.().level ?? 0 };
+      pf.add(q, 'level', { 'Full (0)': 0, 'Lighter (1)': 1, 'Light (2)': 2, 'Lightest (3)': 3 }).name('Try a level now').onChange((v) => hooks.setQuality(+v));
+    }
+  }
+
   const dbg = gui.addFolder('Debug').close();
   if (hooks.resetProgress) dbg.add({ c: () => hooks.resetProgress() }, 'c').name('Reset progress (fresh start for the next tester)');
   if (hooks.showLog) dbg.add({ c: () => hooks.showLog() }, 'c').name('Playtest sessions (copy as text)');
@@ -509,7 +553,23 @@ export function buildGui(sound, hooks = {}) {
         .onChange((id) => { if (id !== '(random)') { dmsg.msg = hooks.forceCap(id); dmsgCtl.updateDisplay(); } });
     };
     fill();
-    dbg.add({ reload: async () => { dmsg.msg = await hooks.reloadPrizes(); dmsgCtl.updateDisplay(); fill(); } }, 'reload').name('Reload prizes.json');
+    // the caps that talk back: the cap writer's sanity, and any message on the very next cap
+    let mctl = null;
+    const mpick = { id: '' };
+    const fillMsgs = () => {
+      if (!hooks.messageIds) return;
+      const ids = hooks.messageIds();
+      if (mctl) mctl.destroy();
+      if (!ids.includes(mpick.id)) mpick.id = ids[0] || '';
+      mctl = dbg.add(mpick, 'id', ids).name('Cap message');
+    };
+    if (hooks.writer) {
+      dbg.add(hooks.writer, 'sanity', 0, 100, 1).name('Cap writer: sanity (100 fine, 66 cracking, 33 unhinged)').listen();
+      dbg.add(hooks.writer, 'tier').name('Cap writer: the voice he is in').listen().disable();
+      fillMsgs();
+      dbg.add({ c: () => { dmsg.msg = hooks.forceMessage(mpick.id); dmsgCtl.updateDisplay(); } }, 'c').name('Force the next cap to this message');
+    }
+    dbg.add({ reload: async () => { dmsg.msg = await hooks.reloadPrizes(); dmsgCtl.updateDisplay(); fill(); fillMsgs(); } }, 'reload').name('Reload prizes.json');
     dbg.add({ add: () => hooks.addPoints(100000) }, 'add').name('Give 100,000 points');
     dbg.add({ c: () => hooks.addCaffeine(0.3) }, 'c').name('+ Caffeine (as if 2 bottles)');
     dbg.add({ c: () => hooks.calmDown() }, 'c').name('Calm down (no caffeine)');

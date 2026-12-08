@@ -29,7 +29,7 @@ const UI_MAX = 1672;          // longest side of a screen picture (px)
 const QUALITY = 0.9;
 const ALPHA_MIN = 10;         // fainter than this is treated as nothing (stray specks do not widen the trim)
 const ALPHA_FULL = 245;       // this solid or more is made fully solid
-const UI_SKIP = ['boombox-panel'];   // pictures in ui/ the game does not use (the music player is drawn in CSS)
+const UI_SKIP = ['boombox-panel', 'flush-full'];   // pictures in ui/ the game does not use (the music player is drawn in CSS; flush-full only shows how the two flush pieces go together)
 
 const $ = (id) => document.getElementById(id);
 const log = (s) => { $('log').textContent += s + '\n'; };
@@ -76,8 +76,13 @@ function show(canvas, text) {
   card.append(canvas, label); $('grid').append(card);
 }
 
-async function run() {
+// the two halves of the flush handle are shown big, in the middle of the screen: they keep more of their size
+const UI_CUT_MAX = { 'flush-base': 640, 'flush-handle': 900 };
+
+// only: the ui pictures to bring in by name (['flush-base', ...]), leaving every other picture as it is. Nothing: all of them.
+async function run(only = null) {
   $('log').textContent = ''; $('grid').innerHTML = '';
+  if (only) { await runUi(only); return; }
   // which prizes there are: a picture is matched by the prize's id, or by its name
   const cat = await (await fetch('/config/catalogue.json?v=' + Date.now())).json();
   const byName = new Map();
@@ -99,8 +104,12 @@ async function run() {
   await save('assets/img/prizes/prizes.json', JSON.stringify(manifest, null, 2) + '\n');
   log(`assets/img/prizes/prizes.json: ${Object.keys(manifest).length} prize picture(s)`);
 
+  await runUi(null);
+}
+async function runUi(only) {
   for (const name of await list('ui')) {
     const base = slug(name.replace(/\.[a-z0-9]+$/i, ''));
+    if (only && !only.includes(base)) continue;
     if (UI_SKIP.includes(base)) { log(`SKIPPED ui/${name}: the game does not use it`); continue; }
     try {
       const im = await load('/_src/ui/' + encodeURIComponent(name));
@@ -108,7 +117,7 @@ async function run() {
       const probe = document.createElement('canvas'); probe.width = probe.height = 1;
       const px = probe.getContext('2d'); px.drawImage(im, 0, 0, 1, 1, 0, 0, 1, 1);
       const cutout = px.getImageData(0, 0, 1, 1).data[3] < 250;
-      const out = prepare(im, cutout ? PRIZE_MAX : UI_MAX, cutout);
+      const out = prepare(im, cutout ? UI_CUT_MAX[base] || PRIZE_MAX : UI_MAX, cutout);
       const blob = await toBlob(out, 'image/webp', cutout ? QUALITY : 0.86);
       await save(`assets/img/ui/${base}.webp`, blob);
       show(out, `ui/${base}  ${out.width}x${out.height}  ${Math.round(blob.size / 1024)} KB`);
@@ -119,5 +128,6 @@ async function run() {
   window.importDone = true;
 }
 $('go').onclick = () => run().catch((e) => log('FAILED: ' + e.message));
+// (from the console: runImport(['flush-base', 'flush-handle']) brings in just those)
 window.runImport = run;
 </script>

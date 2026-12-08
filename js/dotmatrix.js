@@ -152,12 +152,17 @@ export function printCap(ctx, lines, opts) {
   ctx.restore();
 }
 
-/** Replace {placeholders}. ctx: { count, ... } */
+/** Replace {placeholders}. ctx: { count, ... }  {count} = the bottle number (12), {nth} = the same as 12TH, {time} = the clock (3:07AM) */
 export function fillPlaceholders(text, ctx) {
   return text.replace(/\{(\w+)\}/g, (m, key) => {
-    if (key === 'count') return ordinal(ctx.count ?? 1);
+    if (key === 'nth') return ordinal(ctx.count ?? 1);
+    if (key === 'time') return ctx.time ?? clockTime();
     return ctx[key] != null ? String(ctx[key]) : m;
   });
+}
+export function clockTime(d = new Date()) {
+  const h = d.getHours();
+  return `${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}${h < 12 ? 'AM' : 'PM'}`;
 }
 export function ordinal(n) {
   const s = ['TH', 'ST', 'ND', 'RD'], v = n % 100;

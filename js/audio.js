@@ -832,6 +832,24 @@ export class Sound {
     s.connect(f).connect(am).connect(g).connect(dest); s.start(t, Math.random(), dur + 0.05); lfo.start(t); lfo.stop(t + dur + 0.05);
     this._ping(t + dur - 0.01, open ? 2400 : 1500, 0.04, 0.12, dest, 'triangle');   // the pull reaches the end
   }
+  // a second pull on the flush: the tank is empty, so it only coughs up a few bubbles
+  gurgle() {
+    const r = this._role('gurgle'), ctx = this.ctx, t = ctx.currentTime, dest = this._gainNode(r.volume);
+    // a thin trickle
+    const s = ctx.createBufferSource(); s.buffer = this.noise;
+    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.2;
+    f.frequency.setValueAtTime(900, t); f.frequency.exponentialRampToValueAtTime(320, t + 0.7);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.16, t + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.75);
+    s.connect(f).connect(g).connect(dest); s.start(t, Math.random(), 0.8);
+    // and the bubbles coming up the pipe, each a little lower and later
+    for (let k = 0; k < 6; k++) {
+      const at = t + 0.06 + k * (0.09 + Math.random() * 0.05), o = ctx.createOscillator(), og = ctx.createGain(), f0 = (210 - k * 18) * (0.9 + Math.random() * 0.2);
+      o.type = 'sine'; o.frequency.setValueAtTime(f0, at); o.frequency.exponentialRampToValueAtTime(f0 * 1.9, at + 0.07);
+      og.gain.setValueAtTime(0.0001, at); og.gain.exponentialRampToValueAtTime(0.32 - k * 0.035, at + 0.012); og.gain.exponentialRampToValueAtTime(0.0001, at + 0.09);
+      o.connect(og).connect(dest); o.start(at); o.stop(at + 0.1);
+    }
+  }
   // the slingshot let go: the bands snap forward
   twang(power = 1) {
     const r = this._role('twang'), ctx = this.ctx, t = ctx.currentTime, dest = this._gainNode(r.volume * (0.5 + 0.5 * power));

@@ -37,7 +37,7 @@ export const SOUND_FILES = {
 };
 // roles whose files are not .wav (the burps are the original MP3 downloads, level-matched in the game)
 export const FILE_EXT = { burp: 'mp3', heart: 'mp3', flush: 'mp3', pee: 'mp3', ricochet: 'mp3', tink: 'mp3', run: 'mp3', door: 'mp3' };
-export const SYNTH_ROLES = ['punch', 'psst', 'creak', 'hook', 'flip', 'lose', 'win', 'slip', 'coin', 'pack', 'ding', 'steps', 'squirm', 'whoosh', 'boing', 'thud', 'buzz', 'clatter', 'deflate', 'shards', 'clean', 'tap', 'stamp', 'fuse', 'launch', 'boom', 'crackle', 'outside', 'zip', 'twang'];
+export const SYNTH_ROLES = ['punch', 'psst', 'creak', 'hook', 'flip', 'lose', 'win', 'slip', 'coin', 'pack', 'ding', 'steps', 'squirm', 'whoosh', 'boing', 'thud', 'buzz', 'clatter', 'deflate', 'shards', 'clean', 'tap', 'stamp', 'fuse', 'launch', 'boom', 'crackle', 'outside', 'zip', 'twang', 'gurgle'];
 
 function soundDefaults() {
   const roles = {};
@@ -101,6 +101,7 @@ function soundDefaults() {
   roles.outside.volume = 0.5;
   roles.zip.volume = 0.6;
   roles.twang.volume = 0.6;
+  roles.gurgle.volume = 0.5;
   return { master: 0.9, openChance: 0, popLayerChance: 0.35, popToneVar: 0.6, popDrive: 1.5, hissLead: 0.07, hissWithPop: true, burpChance: 0.3, fizzSeconds: 4, heartFrom: 120, heartFull: 175, heartMuffle: 0.35, heartPump: 0.2, fullBurpChance: 0.12, fullBurpsPerMin: 1.2, roles };
 }
 
@@ -318,11 +319,54 @@ export const DEFAULTS = {
     rocketChain: 0.25,      // ...every extra thing one blast destroys adds this much to each thing's own points, not its bonuses (0.25 = +25% each, up to 8)
     rocketOutside: 0.8,     // ...how often something outside reacts (a car alarm, a dog)
   },
-  // the backpack: with two or more desk prizes they live in it, and it sits on the desk in their place
+  // the flush: in the bathroom you pull the handle down yourself
+  flush: {
+    catchDeg: 60,           // how far down the handle has to turn before it catches (degrees)
+    nagAfter: 4,            // seconds with no flush before the small note ("...you gonna flush?")
+    cardAfter: 1.7,         // seconds from the flush to the run's card (a second pull in that time only gurgles)
+    jamHold: 2.6,           // a TOO LATE run: how long the jammed handle is shown before the card
+    size: 1.35,             // how big the handle is
+  },
+  // phones and touch screens (js/touch.js)
+  touch: {
+    hudMin: 8.2,            // px: on a small screen the HUD is drawn bigger, so that its text unit is at least this many pixels...
+    hudMax: 1.35,           // ...but never more than this many times its usual size (1 = never bigger)
+    hookPx: 30,             // px: a finger catches the cap's edge from at least this far (a mouse uses Hook tolerance alone)
+    aimGain: 2.3,           // shooting rounds: how far the crosshair moves for each bit a finger pulls back
+    aimRestY: 0.7,          // ...where the crosshair waits before you pull, down the screen (0 = top, 1 = bottom)
+    minPull: 0.04,          // ...how far you must pull back for letting go to be a throw (share of the screen's height)
+    // where the things on the desk stand on the smallest phone, when the HUD is at its biggest (in between, in between):
+    toysX: 0.572, toysGap: 0.056,              // the toy row starts a little further left and stands closer together
+    jarX: 0.69, jarY: 0.6, jarSize: 1,         // the jar stands left of the six-pack panel, not above it
+    bagX: 0.27, bagSize: 0.86,                 // the backpack clears the bigger heart monitor
+  },
+  // how much is drawn when the frame rate drops (js/main.js: updateQuality)
+  perf: {
+    auto: 'phones',         // who gets it: 'phones' (touch screens only), 'always' or 'off'
+    minFps: 50,             // below this for about four seconds, one step down
+  },
+  // the toys (the things you click: stress ball, pet, fortune ball, headphones) stand in a row on the desk, to the
+  // right of the bottle. Any prize with "desk": 1 in its place (config/catalogue.json) is one of them.
+  toys: {
+    x: 0.595,               // where the first one stands, across the view (0 = left edge, 1 = right)
+    y: 0.795,               // ...and down it (the middle of the toy)
+    gap: 0.063,             // from one toy to the next
+    stagger: 0.055,         // every other toy stands this much further back (and is drawn a little smaller)
+    size: 1.18,             // how big they all are
+  },
+  // the cap jar: a glass jar on the desk, at the right, that fills with the losing caps
+  jar: {
+    x: 0.905,               // where it stands, across the view
+    y: 0.64,                // ...and down it (the bottom of the jar)
+    size: 1.3,
+  },
+  // the backpack holds what you use up and what is simply working: rockets, antacids, the bucket, the slingshot, the
+  // wrist brace. It stands below the bottom edge of the view, by your chair, with only its top showing and the zip
+  // open a little.
   bag: {
-    x: 0.175,               // where it sits, across the room picture (0 = left edge, 1 = right)...
-    y: 0.925,               // ...and down it (its bottom edge)
-    size: 1.15,             // how big it is (the fan of things grows with it)
+    x: 0.245,               // where it is, across the bottom of the view (0 = left edge, 1 = right): clear of the heart monitor
+    peek: 0.42,             // how much of it shows above the bottom edge (0.42 = the top 42%; 1 = all of it)
+    size: 1,                // how big it is (the fan of things grows with it)
   },
   // the radio: music from the boom box in the room, under everything else (files: assets/audio/radio, see tools/import-radio.mjs)
   radio: {

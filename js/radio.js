@@ -22,6 +22,11 @@ export const slug = (s) => String(s || '').toLowerCase().replace(/[’']/g, '').
 const fileOf = (key) => key.slice(key.indexOf('/') + 1);
 const brandOf = (key) => fileOf(key).replace(/\.[a-z0-9]+$/i, '');
 const urlOf = (key) => `${BASE}/${key.split('/').map(encodeURIComponent).join('/')}`;
+// A phone takes lighter copies of the music where there are any (assets/audio/radio-lite, made by
+// tools/import-phone.html: the same sound as Opus in a WebM file, at well under half the size) and it can play them.
+const LITE = 'assets/audio/radio-lite';
+const liteUrlOf = (key) => `${LITE}/${key.replace(/\.[a-z0-9]+$/i, '.webm').split('/').map(encodeURIComponent).join('/')}`;
+const playsOpus = () => { try { return !!new Audio().canPlayType('audio/webm; codecs="opus"'); } catch { return false; } };
 const KIND = { music: 'loop', songs: 'song', jingles: 'jingle', idents: 'ident' };
 
 // a short, dull room: decaying noise, different in each ear
@@ -162,8 +167,10 @@ export function scheduleLoop(ctx, buf, cfg, plays, at, dest, { seam = false } = 
 }
 
 export class Radio {
-  constructor(sound) {
+  constructor(sound, { lite = false } = {}) {
     this.sound = sound; this.ctx = sound.ctx;
+    this.wantLite = !!lite;                // (a phone: js/main.js) take the lighter copies of the music
+    this.lite = new Set();                 // the files that have one, until one fails to load or play: then that file goes back to its MP3
     this.list = { music: [], songs: [], jingles: [], idents: [], ambience: [] };
     this.loops = {};                       // config/radio.json: where each instrumental loops
     this.player = { vol: 0.6, mute: false };
@@ -188,6 +195,9 @@ export class Radio {
       for (const k of Object.keys(this.list)) this.list[k] = Array.isArray(j[k]) ? j[k].filter((n) => typeof n === 'string') : [];
     } catch (e) { console.warn('No radio list (assets/audio/radio/radio.json, written by tools/import-radio.mjs): the radio stays off', e); }
     try { const r = await fetch('config/radio.json', { cache: 'no-store' }); if (r.ok) this.loops = (await r.json()).loops || {}; } catch (e) { console.warn('No config/radio.json: instrumentals loop end to end', e); }
+    if (this.wantLite && playsOpus()) {
+      try { const r = await fetch(`${LITE}/lite.json`, { cache: 'no-store' }); if (r.ok) this.lite = new Set(((await r.json()).files || []).filter((k) => typeof k === 'string')); } catch { /* none made: the MP3s it is */ }
+    }
     return this.count;
   }
   get count() { return this.list.music.length + this.list.songs.length + this.list.jingles.length + this.list.idents.length; }
@@ -213,16 +223,23 @@ export class Radio {
     const order = [...shuffle(this.deskLoops()), ...this.roundLoops(), ...shuffle(this.keys('jingles')), ...this.keys('idents')];
     for (const k of [...new Set(order)]) { try { await this._raw(k); } catch { /* reported in _raw */ } }
   }
+  _url(key) { return this.lite.has(key) ? liteUrlOf(key) : urlOf(key); }
+  // the lighter copy of a file would not load or play here: from now on its MP3
+  _noLite(key, why) { if (!this.lite.delete(key)) return false; this.raw.delete(key); console.info('Radio: the lighter copy would not do, taking the MP3:', key, why?.message || why || ''); return true; }
   _raw(key) {
     if (!this.raw.has(key)) {
-      this.raw.set(key, fetch(urlOf(key)).then((r) => { if (!r.ok) throw new Error(`${r.status} ${r.statusText}`); return r.arrayBuffer(); })
-        .catch((e) => { this.raw.delete(key); this.bad.add(key); console.warn('Radio: could not load', key, e); throw e; }));
+      const get = (url) => fetch(url).then((r) => { if (!r.ok) throw new Error(`${r.status} ${r.statusText}`); return r.arrayBuffer(); });
+      const first = this.lite.has(key) ? get(liteUrlOf(key)).catch((e) => { this.lite.delete(key); console.info('Radio: no lighter copy after all, taking the MP3:', key, e?.message || e); return get(urlOf(key)); }) : get(urlOf(key));
+      this.raw.set(key, first.catch((e) => { this.raw.delete(key); this.bad.add(key); console.warn('Radio: could not load', key, e); throw e; }));
     }
     return this.raw.get(key);
   }
   async _buffer(key) {
     let buf = this.buffers.get(key);
-    if (!buf) buf = await this.ctx.decodeAudioData((await this._raw(key)).slice(0));
+    if (!buf) {
+      try { buf = await this.ctx.decodeAudioData((await this._raw(key)).slice(0)); }
+      catch (e) { if (!this._noLite(key, e)) throw e; buf = await this.ctx.decodeAudioData((await this._raw(key)).slice(0)); }
+    }
     this.buffers.delete(key); this.buffers.set(key, buf);                     // most recent last
     for (const k of this.buffers.keys()) { if (this.buffers.size <= 4) break; if (k !== this.cur?.key) this.buffers.delete(k); }   // decoded audio is big: keep a few
     return buf;
@@ -265,13 +282,16 @@ export class Radio {
     };
     if (kind === 'song') {
       // a full song is minutes long: it plays straight from the file instead of being decoded into memory whole
-      const el = new Audio(); el.preload = 'auto'; el.src = urlOf(key); v.el = el;
-      await new Promise((res, rej) => {
-        const to = setTimeout(() => rej(new Error('took too long to load')), 12000);
-        el.addEventListener('canplay', () => { clearTimeout(to); res(); }, { once: true });
-        el.addEventListener('error', () => { clearTimeout(to); rej(new Error('would not load')); }, { once: true });
-        el.load();
+      const el = new Audio(); el.preload = 'auto'; v.el = el;
+      const ready = (src) => new Promise((res, rej) => {
+        const ok = () => { done(); res(); }, bad = () => { done(); rej(new Error('would not load')); };
+        const to = setTimeout(() => { done(); rej(new Error('took too long to load')); }, 12000);
+        const done = () => { clearTimeout(to); el.removeEventListener('canplay', ok); el.removeEventListener('error', bad); };
+        el.addEventListener('canplay', ok); el.addEventListener('error', bad);
+        el.src = src; el.load();
       });
+      try { await ready(this._url(key)); }
+      catch (e) { if (!this._noLite(key, e)) throw e; await ready(urlOf(key)); }
       ctx.createMediaElementSource(el).connect(g);
       el.addEventListener('ended', () => { v.endAt = Math.min(v.endAt, ctx.currentTime); });
       v.start = (at) => {

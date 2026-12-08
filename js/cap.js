@@ -149,7 +149,47 @@ export function reprintTops() {
   for (const pair of PRINTED.values()) for (const p of pair) if (p && p.size !== T.labels.capPrint) drawPrint(p);
 }
 
-export function linerCanvas(sheet, lines, size, flaw, smudged, contrast = 1) {
+// A note in pen in place of the print: shaky ballpoint capitals, gone over twice.
+function penNote(x, lines, S, seed = (Math.random() * 1e9) | 0) {
+  let s = seed | 0;
+  const rnd = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const rs = () => rnd() * 2 - 1;
+  const longest = Math.max(1, ...lines.map((l) => l.length));
+  const px = Math.min(S * 0.30, (S * 0.74) / (longest * 0.62), (S * 0.62) / (lines.length * 1.15));
+  x.save();
+  x.translate(S / 2, S / 2); x.rotate(-0.09 + rs() * 0.05);
+  x.font = `${Math.round(px)}px "Segoe Print", "Bradley Hand", "Chalkboard SE", "Comic Sans MS", cursive`;
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = x.lineCap = 'round';
+  lines.forEach((line, li) => {
+    const y = (li - (lines.length - 1) / 2) * px * 1.15;
+    const step = px * 0.66, x0 = -((line.length - 1) * step) / 2;
+    [...line].forEach((ch, ci) => {
+      x.save();
+      x.translate(x0 + ci * step + rs() * px * 0.03, y + rs() * px * 0.05 + ci * px * 0.02);
+      x.rotate(rs() * 0.09);
+      // the pen went over it more than once, not quite in the same place
+      for (let k = 0; k < 3; k++) {
+        x.strokeStyle = `rgba(22,34,120,${0.5 + rnd() * 0.3})`; x.lineWidth = px * (0.045 + rnd() * 0.035);
+        x.strokeText(ch, rs() * px * 0.02, rs() * px * 0.02);
+      }
+      x.fillStyle = 'rgba(22,34,120,.55)'; x.fillText(ch, 0, 0);
+      x.restore();
+    });
+  });
+  // underlined, hard
+  const w = longest * px * 0.66;
+  for (let k = 0; k < 2; k++) {
+    x.strokeStyle = `rgba(22,34,120,${0.55 + rnd() * 0.25})`; x.lineWidth = px * 0.05;
+    x.beginPath();
+    const yb = (lines.length / 2) * px * 1.15 - px * 0.12 + k * px * 0.09;
+    x.moveTo(-w * 0.52 + rs() * px * 0.1, yb + rs() * px * 0.04);
+    x.quadraticCurveTo(rs() * w * 0.2, yb + px * 0.12 * rs(), w * 0.5 + rs() * px * 0.1, yb - px * 0.06 + rs() * px * 0.05);
+    x.stroke();
+  }
+  x.restore();
+}
+
+export function linerCanvas(sheet, lines, size, flaw, smudged, contrast = 1, handwritten = false) {
   const S = 512;
   const c = document.createElement('canvas'); c.width = c.height = S;
   const x = c.getContext('2d');
@@ -165,7 +205,8 @@ export function linerCanvas(sheet, lines, size, flaw, smudged, contrast = 1) {
       gr.addColorStop(0, `rgba(250,244,228,${lift})`); gr.addColorStop(1, 'rgba(250,244,228,0)');
       x.fillStyle = gr; x.fillRect(0, 0, S, S);
     }
-    printCap(x, lines, { cx: S / 2, cy: S / 2, r: S / 2 * 0.96, size, flaw, smudged, contrast });
+    if (handwritten) penNote(x, lines.map((l) => String(l).toUpperCase()), S);
+    else printCap(x, lines, { cx: S / 2, cy: S / 2, r: S / 2 * 0.96, size, flaw, smudged, contrast });
   }
   return c;
 }
@@ -180,7 +221,7 @@ export class Cap {
     this.basePos = Float32Array.from(this.geo.attributes.position.array);
     this.linerGeo = base.liner.clone();
     this.linerBase = Float32Array.from(this.linerGeo.attributes.position.array);
-    this.linerTex = new THREE.CanvasTexture(linerCanvas(sheet, entry.lines, entry.size, flaw, entry.smudged, entry.contrast ?? 1));
+    this.linerTex = new THREE.CanvasTexture(linerCanvas(sheet, entry.lines, entry.size, flaw, entry.smudged, entry.contrast ?? 1, entry.handwritten));
     this.linerTex.colorSpace = THREE.SRGBColorSpace; this.linerTex.anisotropy = 8;
     this.linerMat = new THREE.MeshStandardMaterial({ map: this.linerTex, roughness: 0.75, metalness: 0 });
 
@@ -222,6 +263,13 @@ export class Cap {
     deform(this.linerBase, this.linerGeo.attributes.position);
     this.geo.computeVertexNormals();
     this.geo.computeBoundingSphere();
+  }
+
+  // A different message under the same cap (nobody has seen the liner yet): print it afresh.
+  reprint(sheet, entry, flaw = 0.5) {
+    const c = this.linerTex.image;
+    c.getContext('2d').drawImage(linerCanvas(sheet, entry.lines, entry.size, flaw, entry.smudged, entry.contrast ?? 1, entry.handwritten), 0, 0, c.width, c.height);
+    this.linerTex.needsUpdate = true;
   }
 
   // Foam-over: the liner gets soaked in cherry syrup and the print runs until it can't be read.

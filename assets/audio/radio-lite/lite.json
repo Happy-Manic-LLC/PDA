@@ -1,0 +1,32 @@
+{
+  "_help": "Written by tools/import-phone.html: the radio files that have a lighter Opus copy here (same name, .webm). Do not edit by hand; run the tool again.",
+  "kbps": 48,
+  "files": [
+    "music/action-rock-01.mp3",
+    "music/action-rock-02.mp3",
+    "music/hip-hop-groove-01.mp3",
+    "music/hip-hop-groove-02.mp3",
+    "music/instrumental-01.mp3",
+    "music/instrumental-02.mp3",
+    "music/lazy-afternoon-01.mp3",
+    "music/lazy-afternoon-02.mp3",
+    "jingles/cardiac-event.mp3",
+    "jingles/cola-ish.mp3",
+    "jingles/ez-twist.mp3",
+    "jingles/grandpas-original.mp3",
+    "jingles/jackpot-gold.mp3",
+    "jingles/nap-time.mp3",
+    "jingles/regret-zero.mp3",
+    "jingles/smidge.mp3",
+    "jingles/trunk-temp.mp3",
+    "songs/cardiac-event.mp3",
+    "songs/cola-ish.mp3",
+    "songs/ez-twist.mp3",
+    "songs/grandpas-original.mp3",
+    "songs/jackpot-gold.mp3",
+    "songs/nap-time.mp3",
+    "songs/regret-zero.mp3",
+    "songs/smidge.mp3",
+    "songs/trunk-temp.mp3"
+  ]
+}

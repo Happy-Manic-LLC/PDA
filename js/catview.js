@@ -1,3 +1,5 @@
+import { prizeArtHtml } from './prizeart.js';
+import { fitBurst } from './fit.js';
 // The prize catalogue as you read it: a full-screen mail-order spread with pages that flip, a red marker for the
 // thing you are saving for, and an order form you stamp. It only draws and listens: js/catalogue.js keeps the
 // catalogue's memory and js/main.js moves the points. Styles are in index.html (#catalogue).
@@ -25,6 +27,7 @@ const PER_PAGE = 3;
 export class CatView {
   constructor(root, hooks = {}) {
     this.hooks = hooks;
+    this.words = hooks.words || ((s) => s);        // "click" becomes "tap" when a finger is in use (js/main.js)
     this.isOpen = false; this.spread = 0; this.busy = false; this.formId = null; this.pages = [];
     root.insertAdjacentHTML('beforeend', `
       <div id="catalogue">
@@ -60,13 +63,25 @@ export class CatView {
       form: q('.form'), formNo: q('.form .h small'), formRows: q('.form table'), stampbox: q('.form .stampbox'), formFine: q('.form .fine') };
     // it is a page of its own: what you do on it does not reach the desk
     for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'wheel']) el.addEventListener(ev, (e) => e.stopPropagation());
-    el.addEventListener('click', (e) => { e.stopPropagation(); this._click(e); });
+    el.addEventListener('click', (e) => { e.stopPropagation(); if (performance.now() - (this._swiped || -1e9) < 400) return; this._click(e); });
     el.addEventListener('wheel', (e) => { if (!this.formId && Math.abs(e.deltaY) > 20) this.flip(e.deltaY > 0 ? 1 : -1); });
     // The pages turn by their bottom corners: a slight curl at rest, a bigger one on the page the mouse is over; a click
     // on the curl turns the page (the arrow keys do too). No corner where there is no page to turn to (index.html: .corner).
     const book = this.el.book;
     book.addEventListener('pointermove', (e) => { const r = book.getBoundingClientRect(), left = e.clientX < r.left + r.width / 2; book.classList.toggle('hl', left); book.classList.toggle('hr', !left); });
     book.addEventListener('pointerleave', () => book.classList.remove('hl', 'hr'));
+    // with a finger the corners stay curled (index.html) and a swipe across the pages turns them too
+    let sw = null;
+    book.addEventListener('pointerdown', (e) => { sw = e.pointerType === 'touch' ? { x: e.clientX, y: e.clientY, id: e.pointerId } : null; });
+    book.addEventListener('pointerup', (e) => {
+      const s = sw; sw = null;
+      if (!s || s.id !== e.pointerId || this.formId) return;
+      const dx = e.clientX - s.x, dy = e.clientY - s.y;
+      if (Math.abs(dx) < 36 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+      this._swiped = performance.now();          // (the click that follows a swipe is not a tap on whatever was under it)
+      this.flip(dx < 0 ? 1 : -1);
+    });
+    book.addEventListener('pointercancel', () => { sw = null; });
   }
 
   // ---------- open and shut ----------
@@ -78,6 +93,7 @@ export class CatView {
     if (this.isOpen) return;
     this.isOpen = true;
     this.el.root.classList.add('on');
+    this._fit();
     this.el.root.classList.remove('pop'); void this.el.root.offsetWidth; this.el.root.classList.add('pop');
     // while it is open the keyboard belongs to it
     this._key = (e) => {
@@ -133,6 +149,12 @@ export class CatView {
     const a = 2 * s - 1, b = Math.min(2 * s, this.pages.length - 1), last = this.pages.length - 1;
     this.el.where.textContent = s === 0 ? 'THE COVER' : a === b ? `PAGE ${a} OF ${last}` : `PAGES ${a}–${b} OF ${last}`;
     this.hooks.onPage?.(s);
+    this._fit();
+  }
+  // the words in every price star and the cover's starburst are fitted to the star's solid middle (js/fit.js)
+  _fit() {
+    if (!this.isOpen) return;
+    for (const s of this.el.book.querySelectorAll('.price, .gprice, .cv .burst')) fitBurst(s, s.firstElementChild, s.classList.contains('price') ? 0.74 : 0.8, 0.06);
   }
   flip(dir) {
     const to = this.spread + dir;
@@ -151,6 +173,7 @@ export class CatView {
       this._set(left, 2 * to - 1, 'left');
     }
     this.el.book.classList.add('turning');
+    this._fit();
     void leaf.offsetWidth; leaf.classList.add('go');
     this._flipT = setTimeout(() => { this.spread = to; this._show(); leaf.className = 'leaf'; this.el.book.classList.remove('turning'); this.busy = false; }, FLIP_MS);
   }
@@ -194,13 +217,13 @@ export class CatView {
     if (p.kind === 'grand') {
       const it = p.item, m = this.m, st = m.status(it.id), can = !st && m.points >= it.price, circ = m.circled === it.id;
       const frac = Math.min(1, m.points / it.price), togo = Math.max(0, it.price - m.points);
-      const act = st === 'owned' ? 'It is yours. Somehow.' : st ? 'On its way. Clear the driveway.' : can ? '▶ ORDER IT' : circ ? `Circled. Only ${fmt(togo)} points to go.` : 'Click to circle it. Dream big.';
-      return `<div class="gp item ${st ? `st-${st}` : ''} ${can ? 'can' : ''} ${circ ? 'circled' : ''}" data-id="${esc(it.id)}">
+      const act = st === 'owned' ? 'It is yours. Somehow.' : st ? 'On its way. Clear the driveway.' : can ? '▶ ORDER IT' : circ ? `Circled. Only ${fmt(togo)} points to go.` : this.words('Click to circle it. Dream big.');
+      return `<div class="gp item ${st ? `st-${st}` : ''} ${can ? 'can' : ''} ${circ ? 'circled' : ''}" data-id="${esc(it.id)}" data-tip="${esc(`${it.name}\n${it.does || ''}\n${fmt(it.price)} points. ${act}`)}">
           <div class="gk">THE GRAND PRIZE</div>
           <div class="gpic">${this._pic(it)}</div>
           <div class="gname">${esc(it.name)}</div>
           <div class="gprice" style="clip-path:${STAR_BIG}"><div><b>${fmt(it.price)}</b><small>POINTS</small></div></div>
-          <div class="does">${esc(it.does || '')}</div>
+          <div class="does">${this.words(esc(it.does || ''))}</div>
           <div class="gbar"><i style="width:${Math.max(0.6, frac * 100).toFixed(2)}%"></i></div>
           <div class="gtxt">YOU HAVE ${fmt(m.points)}. ${togo ? `ONLY ${fmt(togo)} TO GO.` : 'THAT IS ENOUGH!'}</div>
           <div class="act">${act}</div>
@@ -210,11 +233,11 @@ export class CatView {
     }
     return '';
   }
-  _pic(it) { return it.picture ? `<img src="assets/img/${esc(it.picture)}" alt="" draggable="false">` : `<span class="ico">${esc(it.icon || '?')}</span>`; }
+  _pic(it) { return prizeArtHtml(it, esc); }      // its picture, its drawing (js/prizeart.js) or, for the big stuff, an emoji
   // what sort of prize it is, as a small tag under the name
   _kind(it) {
     const e = it.effect || {}, t = e.type;
-    const say = t === 'toy' ? 'TOY · CLICK IT ON YOUR DESK' : t === 'passive' ? 'ALWAYS ON' : t === 'target' ? 'NEW TARGET IN SHOOTING ROUNDS' : t === 'decoration' ? 'DECORATION'
+    const say = t === 'toy' ? this.words('TOY · CLICK IT ON YOUR DESK') : t === 'passive' ? 'ALWAYS ON' : t === 'target' ? 'NEW TARGET IN SHOOTING ROUNDS' : t === 'decoration' ? 'DECORATION'
       : t === 'consumable' ? `${e.uses} USE${e.uses === 1 ? '' : 'S'}` : '';
     return say ? `<i class="kind k-${esc(t)}">${say}</i>` : '';
   }
@@ -229,10 +252,10 @@ export class CatView {
       : st === 'parcel' ? 'It has arrived! Open the parcel on your desk.'
       : can ? '▶ ORDER IT'
       : circ ? `Circled. ${fmt(it.price - m.points)} points to go.`
-      : `Click to circle it. ${fmt(it.price - m.points)} points to go.`;
-    return `<div class="item ${st ? `st-${st}` : ''} ${can ? 'can' : ''} ${circ ? 'circled' : ''}" data-id="${esc(it.id)}">
+      : this.words(`Click to circle it. ${fmt(it.price - m.points)} points to go.`);
+    return `<div class="item ${st ? `st-${st}` : ''} ${can ? 'can' : ''} ${circ ? 'circled' : ''}" data-id="${esc(it.id)}" data-tip="${esc(`${it.name}\n${[it.does, it.finePrint].filter(Boolean).join(' ')}\n${fmt(it.price)} points. ${act}`)}">
         <div class="pic">${this._pic(it)}</div>
-        <div class="tx"><b class="nm">${esc(it.name)}</b>${this._kind(it)}<span class="does">${esc(it.does || '')}</span><span class="fp">${esc(it.finePrint || '')}</span><span class="act">${act}</span></div>
+        <div class="tx"><b class="nm">${esc(it.name)}</b>${this._kind(it)}<span class="does">${this.words(esc(it.does || ''))}</span><span class="fp">${esc(it.finePrint || '')}</span><span class="act">${act}</span></div>
         <div class="price${it.price >= 100000 ? ' long' : ''}" style="clip-path:${STAR}"><div><b>${fmt(it.price)}</b><small>POINTS</small></div></div>
         ${this._ring(circ)}${this._mark(st)}
       </div>`;

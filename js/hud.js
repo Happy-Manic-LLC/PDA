@@ -1,4 +1,7 @@
 import { PROFILE, FILL_HEIGHT } from './bottle.js';
+import { PRIZE_ART, prizeArt } from './prizeart.js';
+import { jarSvg, capSpot, capSvg, JAR_SLOT } from './capjar.js';
+import { fitBurst, fitLine } from './fit.js';
 
 // HUD: 90s soda-promo stickers in the corners, rebuilt in HTML/CSS with live numbers.
 // Cash + deposit ticks (top left), grand prize points (top right), six-pack (bottom right),
@@ -72,8 +75,8 @@ function fanSpots(n) {
     const span = Math.min(max, (k - 1) * step);
     for (let i = 0; i < k; i++) { const a = (mid + (k > 1 ? span * (i / (k - 1) - 0.5) : 0)) * Math.PI / 180; out.push({ x: Math.sin(a) * r, y: -Math.cos(a) * r }); }
   };
-  arc(n1, 13.5, 19, 31, 93);
-  arc(n - n1, 21.5, 33, 18, 76);
+  arc(n1, 14.5, 14, 30, 92);
+  arc(n - n1, 23.5, 24, 17.5, 72);
   return out;
 }
 // the booklet's three pages, and the word inked on each kind of stamp
@@ -88,6 +91,8 @@ export const SLAM_MS = 170;   // how long a stamp takes to come down (the thunk 
 export class Hud {
   constructor(root) {
     this.root = root;
+    this.words = (s) => s;        // main.js swaps "click" for "tap" here when a finger is in use
+    this.minHit = 0;              // and sets the smallest target a finger may be asked to hit, in pixels
     root.insertAdjacentHTML('beforeend', `
       <div id="cashWrap">
         <div id="cash" class="sticker">
@@ -139,20 +144,26 @@ export class Hud {
         <div class="run"><span class="n">0</span> BOTTLES<br><span class="best">BEST –</span></div>
         <button class="go">RUN! <small>(R)</small></button>
       </div>
-      <div id="away"><div class="t"></div></div>
+      <div id="away"><div class="t"></div>
+        <div id="flush">
+          <div class="rig"><img class="base" src="assets/img/ui/flush-base.webp" alt="" draggable="false"><img class="handle" src="assets/img/ui/flush-handle.webp" alt="" draggable="false"></div>
+          <div class="tip"><i>&#10549;</i> PRESS AND DRAG THE HANDLE DOWN</div>
+          <div class="note"></div>
+        </div>
+      </div>
       <div id="intro">
         <div class="burst1"><div class="in">WIN A<br><b>FIGHTER JET!</b></div></div>
         <div class="pts">7,000,000 POINTS</div>
         <div class="just">JUST DRINK.</div>
         <div class="fine">No purchase necessary.* &nbsp; *Purchase necessary.</div>
-        <button class="coupon"><span class="sc">✂</span>CLICK TO ENTER<small>or press Space</small></button>
+        <button class="coupon"><span class="sc">✂</span><span class="mouseOnly">CLICK</span><span class="touchOnly">TAP</span> TO ENTER<small class="mouseOnly">or press Space</small></button>
       </div>
       <div id="musicCtl"><button class="mute" title="Mute the radio (M)">♪</button><button class="gear" title="Settings: volume, screen, controls (Esc)">⚙ <span>SETTINGS</span> <small>(Esc)</small></button></div>
       <div id="prizes"></div>
       <button id="rocketBtn" title="Light a bottle rocket for your next throw (F)"><span>🚀</span><b>×3</b><em></em><small>(F)</small></button>
       <div id="catMark"><div class="in">ORDER<br>NOW!</div></div>
       <div id="catTip">PRIZE CATALOGUE <small>click to open (C)</small></div>
-      <div id="parcel"><div class="box"><i class="tape"></i><i class="tape2"></i><span class="lbl"><b>TO: YOU</b><small>FRAGILE-ISH</small></span><em class="stp">6-8<br>WEEKS</em></div><div class="tag">A PARCEL! <small>click to open</small></div></div>
+      <div id="parcel"><div class="box"><i class="tape"></i><i class="tape2"></i><span class="lbl"><b>TO: YOU</b><small>FRAGILE-ISH</small></span><em class="stp">6-8<br>WEEKS</em></div><div class="tag">A PARCEL! <small><span class="mouseOnly">click</span><span class="touchOnly">tap</span> to open</small></div></div>
       <div id="titleCard"><div class="t">PLEASE<br>DRINK<br>AGAIN</div><div class="s">you didn't win. keep going.</div></div>
       <div id="shakenTag"><div class="t">SHAKEN!</div><div class="s">tap the bottle to settle it</div><div class="bar"><i></i></div></div>
       <div id="beatRing"><i></i></div>
@@ -198,15 +209,28 @@ export class Hud {
               <h3>SOUND</h3>
               <label class="row"><span>Everything</span><input type="range" min="0" max="100" step="1" data-k="master" aria-label="Volume of everything"><b></b></label>
               <label class="row"><span>Radio music</span><input type="range" min="0" max="100" step="1" data-k="music" aria-label="Radio music volume"><b></b></label>
-              <label class="chk"><input type="checkbox" data-k="mute"><span>Mute the radio <small>(M)</small></span></label>
+              <label class="chk"><input type="checkbox" data-k="mute"><span>Mute the radio <small class="keyOnly">(M)</small></span></label>
               <label class="row"><span>Room tone <small>birds, mower, fridge</small></span><input type="range" min="0" max="100" step="1" data-k="tone" aria-label="Room tone volume"><b></b></label>
               <h3>SCREEN</h3>
               <label class="row"><span>Screen shake</span><input type="range" min="0" max="100" step="1" data-k="shake" aria-label="Screen shake"><b></b></label>
               <label class="chk full"><input type="checkbox" data-k="full"><span>Full screen</span></label>
+              <label class="chk buzz" style="display:none"><input type="checkbox" data-k="buzz"><span>Buzz <small>on a pop and a hit</small></span></label>
             </div>
             <div class="col">
               <h3>CONTROLS</h3>
-              <dl>
+              <dl class="touchOnly">
+                <dt>The cap</dt><dd>Put a finger on its front edge and drag up to pop it. The opener comes to your finger.</dd>
+                <dt>Tap</dt><dd>Tap the popped cap to read it. Tap again to put it down.</dd>
+                <dt>Tap the bottle</dt><dd>Settles a shaken one, a tap at a time.</dd>
+                <dt>Twist-off</dt><dd>Press on the cap and drag right, a few times.</dd>
+                <dt>Shooting round</dt><dd>Drag down anywhere on the lower part of the screen to pull back. The crosshair moves the other way. Let go to throw.</dd>
+                <dt>Hold</dt><dd>Rest a finger on a toy, a prize, a stamp or a button to read what it is. Lifting it does nothing else.</dd>
+                <dt>Six-pack</dt><dd>Tap a bottle in it to pick the next one.</dd>
+                <dt>The desk</dt><dd>Tap the catalogue, the boom box, the backpack, the toys and the flush handle.</dd>
+                <dt>Catalogue</dt><dd>Swipe across the pages, or tap a curled corner, to turn them.</dd>
+                <dt>⚙</dt><dd>This menu. The game waits while it is open.</dd>
+              </dl>
+              <dl class="mouseOnly">
                 <dt>Mouse</dt><dd>Put the opener on the front edge of the cap, hold the button and drag up to pop it.</dd>
                 <dt>Click</dt><dd>Grab the popped cap to read it. Click again to put it down.</dd>
                 <dt>Click the bottle</dt><dd>Settles a shaken one, a tap at a time.</dd>
@@ -251,7 +275,7 @@ export class Hud {
       letters: q('#letters'), tiles: q('#letters .tiles'), prizeBtn: q('#letters .prizes'), prizeN: q('#letters .prizes .n'), ptTicks: q('#ptTicks'),
       beatRing: q('#beatRing'), teach: q('#teach'), brand: q('#brand'),
       bladder: q('#bladder'), bFill: q('#bladder .fill'), bIn: q('#bladder .incoming'), bPct: q('#bladder .pct'),
-      bN: q('#bladder .n'), bBest: q('#bladder .best'), bGo: q('#bladder .go'), away: q('#away'), awayT: q('#away .t'),
+      bN: q('#bladder .n'), bBest: q('#bladder .best'), bGo: q('#bladder .go'), away: q('#away'), awayT: q('#away .t'), flush: q('#flush'), flushRig: q('#flush .rig'), flushHandle: q('#flush .handle'), flushNote: q('#flush .note'),
       card: q('#statsCard'), cardHead: q('#statsCard .head'), cardRows: q('#statsCard .rows'), cardBtn: q('#statsCard .next'),
       stampBtn: q('#stampBtn'), stampN: q('#stampBtn .n'), stampSlams: q('#stampSlams'),
       booklet: q('#booklet'), bookPages: q('#booklet .pages'), bookCount: q('#booklet .count'),
@@ -297,8 +321,12 @@ export class Hud {
       const s = this.shown;
       s.cash += (this.cash - s.cash) * 0.22; if (Math.abs(this.cash - s.cash) < 0.5) s.cash = this.cash;
       s.points += (this.points - s.points) * 0.16; if (Math.abs(this.points - s.points) < 0.5) s.points = this.points;
-      this.el.cashVal.textContent = fmtMoney(Math.round(s.cash));
-      this.el.jetVal.textContent = fmtInt(s.points);
+      const cashT = fmtMoney(Math.round(s.cash)), ptsT = fmtInt(s.points);
+      this.el.cashVal.textContent = cashT;
+      this.el.jetVal.textContent = ptsT;
+      // a number that has outgrown its sticker is made smaller, never cut off (only looked at when it gains or loses a digit)
+      if (cashT.length !== this._cashLen && this.el.cash.offsetWidth) { this._cashLen = cashT.length; fitLine(this.el.cashVal, this.el.cash.offsetWidth * 0.95 - this.el.cashVal.offsetLeft); }
+      if (ptsT.length !== this._ptsLen && this.el.jet.offsetWidth) { this._ptsLen = ptsT.length; this._fitWide(this.el.jetVal); }
       // nearly empty, but never invisible: a sliver of red is the joke
       const f = Math.min(1, s.points / Math.max(1, this.goalItem ? this.goalItem.price : this.goal));      // toward the circled thing, or the jet
       this.el.jetBar.style.width = `${Math.max(1.6, f * 100)}%`;
@@ -338,6 +366,7 @@ export class Hud {
     const it = this.goalItem, e = this.el, ready = !!it && this.points >= it.price;
     e.jetLbl.textContent = it ? 'SAVING FOR' : 'GRAND PRIZE';
     e.jetSub.textContent = it ? (ready ? `${it.name}: ORDER IT NOW!` : `${it.name} · ${fmtInt(it.price)} PTS`) : `OF ${fmtInt(this.goal)} PTS`;
+    this._fitWide(e.jetSub);
     e.jet.classList.toggle('saving', !!it); e.jet.classList.toggle('ready', ready);
   }
 
@@ -348,7 +377,7 @@ export class Hud {
   // (what: 'cat' = the catalogue, 'deck' = the boom box)
   catTip(on, u = 0, v = 0, what = 'cat') {
     const el = this.el.catTip;
-    if (on && el._what !== what) { el._what = what; el.innerHTML = what === 'deck' ? 'TAPE DECK <small>click to open (T)</small>' : 'PRIZE CATALOGUE <small>click to open (C)</small>'; }
+    if (on && el._what !== what) { el._what = what; el.innerHTML = this.words(what === 'deck' ? 'TAPE DECK <small>click to open (T)</small>' : 'PRIZE CATALOGUE <small>click to open (C)</small>'); }
     this._at(el, on, u, v);
   }
   // a parcel sitting on the desk (its bottom middle at u, v); parcelDrop() makes it fall in, parcelOpen() bursts it
@@ -364,7 +393,8 @@ export class Hud {
     const p = this.el.parcel;
     if (!p.classList.contains('on') || p.classList.contains('open')) return false;
     const r = p.querySelector('.box').getBoundingClientRect(), f = this.root.getBoundingClientRect();
-    return x >= r.left - f.left - 6 && x <= r.right - f.left + 6 && y >= r.top - f.top - 6 && y <= r.bottom - f.top + 6;
+    const px = 6 + this._pad(r.width), py = 6 + this._pad(r.height);
+    return x >= r.left - f.left - px && x <= r.right - f.left + px && y >= r.top - f.top - py && y <= r.bottom - f.top + py;
   }
 
   _wireRocket() {
@@ -392,28 +422,37 @@ export class Hud {
         add(p.art?.[0], 'a', 'hasArt'); add(p.art?.[1], 'b', 'hasAlt');
         // or its picture from the catalogue (assets/img/prizes, or wherever the item's `picture` points)
         if (!p.art?.[0] && p.pic) { const im = new Image(); im.className = 'art a'; im.draggable = false; im.src = `assets/img/${p.pic}`; e.querySelector('.in').append(im); e.classList.add('hasArt', 'pic'); }
+        // or, until it has a picture, its drawing (js/prizeart.js)
+        else if (!p.art?.[0] && PRIZE_ART[p.id]) { const box = e.querySelector('.in'); box.insertAdjacentHTML('beforeend', prizeArt(p.id)); box.lastElementChild.classList.add('art', 'a'); e.classList.add('hasArt', 'pic', 'drawn'); }
         e._fx = '';
       }
-      const cls = `prz ${p.cls || ''} ${e.classList.contains('hasArt') ? 'hasArt' : ''} ${e.classList.contains('hasAlt') ? 'hasAlt' : ''} ${e.classList.contains('pic') ? 'pic' : ''} ${e._fx}`;
+      const cls = `prz ${p.cls || ''} ${e.classList.contains('hasArt') ? 'hasArt' : ''} ${e.classList.contains('hasAlt') ? 'hasAlt' : ''} ${e.classList.contains('pic') ? 'pic' : ''} ${e.classList.contains('drawn') ? 'drawn' : ''} ${e._fx}`;
       if (e._cls !== cls) { e.className = cls; e._cls = cls; }
       e.style.left = `${(p.u * 100).toFixed(2)}%`; e.style.top = `${(p.v * 100).toFixed(2)}%`;
       e.style.setProperty('--size', p.size || 1); e.style.setProperty('--blur', (p.blur || 0).toFixed(2));
       const n = e.querySelector('.n'), tag = e.querySelector('.tag');
       if (n.textContent !== (p.n || '')) n.textContent = p.n || '';
-      if (tag.textContent !== (p.tag || '')) tag.textContent = p.tag || '';
+      const tg = this.words ? this.words(p.tag || '') : p.tag || '';
+      if (tag.textContent !== tg) tag.textContent = tg;
     }
     for (const [id, e] of have) if (!seen.has(id)) { e.remove(); have.delete(id); }
   }
-  // which prize is at that point (pixels from the frame's corner), if any
+  // how much to add on each side of something this many pixels across, so a finger has at least minHit to aim at
+  _pad(size) { return Math.max(0, ((this.minHit || 0) - size) / 2); }
+  // which prize is at that point (pixels from the frame's corner), if any (the nearest, when a finger's margins overlap)
   prizeHit(x, y) {
     if (!this._prz) return null;
     const f = this.root.getBoundingClientRect();
+    let best = null, bd = Infinity;
     for (const [id, e] of this._prz) {
       if (!e.classList.contains('click')) continue;
-      const r = e.querySelector('.in').getBoundingClientRect();
-      if (x >= r.left - f.left && x <= r.right - f.left && y >= r.top - f.top && y <= r.bottom - f.top) return id;
+      const r = e.querySelector('.in').getBoundingClientRect(), px = this._pad(r.width), py = this._pad(r.height);
+      if (x >= r.left - f.left - px && x <= r.right - f.left + px && y >= r.top - f.top - py && y <= r.bottom - f.top + py) {
+        const d = Math.hypot(x - ((r.left + r.right) / 2 - f.left), y - ((r.top + r.bottom) / 2 - f.top));
+        if (d < bd) { bd = d; best = id; }
+      }
     }
-    return null;
+    return best;
   }
   // its middle, in pixels from the frame's corner (where a fed cap flies to)
   prizePoint(id) {
@@ -432,8 +471,11 @@ export class Hud {
     clearTimeout(e._fxT); e._fxT = setTimeout(() => { e._fx = ''; e.classList.remove(fx); e._cls = null; }, 700);
   }
   // ---------- the backpack ----------
-  // Once you own a few things they live in a backpack on the desk. o = null (no backpack), or
-  // { u, v, size, open, hot (an item's id, 'bag' or null), badge (how many of them want you),
+  // Once you own a few things they live in a backpack. It stands below the bottom edge of the view, by your chair,
+  // with only its top showing and its zip open a little: the back of the bag is the whole picture lifted a touch, the
+  // front panel is the same picture cut along the zip, and the dark between them is the way in.
+  // o = null (no backpack), or
+  // { u (across the view), peek (how much of it shows), size, open, hot (an item's id, 'bag' or null), badge (how many of them want you),
   //   items: [{ id, icon, pic, name, does, note, chip, cls }] } in the order of their number keys.
   // Like the prizes it takes no clicks itself: main.js asks bagHit() what is under the mouse.
   bag(o) {
@@ -441,21 +483,26 @@ export class Hud {
     if (!o) { if (e && e._cls) { e.className = ''; e._cls = ''; } return; }
     if (!e) {
       e = this._bag = document.createElement('div'); e.id = 'bag';
-      e.innerHTML = '<div class="pack"><img src="assets/img/ui/backpack.webp" alt="" draggable="false"><b class="bdg"></b><em class="tag"></em></div><div class="fan"></div><div class="tip"><b></b><span></span><i></i></div>';
+      const pic = '<img src="assets/img/ui/backpack.webp" alt="" draggable="false">';
+      e.innerHTML = `<div class="fan"></div><div class="pack"><div class="back">${pic}</div><div class="hole"></div><div class="peek"></div><div class="front">${pic}</div></div><b class="bdg"></b><em class="tag"></em><div class="tip"><b></b><span></span><i></i></div>`;
       this.el.prizes.after(e);
       this._bagIt = new Map(); e._key = null; e._cls = '';
     }
     const fan = e.querySelector('.fan'), key = o.items.map((i) => i.id).join(' ');
     if (key !== e._key) {
       e._key = key; fan.replaceChildren(); this._bagIt.clear();
+      const art = (it) => (it.pic ? `<img src="assets/img/${it.pic}" alt="" draggable="false">` : prizeArt(it.id) || '<span class="ico"></span>');
+      // two or three of the things show in the open zip
+      e.querySelector('.peek').innerHTML = o.items.filter((it) => it.pic || PRIZE_ART[it.id]).slice(0, 3).map((it, i) => `<i style="--i:${i}">${art(it)}</i>`).join('');
       const spots = fanSpots(o.items.length);
       // the tooltip goes above the whole fan, so it never covers a thing you might want next
       e._tip = spots.length ? { x: spots.reduce((a, p) => a + p.x, 0) / spots.length, y: Math.min(...spots.map((p) => p.y)) - 4.3 } : { x: 0, y: 0 };
       o.items.forEach((it, i) => {
         const d = document.createElement('div');
         d.dataset.id = it.id;
-        d.innerHTML = `<div class="in">${it.pic ? `<img src="assets/img/${it.pic}" alt="" draggable="false">` : '<span class="ico"></span>'}</div><kbd>${i < 9 ? i + 1 : ''}</kbd><b class="chip"></b>`;
-        if (!it.pic) d.querySelector('.ico').textContent = it.icon || '?';
+        d.innerHTML = `<div class="in">${art(it)}</div><kbd>${i < 9 ? i + 1 : ''}</kbd><b class="chip"></b>`;
+        if (d.querySelector('.ico')) d.querySelector('.ico').textContent = it.icon || '?';
+        d.style.setProperty('--r', `${[-7, 5, -3, 8, -6, 4, -8, 6, -4][i % 9]}deg`);
         d.style.setProperty('--x', `${spots[i].x.toFixed(2)}em`); d.style.setProperty('--y', `${spots[i].y.toFixed(2)}em`); d.style.setProperty('--d', `${(i * 0.04).toFixed(2)}s`);
         d._at = spots[i]; d._fx = '';
         fan.appendChild(d); this._bagIt.set(it.id, d);
@@ -463,10 +510,10 @@ export class Hud {
     }
     const cls = `on${o.open ? ' open' : ''}${o.hot === 'bag' ? ' hot' : ''}`;
     if (e._cls !== cls) { e.className = cls; e._cls = cls; }
-    e.style.left = `${(o.u * 100).toFixed(2)}%`; e.style.top = `${(o.v * 100).toFixed(2)}%`; e.style.setProperty('--size', o.size || 1);
+    e.style.left = `${(o.u * 100).toFixed(2)}%`; e.style.top = '100%'; e.style.setProperty('--size', o.size || 1); e.style.setProperty('--peek', (o.peek || 0.45).toFixed(3));
     const set = (el, t) => { if (el.textContent !== t) el.textContent = t; };
     set(e.querySelector('.bdg'), o.badge ? String(o.badge) : '');
-    set(e.querySelector('.tag'), o.open ? 'click a thing to use it' : 'BACKPACK: click to open (I)');
+    set(e.querySelector('.tag'), o.open ? 'click a thing to use it' : 'YOUR BACKPACK: reach in (I)');
     let hot = null;
     for (const it of o.items) {
       const d = this._bagIt.get(it.id), c = `it ${it.cls || ''}${o.open && o.hot === it.id ? ' hot' : ''} ${d._fx}`;
@@ -477,8 +524,8 @@ export class Hud {
     const tip = e.querySelector('.tip');
     tip.classList.toggle('on', !!hot);
     if (hot) {
-      tip.style.left = `${e._tip.x.toFixed(2)}em`; tip.style.top = `${(e._tip.y - 5.5).toFixed(2)}em`;
-      set(tip.querySelector('b'), hot.name || ''); set(tip.querySelector('span'), hot.does || ''); set(tip.querySelector('i'), hot.note || '');
+      tip.style.left = `${e._tip.x.toFixed(2)}em`; tip.style.top = `${(e._tip.y - (29.65 * (o.peek || 0.45) - 3)).toFixed(2)}em`;
+      set(tip.querySelector('b'), hot.name || ''); set(tip.querySelector('span'), hot.does || ''); set(tip.querySelector('i'), this.words ? this.words(hot.note || '') : hot.note || '');
     }
   }
   // what of the backpack is at that point (pixels from the frame's corner): an item's id (when it is open), 'bag', or null
@@ -488,10 +535,10 @@ export class Hud {
     const f = this.root.getBoundingClientRect(), px = x + f.left, py = y + f.top;
     if (e._cls.includes('open')) for (const [id, d] of this._bagIt) {
       const r = d.getBoundingClientRect();
-      if (Math.hypot(px - (r.left + r.right) / 2, py - (r.top + r.bottom) / 2) <= r.width / 2) return id;
+      if (Math.hypot(px - (r.left + r.right) / 2, py - (r.top + r.bottom) / 2) <= Math.max(r.width, this.minHit || 0) / 2) return id;
     }
     const r = e.querySelector('.pack').getBoundingClientRect();
-    return px >= r.left + r.width * 0.1 && px <= r.right - r.width * 0.1 && py >= r.top + r.height * 0.04 && py <= r.bottom ? 'bag' : null;
+    return px >= r.left + r.width * 0.06 && px <= r.right - r.width * 0.06 && py >= r.top - r.height * 0.08 && py <= r.bottom ? 'bag' : null;
   }
   // the element that stands for a thing in the backpack: itself when the backpack is open, the backpack when it is shut
   _bagEl(id) {
@@ -562,13 +609,7 @@ export class Hud {
   // ---------- the cap jar and shooting rounds ----------
   _roundInit() {
     this.root.insertAdjacentHTML('beforeend', `
-      <div id="jar" class="sticker">
-        <div class="paper"></div>
-        <div class="lbl">CAP JAR</div>
-        <div class="glass"><div class="lid"></div><div class="caps"></div></div>
-        <div class="val">0 / 6</div>
-        <div class="full">FULL!</div>
-      </div>
+      <div id="capJar" class="off"><div class="in">${jarSvg()}</div></div>
       <div id="round">
         <div class="score sticker"><div class="paper"></div><div class="lbl">SHOOTING ROUND</div><div class="pts">0</div></div>
         <div class="ammo"></div>
@@ -578,30 +619,46 @@ export class Hud {
       <div id="fly"><svg viewBox="-20 -20 40 40"><g class="wings"><ellipse class="w1" cx="-7" cy="-7" rx="9" ry="5"/><ellipse class="w2" cx="7" cy="-7" rx="9" ry="5"/></g>
         <ellipse cx="0" cy="3" rx="5" ry="8" class="body"/><circle cx="0" cy="-6" r="4.2" class="body"/><circle cx="-2.2" cy="-7" r="1.7" class="eye"/><circle cx="2.2" cy="-7" r="1.7" class="eye"/></svg></div>`);
     const q = (x) => this.root.querySelector(x);
-    Object.assign(this.el, { jar: q('#jar'), jarCaps: q('#jar .caps'), jarVal: q('#jar .val'), round: q('#round'), roundPts: q('#round .pts'),
+    Object.assign(this.el, { jar: q('#capJar'), jarIn: q('#capJar .in'), jarCaps: q('#capJar .caps'), jarVal: q('#capJar .cnt'), round: q('#round'), roundPts: q('#round .pts'),
       ammo: q('#round .ammo'), combo: q('#round .combo'), pops: q('#roundPops'), fly: q('#fly') });
-    torn(q('#jar .paper')); torn(q('#round .paper'));
+    torn(q('#round .paper'));
   }
-  // caps in the jar; added = one just went in
-  setJar(n, size, added = false) {
-    const e = this.el;
-    if (n > 0 || added) e.jar.classList.add('shown');
-    let html = '';
-    for (let i = 0; i < n; i++) html += `<i style="--x:${((i * 37) % 5) * 0.9 - 1.8}em;--y:${Math.floor(i * 0.55) * 1.05}em;--r:${(i * 53) % 360}deg"></i>`;
-    e.jarCaps.innerHTML = html;
-    e.jarVal.textContent = `${n} / ${size}`;
-    e.jar.classList.toggle('isFull', n >= size);
-    if (added) { restart(e.jar, 'bump'); if (e.jarCaps.lastElementChild) e.jarCaps.lastElementChild.classList.add('drop'); }
+  // The cap jar on the desk (js/capjar.js draws it). n caps in a jar that holds size; added = one just dropped in;
+  // tops = the picture on each cap's top (its brand's), where there is one.
+  setJar(n, size, added = false, tops = []) {
+    const e = this.el, key = `${size}|${tops.slice(0, n).join(',')}`;
+    // only touch the caps that changed, so the ones lying there do not flicker
+    if (e.jarCaps._key !== key || e.jarCaps.childElementCount > n) {
+      const have = e.jarCaps._size === size ? Math.min(e.jarCaps.childElementCount, n) : 0;
+      while (e.jarCaps.childElementCount > have) e.jarCaps.lastElementChild.remove();
+      let html = '';
+      for (let i = have; i < n; i++) html += capSvg(capSpot(i, size), tops[i] || '');
+      if (html) e.jarCaps.insertAdjacentHTML('beforeend', html);
+      e.jarCaps._key = key; e.jarCaps._size = size;
+      if (added && e.jarCaps.lastElementChild) e.jarCaps.lastElementChild.classList.add('drop');
+    }
+    const txt = `${n}/${size}`;
+    if (e.jarVal.textContent !== txt) e.jarVal.textContent = txt;
+    e.jar.classList.toggle('isFull', n >= size && size > 0);
+    if (added) restart(e.jarIn, n >= size ? 'rattle' : 'bump');
   }
-  // where a cap should fly to get into the jar (px in the frame)
+  // where it stands: null hides it; { u, v (its base, across and down the view), size }
+  jarAt(o) {
+    const e = this.el.jar;
+    e.classList.toggle('off', !o);
+    if (!o) return;
+    e.style.left = `${(o.u * 100).toFixed(2)}%`; e.style.top = `${(o.v * 100).toFixed(2)}%`;
+    e.style.setProperty('--size', o.size || 1);
+  }
+  // where a cap should fly to get into the jar: the slot in its lid (px in the frame)
   jarPoint() {
-    const fr = this.root.getBoundingClientRect(), r = this.el.jar.querySelector('.glass').getBoundingClientRect();
-    return { x: r.left + r.width / 2 - fr.left, y: r.top + r.height * 0.45 - fr.top };
+    const fr = this.root.getBoundingClientRect(), r = this.el.jarIn.getBoundingClientRect();
+    return { x: r.left + r.width * JAR_SLOT.x - fr.left, y: r.top + r.height * JAR_SLOT.y - fr.top };
   }
   // the round panel: { on, points, ammo, combo }
   round({ on, points, ammo, combo } = {}) {
     const e = this.el;
-    if (on !== undefined) { e.round.classList.toggle('on', on); e.jar.classList.toggle('away', on); this.root.classList.toggle('inRound', on); }
+    if (on !== undefined) { e.round.classList.toggle('on', on); this.root.classList.toggle('inRound', on); }
     if (points !== undefined) {
       if (e.roundPts.textContent !== fmtInt(points)) { e.roundPts.textContent = fmtInt(points); if (points) restart(e.round.querySelector('.score'), 'bump'); }
     }
@@ -679,8 +736,17 @@ export class Hud {
       s.addEventListener('pointerdown', (e) => {
         const el = e.target.closest('.slot');
         if (!el) return;
-        e.stopPropagation(); e.preventDefault();
+        e.stopPropagation();
+        if (e.pointerType === 'touch') { this._pickDown = false; return; }      // a finger picks on the tap, so a long press can read the label first
+        e.preventDefault(); this._pickDown = true;
         this.onPick?.(+el.dataset.i);
+      });
+      s.addEventListener('click', (e) => {
+        const el = e.target.closest('.slot');
+        if (!el) return;
+        e.stopPropagation();
+        if (!this._pickDown) this.onPick?.(+el.dataset.i);
+        this._pickDown = false;
       });
     }
     if (arrive) restart(this.el.pack, 'arrive');
@@ -692,8 +758,17 @@ export class Hud {
     this.el.pack.classList.toggle('choose', choosing);
   }
 
+  // A line as wide as its sticker and centred in it (the big number on the grand prize panel): if its words spill past
+  // the sides it is made smaller. (font-size in an inline style: these two lines have no --fit in their rule.)
+  _fitWide(el, share = 0.92) {
+    if (!el || !el.clientWidth) return;
+    el.style.fontSize = '';
+    const room = el.clientWidth * share, w = el.scrollWidth;
+    if (w > room) el.style.fontSize = `${(parseFloat(getComputedStyle(el).fontSize) * room / w).toFixed(2)}px`;
+  }
   // { title, sub, fine, win }  title/sub go in the yellow box, fine print underneath
   callout({ title = '', sub = '', fine = '', win = false, hold = 4.5 } = {}) {
+    if (this.words) { title = this.words(title); sub = this.words(sub); fine = this.words(fine); }
     const e = this.el;
     e.t1.textContent = title; e.t2.textContent = sub;
     e.t2.style.display = sub ? '' : 'none';
@@ -704,6 +779,10 @@ export class Hud {
     torn(e.box.querySelector('.paper'), 2.5, 7);
     e.callout.classList.remove('hide');
     restart(e.callout, 'show');
+    // a long title stays on the screen: it is made smaller, not cut off by the edge
+    const room = this.root.clientWidth * 0.9 - e.burst.offsetWidth - (e.box.offsetWidth - Math.max(e.t1.offsetWidth, e.t2.offsetWidth));
+    e.t1.style.setProperty('--fit', 1); e.t2.style.setProperty('--fit', 1);
+    fitLine(e.t1, room); fitLine(e.t2, room);
     clearTimeout(this.calloutTimer);
     if (hold > 0) this.calloutTimer = setTimeout(() => this.hideCallout(), hold * 1000);
   }
@@ -809,7 +888,13 @@ export class Hud {
   }
 
   // ---------- opening ----------
-  intro(on) { this.el.intro.classList.toggle('on', on); if (on) restart(this.el.intro, 'play'); }
+  intro(on) {
+    this.el.intro.classList.toggle('on', on);
+    if (!on) return;
+    restart(this.el.intro, 'play');
+    const b = this.el.intro.querySelector('.burst1');
+    fitBurst(b, b?.querySelector('.in'), 0.65, 0.08);      // (its inner points are at 33% of its width from the middle: see #intro .burst1)
+  }
   titleCard() {
     const t = this.el.titleCard;
     restart(t, 'show');
@@ -848,7 +933,76 @@ export class Hud {
   away(on, text = '', calm = false) {
     this.el.away.classList.toggle('on', on);
     this.el.away.classList.toggle('calm', calm);
-    if (text) { this.el.awayT.textContent = text; restart(this.el.awayT, 'pop'); }
+    if (on && this.el.awayT.textContent !== text) this.el.awayT.textContent = text;
+    if (on && text) restart(this.el.awayT, 'pop');
+    if (!on) this.flush(null);
+  }
+
+  // ---------- the flush handle ----------
+  // In the bathroom you flush by hand: press the handle and drag it down, and it turns about its round end. Past
+  // catchDeg it catches (onCatch(n): n = 1 for the first time, 2 for the next...) and springs back by itself.
+  // { jammed } shows it stuck part of the way down: it only wobbles (onTug when you try). null takes it away.
+  // o: { catchDeg, hint (show the first-time line), jammed, size, onCatch, onTug }
+  flush(o) {
+    const el = this.el.flush, h = this.el.flushHandle;
+    if (!o) { el.classList.remove('on'); this._flush = null; return; }
+    const JAM = 37;
+    const s = this._flush = { o, a: o.jammed ? JAM : 0, v: 0, drag: null, armed: true, n: 0, rest: o.jammed ? JAM : 0, last: performance.now() };
+    el.style.setProperty('--size', o.size || 1);
+    el.className = `on${o.jammed ? ' jammed' : ''}${o.hint ? ' hint' : ''}`;
+    this.flushNote('');
+    const show = () => { h.style.transform = `rotate(${s.a.toFixed(2)}deg)`; };
+    show();
+    const pivot = () => { const r = this.el.flushRig.getBoundingClientRect(); return { x: r.left, y: r.top }; };   // (the rig is a point: the handle's round end)
+    const angleAt = (e) => { const p = pivot(); return Math.atan2(e.clientY - p.y, e.clientX - p.x) * 180 / Math.PI; };
+    if (!this._flushWired) {
+      this._flushWired = true;
+      h.addEventListener('pointerdown', (e) => {
+        const f = this._flush;
+        if (!f || e.button !== 0) return;
+        e.preventDefault(); e.stopPropagation();
+        try { h.setPointerCapture(e.pointerId); } catch { /* fine without */ }
+        f.drag = { p0: angleAt(e), a0: f.a }; f.armed = true;
+        el.classList.add('held'); el.classList.remove('hint');
+        if (f.o.jammed) f.o.onTug?.();
+      });
+      h.addEventListener('pointermove', (e) => {
+        const f = this._flush;
+        if (!f?.drag) return;
+        let d = angleAt(e) - f.drag.p0;
+        d = ((d + 540) % 360) - 180;
+        if (f.o.jammed) { f.a = f.rest + Math.max(-2.5, Math.min(3.5, d * 0.12)); return; }   // it gives a hair, no more
+        const stop = (f.o.catchDeg || 60) + 5;
+        let a = f.drag.a0 + d;
+        if (a < 0) a *= 0.2;                                 // it does not go up
+        f.a = Math.min(stop, a); f.v = 0;
+        if (f.armed && f.a >= (f.o.catchDeg || 60)) {
+          // it catches: let go of it, and it springs back by itself
+          f.armed = false; f.drag = null; f.v = -260; f.n++;
+          el.classList.remove('held'); restart(el, 'clunk');
+          f.o.onCatch?.(f.n);
+        }
+      });
+      const up = () => { const f = this._flush; if (f) f.drag = null; el.classList.remove('held'); };
+      h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up); h.addEventListener('lostpointercapture', up);
+    }
+    // the spring that carries it home (a little wobble as it gets there)
+    const step = (now) => {
+      if (this._flush !== s) return;
+      const dt = Math.min(0.033, (now - s.last) / 1000); s.last = now;
+      if (!s.drag) {
+        const k = s.o.jammed ? 520 : 230, c = s.o.jammed ? 26 : 13;
+        s.v += (-(s.a - s.rest) * k - s.v * c) * dt; s.a += s.v * dt;
+      }
+      show();
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+  // the small line under the handle ('' takes it away)
+  flushNote(text) {
+    const n = this.el.flushNote;
+    if (n.textContent !== text) { n.textContent = text; if (text) restart(n, 'in'); else n.classList.remove('in'); }
   }
 
   // ---------- proof of purchase stamps ----------
@@ -857,7 +1011,7 @@ export class Hud {
   setMusic(vol, mute) {
     const e = this.el, off = !!mute || vol <= 0;
     e.music.classList.toggle('muted', off);
-    e.musicBtn.title = off ? 'The radio is muted: click to turn it back on (M)' : 'Mute the radio (M)';
+    e.musicBtn.title = this.words(off ? 'The radio is muted: click to turn it back on (M)' : 'Mute the radio (M)');
     if (this.settingsOpen) this.setSettings({ music: vol, mute: !!mute });
   }
 
@@ -887,6 +1041,7 @@ export class Hud {
     }
     if (values.mute !== undefined) s.classList.toggle('muted', !!values.mute);
     if (values.canFull !== undefined) s.querySelector('.chk.full').style.display = values.canFull ? '' : 'none';
+    if (values.canBuzz !== undefined) s.querySelector('.chk.buzz').style.display = values.canBuzz ? '' : 'none';
   }
   closeSettings() {
     if (!this.settingsOpen) return;
@@ -939,7 +1094,8 @@ export class Hud {
       const cls = o.at ? 'got' : secret ? 'secret' : 'locked';
       const bar = !o.at && !secret && o.counted ? `<div class="pr"><div class="pg"><i style="width:${Math.round(o.frac * 100)}%"></i></div><span class="ct">${fmtInt(o.have)} / ${fmtInt(o.need)}</span></div>` : '';
       const note = o.at ? `STAMPED ${date(o.at).toUpperCase()}${o.reward ? ` · ${o.reward}` : ''}` : secret ? '' : o.reward ? `REWARD: ${o.reward}` : '';
-      return `<div class="slot ${cls} ${o.kind}" style="--r:${tilt(o.id)}deg">`
+      const tip = secret ? '? ? ?\nA secret stamp. Keep drinking.' : `${o.name}\n${o.text}${!o.at && o.counted ? `\n${fmtInt(o.have)} of ${fmtInt(o.need)}` : ''}${note ? `\n${note}` : ''}`;
+      return `<div class="slot ${cls} ${o.kind}" style="--r:${tilt(o.id)}deg" data-tip="${String(tip).replace(/<[^>]*>/g, '').replace(/&/g, '&amp;').replace(/"/g, '&quot;')}">`
         + `<div class="box">${o.at ? `<div class="ink"><b>★</b><span>${INK_WORD[o.kind] || 'STAMPED'}</span></div>` : `<span>${secret ? '?' : 'PLACE<br>STAMP<br>HERE'}</span>`}</div>`
         + `<div class="tx"><b class="nm">${secret ? '? ? ?' : o.name}${o.hidden && !secret ? '<small>SECRET</small>' : ''}</b>`
         + `<span class="ds">${secret ? 'A secret stamp. Keep drinking.' : o.text}</span>${bar}${note ? `<span class="rw">${note}</span>` : ''}</div></div>`;
@@ -956,6 +1112,7 @@ export class Hud {
     if (!this.bookletOpen) {
       this.bookletOpen = true;
       b.classList.add('on'); restart(b, 'pop');
+      fitBurst(b.querySelector('.burst'), b.querySelector('.burst .in'), 0.7, 0.08);
       this.el.bookPages.scrollTop = 0;
       // while it is open the keyboard belongs to it: Esc or B shuts it, nothing else gets through to the game
       this._bookKey = (e) => {

@@ -1,14 +1,17 @@
 // Prize table: loaded from config/prizes.json, rolled by weight when a bottle is made.
+// (The caps that talk back, "messages" in the same file, are js/capwriter.js: one may take a losing cap's place.)
+import { capWriter } from './capwriter.js';
 const FALLBACK = {
   grandPrize: { name: 'FIGHTER JET', points: 7000000 },
   entries: [{ id: 'please-drink-again', lines: ['PLEASE', 'DRINK', 'AGAIN'], size: 'big', weight: 1 }],
 };
-const LIMITS = { big: { lines: 3, chars: 9 }, small: { lines: 4, chars: 13 } };
+export const LIMITS = { big: { lines: 3, chars: 9 }, small: { lines: 4, chars: 13 } };
 
 export const prizes = {
   table: FALLBACK,
   last: null,       // id of the last cap rolled
   queued: null,     // id forced for the next cap (a "next" chain, or the debug picker)
+  wasQueued: false, // the last cap rolled was one of those
 
   async load() {
     try {
@@ -18,10 +21,12 @@ export const prizes = {
       if (!Array.isArray(t.entries) || !t.entries.length) throw new Error('no entries');
       this.table = { ...t, grandPrize: t.grandPrize || FALLBACK.grandPrize, entries: t.entries };
       this.validate();
+      capWriter.load(this.table, LIMITS);
       return true;
     } catch (e) {
       console.warn('Could not load config/prizes.json, using a single PLEASE DRINK AGAIN cap.', e);
       this.table = FALLBACK;
+      capWriter.load(this.table, LIMITS);
       return false;
     }
   },
@@ -32,7 +37,7 @@ export const prizes = {
       if (!LIMITS[e.size]) console.warn(`Prize "${e.id}": size should be big or small`);
       if (e.lines.length > lim.lines) console.warn(`Prize "${e.id}": ${e.lines.length} lines, ${e.size} fits ${lim.lines}`);
       for (const l of e.lines) {
-        const len = l.replace(/\{count\}/g, '99TH').length;
+        const len = l.replace(/\{count\}/g, '99').replace(/\{nth\}/g, '99TH').replace(/\{time\}/g, '12:00AM').length;
         if (len > lim.chars) console.warn(`Prize "${e.id}": "${l}" is ${len} characters, ${e.size} fits about ${lim.chars} (it will print smaller)`);
       }
       if (e.next && !this.get(e.next)) console.warn(`Prize "${e.id}": next "${e.next}" not found`);
@@ -49,6 +54,7 @@ export const prizes = {
   roll(ctx = {}) {
     let pick = null;
     if (this.queued) { pick = this.get(this.queued); this.queued = null; }
+    this.wasQueued = !!pick;
     if (!pick) {
       const ok = (e) => (e.weight || 0) > 0 && (!e.onlyIf || ctx[e.onlyIf]);
       let pool = this.table.entries.filter((e) => ok(e) && this.inTable(e, ctx.table));

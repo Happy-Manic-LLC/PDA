@@ -47,8 +47,8 @@ export class FxLayer {
   get busy() { return this.sparks.length + this.smokes.length + this.rings.length + this.balls.length + this.crackles.length > 0 || this.flashA > 0.004; }
 
   // ---------- particles ----------
-  spark(x, y, vx, vy, life, rgb, size = 2, grav = 900, drag = 1.6) { if (this.sparks.length < 700) this.sparks.push({ x, y, vx, vy, t: 0, life, rgb, size, grav, drag }); }
-  puff(x, y, vx, vy, life, r0, r1, a = 0.5, tone = 0) { if (this.smokes.length < 160) this.smokes.push({ x, y, vx, vy, t: 0, life, r0, r1, a, tone, spin: rand(0, TAU) }); }
+  spark(x, y, vx, vy, life, rgb, size = 2, grav = 900, drag = 1.6) { if (this.sparks.length < 700 * (this.quality ?? 1) && Math.random() < (this.quality ?? 1)) this.sparks.push({ x, y, vx, vy, t: 0, life, rgb, size, grav, drag }); }
+  puff(x, y, vx, vy, life, r0, r1, a = 0.5, tone = 0) { if (this.smokes.length < 160 * (this.quality ?? 1) && Math.random() < (this.quality ?? 1)) this.smokes.push({ x, y, vx, vy, t: 0, life, r0, r1, a, tone, spin: rand(0, TAU) }); }
   ring(x, y, r0, r1, life, rgb, w) { this.rings.push({ x, y, r0, r1, t: 0, life, rgb, w }); }
   flash(a, rgb = '255,246,214') { if (a > this.flashA) { this.flashA = a; this.flashRgb = rgb; } }
 

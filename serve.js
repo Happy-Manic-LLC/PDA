@@ -1,6 +1,8 @@
 // Please Drink Again: tiny local server (no dependencies).
 // Run with:  npm start      (from this folder)
 //       or:  node serve.js
+//       or:  npm run phone  (node serve.js --lan): also reachable from a phone on the same Wi-Fi, at the address it prints.
+//            Only this computer may save anything (tuning, room, art): a phone can play, nothing more.
 // Serves the game and lets the debug panel's "Save as defaults" button
 // write config/tuning.json. GitHub Pages serves the same files without this.
 
@@ -11,6 +13,7 @@ const { exec } = require('child_process');
 
 const ROOT = __dirname;
 const DEBUG = process.argv.includes('--debug');
+const LAN = process.argv.includes('--lan');
 const TUNING = path.join(ROOT, 'config', 'tuning.json');
 const ROOM = path.join(ROOT, 'config', 'room.json');
 const BOTTLES = path.join(ROOT, 'config', 'bottles.json');
@@ -27,7 +30,10 @@ const MIME = {
   '.mp3': 'audio/mpeg',
   '.ico': 'image/x-icon',
   '.svg': 'image/svg+xml',
+  '.webm': 'audio/webm',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
 };
+const isLocal = (req) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
 
 function send(res, code, body, type = 'text/plain; charset=utf-8') {
   res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store' });
@@ -36,6 +42,8 @@ function send(res, code, body, type = 'text/plain; charset=utf-8') {
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
+  // (with --lan) everything that writes a file or reads outside the game folder is for this computer only
+  if (!isLocal(req) && (req.method !== 'GET' || url.pathname.startsWith('/api/') || url.pathname.startsWith('/_src/') || /(^|\/)\.|\/tools\//.test(decodeURIComponent(url.pathname)))) return send(res, 403, 'Forbidden');
 
   if (req.method === 'POST' && url.pathname === '/api/save-tuning') {
     let body = '';
@@ -108,7 +116,9 @@ const server = http.createServer((req, res) => {
     const rel = url.searchParams.get('path') || '';
     const out = path.normalize(path.join(ROOT, rel));
     const okDir = path.join(ROOT, 'assets', 'img') + path.sep;
-    if (!out.startsWith(okDir) || !['.webp', '.png', '.json'].includes(path.extname(out).toLowerCase())) return send(res, 403, 'Forbidden');
+    const liteDir = path.join(ROOT, 'assets', 'audio', 'radio-lite') + path.sep;      // the lighter music for phones (tools/import-phone.html)
+    const ext = path.extname(out).toLowerCase();
+    if (!(out.startsWith(okDir) && ['.webp', '.png', '.json'].includes(ext)) && !(out.startsWith(liteDir) && ['.webm', '.json'].includes(ext))) return send(res, 403, 'Forbidden');
     const chunks = []; let size = 0;
     req.on('data', (c) => { chunks.push(c); size += c.length; if (size > 4e7) req.destroy(); });
     req.on('end', () => {
@@ -140,7 +150,18 @@ const server = http.createServer((req, res) => {
   if (!file.startsWith(ROOT)) return send(res, 403, 'Forbidden');
   fs.readFile(file, (err, data) => {
     if (err) return send(res, 404, 'Not found');
-    send(res, 200, data, MIME[path.extname(file).toLowerCase()] || 'application/octet-stream');
+    const type = MIME[path.extname(file).toLowerCase()] || 'application/octet-stream';
+    // part of a file, when asked for one: an iPhone will not play a song from a server that cannot do this
+    const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+    if (m && (m[1] || m[2])) {
+      const end = m[1] ? Math.min(m[2] ? +m[2] : data.length - 1, data.length - 1) : data.length - 1;
+      const start = m[1] ? +m[1] : Math.max(0, data.length - +m[2]);
+      if (start > end) { res.writeHead(416, { 'Content-Range': `bytes */${data.length}` }); return res.end(); }
+      res.writeHead(206, { 'Content-Type': type, 'Cache-Control': 'no-store', 'Accept-Ranges': 'bytes', 'Content-Range': `bytes ${start}-${end}/${data.length}`, 'Content-Length': end - start + 1 });
+      return res.end(data.subarray(start, end + 1));
+    }
+    res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store', 'Accept-Ranges': 'bytes', 'Content-Length': data.length });
+    res.end(data);
   });
 });
 
@@ -149,9 +170,14 @@ function listen(port, triesLeft) {
     if (e.code === 'EADDRINUSE' && triesLeft > 0) listen(port + 1, triesLeft - 1);
     else throw e;
   });
-  server.listen(port, '127.0.0.1', () => {
+  server.listen(port, LAN ? '0.0.0.0' : '127.0.0.1', () => {
     const url = `http://localhost:${port}/`;
     console.log(`\n  Please Drink Again is running at ${url}`);
+    if (LAN) {
+      const nets = Object.values(require('os').networkInterfaces()).flat().filter((n) => n && n.family === 'IPv4' && !n.internal);
+      for (const n of nets) console.log(`  On a phone on the same Wi-Fi:  http://${n.address}:${port}/`);
+      if (!nets.length) console.log('  (no network found: a phone cannot reach this computer right now)');
+    }
     console.log('  Press Tab in the game for the tuning panel. Ctrl+C here to stop.\n');
     if (!process.argv.includes('--no-open')) {
       const cmd = process.platform === 'win32' ? `start "" "${url}"`

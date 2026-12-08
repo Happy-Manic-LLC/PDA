@@ -317,7 +317,9 @@ export class Backdrop {
     const key = [s.blurAmount, s.blurStart, s.blurFull].join();
     if (key !== this._key) { this._key = key; this.dirty = true; }
     sharedTime.value = now;
-    if ((this.dirty || this.animating) && this.sharp < 0.999) { this.renderBlur(); this.dirty = false; }
+    // (blurEvery: while something moves, redo the blurred copy only every so many frames; main.js raises it on a slow phone)
+    const moving = this.animating && (this._blurSkip = ((this._blurSkip || 0) + 1) % (this.blurEvery || 1)) === 0;
+    if ((this.dirty || moving) && this.sharp < 0.999) { this.renderBlur(); this.dirty = false; }
     if (this.sharp > 0.001) this.renderSharp();
     const u = this.mat.uniforms;
     u.brightness.value = s.backdropBrightness * this.dim * this.flick;

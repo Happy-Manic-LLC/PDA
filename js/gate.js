@@ -108,6 +108,8 @@ const CSS = `
 #gate button:disabled { cursor: default; filter: grayscale(.7) brightness(.9); }
 #gate .msg { min-height: 1.2em; margin-top: .5em; font-size: 1.25em; letter-spacing: .04em; color: #c8141c; }
 #gate .msg.win { font-size: 2em; color: #16224a; text-shadow: .04em .05em 0 #ffc21a; }
+/* under a finger: big enough to hit, and print an iPhone does not zoom in on when the box is tapped */
+@media (pointer: coarse) { #gate input { font-size: max(1.75em, 16px); min-height: 44px; } #gate button { min-height: 44px; font-size: max(1.5em, 15px); } }
 #gate .fine { position: absolute; left: 0; right: 0; bottom: 3%; padding: 0 6%; text-align: center; font-family: Georgia, 'Times New Roman', serif; font-style: italic;
   font-weight: 700; font-size: .95em; color: rgba(255,243,214,.62); }
 `;

@@ -331,6 +331,7 @@ These 30 sounds are synthesized in `js/audio.js`, so there is nothing to credit.
 | `outside` | After a rocket: a car alarm or a dog barking outside |
 | `zip` | The backpack's zip, opening and closing |
 | `twang` | The slingshot snapping forward |
+| `gurgle` | The flush handle pulled a second time: the empty tank, a thin trickle and a few bubbles |
 
 The five rocket sounds are stand-ins. A recording dropped in `../audio/impacts` and imported with `node tools/import-rockets.mjs` replaces the synth for its role (see **Bottle rockets** in the README); none has been added yet, so there is nothing to credit. The slingshot's stretch uses `creak`.
 

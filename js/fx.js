@@ -61,7 +61,8 @@ export class Foam {
   // The pop itself: a puff of pink mist, a burst of small bubbles, a fan of bright droplets, and a cold vapour cloud.
   burst(origin, strength = 1) {
     if (strength <= 0) return;
-    const nMist = 45 * strength, nBub = 170 * strength, nDrops = 200 * strength;
+    const q = this.quality ?? 1;      // main.js turns this down when the frame rate drops
+    const nMist = 45 * strength * q, nBub = 170 * strength * q, nDrops = 200 * strength * q;
     for (let i = 0; i < nMist; i++) {
       const a = Math.random() * Math.PI * 2, sp = Math.pow(Math.random(), 0.7);
       this._add({ kind: MIST, x: origin.x + Math.cos(a) * 0.5 * sp, y: origin.y, z: origin.z + Math.sin(a) * 0.5 * sp,
@@ -100,7 +101,7 @@ export class Foam {
     this.emitters = this.emitters.filter((e) => (e.t += dt) < e.dur);
     for (const e of this.emitters) {
       const k = Math.pow(1 - e.t / e.dur, 1.6);
-      e.acc += dt * 300 * e.strength * k;
+      e.acc += dt * 300 * e.strength * k * (this.quality ?? 1);
       const o = e.getOrigin(), up = e.getUp();
       while (e.acc > 1) {
         e.acc -= 1;
