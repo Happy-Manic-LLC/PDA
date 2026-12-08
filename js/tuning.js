@@ -343,6 +343,8 @@ export const DEFAULTS = {
     aimLead: 0.2,           // ...and it never starts closer above the thumb than this (share of the screen's height), so a thumb that lands high does not cover it
     minPull: 0.04,          // ...how far the thumb must slide for letting go to be a throw (share of the screen's height)
     liftMs: 70,             // ...the throw goes where the thumb was this long before it lifted (ms): a thumb twitches as it comes off the glass (0 = where it was at the very end)
+    capRide: true,          // ...the cap in your hand (or the slingshot) rides with the thumb while it aims, instead of staying at the bottom of the screen
+    capLift: 0.14,          // ...and sits this far above the thumb, so the thumb does not cover it (share of the screen's height)
     thumbRing: 6,           // ...the ring drawn round the thumb while it aims, and round the cap before the first throw: how wide (0 = none round the cap)
     handX: 0.68,            // ...where the throwing hand (or the slingshot) stands, across: clear of the thumb in the corner
     roundSize: 1.3,         // ...how much bigger the slingshot and the dotted arc are drawn on a phone

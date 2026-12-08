@@ -543,6 +543,8 @@ export function buildGui(sound, hooks = {}) {
     ph.add(P, 'aimLead', 0, 0.5, 0.01).name('Rounds: crosshair starts at least this far above the thumb');
     ph.add(P, 'minPull', 0, 0.15, 0.005).name('Rounds: shortest slide that throws (share of height)');
     ph.add(P, 'liftMs', 0, 200, 5).name('Rounds: ignore the thumb\'s last moment before it lifts (ms)');
+    ph.add(P, 'capRide').name('Rounds: the cap rides with the thumb');
+    ph.add(P, 'capLift', 0, 0.3, 0.005).name('Rounds: how far above the thumb the cap rides (share of height)');
     ph.add(P, 'thumbRing', 0, 10, 0.1).name('Rounds: ring round the thumb and the cap (width)');
     ph.add(P, 'handX', 0.3, 0.9, 0.005).name('Rounds: where the hand or slingshot stands, across');
     ph.add(P, 'roundSize', 0.8, 2, 0.01).name('Rounds: slingshot and arc size on a phone');

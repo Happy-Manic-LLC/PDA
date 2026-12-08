@@ -2416,7 +2416,7 @@ async function main() {
   const jarTops = () => save.jarTops.map((id) => { const c = id && kits.get(id)?.cap; return c?.src || ''; });
   // (and a small picture of each as the real 3D cap, lying its own way: js/capsprite.js)
   const jarPics = () => save.jarTops.map((id, i) => capSprite(renderer, scene.environment, sheet, (id && kits.get(id)?.cap) || null, id || '-', i));
-  let jarShowUntil = -1;      // a phone's jar stays out until then, whatever is in your hand (a cap just went in, or came out)
+  let jarShowUntil = -1;      // a phone's jar comes out until then with a bottle up in your hand (the pet just took a cap out of it), unless a finger is at work
   const showJar = (added = false) => hud.setJar(save.jar, Math.max(1, Math.round(T.round.jarSize)), added, jarTops(), jarPics());
   showJar();
   if (save.jar >= T.round.jarSize && T.round.enabled) g.roundQueued = true;
@@ -2428,7 +2428,6 @@ async function main() {
     if (save.jar < size) save.jarTops[save.jar] = brand || '';
     save.jar = Math.min(size, save.jar + 1);
     save.jarTops.length = save.jar;
-    jarShowUntil = time + 2.1;
     showJar(true);
     const full = save.jar >= size;
     setTimeout(() => { sound.play('clink', { gain: 0.6, rate: 1.3 + Math.random() * 0.15 }); }, 290);
@@ -2488,7 +2487,7 @@ async function main() {
   const handX = (sling) => (touch.on ? T.touch.handX : sling ? 0.79 : 0.82);
   const roundScale = () => (phoneUI() ? T.touch.roundSize : 1);
   function slingPose(r, aim) {
-    const s = em() * 1.6 * roundScale(), x = W() * handX(true), y = H() * 0.9;
+    const s = em() * 1.6 * roundScale(), x = W() * handX(true) + (r.ride?.x || 0), y = H() * 0.9 + (r.ride?.y || 0);
     const ax = (aim?.x ?? mouse.x) - x, ay = (aim?.y ?? mouse.y) - (y - 5.4 * s), d = Math.hypot(ax, ay) || 1;
     const lean = clamp(Math.atan2(ax, -ay) * 0.3, -0.3, 0.3);
     const rx = x + Math.sin(lean) * 5.4 * s, ry = y - Math.cos(lean) * 5.4 * s, back = r.pull * 5.6 * s;
@@ -2499,7 +2498,23 @@ async function main() {
   // where the thing you are about to throw is, on the screen
   function handPoint(r, aim) {
     if (perk('slingshot')) { const p = slingPose(r, aim); return { x: p.px, y: p.py, sling: p }; }
-    return { x: W() * handX(false), y: H() * 0.9, sling: null };
+    return { x: W() * handX(false) + (r.ride?.x || 0), y: H() * 0.9 + (r.ride?.y || 0), sling: null };
+  }
+  // A thumb aiming: what you are about to throw rides with it, just above the thumb where you can see it (the cap in
+  // your fingers, or the slingshot with its pouch there and its handle under the thumb), instead of staying at the
+  // bottom of the screen. r.ride is how far it is from its resting place; it goes home when the thumb lifts.
+  function updateRide(r, dt) {
+    let tx = 0, ty = 0;
+    const P = T.touch;
+    if (touch.on && P.capRide && r.drag && mouse.down && r.held) {
+      // (the slingshot: its pouch is that far above its foot, less what a full draw brings it back down toward you,
+      // so the pouch starts out ahead and is drawn back to just above the thumb)
+      const sl = !!perk('slingshot'), up = sl ? (5.4 - 0.85 * 5.6) * em() * 1.6 * roundScale() : 0;
+      tx = clamp(mouse.x, W() * 0.04, W() * 0.96) - W() * handX(sl);
+      ty = Math.max(H() * 0.07, mouse.y - P.capLift * H()) + up - H() * 0.9;
+    }
+    const ride = (r.ride ||= { x: 0, y: 0 }), k = 1 - Math.exp(-dt * (tx || ty ? 26 : 12));
+    ride.x += (tx - ride.x) * k; ride.y += (ty - ride.y) * k;
   }
   function heldPose(drop = 0, at = null) {
     const goal = inspectPose(false);
@@ -2784,10 +2799,12 @@ async function main() {
       const want = r.pressing && mouse.down && r.held ? smooth(clamp(r.holdT / Z.z0, 0, 1)) * (0.8 + 0.2 * clamp((r.holdT - Z.z0) / Math.max(0.1, Z.z1 - Z.z0), 0, 1)) : 0;
       r.pull += (want - r.pull) * (1 - Math.exp(-dt * 16));
     }
+    updateRide(r, dt);
     const hand = handPoint(r, aimNow);
     if (r.held) {
       r.heldT += dt;
-      const pose = heldPose(0.25 * Math.pow(1 - clamp(r.heldT / 0.22, 0, 1), 2), hand.sling ? hand : null);
+      const drop = 0.25 * Math.pow(1 - clamp(r.heldT / 0.22, 0, 1), 2);
+      const pose = heldPose(drop, hand.sling ? hand : { x: hand.x, y: hand.y + drop * H() });
       const c = r.held.group;
       c.position.copy(pose.pos);
       if (!hand.sling) { c.position.x += handShake.ox * 0.3; c.position.y += handShake.oy * 0.3; }
@@ -3536,10 +3553,13 @@ async function main() {
     ballCooling = cooling;
     bagList = !gone && !inRound ? bagItems() : [];
     toyRow = catalogue.data ? catalogue.ownedItems().filter((it) => it.place?.desk).map((it) => it.id) : [];
-    // On a phone the jar stands where the opener's handle and the bottle in your hand are. So it steps aside while a
-    // bottle is up to be opened, and is back the moment the cap is off: for the cap to be read, tossed in and counted,
-    // while you pick the next bottle, and for a couple of seconds whenever a cap goes in or the pet takes one out.
-    const jarAside = phoneUI() && T.touch.jarAside && (g.state === 'ready' || g.state === 'hooked') && time > jarShowUntil;
+    // On a phone the jar stands where the opener's handle and the bottle in your hand are. So it is out of the way
+    // from the moment the next bottle starts up into your hand until its cap is off, and back then: for the cap to be
+    // read, tossed in and counted, and while you drink and pick the next bottle. (It used to stay out for two seconds
+    // after a cap went in, which ran on into the next bottle and sat on the opener for a quick player.) The one time
+    // it shows with a bottle up: the pet has just eaten a cap out of it, and no finger is on the glass.
+    const bottleUp = g.state === 'ready' || g.state === 'hooked' || (g.state === 'waiting' && !!g.swap);
+    const jarAside = phoneUI() && T.touch.jarAside && bottleUp && !(time <= jarShowUntil && !mouse.down && g.state !== 'hooked');
     hud.jarAt(T.round.enabled && !gone ? (phoneUI() ? { u: T.touch.jarX, v: T.touch.jarY, size: T.touch.jarSize, clear: true } : { u: T.jar.x, v: T.jar.y, size: T.jar.size }) : null, jarAside);
     bagShown = bagList.length > 0;
     if (bagOpen && (!bagShown || !prizesFree())) bagOpen = false;
