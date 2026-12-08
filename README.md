@@ -14,6 +14,8 @@ This opens the game in your browser at http://localhost:5173. You can also doubl
 
 Opening `index.html` directly from disk will not work, because browsers block loading the sounds and images that way.
 
+**A browser that cannot draw it.** The game needs WebGL 2 (see **Tech notes**). A browser that will not start it, because hardware acceleration is off, the graphics driver is one the browser has blocked, or the machine is locked down, used to show an empty page with the reason only in the console. It now shows a page headed **NO 3D, NO BOTTLES** that says so and lists what to try (turn on hardware acceleration, another browser, a newer driver, another device), with a link to a WebGL 2 test page, a **TRY AGAIN** button and, small at the foot, what the browser itself said: that line is the thing to ask a player to send you. To look at the page on a machine that works, add `?nogl` to the address.
+
 **On a phone.** `npm run phone` starts the same server so that other devices on your Wi-Fi can reach it, and prints the address to type into the phone (something like `http://192.168.1.20:5173`). A phone can only play: saving tuning, the room layout or art still works from this computer alone, and the `tools` pages do not open from a phone. The tester lock applies to a phone, so have a code ready. Use plain `npm start` the rest of the time. See **Phones and touch** below for what changes on a phone.
 
 ## Play
@@ -568,6 +570,6 @@ Everything is static, so no server is needed there. On the hosted version, **Sav
 
 ## Tech notes
 
-- Three.js 0.187 and lil-gui 0.21 are included in `vendor/`, so there is no build step and nothing is fetched from the internet.
+- Three.js 0.187 and lil-gui 0.21 are included in `vendor/`, so there is no build step and nothing is fetched from the internet. This Three.js draws with WebGL 2 only (the older WebGL 1 was dropped some versions back), so there is nothing to fall back on when a browser refuses it: see **A browser that cannot draw it** under **Run it**.
 - The bottle, cap and opener are built in code. The cap's metal top and liner are cropped from the reference sheet at runtime, and the text is printed onto the liner when each cap is made.
 - The room is drawn as its own flat scene (picture, shadows, sprites). The blurred copy runs on the GPU and is redone only when something changes; the sharp one is redrawn every frame during a round.

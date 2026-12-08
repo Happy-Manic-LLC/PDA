@@ -71,10 +71,16 @@ async function main() {
   roomTone.setFiles(radio.list.ambience);
   cassettes.setup(radio.list.songs, bottles.types);   // every full song is a cassette single (js/cassettes.js)
   if (new URLSearchParams(location.search).get('kits') === 'demo') kits.demo(true, bottles.types);   // made-up label art, to try the layout
-  $('loading').remove();
-
   // ---------- renderer / scene ----------
-  const renderer = new THREE.WebGLRenderer({ antialias: !touch.phone, powerPreference: 'high-performance' });   // (a phone's screen is dense enough without it)
+  // The game is drawn with WebGL 2 and there is nothing older to fall back on. A browser that will not start it
+  // (hardware acceleration off, a graphics driver the browser has blocked, a locked-down machine) gets a page that
+  // says so and what to try, in place of an empty screen. (?nogl in the address shows that page, to look at it.)
+  let renderer;
+  try {
+    if (new URLSearchParams(location.search).has('nogl')) throw new Error('asked for with ?nogl');
+    renderer = new THREE.WebGLRenderer({ antialias: !touch.phone, powerPreference: 'high-performance' });   // (a phone's screen is dense enough without it)
+  } catch (e) { console.error(e); cantDraw(e); return; }
+  $('loading').remove();
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true;
@@ -4076,6 +4082,40 @@ async function main() {
   const p = document.querySelector('#turnCard .paper'); if (p) torn(p, 1.2, 12);
   const fitTurn = () => { const b = document.querySelector('#turnCard .burst'); fitBurst(b, b?.querySelector('.in'), 0.78, 0.1); };
   addEventListener('resize', () => setTimeout(fitTurn, 60)); fitTurn();
+}
+
+// The page for a browser that cannot draw the game. It asks the browser once more, on a canvas of its own, to hear
+// the reason in the browser's own words (that goes at the foot, small: it is what to send whoever looks after the game).
+function cantDraw(err) {
+  let said = '', old = false, foot = null;
+  const tell = (s) => { said = String(s || '').replace(/\s+/g, ' ').trim().slice(0, 260); if (foot && said) foot.textContent = `What the browser said: ${said}`; };
+  try {
+    const c = document.createElement('canvas');
+    c.addEventListener('webglcontextcreationerror', (e) => { if (e.statusMessage) tell(e.statusMessage); });     // (some browsers say it a moment later)
+    if (c.getContext('webgl2')) tell(`${err?.message || 'the renderer would not start'} (WebGL 2 itself does start here)`);
+    else { const c1 = document.createElement('canvas'); old = !!(c1.getContext('webgl') || c1.getContext('experimental-webgl')); }
+  } catch { /* nothing more to learn */ }
+  if (!said) tell(err?.message);
+  for (const id of ['loading', 'clickToStart']) document.getElementById(id)?.remove();
+  const el = document.createElement('div');
+  el.id = 'nogl';
+  el.innerHTML = `<div class="in">
+    <h1>NO 3D, NO BOTTLES</h1>
+    <p class="lead">Please Drink Again draws everything with <b>WebGL 2</b>, and this browser would not start it${old ? ' (it has the older WebGL, which is not enough)' : ''}. The game is fine and so is any save you have: it is this browser, on this machine, saying no.</p>
+    <h2>Things to try</h2>
+    <ol>
+      <li><b>Turn on hardware acceleration</b> in the browser's settings, then close the browser and open it again.<small>Firefox: Settings, General, Performance. Chrome and Edge: Settings, System.</small></li>
+      <li><b>Try another browser</b> on this machine: Chrome, Edge or Firefox. Each keeps its own list of graphics cards it will not use.</li>
+      <li><b>Update the graphics driver</b>, or the phone or tablet's system software. An old driver is the usual reason a browser refuses.</li>
+      <li>A work computer, a remote desktop or a virtual machine may have 3D switched off for good. Another device will do it.</li>
+    </ol>
+    <p>To check any browser: open <a href="https://get.webgl.org/webgl2/" target="_blank" rel="noopener noreferrer">get.webgl.org/webgl2</a>. A spinning cube there means it can run the game.</p>
+    <p><button type="button">TRY AGAIN</button></p>
+    <p class="said"></p>
+  </div>`;
+  foot = el.querySelector('.said'); tell(said);
+  el.querySelector('button').addEventListener('click', () => { const u = new URL(location.href); u.searchParams.delete('nogl'); location.replace(u); });
+  document.body.appendChild(el);
 }
 
 main().catch((e) => {

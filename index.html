@@ -560,6 +560,23 @@
   html.touch #tabtip { display: none; }
   #tabtip { position: absolute; right: 1.2%; bottom: 1.5%; font-family: system-ui, sans-serif; font-size: 11px; opacity: .45; }
   #loading { position: absolute; inset: 0; display: grid; place-items: center; color: #fff3d6; font-size: 22px; }
+  /* the page for a browser that will not start WebGL 2 (cantDraw in js/main.js): over everything, sized by the window
+     (the frame's own sizes are not set yet), and it scrolls on a small screen */
+  #nogl { position: fixed; inset: 0; z-index: 1000; overflow-y: auto; -webkit-overflow-scrolling: touch; background: #0d0806; color: #fff3d6;
+    font: 400 clamp(14px, 2.1vmin + 6px, 19px)/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; -webkit-user-select: text; user-select: text; }
+  #nogl, #nogl * { touch-action: pan-y; }
+  #nogl .in { box-sizing: border-box; max-width: 40em; margin: 0 auto; padding: clamp(14px, 4vmin, 44px) clamp(16px, 5vw, 40px) 3em; }
+  #nogl h1 { margin: 0 0 .5em; font: 400 2em/1.05 Impact, 'Arial Black', sans-serif; letter-spacing: .03em; color: #ffcf1a; }
+  #nogl h2 { margin: 1.3em 0 .4em; font: 400 1.15em/1.1 Impact, 'Arial Black', sans-serif; letter-spacing: .06em; color: #ffcf1a; }
+  #nogl p { margin: .7em 0; }
+  #nogl ol { margin: .4em 0; padding-left: 1.4em; }
+  #nogl li { margin: .55em 0; }
+  #nogl li small { display: block; opacity: .7; font-size: .88em; }
+  #nogl b { color: #fff; }
+  #nogl a { color: #7dffa8; }
+  #nogl button { font: 400 1.05em/1 Impact, 'Arial Black', sans-serif; letter-spacing: .06em; padding: .6em 1.3em; border: 0; border-radius: .35em; background: #ffcf1a; color: #1b1208; cursor: pointer; }
+  #nogl .said { margin-top: 1.6em; font: .82em/1.4 ui-monospace, Consolas, Menlo, monospace; opacity: .6; overflow-wrap: anywhere; }
+  #nogl .said:empty { display: none; }
   #clickToStart { position: absolute; inset: 0; display: none; place-items: center; background: rgba(0,0,0,.35); color: #fff3d6;
     font-size: clamp(18px, 2.6vw, 40px); cursor: pointer; text-shadow: 0 3px 0 #7a0c12; }
 
