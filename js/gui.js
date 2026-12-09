@@ -319,6 +319,13 @@ export function buildGui(sound, hooks = {}) {
     mix.add(R, 'awayCut', 100, 3000, 10).name('Bathroom: nothing above (Hz)');
     mix.add(R, 'phonesLevel', 0, 2.5, 0.01).name('Headphones: clear sound level');
     mix.add(R, 'phonesRoom', 0, 1, 0.01).name('Headphones: room tone that gets in');
+    mix.add(radio, 'onPhone').name('Use the phone settings below (a phone does by itself)');
+    mix.add(R, 'phoneTop', 0.3, 1, 0.01).name('On a phone: speaker top, share of "nothing above"');
+    mix.add(R, 'phoneReverb', 0, 1, 0.01).name('On a phone: room reverb on the speaker');
+    mix.add(R, 'phoneSpeaker', 0.3, 1.5, 0.01).name('On a phone: speaker level (1 = as here)');
+    mix.add(R, 'phonePhones', 0, 3.5, 0.01).name('On a phone: headphones, clear sound level');
+    mix.add(R, 'phoneAir', 0, 12, 0.1).name('On a phone: headphones, lift above 3 kHz (dB)');
+    mix.add(R, 'phoneWide', 0, 2, 0.01).name('On a phone: headphones, wider stereo');
     mix.add(R, 'brokenLow', 100, 2000, 10).name('Broken boom box: nothing below (Hz)');
     mix.add(R, 'brokenHigh', 800, 8000, 50).name('Broken boom box: nothing above (Hz)');
     mix.add(R, 'warble', 0, 3, 0.01).name('Broken boom box: warble');

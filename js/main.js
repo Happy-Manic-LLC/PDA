@@ -54,7 +54,7 @@ async function main() {
   await loadTuning();
   const sound = new Sound();
   // the radio and the room tone: only two small lists are read here; the music itself loads once the game is going
-  const radio = new Radio(sound, { lite: touch.phone }), roomTone = new RoomTone(sound);
+  const radio = new Radio(sound, { lite: touch.phone, phone: touch.phone }), roomTone = new RoomTone(sound);
   sound.onPop = () => radio.duck('pop');
   const [plate, sheet] = await Promise.all([
     // a phone gets the room at about 2000 pixels wide (tools/import-phone.html makes it); anything else, or no such file, the full one

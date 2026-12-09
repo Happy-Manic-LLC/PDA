@@ -70,6 +70,14 @@ export function buildSpeaker(ctx, dest) {
   const door = f('lowpass', 20000, 0.5);                              // a shut door between you and it
   const spk = ctx.createGain();                                       // what the little speaker puts out...
   const clean = ctx.createGain(); clean.gain.value = 0;               // ...and what comes down a headphone lead
+  clean.channelCount = 2; clean.channelCountMode = 'explicit';        // (a one-channel file is the same in both ears)
+  // On a phone the headphones can be given more top and more width (see mixFor): a phone's own speaker plays no bass,
+  // so there the clear sound has to show in what a phone does play. Wider: each ear loses a share of the other, which
+  // leaves the middle as it was and brings the sides up. At nothing (a computer) both pass the sound through untouched.
+  const air = f('highshelf', 3200); air.gain.value = 0;
+  const split = ctx.createChannelSplitter(2), join = ctx.createChannelMerger(2);
+  const own = [ctx.createGain(), ctx.createGain()], other = [ctx.createGain(), ctx.createGain()];
+  for (const c of [0, 1]) { other[c].gain.value = 0; split.connect(own[c], c); own[c].connect(join, 0, c); split.connect(other[c], 1 - c); other[c].connect(join, 0, c); }
   const duck = ctx.createGain();
   const level = ctx.createGain(); level.gain.value = 0;
   const pan = ctx.createStereoPanner();
@@ -77,20 +85,21 @@ export function buildSpeaker(ctx, dest) {
   const wet = ctx.createGain(); wet.gain.value = 0;
   input.connect(delay);
   delay.connect(mono).connect(pre).connect(sh).connect(post).connect(hp1).connect(hp2).connect(honk).connect(lp1).connect(lp2).connect(spk).connect(door);
-  delay.connect(clean).connect(door);
+  delay.connect(clean).connect(air).connect(split); join.connect(door);
   door.connect(duck).connect(level);
   level.connect(pan).connect(dest);
   level.connect(conv).connect(wet).connect(dest);
   const params = (m) => [
     [hp1.frequency, m.low], [hp2.frequency, m.low], [lp1.frequency, m.high], [lp2.frequency, m.high], [door.frequency, m.door],
-    [level.gain, m.level], [pan.pan, m.pan], [wet.gain, m.wet], [spk.gain, m.speaker ?? 1], [clean.gain, m.clear ?? 0], ...wob.map(([g, depth]) => [g.gain, depth * m.warble]),
+    [level.gain, m.level], [pan.pan, m.pan], [wet.gain, m.wet], [spk.gain, m.speaker ?? 1], [clean.gain, m.clear ?? 0],
+    [air.gain, m.air ?? 0], ...own.map((g) => [g.gain, 1 + (m.wide ?? 0) / 2]), ...other.map((g) => [g.gain, -(m.wide ?? 0) / 2]), ...wob.map(([g, depth]) => [g.gain, depth * m.warble]),
   ];
   return {
     input,
     set(m, tc = 0.25) { const t = ctx.currentTime; for (const [p, v] of params(m)) p.setTargetAtTime(v, t, tc); },
     snap(m) { for (const [p, v] of params(m)) p.value = v; },
     // where everything sits right now (for checking from the console: PDA.radio.sp.peek())
-    peek() { return { low: hp1.frequency.value, high: lp1.frequency.value, door: door.frequency.value, level: level.gain.value, pan: pan.pan.value, wet: wet.gain.value, speaker: spk.gain.value, clear: clean.gain.value, duck: duck.gain.value, warble: wob[0][0].gain.value }; },
+    peek() { return { low: hp1.frequency.value, high: lp1.frequency.value, door: door.frequency.value, level: level.gain.value, pan: pan.pan.value, wet: wet.gain.value, speaker: spk.gain.value, clear: clean.gain.value, air: air.gain.value, wide: -2 * other[0].gain.value, duck: duck.gain.value, warble: wob[0][0].gain.value }; },
     // dip out of the way, hold, come back
     duck(to, hold, back) {
       const t = ctx.currentTime, g = duck.gain;
@@ -100,19 +109,25 @@ export function buildSpeaker(ctx, dest) {
 }
 
 // how the mix sits for a given state (the game's radio and the offline measurements both use this)
-export function mixFor({ inRound = false, away = 0, broken = false, player = 1, boomboxX = 0.73, hidden = false, phones = false } = {}) {
+// phone: the game is on a phone. Its speaker plays nothing much below 400 Hz, so the bass the headphones add cannot be
+// heard there and the two sounds come out close (measured through a model of one: the headphones 4 dB the quieter).
+// So a phone gets its own settings: the boom box duller, roomier and a little quieter, the headphones louder, brighter
+// and wider. (T.radio.phone...; on a computer none of it applies.)
+export function mixFor({ inRound = false, away = 0, broken = false, player = 1, boomboxX = 0.73, hidden = false, phones = false, phone = false } = {}) {
   const R = T.radio;
   const ph = phones && !away;        // headphones on: the lead does not reach the bathroom, so in there it is the speaker through the door
   return {
     low: broken ? R.brokenLow : inRound ? R.roundLow : R.low,
-    high: broken ? R.brokenHigh : inRound ? R.roundHigh : R.high,
+    high: broken ? R.brokenHigh : (inRound ? R.roundHigh : R.high) * (phone ? R.phoneTop : 1),
     door: away === 2 ? R.awayCut : away === 1 ? 2400 : 20000,
     level: R.volume * player * (inRound ? R.roundBoost : 1) * (away === 2 ? R.awayVolume : away === 1 ? 0.5 + 0.5 * R.awayVolume : 1) * (hidden ? 0 : 1),
     pan: ph ? 0 : clamp((boomboxX - 0.5) * 2 * R.pan, -1, 1),
-    wet: ph ? 0 : R.reverb * (away === 2 ? 0.25 : 1),
+    wet: ph ? 0 : (phone ? R.phoneReverb : R.reverb) * (away === 2 ? 0.25 : 1),
     warble: broken ? R.warble : 0,
-    speaker: ph ? 0 : 1,
-    clear: ph ? R.phonesLevel : 0,
+    speaker: ph ? 0 : phone ? R.phoneSpeaker : 1,
+    clear: ph ? (phone ? R.phonePhones : R.phonesLevel) : 0,
+    air: ph && phone ? R.phoneAir : 0,
+    wide: ph && phone ? R.phoneWide : 0,
   };
 }
 
@@ -167,7 +182,8 @@ export function scheduleLoop(ctx, buf, cfg, plays, at, dest, { seam = false } = 
 }
 
 export class Radio {
-  constructor(sound, { lite = false } = {}) {
+  constructor(sound, { lite = false, phone = false } = {}) {
+    this.onPhone = !!phone;                // (a phone: js/main.js) the speaker and the headphones get the phone's settings (see mixFor)
     this.sound = sound; this.ctx = sound.ctx;
     this.wantLite = !!lite;                // (a phone: js/main.js) take the lighter copies of the music
     this.songPlain = false; this.plainNoUse = false;     // full songs from the MP3 after all (see v.direct in _prepare), unless that was no better
@@ -469,7 +485,7 @@ export class Radio {
     if (!this.sp) return;
     const P = this.player;
     const away = this.away ? (performance.now() >= this.away.shutAt ? 2 : 1) : 0;
-    const m = mixFor({ inRound: this.inRound, away, broken: this.broken, boomboxX: this.boomboxX, hidden: document.hidden, phones: this.phones,
+    const m = mixFor({ inRound: this.inRound, away, broken: this.broken, boomboxX: this.boomboxX, hidden: document.hidden, phones: this.phones, phone: this.onPhone,
       player: P.mute || P.vol <= 0 ? 0 : Math.pow(P.vol / 0.6, 1.36) });     // 60% is the tuned level; all the way up is twice that
     this._mixNow = m;
     const key = JSON.stringify(m);

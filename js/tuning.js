@@ -421,6 +421,13 @@ export const DEFAULTS = {
     awayCut: 380,           // bathroom run: nothing above this (Hz)
     phonesLevel: 1.1,       // headphones (a catalogue prize): the clear sound's level (1 = the file as it is; 1.1 measures as loud as the speaker)
     phonesRoom: 0.7,        // headphones: how much of the room tone still gets in
+    // On a phone (its own speaker plays no bass, so the two sounds need telling apart in what it does play):
+    phoneTop: 0.64,         // the small speaker's top comes down to this share of "nothing above" (3600 Hz -> 2300; a round's 8000 -> 5100)
+    phoneReverb: 0.4,       // how much of the room is on the speaker there
+    phoneSpeaker: 0.8,      // the speaker's level there (1 = as on a computer)
+    phonePhones: 1.6,       // headphones: the clear sound's level there (in place of 1.1 above; measures 1.5 to 4.5 dB louder than the speaker through a small speaker)
+    phoneAir: 4,            // headphones: lift above 3 kHz there (dB; 0 = none)
+    phoneWide: 0.6,         // headphones: wider stereo there (0 = as the file is; 1 = the sides twice as strong)
     brokenLow: 800,         // a destroyed boom box: thin, nothing below this (Hz)...
     brokenHigh: 2300,       // ...or above this
     warble: 1,              // a destroyed boom box: how much the pitch wobbles
