@@ -16,7 +16,7 @@ import { Foam, FoamHead, Shake } from './fx.js';
 import { buildGui } from './gui.js';
 import { fillPlaceholders, printCap } from './dotmatrix.js';
 import { prizes } from './prizes.js';
-import { capWriter } from './capwriter.js';
+import { capWriter, ACTS, EPISODES } from './capwriter.js';
 import { bottles } from './bottles.js';
 import { stamps } from './stamps.js';
 import { catalogue } from './catalogue.js';
@@ -26,6 +26,8 @@ import { TapeDeck, casHtml } from './tapedeck.js';
 import { Hud, torn, SLAM_MS } from './hud.js';
 import { Shaker } from './shaker.js';
 import { FxLayer, ROCKETS } from './fxlayer.js';
+import { Movers, drawFly, BALLOON_TRAITS } from './movers.js';
+import { petFrame, showPet, PET_ACT } from './pet.js';
 import { touch } from './touch.js';
 import { fitBurst } from './fit.js';
 
@@ -136,6 +138,12 @@ async function main() {
   const foam = new Foam(scene);
   const shake = new Shake(stageEl);
   const fx = new FxLayer(stageEl);          // rockets and the slingshot are drawn on a flat layer over the scene (js/fxlayer.js)
+  const movers = new Movers({ sound, fx }); // balloons, paper airplanes and army men in a shooting round (js/movers.js)
+  const loadMovers = async () => {
+    try { const r = await fetch(`config/movers.json?v=${Date.now()}`, { cache: 'no-store' }); if (!r.ok) throw new Error(r.status); return movers.load(await r.json()); }
+    catch (e) { console.warn('config/movers.json did not load: no moving targets this time.', e); return 0; }
+  };
+  loadMovers();
   const opener = new Opener();
   scene.add(opener.root);
 
@@ -429,22 +437,37 @@ async function main() {
   // roll what's under the cap when the bottle is made; the payout happens when you read it
   // (the bottle's type picks the prize table and how often winners come up)
   function newCapFor(count, type = bottles.standard) {
-    const entry = prizes.roll({ highHeartRate: bpm() >= 135, table: type.prizeTable, luck: type.luck, cassetteLeft: cassettes.left.length > 0 });
+    const entry = prizes.roll({ highHeartRate: bpm() >= 135, table: type.prizeTable, luck: type.luck, cassetteLeft: cassettes.left.length > 0, avoid: capsToAvoid() });
     const lines = entry.lines.map((l) => fillPlaceholders(l, { count }));
     return { cap: new Cap(sheet, { lines, size: entry.size, smudged: entry.smudged, contrast: capInk() }, T.feel.printFlaw, kits.get(type.id)?.cap, { rust: type.rule === 'rusty' }), entry, lines, queued: prizes.wasQueued };
   }
 
-  // ---------- caps that talk back (js/capwriter.js, config/prizes.json "messages") ----------
-  // Just as a cap comes off, and before anyone has seen under it, a losing cap may be swapped for a message: a
-  // reactive one (set off by the counters here and the news the rest of the game tells the cap writer), or one of
-  // the cap writer's own. A prize is never lost to one: at most it waits under the next cap (so that the second
-  // half of a two-cap message is never split from the first).
-  const talk = { sloppyRow: 0, cleanRow: 0, loserRow: 0, brandRow: 0, brand: null, inOrderPacks: 0, choice: false, jumped: false };
+  // ---------- caps that talk back: the cap writer (js/capwriter.js, config/capwriter.json) ----------
+  // Just as a cap comes off, and before anyone has seen under it, a losing cap may be swapped for one of the cap
+  // writer's. The writer is told what you do (capWriter.did and friends, all over this file) and is handed the facts
+  // of the moment here. A prize is never lost to one: at most it waits under the next cap.
+  const talk = { sloppyRow: 0, cleanRow: 0, loserRow: 0, brandRow: 0, brand: null, inOrderPacks: 0, choice: false, jumped: false, recent: [] };
+  // A new player's first bottles: no cap text twice in a row, and PLEASE DRINK AGAIN only now and then (T.writer.earlyBottles).
+  const PDA_IDS = ['please-drink-again', 'fun-pda'];
+  const capsToAvoid = () => {
+    if (!talk.recent.length || everOpened() >= T.writer.earlyBottles) return null;
+    const last = talk.recent[talk.recent.length - 1], gap = Math.max(0, Math.round(T.writer.earlyPdaGap));
+    return [last, ...(gap && talk.recent.slice(-gap).some((id) => PDA_IDS.includes(id)) ? PDA_IDS : [])];
+  };
+  const sawCap = (id) => { talk.recent.push(id); while (talk.recent.length > 8) talk.recent.shift(); };
+  const everOpened = () => Math.max(stamps.stat('bottles'), save.cat.bottles || 0);
+  const capBrand = (type) => String(type.short || type.name).replace(/’/g, "'").toUpperCase().slice(0, 9);    // (a cap has no curly apostrophe)
   const talkFacts = () => ({
     sloppyRow: talk.sloppyRow, cleanRow: talk.cleanRow, loserRow: talk.loserRow + 1, brandRow: talk.brandRow, inOrderPacks: talk.inOrderPacks,
-    bladder: Math.round(g.bladder * 100), bpm: Math.round(bpm()), full: g.full, count: g.count,
+    bladder: Math.round(g.bladder * 100), bpm: Math.round(bpm()), full: g.full, count: g.count, total: everOpened() + 1, streak: talk.cleanRow,
     minutes: (performance.now() - session.t0) / 60000, hour: new Date().getHours(),
+    monitor: beat.on ? 1 : 0, rounds: T.round.enabled ? 1 : 0, bladderOn: T.feel.bladderRun && g.bladderShown ? 1 : 0,
+    mixed: new Set(g.pack.slots.map((s) => s.type.id)).size > 1 ? 1 : 0, catalogueOut: 1,
+    jarSize: Math.round(T.round.jarSize), tapeNeed: cassettes.need, deposit: Math.round(T.feel.depositCents),
+    owns: catalogue.data ? catalogue.ownedItems().map((it) => it.id) : [], standing: room.things.filter((t) => !t.broken).map((t) => t.kind), brand: g.bottle?.type?.id, seen: Object.keys(save.seenTypes || {}),
   });
+  // what a cap's placeholders print ({count}, {total}, {slips}, {streak}, {brand}, {days}; {time} and {nth} fill themselves)
+  const capFill = (type, more = {}) => ({ count: g.count, total: everOpened() + 1, slips: capWriter.slips, streak: talk.cleanRow, brand: capBrand(type), days: capWriter.days, ...more });
   function talkBack(kind, foamOver) {
     const b = g.bottle, e = b.entry, type = b.type;
     if (kind === 'sloppy') { talk.sloppyRow++; talk.cleanRow = 0; }
@@ -452,15 +475,75 @@ async function main() {
     else if (kind === 'foam') talk.sloppyRow = talk.cleanRow = 0;
     talk.brandRow = talk.brand === type.id ? talk.brandRow + 1 : 1; talk.brand = type.id;
     capWriter.bottle(bpm());
+    capWriter.dared(kind);      // (a dare about this pop is answered by the cap that comes off it)
     const win = prizes.isWin(e), chained = !!e.next || !!b.capQueued;   // (a cap in a "next" chain of the prize table keeps its place)
-    const m = capWriter.pick({ ruined: foamOver || !g.cap, loser: !win && !chained, canWait: win && !prizes.queued && !type.sloppyLosesPrize }, talkFacts());
-    if (foamOver) capWriter.tell('foam');   // (its own cap is soaked: the next one can say so)
+    const title = g.titlePending && e.id === 'please-drink-again';      // (the very first cap is the title card: it stays as it is)
+    const m = capWriter.pick({ ruined: foamOver || !g.cap, loser: !win && !chained && !title, title, id: e.id, win, canWait: win && !prizes.queued && !type.sloppyLosesPrize }, talkFacts());
+    sawCap(m?.give || m?.id || e.id);
+    // what this pop was is news from the next cap on (this cap was printed before it happened)
+    capWriter.popped(kind, type.id);
+    capWriter.did(`open:${type.id}`, { brand: capBrand(type) });
+    if (g.streak >= 3 && !save.writer.done.streak3) capWriter.did('streak3');
+    // the same brand opened first, three mixed packs running
+    if (g.pack.opened === 1 && new Set(g.pack.slots.map((s) => s.type.id)).size > 1) {
+      const f = save.writer.firsts; f.push(type.id); while (f.length > 3) f.shift();
+      if (f.length === 3 && f.every((id) => id === type.id)) capWriter.did('sameFirst', { brand: capBrand(type) }, 4);
+    }
     if (!m) return;
+    if (m.give) {
+      // a plain cap from the prize table, by name: the gift the cap writer hid for you, or a step of the opening run
+      const pe = prizes.get(m.give);
+      if (!pe) return;
+      const lines = pe.lines.map((l) => fillPlaceholders(l, { count: g.count }));
+      g.cap.reprint(sheet, { lines, size: pe.size, smudged: pe.smudged, contrast: capInk() }, T.feel.printFlaw);
+      b.entry = pe; b.capLines = lines;
+      return;
+    }
     if (e.next && prizes.queued === e.next) prizes.queued = null;      // (only the debug picker gets here)
     if (win && !prizes.queued) prizes.queued = e.id;                   // the prize waits under the next cap
-    const lines = m.lines.map((l) => fillPlaceholders(l, { count: g.count }));
-    g.cap.reprint(sheet, { lines, size: m.size, smudged: m.smudged, contrast: capInk(), handwritten: m.handwritten }, T.feel.printFlaw);
+    const lines = m.lines.map((l) => fillPlaceholders(l, capFill(type, m.fill)));
+    g.cap.reprint(sheet, { lines, size: m.size, smudged: m.smudged, contrast: capInk(), handwritten: m.handwritten, look: { style: m.style || '', power: T.writer.print, blocks: true } }, T.feel.printFlaw);
     b.entry = m; b.capLines = lines;
+  }
+  // something in the room was hit (in a round, or by a cap thrown from the desk)
+  function writerHit({ thing, broke }) {
+    capWriter.did('hit'); capWriter.did(`hit:${thing}`);
+    if (broke) capWriter.did(`break:${thing}`);
+    if (g.round) (g.round.hitKinds ||= new Set()).add(thing);
+  }
+  // The cap writer off the cap, every frame: the CAP DARE sticker and its bonus, and the words that turn up where they
+  // should not be (in the hint bar here; the catalogue and the six-pack card ask for theirs when they open).
+  function writerTick() {
+    for (const o of capWriter.take()) {
+      if (o.type === 'dared') writerFx.dared = { text: o.text, at: g.count };      // (the sticker goes up when the cap is read: see reveal)
+      else if (o.type === 'dare') {
+        hud.dare({ text: o.text, done: o.won ? 'won' : 'lost', bonus: o.points });
+        if (o.won) { if (o.points) { g.points += o.points; hud.setPoints(g.points, grandPoints(), o.points); sound.coin(true); } sound.win(); } else sound.lose();
+        session.dares = (session.dares || 0) + 1; if (o.won) session.daresWon = (session.daresWon || 0) + 1;
+        writeSave(); logSoon();
+      }
+    }
+    if (writerFx.dared && g.count > writerFx.dared.at) showDare();    // (a dare nobody read still stands, from the next bottle)
+    if (!capWriter.dare && hud.dareOn === 'on') hud.dare(null);       // (called off: the debug panel)
+    const now = performance.now(), busy = g.state === 'hooked' || !!g.grip || !!g.round || g.away || g.intro || g.introRising || g.paused || g.statsOpen;
+    const h = writerFx.hint;
+    if (h && (now > h.until || busy)) { writerFx.hint = null; hintForState(); }     // back as if nothing happened (at once, if you take hold of the cap)
+    // one look per bottle: a fresh bottle, your hands free, nothing else in the hint bar
+    const b = g.bottle;
+    if (b && writerFx.bottle !== b && g.state === 'ready' && !b.open && !busy && g.firstOpenDone && !hintEl.textContent) {
+      writerFx.bottle = b;
+      const e = capWriter.escape('hint');
+      if (e) writerSays(e);
+    }
+  }
+  function showDare() {
+    const d = writerFx.dared; writerFx.dared = null;
+    if (d && capWriter.dare) { hud.dare({ text: d.text }); sound.tap(0.6); }
+  }
+  function writerSays(e) {
+    if (e.where === 'hint') { writerFx.hint = null; hintEl.textContent = e.text; hintEl.style.opacity = 1; writerFx.hint = { until: performance.now() + T.writer.escapeSeconds * 1000 }; return true; }
+    if (e.where === 'catalogue') return catView.isOpen && catView.whisper(e.text, T.writer.escapeSeconds * 1000);
+    return false;
   }
 
   // The bottle is held up in front of you (left hand, out of frame), leaning toward the opener hand.
@@ -630,7 +713,8 @@ async function main() {
 
   // ---------- hint / HUD ----------
   const hintEl = $('hint');
-  function setHint(text) { hintEl.textContent = say(text); hintEl.style.opacity = text ? 1 : 0; }
+  const writerFx = { hint: null, bottle: null };     // the cap writer off the cap (see writerTick): words in the hint bar, and the bottle last looked at
+  function setHint(text) { if (writerFx.hint) return; hintEl.textContent = say(text); hintEl.style.opacity = text ? 1 : 0; }
   function updateCount() {
     const t = g.times;
     const last = t.length ? t[t.length - 1] : null;
@@ -642,6 +726,12 @@ async function main() {
   const SAVE_KEY = 'pda.save';
   const save = (() => { try { return JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'); } catch { return {}; } })();
   save.prizes ??= {}; save.letters ??= {}; save.sets ??= 0; save.taught ??= {};
+  // what the cap writer remembers: how far the story has got, the beats found, what you have done (js/capwriter.js).
+  // A fresh save gets the opening run. One that is already past it keeps its bottle count (so its act) and skips it.
+  {
+    const st = save.stamps?.stat || {}, had = Math.max(st.bottles || 0, save.cat?.bottles || 0);
+    save.writer = capWriter.bind(save.writer || {}, T.writer, { bottles: had, done: [st.cleanPops ? 'clean' : '', st.runs ? 'run' : '', 'slip'].filter(Boolean) });
+  }
   // rounds used to pay about five times as much: bring an old best round down to the new scale
   if ((save.econ || 1) < 2) { if (save.roundBest) save.roundBest = Math.round(save.roundBest * T.round.payScale); save.econ = 2; }
   // Points are a currency: you spend them in the catalogue. g.points is what you have; g.earned is everything you ever
@@ -718,7 +808,7 @@ async function main() {
   // bring bottle i of the pack up into your hand
   function bringUp(i, rise = true) {
     const p = g.pack, slot = p.slots[i], old = g.bottle;
-    if (packChoice()) { talk.choice = true; if (i !== fullSlots()[0]) talk.jumped = true; }   // (for the cap that notices you always open them left to right)
+    if (packChoice()) { talk.choice = true; if (i !== fullSlots()[0]) { talk.jumped = true; capWriter.did('pick'); } }   // (for the cap that notices you always open them left to right)
     if (g.forceType) { slot.type = bottles.get(g.forceType) || slot.type; g.forceType = null; }   // debug: Next bottle type
     slot.state = 'held'; p.next = null;
     g.choosing = false;
@@ -847,7 +937,8 @@ async function main() {
     if (sb > 0.05) { mult += sb; parts.push(`SQUIRM +${Math.round(sb * 100)}%`); }
     let pts = Math.round(base * mult);
     const pp = petNow();
-    if (pp?.happy && T.prizes.petPay > 0) { pts += Math.round(T.prizes.petPay); parts.push(`PET +${Math.round(T.prizes.petPay)}`); }
+    if (pp?.sulk) pp.st.sulk--;      // (one cap of its sulk served)
+    else if (pp?.pays && T.prizes.petPay > 0) { pts += Math.round(T.prizes.petPay); parts.push(`PET +${Math.round(T.prizes.petPay)}`); }
     g.points += pts;
     hud.pointsTick(pts, parts);
     return pts;
@@ -879,6 +970,8 @@ async function main() {
   const stampQueue = [];
   let stampWait = 3, showHiddenStamps = false;
   const oldSave = !save.stamps.stat;      // a save from before there were stamps: count what can still be counted
+  // (the cap writer hears about what is hit in the room from the same call the stamps do)
+  { const emit = stamps.emit.bind(stamps); stamps.emit = (ev, f = {}) => { if (ev === 'hit') writerHit(f); emit(ev, f); }; }
   stamps.bind(save.stamps, (a) => {
     const r = a.reward || {};
     if (r.points) g.points += r.points;
@@ -947,6 +1040,8 @@ async function main() {
     hud.booklet({
       showHidden: showHiddenStamps,
       list: stamps.list.map((a) => ({ id: a.id, name: a.name, text: a.description, kind: a.kind, hidden: a.hidden, at: stamps.state.got[a.id] || 0, reward: stampReward(a), ...stamps.progress(a) })),
+      // NOTES FROM THE PLANT: the cap writer's story so far (the page is there once somebody has slipped up)
+      notes: save.writer.opening < 0 || save.writer.beats.length ? capWriter.notes() : null,
     });
   }
   addEventListener('keydown', (e) => {
@@ -1091,7 +1186,7 @@ async function main() {
     g.streak = 0;
     g.stats.slips++; g.stats.packSlips++;
     session.slips++; logSoon();
-    capWriter.tell('slip');
+    capWriter.did('slip');
     stamps.emit('slip', { brand: g.bottle.type.id });
     const c = capScreen();
     hud.roundPop(c.u + 0.1, c.v, 'SLIPPED!', `yanked on a heartbeat${lost >= 2 ? ` · streak ×${lost} lost` : ''}`, false, 'verdict');
@@ -1125,6 +1220,7 @@ async function main() {
   // Tap a shaken bottle and it settles sooner: each tap knocks a bit off the wait, with a tick on the glass and a jolt.
   function tapBottle(y) {
     const b = g.bottle;
+    capWriter.did('tap');
     b.shaken = Math.max(1e-4, b.shaken - T.feel.settleTap / Math.max(0.2, T.feel.settleTime));   // (the same share per tap on a warm bottle)
     b.fizz = Math.max(b.fizz, 1.6);
     sound.tap(clamp(y / BOTTLE_TOP, 0, 1));
@@ -1329,6 +1425,7 @@ async function main() {
     stamps.set('brands', brandIds().filter((id) => save.seenTypes[id]).length);
     stamps.emit('pop', { kind, brand: type.id, bpm: Math.round(bpm()), twist, streak: g.streak });
     save.cat.bottles++;         // (parcels are counted in bottles)
+    petBottle();
     { const tp = cassettes.opened(type.id); if (tp) earnTape(tp); }   // enough of this brand: its cassette single
     radio.request(type.name);   // a brand with a jingle: its jingle is the next ad break (not more often than every few minutes)
     // some bottles (the golden one) only pay their prize on a pop that isn't sloppy
@@ -1418,6 +1515,7 @@ async function main() {
       hud.roundPop(c.u + 0.1, c.v, 'TWISTED OFF', `no shakes to beat · no bonus${g.streak >= 2 ? ` · STREAK ×${g.streak}` : ''}`, true, 'verdict');
     }
     g.popAt = time;
+    sound.petHush();            // (the pet never talks over a pop)
     b.putDown = { t: -T.feel.putDownDelay, from: null };
   }
   // the small flash of a clean pop
@@ -1547,13 +1645,16 @@ async function main() {
   // ---------- reading the cap: pay out ----------
   function reveal(entry, lines, ruined = false, lost = false) {
     radio.duck('reveal');
+    sound.petHush();            // (nor over a cap being read)
     if (g.titlePending && entry?.id === 'please-drink-again') {
       g.titlePending = false;
       setTimeout(() => { hud.titleCard(); shake.add(0.25); sound.pack(); }, 650);
     }
     if (entry) {
-      stamps.emit('cap', { id: entry.id, win: prizes.isWin(entry), countCap: (entry.lines || []).some((l) => /\{(count|nth)\}/.test(l)), letter: entry.letter || '', ruined, lost });
+      stamps.emit('cap', { id: entry.id, writer: entry.kind === 'writer', win: prizes.isWin(entry), countCap: (entry.lines || []).some((l) => /\{(count|nth)\}/.test(l)), letter: entry.letter || '', ruined, lost });
       if (!ruined && !entry.kind) stamps.mark('caps', entry.id, 'capMessages', capIds());   // (a cap that talks back is not one of the collectable messages)
+      if (!ruined && entry.kind === 'writer') stamps.max('writerAct', capWriter.act);        // (the secret stamps for each act of the cap writer's story)
+      if (entry.type === 'dare') showDare();
     }
     talk.loserRow = entry && prizes.isWin(entry) && !ruined && !lost ? 0 : talk.loserRow + 1;
     // every cap pays a few points (none if it foamed over)
@@ -1594,6 +1695,7 @@ async function main() {
       }, 380);
     }
     if (entry.collect) addPrize(entry.win || entry.id);
+    if (win && ((a.points || 0) >= 1000 || (a.cents || 0) >= 100 || entry.collect || a.cassette)) capWriter.did('win:big');
     // the cassette cap: a random single you do not own (or a few points, once you own them all)
     let capTape = null, capNote = null;
     if (a.cassette) {
@@ -1798,6 +1900,7 @@ async function main() {
   function startRun(kind) {
     g.away = true; g.runQueued = null;
     if (kind === 'forced') session.runsForced++; else session.runsChose++;
+    capWriter.did('leaving');
     logSoon();
     if (g.state === 'hooked') { g.state = 'ready'; hintForState(); }
     mouse.down = false;
@@ -1881,7 +1984,7 @@ async function main() {
           g.bladder = 0; g.toBladder = 0; g.lastStage = 0; g.bladderShown = false;
           g.full *= 0.3; g.caffeine *= 0.6;
           g.run = newRun();
-          capWriter.relief(); if (forced) capWriter.tell('tooLate');
+          capWriter.ran({ held: Math.round(held * 100), late: forced });
           hud.away(false);
           // whip back to the desk and drop into the chair
           canvas.classList.remove('whipOut'); void canvas.offsetWidth; canvas.classList.add('whipIn');
@@ -1923,6 +2026,7 @@ async function main() {
         // stamps: how many this pack and this visit, and the three unearned ones you are closest to
         stamps: stamps.list.length ? [s.packStamps, s.stamps] : null,
         goals: stamps.goals(3).map(({ a, p }) => ({ name: a.name, text: a.description, have: p.have, need: p.need, counted: p.counted })),
+        watched: (() => { const e = capWriter.escape('stats', !!writerFx.stats); writerFx.stats = false; return e ? { label: e.label || 'Watched by', text: e.text, seconds: T.writer.escapeSeconds } : null; })(),
       }, pause ? () => {
         packDone();
         g.statsOpen = false;
@@ -2477,6 +2581,8 @@ async function main() {
       fly: null, flyAt: rand(1.5, 5), flySeen: false, flyHit: false, ending: false,
       air: [], pull: 0, snap: null, rocketArmed: false, rocketKind: 0, fuse: null,     // rockets in the air, the slingshot's bands, a lit rocket
     };
+    movers.start({ n: g.round.n, act: capWriter.act, lite: phoneUI() });
+    if (g.moverSpawns) { g.round.moverSpawns = g.moverSpawns; g.moverSpawns = null; }
     mouse.down = false;
     hud.hideCallout();
     hud.aim(null);
@@ -2593,10 +2699,13 @@ async function main() {
         return;
       }
     }
+    const dur = (0.3 + dist / 1000) * (perk('slingshot') ? T.prizes.slingSpeed : 1) * (full ? 0.8 : 1);
     r.flights.push({
       cap, from: cap.group.position.clone(), to: camera.position.clone().addScaledVector(dir, dist), su, sv, x: a.x, y: a.y, t: 0, landed: false,
-      dur: (0.3 + dist / 1000) * (perk('slingshot') ? T.prizes.slingSpeed : 1) * (full ? 0.8 : 1), spin: new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize(), spinRate: 22, scale: cap.group.scale.x,
+      dur, spin: new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize(), spinRate: 22, scale: cap.group.scale.x,
     });
+    // the smug balloon sees it coming, the first time
+    for (const b of movers.incoming(su * W() / H(), sv, dur)) setTimeout(() => { if (g.round === r && !b.dead) hud.roundPop(clamp(b.x * H() / W(), 0.05, 0.95), clamp(b.y - b.r, 0.1, 0.9), 'TOO SLOW', '', false, 'mini'); }, dur * 1000 + 60);
     r.reloadAt = r.t + T.round.reload;
     r.lastShotT = r.t;
     g.stats.flings++;
@@ -2609,7 +2718,26 @@ async function main() {
     const r = g.round, R = T.round;
     const p = backdrop.toPlate(f.su, f.sv);
     if (hoopAt(p.u, p.v)) { landHoop(f); return; }
-    // the fly first: is it near where the cap got to?
+    // whatever is floating in front of the room first
+    const pops = movers.hit(f.su * W() / H(), f.sv);
+    if (pops.length) {
+      r.hits++; r.combo++; r.bestCombo = Math.max(r.bestCombo, r.combo);
+      g.stats.flingHits++;
+      const mult = 1 + R.comboStep * Math.min(r.combo - 1, R.comboMax);
+      const pts = payMovers(r, pops, mult, false), sad = pops.some((q) => q.trait === 'sad');
+      const say = pops.length > 1 ? `${pops.length} WITH ONE CAP!${sad ? '  YOU MONSTER' : ''}` : pops[0].say;
+      r.points += pts; g.points += pts;
+      if (!save.taught.round) save.taught.round = true;
+      hud.hitFx(f.su, f.sv, true);
+      hud.roundPop(f.su, f.sv, `+${pts}`, [...(r.combo >= 2 ? [`×${+mult.toFixed(2)}`] : []), say].join('  '));
+      hud.round({ points: r.points, combo: r.combo });
+      hud.setPoints(g.points, grandPoints(), pts);
+      sound.coin(r.combo >= 3 || pops.length > 1);
+      shake.add(0.06 + 0.03 * pops.length);
+      writeSave();
+      return;
+    }
+    // then the fly: is it near where the cap got to?
     const fly = r.fly;
     let t = null, isFly = false;
     if (fly && !fly.dead && Math.hypot(fly.x - f.su * W(), fly.y - f.sv * H()) < 0.05 * H()) isFly = true;
@@ -2660,6 +2788,48 @@ async function main() {
     sound.coin(r.combo >= 3);
     writeSave();
   }
+  // What a cap or a rocket got of the moving targets: the points for the lot (the round's score is the caller's to
+  // raise), and the stamps and the cap writer hear about each. mult: the combo (and a rocket's chain) on what each is worth.
+  function payMovers(r, pops, mult, rocket) {
+    const M = T.movers, sl = perk('slingshot') ? T.prizes.slingPoints : 1;
+    const room4 = Math.max(0, rp(M.roundMax) - (r.moverPaid || 0));      // what the moving targets may still pay this round
+    let total = 0;
+    pops.forEach((q, i) => {
+      const pts = clamp(Math.round(rp(q.points * mult + (i && !rocket ? M.multiBonus : 0)) * sl), 1, Math.max(1, room4 - total));
+      total += pts;
+      stamps.emit('hit', { thing: q.kind, trait: q.trait, broke: false });
+      if (q.kind === 'balloon') { r.balloons = (r.balloons || 0) + 1; if (q.trait === 'sad') capWriter.did('pop:sad', null, 4); }
+      else if (q.kind === 'plane') r.planes = (r.planes || 0) + 1;
+      else r.soldiers = (r.soldiers || 0) + 1;
+      // a rocket's chain says what each one paid as it goes; one cap through a bunch says each one's word
+      if (rocket || pops.length > 1) {
+        const u = clamp(q.x * H() / W(), 0.05, 0.95), v = clamp(q.y - 0.05, 0.14, 0.95);
+        setTimeout(() => { if (g.round === r) hud.roundPop(u, v, rocket ? `+${pts}` : q.say, rocket ? q.say : '', true, 'mini'); }, rocket ? 240 + q.delay * 1000 : 120 + i * 110);
+      }
+    });
+    r.moverPaid = (r.moverPaid || 0) + total;
+    return total;
+  }
+  // the hiding places in config/movers.json, as spots in the frame (they move with the view)
+  function moverSpots() {
+    const A = W() / H();
+    return movers.cfg.hides.map((h) => { const s = backdrop.toScreen(h.u, h.v); return { x: s.u * A, y: s.v }; }).filter((s) => s.x > 0.1 && s.x < A - 0.1 && s.y > 0.15 && s.y < 0.7);
+  }
+  function updateMovers(r, dt) {
+    const play = r.phase === 'play', A = W() / H();
+    if (play) {
+      movers.spots = moverSpots();
+      while (r.moverSpawns?.length) { const [kind, trait] = r.moverSpawns.shift(); movers.lite = phoneUI(); movers.spawn(kind, trait); }
+    }
+    const a = play && (mouse.inside || touch.on) && r.aimNow ? { x: r.aimNow.x / H(), y: r.aimNow.y / H() } : null;
+    movers.update(dt, { A, H: H(), aim: a, play });
+    if (movers.busy) fx.draws.push((c) => movers.draw(c));
+  }
+  // the fly, drawn on the flat layer over the room (js/movers.js has its shape)
+  function showFly(f, dead = false, k = 0) {
+    const x = f.x, y = f.y + (dead ? k * k * 0.05 * H() : 0), a = f.angle, s = em() * 3.1 * roundScale();
+    fx.draws.push((c) => { c.save(); if (dead) c.globalAlpha = clamp(1.6 - k * 1.6, 0, 1); drawFly(c, x, y, a, s, time, dead); c.restore(); });
+  }
   // the fly: wanders between random spots, sometimes lands for a moment, leaves when its time is up
   function updateFly(r, dt) {
     const R = T.round;
@@ -2675,8 +2845,8 @@ async function main() {
     if (!f) return;
     f.t += dt;
     if (f.dead) {
-      hud.fly({ u: f.x / W(), v: f.y / H(), angle: f.angle, dead: true });
-      if (r.t - f.deadAt > 1.2) { r.fly = null; hud.fly(null); }
+      showFly(f, true, (r.t - f.deadAt) / 1.2);
+      if (r.t - f.deadAt > 1.2) r.fly = null;
       return;
     }
     const leaving = f.t > R.flyLife || r.ending || r.ammo <= 0 && !r.held && !r.flights.length && !r.air.length;
@@ -2698,8 +2868,8 @@ async function main() {
     const sp = Math.hypot(f.vx, f.vy);
     if (sp > 0.05 * H()) { const d = Math.atan2(f.vy, f.vx) + Math.PI / 2 - f.angle; f.angle += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * 10); }
     f.buzz?.set(f.x / W() * 2 - 1, sp < 0.05 * H() ? 0.08 : clamp(0.4 + sp / H(), 0.4, 1));
-    hud.fly({ u: f.x / W(), v: f.y / H(), angle: f.angle });
-    if (leaving && (f.x < -0.08 * W() || f.x > 1.08 * W())) { f.buzz?.stop(); r.fly = null; hud.fly(null); }
+    showFly(f);
+    if (leaving && (f.x < -0.08 * W() || f.x > 1.08 * W())) { f.buzz?.stop(); r.fly = null; }
   }
   function endRound() {
     const r = g.round;
@@ -2709,9 +2879,11 @@ async function main() {
     stopLoops();
     save.rounds++;
     session.rounds++; logSoon();
-    capWriter.round(r.hits, r.shots);
+    const ms = movers.end();      // what is still up drifts off behind the card
+    if (ms.escaped > 0) capWriter.did('balloon:escaped', null, 4);
+    capWriter.round(r.hits, r.shots, { kinds: [...(r.hitKinds || [])] });
     stamps.max('rounds', save.rounds);
-    stamps.emit('round', { shots: r.shots, hits: r.hits, misses: r.shots - r.hits, broke: r.broke || 0, points: r.points, combo: r.bestCombo });
+    stamps.emit('round', { shots: r.shots, hits: r.hits, misses: r.shots - r.hits, broke: r.broke || 0, points: r.points, combo: r.bestCombo, balloons: ms.balloons, planes: ms.planes, soldiers: ms.soldiers, escaped: ms.escaped });
     const record = r.points > (save.roundBest || 0);
     if (record) save.roundBest = r.points;
     writeSave();
@@ -2726,11 +2898,14 @@ async function main() {
         ['Different things hit', '', r.hitIds.size],
         ['Things broken', '', r.broke || 0],
         ...(r.flyCame ? [['The fly', '', r.flyHit ? 'SPLAT!' : 'got away']] : []),
+        ...(ms.seen.balloon ? [['Balloons popped', '', ms.balloons + ' of ' + ms.seen.balloon]] : []),
+        ...(ms.seen.plane ? [['Paper airplanes hit', '', ms.planes + ' of ' + ms.seen.plane]] : []),
+        ...(ms.seen.soldier ? [['Army men shot down', '', ms.soldiers + ' of ' + ms.seen.soldier]] : []),
         ['Best round', '', `${(save.roundBest || 0).toLocaleString('en-US')} pts`],
         ['Things in the room hit (ever)', '', `${everHit()} / ${room.total}`],
       ],
       button: 'BACK TO DRINKING ▶',
-      onContinue: () => { r.phase = 'out'; hud.round({ on: false }); radio.setRound(false); },
+      onContinue: () => { r.phase = 'out'; movers.stop(); hud.round({ on: false }); radio.setRound(false); },
     });
     sound.win();
   }
@@ -2784,6 +2959,7 @@ async function main() {
     r.flights = r.flights.filter((f) => !f.done);
     updateRockets(r, dt);
     updateFly(r, dt);
+    updateMovers(r, dt);
     if (r.phase !== 'play') return null;
     // the next cap comes up into your throwing hand
     if (!r.held && r.ammo > 0 && r.t >= r.reloadAt) { r.held = roundCap(); r.heldT = 0; }
@@ -2794,7 +2970,7 @@ async function main() {
       r.aimIdle = (r.aimIdle || 0) + dt;
       if (r.aimIdle > 0.3) { const q = aimRest(), k = 1 - Math.exp(-dt * 9); r.aimAt.x += (q.x - r.aimAt.x) * k; r.aimAt.y += (q.y - r.aimAt.y) * k; }
     }
-    const aimNow = roundAim(), Z = holdZone();
+    const aimNow = r.aimNow = roundAim(), Z = holdZone();
     // the slingshot's bands: they follow the button; let go and they whip forward, then settle
     if (r.snap && r.pressing && r.held) r.snap = null;
     if (r.snap) {
@@ -2825,8 +3001,9 @@ async function main() {
     const a = aimNow, su = a.x / W(), sv = a.y / H();
     const p = backdrop.toPlate(su, sv);
     const overFly = r.fly && !r.fly.dead && Math.hypot(r.fly.x - a.x, r.fly.y - a.y) < 0.05 * H();
-    const target = overFly ? null : targetAt(p.u, p.v);
-    hud.aim({ u: su, v: sv, target, pts: target ? rp(target.points) : 0, fly: overFly, steady: r.steady, tired: r.tired, reach: r.rocketArmed ? rocketReach(r.rocketKind) * (backdrop.zoom || 1) : 0 });
+    const mover = overFly ? '' : movers.under(a.x / H(), a.y / H());
+    const target = overFly || mover ? null : targetAt(p.u, p.v);
+    hud.aim({ u: su, v: sv, target, pts: target ? rp(target.points) : 0, fly: overFly, mover, steady: r.steady, tired: r.tired, reach: r.rocketArmed ? rocketReach(r.rocketKind) * (backdrop.zoom || 1) : 0 });
     return target;
   }
   // What is drawn in your throwing hand in a round (on the flat layer over the scene): the slingshot if you own it,
@@ -3036,12 +3213,22 @@ async function main() {
       g.points -= it.price;
       catalogue.place(id, T.catalogue.delay);
       session.orders = (session.orders || 0) + 1;
-      capWriter.tell('bought');
+      capWriter.did('bought'); capWriter.did(`buy:${id}`);
       shake.add(0.25);
       writeSave(); refreshProgress(-it.price); logSoon();
       return true;
     },
-    onPage: (n) => { save.cat.page = n; },
+    onPage: (n) => {
+      save.cat.page = n;
+      // the cap writer, in the fine print of a page you have had open a moment
+      clearTimeout(writerFx.catT);
+      writerFx.catT = setTimeout(() => {
+        if (!catView.hasFinePrint) return;
+        const e = capWriter.escape('catalogue', !!writerFx.catForce);
+        writerFx.catForce = false;
+        if (e) writerSays(e);
+      }, 900);
+    },
     onClose: () => { g.paused = false; writeSave(); if (g.state === 'ready') g.readyAt = performance.now(); hintForState(); },
     sound: (name) => { if (name === 'flip') sound.flip(); else if (name === 'stamp') { sound.stamp(0); sound.coin(true); } else if (name === 'circle') sound.tap(0.85); else sound.hook(); },
   });
@@ -3052,6 +3239,7 @@ async function main() {
     hud.catTip(false);
     save.cat.opens = (save.cat.opens || 0) + 1;
     catView.open(save.cat.page);
+    capWriter.did('catalogue');
     sound.flip();
     return true;
   }
@@ -3074,7 +3262,7 @@ async function main() {
       addPrize(it.name);
       // (the slingshot has a card of its own: it comes up as soon as the desk is quiet, see showSlingCard)
       if (it.effect?.kind !== 'slingshot' || save.cat.cards?.slingshot) hud.callout({ title: 'IT ARRIVED!', sub: it.name, fine: `${it.does || ''} ${whereItWent(it)}`.trim(), win: true, hold: 5.5 });
-      if (it.effect?.kind === 'pet') save.cat.pet = { fed: -999, beepAt: 0 };
+      if (it.effect?.kind === 'pet') save.cat.pet = newPet();
     }
     sound.win(); shake.add(0.2);
     writeSave(); refreshProgress(); logSoon();
@@ -3110,6 +3298,7 @@ async function main() {
     const it = perk(kind);
     if (!it) return null;
     catalogue.use(it.id);
+    capWriter.did(`use:${it.id}`);
     writeSave();
     return it;
   }
@@ -3133,13 +3322,59 @@ async function main() {
     if (bagShown && bagList.some((x) => x.id === it.id)) { const p = hud.prizePoint(it.id); a = { u: p.x / W(), v: p.y / H() }; up = bagOpen ? 0.2 : 0.13; }
     hud.roundPop(clamp(a.u, 0.12, 0.88), Math.max(0.16, a.v - up), big, say(small), good, 'verdict');
   };
-  // the pet: happy for a few bottles after a meal, then hungry (and noisy) until it gets a losing cap
+  // The pet. Its hunger is counted in bottles opened since its last losing cap (so it stands still in a shooting round
+  // and on a bathroom trip): 1 fed and happy, 2 peckish (it still pays), 3 hungry (the points stop), 4 "dying", which
+  // is an act. Fed back from that it sulks for a few bottles: fed, but no points. What its screen shows is js/pet.js.
+  const newPet = () => ({ fed: (save.cat.bottles || 0) - Math.round(T.prizes.petPeckish), beepAt: 0 });      // (it arrives peckish)
   function petNow() {
     const it = perk('pet');
     if (!it) return null;
-    const st = (save.cat.pet ||= { fed: -999, beepAt: 0 });
-    const since = save.cat.bottles - st.fed, left = Math.max(0, Math.round(T.prizes.petHappyFor) - since);
-    return { it, st, happy: left > 0, left };
+    const P = T.prizes, st = (save.cat.pet ||= newPet());
+    const peckish = Math.max(1, Math.round(P.petPeckish)), hungry = Math.max(peckish + 1, Math.round(P.petHungry)), dying = Math.max(hungry + 1, Math.round(P.petDying));
+    const since = Math.max(0, save.cat.bottles - st.fed);
+    const stage = since >= dying ? 4 : since >= hungry ? 3 : since >= peckish ? 2 : 1;
+    const sulk = stage === 1 ? Math.max(0, st.sulk || 0) : 0;      // (caps still to go unpaid)
+    return { it, st, since, stage, sulk, happy: stage === 1, pays: stage <= 2 && !sulk, left: Math.max(0, peckish - since) };
+  }
+  // one more bottle opened: how many in a row it has not been left hungry (a stamp), and the cap writer hears how it is
+  function petBottle() {
+    const p = petNow();
+    if (!p) return;
+    p.st.row = p.stage <= 2 ? (p.st.row || 0) + 1 : 0;
+    stamps.max('petRow', p.st.row);
+    if (p.stage === 3) capWriter.did('pet:hungry', null, 2);
+    else if (p.stage === 4) capWriter.did('pet:dying', null, 2);
+  }
+  // Every frame the pet is in sight: the picture on its screen, and now and then a noise. The noises never start
+  // while a bottle is being opened or a cap read, never closer together than "Pet: never two noises closer than",
+  // and a pop or a reveal cuts off one that is playing (sound.petHush).
+  const petFx = { stage: 0, act: '', t0: 0, nagAt: 0, key: '', syncAt: 0, last: '' };
+  const petMayTalk = () => !g.paused && sound.ctx.state === 'running' && !g.round && (g.state === 'ready' || g.state === 'waiting') && time - (g.popAt ?? -99) > 2.5;
+  function petLive(it, p) {
+    const P = T.prizes;
+    if (p.stage !== petFx.stage) {
+      if (p.stage === 4) {
+        // the death scene begins
+        petFx.act = 'dying'; petFx.t0 = time; petFx.nagAt = time + 0.5;
+        stamps.emit('pet', { stage: 'dying' });
+        capWriter.did('pet:dying', null, 3);
+      } else {
+        if (petFx.act === 'dying') petFx.act = '';
+        if (p.stage > petFx.stage && petFx.stage) petFx.nagAt = time + 1.5;      // (it says so when it gets hungrier)
+      }
+      petFx.stage = p.stage;
+    }
+    if (petFx.act === 'revive' && time - petFx.t0 > PET_ACT.revive) petFx.act = '';
+    const f = petFrame({ stage: p.stage, sulk: p.sulk > 0, act: petFx.act, t: time - petFx.t0, now: time });
+    if (f.key !== petFx.key || time > petFx.syncAt) { showPet(f); petFx.key = f.key; petFx.syncAt = time + 0.3; }      // (and again now and then: the backpack redraws it)
+    if (p.stage >= 2 && time >= petFx.nagAt && petMayTalk()) {
+      let kind = p.stage === 2 ? 'chirp' : p.stage === 4 ? 'funeral' : '';
+      while (!kind || (p.stage === 3 && kind === petFx.last)) kind = ['rumble', 'whine', 'wail', 'trombone'][Math.floor(Math.random() * 4)];
+      petFx.last = kind;
+      sound.pet(kind);
+      if (p.stage < 4) hud.prizeFx(it.id, p.stage === 2 ? 'wiggle' : 'shake');
+      petFx.nagAt = time + Math.max(P.petQuiet, P.petNag * (p.stage === 2 ? 2 : p.stage === 4 ? 1.6 : 1) * rand(0.8, 1.3));
+    }
   }
   // a hungry pet takes a cap out of the jar when you click it: not from a jar that is full (those caps are for the round)
   // and not while a cap is in your hand (that click is about the cap you hold)
@@ -3147,9 +3382,22 @@ async function main() {
   function feedPet(brand) {
     const p = petNow();
     if (!p) { addToJar(brand); return; }
+    const wasDead = p.stage === 4, sulk = Math.round(T.prizes.petSulk);
     p.st.fed = save.cat.bottles;
-    sound.beep(true); hud.prizeFx(p.it.id, 'squeeze');
-    prizePop(p.it, 'YUM!', `+${Math.round(T.prizes.petPay)} a cap for ${Math.round(T.prizes.petHappyFor)} bottles`);
+    hud.prizeFx(p.it.id, 'squeeze');
+    petFx.nagAt = time + T.prizes.petNag;
+    if (wasDead) {
+      // it springs back up (it was never dead), is embarrassed for a moment, then sulks
+      p.st.sulk = sulk;
+      petFx.act = 'revive'; petFx.t0 = time; petFx.stage = 1;
+      sound.pet('jingle');
+      prizePop(p.it, 'IT LIVES!', sulk > 0 ? `it was fine. Now it sulks: no points for ${sulk} bottle${sulk === 1 ? '' : 's'}` : 'it was fine the whole time');
+      capWriter.did('pet:revived', null, 4);
+    } else {
+      p.st.sulk = 0;
+      sound.beep(true);
+      prizePop(p.it, 'YUM!', `+${Math.round(T.prizes.petPay)} a cap while it is fed`);
+    }
     session.petFed = (session.petFed || 0) + 1;
     writeSave(); logSoon();
   }
@@ -3194,6 +3442,7 @@ async function main() {
   function clickPrize(it) {
     const kind = it.effect?.kind, P = T.prizes, now = performance.now();
     sound.unlock();
+    capWriter.did(`use:${it.id}`, {}, 2);
     if (kind === 'calm') {
       const wait = P.ballCooldown - (now - ballAt) / 1000;
       if (wait > 0) { hud.prizeFx(it.id, 'no'); sound.tap(0.3); prizePop(it, 'STILL SQUISHED', `${Math.ceil(wait)} s`, false); return; }
@@ -3235,10 +3484,11 @@ async function main() {
     } else if (kind === 'pet') {
       const p = petNow(), i = g.inspect;
       if (g.state === 'inspect' && i && isLoser(i) && !g.grab) {
-        if (p.happy) { hud.prizeFx(it.id, 'no'); prizePop(it, 'NOT HUNGRY', `happy for ${p.left} more bottle${p.left === 1 ? '' : 's'}`, false); return; }
+        if (p.happy) { hud.prizeFx(it.id, 'no'); prizePop(it, p.sulk ? 'HMPH.' : 'NOT HUNGRY', p.sulk ? `sulking for ${p.sulk} more bottle${p.sulk === 1 ? '' : 's'}` : `happy for ${p.left} more bottle${p.left === 1 ? '' : 's'}`, false); return; }
         i.toPet = it.id;
         startPutDown();
-      } else if (p.happy) { hud.prizeFx(it.id, 'squeeze'); sound.beep(true, 0.6); prizePop(it, '♥', `happy for ${p.left} more bottle${p.left === 1 ? '' : 's'}`); }
+      } else if (p.sulk) { hud.prizeFx(it.id, 'no'); prizePop(it, 'HMPH.', `sulking: no points for ${p.sulk} more bottle${p.sulk === 1 ? '' : 's'}`, false); }
+      else if (p.happy) { hud.prizeFx(it.id, 'squeeze'); sound.beep(true, 0.6); prizePop(it, '♥', `happy for ${p.left} more bottle${p.left === 1 ? '' : 's'}`); }
       else if (petCanEatFromJar()) {
         // hungry, and no cap in your hand: it eats the last loser you put in the cap jar. No hurry, and nothing to catch
         // in time: the cap you are reading is fed by a tap on the pet too, but that one is gone at the next tap anywhere.
@@ -3249,7 +3499,7 @@ async function main() {
         sound.play('clink', { gain: 0.4, rate: 1.5 });
         feedPet(brand);
       }
-      else { hud.prizeFx(it.id, 'wiggle'); sound.beep(false); prizePop(it, 'FEED ME!', g.roundQueued || g.round ? 'after the shooting round' : save.jar > 0 ? 'click me while you hold a losing cap' : 'the cap jar is empty: click me while you hold a losing cap', false); }
+      else { hud.prizeFx(it.id, 'wiggle'); sound.beep(false); prizePop(it, p.stage === 4 ? '. . .' : p.stage === 2 ? 'A CAP, PLEASE?' : 'FEED ME!', g.roundQueued || g.round ? 'after the shooting round' : save.jar > 0 ? 'click me while you hold a losing cap' : 'the cap jar is empty: click me while you hold a losing cap', false); }
     } else {
       // passive things and decorations: say what it is doing
       hud.prizeFx(it.id, 'squeeze'); sound.tap(0.5);
@@ -3391,7 +3641,9 @@ async function main() {
     backdrop.scorch(p.u, p.v, rad * 0.85);
     r.lastBoomT = r.t; r.rockets = (r.rockets || 0) + 1;
     session.rockets = (session.rockets || 0) + 1;
-    const n = found.size + (flyHit ? 1 : 0) + (hoopHit ? 1 : 0);
+    const pops = movers.blast(f.x1 / H(), f.y1 / H(), reach / H());      // every balloon in the blast goes, one after another
+    const n = found.size + (flyHit ? 1 : 0) + (hoopHit ? 1 : 0) + pops.length;
+    capWriter.did('rocket'); if (n >= 2) capWriter.did('double');
     let boxHit = '';
     if (!n) {
       r.combo = 0;
@@ -3431,6 +3683,7 @@ async function main() {
       total += pts; sound.splat();
       setTimeout(() => hud.roundPop(fu, fv, `+${pts}`, 'SPLAT!', true, 'mini'), 240 + i++ * 95);
     }
+    if (pops.length) total += payMovers(r, pops, mult * chain, true);
     if (hoopHit) total += Math.round(rp(P.hoopPoints * 0.5 * mult * chain) * sl);
     if (!save.taught.round) save.taught.round = true;
     r.points += total; g.points += total;
@@ -3493,14 +3746,16 @@ async function main() {
       else { tag = 'STRESS BALL: click to squeeze'; chip = 'READY'; note = 'Ready: click to squeeze'; want = ballReady; }
     } else if (kind === 'pet') {
       pet = petNow();
-      if (pet.happy) { cls.push('happy'); bag.push('happy'); n = chip = '♥'; tag = `happy for ${pet.left} more bottle${pet.left === 1 ? '' : 's'}`; note = `Happy for ${pet.left} more bottle${pet.left === 1 ? '' : 's'}`; }
+      if (pet.sulk) { cls.push('sulk'); bag.push('cool'); n = '…'; chip = 'SULKING'; tag = `sulking: no points for ${pet.sulk} more bottle${pet.sulk === 1 ? '' : 's'}`; note = `Sulking: no points for ${pet.sulk} more bottle${pet.sulk === 1 ? '' : 's'}`; }
+      else if (pet.happy) { cls.push('happy'); bag.push('happy'); n = chip = '♥'; tag = `happy for ${pet.left} more bottle${pet.left === 1 ? '' : 's'}`; note = `Happy for ${pet.left} more bottle${pet.left === 1 ? '' : 's'}`; }
       else {
-        // hungry. While you hold a losing cap up it asks for that one (and stays bright on a phone, where the other desk things fade)
+        // peckish, hungry or playing dead. While you hold a losing cap up it asks for that one (and stays bright on a phone, where the other desk things fade)
         const hold = g.state === 'inspect' && isLoser(g.inspect) && !g.grab, jar = petCanEatFromJar();
-        cls.push('hungry', 'alt'); bag.push('want'); n = '!'; chip = 'HUNGRY'; want = true;
-        if (hold) cls.push('feedme');
-        tag = hold ? 'FEED ME! click me' : jar ? 'hungry: click it to feed it a cap from the jar' : 'hungry: click it while you hold a losing cap';
-        note = jar ? 'Hungry: click it to feed it a cap from the jar' : 'Hungry: click it while you hold a losing cap';
+        const how = jar ? 'click it to feed it a cap from the jar' : 'click it while you hold a losing cap';
+        if (pet.stage === 2) { cls.push('peckish'); n = '?'; chip = 'PECKISH'; tag = `peckish: ${how}`; note = `Peckish (it still pays): ${how}`; }
+        else if (pet.stage === 3) { cls.push('hungry', 'alt'); bag.push('want'); n = '!'; chip = 'HUNGRY'; want = true; tag = `hungry: ${how}`; note = `Hungry (no points): ${how}`; }
+        else { cls.push('hungry', 'alt', 'dying'); bag.push('want'); n = '!'; chip = 'R.I.P.?'; want = true; tag = `it has stopped moving: ${how}`; note = `It has stopped moving. A losing cap might help: ${how}`; }
+        if (hold) { cls.push('feedme'); tag = 'FEED ME! click me'; }
       }
     } else if (kind === 'fortune') { tag = 'FORTUNE BALL: click to shake'; note = 'Click to shake it'; }
     else if (kind === 'headphones') {
@@ -3576,8 +3831,8 @@ async function main() {
       if (inRound && !far) continue;          // the desk is out of sight in a round
       const st = prizeState(it, now);
       states.set(it.id, st);
-      // the pet beeps when it is hungry, wherever it is
-      if (st.pet && !st.pet.happy && !g.paused && sound.ctx.state === 'running' && now > (st.pet.st.beepAt || 0)) { st.pet.st.beepAt = now + P.petBeep * 1000; sound.beep(false, 0.7); hud.prizeFx(it.id, 'wiggle'); }
+      // the pet: its screen, and its noises when it wants a cap
+      if (st.pet) petLive(it, st.pet);
       if (inBag.has(it.id)) continue;
       const a = prizeAt(it), cls = [far ? 'far' : 'near', ...st.cls];
       if (it.place.desk) cls.push('desk');
@@ -3610,6 +3865,7 @@ async function main() {
   const boomBox = () => room.things.find((t) => t.kind === 'boombox') || null;    // the one the radio plays from
   function pilePoint() { const b = boomBox(); if (!b) return null; const r = b.rect; return backdrop.toScreen(r[0] + T.tapes.pileX, r[3] + T.tapes.pileY); }
   function earnTape(c, how = 'brand', quiet = false) {
+    if (how === 'brand') capWriter.did('tape');
     (session.tapes ||= []).push(c.name);
     if (!quiet) stampQueue.push({ tape: c, how });
     stamps.set('cassettes', cassettes.count);
@@ -3693,6 +3949,7 @@ async function main() {
   // (Playing a cassette from the tape deck starts it sooner: you asked for it.)
   let radioOn = false, toneOn = false;
   function updateRadio(realDt) {
+    writerTick();
     if (!toneOn) {
       if (sound.ctx.state !== 'running' || g.intro) return;
       toneOn = true;
@@ -3970,18 +4227,49 @@ async function main() {
       prizes.queued = id;
       return reprintCap() ? 'Reprinted the cap in your hand' : 'The next bottle gets it';
     },
-    // the caps that talk back: every message, put one on the very next cap, and the cap writer's sanity
+    // the cap writer: every line, put one on the very next cap, and everything the debug panel can set
     messageIds: () => capWriter.list.map((m) => m.id),
     forceMessage: (id) => {
       const m = capWriter.get(id);
-      if (!m) return 'No such message';
+      if (!m) return 'No such line';
       capWriter.forced = id;
       return `${m.lines.join(' / ')}: under the next cap you pop`;
     },
     writer: {
-      get sanity() { return Math.round(capWriter.sanity); },
-      set sanity(v) { capWriter.sanity = v; },
-      get tier() { return capWriter.tier; },
+      get mood() { return Math.round(capWriter.mood); },
+      set mood(v) { capWriter.mood = v; },
+      // bottles since the writer arrived: this is what the acts go by
+      get bottles() { return save.writer.n; },
+      set bottles(v) { save.writer.n = Math.max(0, Math.round(v)); writeSave(); },
+      get state() {
+        const e = capWriter.episode, d = capWriter.dare;
+        return `${save.writer.opening >= 0 ? `opening run, step ${save.writer.opening + 1} of ${capWriter.opening.length} · ` : ''}act ${capWriter.act}, ${ACTS[capWriter.act - 1]} · ${save.writer.beats.length}/${capWriter.beats.length} beats${e ? ` · ${e.kind} (${e.left} to go)` : ''}${d ? ` · dare: ${d.text}` : ''}`;
+      },
+      act: (n) => { save.writer.n = n <= 1 ? 0 : Math.round(T.writer[`act${n}`]); writeSave(); return `Act ${capWriter.act}: ${ACTS[capWriter.act - 1]} (bottle ${save.writer.n})`; },
+      episodes: EPISODES,
+      episode: (kind) => { capWriter.episode = null; capWriter.rest = 0; capWriter.trigger(kind, true); return `${kind}: nearly every losing cap for the next ${capWriter.episode.left}`; },
+      // where: hint, catalogue or stats
+      escape: (where) => {
+        if (where === 'stats') { writerFx.stats = true; return 'On the next six-pack card'; }
+        if (where === 'catalogue') {
+          writerFx.catForce = true;
+          if (!catView.isOpen && !openCatalogue()) { writerFx.catForce = false; return 'Not now: your hands are busy'; }
+          if (catView.hasFinePrint) { writerFx.catForce = false; writerSays(capWriter.escape(where, true)); return 'There'; }
+          return 'In the fine print of the next page you turn to';
+        }
+        const e = capWriter.escape(where, true);
+        if (!e) return 'No such place in config/capwriter.json';
+        return writerSays(e) ? 'There' : 'Not now';
+      },
+      // the next story beat (whatever the act), under the next cap
+      beat: () => {
+        const id = capWriter.beats.find((b) => !save.writer.beats.includes(b));
+        if (!id) return 'Every beat has been found';
+        capWriter.forced = id;
+        return `Beat ${capWriter.beats.indexOf(id) + 1} of ${capWriter.beats.length}: ${capWriter.get(id).lines.join(' / ')}`;
+      },
+      forget: () => { capWriter.forget(); talk.recent = []; hud.dare(null); writerFx.hint = null; hintForState(); writeSave(); return 'The cap writer remembers nothing: the opening run starts again with the next losing cap'; },
+      skipOpening: () => { save.writer.opening = -1; writeSave(); return 'The opening run is over'; },
     },
     reloadPrizes: async () => {
       const ok = await prizes.load();
@@ -3996,7 +4284,7 @@ async function main() {
     prizeIds: () => catalogue.everyItem().filter((it) => it.effect?.type && it.effect.type !== 'keepsake').map((it) => it.id),
     grantPrize: (id) => {
       const ids = id ? [id] : catalogue.everyItem().filter((it) => it.effect?.type !== 'keepsake').map((it) => it.id);
-      for (const i of ids) { const it = catalogue.grant(i); if (it?.effect?.kind === 'pet') save.cat.pet ||= { fed: -999, beepAt: 0 }; }
+      for (const i of ids) { const it = catalogue.grant(i); if (it?.effect?.kind === 'pet') save.cat.pet ||= newPet(); }
       writeSave(); refreshProgress(); catView.refresh();
       return id ? `${catalogue.item(id)?.name || id}: yours${catalogue.uses(id) ? ` (${catalogue.uses(id)} uses)` : ''}` : `${ids.length} prizes granted`;
     },
@@ -4017,7 +4305,16 @@ async function main() {
       return 'No cassettes owned, every count back to 0 (a stamp already earned stays stamped)';
     },
     openDeck: () => (openDeck() ? 'Opened' : 'Not now: finish what you are doing first'),
-    hungryPet: () => { if (!perk('pet')) return 'You do not own the pet'; save.cat.pet = { fed: -999, beepAt: 0 }; writeSave(); return 'The pet is hungry'; },
+    // the pet at a stage, now: 1 fed, 2 peckish, 3 hungry, 4 playing dead (you get the pet if you do not own it)
+    petStage: (n) => {
+      if (!perk('pet')) { const it = catalogue.everyItem().find((x) => x.effect?.kind === 'pet'); if (!it) return 'There is no pet in the catalogue'; catalogue.grant(it.id); }
+      const P = T.prizes, p = petNow(), since = [0, Math.round(P.petPeckish), Math.max(Math.round(P.petPeckish) + 1, Math.round(P.petHungry)), Math.max(Math.round(P.petPeckish) + 2, Math.round(P.petHungry) + 1, Math.round(P.petDying))][clamp(n, 1, 4) - 1];
+      p.st.fed = save.cat.bottles - since; p.st.sulk = 0; petFx.act = ''; petFx.nagAt = time + 1;
+      writeSave();
+      return ['The pet is fed and happy', 'The pet is peckish', 'The pet is hungry', 'The pet is playing dead'][clamp(n, 1, 4) - 1];
+    },
+    petNoise: (kind) => { sound.unlock(); const s = sound.pet(kind); return s ? `Played: ${kind} (${s.toFixed(1)} s)` : 'No such noise'; },
+    petFx,
     reloadCatalogue: async () => { const ok = await catalogue.load(); refreshProgress(); catView.refresh(); return ok ? `Loaded ${catalogue.data.editions.length} edition(s), ${catalogue.edition(catCtx()).items.length} items in this one` : 'Could not load catalogue.json (see console)'; },
     resetProgress,
     showLog,
@@ -4052,6 +4349,15 @@ async function main() {
     resetBest: () => { saved.best = 0; saved.runs = 0; saveRuns(); g.run.n = 1; },
     shakeBottle: () => { if (g.state === 'ready' && !g.swap) { shakeBottle(g.bottle); sound.slip(); shake.add(0.3); } },
     fillJar: () => { save.jar = T.round.jarSize; save.jarTops.length = save.jar; showJar(true); g.roundQueued = true; writeSave(); },
+    // a moving target, now (in a round; out of one, a round starts and it comes with it). kind: balloon, plane, soldier or wave
+    spawnMover: (kind, trait) => {
+      const list = kind === 'wave' ? [...BALLOON_TRAITS.map((t) => ['balloon', t]), ['balloon', 'saying'], ['plane'], ['plane'], ['soldier'], ['soldier'], ['soldier']] : [[kind, trait]];
+      if (!g.round || g.round.phase === 'card' || g.round.phase === 'out') { if (g.state !== 'ready') return 'Put the cap down first: a round starts from a fresh bottle'; if (save.jar <= 0) save.jar = T.round.jarSize; g.roundQueued = true; g.readyAt = 0; g.moverSpawns = list; return 'A round is starting; it comes with it'; }
+      (g.round.moverSpawns ||= []).push(...list);
+      return 'Sent';
+    },
+    movers,
+    reloadMovers: async () => { const n = await loadMovers(); return n ? 'Loaded ' + n + ' wave recipes and ' + movers.cfg.sayings.length + ' sayings' : 'Could not load config/movers.json (see console)'; },
     roundNow: () => { if (g.round) return; if (save.jar <= 0) save.jar = T.round.jarSize; g.roundQueued = true; if (g.state !== 'ready') return; g.readyAt = 0; },
     endPack: () => {
       // every bottle still in the pack is thrown out, so the one in your hand is the last

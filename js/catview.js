@@ -121,6 +121,18 @@ export class CatView {
     window.removeEventListener('keydown', this._key, true);
     this.hooks.onClose?.();
   }
+  // The cap writer: the fine print under one of the things on this spread reads something else for a moment, then is
+  // as it was. False if there is no fine print to borrow.
+  _finePrint() { return this.isOpen ? [...this.el.root.querySelectorAll('.item .fp')].filter((e) => e.offsetParent && e.textContent.trim() && !e.classList.contains('writer')) : []; }
+  get hasFinePrint() { return this._finePrint().length > 0; }
+  whisper(text, ms = 2600) {
+    const all = this._finePrint();
+    if (!all.length) return false;
+    const e = all[(Math.random() * all.length) | 0], was = e.textContent;
+    e.textContent = text; e.classList.add('writer');
+    setTimeout(() => { if (e.isConnected && e.textContent === text) { e.textContent = was; e.classList.remove('writer'); } }, ms);
+    return true;
+  }
   // something changed underneath (points, an order): draw the open spread again
   refresh() { if (this.isOpen) { this._build(this.hooks.model()); this._show(); } }
 

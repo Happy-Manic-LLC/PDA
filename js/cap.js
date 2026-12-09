@@ -189,7 +189,8 @@ function penNote(x, lines, S, seed = (Math.random() * 1e9) | 0) {
   x.restore();
 }
 
-export function linerCanvas(sheet, lines, size, flaw, smudged, contrast = 1, handwritten = false) {
+// look: how the cap writer's state shows in the print, { style, power, blocks } (see printCap), or nothing
+export function linerCanvas(sheet, lines, size, flaw, smudged, contrast = 1, handwritten = false, look = null) {
   const S = 512;
   const c = document.createElement('canvas'); c.width = c.height = S;
   const x = c.getContext('2d');
@@ -206,7 +207,7 @@ export function linerCanvas(sheet, lines, size, flaw, smudged, contrast = 1, han
       x.fillStyle = gr; x.fillRect(0, 0, S, S);
     }
     if (handwritten) penNote(x, lines.map((l) => String(l).toUpperCase()), S);
-    else printCap(x, lines, { cx: S / 2, cy: S / 2, r: S / 2 * 0.96, size, flaw, smudged, contrast });
+    else printCap(x, lines, { cx: S / 2, cy: S / 2, r: S / 2 * 0.96, size, flaw, smudged, contrast, ...(look || {}) });
   }
   return c;
 }
@@ -268,7 +269,7 @@ export class Cap {
   // A different message under the same cap (nobody has seen the liner yet): print it afresh.
   reprint(sheet, entry, flaw = 0.5) {
     const c = this.linerTex.image;
-    c.getContext('2d').drawImage(linerCanvas(sheet, entry.lines, entry.size, flaw, entry.smudged, entry.contrast ?? 1, entry.handwritten), 0, 0, c.width, c.height);
+    c.getContext('2d').drawImage(linerCanvas(sheet, entry.lines, entry.size, flaw, entry.smudged, entry.contrast ?? 1, entry.handwritten, entry.look), 0, 0, c.width, c.height);
     this.linerTex.needsUpdate = true;
   }
 

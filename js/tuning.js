@@ -37,7 +37,7 @@ export const SOUND_FILES = {
 };
 // roles whose files are not .wav (the burps are the original MP3 downloads, level-matched in the game)
 export const FILE_EXT = { burp: 'mp3', heart: 'mp3', flush: 'mp3', pee: 'mp3', ricochet: 'mp3', tink: 'mp3', run: 'mp3', door: 'mp3' };
-export const SYNTH_ROLES = ['punch', 'psst', 'creak', 'hook', 'flip', 'lose', 'win', 'slip', 'coin', 'pack', 'ding', 'steps', 'squirm', 'whoosh', 'boing', 'thud', 'buzz', 'clatter', 'deflate', 'shards', 'clean', 'tap', 'stamp', 'fuse', 'launch', 'boom', 'crackle', 'outside', 'zip', 'twang', 'gurgle'];
+export const SYNTH_ROLES = ['punch', 'psst', 'creak', 'hook', 'flip', 'lose', 'win', 'slip', 'coin', 'pack', 'ding', 'steps', 'squirm', 'whoosh', 'boing', 'thud', 'buzz', 'clatter', 'deflate', 'shards', 'clean', 'tap', 'stamp', 'fuse', 'launch', 'boom', 'crackle', 'outside', 'zip', 'twang', 'gurgle', 'bang', 'crumple', 'plastic', 'pet'];
 
 function soundDefaults() {
   const roles = {};
@@ -198,6 +198,30 @@ export const DEFAULTS = {
     shadow: 0.5,            // how dark the soft shadows under the things in the room are (0 = none)
     repair: true,           // everything broken is whole again when the next round starts
   },
+  // the moving targets in a shooting round: balloons, paper airplanes, parachute army men (js/movers.js, config/movers.json)
+  movers: {
+    enabled: true,          // off = rounds have only the standing targets and the fly
+    maxWaves: 2,            // the most waves a round gets
+    secondWaveFrom: 3,      // rounds before this one get a single wave
+    firstWave: 1.5,         // seconds into the round before the first wave
+    waveGap: 5,             // seconds between two waves
+    size: 1,                // how big they are drawn (and how easy to hit)
+    speed: 1,               // how fast they move
+    life: 11,               // seconds a balloon hangs about before it floats off
+    maxBalloons: 6,         // the most balloons up at once
+    maxBalloonsPhone: 4,    // ...on a phone
+    happy: 60,              // points: the happy balloon (the easy one)
+    sad: 120,               // ...the sad one
+    smug: 110,              // ...the smug one (it dodges your first shot)
+    nervous: 90,            // ...the nervous one
+    asleep: 70,             // ...the sleeper
+    saying: 70,             // ...one with a saying on it
+    plane: 280,             // ...a paper airplane
+    soldier: 110,           // ...a parachute army man
+    multiBonus: 40,         // extra points for each one after the first popped by the same cap
+    roundMax: 2200,         // the most the moving targets pay in one round (in the same points as above); past it each pays 1
+    deskV: 0.8,             // how far down the frame the desk's edge is: where army men land and scraps fall to
+  },
   scene: {
     blurAmount: 16,         // px radius of blur at the top of the room
     blurStart: 0.18,        // height (0 = bottom, 1 = top) where blur starts
@@ -299,9 +323,13 @@ export const DEFAULTS = {
     fortuneRight: 0.67,     // fortune ball: how often its hint is true (0.5 = a coin toss, 1 = always)
     fortuneMom: 0.12,       // fortune ball: how often it says ASK YOUR MOM (no hint at all)
     antacidMin: 1,          // antacids: you must be at least this full (in bottles) for one to be worth taking
-    petHappyFor: 6,         // digital pet: after a meal it is happy for this many bottles, then it beeps again
-    petPay: 15,             // ...and while happy it adds this many points to every cap you read
-    petBeep: 14,            // ...a hungry pet beeps this often (seconds)
+    petPeckish: 6,          // digital pet: bottles without a losing cap before it is peckish (polite chirps; it still pays)
+    petHungry: 12,          // ...before it is hungry (ruder noises, and the points stop)
+    petDying: 18,           // ...before it "dies" (it is acting)
+    petSulk: 3,             // ...fed back from that, it sulks for this many bottles: no points
+    petPay: 15,             // ...fed or peckish, it adds this many points to every cap you read
+    petNag: 14,             // ...how often a hungry pet makes a noise (seconds; a peckish one waits twice as long)
+    petQuiet: 4,            // ...and never sooner than this after its last noise (seconds)
     slingSway: 0.6,         // slingshot: the crosshair wanders this much (1 = as without it)
     slingSpeed: 0.65,       // ...the cap takes this much of the usual time to get there
     slingPoints: 1.2,       // ...and every hit pays this many times as much
@@ -394,6 +422,27 @@ export const DEFAULTS = {
     x: 0.245,               // where it is, across the bottom of the view (0 = left edge, 1 = right): clear of the heart monitor
     peek: 0.42,             // how much of it shows above the bottom edge (0.42 = the top 42%; 1 = all of it)
     size: 1,                // how big it is (the fan of things grows with it)
+  },
+  // the cap writer: someone at the bottling plant writes every cap (the lines: config/capwriter.json; the rest: js/capwriter.js)
+  writer: {
+    act2: 25,               // bottles opened ever at which act 2 (the jabs) starts...
+    act3: 80,               // ...act 3 (the confessions)...
+    act4: 200,              // ...and act 4 (the tip-off)
+    earlyBottles: 30,       // for this many bottles of a new save no cap text comes twice in a row...
+    earlyPdaGap: 3,         // ...and PLEASE DRINK AGAIN needs this many other caps between two of it (3 = one cap in four at most)
+    share1: 0.5,            // the share of losing caps the writer takes in act 1, once the opening run is over (0.5 = 1 in 2)...
+    share2: 0.33,           // ...in act 2...
+    share3: 0.5,            // ...in act 3...
+    share4: 0.5,            // ...and in act 4
+    episodeShare: 0.9,      // ...and during an episode (nearly every one)
+    beatMin: 6,             // a story beat comes after at least this many losing caps...
+    beatMax: 10,            // ...and at most this many
+    dareEvery: 12,          // a dare about every so many bottles (12 = two six-packs)
+    dareBonus: 150,         // points for winning one
+    escapeChance: 0.12,     // acts 3 and 4: how often the writer's words turn up off the cap, each time there is a chance to
+    escapeSeconds: 2.6,     // ...and for how long
+    print: 1,               // how much the print changes with the writer's state (0 = not at all)
+    teasers: true,          // caps that hint at things that are not in the game yet
   },
   // the radio: music from the boom box in the room, under everything else (files: assets/audio/radio, see tools/import-radio.mjs)
   radio: {

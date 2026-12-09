@@ -200,6 +200,24 @@ export function buildGui(sound, hooks = {}) {
   rd.add(R, 'flyPoints', 0, 2000, 10).name('Fly points');
   rd.add(R, 'flyLife', 2, 20, 0.5).name('Fly stays (s)');
   rd.add(R, 'flySpeed', 0.2, 3, 0.05).name('Fly speed');
+  // the moving targets (js/movers.js, config/movers.json)
+  {
+    const M = T.movers, mv = rd.addFolder('Moving targets').close();
+    mv.add(M, 'enabled').name('Balloons, paper airplanes and army men turn up');
+    mv.add(M, 'maxWaves', 0, 2, 1).name('Waves in a round, at most');
+    mv.add(M, 'secondWaveFrom', 1, 12, 1).name('A second wave from round');
+    mv.add(M, 'firstWave', 0, 8, 0.5).name('First wave after (s)');
+    mv.add(M, 'waveGap', 1, 12, 0.5).name('Between two waves (s)');
+    mv.add(M, 'size', 0.5, 2, 0.05).name('Size (and how easy to hit)');
+    mv.add(M, 'speed', 0.3, 2.5, 0.05).name('Speed');
+    mv.add(M, 'life', 4, 30, 0.5).name('A balloon stays (s)');
+    mv.add(M, 'maxBalloons', 1, 10, 1).name('Balloons up at once, at most');
+    mv.add(M, 'maxBalloonsPhone', 1, 10, 1).name('...on a phone');
+    for (const [k, n] of [['happy', 'happy balloon'], ['sad', 'sad balloon'], ['smug', 'smug balloon'], ['nervous', 'nervous balloon'], ['asleep', 'sleeping balloon'], ['saying', 'balloon with a saying'], ['plane', 'paper airplane'], ['soldier', 'army man']]) mv.add(M, k, 0, 1000, 5).name('Points: ' + n);
+    mv.add(M, 'multiBonus', 0, 300, 5).name('Bonus: each extra one with the same cap');
+    mv.add(M, 'roundMax', 100, 6000, 50).name('The most they pay in one round');
+    mv.add(M, 'deskV', 0.6, 0.95, 0.01).name("Where the desk's edge is (army men land here)");
+  }
   rd.add({ go: () => hooks.fillJar() }, 'go').name('Fill the jar (round after this bottle)');
   rd.add({ go: () => hooks.roundNow() }, 'go').name('Shooting round now');
   // ---------- room layout ----------
@@ -460,9 +478,13 @@ export function buildGui(sound, hooks = {}) {
   pz.add(PZ, 'fortuneRight', 0.5, 1, 0.01).name('Fortune ball: how often it is right');
   pz.add(PZ, 'fortuneMom', 0, 1, 0.01).name('Fortune ball: how often it says ASK YOUR MOM');
   pz.add(PZ, 'antacidMin', 0, 6, 0.1).name('Antacids: only work once this full (bottles)');
-  pz.add(PZ, 'petHappyFor', 1, 30, 1).name('Pet: happy for this many bottles after a meal');
-  pz.add(PZ, 'petPay', 0, 100, 1).name('Pet: points added to every cap while happy');
-  pz.add(PZ, 'petBeep', 3, 60, 1).name('Pet: a hungry pet beeps every (s)');
+  pz.add(PZ, 'petPeckish', 1, 30, 1).name('Pet: peckish after this many bottles with no cap');
+  pz.add(PZ, 'petHungry', 2, 40, 1).name('Pet: hungry after (the points stop)');
+  pz.add(PZ, 'petDying', 3, 60, 1).name('Pet: plays dead after');
+  pz.add(PZ, 'petSulk', 0, 12, 1).name('Pet: sulks this many bottles after you revive it');
+  pz.add(PZ, 'petPay', 0, 100, 1).name('Pet: points added to every cap while fed or peckish');
+  pz.add(PZ, 'petNag', 4, 90, 1).name('Pet: how often it nags (s; peckish = twice as long)');
+  pz.add(PZ, 'petQuiet', 2, 20, 0.5).name('Pet: never two noises closer than (s)');
   pz.add(PZ, 'slingSway', 0, 1, 0.05).name('Slingshot: crosshair wander × this');
   pz.add(PZ, 'slingSpeed', 0.2, 1, 0.05).name('Slingshot: flight time × this');
   pz.add(PZ, 'slingPoints', 1, 3, 0.05).name('Slingshot: hit points × this');
@@ -496,7 +518,8 @@ export function buildGui(sound, hooks = {}) {
     pz.add({ c: () => psay(hooks.grantPrize(pick.id)) }, 'c').name('▶ Grant this prize now');
     pz.add({ c: () => psay(hooks.grantPrize(null)) }, 'c').name('Grant every prize now');
     pz.add({ c: () => psay(hooks.resetPrizes()) }, 'c').name('Reset all prizes (none owned, nothing ordered)');
-    pz.add({ c: () => psay(hooks.hungryPet()) }, 'c').name('Make the pet hungry now');
+    for (const [n, name] of [[1, 'fed and happy'], [2, 'peckish'], [3, 'hungry'], [4, 'playing dead']]) pz.add({ c: () => psay(hooks.petStage(n)) }, 'c').name('Pet: make it ' + name + ' now');
+    for (const [k, name] of [['chirp', 'the polite chirp'], ['rumble', 'tummy rumble'], ['whine', 'whiny falling note'], ['wail', 'off-key wail'], ['trombone', 'sad trombone'], ['funeral', 'funeral march'], ['jingle', 'back-to-life jingle']]) pz.add({ c: () => psay(hooks.petNoise(k)) }, 'c').name('Pet noise: ' + name);
     pmsgCtl = pz.add(pmsg, 'msg').name('').disable();
   }
 
@@ -558,6 +581,27 @@ export function buildGui(sound, hooks = {}) {
     ph.add(P, 'aimRing', 0, 10, 0.1).name('Rounds: power ring around the crosshair (0 = none)');
     ph.add(P, 'gaugeSize', 0.8, 2.5, 0.01).name('Rounds: power bar size');
     ph.add(P, 'gaugeY', 0.4, 0.95, 0.005).name('Rounds: power bar foot, down the screen');
+    {
+      const W = T.writer, wf = gui.addFolder('The cap writer').close();
+      wf.add(W, 'act2', 1, 400, 1).name('Act 2, the jabs: from bottle (opened ever)');
+      wf.add(W, 'act3', 1, 800, 1).name('Act 3, the confessions: from bottle');
+      wf.add(W, 'act4', 1, 1500, 1).name('Act 4, the tip-off: from bottle');
+      wf.add(W, 'earlyBottles', 0, 100, 1).name('New save: no cap twice in a row for this many bottles');
+      wf.add(W, 'earlyPdaGap', 0, 8, 1).name('...and other caps between two PLEASE DRINK AGAINs');
+      wf.add(W, 'share1', 0, 1, 0.01).name('Act 1: share of losing caps the writer takes (after the opening run)');
+      wf.add(W, 'share2', 0, 1, 0.01).name('Act 2: share');
+      wf.add(W, 'share3', 0, 1, 0.01).name('Act 3: share');
+      wf.add(W, 'share4', 0, 1, 0.01).name('Act 4: share');
+      wf.add(W, 'episodeShare', 0, 1, 0.01).name('During an episode: share');
+      wf.add(W, 'beatMin', 1, 30, 1).name('Story beat: after at least (losing caps)');
+      wf.add(W, 'beatMax', 1, 40, 1).name('...and at most');
+      wf.add(W, 'dareEvery', 2, 60, 1).name('A dare about every (bottles)');
+      wf.add(W, 'dareBonus', 0, 1000, 10).name('Dare won: points');
+      wf.add(W, 'print', 0, 1.5, 0.01).name('How much the print changes with the mood');
+      wf.add(W, 'escapeChance', 0, 1, 0.01).name('Words off the cap: chance each time');
+      wf.add(W, 'escapeSeconds', 0.5, 8, 0.1).name('...and for how long (s)');
+      wf.add(W, 'teasers').name('Teasers (hints at what is not in the game yet)');
+    }
     const pd = ph.addFolder('Desk on a small screen (blends in as the HUD grows)').close();
     pd.add(P, 'toysX', 0.4, 0.9, 0.002).name('Toys: where the row starts').onChange(lay);
     pd.add(P, 'toysGap', 0.03, 0.1, 0.001).name('Toys: gap between them').onChange(lay);
@@ -590,7 +634,7 @@ export function buildGui(sound, hooks = {}) {
         .onChange((id) => { if (id !== '(random)') { dmsg.msg = hooks.forceCap(id); dmsgCtl.updateDisplay(); } });
     };
     fill();
-    // the caps that talk back: the cap writer's sanity, and any message on the very next cap
+    // the cap writer: jump about in the story, set the mood, start an episode, and put any line on the very next cap
     let mctl = null;
     const mpick = { id: '' };
     const fillMsgs = () => {
@@ -598,13 +642,32 @@ export function buildGui(sound, hooks = {}) {
       const ids = hooks.messageIds();
       if (mctl) mctl.destroy();
       if (!ids.includes(mpick.id)) mpick.id = ids[0] || '';
-      mctl = dbg.add(mpick, 'id', ids).name('Cap message');
+      mctl = dbg.add(mpick, 'id', ids).name('Cap writer: line');
     };
     if (hooks.writer) {
-      dbg.add(hooks.writer, 'sanity', 0, 100, 1).name('Cap writer: sanity (100 fine, 66 cracking, 33 unhinged)').listen();
-      dbg.add(hooks.writer, 'tier').name('Cap writer: the voice he is in').listen().disable();
+      const w = hooks.writer, tell = (s) => { dmsg.msg = s; dmsgCtl.updateDisplay(); };
+      dbg.add(w, 'state').name('Cap writer: now').listen().disable();
+      dbg.add(w, 'bottles', 0, 400, 1).name('Cap writer: bottles they count (sets the act)').listen();
+      for (const n of [1, 2, 3, 4]) dbg.add({ c: () => tell(w.act(n)) }, 'c').name(`Cap writer: jump to act ${n}`);
+      dbg.add(w, 'mood', 0, 100, 1).name('Cap writer: mood (100 fine, 0 gone)').listen();
+      const ep = { kind: w.episodes[0] };
+      dbg.add(ep, 'kind', w.episodes).name('Cap writer: episode');
+      dbg.add({ c: () => tell(w.episode(ep.kind)) }, 'c').name('Start that episode now');
+      for (const [where, name] of [['hint', 'the hint bar'], ['catalogue', 'the catalogue'], ['stats', 'the six-pack card']]) dbg.add({ c: () => tell(w.escape(where)) }, 'c').name(`Cap writer: escape into ${name}`);
       fillMsgs();
-      dbg.add({ c: () => { dmsg.msg = hooks.forceMessage(mpick.id); dmsgCtl.updateDisplay(); } }, 'c').name('Force the next cap to this message');
+      dbg.add({ c: () => tell(hooks.forceMessage(mpick.id)) }, 'c').name('Force the next cap to this line');
+      dbg.add({ c: () => tell(w.beat()) }, 'c').name('Force the next cap to the next story beat');
+      dbg.add({ c: () => tell(w.forget()) }, 'c').name('Reset everything the cap writer remembers (the opening run plays again)');
+      dbg.add({ c: () => tell(w.skipOpening()) }, 'c').name('Skip the opening run');
+    }
+    // the moving targets of a shooting round: one of each, now (a round starts if none is on)
+    if (hooks.spawnMover) {
+      const say = (s) => { dmsg.msg = s; dmsgCtl.updateDisplay(); };
+      for (const [trait, name] of [['happy', 'the happy balloon'], ['sad', 'the sad balloon'], ['smug', 'the smug balloon'], ['nervous', 'the nervous balloon'], ['asleep', 'the sleeping balloon'], ['saying', 'a balloon with a saying'], ['writer', "the cap writer's balloon"]]) dbg.add({ c: () => say(hooks.spawnMover('balloon', trait)) }, 'c').name('Moving target: ' + name);
+      dbg.add({ c: () => say(hooks.spawnMover('plane')) }, 'c').name('Moving target: a paper airplane');
+      dbg.add({ c: () => say(hooks.spawnMover('soldier')) }, 'c').name('Moving target: a parachute army man');
+      dbg.add({ c: () => say(hooks.spawnMover('wave')) }, 'c').name('Moving target: a full wave of everything (frame-rate check)');
+      dbg.add({ c: async () => say(await hooks.reloadMovers()) }, 'c').name('Reload movers.json');
     }
     dbg.add({ reload: async () => { dmsg.msg = await hooks.reloadPrizes(); dmsgCtl.updateDisplay(); fill(); fillMsgs(); } }, 'reload').name('Reload prizes.json');
     dbg.add({ add: () => hooks.addPoints(100000) }, 'add').name('Give 100,000 points');

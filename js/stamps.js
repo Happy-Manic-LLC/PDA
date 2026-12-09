@@ -73,7 +73,7 @@ export const stamps = {
     for (const a of this.list) {
       const c = a.condition;
       if (c.on !== event || this.has(a.id)) continue;
-      if (c.skip && fitsAll(c.skip, facts)) continue;
+      if (c.skip && (Array.isArray(c.skip) ? c.skip : [c.skip]).some((s) => fitsAll(s, facts))) continue;
       const n = this.state.n;
       if (fitsAll(c.when, facts)) { n[a.id] = (n[a.id] || 0) + 1; this.dirty = true; }
       else if (c.inARow && n[a.id]) { n[a.id] = 0; this.dirty = true; }

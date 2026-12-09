@@ -73,14 +73,25 @@ function mulberry(seed) {
   };
 }
 
+const SOLID = ['#####', '#####', '#####', '#####', '#####', '#####', '#####'];
+
 /**
  * Print lines onto a canvas context inside a circle.
- * opts: { cx, cy, r (liner radius px), size: 'big'|'small', flaw (0..1), seed, smudged }
+ * opts: { cx, cy, r (liner radius px), size: 'big'|'small', flaw (0..1), seed, smudged, contrast,
+ *         style, power, blocks }
+ * style: the state the cap writer was in when this one was printed (power: how strongly it shows, 0 = not at all):
+ *   manic     heavy ink, bigger letters, crooked, exclamation marks running off the edge of the liner
+ *   crash     faint ink, small letters, sagging toward the bottom
+ *   rage      slammed and smeared, tilted, struck twice, with a dent in the liner
+ *   paranoid  tiny, tucked against the edge, with a word scratched out
+ * blocks: a # is a word the plant's filter stamped out: it prints as a solid block.
  */
 export function printCap(ctx, lines, opts) {
-  const { cx, cy, r, size = 'big', flaw = 0.5, seed = (Math.random() * 1e9) | 0, smudged = false, contrast = 1 } = opts;
+  const { cx, cy, r, size = 'big', flaw = 0.5, seed = (Math.random() * 1e9) | 0, smudged = false, contrast = 1, style = '', power = 1, blocks = false } = opts;
+  const K = style ? Math.max(0, Math.min(1.5, power)) : 0;
+  const manic = style === 'manic' ? K : 0, crash = style === 'crash' ? K : 0, rage = style === 'rage' ? K : 0, paranoid = style === 'paranoid' ? K : 0;
   // contrast 0..2: how dark and solid the ink is (1 = default)
-  const C = Math.max(0, contrast);
+  const C = Math.max(0, contrast) * (1 + 0.6 * manic + 0.5 * rage) * Math.max(0.25, 1 - 0.6 * crash);
   const ink = Math.round(Math.max(0, 26 - 16 * C)), inkB = Math.round(Math.max(4, 38 - 22 * C));
   const INK = (a) => `rgba(${ink},${ink},${inkB},${a})`;
   const rnd = mulberry(seed);
@@ -97,36 +108,74 @@ export function printCap(ctx, lines, opts) {
     return Math.hypot(w, yTop) < lim && Math.hypot(w, yBot) < lim;
   });
   while (!fits(pitch) && pitch > 1) pitch *= 0.97;
+  // the state shows in the size: manic letters are too big for the liner (the edge cuts them off), the others shrink
+  pitch *= (1 + 0.2 * manic) * (1 - 0.28 * crash) * (1 - 0.42 * paranoid);
 
-  const rot = rs() * 0.07 * flaw;
-  const ox = rs() * 0.07 * r * flaw, oy = rs() * 0.06 * r * flaw;
-  const missing = 0.05 * flaw;
-  const smear = smudged || rnd() < 0.22 * flaw;
+  const side = rnd() < 0.5 ? -1 : 1;
+  const rot = rs() * 0.07 * flaw + side * ((0.13 + 0.1 * rnd()) * manic + (0.2 + 0.1 * rnd()) * rage);
+  let ox = rs() * 0.07 * r * flaw, oy = rs() * 0.06 * r * flaw + 0.2 * r * crash;
+  if (paranoid) {
+    // tucked against the edge: as far out as the block can go and stay on the liner
+    const wide = Math.max(...lines.map((l) => l.length * 6 - 1)) * pitch;
+    const out = Math.max(0, r * 0.86 - Math.hypot(wide / 2, rows * pitch / 2)) * Math.min(1, paranoid), a = Math.PI * (0.15 + 0.7 * rnd());
+    ox += Math.cos(a) * out * side; oy += Math.sin(a) * out;
+  }
+  const missing = 0.05 * flaw + 0.1 * crash;
+  const smear = smudged || rage > 0 || rnd() < 0.22 * flaw;
   const smearAng = rnd() * Math.PI * 2;
-  const smearLen = (smudged ? 2.4 : 1.2) * pitch;
+  const smearLen = (smudged ? 2.4 : 1.2) * pitch * (1 + 1.6 * rage);
+  const sag = 4.5 * pitch * crash;          // how far the end of a line has dropped
+  const strike = rage ? { x: rs() * pitch * 0.55 * rage, y: (0.35 + 0.4 * rnd()) * pitch * rage } : null;     // struck twice, not in the same place
   // uneven ink: a slow gradient across the print plus weak "nozzle" rows
   const gradAng = rnd() * Math.PI * 2, gradAmt = 0.55 * flaw / (0.5 + C);
   const weakRow = (rnd() * 7) | 0, weakAmt = rnd() < 0.5 * flaw ? 0.5 / (0.5 + C) : 0;
 
   ctx.save();
+  if (style) { ctx.beginPath(); ctx.arc(cx, cy, r * 0.97, 0, Math.PI * 2); ctx.clip(); }     // what runs off the liner is gone
+  if (rage) {
+    // the dent: the print head came down hard enough to mark the liner
+    const dx = cx + rs() * r * 0.25, dy = cy + rs() * r * 0.25, dr = r * (0.34 + 0.12 * rnd());
+    ctx.save();
+    ctx.translate(dx, dy); ctx.rotate(rnd() * Math.PI); ctx.scale(1, 0.62);
+    const g = ctx.createRadialGradient(0, 0, dr * 0.15, 0, 0, dr);
+    g.addColorStop(0, `rgba(60,48,30,${0.2 * Math.min(1, rage)})`); g.addColorStop(0.72, `rgba(60,48,30,${0.1 * Math.min(1, rage)})`);
+    g.addColorStop(0.86, `rgba(255,250,235,${0.3 * Math.min(1, rage)})`); g.addColorStop(1, 'rgba(255,250,235,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, dr, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
   ctx.translate(cx + ox, cy + oy);
   ctx.rotate(rot);
   const dotR = pitch * (0.33 + 0.06 * Math.min(C, 1.5));
   ctx.shadowColor = INK(0.45 + 0.2 * Math.min(C, 1.5));
   ctx.shadowBlur = pitch * 0.25;
 
+  // manic: the last line that ends on an exclamation mark keeps going, off the edge of the liner
+  let runOff = -1;
+  if (manic) { for (let i = lines.length - 1; i >= 0; i--) if (lines[i].endsWith('!')) { runOff = i; break; } if (runOff < 0) runOff = lines.length - 1; }
+  // paranoid: one word is scratched out afterwards
+  let scratch = null;
+  if (paranoid) {
+    const words = [];
+    lines.forEach((l, li) => { for (const m of l.matchAll(/[A-Z0-9']{3,}/g)) words.push({ li, at: m.index, len: m[0].length }); });
+    if (words.length > 1) scratch = words[(rnd() * words.length) | 0];
+  }
+
   lines.forEach((line, li) => {
     const lineW = (line.length * 6 - 1) * pitch;
     const x0 = -lineW / 2 + pitch / 2;
     const y0 = (-rows / 2 + li * 10) * pitch + pitch / 2;
-    [...line].forEach((ch, ci) => {
-      const g = G[ch] || G['?'];
+    const chars = li === runOff ? [...line, ...'!'.repeat(Math.ceil((r * 2) / (6 * pitch)))] : [...line];
+    chars.forEach((ch, ci) => {
+      const solid = blocks && ch === '#';
+      const g = solid ? SOLID : G[ch] || G['?'];
+      const droop = sag ? sag * Math.pow((ci + 0.5) / Math.max(1, line.length), 2) : 0;
+      if (solid) { ctx.fillStyle = INK(0.8); ctx.fillRect(x0 + ci * 6 * pitch - pitch * 0.45, y0 + droop - pitch * 0.45, pitch * 4.9, pitch * 6.9); }
       for (let row = 0; row < 7; row++) {
         for (let col = 0; col < 5; col++) {
           if (g[row][col] !== '#') continue;
           if (rnd() < missing) continue;
           const x = x0 + (ci * 6 + col) * pitch + rs() * pitch * 0.08;
-          const y = y0 + row * pitch + rs() * pitch * 0.08;
+          const y = y0 + row * pitch + rs() * pitch * 0.08 + droop;
           const grad = (Math.cos(gradAng) * x + Math.sin(gradAng) * y) / r;
           let a = (0.86 + 0.12 * Math.min(C, 1.2)) - gradAmt * (0.5 + 0.5 * grad) - (row === weakRow ? weakAmt : 0) + rs() * 0.12 * flaw;
           a = Math.max(0.1 + 0.35 * Math.min(C, 1.5), Math.min(1, a));
@@ -135,6 +184,7 @@ export function printCap(ctx, lines, opts) {
           ctx.beginPath();
           ctx.arc(x, y, dr, 0, Math.PI * 2);
           ctx.fill();
+          if (strike) { ctx.fillStyle = INK(a * 0.5); ctx.beginPath(); ctx.arc(x + strike.x, y + strike.y, dr, 0, Math.PI * 2); ctx.fill(); }
           if (smear && (smudged || (Math.cos(smearAng) * x + Math.sin(smearAng) * y) > 0)) {
             const steps = 4;
             for (let s = 1; s <= steps; s++) {
@@ -149,6 +199,22 @@ export function printCap(ctx, lines, opts) {
       }
     });
   });
+  if (scratch) {
+    // gone over, back and forth, until it is nearly gone
+    const x0 = -((lines[scratch.li].length * 6 - 1) * pitch) / 2 + scratch.at * 6 * pitch, w = (scratch.len * 6 - 1) * pitch;
+    const yMid = (-rows / 2 + scratch.li * 10 + 3.5) * pitch;
+    ctx.shadowBlur = 0; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (let k = 0; k < 5; k++) {
+      ctx.strokeStyle = INK(0.5 + 0.3 * rnd()); ctx.lineWidth = pitch * (0.7 + 0.5 * rnd());
+      ctx.beginPath();
+      const n = 5 + ((rnd() * 3) | 0);
+      for (let i = 0; i <= n; i++) {
+        const px = x0 - pitch + (w + 2 * pitch) * (i / n) + rs() * pitch, py = yMid + (i % 2 ? 1 : -1) * pitch * (1.6 + 1.6 * rnd()) + rs() * pitch;
+        if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+      }
+      ctx.stroke();
+    }
+  }
   ctx.restore();
 }
 

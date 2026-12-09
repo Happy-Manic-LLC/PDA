@@ -3,8 +3,7 @@
 // put <id>.png in the project's prizes folder and import it (tools/import-prizes.html), and this drawing is not used.
 // The ids are the item ids in config/catalogue.json.
 
-// a little picture made of square dots, for the pet's screen: rows of '#' and '.', s = the size of a dot
-const dots = (rows, x0, y0, s) => rows.map((row, j) => [...row].map((c, i) => (c === '#' ? `<rect x="${(x0 + i * s).toFixed(1)}" y="${(y0 + j * s).toFixed(1)}" width="${s}" height="${s}"/>` : '')).join('')).join('');
+import { PET_FRAMES, petDots } from './pet.js';
 
 const STAR = 'M50 15 L59.7 39.7 L86.1 41.3 L65.7 58.1 L72.3 83.7 L50 69.5 L27.7 83.7 L34.3 58.1 L13.9 41.3 L40.3 39.7 Z';
 const WRAP = 'M12 37 H74 l3 4.3 l-3 4.4 l3 4.3 l-3 4.4 l3 4.3 l-3 4.3 H12 q-4 0 -4 -4 V41 q0 -4 4 -4 Z';
@@ -63,7 +62,7 @@ export const PRIZE_ART = {
     <rect x="33" y="38" width="13" height="8" rx="1.5" fill="#d4141c"/>
     <text x="39.5" y="44" font-size="4.6" font-weight="900" text-anchor="middle" fill="#fff3d6" font-family="'Arial Black', Arial, sans-serif">PRO</text></svg>`,
 
-  // the digital pet: an egg on a ball chain with a little grey screen. Its face follows its mood (see the css: .ok / .sad).
+  // the digital pet: an egg on a ball chain with a little grey screen. What is on the screen is drawn by js/pet.js.
   keychain: `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
     <defs>
       <radialGradient id="pa-kc1" cx=".34" cy=".26" r=".95"><stop offset="0" stop-color="#fff5b0"/><stop offset=".45" stop-color="#ffcf2e"/><stop offset="1" stop-color="#d4840a"/></radialGradient>
@@ -77,8 +76,7 @@ export const PRIZE_ART = {
     <path d="M20 58 l6 -5 l6 5 l6 -5 M62 53 l6 5 l6 -5 l6 5" fill="none" stroke="#e24a3d" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" opacity=".85"/>
     <rect x="29" y="39" width="42" height="35" rx="7" fill="#178c86" stroke="#0d5c58" stroke-width="1"/>
     <rect x="32.5" y="42.5" width="35" height="28" rx="3" fill="url(#pa-kc2)" stroke="#55664a" stroke-width="1"/>
-    <g class="ok" fill="#2a3324">${dots(['..####..', '.######.', '##.##.##', '########', '#.####.#', '##....##', '.######.', '.#.##.#.'], 39.2, 45.6, 2.7)}</g>
-    <g class="sad" fill="#2a3324">${dots(['..####..', '.######.', '##.##.##', '########', '###..###', '##.##.##', '.######.', '.#.##.#.'], 35.4, 45.6, 2.7)}${dots(['#', '#', '#', '.', '#'], 61.5, 48.3, 2.7)}</g>
+    <g class="petScreen" fill="#2a3324" data-f="happy">${petDots(PET_FRAMES.happy)}</g>
     <circle cx="37" cy="84.5" r="3.6" fill="#e2483d" stroke="#8f1f17" stroke-width=".8"/><circle cx="50" cy="87" r="3.6" fill="#e2483d" stroke="#8f1f17" stroke-width=".8"/><circle cx="63" cy="84.5" r="3.6" fill="#e2483d" stroke="#8f1f17" stroke-width=".8"/>
     <ellipse cx="35" cy="33" rx="9" ry="3.6" transform="rotate(-40 35 33)" fill="#fff" opacity=".55"/></svg>`,
 

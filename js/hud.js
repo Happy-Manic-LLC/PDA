@@ -168,6 +168,7 @@ export class Hud {
       <div id="shakenTag"><div class="t">SHAKEN!</div><div class="s">tap the bottle to settle it</div><div class="bar"><i></i></div></div>
       <div id="beatRing"><i></i></div>
       <div id="teach"></div>
+      <div id="capDare"><span class="k">CAP DARE</span><b></b><i></i></div>
       <div id="brand"><span class="k"></span><b></b></div>
       <div id="statsCard">
         <div class="paper"></div>
@@ -275,7 +276,7 @@ export class Hud {
       shaken: q('#shakenTag'), shakenT: q('#shakenTag .t'), shakenS: q('#shakenTag .s'), shakenBar: q('#shakenTag .bar i'),
       intro: q('#intro'), titleCard: q('#titleCard'), cashWrap: q('#cashWrap'),
       letters: q('#letters'), tiles: q('#letters .tiles'), prizeBtn: q('#letters .prizes'), prizeN: q('#letters .prizes .n'), ptTicks: q('#ptTicks'),
-      beatRing: q('#beatRing'), teach: q('#teach'), brand: q('#brand'),
+      beatRing: q('#beatRing'), teach: q('#teach'), brand: q('#brand'), dare: q('#capDare'),
       bladder: q('#bladder'), bFill: q('#bladder .fill'), bIn: q('#bladder .incoming'), bPct: q('#bladder .pct'),
       bN: q('#bladder .n'), bBest: q('#bladder .best'), bGo: q('#bladder .go'), away: q('#away'), awayT: q('#away .t'), flush: q('#flush'), flushRig: q('#flush .rig'), flushHandle: q('#flush .handle'), flushNote: q('#flush .note'),
       card: q('#statsCard'), cardHead: q('#statsCard .head'), cardRows: q('#statsCard .rows'), cardBtn: q('#statsCard .next'),
@@ -589,14 +590,14 @@ export class Hud {
   aim(a) {
     const el = this.root.querySelector('#aim');
     if (!a) { el.classList.remove('on'); return; }
-    el.classList.add('on'); el.classList.toggle('locked', !!a.target);
+    el.classList.add('on'); el.classList.toggle('locked', !!a.target || !!a.mover);
     el.style.left = `${a.u * 100}%`; el.style.top = `${a.v * 100}%`;
     el.style.setProperty('--steady', (a.steady || 0).toFixed(3));
     el.classList.toggle('tired', !!a.tired);
     // a bottle rocket is armed: a ring as wide as its reach (a fraction of the screen's height)
     el.classList.toggle('rocket', a.reach > 0);
     if (a.reach > 0) el.style.setProperty('--reach', `${(a.reach * 60).toFixed(2)}em`);
-    const label = a.target ? `${a.target.name} +${a.pts ?? a.target.points}` : a.fly ? 'THE FLY +???' : '';
+    const label = a.target ? `${a.target.name} +${a.pts ?? a.target.points}` : a.fly ? 'THE FLY +???' : a.mover || '';
     const sp = el.querySelector('span');
     if (sp.textContent !== label) sp.textContent = label;
   }
@@ -617,12 +618,10 @@ export class Hud {
         <div class="ammo"></div>
         <div class="combo"></div>
       </div>
-      <div id="roundPops"></div>
-      <div id="fly"><svg viewBox="-20 -20 40 40"><g class="wings"><ellipse class="w1" cx="-7" cy="-7" rx="9" ry="5"/><ellipse class="w2" cx="7" cy="-7" rx="9" ry="5"/></g>
-        <ellipse cx="0" cy="3" rx="5" ry="8" class="body"/><circle cx="0" cy="-6" r="4.2" class="body"/><circle cx="-2.2" cy="-7" r="1.7" class="eye"/><circle cx="2.2" cy="-7" r="1.7" class="eye"/></svg></div>`);
+      <div id="roundPops"></div>`);
     const q = (x) => this.root.querySelector(x);
     Object.assign(this.el, { jar: q('#capJar'), jarIn: q('#capJar .in'), jarCaps: q('#capJar .caps'), jarVal: q('#capJar .cnt'), round: q('#round'), roundPts: q('#round .pts'),
-      ammo: q('#round .ammo'), combo: q('#round .combo'), pops: q('#roundPops'), fly: q('#fly') });
+      ammo: q('#round .ammo'), combo: q('#round .combo'), pops: q('#roundPops') });
     torn(q('#round .paper'));
   }
   // The cap jar on the desk (js/capjar.js draws it). n caps in a jar that holds size; added = one just dropped in;
@@ -720,15 +719,6 @@ export class Hud {
     this.el.pops.appendChild(d);
     setTimeout(() => d.remove(), 1500);
   }
-  // the fly: null hides it; { u, v, angle, dead }
-  fly(f) {
-    const el = this.el.fly;
-    if (!f) { el.className = ''; return; }
-    el.className = f.dead ? 'on dead' : 'on';
-    el.style.left = `${f.u * 100}%`; el.style.top = `${f.v * 100}%`;
-    el.style.setProperty('--a', `${f.angle || 0}rad`);
-  }
-
   // "+34" pop by the jet panel, with what raised it
   pointsTick(pts, parts = []) {
     const t = document.createElement('div');
@@ -869,6 +859,20 @@ export class Hud {
       e.classList.add('on');
     }
     e.style.left = `${(o.u * 100).toFixed(2)}%`; e.style.top = `${(o.v * 100).toFixed(2)}%`;
+  }
+  // ---------- the cap writer's dare ----------
+  // A small sticker while a dare is on. { text } puts it up; { text, done: 'won' | 'lost', bonus } stamps the result
+  // across it and takes it down a moment later; nothing at all takes it down at once.
+  dare(o) {
+    const e = this.el.dare;
+    clearTimeout(this._dareT);
+    if (!o) { this.dareOn = ''; e.classList.remove('on', 'won', 'lost'); return; }
+    e.querySelector('b').textContent = o.text || '';
+    e.querySelector('i').textContent = o.done === 'won' ? (o.bonus ? `DONE! +${fmtInt(o.bonus)}` : 'DONE!') : o.done === 'lost' ? 'NOPE.' : '';
+    e.classList.toggle('won', o.done === 'won'); e.classList.toggle('lost', o.done === 'lost');
+    if (!e.classList.contains('on')) restart(e, 'on');
+    this.dareOn = o.done || 'on';
+    if (o.done) this._dareT = setTimeout(() => this.dare(null), 3400);
   }
   teach(text) {
     const e = this.el.teach;
@@ -1136,7 +1140,7 @@ export class Hud {
     }, SLAM_MS + hold * 1000);
   }
   // The booklet. list: [{ id, name, text, kind, hidden, at (when it was stamped, 0 = not yet), reward, have, need, frac, counted }]
-  booklet({ list = [], showHidden = false } = {}) {
+  booklet({ list = [], showHidden = false, notes = null } = {}) {
     const date = (ms) => new Date(ms).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
     const tilt = (id) => { let h = 7; for (const c of id) h = (h * 31 + c.charCodeAt(0)) % 997; return (h % 17) - 8; };   // each stamp sits a little crooked, always the same way
     const slot = (o) => {
@@ -1156,7 +1160,7 @@ export class Hud {
       const of = list.filter((o) => o.kind === kind);
       if (!of.length) return '';
       return `<section class="${kind}"><h3>${PAGE[kind][0]} <small>${PAGE[kind][1]}</small><span>${of.filter((o) => o.at).length} / ${of.length}</span></h3><div class="grid">${of.map(slot).join('')}</div></section>`;
-    }).join('');
+    }).join('') + this._notes(notes, tilt);
     const b = this.el.booklet;
     torn(b.querySelector('.paper'), 0.8, 14);
     if (!this.bookletOpen) {
@@ -1171,6 +1175,14 @@ export class Hud {
       };
       window.addEventListener('keydown', this._bookKey, true);
     }
+  }
+  // NOTES FROM THE PLANT: the cap writer's story, one liner per beat in the order they come, the ones not found yet
+  // left blank. notes: [{ id, found, lines }] or nothing (no page).
+  _notes(notes, tilt) {
+    if (!notes || !notes.length) return '';
+    const safe = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const liner = (n, i) => `<div class="liner ${n.found ? `got ${n.size === 'big' ? 'big' : ''}` : ''}" style="--r:${tilt(n.id) * 0.7}deg"><i>${i + 1}</i><p>${n.found ? n.lines.map(safe).join('<br>') : ''}</p></div>`;
+    return `<section class="notes"><h3>NOTES FROM THE PLANT <small>somebody writes these</small><span>${notes.filter((n) => n.found).length} / ${notes.length}</span></h3><div class="liners">${notes.map(liner).join('')}</div></section>`;
   }
   closeBooklet() {
     if (!this.bookletOpen) return;
@@ -1222,8 +1234,16 @@ export class Hud {
     // the three stamps you are closest to: name, what it takes, and how far along you are
     const goals = (d.goals || []).map((o) => `<tr class="goal"><td colspan="2"><b>${o.name}</b><span>${o.text}</span></td><td>${o.counted ? `${fmtInt(o.have)} / ${fmtInt(o.need)}` : '<i></i>'}</td></tr>`).join('');
     this.el.cardRows.innerHTML = rows.map((r, i) => `<tr class="${i ? '' : 'th'}"><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')
+      + (d.watched ? `<tr class="watched" hidden><td>${d.watched.label}</td><td></td><td>${d.watched.text}</td></tr>` : '')
       + (d.order ? `<tr class="fineRow"><td colspan="3">Your order: ${d.order}</td></tr>` : '')
       + (goals ? `<tr class="th goalsHead"><td colspan="3">NEXT STAMPS <small>(booklet: B)</small></td></tr>${goals}` : '');
+    // (the cap writer: a row that has no business being there turns up for a moment, then the card is as it was)
+    clearTimeout(this._watchA); clearTimeout(this._watchB);
+    if (d.watched) {
+      const row = () => this.el.cardRows.querySelector('tr.watched');
+      this._watchA = setTimeout(() => { const r = row(); if (r) r.hidden = false; }, 1400);
+      this._watchB = setTimeout(() => row()?.remove(), 1400 + d.watched.seconds * 1000);
+    }
     this.el.cardBtn.textContent = 'NEXT SIX-PACK ▶';
     torn(this.el.card.querySelector('.paper'), 1.2, 12);
     const card = this.el.card;

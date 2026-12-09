@@ -1,0 +1,38 @@
+{
+  "_help": [
+    "The moving targets in a shooting round (js/movers.js draws and moves them; what they pay and how fast they go are sliders under 'Shooting round > Moving targets').",
+    "sayings: what a balloon may carry in place of a face. Short: four or five words. Add a line and it is in the game.",
+    "writer: the balloon with the cap writer's printing on it. fromAct = the act it may first turn up in, chance = per balloon wave.",
+    "hides: places a balloon can rise from behind, as a spot on the room picture (u across, v down, 0 to 1): the top edge of the thing.",
+    "waves: the recipes a round picks from (one wave, or two from the third round on). from = the first round it may appear in, weight = how often (1 = normal).",
+    "A wave's movers: kind is balloon, plane or soldier; count is how many; a balloon's traits are picked at random from the list (happy, sad, smug, nervous, asleep, saying), so list one twice to make it likelier."
+  ],
+  "sayings": [
+    "POP ME",
+    "NOT THE FACE",
+    "MISS ME?",
+    "DO IT. COWARD.",
+    "I HAVE A FAMILY",
+    "GET WELL SOON",
+    "CONGRATS ON NOTHING",
+    "HAPPY BIRTHDAY (NOT YOURS)",
+    "WORLD'S OKAYEST SHOT",
+    "PLEASE POP AGAIN"
+  ],
+  "writer": { "text": "I CAN FLOAT NOW.", "fromAct": 3, "chance": 0.12 },
+  "hides": [
+    { "name": "the chair", "u": 0.61, "v": 0.215 },
+    { "name": "the bed", "u": 0.43, "v": 0.28 },
+    { "name": "the crates", "u": 0.775, "v": 0.23 }
+  ],
+  "waves": [
+    { "name": "a few balloons", "from": 1, "weight": 3, "movers": [{ "kind": "balloon", "count": 3, "traits": ["happy", "happy", "saying"] }] },
+    { "name": "army men", "from": 1, "weight": 2, "movers": [{ "kind": "soldier", "count": 3 }] },
+    { "name": "a sad one in the bunch", "from": 2, "weight": 2, "movers": [{ "kind": "balloon", "count": 4, "traits": ["happy", "sad", "saying", "nervous"] }] },
+    { "name": "a paper airplane", "from": 2, "weight": 2, "movers": [{ "kind": "plane", "count": 1 }] },
+    { "name": "the smug one and a sleeper", "from": 3, "weight": 2, "movers": [{ "kind": "balloon", "count": 4, "traits": ["happy", "smug", "saying", "asleep", "nervous"] }] },
+    { "name": "air raid", "from": 4, "weight": 1.5, "movers": [{ "kind": "plane", "count": 2 }, { "kind": "soldier", "count": 3 }] },
+    { "name": "a party", "from": 5, "weight": 1.5, "movers": [{ "kind": "balloon", "count": 6, "traits": ["happy", "sad", "smug", "nervous", "asleep", "saying", "saying"] }] },
+    { "name": "everything at once", "from": 6, "weight": 1, "movers": [{ "kind": "balloon", "count": 4, "traits": ["happy", "sad", "smug", "nervous", "asleep", "saying"] }, { "kind": "plane", "count": 1 }, { "kind": "soldier", "count": 2 }] }
+  ]
+}

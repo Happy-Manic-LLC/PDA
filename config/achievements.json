@@ -9,14 +9,15 @@
     "reward: { \"points\": 40 } or { \"cents\": 5 } (or both). Keep them small: a cap pays 10 to 40 points and a bottle 5 cents, and stamps must not out-earn opening bottles.",
     "condition, first form, something that happens: { \"on\": event, \"when\": { fact: value, ... }, \"count\": 10, \"inARow\": true, \"skip\": { fact: value } }.",
     "  on: the event (list below). when: every fact listed must match (leave it out and any such event counts). A value can be a plain value (must be equal), a list like [\"a\", \"b\"] (any of them), or a range: { \"min\": 160 }, { \"max\": 0 }, { \"above\": 160 }, { \"below\": 10 }.",
-    "  count: how many times (1 if left out); the progress is saved. inARow: true = an event of the same kind that does not match starts the count again. skip: events that neither count nor start it again.",
+    "  count: how many times (1 if left out); the progress is saved. inARow: true = an event of the same kind that does not match starts the count again. skip: events that neither count nor start it again (one set of facts, or a list of them: any one is enough).",
     "condition, second form, a number the game keeps: { \"stat\": name, \"min\": 100 }. min can be another stat's name, for 'all of them': { \"stat\": \"brands\", \"min\": \"brandsTotal\" }.",
     "  from (optional): where that number starts, when it is not nothing. A heart rate rests at 68, so { \"stat\": \"peakBpm\", \"min\": 180, \"from\": 68 } shows its progress bar from 68 and not from 0.",
     "Events and their facts:",
     "  pop (a bottle is opened): kind (clean, sloppy, plain = not judged, foam = foamed over), brand (the bottle type id from bottles.json), bpm (heart rate), twist (true for a twisted-off cap), streak.",
-    "  cap (you read what is under a cap): id (from prizes.json), win (true or false), countCap (true if it mentions your bottle count), letter, ruined (foamed over, unreadable), lost (a golden cap voided by a sloppy pop).",
-    "  round (a shooting round ends): shots, hits, misses, broke (things broken), points, combo (best run of hits).",
-    "  hit (a cap hits something in a round): thing (its kind from targets.json, or fly), broke (true if that broke it).",
+    "  cap (you read what is under a cap): id (from prizes.json), win (true or false), countCap (true if it mentions your bottle count), letter, ruined (foamed over, unreadable), lost (a golden cap voided by a sloppy pop), writer (true for one of the cap writer's).",
+    "  round (a shooting round ends): shots, hits, misses, broke (things broken), points, combo (best run of hits), balloons (popped), planes (paper airplanes hit), soldiers (army men shot down), escaped (balloons that got away).",
+    "  hit (a cap hits something in a round): thing (its kind from targets.json, or fly, balloon, plane, soldier), trait (a balloon's: happy, sad, smug, nervous, asleep, saying, writer), broke (true if that broke it).",
+    "  pet (the digital pet starts its death scene): stage (dying).",
     "  run (a bathroom run ends): bottles, late (true if you did not make it), held (how full, 0 to 100).",
     "  skid (the opener skids off a twist-off): brand.   bend (a rusty cap bends without opening): brand.   slip (the opener slips off the cap).",
     "  pack (a six-pack is finished): slips, foam (foam-overs in that pack), opened.",
@@ -24,7 +25,7 @@
     "Stats (numbers kept in the save, over every visit):",
     "  bottles (opened ever), cleanPops, packs (six-packs finished), rounds (shooting rounds played), runs (bathroom runs), lateRuns (runs you did not make),",
     "  bestRun (most bottles in one bathroom run), peakBpm (highest heart rate ever), brands / brandsTotal (different brands opened / brands there are),",
-    "  cassettes / cassettesTotal (cassette singles owned / there are), capMessages / capMessagesTotal (different cap messages read), letters / lettersTotal (different letters of the word you hold), thingsBroken / thingsTotal (different things in the room you have broken at least once)."
+    "  cassettes / cassettesTotal (cassette singles owned / there are), capMessages / capMessagesTotal (different cap messages read), writerAct (the furthest act of the cap writer's story a cap has been read in, 1 to 4), petRow (most bottles in a row the digital pet was not left hungry), letters / lettersTotal (different letters of the word you hold), thingsBroken / thingsTotal (different things in the room you have broken at least once)."
   ],
   "stamps": [
     {
@@ -89,6 +90,42 @@
       "hidden": false,
       "reward": { "points": 80 },
       "condition": { "on": "round", "when": { "misses": 0, "shots": { "min": 6 } } }
+    },
+    {
+      "id": "good_owner",
+      "name": "GOOD OWNER",
+      "description": "Keep your digital pet fed for 30 bottles in a row: never let it go hungry.",
+      "kind": "skill",
+      "hidden": false,
+      "reward": { "points": 100 },
+      "condition": { "stat": "petRow", "min": 30 }
+    },
+    {
+      "id": "drama",
+      "name": "DRAMA",
+      "description": "Let your digital pet get all the way to its death scene.",
+      "kind": "failure",
+      "hidden": true,
+      "reward": { "points": 30 },
+      "condition": { "on": "pet", "when": { "stage": "dying" } }
+    },
+    {
+      "id": "partys_over",
+      "name": "PARTY'S OVER",
+      "description": "Pop five balloons in one shooting round.",
+      "kind": "skill",
+      "hidden": false,
+      "reward": { "points": 80 },
+      "condition": { "on": "round", "when": { "balloons": { "min": 5 } } }
+    },
+    {
+      "id": "air_superiority",
+      "name": "AIR SUPERIORITY",
+      "description": "Hit a paper airplane in a shooting round.",
+      "kind": "skill",
+      "hidden": false,
+      "reward": { "points": 60 },
+      "condition": { "on": "hit", "when": { "thing": "plane" } }
     },
     {
       "id": "iron_bladder",
@@ -223,7 +260,7 @@
       "kind": "failure",
       "hidden": true,
       "reward": { "points": 40 },
-      "condition": { "on": "cap", "when": { "id": ["please-drink-again", "fun-pda"] }, "count": 4, "inARow": true, "skip": { "ruined": true } }
+      "condition": { "on": "cap", "when": { "id": ["please-drink-again", "fun-pda"] }, "count": 4, "inARow": true, "skip": [{ "ruined": true }, { "writer": true }] }
     },
     {
       "id": "palpitations",
@@ -233,6 +270,42 @@
       "hidden": false,
       "reward": { "points": 30 },
       "condition": { "stat": "peakBpm", "min": 180, "from": 68 }
+    },
+    {
+      "id": "writer_act_1",
+      "name": "SOMEBODY WRITES THESE",
+      "description": "Read a cap from the cap writer.",
+      "kind": "discovery",
+      "hidden": true,
+      "reward": { "points": 40 },
+      "condition": { "stat": "writerAct", "min": 1 }
+    },
+    {
+      "id": "writer_act_2",
+      "name": "THICK SKIN",
+      "description": "Keep opening until the cap writer starts on you.",
+      "kind": "discovery",
+      "hidden": true,
+      "reward": { "points": 40 },
+      "condition": { "stat": "writerAct", "min": 2 }
+    },
+    {
+      "id": "writer_act_3",
+      "name": "A GOOD LISTENER",
+      "description": "Keep opening until the cap writer opens up.",
+      "kind": "discovery",
+      "hidden": true,
+      "reward": { "points": 40 },
+      "condition": { "stat": "writerAct", "min": 3 }
+    },
+    {
+      "id": "writer_act_4",
+      "name": "IN ON IT",
+      "description": "Keep opening until the cap writer tips you off.",
+      "kind": "discovery",
+      "hidden": true,
+      "reward": { "points": 40 },
+      "condition": { "stat": "writerAct", "min": 4 }
     }
   ]
 }

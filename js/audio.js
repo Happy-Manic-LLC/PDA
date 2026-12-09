@@ -351,6 +351,44 @@ export class Sound {
     else { this._ping(t, 2093, 0.06, 0.5, dest, 'square'); this._ping(t + 0.12, 2093, 0.06, 0.5, dest, 'square'); }
   }
 
+  // ---------- the digital pet: little chiptune noises, all made here from square waves ----------
+  // They share one output, so a pop or a cap being read can cut them off (petHush).
+  _petDest() {
+    if (!this.petOut) { this.petOut = this.ctx.createGain(); this.petOut.connect(this.bus); }
+    const r = this._role('pet'), t = this.ctx.currentTime;
+    this.petOut.gain.cancelScheduledValues(t); this.petOut.gain.setValueAtTime(r.volume * 0.2, t);
+    this.master.gain.value = T.sound.master * this.userVolume;
+    return this.petOut;
+  }
+  // one chip note: from f0 to f1 over dur seconds, with a wobble of `vib` Hz either way if asked
+  _chip(t, f0, f1, dur, peak, dest, type = 'square', vib = 0, vibHz = 7) {
+    const ctx = this.ctx, o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, t);
+    if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+    if (vib > 0) { const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = vibHz; lg.gain.value = vib; l.connect(lg).connect(o.frequency); l.start(t); l.stop(t + dur + 0.05); }
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + 0.008);
+    g.gain.setValueAtTime(peak, t + Math.max(0.01, dur - 0.03)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(dest); o.start(t); o.stop(t + dur + 0.03);
+  }
+  // kind: chirp (two polite notes), rumble (a tiny tummy), whine (a falling note), wail (off key), trombone (wah wah
+  // wah waaah), funeral (the start of the funeral march), jingle (back to life). Returns how long it lasts, in seconds.
+  pet(kind) {
+    const d = this._petDest(), t = this.ctx.currentTime + 0.02;
+    const n = (f0, at, dur, pk = 0.5, f1 = f0, type = 'square', vib = 0) => this._chip(t + at, f0, f1, dur, pk, d, type, vib);
+    switch (kind) {
+      case 'chirp': n(1319, 0, 0.07); n(1760, 0.1, 0.09); return 0.25;
+      case 'rumble': for (let i = 0; i < 7; i++) n(70 + Math.random() * 60, i * 0.075, 0.07, 0.8, 55 + Math.random() * 40); n(160, 0.56, 0.12, 0.4, 90); return 0.75;
+      case 'whine': n(1500, 0, 0.7, 0.45, 520, 'square', 30); return 0.75;
+      case 'wail': n(620, 0, 0.35, 0.4, 990, 'square', 14); n(990, 0.35, 0.65, 0.4, 470, 'square', 40); n(655, 0, 0.35, 0.25, 1040); n(1040, 0.35, 0.65, 0.25, 500); return 1.05;
+      case 'trombone': { let at = 0; [[233, 0.3], [220, 0.3], [208, 0.3], [196, 0.9]].forEach(([f, dur], i) => { n(f, at, dur * 0.95, 0.5, i === 3 ? f * 0.94 : f * 0.985, 'square', i === 3 ? 7 : 0); at += dur; }); return at; }
+      case 'funeral': { const B = 233.08, Db = 277.18, C = 261.63; let at = 0; for (const [f, dur] of [[B, 0.56], [B, 0.42], [B, 0.14], [B, 0.56], [Db, 0.42], [C, 0.14], [C, 0.42], [B, 0.14], [B, 0.7]]) { n(f, at, dur * 0.9, 0.5); n(f / 2, at, dur * 0.9, 0.3, f / 2, 'triangle'); at += dur; } return at; }
+      case 'jingle': [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => n(f, i * 0.07, 0.09, 0.45)); n(2093, 0.46, 0.22, 0.35); return 0.75;
+    }
+    return 0;
+  }
+  // a pop, or a cap being read: whatever the pet was playing stops at once
+  petHush() { if (this.petOut) { const t = this.ctx.currentTime; this.petOut.gain.cancelScheduledValues(t); this.petOut.gain.setTargetAtTime(0, t, 0.012); } }
+
   // Swish when you flip the cap over.
   flip() {
     const r = this._role('flip');
@@ -672,6 +710,33 @@ export class Sound {
     const r = this._role('thud'), t = this.ctx.currentTime, dest = this._gainNode(r.volume);
     this._noiseBurst(t, 0.09, 1800, 0.8, 0.5, dest, 'bandpass');
     this._ping(t, 260, 0.08, 0.3, dest, 'triangle');
+  }
+
+  // a balloon going: a sharp crack with a little thump under it. pan: -1 (left) to 1 (right)
+  balloonPop(pan = 0) {
+    const r = this._role('bang'), ctx = this.ctx, t = ctx.currentTime, p = 1 + rand(-0.12, 0.12);
+    let dest = this._gainNode(r.volume);
+    if (ctx.createStereoPanner) { const pn = ctx.createStereoPanner(); pn.pan.value = Math.max(-1, Math.min(1, pan)) * 0.7; pn.connect(dest); dest = pn; }
+    this._noiseBurst(t, 0.045, 2600 * p, 0.5, 1.1, dest, 'bandpass');
+    this._noiseBurst(t, 0.02, 6000, 0.8, 0.7, dest, 'highpass');
+    this._ping(t, 180 * p, 0.07, 0.5, dest, 'sine');
+  }
+  // paper being crushed (a paper airplane, a parachute folding up)
+  crumple(loud = 1) {
+    const r = this._role('crumple'), dest = this._gainNode(r.volume * loud);
+    let t = this.ctx.currentTime;
+    for (let i = 0; i < 7; i++) { this._noiseBurst(t, rand(0.015, 0.04), rand(2500, 6500), 1.2, rand(0.2, 0.5), dest, 'bandpass'); t += rand(0.012, 0.045); }
+  }
+  // a plastic toy landing on wood: a few hollow clicks, closer together each time
+  plastic() {
+    const r = this._role('plastic'), dest = this._gainNode(r.volume), p = 1 + rand(-r.pitchVar, r.pitchVar);
+    let t = this.ctx.currentTime, gap = 0.1, peak = 0.4;
+    for (let i = 0; i < 4; i++) {
+      this._ping(t, (900 + rand(-120, 120)) * p, 0.04, peak, dest, 'triangle');
+      this._ping(t, 2300 * p, 0.02, peak * 0.4, dest, 'square');
+      this._noiseBurst(t, 0.015, 1800, 1, peak * 0.5, dest);
+      t += gap; gap *= 0.6; peak *= 0.6;
+    }
   }
 
   // a clean pop: a tight click and a bright two-note ting on top of the pop
