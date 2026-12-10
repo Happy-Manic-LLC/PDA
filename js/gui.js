@@ -655,6 +655,10 @@ export function buildGui(sound, hooks = {}) {
     pd.add(P, 'jarX', 0.4, 0.97, 0.002).name('Cap jar: where, across').onChange(lay);
     pd.add(P, 'jarY', 0.3, 0.98, 0.002).name('Cap jar: how far down').onChange(lay);
     pd.add(P, 'jarSize', 0.4, 2, 0.02).name('Cap jar: size').onChange(lay);
+    pd.add(P, 'toySize', 0.6, 2, 0.02).name('Toys: size');
+    pd.add(P, 'bodyCard', 0.6, 1.5, 0.01).name('Body card (bladder, RUN!): size');
+    pd.add(P, 'orderSize', 0.6, 2.5, 0.05).name('ORDER NOW flash: size');
+    pd.add(P, 'moverSize', 0.6, 2, 0.05).name('Balloons and army men in a round: size');
     pd.add(P, 'jarAside').name('Cap jar: steps aside while a bottle is in your hand');
     pd.add(P, 'bagX', 0.05, 0.6, 0.002).name('Backpack: where, across').onChange(lay);
     pd.add(P, 'bagSize', 0.4, 1.6, 0.02).name('Backpack: size').onChange(lay);

@@ -1353,6 +1353,7 @@
   .prz.feedme .in { animation: przShake .6s ease-in-out infinite; }
   html.touch #frame.compact .prz.desk { transition: font-size .25s cubic-bezier(.2,1.5,.4,1); }
   html.touch #frame.compact .prz.desk.hungry { font-size: calc(1em * var(--size, 1) * var(--petBig, 1.35)); z-index: 3; }
+  html.touch #frame.compact .prz.desk.feedme .tag { left: 0; top: -4.9em; translate: -50% 0; }      /* (on a phone: above the pet; beside it, it ran off the edge) */
   html.touch #frame.compact .prz.desk.feedme { font-size: calc(1em * var(--size, 1) * var(--petBig, 1.35) * 1.3); }
   /* a shooting round on a phone: a bigger crosshair, and the how-to note goes to the top of the picture: the
      crosshair waits low in the room and the thumb works the bottom half, so nothing may lie across either */
@@ -1443,7 +1444,10 @@
   #bladder .cover.on { display: block; }
   #bladder .cover img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 .25em .2em rgba(0,0,0,.6)); }
   #bladder .cover.bump { animation: coverBump .55s cubic-bezier(.2,1.6,.4,1); }
-  html.touch #frame.compact #bladder .cover { top: auto; bottom: -2.9em; left: calc(100% + .5em); margin-left: 0; width: 4.2em; height: 4.2em; }   /* (on a phone: beside RUN!, clear of the backpack) */
+  /* (on a phone RUN! stands beside the foot of the body card, bigger, and the small bucket under it: below the card is the backpack) */
+  html.touch #frame.compact #bladder .go { left: calc(100% + .35em); bottom: 2.2em; transform: rotate(-3deg); font-size: 2.3em; }
+  html.touch #frame.compact #hud.bagOpen #bladder .go { visibility: hidden; }
+  html.touch #frame.compact #bladder .cover { top: auto; bottom: -1.2em; left: calc(100% + 1.4em); margin-left: 0; width: 4.6em; height: 4.6em; }
   @keyframes coverBump { 0% { transform: rotate(-7deg) scale(.4); } 55% { transform: rotate(4deg) scale(1.25); } 100% { transform: rotate(-7deg) scale(1); } }
   @keyframes bladderIn { 0% { transform: translateX(-140%) rotate(-12deg); } 100% { transform: rotate(1deg); } }
   @keyframes legJig { 0% { transform: rotate(1deg) translateY(0); } 100% { transform: rotate(-.5deg) translateY(-.25em); } }
@@ -1517,7 +1521,7 @@
   #bag .fan { left: 4.5em; } #bag .tip { margin-left: 4.5em; }
   html.touch #frame.compact #bag .fan { left: 5.5em; } html.touch #frame.compact #bag .tip { margin-left: 5.5em; }
   /* (on a phone the body card is drawn a little smaller, so RUN! stays clear of the backpack) */
-  html.touch #frame.compact #bladder { top: calc(2.2% + 13.6em); scale: .84; transform-origin: 0 0; }
+  html.touch #frame.compact #bladder { top: calc(2.2% + 13.6em); scale: var(--bodyPh, 1); transform-origin: 0 0; }
   html.touch #frame.compact #statsCard { font-size: calc(1.25em * var(--receiptSize)); max-height: 98%; overflow-y: auto; }
   /* (on a phone the thumb and the slingshot own the middle of the desk: the strip lies at its left, above the ammo and the round score) */
   html.touch #frame.compact #hud.inRound #strip { left: 32%; bottom: 14.5%; max-width: 40%; }

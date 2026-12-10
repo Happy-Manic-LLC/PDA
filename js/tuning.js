@@ -424,7 +424,11 @@ export const DEFAULTS = {
     capInk: 1.6,            // how bold the print under the cap is there (never fainter than Cap print contrast)
     // where the things on the desk stand on the smallest phone, when the HUD is at its biggest (in between, in between):
     toysX: 0.772, toysGap: 0.0635, toysY: 0.87,  // the toy row on the smallest phone: 44 pixels from one toy to the next
-    jarX: 0.9, jarY: 0.7, jarSize: 1.0,          // the jar: at the right, clear of the stage and of the buttons under the points
+    jarX: 0.9, jarY: 0.76, jarSize: 1.3,         // the jar: at the right, clear of the stage and of the buttons under the points
+    toySize: 1.3,                              // the toys (the pet, the 8 ball...) on a phone: how much bigger
+    bodyCard: 0.97,                            // the body card (bladder, heart, RUN!) on a phone: how big (1 = as on a computer)
+    orderSize: 1.45,                           // the ORDER NOW flash on a phone: how much bigger
+    moverSize: 1.35,                           // balloons, army men, planes and the fly in a round on a phone: how much bigger
     jarAside: false,                           // (it used to step out of the way of the bottle in your hand: it no longer stands there)
     bagX: 0.105, bagSize: 0.8,                 // the backpack: the bottom left corner
   },
@@ -444,7 +448,7 @@ export const DEFAULTS = {
     paperPhone: 0.9,        // ...and on a phone (there it is also made bigger by Touch > hudMin, to stay readable)
     letters: 1,             // the FIGHTER JET strip under the points (1 = as big as before); it grows for a moment on a new letter
     buttons: 1.35,          // the four buttons under the cash, against the rest of the paper (1 = the same scale)
-    buttonsPhone: 1.15,
+    buttonsPhone: 1.5,
     capDim: 0.72,           // how much of the paper's brightness is left while a cap is held up to read
     packShow: 1.6,          // seconds a new six-pack stands on the stage when there is nothing to choose in it
     packSize: 1.5,          // how big the six-pack is on the stage

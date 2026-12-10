@@ -189,14 +189,14 @@ async function main() {
   function uiStage() { return hudK > 1.02 && touch?.on ? T.ui.stagePhone : T.ui.stage; }
   function applyUi() {
     const U = T.ui, ph = hudK > 1.02, s = ph ? U.stagePhone : U.stage;
-    const key = [ph, s.x0, s.y0, s.x1, s.y1, U.paper, U.paperPhone, U.letters, U.buttons, U.buttonsPhone, U.capDim, U.packSize, U.receiptSize].join();
+    const key = [ph, s.x0, s.y0, s.x1, s.y1, U.paper, U.paperPhone, U.letters, U.buttons, U.buttonsPhone, U.capDim, U.packSize, U.receiptSize, T.touch.bodyCard].join();
     if (key === _uiKey) return;
     _uiKey = key;
     const st = frameEl.style, pc = (v) => `${(v * 100).toFixed(2)}%`;
     st.setProperty('--pk', ph ? U.paperPhone : U.paper); st.setProperty('--lk', ph ? Math.max(U.letters, 0.62) : U.letters);
     st.setProperty('--sx0', pc(s.x0)); st.setProperty('--sy0', pc(s.y0)); st.setProperty('--sx1', pc(s.x1)); st.setProperty('--sy1', pc(s.y1));
     st.setProperty('--bk', ph ? U.buttonsPhone : U.buttons);
-    st.setProperty('--capDim', U.capDim); st.setProperty('--packSize', U.packSize); st.setProperty('--receiptSize', U.receiptSize);
+    st.setProperty('--bodyPh', T.touch.bodyCard); st.setProperty('--capDim', U.capDim); st.setProperty('--packSize', U.packSize); st.setProperty('--receiptSize', U.receiptSize);
   }
   window.addEventListener('resize', resize);
   window.addEventListener('orientationchange', () => setTimeout(resize, 250));
@@ -2197,7 +2197,7 @@ async function main() {
     const E = hud.el, q = (s) => hudEl.querySelector(s);
     add('cash', 'paper', q('#cash')); add('points', 'paper', E.jet); add('letters', 'paper', E.letters);
     for (const b of [...E.btnRow.children, ...E.btnRowR.children]) add(b.textContent.trim().split(' ')[0].toLowerCase() + ' button', 'paper', b, 0, { group: 'buttons' });
-    if (E.bladder.matches('#hud.inRound #bladder:not(.high)')) { /* (hidden in a round until it is urgent) */ } else { add('body card', 'paper', E.bladder); add('run button', 'paper', E.bGo, 0, { group: 'body' }); }
+    if (E.bladder.matches('#hud.inRound #bladder:not(.high)')) { /* (hidden in a round until it is urgent) */ } else { add('body card', 'paper', E.bladder); if (getComputedStyle(E.bGo).visibility !== 'hidden') add('run button', 'paper', E.bGo, 0, { group: 'body' }); }
     if (E.dare?.classList.contains('on')) add('cap dare', 'paper', E.dare);
     const cover = q('#bladder .cover.on'); if (cover && !E.bladder.matches('#hud.inRound #bladder:not(.high)')) add('bucket', 'paper', cover, 0, { group: 'body' });
     if (E.callout.classList.contains('show')) add('announcement', 'paper', q('#callout .burstRow'));
@@ -3405,7 +3405,7 @@ async function main() {
     hud.parcel({ on: !!catalogue.landed() && !hide, u: at.u, v: at.v, size: C.parcelSize });
     // the flash that says you can afford something: small, still, on the catalogue's near corner (out of the middle)
     const mk = backdrop.toScreen(C.markX, C.markY);
-    hud.catMark(!hide && catalogue.affordable(g.points, catCtx()).length > 0, mk.u, mk.v, C.markSize);
+    hud.catMark(!hide && catalogue.affordable(g.points, catCtx()).length > 0, mk.u, mk.v, C.markSize * (phoneUI() && C.markSize > 0 ? T.touch.orderSize : 1));
     // the tip: it does not pop up as the mouse passes over (the catalogue fills the middle of the desk). It shows once
     // the mouse has rested there a moment, by the mouse, and not at all once you have opened the catalogue a few times.
     // (the boom box has the same tip, for the tape deck)
@@ -3966,7 +3966,7 @@ async function main() {
       if (!inRound && !far) cls.push('click');
       if (hot?.id === it.id) cls.push('hot');
       const sp = room.sprites?.[it.id]?.states;
-      list.push({ id: it.id, icon: it.icon, pic: it.picture || null, art: sp?.intact?.file ? [sp.intact.file, sp.broken?.file || ''] : null, u: a.u, v: a.v, size: (it.place.size || 1) * (far ? (backdrop.zoom || 1) : it.place.desk ? T.toys.size * (T.toys.stagger && toyRow.indexOf(it.id) % 2 ? 0.9 : 1) : 1), blur: far ? 1 - clamp(roundK, 0, 1) : 0, cls: cls.join(' '), n: st.n, tag: st.tag });
+      list.push({ id: it.id, icon: it.icon, pic: it.picture || null, art: sp?.intact?.file ? [sp.intact.file, sp.broken?.file || ''] : null, u: a.u, v: a.v, size: (it.place.size || 1) * (far ? (backdrop.zoom || 1) : it.place.desk ? T.toys.size * (phoneUI() ? T.touch.toySize : 1) * (T.toys.stagger && toyRow.indexOf(it.id) % 2 ? 0.9 : 1) : 1), blur: far ? 1 - clamp(roundK, 0, 1) : 0, cls: cls.join(' '), n: st.n, tag: st.tag });
     }
     // the cassettes you own lie by the boom box (the newest on top); one that is still on its way in a toast is not there yet
     const pn = cassettes.count - tapesWaiting() - tapesFlying, pileP = pn > 0 && !gone ? pilePoint() : null;

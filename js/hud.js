@@ -503,6 +503,7 @@ export class Hud {
   // Like the prizes it takes no clicks itself: main.js asks bagHit() what is under the mouse.
   bag(o) {
     let e = this._bag;
+    this.root.classList.toggle('bagOpen', !!o?.open);      // (on a phone RUN! steps away while the backpack's things are out)
     if (!o) { if (e && e._cls) { e.className = ''; e._cls = ''; } return; }
     if (!e) {
       e = this._bag = document.createElement('div'); e.id = 'bag';

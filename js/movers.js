@@ -239,7 +239,7 @@ export class Movers {
   // kind: balloon, plane or soldier. trait: a balloon's (happy, sad, smug, nervous, asleep, saying or writer) or an
   // army man's rank (private, corporal, sergeant, lieutenant, captain; left out, one is drawn by how often each comes).
   spawn(kind, trait = null, o = {}) {
-    const M = T.movers, A = this.A, size = M.size;
+    const M = T.movers, A = this.A, size = M.size * (this.lite ? T.touch?.moverSize || 1 : 1);      // (bigger on a phone)
     let m = null;
     if (kind === 'balloon') {
       trait ||= 'happy';
