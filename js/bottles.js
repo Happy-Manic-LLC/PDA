@@ -4,6 +4,7 @@ const DEFAULTS = {
   name: 'BOTTLE', short: '', hint: '', tint: '#d4121e', labelColor: '#b5121b', flatLabel: '',
   size: 1, caffeine: 1, fullness: 1, bladder: 1, drinkTime: 1, deposit: 1, prizeTable: 'main', luck: 1,
   weight: 0, firstPack: 1, popWindow: 1, heartJump: 0, sloppyLosesPrize: false, rule: '',
+  tool: 'opener',     // what you open it with: 'opener' (lever it) or 'hand' (twist it off: js/main.js, the hand)
 };
 const FALLBACK = {
   standard: 'cola',

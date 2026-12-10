@@ -312,8 +312,13 @@ export const DEFAULTS = {
     rustyLevers: 2,         // levers a rusty cap takes: all but the last only bend it
     rustyStiff: 1.25,       // how much further you drag to lever a rusty cap (1 = the same as any cap)
     rustyBend: 0.3,         // how bent the cap stays after a lever that did not open it (0-0.6)
-    twistDrags: 3,          // sideways drags it takes to twist a cap off
-    twistDrag: 0.16,        // how far one drag goes before your hand has to let go and grip again (fraction of the screen height)
+    // a bottle opened by hand (tool "hand" in config/bottles.json: the twist-offs): press on the cap, turn it in circles
+    handTurns: 1.5,         // counter-clockwise turns it takes to get the cap off
+    handSlip: 3,            // turns a second: any faster and the hand slips off the cap...
+    handHeart: 0.3,         // ...and a racing, shaking heart lowers that by up to this share (0 = the heart does not matter)
+    arrowsSize: 1.7,        // the curved arrows lying round the cap that show which way to turn it: their radius, in cap radii
+    arrowsSpin: 1,          // how fast they creep round while they wait for you (0 = still)
+    handReach: 3.2,         // with a mouse, a press counts as on the cap within this many cap radii of its middle (a finger: anywhere)
   },
   // a stamp (achievement) earned: it slams down mid-screen, then shrinks away into the STAMPS button
   stamps: {

@@ -337,7 +337,7 @@ async function main() {
         ['Foam-overs', r.foam],
         ['Taps to settle', r.taps],
         ['Rusty caps bent before they opened', r.bends ?? 0],
-        ['Opener skids on a twist-off', r.skids ?? 0],
+        ['Hand slips off a twist-off', r.skids ?? 0],
         ['Stamps earned', r.stamps?.length ? `${r.stamps.length} (${r.stamps.join(', ')})` : 0],
         ['Cassettes earned', r.tapes?.length ? `${r.tapes.length} (${r.tapes.join(', ')})` : 0],
         ['Cassettes played at the deck', r.tapePlays ?? 0],
@@ -620,7 +620,8 @@ async function main() {
     // the bottles that open differently (rule, in config/bottles.json)
     b.leversLeft = type.rule === 'rusty' ? Math.max(1, Math.round(T.rules.rustyLevers)) : 1;   // a rusty cap only bends until its last lever
     b.stuck = 0;                                                                               // how bent those levers have left it
-    b.twist = type.rule === 'twist' ? { turn: 0, skids: 0, clicks: 0 } : null;                 // a twist-off: the opener will not grip it
+    b.hand = type.tool === 'hand' || type.rule === 'twist';                                    // opened by hand: the opener is put away (see the hand)
+    b.twist = b.hand ? { turn: 0, angle: 0, skids: 0, clicks: 0, slips: 0, hissed: false } : null;
     b.contactShadow.visible = false; b.glow.visible = false; // not on the desk
     poseBottle(b, dy);
     const { cap, entry, lines, queued } = newCapFor(g.count + 1, type);
@@ -1043,7 +1044,8 @@ async function main() {
   function hintForState() {
     if (g.intro || g.introRising) { setHint(''); return; }
     if (g.round) { setHint(''); return; }
-    if (g.state === 'ready' && g.bottle.twist?.skids > 0 && !g.bottle.open) setHint('A twist-off: press on the cap and drag it to the right, a few times');
+    if (g.state === 'ready' && g.bottle.hand && !g.bottle.open && !save.taught.hand) setHint('Twist it. Circles. Like a jar.');
+    else if (g.state === 'ready' && g.bottle.hand && !g.bottle.open && g.bottle.twist.slips > 0) setHint(touch.on ? 'Turn it in slow circles, counter-clockwise' : 'Hold the button on the cap and turn it in slow circles, counter-clockwise');
     else if (g.state === 'ready' && g.bottle.stuck > 0 && !g.bottle.open) setHint('The cap is rusted on: lever it again');
     else if (g.state === 'ready') setHint(g.firstOpenDone ? '' : touch.on ? 'Take the opener by its handle and lift it to lever the cap off' : 'Put the opener on the edge of the cap, hold the mouse button, and lever it up');
     else if (g.state === 'hooked') setHint(g.firstOpenDone ? '' : 'Keep dragging up…');
@@ -1109,10 +1111,14 @@ async function main() {
     }
     if (g.bottle.arrive) g.bottle.arrive.fast = true;   // no waiting: any press brings the bottle to the cap view
     if (touch.on) g.hookable = grab;                    // (a finger did not hover there first)
-    if (canHook() && g.bottle.twist && (g.hookable || nearCap())) {
-      // a twist-off: which it turns out to be depends on where you drag (see updateTwist)
-      g.grip = { x0: mouse.x, y0: mouse.y, lastX: mouse.x, mode: null, used: 0 };
-    } else if (canHook() && g.hookable) {
+    const handTap = g.bottle.shaken > 0 && !g.bottle.open && bottleUnder(mouse.x, mouse.y, 1) != null && !handOnCap();     // (a shaken one is still tapped on the glass)
+    if (canHook() && g.bottle.hand && !g.round && !handTap && (touch.on || handOnCap())) {
+      // opened by hand: the hand takes the cap, and you turn it in circles (see updateTwist)
+      g.grip = { mode: 'twist', m: null, speed: 0 };
+      if (g.swap) g.readyAt = performance.now();
+      if (g.bottle.arrive) g.bottle.arrive.fast = true;
+      sound.hook();
+    } else if (canHook() && g.hookable && !g.bottle.hand) {
       tryHook(true);
     } else if (g.state === 'ready' && !g.swap && g.bottle.shaken > 0 && !g.bottle.open && bottleUnder(mouse.x, mouse.y, 1) != null) {
       tapBottle(bottleUnder(mouse.x, mouse.y, 1));
@@ -1151,7 +1157,7 @@ async function main() {
   }
   // ...and whether that counts as taking it. The cap's edge itself still works, for a finger that goes there.
   function gripNear() {
-    if (!canHook() || g.round) return false;
+    if (!canHook() || g.round || g.bottle.hand) return false;
     return rimNear() || (opener.root.visible && gripDist() < T.touch.gripPx);
   }
   // A finger resting on something: say what it is (a mouse gets this by hovering). The press then does nothing else.
@@ -1331,56 +1337,120 @@ async function main() {
     hud.roundPop(c.u + 0.1, c.v, 'RUSTED ON!', b.leversLeft > 1 ? 'it only bent · lever it again' : 'it only bent · one more lever', false, 'verdict');
     hintForState();
   }
-  // A twist-off: the opener will not grip it. Lever up and it skids off the cap with a clink.
-  function skid() {
-    const b = g.bottle;
+  // ---------- the hand: bottles opened by hand (tool "hand": the twist-offs) ----------
+  // Press on the cap (a finger: anywhere) and the hand takes it; turn in circles around the cap, counter-clockwise, to
+  // loosen it: about one and a half turns (T.rules.handTurns). The other way tightens it, with a creak. Turn too fast
+  // (a calm heart allows a little faster) and the hand slips off, the same as a slip on a lever.
+  const capPx = () => {
+    if (!g.cap) return null;
+    const p = g.cap.group.getWorldPosition(new THREE.Vector3()), c = toScreen(p);
+    const e = toScreen(p.clone().add(new THREE.Vector3(CAP_R * g.cap.group.scale.x, 0, 0)));
+    return { x: c.x, y: c.y, r: Math.max(4, Math.abs(e.x - c.x)) };
+  };
+  const handOnCap = () => { const c = capPx(); return !!c && Math.hypot(mouse.x - c.x, mouse.y - c.y) < c.r * Math.max(1, T.rules.handReach); };
+  function handSlip() {
+    const tw = g.bottle.twist;
     g.grip = null;
-    b.twist.skids++;
-    session.skids++; logSoon();
-    stamps.emit('skid', { brand: b.type.id });
-    sound.play('clink', { gain: 0.7, rate: 1.15 });
-    sound.slip();
-    shake.add(0.15);
-    g.openerAv += 9;                   // the handle flicks up off the cap
-    dingState.wobV += 0.4;
-    g.missCool = 0.35;
-    const c = capScreen();
-    hud.roundPop(c.u + 0.1, c.v, 'WON’T GRIP!', 'it is a twist-off', false, 'verdict');
-    hintForState();
+    tw.slips++; tw.skids++;
+    arrows.slipAt = time;
+    session.skids++;
+    stamps.emit('skid', { brand: g.bottle.type.id });      // (FELL FOR IT: the hand slipped off a twist-off, three times in all)
+    slip();
+    if (tw.slips === 3) capWriter.did('twistSlips3');
   }
-  // Press on the cap of a twist-off and drag: up is a lever (the opener skids off), sideways is your hand twisting
-  // it. Dragging right loosens it. A hand only turns so far, so it takes a few drags: let go, grip again, drag again.
-  function updateTwist() {
+  function updateTwist(dt) {
     const b = g.bottle, tw = b.twist, gr = g.grip;
-    if (!tw || !g.cap || b.open) { g.grip = null; return; }
-    if (gr && !canHook()) g.grip = null;
-    else if (gr) {
-      const R = T.rules, dx = (mouse.x - gr.x0) / H(), dy = (gr.y0 - mouse.y) / H();
-      if (!gr.mode) {
-        if (dy > 0.035 && dy > Math.abs(dx) * 1.2) { skid(); }
-        else if (Math.abs(dx) > 0.018) {
-          gr.mode = 'twist'; gr.lastX = mouse.x;
-          if (g.swap) g.readyAt = performance.now();
-          if (b.arrive) b.arrive.fast = true;
-          sound.hook();
+    if (!tw || !g.cap || b.open) { if (gr?.mode === 'twist') g.grip = null; return; }
+    if (gr && (!canHook() || !mouse.down)) g.grip = null;
+    else if (gr?.mode === 'twist' && dt > 0) {
+      const R = T.rules, c = capPx();
+      // how far round the cap the pointer went since the last frame, both ends measured from where the cap is now
+      // (so the cap still coming up into view, or bobbing, does not count as turning)
+      const ang = (x, y) => Math.atan2(c.y - y, x - c.x);        // (y up, so counter-clockwise is a growing angle)
+      const far = (x, y) => Math.hypot(x - c.x, y - c.y) > c.r * 0.45;      // (right on the middle the angle means nothing)
+      const prev = gr.m; gr.m = { x: mouse.x, y: mouse.y };
+      if (b.arrive) gr.speed = 0;                              // (the bottle is still coming up to the cap view: wait for it)
+      else if (prev && far(prev.x, prev.y) && far(mouse.x, mouse.y)) {
+        let d = ang(mouse.x, mouse.y) - ang(prev.x, prev.y);
+        d = d > Math.PI ? d - 2 * Math.PI : d < -Math.PI ? d + 2 * Math.PI : d;
+        gr.speed += (Math.abs(d) / dt / (2 * Math.PI) - gr.speed) * (1 - Math.exp(-dt * 10));     // turns a second, smoothed
+        const limit = Math.max(0.2, R.handSlip) * (1 - clamp(R.handHeart, 0, 0.9) * clamp(jitter() / 1.5 + (beat.on ? beat.pulse * 0.5 : 0), 0, 1));
+        if (gr.speed > limit && d > 0) { handSlip(); return; }
+        const before = tw.turn, full = 2 * Math.PI * Math.max(0.25, R.handTurns);
+        tw.angle = clamp(tw.angle + d, 0, full);
+        tw.turn = tw.angle / full;
+        if (d < 0 && before > 0) {                            // the wrong way: it tightens, with a creak
+          tw.back = (tw.back || 0) - d;
+          if (tw.back > 0.5) { tw.back = 0; sound.creak(0.7, 0.45); arrows.backAt = time; }
         }
-      }
-      if (gr.mode === 'twist') {
-        const per = Math.max(0.03, R.twistDrag), drags = Math.max(1, R.twistDrags);
-        let d = (mouse.x - gr.lastX) / H(); gr.lastX = mouse.x;
-        d = clamp(d, -gr.used, per - gr.used);       // a wrist only turns so far before it has to let go
-        gr.used += d;
-        const before = tw.turn;
-        tw.turn = clamp(tw.turn + d / (per * drags), 0, 1);
-        tw.clicks += Math.abs(tw.turn - before) * 4 * drags;
-        while (tw.clicks > 1) { tw.clicks -= 1; sound.creak(0.25 + 0.5 * tw.turn, 0.3); }
-        if (!b.gasT && tw.turn > 0.5) { b.gasT = performance.now(); sound.sealHiss(); }
+        tw.clicks += Math.max(0, tw.turn - before) * 10 * Math.max(0.25, R.handTurns);
+        while (tw.clicks > 1) { tw.clicks -= 1; sound.creak(0.15 + 0.6 * tw.turn, 0.25 + 0.2 * tw.turn); }     // a faint creak, building
+        if (!tw.hissed && tw.turn > 1 - 0.5 / Math.max(0.5, R.handTurns)) { tw.hissed = true; b.gasT = performance.now(); sound.sealHiss(); }     // the last half turn
         if (tw.turn >= 1) { g.grip = null; pop({ twist: true }); return; }
       }
     }
-    // the cap turns on its thread, a third of a turn per drag, and rides up a little
-    g.cap.body.rotation.y = tw.turn * Math.max(1, T.rules.twistDrags) * (Math.PI * 2 / 3);
+    // the cap turns with the hand, a turn for a turn, and rides up its thread a little
+    g.cap.body.rotation.y = tw.angle;
     g.cap.body.position.y = 0.14 * tw.turn;
+  }
+  // The arrows: two curved arrows lying flat round the cap, in the cap's own plane and tilt, pointing counter-clockwise
+  // (the way to turn it). They sit round the skirt, so the part that goes behind the cap is hidden by it. Half see-through.
+  // Waiting, they creep round that way on their own; while you turn, they turn with the cap. They flash red when it slips
+  // or you turn the wrong way, and spin off and fade when the cap comes off.
+  const arrows = { mesh: null, mat: null, k: 0, spin: 0, doneAt: -9, slipAt: -9, backAt: -9, on: false, freed: false };
+  function arrowsGeometry() {
+    // in the cap's own units (cm, before the cap is scaled): a ring at radius R round the skirt, at mid-skirt height
+    const R = CAP_R * 1.45, hw = 0.26, head = 0.85, hh = 0.6, y = CAP_H * 0.45, pos = [], idx = [];
+    const P = (phi, r) => [r * Math.sin(phi), y, r * Math.cos(phi)];     // (a bigger phi is the way the cap turns: counter-clockwise from above)
+    const arc = (p0, p1) => {
+      const n = 28, base = pos.length / 3;
+      for (let i = 0; i <= n; i++) { const p = p0 + (p1 - p0) * (i / n); pos.push(...P(p, R - hw), ...P(p, R + hw)); }
+      for (let i = 0; i < n; i++) { const a = base + i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+      const h0 = pos.length / 3;
+      pos.push(...P(p1, R - hh), ...P(p1, R + hh), ...P(p1 + head / R, R));
+      idx.push(h0, h0 + 1, h0 + 2);
+    };
+    arc(0.25, 2.55); arc(0.25 + Math.PI, 2.55 + Math.PI);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setIndex(idx);
+    return geo;
+  }
+  function updateArrows(dt) {
+    if (!arrows.mesh) {
+      arrows.mat = new THREE.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+      arrows.mesh = new THREE.Mesh(arrowsGeometry(), arrows.mat);
+      arrows.mesh.renderOrder = 6;         // (after the glass, so it shows over the neck in front; the cap still hides the back)
+      arrows.mesh.visible = false;
+    }
+    const b = g.bottle, m = arrows.mesh;
+    const live = !!b?.hand && !!g.cap && !b.open && !g.round && roundK < 0.01 && !g.intro && !g.introRising && !room.editing && !bagOpen && !g.away && canHook();
+    const done = arrows.freed && time - arrows.doneAt < 0.45;
+    const red = time - Math.max(arrows.slipAt, arrows.backAt) < 0.4;
+    arrows.mat.color.set(red ? 0xff4a3a : 0xffd23a);
+    const size = clamp(T.rules.arrowsSize, 0.5, 3) / 1.45;
+    if (live) {
+      const seat = g.cap.group.parent;
+      if (arrows.freed || m.parent !== seat) { arrows.freed = false; seat.add(m); }
+      m.position.copy(g.cap.group.position); m.quaternion.copy(g.cap.group.quaternion);
+      const held = g.grip?.mode === 'twist';
+      arrows.k += (1 - arrows.k) * (1 - Math.exp(-dt * 8));
+      if (!held) arrows.spin += dt * 0.35 * 2 * Math.PI * clamp(T.rules.arrowsSpin, 0, 3);       // waiting: they creep round, the way to turn
+      m.rotateY(arrows.spin + b.twist.angle);
+      m.scale.copy(g.cap.group.scale).multiplyScalar(size * (held ? 0.97 : 1 + 0.03 * Math.sin(time * 5)) * (0.8 + 0.2 * arrows.k));
+      arrows.mat.opacity = 0.5 * arrows.k;
+      m.visible = true;
+    } else if (done) {
+      const t = (time - arrows.doneAt) / 0.45;
+      m.rotateY(dt * 7); m.scale.multiplyScalar(1 + dt * 1.2);
+      arrows.mat.opacity = 0.5 * (1 - t);
+      m.visible = true;
+    } else if (m.visible) { m.visible = false; arrows.k = 0; m.removeFromParent(); arrows.freed = false; }
+  }
+  // the cap is off: the arrows stay where they were (in the room, not on the flying cap) and spin away
+  function arrowsOff() {
+    arrows.doneAt = time;
+    if (arrows.mesh?.parent) { scene.attach(arrows.mesh); arrows.freed = true; }
   }
 
   // ---------- the pop ----------
@@ -1395,6 +1465,7 @@ async function main() {
     g.pack.opened++;
     g.stats.packOpened++;
     const foamOver = (g.bottle.shaken || 0) > 0;
+    if (twist) { arrowsOff(); capWriter.did('handOpen'); if (!save.taught.hand) { save.taught.hand = true; writeSave(); } }     // the arrows spin off
     // the verdict: in the calm between two beats it's clean, on a beat it's sloppy (before the monitor is up there is nothing to judge)
     // (a twisted-off cap is never judged: steady hands are not needed, and there is no clean pop bonus)
     const kind = foamOver ? 'foam' : twist || !beat.on ? 'plain' : beat.sloppy ? 'sloppy' : 'clean';
@@ -1447,14 +1518,14 @@ async function main() {
 
     b.deskSpot = pickBottleSpot();
     const target = pickLandingSpot(1, b.deskSpot);
-    const H0 = 8 * T.feel.launchForce * (twist ? 0.3 : 1);   // a twisted-off cap is only tossed down
+    const H0 = 8 * T.feel.launchForce * (twist ? 0.7 : 1);   // (a cap off by hand lifts off and flips, a little less high)
     const vy = Math.sqrt(2 * GRAVITY * H0);
     const tFlight = (vy + Math.sqrt(vy * vy + 2 * GRAVITY * pos.y)) / GRAVITY;
     // it comes to rest on the spot picked for it: the hop and the slide after the first bounce (see updateFlying) are part of the way there
     const tRoll = 0.45 * (0.6 * Math.sqrt(vy * vy + 2 * GRAVITY * Math.max(0, pos.y - 0.15)) / GRAVITY + 1 / 9);
     const vel = new THREE.Vector3((target.x - pos.x) / (tFlight + tRoll), vy, (target.z - pos.z) / (tFlight + tRoll));
     const spin = new THREE.Vector3(rand(-1, 1) * 0.6, rand(-1, 1) * 0.4, rand(0.7, 1)).normalize()
-      .multiplyScalar(rand(14, 22) * T.feel.capSpin * (twist ? 0.5 : 1));
+      .multiplyScalar(rand(14, 22) * T.feel.capSpin * (twist ? 0.9 : 1));
     g.flying = { cap, vel, spin, bounces: 0, phase: 'air', target, t: 0, entry: b.entry, lines: b.capLines, ruined: foamOver, lost, brand: type.id,
       s0: scl.x, big: phoneUI() ? T.touch.capSize : 1 };      // (on a phone it grows as it flies: a cap the size of a lentil is hard to find and to hit)
     g.cap = null;
@@ -2376,20 +2447,21 @@ async function main() {
       tiltTarget = 0;
     } else {
       let pos = cursor;
-      if (touch.on && canHook() && !g.round) {
+      const byHand = !!g.bottle?.hand && !g.round;      // (a bottle opened by hand: the opener is put away, see the hand)
+      if (touch.on && canHook() && !g.round && !byHand) {
         // a finger does not hover: the opener waits on the cap's edge, hooked, to be taken by its handle
         parked = true;
         pos = rimWorld(); liftTarget = HOOK_LIFT; tiltTarget = 0;
         g.hookable = mouse.down && gripNear();
         // a slow glint on the handle shows where to take hold, until the first cap is off
         if (!g.firstOpenDone) { opener.handlePoint(0.78, glint.position).addScaledVector(toCam, 0.7); glint.material.opacity = 0.3 + 0.22 * Math.sin(time * 5); }
-      } else if (!touch.on && !mouse.inside && canHook() && !g.round && !hudEl.classList.contains('bookOpen') && !bagOpen) {
+      } else if (!touch.on && !mouse.inside && canHook() && !g.round && !byHand && !hudEl.classList.contains('bookOpen') && !bagOpen) {
         // the mouse is away: the opener waits to the right of the bottle, inside the stage
         parked = true;
         const rim = toScreen(rimWorld()), R = T.ui.openerRest;
         pos = screenToPlaneAt(rim.x + R.x * W(), rim.y + R.y * H(), anchor);
         liftTarget = -R.angle;                 // (it hangs head up, so its handle stays inside the stage)
-      } else if (canHook() && mouse.inside && !g.round) {
+      } else if (canHook() && mouse.inside && !g.round && !byHand) {
         const rimW = rimWorld();
         const rim = toScreen(rimW);
         const d = Math.hypot(mouse.x - rim.x, mouse.y - rim.y);
@@ -2431,8 +2503,9 @@ async function main() {
     const grabbing = g.state === 'flying' || g.state === 'landed' || reading;
     const openerOut = !grabbing || (g.state === 'flying' && time - (g.popAt ?? -9) < 0.3);
     const twisting = g.grip?.mode === 'twist';   // the opener is put down while your hand twists a cap off
-    opener.root.visible = (mouse.inside || g.state === 'hooked' || parked) && openerOut && !twisting && !g.intro && !g.introRising && roundK < 0.01 && !room.editing && !bagOpen;   // (put down while you look in the backpack)
-    canvas.style.cursor = bagOpen ? 'pointer' : twisting ? 'grabbing' : openerOut ? 'none' : (g.state === 'flipping' || g.state === 'inspect') ? 'grabbing' : 'grab';
+    const handBottle = !!g.bottle?.hand && !g.round;   // ...and put away altogether for a bottle opened by hand
+    opener.root.visible = (mouse.inside || g.state === 'hooked' || parked) && openerOut && !twisting && !handBottle && !g.intro && !g.introRising && roundK < 0.01 && !room.editing && !bagOpen;   // (put down while you look in the backpack)
+    canvas.style.cursor = bagOpen ? 'pointer' : twisting ? 'grabbing' : handBottle && openerOut ? (handOnCap() ? 'grab' : 'default') : openerOut ? 'none' : (g.state === 'flipping' || g.state === 'inspect') ? 'grabbing' : 'grab';
     if (g.state === 'landed' && touch.on && T.touch.capGlow > 0) {
       // with a finger there is no hovering: the cap on the desk beats with a slow light, so it can be found at a glance
       const beat = 0.5 + 0.5 * Math.sin(time * 4.2);
@@ -4217,7 +4290,8 @@ async function main() {
     if (bottleIsHeld(g.bottle)) g.bottle.face(camera.position);   // the front label faces you
     updatePutDown(g.bottle, dt);
     updateLever(dt);
-    updateTwist();
+    updateTwist(dt);
+    updateArrows(realDt);
     updateOpener(dt);
     updateDing(dt);
     updateShaken(dt);
@@ -4627,7 +4701,7 @@ async function main() {
     g, T, scene, camera, backdrop, room, editor, save, sound, mouse, renderer, foam, fx, shake, hud, prizes, opener, movers,
     beat, session, bottles, kits, stamps, radio, roomTone, catalogue, catView, capWriter, talk,
     debug: guiHooks,   // everything the Debug folder's buttons do (forceType, unlockAll, fillJar...)
-    fn: { startRound, endRound, throwRoundCap, startRun, pop, startFlip, startPutDown, startDrink, startSwap, slip, shakeBottle, shakeGap, jitter, tapBottle, bottleUnder, tryHook, logText, doingNow, writeLog,
+    fn: { arrows, capPx, handOnCap, startRound, endRound, throwRoundCap, startRun, pop, startFlip, startPutDown, startDrink, startSwap, slip, shakeBottle, shakeGap, jitter, tapBottle, bottleUnder, tryHook, logText, doingNow, writeLog,
       pickBottle, dealPack, showPack, bpm, canHook, rimPoint: () => toScreen(rimWorld()), capScreen, aimBase, rimNear, gripNear, gripPoint: (t = 0.8) => toScreen(opener.handlePoint(t)), beginArrival, openSettings, openCatalogue, openParcel, toggleRocket, setBag, clickPrize, showSlingCard, showJar, openDeck, pickLandingSpot, landingKeepOut, toScreen },
     prefs,
   };

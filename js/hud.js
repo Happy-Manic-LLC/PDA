@@ -225,7 +225,7 @@ export class Hud {
                 <dt>The cap</dt><dd>The opener waits hooked on the cap. Take it by its handle and lift to pop it, so your hand is clear of the cap.</dd>
                 <dt>Tap</dt><dd>Tap the popped cap to read it. Tap again to put it down.</dd>
                 <dt>Tap the bottle</dt><dd>Settles a shaken one, a tap at a time.</dd>
-                <dt>Twist-off</dt><dd>Press on the cap and drag right, a few times.</dd>
+                <dt>Twist-off</dt><dd>Press on the cap and turn it in circles, counter-clockwise.</dd>
                 <dt>Shooting round</dt><dd>Put your thumb down (on the cap is a good place) and slide it toward what you want to hit. The crosshair runs ahead of your thumb. Hold to steady, let go to throw.</dd>
                 <dt>Hold</dt><dd>Rest a finger on a toy, a prize, a stamp or a button to read what it is. Lifting it does nothing else.</dd>
                 <dt>Six-pack</dt><dd>Tap a bottle in it to pick the next one.</dd>
@@ -237,7 +237,7 @@ export class Hud {
                 <dt>Mouse</dt><dd>Put the opener on the front edge of the cap, hold the button and drag up to pop it.</dd>
                 <dt>Click</dt><dd>Grab the popped cap to read it. Click again to put it down.</dd>
                 <dt>Click the bottle</dt><dd>Settles a shaken one, a tap at a time.</dd>
-                <dt>Twist-off</dt><dd>Press on the cap and drag right, a few times.</dd>
+                <dt>Twist-off</dt><dd>Press on the cap and turn it in circles, counter-clockwise.</dd>
                 <dt>Shooting round</dt><dd>Hold the button to steady your aim. Let go to throw.</dd>
                 <dt><kbd>1</kbd>–<kbd>6</kbd></dt><dd>Pick your next bottle (or click it in the six-pack).</dd>
                 <dt><kbd>R</kbd></dt><dd>Run to the bathroom.</dd>

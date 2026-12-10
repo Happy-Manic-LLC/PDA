@@ -19,7 +19,7 @@
     "  hit (a cap hits something in a round): thing (its kind from targets.json, or fly, balloon, plane, soldier), trait (a balloon's: happy, sad, smug, nervous, asleep, saying, writer), rank (an army man's: private, corporal, sergeant, lieutenant, captain), broke (true if that broke it).",
     "  pet (the digital pet starts its death scene): stage (dying).",
     "  run (a bathroom run ends): bottles, late (true if you did not make it), held (how full, 0 to 100).",
-    "  skid (the opener skids off a twist-off): brand.   bend (a rusty cap bends without opening): brand.   slip (the opener slips off the cap).",
+    "  skid (your hand slips off a twist-off: turned it too fast): brand.   bend (a rusty cap bends without opening): brand.   slip (the opener slips off the cap).",
     "  pack (a six-pack is finished): slips, foam (foam-overs in that pack), opened.",
     "  song (a cassette single plays from its start to its end with the boom box switched on): tape (its file name, like cola-ish).",
     "Stats (numbers kept in the save, over every visit):",
@@ -257,7 +257,7 @@
     {
       "id": "fell_for_it",
       "name": "FELL FOR IT",
-      "description": "Try the opener on an EZ TWIST three times.",
+      "description": "Let your hand slip off an EZ TWIST three times.",
       "kind": "failure",
       "hidden": true,
       "reward": { "cents": 5 },

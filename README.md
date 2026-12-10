@@ -60,18 +60,21 @@ Opening `index.html` directly from disk will not work, because browsers block lo
 
 ### Bottles that open differently (step B)
 
-Three more types. Their numbers are the standard bottle's except where the table says so; what changes is how you get the cap off. Which way a type opens is `rule` in `config/bottles.json` (`warm`, `rusty`, `twist`, or empty for the usual way), so any type can be given any of the three.
+Three more types. Their numbers are the standard bottle's except where the table says so; what changes is how you get the cap off. Which way a type opens is `rule` in `config/bottles.json` (`warm`, `rusty`, `twist`, or empty for the usual way), so any type can be given any of the three. What you open it with is `tool` in the same file: `opener` (the bottle opener, every lever bottle) or `hand` (your own hand: EZ TWIST, and any plastic screw-top to come).
 
 | Type | How it opens | What you get for it |
 |---|---|---|
 | **TRUNK TEMP** (warm) | Arrives already shaken, and the glass is dry: no condensation, no drips. Tap it until it settles (about 6 taps: each tap on a warm bottle counts twice, **Warm: each tap settles it this many times more**), wait it out (about 10 seconds, 2.5 times slower than a bottle you shook yourself), or open it anyway and take the foam-over. | Winning caps come up 50% more often. |
 | **GRANDPA’S ORIGINAL** (rusty) | The cap is visibly rusted. It takes a longer pull (1.25 times), and the first lever only bends it, with a creak and RUSTED ON!. The cap stays bent. Let go, hook it again and lever a second time: that one opens it, and the clean pop timing is judged on that second lever only. | Three times the deposit: 15 cents. |
-| **EZ TWIST** (twist-off) | The opener will not grip it: lever it and the opener skids off with a clink (WON’T GRIP!). Press on the cap and drag it to the right instead, three drags, letting go between them (dragging back to the left turns it back on). The cap turns and lifts as you go. | It is slow, but it is never judged: no shakes to beat, it cannot be a sloppy pop or a slip, and it keeps your streak going. No clean pop bonus either. |
+| **EZ TWIST** (twist-off) | Opened by hand, not the opener (see **Opening by hand** below). Press on the cap and turn in circles around it, counter-clockwise, about one and a half turns. The cap turns with you and rides up its thread. | It is never judged for timing: it cannot be a sloppy pop, and a clean one keeps your streak going. No clean pop bonus either. Turn too fast and the hand slips off, the same as a slip on a lever. |
 
-- **The tell on the twist-off.** Besides its own label, it has a glass screw thread on the neck just under the cap, which no other bottle has. If you spot it you can drag to the right straight away and never skid: the opener only skids when you try to lever.
-- **The first-time hint for EZ TWIST is deliberately coy** ("no opener needed. Probably."). After the first skid the hint under the bottle says what to do.
+- **Opening by hand.** When a bottle opened by hand is up, the opener is put away and two curved yellow arrows lie flat round the cap's skirt, pointing counter-clockwise: the way to turn it. They are in the room with the cap, not drawn on the screen: they sit in the cap's own plane and tilt, the part that passes behind the cap is hidden by it, and they are half see-through. While they wait they creep round that way. Press on the cap (a mouse: within a few cap widths of it; a finger: anywhere) and turn in circles around it, counter-clockwise: the cap and the arrows turn with you. A faint creak builds, a soft hiss on the last half turn, then the cap lifts off and flips like the others and the arrows spin off and fade. Turning the other way tightens it again, with a louder creak, and the arrows flash red.
+- **Slipping off.** Whipping round faster than about 3 turns a second makes your hand slip off the cap: SLIPPED!, the arrows flash red, the streak goes, the bottle is shaken, the same as a slip on a lever. A racing, jolting heart lowers that speed by up to 30%; a smooth, steady circle opens it cleanly (2 turns a second takes it off in under a second). The ring round the cap (the beat) shows how jumpy you are.
+- **Hints.** The first time ever: "Twist it. Circles. Like a jar." After a slip it says to turn in slow circles. The coy brand line ("no opener needed. Probably.") still comes up the first time you meet the bottle.
+- **The cap writer** has two lines for it: WRONG TOOL / ALL THIS / TIME. / - ME, the first time you open one by hand, and LEFTY / LOOSEY. / LOOK IT / UP. after three slips on one twist-off (events `handOpen` and `twistSlips3`).
+- **Sliders** (Rules): **By hand: turns to get the cap off** (1.5), **fastest turn before the hand slips** (3 turns a second), **how much a racing heart lowers that** (0.3), **turn-this-way arrows: how far out round the cap** (1.7 cap radii), **how fast the arrows creep round while waiting** (1), **mouse press counts within** (3.2 cap radii).
 - **Bent, not broken.** While a rusty cap is bent the hint says "The cap is rusted on: lever it again". The opener will not hook it again until you let go of the mouse.
-- **The playtest log** gains two rows: **Rusty caps bent before they opened** and **Opener skids on a twist-off**.
+- **The playtest log** gains two rows: **Rusty caps bent before they opened** and **Hand slips off a twist-off**.
 
 ### Labels and how a bottle arrives
 
@@ -343,7 +346,7 @@ During an episode nearly every losing cap is the writer's. Swearing is stamped o
 | PREMIUM FOAM | Foam over a JACKPOT GOLD | |
 | WARNING SHOTS | Miss with all six caps in one shooting round | |
 | DRAMA | Let the digital pet get to its death scene | hidden |
-| FELL FOR IT | Try the opener on an EZ TWIST three times | hidden |
+| FELL FOR IT | Let your hand slip off an EZ TWIST three times | hidden |
 | PLEASE DRINK AGAIN | Get that cap 4 times in a row | hidden |
 | PALPITATIONS | Reach 180 BPM | |
 

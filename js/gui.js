@@ -104,6 +104,7 @@ export function buildGui(sound, hooks = {}) {
         n('heartJump', 0, 120, 1, 'Heart jumps while in hand (BPM)');
         fo.add(t, 'sloppyLosesPrize').name('A sloppy pop loses the prize').onChange(touched);
         fo.add(t, 'rule', { 'The usual way': '', 'Warm: arrives shaken, no condensation': 'warm', 'Rusty cap: bends first, opens on the second lever': 'rusty', 'Twist-off: the opener will not grip it': 'twist' }).name('How it opens (new bottles)').onChange(touched);
+        fo.add(t, 'tool', { 'The bottle opener': 'opener', 'Your hand (twist it off)': 'hand' }).name('Opened with (new bottles)').onChange(touched);
         n('size', 0.4, 1.2, 0.01, 'Size (new bottles)');
         fo.addColor(t, 'tint').name('Drink colour (new bottles)').onChange(touched);
         fo.addColor(t, 'labelColor').name('Label colour (new bottles)').onChange(touched);
@@ -117,8 +118,12 @@ export function buildGui(sound, hooks = {}) {
     ru.add(R, 'rustyLevers', 1, 4, 1).name('Rusty cap: levers it takes (new bottles)');
     ru.add(R, 'rustyStiff', 0.6, 2.5, 0.05).name('Rusty cap: how stiff the lever is');
     ru.add(R, 'rustyBend', 0, 0.6, 0.01).name('Rusty cap: how bent it stays after a lever');
-    ru.add(R, 'twistDrags', 1, 8, 1).name('Twist-off: sideways drags to open it');
-    ru.add(R, 'twistDrag', 0.05, 0.4, 0.01).name('Twist-off: length of one drag (share of screen height)');
+    ru.add(R, 'handTurns', 0.5, 4, 0.05).name('By hand: turns to get the cap off');
+    ru.add(R, 'handSlip', 0.4, 4, 0.05).name('By hand: fastest turn before the hand slips (turns a second)');
+    ru.add(R, 'handHeart', 0, 0.9, 0.01).name('By hand: how much a racing heart lowers that');
+    ru.add(R, 'arrowsSize', 1.05, 3, 0.01).name('By hand: turn-this-way arrows: how far out round the cap (cap radii)');
+    ru.add(R, 'arrowsSpin', 0, 3, 0.05).name('By hand: how fast the arrows creep round while waiting');
+    ru.add(R, 'handReach', 1, 8, 0.1).name('By hand: mouse press counts within (cap radii)');
   }
 
   // ---------- label art and the arrival ----------

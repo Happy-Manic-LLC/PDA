@@ -16,7 +16,8 @@
     "popWindow: the calm gap for a clean pop, times the usual. 1 = the same, 0.6 = tighter.",
     "heartJump: BPM added to your heart rate while this bottle is in your hand, unopened. 60 is enough to bring the heart monitor up from rest, so its pop is always judged.",
     "sloppyLosesPrize: true = pop it on a heartbeat and a winning cap pays nothing.",
-    "rule: a special way of opening it. Leave it empty for the usual way. warm = it arrives already shaken, with no condensation on the glass: tap it to settle it, or wait a good while, or it foams over. rusty = the cap is rusted on: the first lever only bends it, the second opens it, and the clean pop is judged on the second. twist = a twist-off: the opener will not grip it (it skids off with a clink); press on the cap and drag it to the right a few times. A twisted-off cap is never judged, so there is no clean pop bonus and nothing to slip on. The sliders for these are in the tuning panel, Bottle types > Warm, rusty and twist-off.",
+    "rule: a special way of opening it. Leave it empty for the usual way. warm = it arrives already shaken, with no condensation on the glass: tap it to settle it, or wait a good while, or it foams over. rusty = the cap is rusted on: the first lever only bends it, the second opens it, and the clean pop is judged on the second. twist = a twist-off (see tool). A twisted-off cap is never judged, so there is no clean pop bonus; turning too fast makes the hand slip off, the same as a slip on a lever. The sliders for these are in the tuning panel, Bottle types > Warm, rusty and twist-off.",
+    "tool: what you open it with. opener = the bottle opener (lever it off). hand = your own hand: the opener is put away, and you press on the cap and turn it in circles, counter-clockwise, about one and a half turns (the twist-offs, and any plastic screw-top to come).",
     "standard: the id of the plain bottle. The first pack is all standard, bonus bottles are standard, and it should have the highest weight.",
     "pack.minSpecial: once anything else is unlocked, every pack holds at least this many bottles that are not the standard one, so there is always something to choose.",
     "pack.introduce: true = a type always turns up once in the pack it unlocks in. At most one type you have never seen is ever added per pack."
@@ -48,7 +49,8 @@
       "popWindow": 1,
       "heartJump": 0,
       "sloppyLosesPrize": false,
-      "rule": ""
+      "rule": "",
+      "tool": "opener"
     },
     {
       "id": "mini",
@@ -71,7 +73,8 @@
       "popWindow": 1,
       "heartJump": 0,
       "sloppyLosesPrize": false,
-      "rule": ""
+      "rule": "",
+      "tool": "opener"
     },
     {
       "id": "energy",
@@ -94,7 +97,8 @@
       "popWindow": 1,
       "heartJump": 0,
       "sloppyLosesPrize": false,
-      "rule": ""
+      "rule": "",
+      "tool": "opener"
     },
     {
       "id": "decaf",
@@ -117,7 +121,8 @@
       "popWindow": 1,
       "heartJump": 0,
       "sloppyLosesPrize": false,
-      "rule": ""
+      "rule": "",
+      "tool": "opener"
     },
     {
       "id": "golden",
@@ -141,6 +146,7 @@
       "heartJump": 60,
       "sloppyLosesPrize": true,
       "rule": "",
+      "tool": "opener",
       "maxPerPack": 1
     },
     {
@@ -164,7 +170,8 @@
       "popWindow": 1,
       "heartJump": 0,
       "sloppyLosesPrize": false,
-      "rule": "warm"
+      "rule": "warm",
+      "tool": "opener"
     },
     {
       "id": "rusty",
@@ -187,7 +194,8 @@
       "popWindow": 1,
       "heartJump": 0,
       "sloppyLosesPrize": false,
-      "rule": "rusty"
+      "rule": "rusty",
+      "tool": "opener"
     },
     {
       "id": "twist",
@@ -210,7 +218,8 @@
       "popWindow": 1,
       "heartJump": 0,
       "sloppyLosesPrize": false,
-      "rule": "twist"
+      "rule": "twist",
+      "tool": "hand"
     },
     {
       "id": "diet",
@@ -233,7 +242,8 @@
       "popWindow": 1,
       "heartJump": 0,
       "sloppyLosesPrize": false,
-      "rule": ""
+      "rule": "",
+      "tool": "opener"
     }
   ]
 }
