@@ -22,6 +22,12 @@ in units of the whole soldier's height. <code>soldier-&lt;rank&gt;.png</code> (t
   <label>Quality <input id="oq" type="number" value="0.9" min="0.5" max="1" step="0.02"></label>
   <button id="go">Import the soldiers</button>
 </p>
+<p>The balloons: <code>balloon-&lt;colour&gt;.png</code> for red, blue, yellow, green and purple, each the balloon and its knot with no string
+(the game draws the string, and the faces). The knot point and the colour of the shreds come from the README in that folder (copied below).</p>
+<p>
+  <label>Height of a balloon in the game's copy (px) <input id="bh" type="number" value="300" min="120" max="440" step="10"></label>
+  <button id="goB">Import the balloons</button>
+</p>
 <div id="log"></div>
 <div class="card"><canvas id="out" width="16" height="16"></canvas></div>
 <script type="module">
@@ -101,5 +107,68 @@ async function run() {
   $('#go').disabled = false;
 }
 $('#go').onclick = run;
+
+// ---- the balloons ----
+// From targets/movers/README.txt: where the string leaves the knot (pixels in the sprite) and the rubber colour for the shreds.
+const BALLOONS = {
+  red:    { knot: [164, 432], shreds: '#993732' },
+  blue:   { knot: [170, 430], shreds: '#3f4f78' },
+  yellow: { knot: [168, 432], shreds: '#b97a15' },
+  green:  { knot: [168, 438], shreds: '#475c33' },
+  purple: { knot: [167, 431], shreds: '#714e65' },
+};
+async function runBalloons() {
+  $('#log').textContent = ''; $('#goB').disabled = true;
+  try {
+    const BH = +$('#bh').value || 300, Q = +$('#oq').value || 0.9;
+    const parts = [];
+    for (const [name, info] of Object.entries(BALLOONS)) {
+      const img = await loadImg(`/_src/${DIR}/balloon-${name}.png`);
+      const w = img.naturalWidth, h = img.naturalHeight;
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0);
+      const d = x.getImageData(0, 0, w, h).data;
+      // each row's solid width: the body is every row at least a quarter as wide as the widest (the knot is narrower)
+      const rows = [];
+      let l = w, r = -1, t = h, b = -1, wide = 0;
+      for (let y = 0; y < h; y++) {
+        let a0 = -1, a1 = -1;
+        for (let xx = 0; xx < w; xx++) if (d[(y * w + xx) * 4 + 3] > 40) { if (a0 < 0) a0 = xx; a1 = xx; }
+        rows.push(a0 < 0 ? null : [a0, a1]);
+        if (a0 >= 0) { l = Math.min(l, a0); r = Math.max(r, a1); t = Math.min(t, y); b = Math.max(b, y); if (a1 - a0 > wide) wide = a1 - a0; }
+      }
+      let bt = -1, bb = -1, bl = w, br = -1;
+      rows.forEach((q, y) => { if (q && q[1] - q[0] >= wide * 0.25) { if (bt < 0) bt = y; bb = y; bl = Math.min(bl, q[0]); br = Math.max(br, q[1]); } });
+      parts.push({ name, info, img, l, t, r: r + 1, b: b + 1, body: { cx: (bl + br + 1) / 2, cy: (bt + bb + 1) / 2, rx: (br + 1 - bl) / 2, ry: (bb + 1 - bt) / 2 } });
+    }
+    // every colour at one scale, set by the tallest
+    const tallest = Math.max(...parts.map((p) => p.b - p.t)), s = BH / tallest;
+    let x = PAD, H = 0;
+    for (const p of parts) { p.ow = Math.ceil((p.r - p.l) * s); p.oh = Math.ceil((p.b - p.t) * s); p.ox = x; x += p.ow + PAD * 2; H = Math.max(H, p.oh); }
+    const out = $('#out'); out.width = x - PAD; out.height = H + PAD * 2;
+    const g = out.getContext('2d'); g.imageSmoothingQuality = 'high'; g.clearRect(0, 0, out.width, out.height);
+    const r4 = (v) => +v.toFixed(4), colors = {};
+    for (const p of parts) {
+      g.drawImage(p.img, p.l, p.t, p.r - p.l, p.b - p.t, p.ox, PAD, p.ow, p.oh);
+      const B = p.body, R = B.rx;        // the unit: half the body's width
+      colors[p.name] = { x: p.ox, y: PAD, w: p.ow, h: p.oh, at: [r4((p.l - B.cx) / R), r4((p.t - B.cy) / R), r4((p.r - p.l) / R), r4((p.b - p.t) / R)],
+        tall: r4(B.ry / R), knot: [r4((p.info.knot[0] - B.cx) / R), r4((p.info.knot[1] - B.cy) / R)], shreds: p.info.shreds };
+      log(`${p.name}: body ${(B.rx * 2).toFixed(0)} x ${(B.ry * 2).toFixed(0)} px, knot at ${p.info.knot}`);
+    }
+    const blob = await toBlob(out, 'image/webp', Q);
+    await save(`${OUT}/balloons.webp`, blob);
+    const json = {
+      _help: 'Written by tools/import-movers.html from targets/movers in the project folder: do not edit by hand, run the tool again. file: the picture that holds every colour. For each: x, y, w, h = the balloon in that picture (pixels); at = [left, top, width, height] where it is drawn, measured from the middle of the balloon\'s body in units of half its width; tall = half its height in the same units; knot = where the string leaves the knot; shreds = the rubber colour when it pops.',
+      file: 'balloons.webp', w: out.width, h: out.height, order: Object.keys(BALLOONS), colors,
+    };
+    await save(`${OUT}/balloons.json`, JSON.stringify(json, null, 1) + '\n');
+    window.done = { bytes: blob.size, w: out.width, h: out.height };
+    log(`Wrote ${OUT}/balloons.webp ${out.width} x ${out.height}, ${(blob.size / 1024).toFixed(0)} KB, and ${OUT}/balloons.json. Reload the game.`);
+    document.title = 'done';
+  } catch (e) { log('FAILED: ' + (e.message || e)); document.title = 'failed'; console.error(e); }
+  $('#goB').disabled = false;
+}
+$('#goB').onclick = runBalloons;
 if (new URLSearchParams(location.search).has('run')) run();
+else if (new URLSearchParams(location.search).has('balloons')) runBalloons();
 </script>

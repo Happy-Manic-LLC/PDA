@@ -1,0 +1,105 @@
+{
+ "_help": "Written by tools/import-movers.html from targets/movers in the project folder: do not edit by hand, run the tool again. file: the picture that holds every colour. For each: x, y, w, h = the balloon in that picture (pixels); at = [left, top, width, height] where it is drawn, measured from the middle of the balloon's body in units of half its width; tall = half its height in the same units; knot = where the string leaves the knot; shreds = the rubber colour when it pops.",
+ "file": "balloons.webp",
+ "w": 1114,
+ "h": 304,
+ "order": [
+  "red",
+  "blue",
+  "yellow",
+  "green",
+  "purple"
+ ],
+ "colors": {
+  "red": {
+   "x": 2,
+   "y": 2,
+   "w": 218,
+   "h": 296,
+   "at": [
+    -1,
+    -1.2197,
+    2,
+    2.7134
+   ],
+   "tall": 1.1815,
+   "knot": [
+    -0.0255,
+    1.4682
+   ],
+   "shreds": "#993732"
+  },
+  "blue": {
+   "x": 224,
+   "y": 2,
+   "w": 219,
+   "h": 295,
+   "at": [
+    -1,
+    -1.2095,
+    2,
+    2.6984
+   ],
+   "tall": 1.1714,
+   "knot": [
+    0.0159,
+    1.4635
+   ],
+   "shreds": "#3f4f78"
+  },
+  "yellow": {
+   "x": 447,
+   "y": 2,
+   "w": 217,
+   "h": 296,
+   "at": [
+    -1,
+    -1.2276,
+    2,
+    2.7308
+   ],
+   "tall": 1.1891,
+   "knot": [
+    0.0128,
+    1.4776
+   ],
+   "shreds": "#b97a15"
+  },
+  "green": {
+   "x": 668,
+   "y": 2,
+   "w": 221,
+   "h": 300,
+   "at": [
+    -1,
+    -1.2138,
+    2,
+    2.7233
+   ],
+   "tall": 1.1761,
+   "knot": [
+    -0.0063,
+    1.4843
+   ],
+   "shreds": "#475c33"
+  },
+  "purple": {
+   "x": 893,
+   "y": 2,
+   "w": 219,
+   "h": 295,
+   "at": [
+    -1,
+    -1.2159,
+    2,
+    2.6984
+   ],
+   "tall": 1.1778,
+   "knot": [
+    -0.0032,
+    1.4571
+   ],
+   "shreds": "#714e65"
+  }
+ }
+}

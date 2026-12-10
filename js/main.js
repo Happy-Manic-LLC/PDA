@@ -2198,6 +2198,7 @@ async function main() {
     for (const b of [...E.btnRow.children, ...E.btnRowR.children]) add(b.textContent.trim().split(' ')[0].toLowerCase() + ' button', 'paper', b, 0, { group: 'buttons' });
     if (E.bladder.matches('#hud.inRound #bladder:not(.high)')) { /* (hidden in a round until it is urgent) */ } else { add('body card', 'paper', E.bladder); add('run button', 'paper', E.bGo, 0, { group: 'body' }); }
     if (E.dare?.classList.contains('on')) add('cap dare', 'paper', E.dare);
+    const cover = q('#bladder .cover.on'); if (cover && !E.bladder.matches('#hud.inRound #bladder:not(.high)')) add('bucket', 'paper', cover, 0, { group: 'body' });
     if (E.callout.classList.contains('show')) add('announcement', 'paper', q('#callout .burstRow'));
     if (E.strip.classList.contains('on')) add('message strip', 'paper', E.strip);
     if (g.round) { add('round score', 'paper', q('#round .score')); add('round ammo', 'paper', q('#round .ammo')); add('round combo', 'paper', q('#round .combo')); add('rocket button', 'paper', E.rocketBtn); }
@@ -2908,7 +2909,11 @@ async function main() {
       const pts = clamp(Math.round(rp(q.points * mult + (i && !rocket ? M.multiBonus : 0)) * sl), 1, Math.max(1, room4 - total));
       total += pts;
       stamps.emit('hit', { thing: q.kind, trait: q.trait, rank: q.rank || '', broke: false });
-      if (q.kind === 'balloon') { r.balloons = (r.balloons || 0) + 1; if (q.trait === 'sad') capWriter.did('pop:sad', null, 4); }
+      if (q.kind === 'balloon') {
+        r.balloons = (r.balloons || 0) + 1; if (q.trait === 'sad') capWriter.did('pop:sad', null, 4);
+        capWriter.did('pop:deadpan');                                  // (a balloon with the printed face: its first ever is news)
+        if (r.balloons === 5) capWriter.did('balloons5', null, 4);     // five in one round
+      }
       else if (q.kind === 'plane') r.planes = (r.planes || 0) + 1;
       else {
         r.soldiers = (r.soldiers || 0) + 1;
@@ -2935,7 +2940,7 @@ async function main() {
     const play = r.phase === 'play', A = W() / H();
     if (play) {
       movers.spots = moverSpots();
-      while (r.moverSpawns?.length) { const [kind, trait] = r.moverSpawns.shift(); movers.lite = phoneUI(); movers.spawn(kind, trait); }
+      while (r.moverSpawns?.length) { const [kind, trait, o] = r.moverSpawns.shift(); movers.lite = phoneUI(); movers.spawn(kind, trait, o || {}); }
     }
     const a = play && (mouse.inside || touch.on) && r.aimNow ? { x: r.aimNow.x / H(), y: r.aimNow.y / H() } : null;
     movers.update(dt, { A, H: H(), aim: a, play });
@@ -3623,6 +3628,7 @@ async function main() {
     } else {
       // passive things and decorations: say what it is doing
       hud.prizeFx(it.id, 'squeeze'); sound.tap(0.5);
+      if (kind === 'bucket') hud.bucketCover(it.picture || 'prizes/bucket.webp', true);      // (the little one under RUN! hops: that is where it is)
       prizePop(it, it.name, kind === 'popWindow' ? 'EQUIPPED · wider clean pop window' : kind === 'slingshot' ? 'EQUIPPED · in your hand in every shooting round' : kind === 'bucket' ? 'for emergencies only: it works by itself'
         : kind === 'rocket' ? `next: ${ROCKETS[rocketKind()].name} · press F in a shooting round, then throw` : '');
     }
@@ -3911,7 +3917,7 @@ async function main() {
   function useBagItem(it) {
     if (!it) return;
     clickPrize(it);
-    if (it.effect?.kind === 'fortune') setBag(false);     // its answer comes up where the fan is
+    if (it.effect?.kind === 'fortune') setBag(false);     // (so its answer, by the ball, is not behind the open backpack)
   }
   // I opens and shuts it. While it is open the number keys use the things in it (shut, they still pick your next
   // bottle), and Esc shuts it. (capture: so the keys do not also reach the six-pack or the settings menu)
@@ -3974,6 +3980,8 @@ async function main() {
       const items = bagList.map((it) => { const st = states.get(it.id) || prizeState(it, now); return { id: it.id, icon: it.icon, pic: it.picture || null, name: it.name, does: it.does || '', note: st.note, chip: st.chip, cls: st.bagCls, want: st.want }; });
       hud.bag({ u: small(T.bag.x, T.touch.bagX), peek: T.bag.peek, size: small(T.bag.size, T.touch.bagSize), open: bagOpen, hot: mouse.inside && prizesFree() ? hud.bagHit(mouse.x, mouse.y) : null, badge: items.filter((x) => x.want).length, items });
     } else hud.bag(null);
+    const bucket = gone || bagOpen ? null : perk('bucket');      // (not while the backpack is open: the bucket itself is out then)
+    hud.bucketCover(bucket ? bucket.picture || 'prizes/bucket.webp' : '');
     const rk = perk('rocket'), kind = r?.rocketArmed ? r.rocketKind || 0 : rocketKind();
     hud.rocket({ on: !!r && r.phase === 'play' && (!!rk || r.rocketArmed), n: rk ? catalogue.uses(rk.id) : 0, armed: !!r?.rocketArmed, name: ROCKETS[kind].name, color: ROCKETS[kind].body });
   }
@@ -4471,9 +4479,9 @@ async function main() {
     shakeBottle: () => { if (g.state === 'ready' && !g.swap) { shakeBottle(g.bottle); sound.slip(); shake.add(0.3); } },
     fillJar: () => { save.jar = T.round.jarSize; save.jarTops.length = save.jar; showJar(true); g.roundQueued = true; writeSave(); },
     // a moving target, now (in a round; out of one, a round starts and it comes with it). kind: balloon, plane, soldier or wave;
-    // trait: a balloon's trait, or an army man's rank
-    spawnMover: (kind, trait) => {
-      const list = kind === 'wave' ? [...BALLOON_TRAITS.map((t) => ['balloon', t]), ['balloon', 'saying'], ['plane'], ['plane'], ['soldier', 'private'], ['soldier', 'sergeant'], ['soldier', 'captain']] : [[kind, trait]];
+    // trait: a balloon's trait, or an army man's rank. o: { color, expr } for a balloon of that colour or face.
+    spawnMover: (kind, trait, o = null) => {
+      const list = kind === 'wave' ? [...BALLOON_TRAITS.map((t) => ['balloon', t]), ['balloon', 'saying'], ['plane'], ['plane'], ['soldier', 'private'], ['soldier', 'sergeant'], ['soldier', 'captain']] : [[kind, trait, o]];
       if (!g.round || g.round.phase === 'card' || g.round.phase === 'out') { if (g.state !== 'ready') return 'Put the cap down first: a round starts from a fresh bottle'; if (save.jar <= 0) save.jar = T.round.jarSize; g.roundQueued = true; g.readyAt = 0; g.moverSpawns = list; return 'A round is starting; it comes with it'; }
       (g.round.moverSpawns ||= []).push(...list);
       return 'Sent';
@@ -4582,7 +4590,10 @@ async function main() {
         const A = movers.A || W() / H();
         const put = (rank, fx, py, t) => { const m = movers.spawn('soldier', rank, { x: fx * A }); if (m) { m.py = py; m.t = t; } };
         put('private', 0.2, 0.1, 0.3); put('sergeant', 0.5, 0.04, 2.2); put('captain', 0.8, 0.14, 3.1);
-        movers.spawn('balloon', 'happy', { x: 0.44 * A, y: 0.42 }); movers.spawn('balloon', 'saying', { x: 0.88 * A, y: 0.5 }); movers.spawn('plane');
+        // one balloon of each colour, each with a different face, and one with a saying
+        [['red', 'neutral', 0.3, 0.36], ['blue', 'tilted', 0.44, 0.44], ['yellow', 'short', 0.58, 0.3], ['green', 'smallEye', 0.7, 0.46], ['purple', 'round', 0.16, 0.5]]
+          .forEach(([color, expr, fx, fy]) => movers.spawn('balloon', 'happy', { x: fx * A, y: fy, color, expr }));
+        movers.spawn('balloon', 'saying', { x: 0.88 * A, y: 0.5 }); movers.spawn('plane');
         await uiSettle(1); T.movers.maxWaves = was;
       } else if (name === 'backpack-open') {
         guiHooks.run(0.3); setBag(true); await uiSettle(1.4);

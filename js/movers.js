@@ -1,8 +1,9 @@
 // Moving targets in a shooting round: balloons, paper airplanes, parachute army men (and how the fly is drawn).
 //
 // Everything here is drawn in code on the flat layer over the room (js/fxlayer.js), so a face or a shape is changed
-// by editing one small function below: FACES for the balloons, drawPlane, drawFly. The army men are pictures
-// (assets/img/movers, packed by tools/import-movers.html from the art in targets/movers). What a balloon may say and
+// by editing one small function below: drawFace (EXPRESSIONS) for the balloons' printed faces, drawPlane, drawFly. The
+// balloons and the army men are pictures (assets/img/movers, packed by tools/import-movers.html from the art in
+// targets/movers). What a balloon may say and
 // which movers a round gets are in config/movers.json; what they pay and how fast they go are sliders (T.movers in
 // js/tuning.js).
 //
@@ -16,80 +17,81 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const TAU = Math.PI * 2;
 
-// ---------- the balloons: one row each. To change a look, change it here. ----------
-// color: [light, mid, dark]. say: the word that pops up with the points. points: which slider pays it.
+// ---------- the balloons ----------
+// Pictures in five colours (targets/movers, packed by tools/import-movers.html into assets/img/movers/balloons.*): the
+// balloon and its knot. The string and the face are drawn here. A trait is how a balloon behaves (the sad one sinks,
+// the smug one dodges, the nervous one bolts when you aim at it, the sleeping one drifts slowly until a pop wakes the
+// room); skin is its colour. say: the word that pops up with the points. points: which slider pays it.
 export const TRAITS = {
-  happy:   { color: ['#ffe98a', '#f7c21b', '#c98a00'], say: 'POP!', points: 'happy' },
-  sad:     { color: ['#a9cdf5', '#5b93d6', '#2f5c9c'], say: 'YOU MONSTER', points: 'sad' },
-  smug:    { color: ['#dcb4f2', '#a05fd0', '#6a2f98'], say: 'NOT SO SMUG NOW', points: 'smug' },
-  nervous: { color: ['#c9f2c0', '#7fd07a', '#3f8f3e'], say: 'IT KNEW', points: 'nervous' },
-  asleep:  { color: ['#f6c3d2', '#e58aa6', '#b04f70'], say: 'RUDE AWAKENING', points: 'asleep' },
-  saying:  { color: ['#ffb199', '#ee4b35', '#a3211a'], say: 'POP!', points: 'saying' },
-  writer:  { color: ['#fbf4e0', '#e9dcbb', '#b5a57e'], say: 'HEY!', points: 'saying' },
+  happy:   { skin: 'yellow', say: 'POP!', points: 'happy' },
+  sad:     { skin: 'blue', say: 'YOU MONSTER', points: 'sad' },
+  smug:    { skin: 'purple', say: 'NOT SO SMUG NOW', points: 'smug' },
+  nervous: { skin: 'green', say: 'IT KNEW', points: 'nervous' },
+  asleep:  { skin: 'red', say: 'RUDE AWAKENING', points: 'asleep' },
+  saying:  { skin: null, say: 'POP!', points: 'saying' },          // (any colour)
+  writer:  { skin: 'yellow', say: 'HEY!', points: 'saying' },
 };
 export const BALLOON_TRAITS = ['happy', 'sad', 'smug', 'nervous', 'asleep'];
 export const MOVER_KINDS = ['balloon', 'plane', 'soldier'];
-const SAYING_COLORS = [['#ffb199', '#ee4b35', '#a3211a'], ['#ffd9a0', '#f59a23', '#b56208'], ['#bfe6f5', '#39a9d6', '#17698c'], ['#ffffff', '#ece6da', '#a89f8e']];
-const CONFETTI = ['255,80,80', '255,208,60', '90,200,255', '130,230,120', '255,140,220', '255,255,255'];
-const INK = '#1b1b2a';
+export const SKINS = ['red', 'blue', 'yellow', 'green', 'purple'];
+// shreds: the rubber when it pops (the README's colours; the packed list carries them too). color: [light, mid, dark],
+// only for drawing one in code if the pictures did not load.
+const SKIN_LOOK = {
+  red:    { shreds: '#993732', color: ['#d8736a', '#a63a31', '#6b1e19'] },
+  blue:   { shreds: '#3f4f78', color: ['#8696c4', '#465a8e', '#263459'] },
+  yellow: { shreds: '#b97a15', color: ['#f2c25a', '#d1931f', '#8f5d0c'] },
+  green:  { shreds: '#475c33', color: ['#90a978', '#56703d', '#2f4220'] },
+  purple: { shreds: '#714e65', color: ['#b394a8', '#80586f', '#4c3242'] },
+};
+const INK = '#151413';
 
-// The faces. c is the canvas, already moved to the balloon's middle; u is the balloon's radius in pixels; b is the
-// balloon (b.t = seconds alive); look is where the pupils point (-1..1 each way).
-const eye = (c, x, y, r, look, pupil = 0.5) => {
-  c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.lineWidth = r * 0.22; c.strokeStyle = INK; c.stroke();
-  c.fillStyle = INK; c.beginPath(); c.arc(x + look.x * r * 0.4, y + look.y * r * 0.4, r * pupil, 0, TAU); c.fill();
+// ---------- the faces: printed on the rubber in black ink ----------
+// Deadpan: two solid upright ovals for eyes, set wide apart, and one short straight mouth, a little off level and a
+// little off centre. No smile, nose, brows, outline or shine. Each balloon gets one of these at random. The face never
+// shows anything; the only two things that change: a cap flies close and the eyes slide toward where it went, and stay
+// there; and for a second after a near miss the mouth is the tiny round one. Units: the balloon's radius. To change a
+// face, change its row.
+export const EXPRESSIONS = {
+  neutral:  { mouth: { x: 0.05, w: 0.3, slope: 0.12 } },
+  tilted:   { mouth: { x: 0.04, w: 0.3, slope: -0.14 } },          // the mouth tilted the other way
+  short:    { mouth: { x: 0.06, w: 0.15, slope: 0.1 } },
+  smallEye: { mouth: { x: 0.04, w: 0.28, slope: 0.1 }, eyeR: 0.78 },  // the right eye a little smaller
+  round:    { mouth: { o: true } },                                 // a tiny round mouth
 };
-const line = (c, w) => { c.lineWidth = w; c.strokeStyle = INK; c.lineCap = 'round'; c.stroke(); };
-export const FACES = {
-  happy(c, u, b, look) {
-    eye(c, -0.3 * u, -0.16 * u, 0.15 * u, look); eye(c, 0.3 * u, -0.16 * u, 0.15 * u, look);
-    c.beginPath(); c.arc(0, 0.14 * u, 0.36 * u, 0.15 * Math.PI, 0.85 * Math.PI); line(c, 0.08 * u);
-  },
-  sad(c, u, b, look) {
-    eye(c, -0.3 * u, -0.1 * u, 0.14 * u, { x: look.x, y: 0.8 }); eye(c, 0.3 * u, -0.1 * u, 0.14 * u, { x: look.x, y: 0.8 });
-    c.beginPath(); c.moveTo(-0.5 * u, -0.26 * u); c.lineTo(-0.16 * u, -0.38 * u); c.moveTo(0.5 * u, -0.26 * u); c.lineTo(0.16 * u, -0.38 * u); line(c, 0.07 * u);
-    c.beginPath(); c.arc(0, 0.62 * u, 0.3 * u, 1.2 * Math.PI, 1.8 * Math.PI); line(c, 0.08 * u);
-    // a tear that wells up and drops
-    const k = (b.t * 0.55) % 1;
-    c.fillStyle = 'rgba(190,230,255,.95)'; c.beginPath(); c.ellipse(-0.36 * u, (0.1 + 0.5 * k) * u, 0.06 * u, 0.1 * u, 0, 0, TAU); c.fill();
-  },
-  smug(c, u, b, look) {
-    // half-shut eyes, one brow up, a smirk (wider once it has dodged you)
-    for (const sx of [-1, 1]) {
-      eye(c, sx * 0.3 * u, -0.12 * u, 0.15 * u, { x: look.x, y: 0.2 });
-      c.fillStyle = b.shade; c.beginPath(); c.rect(sx * 0.3 * u - 0.19 * u, -0.31 * u, 0.38 * u, 0.17 * u); c.fill();
-      c.beginPath(); c.moveTo(sx * 0.3 * u - 0.17 * u, -0.14 * u); c.lineTo(sx * 0.3 * u + 0.17 * u, -0.14 * u); line(c, 0.06 * u);
-    }
-    c.beginPath(); c.moveTo(0.12 * u, -0.42 * u); c.lineTo(0.48 * u, -0.5 * u); line(c, 0.07 * u);
-    c.beginPath(); c.moveTo(-0.26 * u, 0.36 * u); c.quadraticCurveTo(0.1 * u, 0.5 * u, (b.dodged ? 0.46 : 0.36) * u, (b.dodged ? 0.12 : 0.22) * u); line(c, 0.08 * u);
-  },
-  nervous(c, u, b, look) {
-    const j = b.scared > 0.2 ? Math.sin(b.t * 40) * 0.02 * u : 0;
-    eye(c, -0.3 * u + j, -0.16 * u, 0.19 * u, look, 0.28); eye(c, 0.3 * u + j, -0.16 * u, 0.19 * u, look, 0.28);
-    c.beginPath(); c.moveTo(-0.3 * u, 0.36 * u);
-    for (let i = 1; i <= 6; i++) c.lineTo((-0.3 + 0.1 * i) * u, (0.36 + (i % 2 ? -0.06 : 0.06)) * u);
-    line(c, 0.07 * u);
-    // sweat, more of it when the crosshair is on it
-    const n = b.scared > 0.2 ? 3 : 1;
-    c.fillStyle = 'rgba(190,230,255,.95)';
-    for (let i = 0; i < n; i++) {
-      const k = (b.t * 1.3 + i * 0.37) % 1, sx = i === 1 ? -1 : 1;
-      c.beginPath(); c.ellipse(sx * (0.62 + 0.05 * i) * u, (-0.5 + 0.7 * k + 0.1 * i) * u, 0.05 * u, 0.09 * u, 0, 0, TAU); c.fill();
-    }
-  },
-  asleep(c, u, b) {
-    for (const sx of [-1, 1]) { c.beginPath(); c.arc(sx * 0.3 * u, -0.2 * u, 0.14 * u, 0.1 * Math.PI, 0.9 * Math.PI); line(c, 0.07 * u); }
-    c.beginPath(); c.arc(0, 0.34 * u, (0.07 + 0.03 * Math.sin(b.t * 2)) * u, 0, TAU); line(c, 0.06 * u);
-    c.fillStyle = INK; c.font = `${0.3 * u}px Impact, 'Arial Black', sans-serif`; c.textAlign = 'center';
-    for (let i = 0; i < 3; i++) { const k = (b.t * 0.4 + i / 3) % 1; c.globalAlpha = 1 - k; c.fillText('z', (0.6 + 0.5 * k) * u, (-0.6 - 0.9 * k) * u); }
-    c.globalAlpha = 1;
-  },
-  // every balloon's face when one near it has just been popped
-  shock(c, u, b, look) {
-    eye(c, -0.3 * u, -0.18 * u, 0.2 * u, look, 0.22); eye(c, 0.3 * u, -0.18 * u, 0.2 * u, look, 0.22);
-    c.fillStyle = INK; c.beginPath(); c.ellipse(0, 0.4 * u, 0.13 * u, 0.18 * u, 0, 0, TAU); c.fill();
-  },
-};
+export const EXPRESSION_NAMES = Object.keys(EXPRESSIONS);
+const EYE = { x: 0.33, y: -0.15, rx: 0.075, ry: 0.138 }, MOUTH_Y = 0.27;
+// a point on the face bent round the balloon: toward its edge things come closer together, and narrower
+const bend = (x, y) => [Math.sin(x * 1.1) / 1.1, Math.sin(y * 1.05) / 1.05];
+const narrow = (x) => Math.cos(x * 1.1);
+// c: moved to the balloon's middle; u: its radius in pixels; look: where the eyes have slid (-1..1 each way); oh: > 0
+// for the round mouth of a near miss
+export function drawFace(c, u, expr, look = { x: 0, y: 0 }, oh = 0) {
+  const E = EXPRESSIONS[expr] || EXPRESSIONS.neutral;
+  c.fillStyle = INK; c.strokeStyle = INK;
+  for (const sx of [-1, 1]) {
+    const k = sx > 0 && E.eyeR ? E.eyeR : 1, [x, y] = bend(sx * EYE.x + look.x * 0.075, EYE.y + look.y * 0.06);
+    c.beginPath(); c.ellipse(x * u, y * u, EYE.rx * k * narrow(sx * EYE.x) * u, EYE.ry * k * u, 0, 0, TAU); c.fill();
+  }
+  const M = oh > 0 ? { o: true } : E.mouth;
+  if (M.o) {
+    const [x, y] = bend(0.03, MOUTH_Y + 0.02);
+    c.lineWidth = 0.034 * u; c.beginPath(); c.ellipse(x * u, y * u, 0.042 * u, 0.05 * u, 0, 0, TAU); c.stroke();
+    return;
+  }
+  c.lineWidth = 0.052 * u; c.lineCap = 'butt'; c.beginPath();
+  for (let i = 0; i <= 6; i++) { const f = i / 6 - 0.5, [x, y] = bend(M.x + f * M.w, MOUTH_Y + f * M.w * M.slope); c[i ? 'lineTo' : 'moveTo'](x * u, y * u); }
+  c.stroke();
+}
+// worn print: a tile of specks and scuffs that rubs some of the ink away
+let WEAR = null;
+function wearTile() {
+  if (WEAR) return WEAR;
+  const n = 96, cv = document.createElement('canvas'); cv.width = cv.height = n;
+  const x = cv.getContext('2d');
+  for (let i = 0; i < 240; i++) { x.fillStyle = `rgba(0,0,0,${rand(0.25, 0.9).toFixed(2)})`; x.beginPath(); x.arc(rand(0, n), rand(0, n), rand(0.4, 1.5), 0, TAU); x.fill(); }
+  for (let i = 0; i < 7; i++) { x.strokeStyle = `rgba(0,0,0,${rand(0.3, 0.7).toFixed(2)})`; x.lineWidth = rand(0.5, 1.2); const p = rand(0, n), q = rand(0, n); x.beginPath(); x.moveTo(p, q); x.lineTo(p + rand(-14, 14), q + rand(-4, 4)); x.stroke(); }
+  return (WEAR = cv);
+}
 
 // ---------- the fly (the game moves it; this only draws it) ----------
 // x, y in pixels; s = the size of one "em" of the HUD in pixels; t = seconds.
@@ -243,9 +245,12 @@ export class Movers {
       trait ||= 'happy';
       const tr = TRAITS[trait] || TRAITS.happy;
       const text = trait === 'saying' ? (o.text || pick(this.cfg.sayings.length ? this.cfg.sayings : ['POP ME'])) : trait === 'writer' ? this.cfg.writer.text : '';
-      const color = trait === 'saying' ? pick(SAYING_COLORS) : tr.color;
-      m = { kind, trait, text, color, shade: color[1], r: 0.05 * size * (text ? 1.18 : 1), t: 0, life: M.life * rand(0.85, 1.2), seed: rand(0, 100),
-        vx: 0, vy: 0, wx: 0, wy: 0, wT: 0, shock: 0, scared: 0, dodged: false, awake: trait !== 'asleep', kick: 0, tail: null, clipY: null };
+      // o.color, o.expr: a colour and a face of your own (the Debug buttons); else the trait's colour and a face at random
+      const skin = SKINS.includes(o.color) ? o.color : tr.skin || pick(SKINS);
+      const expr = EXPRESSIONS[o.expr] ? o.expr : pick(EXPRESSION_NAMES);
+      m = { kind, trait, text, skin, expr, color: SKIN_LOOK[skin].color, r: 0.05 * size * (text ? 1.18 : 1), t: 0, life: M.life * rand(0.85, 1.2), seed: rand(0, 100),
+        vx: 0, vy: 0, wx: 0, wy: 0, wT: 0, shock: 0, scared: 0, dodged: false, awake: trait !== 'asleep', kick: 0, tail: null, clipY: null,
+        look: { x: 0, y: 0 }, lookAt: null, oh: 0 };
       // in from the left or the right, or up from behind the furniture
       const spot = this.spots.length && Math.random() < 0.45 ? pick(this.spots) : null;
       if (o.x != null) { m.x = o.x; m.y = o.y; }
@@ -317,14 +322,24 @@ export class Movers {
     this.list = this.list.filter((m) => !m.gone);
     for (const s of this.scraps) {
       s.t += dt;
-      if (!s.rest) { s.vy += 1.6 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.a += s.spin * dt; s.vx *= 1 - 1.5 * dt; if (s.y >= s.floor) { s.y = s.floor; s.rest = true; s.t = 0; } }
+      if (!s.rest) {
+        s.vy += 1.6 * dt; if (s.kind === 'string') s.vy = Math.min(s.vy, 0.42);       // (a thread drifts down)
+        s.x += s.vx * dt; s.y += s.vy * dt; s.a += s.spin * dt; s.vx *= 1 - 1.5 * dt;
+        if (s.y >= s.floor) { s.y = s.floor; s.rest = true; s.t = 0; }
+      }
     }
+    if (this.scraps.length > 48) this.scraps.splice(0, this.scraps.length - 48);
     this.scraps = this.scraps.filter((s) => !(s.rest && s.t > 6) && !(this.ending && s.rest && s.t > 1.5));
   }
   _balloon(b, dt, aim, speed) {
     const A = this.A;
     if (b.popAt != null) { b.shock = 1; if (this.t >= b.popAt || this.ending) this._pop(b); return; }      // (a rocket's chain: it knows it is next)
-    b.shock = Math.max(0, b.shock - dt); b.kick = Math.max(0, b.kick - dt);
+    b.shock = Math.max(0, b.shock - dt); b.kick = Math.max(0, b.kick - dt); b.oh = Math.max(0, b.oh - dt);
+    // the eyes slide toward where a cap went, and stay there
+    if (b.lookAt) {
+      const dx = b.lookAt.x - b.x, dy = b.lookAt.y - b.y, d = Math.hypot(dx, dy) || 1, k = Math.min(1, dt * 3.5);
+      b.look.x += (dx / d - b.look.x) * k; b.look.y += (dy / d - b.look.y) * k;
+    }
     if (b.rising && b.y < b.clipY - b.r * 1.6) { b.rising = false; b.clipY = null; }
     if (b.t > b.life) b.out = true;
     // the crosshair on a nervous one
@@ -446,14 +461,23 @@ export class Movers {
       const j = await r.json(), img = new Image();
       img.src = `${base}/${j.file}`; await img.decode();
       this.art = { img, ranks: j.ranks || {} };
-      return true;
-    } catch (e) { console.warn("The army men's pictures did not load (assets/img/movers): none will drop in.", e); this.art = null; return false; }
+    } catch (e) { console.warn("The army men's pictures did not load (assets/img/movers): none will drop in.", e); this.art = null; }
+    // the balloons (without them they are drawn in code)
+    try {
+      const r = await fetch(`${base}/balloons.json?v=${Date.now()}`, { cache: 'no-store' });
+      if (!r.ok) throw new Error(r.status);
+      const j = await r.json(), img = new Image();
+      img.src = `${base}/${j.file}`; await img.decode();
+      this.balloons = { img, colors: j.colors || {} };
+    } catch (e) { console.warn("The balloons' pictures did not load (assets/img/movers): they are drawn in code.", e); this.balloons = null; }
+    return !!this.art;
   }
 
   // ---------- being shot at ----------
   // a cap has been thrown and will land at (x, y) in `dur` seconds: the smug one steps aside, once
   incoming(x, y, dur = 0.4) {
     const dodgers = [];
+    for (const b of this.list) if (b.kind === 'balloon' && !b.dead && !b.out && Math.hypot(b.x - x, b.y - y) < 0.5) b.lookAt = { x, y };
     for (const b of this.list) {
       if (b.kind !== 'balloon' || b.trait !== 'smug' || b.dodged || b.dead || b.out) continue;
       if (Math.hypot(b.x - x, b.y - y) > b.r + 0.035) continue;
@@ -488,10 +512,11 @@ export class Movers {
   // (an army man's also has rank, and name: the rank in capitals, for the popup)
   hit(x, y, reach = 0.02) {
     const got = this._at(x, y, reach);
-    if (!got.length) return [];
     // one cap pops every balloon it touches, but only one plane or soldier
     const balloons = got.filter((m) => m.kind === 'balloon');
-    const pops = balloons.length ? balloons : [got[0]];
+    const pops = !got.length ? [] : balloons.length ? balloons : [got[0]];
+    // a balloon it only just missed: the round mouth, for a second
+    for (const b of this.list) if (b.kind === 'balloon' && !pops.includes(b) && this._hittable(b) && Math.hypot(b.x - x, b.y - y) < b.r + 0.09) b.oh = 1;
     return pops.map((m) => this._down(m, 0));
   }
   // a rocket went off at (x, y) with this reach: everything in it goes, the balloons one after another
@@ -530,13 +555,20 @@ export class Movers {
     b.dead = true; b.gone = true;
     const H = this.H, px = b.x * H, py = b.y * H, fx = this.fx;
     this.sound?.balloonPop?.(clamp(b.x / this.A * 2 - 1, -1, 1), b.trait === 'sad');
-    if (fx) {
-      const n = this.lite ? 14 : 26;
-      for (let i = 0; i < n; i++) { const a = rand(0, TAU), v = rand(0.25, 0.9) * H; fx.spark(px, py, Math.cos(a) * v, Math.sin(a) * v - 0.2 * H, rand(0.5, 1.1), pick(CONFETTI), rand(2, 4) * H / 600, 0.9 * H, 2.4); }
-      fx.ring?.(px, py, b.r * H * 0.6, b.r * H * 2.2, 0.18, '255,255,255', 3);
+    fx?.ring?.(px, py, b.r * H * 0.6, b.r * H * 2.2, 0.18, '255,255,255', 3);
+    // it bursts into a few shreds of rubber in its colour, which fall to the desk
+    const col = this.balloons?.colors?.[b.skin]?.shreds || SKIN_LOOK[b.skin]?.shreds || '#993732';
+    for (let i = 0, n = this.lite ? 4 : 6; i < n; i++) {
+      const a = i / n * TAU + rand(-0.4, 0.4), v = rand(0.22, 0.55);
+      this.scraps.push({ x: b.x + Math.cos(a) * b.r * 0.5, y: b.y + Math.sin(a) * b.r * 0.5, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 0.3, a: rand(0, TAU), spin: rand(-12, 12), t: 0,
+        color: col, r: b.r * rand(0.2, 0.4), seed: rand(0, 9), floor: this.deskY - rand(0.005, 0.04), rest: false });
     }
-    // a scrap of rubber, to the floor
-    if (this.scraps.length < 12) this.scraps.push({ x: b.x, y: b.y, vx: rand(-0.2, 0.2), vy: -0.25, a: rand(0, TAU), spin: rand(-9, 9), t: 0, color: b.color[1], r: b.r * 0.55, floor: this.deskY - rand(0.01, 0.04), rest: false });
+    // and its string falls
+    if (H) {
+      const { x, y, tilt } = this._pose(b, H), [kx, ky] = this._knot(b, x, y, b.r * H, tilt), tail = b.tail || { x: b.x, y: b.y + 0.2 };
+      this.scraps.push({ kind: 'string', x: kx / H, y: ky / H, vx: b.vx * 0.3, vy: 0, a: 0, spin: 0, t: 0, len: Math.max(0.06, Math.hypot(tail.x - kx / H, tail.y - ky / H)), seed: b.seed,
+        lie: (Math.random() < 0.5 ? -1 : 1) * Math.PI / 2, floor: this.deskY - 0.01, rest: false });
+    }
     // the others saw it: shocked, and they back away. A sleeper that is popped wakes everybody, and they scatter.
     const wake = b.trait === 'asleep';
     for (const o of this.list) {
@@ -557,8 +589,21 @@ export class Movers {
     const H = this.H;
     c.save();
     for (const s of this.scraps) {
-      c.save(); c.translate(s.x * H, s.y * H); c.rotate(s.a); c.globalAlpha = s.rest ? clamp(1 - (s.t - 4) / 2, 0, 1) : 1;
-      c.fillStyle = s.color; c.beginPath(); c.moveTo(-s.r * H, 0); c.quadraticCurveTo(0, -s.r * H * 0.9, s.r * H, -s.r * H * 0.2); c.quadraticCurveTo(s.r * H * 0.2, s.r * H * 0.5, -s.r * H, 0); c.fill();
+      c.save(); c.translate(s.x * H, s.y * H); c.globalAlpha = s.rest ? clamp(1 - (s.t - 4) / 2, 0, 1) : 1;
+      if (s.kind === 'string') {
+        // a thread, wavy as it drifts down; once down, it lies along the desk
+        const L = s.len * H, k = s.rest ? clamp(s.t / 0.35, 0, 1) : 0;
+        c.rotate(lerp(Math.sin(s.t * 2.2 + s.seed) * 0.25, s.lie, k));
+        c.strokeStyle = 'rgba(236,230,212,.9)'; c.lineWidth = Math.max(0.8, this.H * 0.0014); c.lineCap = 'round'; c.beginPath();
+        for (let i = 0; i <= 10; i++) { const f = i / 10; c[i ? 'lineTo' : 'moveTo'](Math.sin(f * 7 + s.seed + (s.rest ? 0 : s.t * 4)) * L * 0.06 * (1 - k * 0.6), f * L); }
+        c.stroke();
+      } else {
+        // a shred of rubber: a torn curl
+        const r = s.r * H; c.rotate(s.a);
+        c.fillStyle = s.color; c.beginPath(); c.moveTo(-r, 0); c.quadraticCurveTo(-r * 0.2, -r * 0.85, r, -r * 0.25); c.lineTo(r * 0.55, r * 0.05);
+        c.quadraticCurveTo(r * 0.1, r * 0.45, -r * 0.45, r * 0.3); c.closePath(); c.fill();
+        c.fillStyle = 'rgba(0,0,0,.18)'; c.beginPath(); c.moveTo(-r, 0); c.quadraticCurveTo(0, r * 0.2, r * 0.55, r * 0.05); c.lineTo(r * 0.5, r * 0.2); c.quadraticCurveTo(0, r * 0.4, -r * 0.6, r * 0.18); c.closePath(); c.fill();
+      }
       c.restore();
     }
     // soldiers and planes behind, balloons in front
@@ -601,31 +646,57 @@ export class Movers {
     part(A.body, b.x, b.y, b.a);
     c.globalAlpha = 1;
   }
+  // where the string leaves the knot, in pixels, for a balloon at (x, y) of radius u turned by tilt
+  _knot(b, x, y, u, tilt) {
+    const P = this.balloons?.colors?.[b.skin], R = u * 0.9, k = P ? P.knot : [0, 1.42];
+    return [x + (k[0] * Math.cos(tilt) - k[1] * Math.sin(tilt)) * R, y + (k[0] * Math.sin(tilt) + k[1] * Math.cos(tilt)) * R];
+  }
+  // how it sits this moment: a slow bob, and a slight tilt with its drift (it is a balloon, not a picture sliding by)
+  _pose(b, H) {
+    const bob = Math.sin(b.t * 1.25 + b.seed) * 0.0065 * H;
+    const tilt = clamp(b.vx * 1.3, -0.22, 0.22) + Math.sin(b.t * 0.8 + b.seed * 1.7) * 0.07 + (b.shock > 0 ? Math.sin(b.t * 50) * 0.03 : 0);
+    return { x: b.x * H, y: b.y * H + bob, tilt };
+  }
   _drawBalloon(c, b, H) {
-    const x = b.x * H, y = b.y * H, u = b.r * H, rx = u * 0.88, ry = u * 1.04;
+    const u = b.r * H, R = u * 0.9, { x, y, tilt } = this._pose(b, H);      // R: half the width of its body
+    const P = this.balloons?.colors?.[b.skin];
     c.save();
     if (b.clipY != null) { c.beginPath(); c.rect(x - u * 4, 0, u * 8, b.clipY * H); c.clip(); }      // (still coming up from behind something)
-    // the string
-    const kx = x, ky = y + ry + u * 0.16, tx = b.tail ? b.tail.x * H : kx, ty = b.tail ? b.tail.y * H : ky + u * 2;
-    c.strokeStyle = 'rgba(245,240,225,.9)'; c.lineWidth = Math.max(1, u * 0.045); c.lineCap = 'round';
-    c.beginPath(); c.moveTo(kx, ky); c.quadraticCurveTo(kx + Math.sin(b.t * 2 + b.seed) * u * 0.4, (ky + ty) / 2, tx, ty); c.stroke();
-    c.translate(x, y);
-    c.rotate(clamp(b.vx * 1.6, -0.3, 0.3) + (b.shock > 0 ? Math.sin(b.t * 50) * 0.03 : 0));
-    // the body, the knot, the shine
-    const g = c.createRadialGradient(-rx * 0.35, -ry * 0.4, u * 0.1, 0, 0, u * 1.15);
-    g.addColorStop(0, b.color[0]); g.addColorStop(0.55, b.color[1]); g.addColorStop(1, b.color[2]);
-    c.fillStyle = g; c.beginPath(); c.ellipse(0, 0, rx, ry, 0, 0, TAU); c.fill();
-    c.lineWidth = Math.max(1, u * 0.05); c.strokeStyle = 'rgba(20,16,12,.55)'; c.stroke();
-    c.fillStyle = b.color[2]; c.beginPath(); c.moveTo(0, ry - u * 0.02); c.lineTo(-u * 0.13, ry + u * 0.18); c.lineTo(u * 0.13, ry + u * 0.18); c.closePath(); c.fill();
-    c.fillStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.ellipse(-rx * 0.45, -ry * 0.5, u * 0.13, u * 0.24, 0.6, 0, TAU); c.fill();
-    if (b.text && !(b.shock > 0.3 && b.trait !== 'writer')) this._drawText(c, b, u);
+    // the string: an off-white thread from the knot, swaying, its end following late
+    const [kx, ky] = this._knot(b, x, y, u, tilt), tx = b.tail ? b.tail.x * H : kx, ty = b.tail ? b.tail.y * H : ky + u * 2;
+    c.strokeStyle = 'rgba(236,230,212,.92)'; c.lineWidth = Math.max(0.8, u * 0.028); c.lineCap = 'round';
+    c.beginPath(); c.moveTo(kx, ky);
+    c.bezierCurveTo(kx + Math.sin(b.t * 2 + b.seed) * u * 0.35, ky + (ty - ky) * 0.35, tx + Math.sin(b.t * 1.6 + b.seed + 1) * u * 0.3, ky + (ty - ky) * 0.7, tx, ty);
+    c.stroke();
+    c.translate(x, y); c.rotate(tilt);
+    if (P && this.balloons.img) c.drawImage(this.balloons.img, P.x, P.y, P.w, P.h, P.at[0] * R, P.at[1] * R, P.at[2] * R, P.at[3] * R);
     else {
-      const face = b.shock > 0 ? FACES.shock : b.trait === 'asleep' && b.awake ? FACES.shock : FACES[b.trait] || FACES.happy;
-      face(c, u, b, { x: clamp(b.vx * 6, -1, 1), y: clamp(b.vy * 6, -1, 1) });
+      // (no pictures: one drawn here)
+      const C = b.color, g = c.createRadialGradient(-R * 0.35, -R * 0.45, u * 0.1, 0, 0, u * 1.15);
+      g.addColorStop(0, C[0]); g.addColorStop(0.55, C[1]); g.addColorStop(1, C[2]);
+      c.fillStyle = g; c.beginPath(); c.ellipse(0, 0, R, R * 1.18, 0, 0, TAU); c.fill();
+      c.fillStyle = C[2]; c.beginPath(); c.moveTo(0, R * 1.16); c.lineTo(-u * 0.11, R * 1.42); c.lineTo(u * 0.11, R * 1.42); c.closePath(); c.fill();
     }
+    // the print: a saying, or the face
+    this._ink(c, u, b, (x2) => (b.text ? this._drawText(x2, b, u) : drawFace(x2, u, b.expr, b.look, b.oh)));
     c.restore();
   }
-  // a saying in place of a face: up to four short lines, as big as fits. The cap writer's is in the plant's print.
+  // black ink printed on the rubber, a little worn: drawn on a scrap canvas, rubbed, then laid on
+  _ink(c, u, b, draw) {
+    const k = c.getTransform().a || 1, S = Math.ceil(u * 2.6 * k);
+    const cv = this._inkCv ||= document.createElement('canvas');
+    if (cv.width < S) cv.width = cv.height = S;
+    const x = cv.getContext('2d');
+    x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, S, S);
+    x.setTransform(k, 0, 0, k, S / 2, S / 2); draw(x);
+    x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'destination-out';
+    const pat = x.createPattern(wearTile(), 'repeat');
+    pat.setTransform?.(new DOMMatrix().translate((b.seed * 7) % 96, (b.seed * 13) % 96));
+    x.fillStyle = pat; x.fillRect(0, 0, S, S); x.globalCompositeOperation = 'source-over';
+    c.save(); c.globalAlpha *= 0.9; c.drawImage(cv, 0, 0, S, S, -S / 2 / k, -S / 2 / k, S / k, S / k); c.restore();
+  }
+  // a saying in place of a face, in the same black ink: up to five short lines, as big as fits. The cap writer's is in
+  // the plant's print.
   _drawText(c, b, u) {
     const writer = b.trait === 'writer';
     if (!b.lines) {
@@ -637,16 +708,11 @@ export class Movers {
     c.font = font; c.textAlign = 'center'; c.textBaseline = 'middle';
     if (!b.fs) {
       const wide = Math.max(...b.lines.map((l) => c.measureText(l).width));
-      b.fs = Math.min(1.5 / wide * 100, 1.55 / (n * 1.05) );      // (in balloon radii: no wider than 1.5, no taller than 1.55)
+      b.fs = Math.min(1.4 / wide * 100, 1.5 / (n * 1.05));      // (in balloon radii: no wider than 1.4, no taller than 1.5)
     }
     const fs = b.fs * u;
-    c.font = font.replace('100px', `${fs}px`);
-    c.fillStyle = writer ? INK : b.color[1] === '#ece6da' ? '#a3211a' : '#fff';
-    if (!writer && c.fillStyle !== '#a3211a') { c.strokeStyle = 'rgba(20,16,12,.55)'; c.lineWidth = fs * 0.12; c.lineJoin = 'round'; }
-    b.lines.forEach((l, i) => {
-      const yy = (i - (n - 1) / 2) * fs * 1.02;
-      if (!writer && b.color[1] !== '#ece6da') c.strokeText(l, 0, yy);
-      c.fillText(l, 0, yy);
-    });
+    c.font = font.replace('100px', `${fs}px`); c.fillStyle = INK;
+    b.lines.forEach((l, i) => c.fillText(l, 0, (i - (n - 1) / 2) * fs * 1.02 - 0.04 * u));
   }
 }
+

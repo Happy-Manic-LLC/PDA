@@ -141,6 +141,7 @@ export class Hud {
         <div class="pct">0%</div>
         <div class="run"><span class="n">0</span> BOTTLES<br><span class="best">BEST –</span></div>
         <button class="go">RUN! <small>(R)</small></button>
+        <div class="cover" title="The emergency bucket has you covered"><img alt="The emergency bucket" draggable="false"></div>
       </div>
       <div id="away"><div class="t"></div>
         <div id="flush">
@@ -584,6 +585,16 @@ export class Hud {
     d.style.left = `${u * 100}%`; d.style.top = `${v * 100}%`;
     this.root.querySelector('#hitFx').appendChild(d);
     setTimeout(() => d.remove(), 900);
+  }
+  // A small bucket under RUN! while you own an emergency bucket: if you leave it too late, it has you covered.
+  // pic: its picture (under assets/img), or '' for none. bump: it hops (you just clicked the bucket).
+  bucketCover(pic, bump = false) {
+    const e = this.el.cover ||= this.root.querySelector('#bladder .cover');
+    if (!e) return;
+    const on = !!pic;
+    if (on !== this._coverOn) { this._coverOn = on; e.classList.toggle('on', on); if (on && !this._coverSeen) { this._coverSeen = true; restart(e, 'bump'); } }
+    if (on && e._pic !== pic) { e._pic = pic; e.querySelector('img').src = `assets/img/${pic}`; }
+    if (on && bump) restart(e, 'bump');
   }
   // The fortune ball speaks: its answer is printed on the bottle cap in its window. canvas = the print (the whole cap
   // liner when there is no picture of the ball yet; ink only when there is, to lie on the blank cap in the picture).

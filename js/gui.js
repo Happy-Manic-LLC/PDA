@@ -727,6 +727,9 @@ export function buildGui(sound, hooks = {}) {
     if (hooks.spawnMover) {
       const say = (s) => { dmsg.msg = s; dmsgCtl.updateDisplay(); };
       for (const [trait, name] of [['happy', 'the happy balloon'], ['sad', 'the sad balloon'], ['smug', 'the smug balloon'], ['nervous', 'the nervous balloon'], ['asleep', 'the sleeping balloon'], ['saying', 'a balloon with a saying'], ['writer', "the cap writer's balloon"]]) dbg.add({ c: () => say(hooks.spawnMover('balloon', trait)) }, 'c').name('Moving target: ' + name);
+      for (const color of ['red', 'blue', 'yellow', 'green', 'purple']) dbg.add({ c: () => say(hooks.spawnMover('balloon', 'happy', { color })) }, 'c').name(`Balloon colour: ${color}`);
+      for (const [expr, name] of [['neutral', 'flat'], ['tilted', 'mouth tilted the other way'], ['short', 'a shorter mouth'], ['smallEye', 'one eye smaller'], ['round', 'a tiny round mouth']])
+        dbg.add({ c: () => say(hooks.spawnMover('balloon', 'happy', { expr })) }, 'c').name(`Balloon face: ${name}`);
       dbg.add({ c: () => say(hooks.spawnMover('plane')) }, 'c').name('Moving target: a paper airplane');
       dbg.add({ c: () => say(hooks.spawnMover('soldier')) }, 'c').name('Moving target: a parachute army man (any rank)');
       for (const rank of ['private', 'corporal', 'sergeant', 'lieutenant', 'captain']) dbg.add({ c: () => say(hooks.spawnMover('soldier', rank)) }, 'c').name('Moving target: a ' + rank);
