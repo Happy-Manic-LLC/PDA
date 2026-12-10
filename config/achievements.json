@@ -21,6 +21,7 @@
     "  run (a bathroom run ends): bottles, late (true if you did not make it), held (how full, 0 to 100).",
     "  skid (your hand slips off a twist-off: turned it too fast): brand.   bend (a rusty cap bends without opening): brand.   slip (the opener slips off the cap).",
     "  pack (a six-pack is finished): slips, foam (foam-overs in that pack), opened.",
+    "  fooled (a DIOKO-KOLA win turns out to be made up, and settles into an apology): brand.",
     "  song (a cassette single plays from its start to its end with the boom box switched on): tape (its file name, like cola-ish).",
     "Stats (numbers kept in the save, over every visit):",
     "  bottles (opened ever), cleanPops, packs (six-packs finished), rounds (shooting rounds played), runs (bathroom runs), lateRuns (runs you did not make),",
@@ -262,6 +263,24 @@
       "hidden": true,
       "reward": { "cents": 5 },
       "condition": { "on": "skid", "count": 3 }
+    },
+    {
+      "id": "turing_test",
+      "name": "TURING TEST",
+      "description": "Get fooled by three hallucinated DIOKO-KOLA wins.",
+      "kind": "failure",
+      "hidden": false,
+      "reward": { "points": 25 },
+      "condition": { "on": "fooled", "count": 3 }
+    },
+    {
+      "id": "i_for_one",
+      "name": "I, FOR ONE",
+      "description": "Open 25 DIOKO-KOLA. Welcome them.",
+      "kind": "discovery",
+      "hidden": false,
+      "reward": { "points": 40 },
+      "condition": { "on": "pop", "when": { "brand": "dioko-kola" }, "count": 25 }
     },
     {
       "id": "please_drink_again",

@@ -344,17 +344,26 @@ const paper = (pic, gloss = 0.35) => new THREE.MeshPhysicalMaterial({
 });
 const PLAIN_ASPECT = 0.86;     // a bottle with no kit wears its sticker where a usual front label's corner would be
 // the front label's size on the glass (cm): as wide as the wrap angle allows, at its own proportions; too tall
-// for the body and it gets narrower instead
+// for the body and it gets narrower instead. A label wider than it is tall (DIOKO-KOLA's) would come out short and
+// small that way, so it is made as tall as a usual label and wraps further round instead (up to frontWideMax degrees).
 function frontSize(aspect) {
-  const L = T.labels;
-  let w = THREE.MathUtils.degToRad(L.frontWrap) * BODY_R, h = w / aspect;
+  const L = T.labels, arc = THREE.MathUtils.degToRad(L.frontWrap) * BODY_R;
+  let w = arc, h = w / aspect;
+  if (aspect > 1) {
+    h = Math.min(arc / PLAIN_ASPECT, L.frontMaxH); w = h * aspect;
+    const most = THREE.MathUtils.degToRad(L.frontWideMax ?? 220) * BODY_R;
+    if (w > most) { w = most; h = w / aspect; }
+  }
   if (h > L.frontMaxH) { h = L.frontMaxH; w = h * aspect; }
   return [w, h];
 }
+// how far round the front label is turned (radians) so that the part of it at focus (0 = its left edge, 1 = its
+// right edge; labelFocus in config/bottles.json) faces you rather than its middle
+const frontTurn = (w, focus = 0.5) => (0.5 - focus) * w / Math.max(0.3, radiusAt(shared().outerPts, T.labels.frontY));
 function shapeKit(k) {
   const L = T.labels, pts = shared().outerPts;
   const [w, h] = frontSize(k.frontAspect);
-  stickGeo(k.frontGeo, pts, ...GRID.front, w, h, L.frontY, 0, 0, 0.045);
+  stickGeo(k.frontGeo, pts, ...GRID.front, w, h, L.frontY, frontTurn(w, k.focus), 0, 0.045);
   // neck: sized by its height; if that would wrap further round than the neck wrap allows (the name
   // would run off the side of the neck) or right round onto itself, it gets smaller instead
   let nh = L.neckH, nw = nh * k.neckAspect;
@@ -373,19 +382,19 @@ function sticker() {
 }
 // The sticker is slapped over the top right corner of the front label, so where it goes follows that label's size
 // (each type's look has its own sticker shape). It lies a little prouder of the glass than the label it overlaps.
-function shapeSticker(geo, aspect = PLAIN_ASPECT) {
+function shapeSticker(geo, aspect = PLAIN_ASPECT, focus = 0.5) {
   const L = T.labels, pts = shared().outerPts, [w, h] = frontSize(aspect);
-  const y = L.frontY + h / 2 - L.stickerDown, a = (w / 2 - L.stickerIn) / Math.max(0.3, radiusAt(pts, y));
+  const y = L.frontY + h / 2 - L.stickerDown, a = frontTurn(w, focus) + (w / 2 - L.stickerIn) / Math.max(0.3, radiusAt(pts, y));
   stickGeo(geo, pts, ...GRID.sticker, L.stickerSize, L.stickerSize, y, a, THREE.MathUtils.degToRad(L.stickerTilt), 0.085);
 }
 // the Labels sliders moved (or the kits changed): lay every piece out again
 let layoutSig = '';
 function layoutLabels() {
   const L = T.labels;
-  const sig = [L.frontWrap, L.frontY, L.frontMaxH, L.neckH, L.neckWrap, L.neckY, L.stickerSize, L.stickerIn, L.stickerDown, L.stickerTilt, kits.version].join();
+  const sig = [L.frontWrap, L.frontWideMax, L.frontY, L.frontMaxH, L.neckH, L.neckWrap, L.neckY, L.stickerSize, L.stickerIn, L.stickerDown, L.stickerTilt, kits.version].join();
   if (sig === layoutSig) return;
   layoutSig = sig;
-  for (const look of LOOKS.values()) { if (look.kit) shapeKit(look.kit); shapeSticker(look.stickerGeo, look.kit?.frontAspect); }
+  for (const look of LOOKS.values()) { if (look.kit) shapeKit(look.kit); shapeSticker(look.stickerGeo, look.kit?.frontAspect, look.kit?.focus); }
 }
 
 // ---------- the look of a bottle type (config/bottles.json): drink colour, label, size ----------
@@ -397,7 +406,8 @@ function lookFor(type) {
   const band = type?.labelColor || '#b5121b';
   const kit = kits.get(type?.id);
   const dry = type?.rule === 'warm';     // no condensation on a warm bottle
-  const key = [tintCss, band, kit ? kit.key : '', dry ? 'dry' : ''].join('|');
+  const focus = Number(type?.labelFocus ?? 0.5), lift = Math.max(0, Number(type?.labelLift) || 0), promo = type?.promoSticker !== false;
+  const key = [tintCss, band, kit ? kit.key : '', dry ? 'dry' : '', focus, lift, promo].join('|');
   let look = LOOKS.get(key);
   if (look) return look;
   const stock = tintCss === STOCK_TINT;
@@ -408,13 +418,15 @@ function lookFor(type) {
   // its label art, if it has a kit: front and neck labels (the plain band is for types without one)
   let art = null;
   if (kit) {
-    art = { src: kit, frontAspect: kit.frontAspect, neckAspect: kit.neckAspect, frontGeo: gridGeo(...GRID.front), neckGeo: gridGeo(...GRID.neck), frontMat: paper(kit.front), neckMat: paper(kit.neck) };
+    art = { src: kit, frontAspect: kit.frontAspect, neckAspect: kit.neckAspect, focus, frontGeo: gridGeo(...GRID.front), neckGeo: gridGeo(...GRID.neck), frontMat: paper(kit.front), neckMat: paper(kit.neck) };
+    // dark art can be lifted a little (labelLift in config/bottles.json): it glows faintly with its own colours
+    if (lift) for (const m of [art.frontMat, art.neckMat]) { m.emissive.set(0xffffff); m.emissiveMap = m.map; m.emissiveIntensity = lift; }
     shapeKit(art);
   }
   const stickerGeo = gridGeo(...GRID.sticker);
-  shapeSticker(stickerGeo, art?.frontAspect);
+  shapeSticker(stickerGeo, art?.frontAspect, focus);
   look = {
-    stock, tint, back, kit: art, stickerGeo, dry,
+    stock, tint, back, kit: art, stickerGeo, dry, promo,
     surfaceTex: stock ? s.surfaceTex : surfaceTexture(tint),
     // the same steps down from the tint as the cherry soda takes: the colour it soaks light to, and its glow
     attenuation: new THREE.Color().setHSL(hsl.h, hsl.s, hsl.l * 0.6),
@@ -478,7 +490,7 @@ export class Bottle {
       this.group.add(this.band);
     }
     const st = sticker();
-    if (st.mat) this.labels.push(new THREE.Mesh(look.stickerGeo, st.mat));
+    if (st.mat && look.promo) this.labels.push(new THREE.Mesh(look.stickerGeo, st.mat));     // (not on a label whose art has its own LOOK UNDER CAP)
     this.spin.add(...this.labels);
 
     const gl = look.dry ? dryGlass() : s;

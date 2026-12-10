@@ -20,7 +20,9 @@
     "tool: what you open it with. opener = the bottle opener (lever it off). hand = your own hand: the opener is put away, and you press on the cap and turn it in circles, counter-clockwise, about one and a half turns (the twist-offs, and any plastic screw-top to come).",
     "standard: the id of the plain bottle. The first pack is all standard, bonus bottles are standard, and it should have the highest weight.",
     "pack.minSpecial: once anything else is unlocked, every pack holds at least this many bottles that are not the standard one, so there is always something to choose.",
-    "pack.introduce: true = a type always turns up once in the pack it unlocks in. At most one type you have never seen is ever added per pack."
+    "pack.introduce: true = a type always turns up once in the pack it unlocks in. At most one type you have never seen is ever added per pack.",
+    "foamTint: the colour of its foam (\"\" = the usual cherry pink). machine: true = a machine writes some of its caps (DIOKO-KOLA: hallucinated wins, its own caps, it picks itself for you; words in config/dioko.json).",
+    "labelFocus: which part of the front label faces you (0 = its left edge, 0.5 = its middle, 1 = its right edge). labelLift: lifts dark label art so it reads (0 = as painted, 0.3 = a little brighter). promoSticker: false = no round LOOK UNDER CAP sticker over the label (for art that has its own)."
   ],
   "standard": "cola",
   "pack": {
@@ -244,6 +246,33 @@
       "sloppyLosesPrize": false,
       "rule": "",
       "tool": "opener"
+    },
+    {
+      "id": "dioko-kola",
+      "name": "DIOKO-KOLA",
+      "short": "DIOKO",
+      "hint": "DIOKO-KOLA: bubble gum kola — written by a machine — for you — specifically.",
+      "tint": "#f0549e",
+      "labelColor": "#ef3f9b",
+      "flatLabel": "assets/img/labels/dioko-kola.webp",
+      "size": 1,
+      "caffeine": 0.5,
+      "fullness": 1,
+      "bladder": 1,
+      "drinkTime": 1,
+      "deposit": 1,
+      "prizeTable": "main",
+      "luck": 0.85,
+      "weight": 16,
+      "firstPack": 10,
+      "popWindow": 1,
+      "heartJump": 0,
+      "sloppyLosesPrize": false,
+      "rule": "",
+      "tool": "opener",
+      "machine": true,
+      "foamTint": "#ff8cc6",
+      "labelLift": 0.3
     }
   ]
 }

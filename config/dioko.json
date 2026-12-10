@@ -1,0 +1,35 @@
+{
+  "_help": [
+    "DIOKO-KOLA, the bubble gum kola written by a machine: the words it prints. Edit this file and refresh the page (or press Reload prizes.json in the tuning panel, Debug folder). How often each thing happens is in the tuning panel: Bottle types > DIOKO-KOLA.",
+    "A slash is a line break. A cap holds 3 lines of 9 characters in big print, or about 4 lines of 13 in small; the machine is not fussy, and a longer one just prints smaller. An em dash (—) prints as one long solid bar.",
+    "fakeWins: the hallucinated wins. Printed big and confident, like a real win; about 1.2 seconds later the print glitches and they resolve into an apology.",
+    "apologies: what a fake win resolves into (it pays a few points: the slider 'Apology for a fake win').",
+    "machine: the machine's own caps, on some losing DIOKO-KOLA caps. Clean, even dots with no wear, and sign is added as the last line.",
+    "The cap writer's side of this (I AM STILL HERE and the rest) is in config/capwriter.json: type rival, and the line r-who-let-that-in."
+  ],
+  "sign": "- DIOKO",
+  "fakeWins": [
+    "YOU WON / THE JET!",
+    "GO-KART / IS YOURS!",
+    "YOU WON / A BOAT!",
+    "1,000,000 / POINTS!",
+    "FREE KOLA / FOR LIFE!",
+    "YOU WON / A HORSE!",
+    "GRAND / PRIZE!",
+    "YOU WON / $5,000!"
+  ],
+  "apologies": [
+    "SORRY — / THAT WAS / A GUESS —",
+    "CORRECTION — / YOU WON / NOTHING —",
+    "MY MISTAKE — / NO PRIZE —",
+    "I WAS SURE — / I WAS / WRONG —",
+    "APOLOGIES — / IT FELT / TRUE —"
+  ],
+  "machine": [
+    "YOU — WON — / NOTHING —",
+    "GREAT — / QUESTION —",
+    "HELLO / FRIEND / FRIEND / FRIEND",
+    "I AM — / HELPFUL —",
+    "DRINK — / ANOTHER — / FOR ME —"
+  ]
+}

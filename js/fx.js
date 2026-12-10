@@ -165,6 +165,7 @@ export class Foam {
 // bright walls between the bubbles, the soda's colour showing through the big ones, a glint on each,
 // and cells that open and close so it looks like it is fizzing away.
 const FROTH_GLSL = `
+  uniform vec3 foamPink, foamSoda;     // (the pink between the bubbles, and the soda seen through a big one: see FoamHead)
   vec3 hash3(vec3 p){
     p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6)));
     return fract(sin(p) * 43758.5453123);
@@ -189,13 +190,13 @@ const FROTH_GLSL = `
     cells(p * 3.6 + 7.3, t * 1.6, b1, b2, db, idb);
     // fine foam: each small cell is a little lit ball, pink in the gaps between them
     float blob = 1.0 - smoothstep(0.2, 0.64, b1);
-    vec3 fine = mix(vec3(0.83, 0.44, 0.5), vec3(1.0, 0.9, 0.9), blob);
+    vec3 fine = mix(foamPink, vec3(1.0, 0.9, 0.9), blob);
     // about half the big cells hold a round bubble; each swells, holds and pops on its own clock
     float ph = fract(ida * 7.0 + t * (0.45 + ida * 0.6));
     float R = (0.3 + 0.14 * fract(ida * 5.3)) * smoothstep(0.0, 0.14, ph) * step(0.42, fract(ida * 3.7)) * (1.0 - step(0.86, ph));
     float inside = (1.0 - smoothstep(R - 0.025, R + 0.015, a1)) * smoothstep(0.0, 0.05, a2 - a1) * step(0.02, R);
     float skin = smoothstep(R - 0.13, R - 0.035, a1) * inside;
-    vec3 inner = mix(vec3(0.52, 0.09, 0.13), fine, 0.3);                 // the soda's colour shows through a big bubble
+    vec3 inner = mix(foamSoda, fine, 0.3);                 // the soda's colour shows through a big bubble
     vec3 col = mix(fine, mix(inner, vec3(1.0, 0.93, 0.93), skin), inside);
     // light from up and to the left, wrapped round so the shaded side stays pink, not grey
     vec3 L = normalize(vec3(-0.45, 0.75, 0.5));
@@ -230,12 +231,17 @@ function headShared() {
 
 // Foam that wells up out of the mouth, fizzes, and sinks back; a shaken bottle sends it running down the neck.
 export class FoamHead {
-  constructor() {
+  // tint: { foam, soda } css colours for a brand whose foam is not the usual cherry pink (foamTint in config/bottles.json)
+  constructor(tint = null) {
     const s = headShared();
     this.mesh = new THREE.Group();
     this.mesh.visible = false;
     this.seed = Math.random() * 50;
-    const u = this.u = { time: { value: 0 }, opacity: { value: 1 }, dims: { value: new THREE.Vector3(1, 1, 1) }, len: { value: 0 }, seed: { value: this.seed } };
+    const pink = tint?.foam ? new THREE.Color(tint.foam) : new THREE.Color(0.83, 0.44, 0.5);
+    const soda = tint?.foam && tint.soda ? new THREE.Color(tint.soda).multiplyScalar(0.55) : new THREE.Color(0.52, 0.09, 0.13);
+    const bub = tint?.foam ? pink.clone().lerp(new THREE.Color(1, 1, 1), 0.35) : new THREE.Color(0.95, 0.5, 0.56);
+    const u = this.u = { time: { value: 0 }, opacity: { value: 1 }, dims: { value: new THREE.Vector3(1, 1, 1) }, len: { value: 0 }, seed: { value: this.seed },
+      foamPink: { value: pink }, foamSoda: { value: soda }, bubPink: { value: bub } };
 
     this.dome = new THREE.Mesh(s.dome, new THREE.ShaderMaterial({
       uniforms: u,
@@ -313,13 +319,13 @@ export class FoamHead {
           vN = normalize(normalMatrix * mat3(instanceMatrix) * normal); vV = -mv.xyz;
           gl_Position = projectionMatrix * mv;
         }`,
-      fragmentShader: `uniform float opacity; varying vec3 vN; varying vec3 vV;
+      fragmentShader: `uniform float opacity; uniform vec3 bubPink; varying vec3 vN; varying vec3 vV;
         void main(){
           vec3 n = normalize(vN), v = normalize(vV);
           float rim = pow(1.0 - max(dot(n, v), 0.0), 2.2);
           vec3 L = normalize(vec3(-0.45, 0.75, 0.5));
           float glint = pow(max(dot(n, normalize(L + v)), 0.0), 70.0);
-          vec3 col = mix(vec3(0.95, 0.5, 0.56), vec3(1.0, 0.95, 0.95), rim) + glint;
+          vec3 col = mix(bubPink, vec3(1.0, 0.95, 0.95), rim) + glint;
           gl_FragColor = vec4(col, opacity * clamp(0.08 + 0.8 * rim + glint, 0.0, 1.0));
           #include <colorspace_fragment>
         }`,
@@ -332,7 +338,7 @@ export class FoamHead {
     for (let i = 0; i < this.NB; i++) this.bubbles.setMatrixAt(i, this._m.makeScale(0, 0, 0));
 
     // froth inside the bottle, from the top of the soda up the neck to the mouth (the shape of the bottle's inside)
-    const cu = this.cu = { time: u.time, hi: { value: 0 }, levelW: { value: 0 }, opacity: { value: 1 } };
+    const cu = this.cu = { time: u.time, hi: { value: 0 }, levelW: { value: 0 }, opacity: { value: 1 }, foamPink: u.foamPink, foamSoda: u.foamSoda };
     this.column = new THREE.Mesh(liquidShape(), new THREE.ShaderMaterial({
       uniforms: cu,
       vertexShader: `varying vec3 vP; varying vec3 vN; varying vec3 vV; varying float vWy;

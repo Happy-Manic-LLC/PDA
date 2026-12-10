@@ -18,6 +18,7 @@ import { fillPlaceholders, printCap } from './dotmatrix.js';
 import { prizes } from './prizes.js';
 import { capWriter, ACTS, EPISODES } from './capwriter.js';
 import { bottles } from './bottles.js';
+import { dioko } from './dioko.js';
 import { stamps } from './stamps.js';
 import { catalogue } from './catalogue.js';
 import { CatView } from './catview.js';
@@ -65,6 +66,7 @@ async function main() {
     sound.load('assets/audio'),
     prizes.load(),
     bottles.load(),
+    dioko.load(),
     kits.load(),
     stamps.load(),
     radio.init(),
@@ -481,6 +483,7 @@ async function main() {
     mixed: new Set(g.pack.slots.map((s) => s.type.id)).size > 1 ? 1 : 0, catalogueOut: 1,
     jarSize: Math.round(T.round.jarSize), tapeNeed: cassettes.need, deposit: Math.round(T.feel.depositCents),
     owns: catalogue.data ? catalogue.ownedItems().map((it) => it.id) : [], standing: room.things.filter((t) => !t.broken).map((t) => t.kind), brand: g.bottle?.type?.id, seen: Object.keys(save.seenTypes || {}),
+    dioko: machineOpened(),
   });
   // what a cap's placeholders print ({count}, {total}, {slips}, {streak}, {brand}, {days}; {time} and {nth} fill themselves)
   const capFill = (type, more = {}) => ({ count: g.count, total: everOpened() + 1, slips: capWriter.slips, streak: talk.cleanRow, brand: capBrand(type), days: capWriter.days, ...more });
@@ -494,7 +497,11 @@ async function main() {
     capWriter.dared(kind);      // (a dare about this pop is answered by the cap that comes off it)
     const win = prizes.isWin(e), chained = !!e.next || !!b.capQueued;   // (a cap in a "next" chain of the prize table keeps its place)
     const title = g.titlePending && e.id === 'please-drink-again';      // (the very first cap is the title card: it stays as it is)
-    const m = capWriter.pick({ ruined: foamOver || !g.cap, loser: !win && !chained && !title, title, id: e.id, win, canWait: win && !prizes.queued && !type.sloppyLosesPrize }, talkFacts());
+    const plainLoser = !win && !chained && !title;
+    // DIOKO-KOLA: a losing cap may print a hallucinated win instead (as far as the cap writer knows, that is no losing cap)
+    const mach = !!type.machine && !foamOver && !!g.cap;
+    const fake = mach && (plainLoser ? machineFx.fakeNext || Math.random() < T.dioko.fakeWins : machineFx.fakeNext && !chained && !title);     // (the debug button: on any cap)
+    const m = capWriter.pick({ ruined: foamOver || !g.cap, loser: plainLoser && !fake, title, id: e.id, win, canWait: win && !prizes.queued && !type.sloppyLosesPrize }, talkFacts());
     sawCap(m?.give || m?.id || e.id);
     // what this pop was is news from the next cap on (this cap was printed before it happened)
     capWriter.popped(kind, type.id);
@@ -505,7 +512,7 @@ async function main() {
       const f = save.writer.firsts; f.push(type.id); while (f.length > 3) f.shift();
       if (f.length === 3 && f.every((id) => id === type.id)) capWriter.did('sameFirst', { brand: capBrand(type) }, 4);
     }
-    if (!m) return;
+    if (!m) { if (mach) machineCap(b, { fake, win: win && !title, loser: !win && !title && !e.next }); return; }      // (a prize that waited under this cap is a win like any other)
     if (m.give) {
       // a plain cap from the prize table, by name: the gift the cap writer hid for you, or a step of the opening run
       const pe = prizes.get(m.give);
@@ -520,6 +527,73 @@ async function main() {
     const lines = m.lines.map((l) => fillPlaceholders(l, capFill(type, m.fill)));
     g.cap.reprint(sheet, { lines, size: m.size, smudged: m.smudged, contrast: capInk(), handwritten: m.handwritten, look: { style: m.style || '', power: T.writer.print, blocks: true } }, T.feel.printFlaw);
     b.entry = m; b.capLines = lines;
+  }
+  // ---------- DIOKO-KOLA: the bubble gum kola written by a machine ----------
+  // (any bottle type with machine: true in config/bottles.json; its words are config/dioko.json, its sliders T.dioko)
+  // Under its caps: hallucinated wins, printed big and confident, that glitch and resolve into an apology and a few
+  // points; real wins (a little rarer than usual) printed just the same, so you cannot tell until the print settles;
+  // and now and then a losing cap the machine wrote itself, in clean even dots, signed - DIOKO. It also slides itself
+  // into your hand once a pack (see bringUp), and now and then sends the cash display back to 00/00/00 (see pop).
+  const machineFx = { fakeNext: false, machineNext: false, pickNext: false, fooled: 0 };
+  const machineOpened = () => bottles.types.filter((t) => t.machine).reduce((n, t) => n + (cassettes.state.n[t.id] || 0), 0);
+  const capLook = (p, more = {}) => ({ lines: p.lines, size: p.size, contrast: capInk(), look: { ...p.look, ...more } });
+  // the cap just popped off a machine bottle: decide what the machine does with it (it is printed again before anyone sees it)
+  function machineCap(b, { fake, win, loser }) {
+    let m = null;
+    if (fake) { m = dioko.cap('fakeWins'); machineFx.fakeNext = false; }
+    else if (loser && (machineFx.machineNext || Math.random() < T.dioko.machine)) { m = dioko.cap('machine'); machineFx.machineNext = false; }
+    if (m) {
+      g.cap.reprint(sheet, capLook(m), 0);
+      b.entry = fake ? { ...m, win: m.lines.join(' '), fake: true } : m; b.capLines = m.lines;
+      b.machine = fake ? 'fake' : null;
+      sawCap(m.id);
+      return;
+    }
+    // a real win prints just as big and sure of itself as a made-up one
+    if (win) { g.cap.reprint(sheet, capLook({ lines: b.capLines, size: b.entry.size, look: { style: 'confident' } }), 0); b.machine = 'real'; }
+  }
+  // A machine win in front of you: it shows for a moment, then the print glitches and settles, into the win it was or
+  // into an apology. (Nothing is paid, and the cap cannot be put down, until it has settled.)
+  const settling = () => !!(g.inspect?.settle && !g.inspect.settle.done);
+  function updateMachineSettle(i, dt) {
+    const s = i.settle, D = T.dioko;
+    s.t += dt;
+    if (s.t < D.settle) return;
+    const k = (s.t - D.settle) / Math.max(0.05, D.glitch);
+    if (!s.glitching) {
+      s.glitching = true;
+      if (s.kind === 'fake') s.after = { ...(dioko.cap('apologies') || { id: 'dioko-sorry', kind: 'machine', lines: ['SORRY —'], size: 'big', look: { style: 'machine' } }) };
+      sound.glitch(D.glitch, s.kind === 'fake');
+    }
+    const before = { lines: i.lines, size: i.entry.size, look: { style: 'confident' } };
+    if (k < 1) {
+      // a glitch frame every 50 ms: the print flickers and some dots scramble (a fake shows its apology through, more and more)
+      if ((s.frame = (s.frame || 0) - dt) > 0) return;
+      s.frame = 0.05;
+      const flick = Math.random() < 0.35 ? 0.2 + Math.random() * 0.45 : 1;
+      const fakeNow = s.kind === 'fake' && k > 0.45 && Math.random() < (k - 0.35) * 1.7;
+      const scr = s.kind === 'fake' ? 0.12 + 0.6 * Math.sin(Math.min(1, k * 1.1) * Math.PI) : 0.14 * Math.sin(k * Math.PI);
+      i.cap.reprint(sheet, capLook(fakeNow ? s.after : before, { scramble: fakeNow ? scr * 0.5 : scr, fade: flick }), 0);
+      return;
+    }
+    s.done = true; i.settledAt = i.t;
+    if (s.kind === 'fake') {
+      // it was a guess: the apology, and a few points for the trouble
+      const p = Math.max(0, Math.round(D.apology));
+      i.entry = { ...s.after, award: p ? { points: p } : {} }; i.lines = s.after.lines;
+      i.cap.reprint(sheet, capLook(s.after), 0);
+      machineFx.fooled++;
+      stamps.emit('fooled', { brand: i.brand });
+      capWriter.did('fooled');
+    } else i.cap.reprint(sheet, capLook(before), 0);
+    reveal(i.entry, i.lines, i.ruined, i.lost);
+    hintForState();
+  }
+  // the cash display goes back to 00/00/00 for a few seconds (only the display: the money is all there)
+  function y2kFlicker() {
+    if (!hud.y2k(Math.max(0.5, T.dioko.y2kSeconds))) return false;
+    sound.y2k(Math.max(0.5, T.dioko.y2kSeconds));
+    return true;
   }
   // something in the room was hit (in a round, or by a cap thrown from the desk)
   function writerHit({ thing, broke }) {
@@ -627,7 +701,7 @@ async function main() {
     const { cap, entry, lines, queued } = newCapFor(g.count + 1, type);
     b.entry = entry; b.capLines = lines; b.capQueued = queued;
     b.capSeat.add(cap.group);
-    b.foamHead = new FoamHead();
+    b.foamHead = new FoamHead(type.foamTint ? { foam: type.foamTint, soda: type.tint } : null);     // (DIOKO-KOLA foams bubble gum pink)
     b.foamHead.mesh.position.y = BOTTLE_TOP - 0.15;
     b.group.add(b.foamHead.mesh);
     scene.add(b.group);
@@ -760,7 +834,22 @@ async function main() {
   }
   // bring bottle i of the pack up into your hand
   function bringUp(i, rise = true) {
-    const p = g.pack, slot = p.slots[i], old = g.bottle;
+    const p = g.pack, old = g.bottle;
+    // DIOKO-KOLA knows what you want. The first time in a pack you pick another bottle while one is still in it, there
+    // is a chance (T.dioko.pickChance) it slides into your hand instead. One chance a pack, and never for the last bottle.
+    if (rise && packChoice() && !p.slots[i].type.machine && !p.machineRolled && fullSlots().length > 1) {
+      const mine = fullSlots().filter((j) => p.slots[j].type.machine);
+      if (mine.length) {
+        p.machineRolled = true;
+        if (machineFx.pickNext || Math.random() < T.dioko.pickChance) {
+          machineFx.pickNext = false;
+          i = mine[Math.floor(Math.random() * mine.length)];
+          { const name = p.slots[i].type.name; setTimeout(() => hud.say('machine', `${name} picked for you.`, 2, 4), 150); }     // (just after the bottle comes up, so it is the newest line in the strip)
+          sound.glitch(0.18, false);
+        }
+      }
+    }
+    const slot = p.slots[i];
     if (packChoice()) { talk.choice = true; if (i !== fullSlots()[0]) { talk.jumped = true; capWriter.did('pick'); } }   // (for the cap that notices you always open them left to right)
     if (g.forceType) { slot.type = bottles.get(g.forceType) || slot.type; g.forceType = null; }   // debug: Next bottle type
     slot.state = 'held'; p.next = null;
@@ -1050,6 +1139,7 @@ async function main() {
     else if (g.state === 'ready') setHint(g.firstOpenDone ? '' : touch.on ? 'Take the opener by its handle and lift it to lever the cap off' : 'Put the opener on the edge of the cap, hold the mouse button, and lever it up');
     else if (g.state === 'hooked') setHint(g.firstOpenDone ? '' : 'Keep dragging up…');
     else if (g.state === 'landed' || g.state === 'flying') setHint(touch.on ? 'Tap the cap to flip it over' : 'Grab the cap and flip it over');
+    else if (settling()) setHint('');
     else if (g.state === 'inspect' && isLoser(g.inspect) && petNow() && !petNow().happy) setHint(`Loser! Click your hungry pet to feed it, or anywhere else ${T.round.enabled ? 'for the cap jar' : 'to put it down'}`);
     else if (g.state === 'inspect') setHint(canFling() ? (touch.on ? 'Loser! Hold, drag to aim at something in the room, let go to throw it (or just tap to put it down)' : 'Loser! Hold the button, aim at something in the room, let go to throw it (or just click to put it down)')
       : T.round.enabled && isLoser(g.inspect) ? 'Loser! Click to toss it in the cap jar' : 'Click to put it down');
@@ -1491,6 +1581,7 @@ async function main() {
     petBottle();
     { const tp = cassettes.opened(type.id); if (tp) earnTape(tp); }   // enough of this brand: its cassette single
     radio.request(type.name);   // a brand with a jingle: its jingle is the next ad break (not more often than every few minutes)
+    if (type.machine && Math.random() < T.dioko.y2k) setTimeout(y2kFlicker, 700);    // DIOKO-KOLA, now and then: the cash display goes back to 00/00/00
     // some bottles (the golden one) only pay their prize on a pop that isn't sloppy
     const lost = kind === 'sloppy' && !!type.sloppyLosesPrize && prizes.isWin(g.bottle.entry);
     logSoon();
@@ -1526,7 +1617,7 @@ async function main() {
     const vel = new THREE.Vector3((target.x - pos.x) / (tFlight + tRoll), vy, (target.z - pos.z) / (tFlight + tRoll));
     const spin = new THREE.Vector3(rand(-1, 1) * 0.6, rand(-1, 1) * 0.4, rand(0.7, 1)).normalize()
       .multiplyScalar(rand(14, 22) * T.feel.capSpin * (twist ? 0.9 : 1));
-    g.flying = { cap, vel, spin, bounces: 0, phase: 'air', target, t: 0, entry: b.entry, lines: b.capLines, ruined: foamOver, lost, brand: type.id,
+    g.flying = { cap, vel, spin, bounces: 0, phase: 'air', target, t: 0, entry: b.entry, lines: b.capLines, ruined: foamOver, lost, brand: type.id, machine: b.machine || null,
       s0: scl.x, big: phoneUI() ? T.touch.capSize : 1 };      // (on a phone it grows as it flies: a cap the size of a lentil is hard to find and to hit)
     g.cap = null;
     g.state = 'flying';
@@ -1702,12 +1793,14 @@ async function main() {
     g.state = 'flipping';
     const from = { pos: f.cap.group.position.clone(), q: f.cap.group.quaternion.clone() };
     const axis = new THREE.Vector3(1, 0, 0);
-    g.inspect = { cap: f.cap, t: 0, from, axis, rest: f.cap.group.position.clone(), entry: f.entry, lines: f.lines, ruined: f.ruined, lost: f.lost, brand: f.brand, s: f.cap.group.scale.x };
+    g.inspect = { cap: f.cap, t: 0, from, axis, rest: f.cap.group.position.clone(), entry: f.entry, lines: f.lines, ruined: f.ruined, lost: f.lost, brand: f.brand, s: f.cap.group.scale.x,
+      settle: f.machine && !f.ruined && !f.lost ? { kind: f.machine, t: 0 } : null };      // (a DIOKO-KOLA win: it has to settle first)
     hintForState();
   }
 
-  function startPutDown() {
+  function startPutDown(force = false) {
     const i = g.inspect;
+    if (settling() && !force) return;      // (a DIOKO-KOLA win stays in front of you until the print settles)
     i.cap.group.scale.setScalar(i.s);
     g.state = 'putdown';
     i.t = 0;
@@ -3284,10 +3377,12 @@ async function main() {
           i.t = 0;
           i.reveal = 0;
           hintForState();
-          reveal(i.entry, i.lines, i.ruined, i.lost);
+          if (!i.settle) reveal(i.entry, i.lines, i.ruined, i.lost);
+          else radio.duck('reveal');      // (a DIOKO-KOLA win: paid, or not, once it settles; see updateMachineSettle)
         }
       }
     } else if (g.state === 'inspect') {
+      if (settling()) updateMachineSettle(i, dt);
       const goal = inspectPose();
       const bob = Math.sin(i.t * 2.2) * 0.12;
       c.position.copy(goal.pos).add(new THREE.Vector3(0, bob, 0));
@@ -3300,7 +3395,7 @@ async function main() {
         c.scale.setScalar(i.s * (1 - 0.6 * aimK));
       }
       if (g.grab) { /* holding */ }
-      else if (T.feel.inspectHold > 0 && i.t > T.feel.inspectHold) startPutDown();
+      else if (T.feel.inspectHold > 0 && i.t - (i.settledAt || 0) > T.feel.inspectHold) startPutDown();      // (a DIOKO-KOLA win: counted from when it settled)
     } else if (g.state === 'flinging') {
       const f = i.fling;
       if (!f.landed) {
@@ -4355,7 +4450,7 @@ async function main() {
     quality: () => quality, setQuality: (n) => { quality.pinned = true; return setQuality(n); }, resize,
     newBottle: () => {
       if (g.swap || g.drinking || g.statsOpen || g.choosing || g.state === 'hooked') return;
-      if (g.inspect) { startPutDown(); return; }
+      if (g.inspect) { startPutDown(true); return; }
       if (g.flying) { scene.remove(g.flying.cap.group); g.flying = null; }
       g.state = 'waiting';
       if (g.bottle.open) startDrink(g.bottle);
@@ -4405,6 +4500,21 @@ async function main() {
       if (guiHooks.freshInHand(t)) return `${t.name} is in your hand`;
       g.forceType = id;
       return `The next bottle is ${t.name}`;
+    },
+    // DIOKO-KOLA's tricks on demand (the Debug folder)
+    dioko: {
+      type: () => bottles.types.find((t) => t.machine) || null,
+      inHand: () => !!(g.bottle?.type?.machine && !g.bottle.open && g.cap),
+      spawn: () => { const t = guiHooks.dioko.type(); return t ? guiHooks.forceType(t.id) : 'No bottle type has machine: true in config/bottles.json'; },
+      // the next machine bottle you open (one is put in your hand if it is not one already)
+      fakeWin: () => { machineFx.fakeNext = true; const D = guiHooks.dioko; return D.inHand() ? 'Open it: a hallucinated win is under this cap' : `${D.spawn()}: a hallucinated win is under its cap`; },
+      machineCap: () => { machineFx.machineNext = true; machineFx.fakeNext = false; const D = guiHooks.dioko; return D.inHand() ? "Open it: the machine's own cap is under this one (if it is a losing cap)" : `${D.spawn()}: the machine's own cap is under it (if it is a losing cap)`; },
+      pickForYou: () => {
+        machineFx.pickNext = true; g.pack.machineRolled = false;
+        const has = fullSlots().some((j) => g.pack.slots[j].type.machine);
+        return has ? 'Pick any other bottle from the pack: the DIOKO-KOLA picks itself for you' : 'There is no DIOKO-KOLA left in this pack: it happens in the next pack that has one (Unlock every bottle type helps)';
+      },
+      y2k: () => (y2kFlicker() ? 'The cash display reads 00/00/00 for a moment' : 'The cash display is not up yet (or is already flickering)'),
     },
     // label art: dress every type that has no kit in a made-up one, to try the layout before the real art arrives
     kitsInfo: () => { const n = bottles.types.filter((t) => kits.real[t.id]).length; return `${n} of ${bottles.types.length} bottle types have a kit${kits.sticker ? '' : ' (no sticker yet: run tools/import-kits.html)'}`; },
@@ -4481,7 +4591,7 @@ async function main() {
       skipOpening: () => { save.writer.opening = -1; writeSave(); return 'The opening run is over'; },
     },
     reloadPrizes: async () => {
-      const ok = await prizes.load();
+      const ok = await prizes.load(); await dioko.load();
       hud.setPoints(g.points, grandPoints());
       return ok ? `Loaded ${prizes.table.entries.length} prizes` : 'Could not load prizes.json (see console)';
     },
@@ -4701,7 +4811,7 @@ async function main() {
     g, T, scene, camera, backdrop, room, editor, save, sound, mouse, renderer, foam, fx, shake, hud, prizes, opener, movers,
     beat, session, bottles, kits, stamps, radio, roomTone, catalogue, catView, capWriter, talk,
     debug: guiHooks,   // everything the Debug folder's buttons do (forceType, unlockAll, fillJar...)
-    fn: { arrows, capPx, handOnCap, startRound, endRound, throwRoundCap, startRun, pop, startFlip, startPutDown, startDrink, startSwap, slip, shakeBottle, shakeGap, jitter, tapBottle, bottleUnder, tryHook, logText, doingNow, writeLog,
+    fn: { arrows, capPx, handOnCap, machineFx, settling, machineOpened, startRound, endRound, throwRoundCap, startRun, pop, startFlip, startPutDown, startDrink, startSwap, slip, shakeBottle, shakeGap, jitter, tapBottle, bottleUnder, tryHook, logText, doingNow, writeLog,
       pickBottle, dealPack, showPack, bpm, canHook, rimPoint: () => toScreen(rimWorld()), capScreen, aimBase, rimNear, gripNear, gripPoint: (t = 0.8) => toScreen(opener.handlePoint(t)), beginArrival, openSettings, openCatalogue, openParcel, toggleRocket, setBag, clickPrize, showSlingCard, showJar, openDeck, pickLandingSpot, landingKeepOut, toScreen },
     prefs,
   };

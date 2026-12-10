@@ -46,7 +46,7 @@ export const SOUND_FILES = {
 };
 // roles whose files are not .wav (the burps are the original MP3 downloads, level-matched in the game)
 export const FILE_EXT = { balloonPop: 'mp3', balloonSad: 'mp3', balloonDodge: 'mp3', balloonUp: 'mp3', soldierHit: 'mp3', soldierCall: 'mp3', soldierRank: 'mp3', burp: 'mp3', heart: 'mp3', flush: 'mp3', pee: 'mp3', ricochet: 'mp3', tink: 'mp3', run: 'mp3', door: 'mp3' };
-export const SYNTH_ROLES = ['punch', 'psst', 'creak', 'hook', 'flip', 'lose', 'win', 'slip', 'coin', 'pack', 'ding', 'steps', 'squirm', 'whoosh', 'boing', 'thud', 'buzz', 'clatter', 'deflate', 'shards', 'clean', 'tap', 'stamp', 'fuse', 'launch', 'boom', 'crackle', 'outside', 'zip', 'twang', 'gurgle', 'bang', 'crumple', 'plastic', 'pet'];
+export const SYNTH_ROLES = ['punch', 'psst', 'creak', 'hook', 'flip', 'lose', 'win', 'slip', 'coin', 'pack', 'ding', 'steps', 'squirm', 'whoosh', 'boing', 'thud', 'buzz', 'clatter', 'deflate', 'shards', 'clean', 'tap', 'stamp', 'fuse', 'launch', 'boom', 'crackle', 'outside', 'zip', 'twang', 'gurgle', 'bang', 'crumple', 'plastic', 'pet', 'glitch', 'y2k'];
 
 function soundDefaults() {
   const roles = {};
@@ -289,6 +289,7 @@ export const DEFAULTS = {
     frontWrap: 120,         // degrees the front label wraps round the body (it keeps its own proportions, so this sets its size)
     frontY: 9.6,            // cm up the bottle: the middle of the front label (40% of the bottle's height; its top shows at the bottom of the cap view, so the hint bars sit at the bottom right)
     frontMaxH: 10,          // cm: the tallest the front label may be; a taller one is made narrower instead of squashed
+    frontWideMax: 220,      // degrees: a label wider than it is tall is made as tall as a usual one and wraps further round, but no further than this
     neckH: 1.8,             // cm: the tallest the neck label may be (its width follows from its proportions)
     neckWrap: 160,          // degrees: the furthest the neck label may wrap round; a wider one is made smaller so its name stays on the side you see
     neckY: 20.4,           // cm up the bottle: the middle of the neck label (the opener works above about 22)
@@ -508,6 +509,20 @@ export const DEFAULTS = {
     escapeSeconds: 2.6,     // ...and for how long
     print: 1,               // how much the print changes with the writer's state (0 = not at all)
     teasers: true,          // caps that hint at things that are not in the game yet
+    rivalFrom: 0.05,        // the cap writer feels threatened by DIOKO-KOLA: once you have opened one, the chance a losing cap is one of those lines...
+    rivalPer: 0.01,         // ...plus this much for every DIOKO-KOLA opened ever...
+    rivalMax: 0.3,          // ...up to this
+  },
+  // DIOKO-KOLA, the bubble gum kola written by a machine (its words: config/dioko.json; what it does: js/main.js)
+  dioko: {
+    fakeWins: 0.2,          // share of its losing caps that print a hallucinated win instead (0.2 = 1 in 5 losers, about 1 in 6 of all its caps)
+    settle: 1.2,            // seconds a DIOKO-KOLA win shows (real or not) before the print glitches and settles
+    glitch: 0.6,            // seconds the glitch lasts
+    apology: 5,             // points a fake win pays, as an apology
+    machine: 0.45,          // share of its losing caps the cap writer leaves alone that the machine writes itself (clean print, signed - DIOKO)
+    pickChance: 0.25,       // you pick another bottle while a DIOKO-KOLA is in the pack: the chance it slides into your hand instead (once a pack, never the last bottle)
+    y2k: 0.025,             // chance a DIOKO-KOLA open flickers the cash display to 00/00/00 (0.025 = 1 in 40)
+    y2kSeconds: 3,          // ...for this long
   },
   // the radio: music from the boom box in the room, under everything else (files: assets/audio/radio, see tools/import-radio.mjs)
   radio: {

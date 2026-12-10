@@ -5,6 +5,11 @@ const DEFAULTS = {
   size: 1, caffeine: 1, fullness: 1, bladder: 1, drinkTime: 1, deposit: 1, prizeTable: 'main', luck: 1,
   weight: 0, firstPack: 1, popWindow: 1, heartJump: 0, sloppyLosesPrize: false, rule: '',
   tool: 'opener',     // what you open it with: 'opener' (lever it) or 'hand' (twist it off: js/main.js, the hand)
+  foamTint: '',       // the colour of its foam ('' = the usual cherry pink)
+  machine: false,     // true = a machine writes some of its caps (DIOKO-KOLA: hallucinated wins, its own caps, it picks itself for you; js/main.js)
+  labelFocus: 0.5,    // which part of the front label faces you (0 = its left edge, 1 = its right edge)
+  labelLift: 0,       // lifts dark label art so it reads (0 = as painted)
+  promoSticker: true, // false = no round LOOK UNDER CAP sticker (the art has its own)
 };
 const FALLBACK = {
   standard: 'cola',

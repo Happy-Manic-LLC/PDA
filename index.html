@@ -117,6 +117,9 @@
   @keyframes popin { 0% { transform: scale(0); } 100% { transform: scale(1); } }
   .sticker.bump { animation: bump .45s cubic-bezier(.2,1.5,.4,1); }
   #cash.bump { animation: bumpCash .45s cubic-bezier(.2,1.5,.4,1); }
+  /* DIOKO-KOLA's Y2K moment: the cash goes back to 00/00/00, flickering like a display that has lost its place (hud.y2k) */
+  #cash.y2k .val { animation: y2kFlick .9s steps(1) infinite; letter-spacing: .02em; }
+  @keyframes y2kFlick { 0% { opacity: 1; } 8% { opacity: .15; } 12% { opacity: 1; } 47% { opacity: .55; } 50% { opacity: 1; } 71% { opacity: .1; } 74% { opacity: 1; filter: blur(.5px); } 78% { filter: none; } }
   @keyframes bump { 0% { transform: rotate(1.5deg) scale(1); } 35% { transform: rotate(-1deg) scale(1.08); } 100% { transform: rotate(1.5deg) scale(1); } }
   @keyframes bumpCash { 0% { transform: rotate(-4deg) scale(1); } 35% { transform: rotate(-1deg) scale(1.1); } 100% { transform: rotate(-4deg) scale(1); } }
 

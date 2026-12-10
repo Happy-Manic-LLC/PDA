@@ -19,7 +19,7 @@
 
 export const ACTS = ['the trainee', 'the jabs', 'the confessions', 'the tip-off'];
 export const EPISODES = ['manic', 'crash', 'rage', 'paranoid', 'clingy'];
-export const TYPES = ['cheer', 'tip', 'jab', 'react', 'memory', 'beat', 'swing', 'whiplash', 'episode', 'dare', 'reply', 'threat', 'management', 'correction', 'teaser', 'slip'];
+export const TYPES = ['cheer', 'tip', 'jab', 'react', 'memory', 'beat', 'swing', 'whiplash', 'episode', 'dare', 'reply', 'threat', 'management', 'correction', 'teaser', 'slip', 'rival'];
 // the print changes with these (js/dotmatrix.js)
 export const STYLES = ['manic', 'crash', 'rage', 'paranoid'];
 // the sliders (the game hands over T.writer from js/tuning.js, which holds the same numbers)
@@ -32,6 +32,7 @@ export const TUNE = {
   dareBonus: 150,                       // points for winning one
   escapeChance: 0.12,                   // how often the writer's words turn up off the cap, when there is a chance to
   teasers: true,                        // hints at things that are not in the game yet
+  rivalFrom: 0.05, rivalPer: 0.01, rivalMax: 0.3,   // a rival line (DIOKO-KOLA has them rattled): chance on a losing cap, once you have opened one, + per one opened, up to
 };
 const SETTINGS = {
   openingSkipAfter: 12,    // a save that has opened more bottles than this before the writer knew it skips the opening run and keeps its count
@@ -72,6 +73,7 @@ export const FACTS = {
   monitor: '1 while the heart monitor is up', rounds: '1 while shooting rounds are on', bladderOn: '1 while the bladder gauge is up',
   mixed: '1 while there is a choice of bottle in the six-pack', catalogueOut: '1 while the catalogue is on the desk',
   jarSize: 'caps the jar holds', tapeNeed: 'bottles of one brand that earn its tape', deposit: 'cents paid for an empty',
+  dioko: 'DIOKO-KOLA bottles opened ever (the machine that writes its own caps)',
 };
 const LISTS = ['after', 'until', 'done', 'said', 'owns', 'lacks', 'standing', 'brand', 'seen'];
 // the widest thing each placeholder can print (for the fit check)
@@ -451,7 +453,10 @@ export const capWriter = {
       const hot = this._pool((x) => (x.type === 'react' || x.type === 'memory') && this._inAct(x), f);
       const must = hot.filter((x) => x.force);
       const chance = clamp(this.credit, 0, 1);
+      // the machine (DIOKO-KOLA) has them rattled: the more of it you have drunk, the likelier a losing cap says so
+      const rival = (f.dioko ?? 0) > 0 ? this._pool((x) => x.type === 'rival' && this._inAct(x), f) : [];
       if (must.length) m = this._draw(must);
+      else if (rival.length && this.rand() < clamp((t.rivalFrom ?? 0) + (t.rivalPer ?? 0) * f.dioko, 0, t.rivalMax ?? 1)) { m = this._draw(rival); free = true; }
       else if (this.rand() < (hot.length ? Math.max(chance, this.credit > -1 ? 0.6 : 0) : chance)) { m = hot.length ? this._draw(hot) : this._ambient(); free = true; if (!m) this.dry++; }
     }
     return done(m ? this._take(m, free) : null);

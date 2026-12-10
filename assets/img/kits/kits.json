@@ -23,6 +23,23 @@
     "h": 512
    }
   },
+  "dioko-kola": {
+   "front": {
+    "file": "dioko-kola-front.webp",
+    "w": 662,
+    "h": 763
+   },
+   "neck": {
+    "file": "dioko-kola-neck.webp",
+    "w": 730,
+    "h": 246
+   },
+   "cap": {
+    "file": "dioko-kola-cap.webp",
+    "w": 512,
+    "h": 512
+   }
+  },
   "energy": {
    "front": {
     "file": "energy-front.webp",

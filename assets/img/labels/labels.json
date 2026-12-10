@@ -91,6 +91,16 @@
    "w": 998,
    "h": 319,
    "color": "#c0b4ad"
+  },
+  {
+   "id": "dioko-kola",
+   "name": "DIOKO-KOLA",
+   "no": 10,
+   "type": "dioko-kola",
+   "file": "dioko-kola.webp",
+   "w": 992,
+   "h": 344,
+   "color": "#f61983"
   }
  ]
 }

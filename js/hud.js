@@ -343,7 +343,7 @@ export class Hud {
       const s = this.shown;
       s.cash += (this.cash - s.cash) * 0.22; if (Math.abs(this.cash - s.cash) < 0.5) s.cash = this.cash;
       s.points += (this.points - s.points) * 0.16; if (Math.abs(this.points - s.points) < 0.5) s.points = this.points;
-      const cashT = fmtMoney(Math.round(s.cash)), ptsT = fmtInt(s.points);
+      const cashT = this._y2k ? '00/00/00' : fmtMoney(Math.round(s.cash)), ptsT = fmtInt(s.points);     // (DIOKO-KOLA's Y2K moment: see y2k)
       this.el.cashVal.textContent = cashT;
       this.el.jetVal.textContent = ptsT;
       // a number that has outgrown its sticker is made smaller, never cut off (only looked at when it gains or loses a digit)
@@ -1014,6 +1014,16 @@ export class Hud {
     restart(t, 'show');
     clearTimeout(this.titleTimer);
     this.titleTimer = setTimeout(() => t.classList.remove('show'), 3400);
+  }
+  // DIOKO-KOLA's Y2K moment: the cash display flickers back to 00/00/00 for a few seconds, then returns. Only the
+  // display: the money is all there, and anything that comes in meanwhile shows when it returns. False if the cash
+  // sticker is not up yet, or is already doing it.
+  y2k(seconds = 3) {
+    if (this._y2k || !this.el.cashWrap.classList.contains('shown')) return false;
+    this._y2k = true; this._cashLen = -1;
+    this.el.cash.classList.add('y2k');
+    setTimeout(() => { this._y2k = false; this._cashLen = -1; this.el.cash.classList.remove('y2k'); }, seconds * 1000);
+    return true;
   }
   // stickers appear the first time they matter: cash, jet, letters
   reveal(name) {

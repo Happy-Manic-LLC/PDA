@@ -939,6 +939,42 @@ export class Sound {
     this.play('clink', { gain: 0.18 + 0.4 * strength, rate: 1.2 + Math.random() * 0.35 });
   }
 
+  // DIOKO-KOLA's print glitching as it settles: quick digital chirps at random pitches. fake = it ends on a falling
+  // note, the sound of being wrong.
+  glitch(dur = 0.6, fake = true) {
+    const r = this._role('glitch'), t = this.ctx.currentTime, dest = this._gainNode(r.volume);
+    for (let at = 0; at < dur; at += 0.025 + Math.random() * 0.045) {
+      const f0 = [330, 495, 660, 990, 1320, 1760][Math.floor(Math.random() * 6)] * (1 + (Math.random() - 0.5) * r.pitchVar * 2);
+      this._ping(t + at, f0, 0.02 + Math.random() * 0.03, 0.05 + Math.random() * 0.06, dest, 'square');
+    }
+    const n = this.ctx.createBufferSource(); n.buffer = this.noise;
+    const hp = this.ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2500;
+    const g = this.ctx.createGain(); g.gain.setValueAtTime(0.0001, t);
+    for (let at = 0; at < dur; at += 0.06) g.gain.setValueAtTime(Math.random() < 0.4 ? 0.06 : 0.0001, t + at);
+    g.gain.setValueAtTime(0.0001, t + dur);
+    n.connect(hp).connect(g).connect(dest); n.start(t, Math.random(), dur + 0.05);
+    if (fake) {
+      const o = this.ctx.createOscillator(); o.type = 'square';
+      o.frequency.setValueAtTime(880, t + dur); o.frequency.exponentialRampToValueAtTime(140, t + dur + 0.35);
+      const og = this.ctx.createGain(); og.gain.setValueAtTime(0.0001, t + dur); og.gain.exponentialRampToValueAtTime(0.07, t + dur + 0.02); og.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.38);
+      const lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1800;
+      o.connect(lp).connect(og).connect(dest); o.start(t + dur); o.stop(t + dur + 0.42);
+    }
+  }
+  // DIOKO-KOLA's Y2K moment: the soft electric buzz of a display that has lost its place, for dur seconds
+  y2k(dur = 3) {
+    const r = this._role('y2k'), t = this.ctx.currentTime, ctx = this.ctx, dest = this._gainNode(r.volume);
+    const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 120;
+    const o2 = ctx.createOscillator(); o2.type = 'square'; o2.frequency.value = 240.7;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700; lp.Q.value = 2;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.06, t + 0.08);
+    // it flickers with the display: little drop-outs
+    for (let at = 0.15; at < dur - 0.2; at += 0.12 + Math.random() * 0.25) { g.gain.setValueAtTime(Math.random() < 0.35 ? 0.012 : 0.06, t + at); }
+    g.gain.setValueAtTime(0.06, t + dur - 0.15); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    const g2 = ctx.createGain(); g2.gain.value = 0.25;
+    o.connect(lp); o2.connect(g2).connect(lp); lp.connect(g).connect(dest);
+    o.start(t); o2.start(t); o.stop(t + dur + 0.05); o2.stop(t + dur + 0.05);
+  }
   slip() {
     const r = this._role('slip');
     const t = this.ctx.currentTime;

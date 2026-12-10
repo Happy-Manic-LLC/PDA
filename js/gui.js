@@ -108,6 +108,10 @@ export function buildGui(sound, hooks = {}) {
         n('size', 0.4, 1.2, 0.01, 'Size (new bottles)');
         fo.addColor(t, 'tint').name('Drink colour (new bottles)').onChange(touched);
         fo.addColor(t, 'labelColor').name('Label colour (new bottles)').onChange(touched);
+        fo.add(t, 'machine').name('A machine writes some of its caps (the DIOKO-KOLA tricks)').onChange(touched);
+        fo.add(t, 'labelFocus', 0, 1, 0.01).name('Front label: part that faces you (0 left, 1 right; next bottle)').onChange(touched);
+        fo.add(t, 'labelLift', 0, 1, 0.01).name('Front label: lift dark art (next bottle)').onChange(touched);
+        fo.add(t, 'promoSticker').name('LOOK UNDER CAP sticker on its label (next bottle)').onChange(touched);
         return fo;
       });
     };
@@ -124,6 +128,20 @@ export function buildGui(sound, hooks = {}) {
     ru.add(R, 'arrowsSize', 1.05, 3, 0.01).name('By hand: turn-this-way arrows: how far out round the cap (cap radii)');
     ru.add(R, 'arrowsSpin', 0, 3, 0.05).name('By hand: how fast the arrows creep round while waiting');
     ru.add(R, 'handReach', 1, 8, 0.1).name('By hand: mouse press counts within (cap radii)');
+    // DIOKO-KOLA (and any type marked machine: true): the bubble gum kola written by a machine
+    const D = T.dioko, dk = bt.addFolder('DIOKO-KOLA: the machine').close();
+    dk.add(D, 'fakeWins', 0, 1, 0.01).name('Hallucinated wins: share of its losing caps');
+    dk.add(D, 'settle', 0.3, 4, 0.05).name('A win shows this long before it settles (s)');
+    dk.add(D, 'glitch', 0.1, 2, 0.05).name('The glitch as it settles lasts (s)');
+    dk.add(D, 'apology', 0, 100, 1).name('Apology for a fake win (points)');
+    dk.add(D, 'machine', 0, 1, 0.01).name('Its own caps: share of the losing caps the cap writer leaves');
+    dk.add(D, 'pickChance', 0, 1, 0.01).name('Picks itself for you: chance, once a pack');
+    dk.add(D, 'y2k', 0, 0.5, 0.005).name('Y2K: chance an open flickers the cash to 00/00/00');
+    dk.add(D, 'y2kSeconds', 0.5, 10, 0.1).name('Y2K: for how long (s)');
+    const W = T.writer;
+    dk.add(W, 'rivalFrom', 0, 1, 0.01).name('Cap writer threatened: chance on a losing cap, from the first DIOKO');
+    dk.add(W, 'rivalPer', 0, 0.1, 0.001).name('...plus this for each DIOKO-KOLA opened');
+    dk.add(W, 'rivalMax', 0, 1, 0.01).name('...up to');
   }
 
   // ---------- label art and the arrival ----------
@@ -144,6 +162,7 @@ export function buildGui(sound, hooks = {}) {
     la.add(L, 'frontWrap', 60, 200, 1).name('Front label: wrap (degrees = its size)');
     la.add(L, 'frontY', 2, 15, 0.05).name('Front label: height of its middle (cm)');
     la.add(L, 'frontMaxH', 4, 11, 0.1).name('Front label: tallest it may be (cm)');
+    la.add(L, 'frontWideMax', 120, 300, 5).name('Front label: furthest a wide one wraps (deg)');
     la.add(L, 'neckH', 0.6, 3, 0.02).name('Neck label: tallest it may be (cm)');
     la.add(L, 'neckWrap', 60, 350, 1).name('Neck label: furthest it may wrap (degrees)');
     la.add(L, 'neckY', 18.5, 22.3, 0.02).name('Neck label: height of its middle (cm)');
@@ -468,7 +487,7 @@ export function buildGui(sound, hooks = {}) {
     fo.add(test, 'play').name('▶ Random pick (as in game)');
   }
   const synthLabels = { fuse: 'Bottle rocket: fuse burning (synth)', launch: 'Bottle rocket: launch whistle (synth)', boom: 'Bottle rocket: the boom (synth)', crackle: 'Bottle rocket: crackle after the screamer (synth)',
-    outside: 'After a rocket: car alarm or dog outside (synth)', zip: 'Backpack zip (synth)', gurgle: 'Flush: the weak gurgle of a second pull (synth)', twang: 'Slingshot snap (synth)', stamp: 'Stamp thunk (synth, a proof of purchase stamp earned)', clean: 'Clean pop (synth, the crisp ting on a well-timed pop)', tap: 'Tap on the glass (synth, settling a shaken bottle)', shards: 'Glass shards (synth, the tinkle on breaking glass)', punch: 'Pop punch (synth, layered on every pop)', psst: 'Gas escaping (synth, seal breaks)', creak: 'Creak (synth)', hook: 'Hook click (synth)', flip: 'Flip swish (synth)', lose: 'Lose sting (synth)', win: 'Win sting (synth)', slip: 'Slip (synth)', coin: 'Coin (deposit / cash, synth)', ding: 'Ding (opener taps the glass, synth)', steps: 'Footsteps (synth, used if the running file is off)', squirm: 'Squirming in the chair (synth)', whoosh: 'Cap in flight: whoosh (synth)', clatter: 'Missed cap clatters away (synth)', deflate: 'Blow-up chair deflating: slow hiss (synth)', boing: 'Boing (synth)', thud: 'Soft hit: thud (synth)', buzz: 'The fly buzzing (synth)', pack: 'New pack thud (synth)' };
+    outside: 'After a rocket: car alarm or dog outside (synth)', zip: 'Backpack zip (synth)', gurgle: 'Flush: the weak gurgle of a second pull (synth)', twang: 'Slingshot snap (synth)', stamp: 'Stamp thunk (synth, a proof of purchase stamp earned)', clean: 'Clean pop (synth, the crisp ting on a well-timed pop)', tap: 'Tap on the glass (synth, settling a shaken bottle)', shards: 'Glass shards (synth, the tinkle on breaking glass)', punch: 'Pop punch (synth, layered on every pop)', psst: 'Gas escaping (synth, seal breaks)', creak: 'Creak (synth)', hook: 'Hook click (synth)', flip: 'Flip swish (synth)', lose: 'Lose sting (synth)', win: 'Win sting (synth)', slip: 'Slip (synth)', coin: 'Coin (deposit / cash, synth)', ding: 'Ding (opener taps the glass, synth)', steps: 'Footsteps (synth, used if the running file is off)', squirm: 'Squirming in the chair (synth)', whoosh: 'Cap in flight: whoosh (synth)', clatter: 'Missed cap clatters away (synth)', deflate: 'Blow-up chair deflating: slow hiss (synth)', boing: 'Boing (synth)', thud: 'Soft hit: thud (synth)', buzz: 'The fly buzzing (synth)', pack: 'New pack thud (synth)', glitch: 'DIOKO-KOLA: the print glitching as a win settles (synth)', y2k: 'DIOKO-KOLA: the Y2K buzz of the cash display (synth)' };
   for (const role of SYNTH_ROLES) {
     const r = T.sound.roles[role];
     const fo = snd.addFolder(synthLabels[role]).close();
@@ -769,6 +788,15 @@ export function buildGui(sound, hooks = {}) {
         .onChange((id) => { if (id !== '(as dealt)') { dmsg.msg = hooks.forceType(id); dmsgCtl.updateDisplay(); } });
       dbg.add({ c: () => { dmsg.msg = hooks.unlockAll(true); dmsgCtl.updateDisplay(); } }, 'c').name('Unlock every bottle type now');
       dbg.add({ c: () => { dmsg.msg = hooks.unlockAll(false); dmsgCtl.updateDisplay(); } }, 'c').name('Lock them again (unlock by pack number)');
+    }
+    if (hooks.dioko) {
+      // DIOKO-KOLA: each of its tricks on demand
+      const D = hooks.dioko, tell = (s) => { dmsg.msg = s; dmsgCtl.updateDisplay(); };
+      dbg.add({ c: () => tell(D.spawn()) }, 'c').name('DIOKO-KOLA: one in your hand');
+      dbg.add({ c: () => tell(D.fakeWin()) }, 'c').name('DIOKO-KOLA: a hallucinated win under the next one');
+      dbg.add({ c: () => tell(D.machineCap()) }, 'c').name("DIOKO-KOLA: the machine's own cap under the next one");
+      dbg.add({ c: () => tell(D.pickForYou()) }, 'c').name('DIOKO-KOLA: picks itself for you on your next pick');
+      dbg.add({ c: () => tell(D.y2k()) }, 'c').name('DIOKO-KOLA: the Y2K flicker now');
     }
     if (hooks.unlockStamp) {
       // proof of purchase stamps: open the booklet, stamp any one now, wipe them, show the secret ones

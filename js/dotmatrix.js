@@ -84,16 +84,24 @@ const SOLID = ['#####', '#####', '#####', '#####', '#####', '#####', '#####'];
  *   crash     faint ink, small letters, sagging toward the bottom
  *   rage      slammed and smeared, tilted, struck twice, with a dent in the liner
  *   paranoid  tiny, tucked against the edge, with a word scratched out
+ *   machine   DIOKO-KOLA's own caps: clean, even dots, dead straight, no wear at all
+ *   confident a DIOKO-KOLA win (real or not): the same clean dots, bigger and heavier
  * blocks: a # is a word the plant's filter stamped out: it prints as a solid block.
+ * An em dash (—) prints as one solid bar the full width of a letter, a row below the middle: longer than a hyphen.
+ * scramble (0..1) and fade (0..1): a glitch frame of the print. scramble moves some dots to the wrong places and adds
+ *   stray ones; fade dims the whole print (a flicker). Neither changes the cap's own flaws (seed).
  */
 export function printCap(ctx, lines, opts) {
-  const { cx, cy, r, size = 'big', flaw = 0.5, seed = (Math.random() * 1e9) | 0, smudged = false, contrast = 1, style = '', power = 1, blocks = false } = opts;
-  const K = style ? Math.max(0, Math.min(1.5, power)) : 0;
+  const { cx, cy, r, size = 'big', seed = (Math.random() * 1e9) | 0, style = '', power = 1, blocks = false, scramble = 0, fade = 1 } = opts;
+  const machine = style === 'machine', confident = style === 'confident', even = machine || confident;
+  const flaw = even ? 0 : opts.flaw ?? 0.5, smudged = !even && !!opts.smudged, contrast = even ? (confident ? 1.5 : 1.15) : opts.contrast ?? 1;
+  const K = style && !even ? Math.max(0, Math.min(1.5, power)) : 0;
   const manic = style === 'manic' ? K : 0, crash = style === 'crash' ? K : 0, rage = style === 'rage' ? K : 0, paranoid = style === 'paranoid' ? K : 0;
   // contrast 0..2: how dark and solid the ink is (1 = default)
   const C = Math.max(0, contrast) * (1 + 0.6 * manic + 0.5 * rage) * Math.max(0.25, 1 - 0.6 * crash);
   const ink = Math.round(Math.max(0, 26 - 16 * C)), inkB = Math.round(Math.max(4, 38 - 22 * C));
-  const INK = (a) => `rgba(${ink},${ink},${inkB},${a})`;
+  const INK = (a) => `rgba(${ink},${ink},${inkB},${a * fade})`;
+  const sr = Math.random;      // (a glitch frame: its own dice, so the print underneath stays the same)
   const rnd = mulberry(seed);
   const rs = () => rnd() * 2 - 1;
   lines = lines.map((l) => String(l).toUpperCase());
@@ -109,7 +117,7 @@ export function printCap(ctx, lines, opts) {
   });
   while (!fits(pitch) && pitch > 1) pitch *= 0.97;
   // the state shows in the size: manic letters are too big for the liner (the edge cuts them off), the others shrink
-  pitch *= (1 + 0.2 * manic) * (1 - 0.28 * crash) * (1 - 0.42 * paranoid);
+  pitch *= (1 + 0.2 * manic) * (1 - 0.28 * crash) * (1 - 0.42 * paranoid) * (confident ? 1.1 : 1);
 
   const side = rnd() < 0.5 ? -1 : 1;
   const rot = rs() * 0.07 * flaw + side * ((0.13 + 0.1 * rnd()) * manic + (0.2 + 0.1 * rnd()) * rage);
@@ -145,7 +153,7 @@ export function printCap(ctx, lines, opts) {
   }
   ctx.translate(cx + ox, cy + oy);
   ctx.rotate(rot);
-  const dotR = pitch * (0.33 + 0.06 * Math.min(C, 1.5));
+  const dotR = pitch * (0.33 + 0.06 * Math.min(C, 1.5)) * (confident ? 1.1 : 1);
   ctx.shadowColor = INK(0.45 + 0.2 * Math.min(C, 1.5));
   ctx.shadowBlur = pitch * 0.25;
 
@@ -166,6 +174,13 @@ export function printCap(ctx, lines, opts) {
     const y0 = (-rows / 2 + li * 10) * pitch + pitch / 2;
     const chars = li === runOff ? [...line, ...'!'.repeat(Math.ceil((r * 2) / (6 * pitch)))] : [...line];
     chars.forEach((ch, ci) => {
+      if (ch === '—') {
+        // the em dash: one solid bar, a row below the middle, the whole width of the letter and its gap
+        const y = y0 + 4 * pitch + (sag ? sag * Math.pow((ci + 0.5) / Math.max(1, line.length), 2) : 0);
+        ctx.strokeStyle = INK(0.9); ctx.lineWidth = dotR * 1.9; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(x0 + (ci * 6 - 0.5) * pitch + dotR, y); ctx.lineTo(x0 + (ci * 6 + 5.5) * pitch - dotR, y); ctx.stroke();
+        return;
+      }
       const solid = blocks && ch === '#';
       const g = solid ? SOLID : G[ch] || G['?'];
       const droop = sag ? sag * Math.pow((ci + 0.5) / Math.max(1, line.length), 2) : 0;
@@ -174,12 +189,13 @@ export function printCap(ctx, lines, opts) {
         for (let col = 0; col < 5; col++) {
           if (g[row][col] !== '#') continue;
           if (rnd() < missing) continue;
-          const x = x0 + (ci * 6 + col) * pitch + rs() * pitch * 0.08;
-          const y = y0 + row * pitch + rs() * pitch * 0.08 + droop;
+          let x = x0 + (ci * 6 + col) * pitch + (even ? 0 : rs() * pitch * 0.08);
+          let y = y0 + row * pitch + (even ? 0 : rs() * pitch * 0.08) + droop;
+          if (scramble > 0 && sr() < scramble * 0.3) { x += Math.round((sr() * 2 - 1) * 3) * pitch; y += Math.round((sr() * 2 - 1) * 2) * pitch; }
           const grad = (Math.cos(gradAng) * x + Math.sin(gradAng) * y) / r;
           let a = (0.86 + 0.12 * Math.min(C, 1.2)) - gradAmt * (0.5 + 0.5 * grad) - (row === weakRow ? weakAmt : 0) + rs() * 0.12 * flaw;
           a = Math.max(0.1 + 0.35 * Math.min(C, 1.5), Math.min(1, a));
-          const dr = dotR * (0.85 + rnd() * 0.3);
+          const dr = even ? dotR : dotR * (0.85 + rnd() * 0.3);
           ctx.fillStyle = INK(a);
           ctx.beginPath();
           ctx.arc(x, y, dr, 0, Math.PI * 2);
@@ -199,6 +215,14 @@ export function printCap(ctx, lines, opts) {
       }
     });
   });
+  if (scramble > 0) {
+    // stray dots: the glitch writes where nothing was
+    const wide = Math.max(...lines.map((l) => l.length * 6 - 1));
+    for (let k = 0, n = Math.round(scramble * 46); k < n; k++) {
+      const x = (Math.round(sr() * wide) - wide / 2) * pitch, y = (Math.round(sr() * rows) - rows / 2) * pitch;
+      ctx.fillStyle = INK(0.85); ctx.beginPath(); ctx.arc(x, y, dotR, 0, Math.PI * 2); ctx.fill();
+    }
+  }
   if (scratch) {
     // gone over, back and forth, until it is nearly gone
     const x0 = -((lines[scratch.li].length * 6 - 1) * pitch) / 2 + scratch.at * 6 * pitch, w = (scratch.len * 6 - 1) * pitch;
