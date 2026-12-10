@@ -248,7 +248,8 @@ export class Movers {
       // o.color, o.expr: a colour and a face of your own (the Debug buttons); else the trait's colour and a face at random
       const skin = SKINS.includes(o.color) ? o.color : tr.skin || pick(SKINS);
       const expr = EXPRESSIONS[o.expr] ? o.expr : pick(EXPRESSION_NAMES);
-      m = { kind, trait, text, skin, expr, color: SKIN_LOOK[skin].color, r: 0.05 * size * (text ? 1.18 : 1), t: 0, life: M.life * rand(0.85, 1.2), seed: rand(0, 100),
+      // (one with words is bigger, on a phone more so)
+      m = { kind, trait, text, skin, expr, color: SKIN_LOOK[skin].color, r: 0.05 * size * (text ? (this.lite ? 1.6 : 1.3) : 1), t: 0, life: M.life * rand(0.85, 1.2), seed: rand(0, 100),
         vx: 0, vy: 0, wx: 0, wy: 0, wT: 0, shock: 0, scared: 0, dodged: false, awake: trait !== 'asleep', kick: 0, tail: null, clipY: null,
         look: { x: 0, y: 0 }, lookAt: null, oh: 0 };
       // in from the left or the right, or up from behind the furniture
@@ -677,8 +678,10 @@ export class Movers {
       c.fillStyle = g; c.beginPath(); c.ellipse(0, 0, R, R * 1.18, 0, 0, TAU); c.fill();
       c.fillStyle = C[2]; c.beginPath(); c.moveTo(0, R * 1.16); c.lineTo(-u * 0.11, R * 1.42); c.lineTo(u * 0.11, R * 1.42); c.closePath(); c.fill();
     }
-    // the print: a saying, or the face
-    this._ink(c, u, b, (x2) => (b.text ? this._drawText(x2, b, u) : drawFace(x2, u, b.expr, b.look, b.oh)));
+    // the print: the face in worn black ink, or a saying in bold white letters edged in black (black ink alone could
+    // not be read at the size a balloon is, least of all on a phone)
+    if (b.text) this._drawText(c, b, u);
+    else this._ink(c, u, b, (x2) => drawFace(x2, u, b.expr, b.look, b.oh));
     c.restore();
   }
   // black ink printed on the rubber, a little worn: drawn on a scrap canvas, rubbed, then laid on
@@ -695,8 +698,8 @@ export class Movers {
     x.fillStyle = pat; x.fillRect(0, 0, S, S); x.globalCompositeOperation = 'source-over';
     c.save(); c.globalAlpha *= 0.9; c.drawImage(cv, 0, 0, S, S, -S / 2 / k, -S / 2 / k, S / k, S / k); c.restore();
   }
-  // a saying in place of a face, in the same black ink: up to five short lines, as big as fits. The cap writer's is in
-  // the plant's print.
+  // a saying in place of a face: up to five short lines, as big as fits, white with a black edge. The cap writer's is
+  // in the plant's typewriter print.
   _drawText(c, b, u) {
     const writer = b.trait === 'writer';
     if (!b.lines) {
@@ -708,11 +711,12 @@ export class Movers {
     c.font = font; c.textAlign = 'center'; c.textBaseline = 'middle';
     if (!b.fs) {
       const wide = Math.max(...b.lines.map((l) => c.measureText(l).width));
-      b.fs = Math.min(1.4 / wide * 100, 1.5 / (n * 1.05));      // (in balloon radii: no wider than 1.4, no taller than 1.5)
+      b.fs = Math.min(1.55 / wide * 100, 1.6 / (n * 1.02));      // (in balloon radii: no wider than 1.55, no taller than 1.6)
     }
     const fs = b.fs * u;
-    c.font = font.replace('100px', `${fs}px`); c.fillStyle = INK;
-    b.lines.forEach((l, i) => c.fillText(l, 0, (i - (n - 1) / 2) * fs * 1.02 - 0.04 * u));
+    c.font = font.replace('100px', `${fs}px`);
+    c.lineJoin = 'round'; c.strokeStyle = 'rgba(18,14,10,.92)'; c.lineWidth = fs * 0.2; c.fillStyle = '#fffaf0';
+    b.lines.forEach((l, i) => { const yy = (i - (n - 1) / 2) * fs * 1.0 - 0.04 * u; c.strokeText(l, 0, yy); c.fillText(l, 0, yy); });
   }
 }
 

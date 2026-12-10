@@ -1043,7 +1043,7 @@ async function main() {
   function hintForState() {
     if (g.intro || g.introRising) { setHint(''); return; }
     if (g.round) { setHint(''); return; }
-    if (g.state === 'ready' && g.bottle.twist?.skids > 0 && !g.bottle.open) setHint('A twist-off: press on the cap and drag it to the right, a few times');
+    if (g.state === 'ready' && g.bottle.twist?.skids > 0 && !g.bottle.open) setHint('A twist-off: press on the cap and drag it to the left, a few times');
     else if (g.state === 'ready' && g.bottle.stuck > 0 && !g.bottle.open) setHint('The cap is rusted on: lever it again');
     else if (g.state === 'ready') setHint(g.firstOpenDone ? '' : touch.on ? 'Take the opener by its handle and lift it to lever the cap off' : 'Put the opener on the edge of the cap, hold the mouse button, and lever it up');
     else if (g.state === 'hooked') setHint(g.firstOpenDone ? '' : 'Keep dragging up…');
@@ -1348,7 +1348,8 @@ async function main() {
     hintForState();
   }
   // Press on the cap of a twist-off and drag: up is a lever (the opener skids off), sideways is your hand twisting
-  // it. Dragging right loosens it. A hand only turns so far, so it takes a few drags: let go, grip again, drag again.
+  // it. Dragging left loosens it: the top of the cap under your finger goes left, so it turns anticlockwise seen from
+  // above, the way a real one comes off. A hand only turns so far, so it takes a few drags: let go, grip again, drag again.
   function updateTwist() {
     const b = g.bottle, tw = b.twist, gr = g.grip;
     if (!tw || !g.cap || b.open) { g.grip = null; return; }
@@ -1366,7 +1367,7 @@ async function main() {
       }
       if (gr.mode === 'twist') {
         const per = Math.max(0.03, R.twistDrag), drags = Math.max(1, R.twistDrags);
-        let d = (mouse.x - gr.lastX) / H(); gr.lastX = mouse.x;
+        let d = (gr.lastX - mouse.x) / H(); gr.lastX = mouse.x;        // (to the left is undoing it)
         d = clamp(d, -gr.used, per - gr.used);       // a wrist only turns so far before it has to let go
         gr.used += d;
         const before = tw.turn;

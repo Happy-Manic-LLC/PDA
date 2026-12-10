@@ -1381,6 +1381,9 @@
      ===================================================================================================================== */
   #frame { --pk: .75; --lk: .5; --sx0: 31%; --sy0: 13.5%; --sx1: 69%; --sy1: 90%; --capDim: .72; --packSize: 1.5; --receiptSize: 1; --bk: 1.35; --pe: calc(1em * var(--pk) * var(--hudk)); }
   #cashWrap, #bladder, :is(#btnRow, #btnRowR), #capDare, #callout, #strip, #round, #roundPops, #catTip, #throwTag, #rocketBtn { font-size: var(--pe); }
+  /* (the bottle rocket button in a round: it was too small to read) */
+  #rocketBtn { font-size: calc(var(--pe) * 2.1); }
+  #rocketBtn em { font-size: .8em; } #rocketBtn small { font-size: .72em; opacity: .85; }
   /* things that are gone: the dark pill, the yellow box, the brand tag beside the bottle, the tag over a shaken bottle,
      the mute pill (M, Settings and the tape deck still mute), the italic line under an announcement */
   #hint, #teach, #brand, #shakenTag, #musicCtl, #callout .fine { display: none !important; }
