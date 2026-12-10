@@ -339,6 +339,16 @@ export class Radio {
         if (v.lastT) v.deaf += Math.min(0.25, now - v.lastT);
         v.lastT = now;
         if (v.deaf > 3 && el.currentTime > 4) {
+          // the lighter copy goes out direct: change this song over to its MP3 now, from where it has got to, instead of
+          // leaving it out of reach of the volume until it ends (an iPhone will not let a page set an element's volume)
+          if (v.lite && !this.plainNoUse) {
+            const t = el.currentTime;
+            v.lite = false; v.deaf = 0; v.lastT = 0; this.songPlain = true;
+            console.info('Radio: the lighter copy is not coming through the mixer, changing over to the MP3 now:', key);
+            el.addEventListener('loadedmetadata', () => { try { el.currentTime = t; } catch { /* from the top, then */ } el.play().catch(() => {}); }, { once: true });
+            el.src = urlOf(key); el.load();
+            return;
+          }
           v.direct = true;
           if (v.lite) this.songPlain = !this.plainNoUse; else { this.songPlain = false; this.plainNoUse = true; }
           console.info(`Radio: this song is not coming through the mixer (${v.lite ? 'the lighter copy' : 'the MP3'}), working its own volume and mute:`, key);

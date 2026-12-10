@@ -1043,7 +1043,7 @@ async function main() {
   function hintForState() {
     if (g.intro || g.introRising) { setHint(''); return; }
     if (g.round) { setHint(''); return; }
-    if (g.state === 'ready' && g.bottle.twist?.skids > 0 && !g.bottle.open) setHint('A twist-off: press on the cap and drag it to the left, a few times');
+    if (g.state === 'ready' && g.bottle.twist?.skids > 0 && !g.bottle.open) setHint('A twist-off: press on the cap and drag it to the right, a few times');
     else if (g.state === 'ready' && g.bottle.stuck > 0 && !g.bottle.open) setHint('The cap is rusted on: lever it again');
     else if (g.state === 'ready') setHint(g.firstOpenDone ? '' : touch.on ? 'Take the opener by its handle and lift it to lever the cap off' : 'Put the opener on the edge of the cap, hold the mouse button, and lever it up');
     else if (g.state === 'hooked') setHint(g.firstOpenDone ? '' : 'Keep dragging up…');
@@ -1212,7 +1212,8 @@ async function main() {
   function tapBottle(y) {
     const b = g.bottle;
     capWriter.did('tap');
-    b.shaken = Math.max(1e-4, b.shaken - T.feel.settleTap / Math.max(0.2, T.feel.settleTime));   // (the same share per tap on a warm bottle)
+    const warm = b.type?.rule === 'warm' ? Math.max(0.2, T.rules.warmTap ?? 1) : 1;        // (a warm one: more per tap, see T.rules.warmTap)
+    b.shaken = Math.max(1e-4, b.shaken - warm * T.feel.settleTap / Math.max(0.2, T.feel.settleTime));
     b.fizz = Math.max(b.fizz, 1.6);
     sound.tap(clamp(y / BOTTLE_TOP, 0, 1));
     dingState.wobV += (mouse.x < toScreen(b.group.position).x ? -1 : 1) * 0.75;   // it rocks away from your finger
@@ -1348,8 +1349,7 @@ async function main() {
     hintForState();
   }
   // Press on the cap of a twist-off and drag: up is a lever (the opener skids off), sideways is your hand twisting
-  // it. Dragging left loosens it: the top of the cap under your finger goes left, so it turns anticlockwise seen from
-  // above, the way a real one comes off. A hand only turns so far, so it takes a few drags: let go, grip again, drag again.
+  // it. Dragging right loosens it. A hand only turns so far, so it takes a few drags: let go, grip again, drag again.
   function updateTwist() {
     const b = g.bottle, tw = b.twist, gr = g.grip;
     if (!tw || !g.cap || b.open) { g.grip = null; return; }
@@ -1367,7 +1367,7 @@ async function main() {
       }
       if (gr.mode === 'twist') {
         const per = Math.max(0.03, R.twistDrag), drags = Math.max(1, R.twistDrags);
-        let d = (gr.lastX - mouse.x) / H(); gr.lastX = mouse.x;        // (to the left is undoing it)
+        let d = (mouse.x - gr.lastX) / H(); gr.lastX = mouse.x;
         d = clamp(d, -gr.used, per - gr.used);       // a wrist only turns so far before it has to let go
         gr.used += d;
         const before = tw.turn;
@@ -2122,6 +2122,9 @@ async function main() {
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     backdrop.fit(camera);
+    // the room picture rides with the view, so the winning caps lying on its desk are put back on the same spot of it
+    // each frame while the view bobs (or they would bounce about on a desk that keeps still)
+    if (bob || g.bobbed) { g.bobbed = !!bob; tidyCaps(true); }
   }
 
   function updateLights() {
@@ -2250,7 +2253,8 @@ async function main() {
     applyUi(); tidyCaps(false);
     const cl = hudEl.classList, card = hud.el.card.classList.contains('on') && !hud.el.card.classList.contains('receipt') && !g.away;
     cl.toggle('capUp', (g.state === 'flipping' || g.state === 'inspect') && !g.round);
-    cl.toggle('bookOpen', !!(hud.bookletOpen || catView.isOpen || deck.isOpen || bagOpen || hud.settingsOpen || card));
+    // (not for the open backpack: the cash, the points and the rest stay put while you pick from it; only the strip steps out)
+    cl.toggle('bookOpen', !!(hud.bookletOpen || catView.isOpen || deck.isOpen || hud.settingsOpen || card));
     cl.toggle('spendsPoints', !!catView.isOpen);
     cl.toggle('awayNow', !!g.away);
     cl.toggle('introNow', !!(g.intro || g.introRising));
@@ -2379,7 +2383,7 @@ async function main() {
         g.hookable = mouse.down && gripNear();
         // a slow glint on the handle shows where to take hold, until the first cap is off
         if (!g.firstOpenDone) { opener.handlePoint(0.78, glint.position).addScaledVector(toCam, 0.7); glint.material.opacity = 0.3 + 0.22 * Math.sin(time * 5); }
-      } else if (!touch.on && !mouse.inside && canHook() && !g.round && !hudEl.classList.contains('bookOpen')) {
+      } else if (!touch.on && !mouse.inside && canHook() && !g.round && !hudEl.classList.contains('bookOpen') && !bagOpen) {
         // the mouse is away: the opener waits to the right of the bottle, inside the stage
         parked = true;
         const rim = toScreen(rimWorld()), R = T.ui.openerRest;
@@ -3968,8 +3972,9 @@ async function main() {
       const sp = room.sprites?.[it.id]?.states;
       list.push({ id: it.id, icon: it.icon, pic: it.picture || null, art: sp?.intact?.file ? [sp.intact.file, sp.broken?.file || ''] : null, u: a.u, v: a.v, size: (it.place.size || 1) * (far ? (backdrop.zoom || 1) : it.place.desk ? T.toys.size * (phoneUI() ? T.touch.toySize : 1) * (T.toys.stagger && toyRow.indexOf(it.id) % 2 ? 0.9 : 1) : 1), blur: far ? 1 - clamp(roundK, 0, 1) : 0, cls: cls.join(' '), n: st.n, tag: st.tag });
     }
-    // the cassettes you own lie by the boom box (the newest on top); one that is still on its way in a toast is not there yet
-    const pn = cassettes.count - tapesWaiting() - tapesFlying, pileP = pn > 0 && !gone ? pilePoint() : null;
+    // the cassettes you own are counted on the RADIO button (they no longer lie by the boom box: T.tapes.pile brings that back);
+    // one that is still on its way in a toast is not counted yet
+    const pn = cassettes.count - tapesWaiting() - tapesFlying, pileP = pn > 0 && !gone && T.tapes.pile ? pilePoint() : null;
     if (pileP) {
       const top = cassettes.newest;
       list.push({ id: `_tapes-${pn}-${top.id}`, html: casHtml(top), u: pileP.u, v: pileP.v, size: T.tapes.pileSize * (backdrop.zoom || 1), blur: 1 - clamp(roundK, 0, 1),
@@ -4000,16 +4005,16 @@ async function main() {
     stamps.set('cassettes', cassettes.count);
     writeSave(); logSoon();
   }
-  // the slam, as for a stamp, with the cassette on it: it flies off to the boom box
-  let tapesFlying = 0;        // slams on the screen right now: their cassettes have not reached the boom box yet
+  // the slam, as for a stamp, with the cassette on it: it flies off to the RADIO button, which hops as it lands
+  let tapesFlying = 0;        // slams on the screen right now: their cassettes have not reached the RADIO button yet
   function slamTape(c, how) {
     const S = T.stamps;
     tapesFlying++;
     hud.stampSlam({ name: c.name, cls: 'tapeToast', head: how === 'cap' ? 'A CASSETTE, FROM A LUCKY CAP!' : 'NEW CASSETTE SINGLE!', badge: casHtml(c),
-      line: say(`${cassettes.count - tapesWaiting() - tapesFlying + 1} OF ${cassettes.total} · CLICK THE BOOM BOX TO PLAY IT (T)`), hold: S.hold + 0.6, size: S.size, y: S.y,
+      line: say(`${cassettes.count - tapesWaiting() - tapesFlying + 1} OF ${cassettes.total} · PRESS RADIO TO PLAY IT${touch.on ? '' : ' (T)'}`), hold: S.hold + 0.6, size: S.size, y: S.y,
       onLand: () => shake.add(S.shake),
-      to: () => { const p = pilePoint(), f = $('hud').getBoundingClientRect(); return p ? { x: f.left + p.u * f.width, y: f.top + p.v * f.height } : null; },
-      onArrive: () => { tapesFlying = Math.max(0, tapesFlying - 1); sound.play('clunk', { gain: 0.4, rate: 1.4 }); } });
+      to: () => { const b = $('tapeBtn'), r = b?.getBoundingClientRect(); return r && r.width > 0 ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; },
+      onArrive: () => { tapesFlying = Math.max(0, tapesFlying - 1); sound.play('clunk', { gain: 0.4, rate: 1.4 }); hud.tapeBump(); } });
     sound.stamp(SLAM_MS / 1000 - 0.01);
   }
   // is the mouse on the boom box or its cassettes, with nothing in front that a click would go to instead?

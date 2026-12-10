@@ -307,7 +307,8 @@ export const DEFAULTS = {
     showTilt: 4,            // degrees the top leans to your right there
   },
   rules: {                  // the bottles that open differently (the "rule" of a type in config/bottles.json)
-    warmSettle: 2.5,        // a warm bottle takes this many times longer to settle if you leave it alone (tapping works as fast as ever)
+    warmSettle: 2.5,        // a warm bottle takes this many times longer to settle if you leave it alone...
+    warmTap: 2,             // ...and each tap on it knocks off this many times as much as on a shaken one (so tapping plainly hurries it)
     rustyLevers: 2,         // levers a rusty cap takes: all but the last only bend it
     rustyStiff: 1.25,       // how much further you drag to lever a rusty cap (1 = the same as any cap)
     rustyBend: 0.3,         // how bent the cap stays after a lever that did not open it (0-0.6)
@@ -345,6 +346,7 @@ export const DEFAULTS = {
   tapes: {
     bottles: 10,            // open this many bottles of a brand and its cassette single is yours
     capPoints: 250,         // the cassette cap pays this instead once you own every cassette
+    pile: false,            // the cassettes you own lie by the boom box too (off: they are only counted on the RADIO button)
     pileX: -0.012,          // the cassettes by the boom box: across from its left edge (of the room picture's width)
     pileY: -0.012,          // ...and down from its bottom edge (of the picture's height)
     pileSize: 0.5,          // ...and how big they are
@@ -451,7 +453,7 @@ export const DEFAULTS = {
     buttonsPhone: 1.5,
     capDim: 0.72,           // how much of the paper's brightness is left while a cap is held up to read
     packShow: 1.6,          // seconds a new six-pack stands on the stage when there is nothing to choose in it
-    packSize: 1.5,          // how big the six-pack is on the stage
+    packSize: 1.85,         // how big the six-pack is on the stage
     receiptSize: 1,         // how big the pack receipt is
     capRow: { x: 0.232, y: 0.945, gap: 0.0225, size: 0.46, max: 4 },          // winning caps: where the row starts, the step, how big (1 = full size), how many
     capRowPhone: { x: 0.215, y: 0.93, gap: 0.031, size: 0.5, max: 3 },

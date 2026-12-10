@@ -1395,8 +1395,11 @@
   #cash { transform: rotate(-2deg); }
   #cash .paper { border-width: .22em; border-radius: .6em; }
   /* (a long number or goal line is made smaller to fit, not cut off) */
-  #jet .val { font-size: calc(4.2em * var(--fit, 1)); top: 18.5%; }
-  #jet .sub { font-size: calc(1.05em * var(--fit, 1)); top: 61%; }
+  #jet .val { font-size: calc(4.2em * var(--fit, 1)); top: 23%; }
+  #jet .sub { font-size: calc(1.05em * var(--fit, 1)); top: 63.5%; }
+  /* (the cash card: CASH and the amount centred on the card, across and down) */
+  #cash .lbl { left: 50%; top: 1.27em; transform: translateX(-50%); }
+  #cash .val { left: 50%; top: .9em; transform: translateX(-50%); }
   #jet.saving .sub { font-size: calc(.95em * var(--fit, 1)); }
   /* (the number and the line under it are placed by the card's height, not their own size: a number made smaller to
      fit used to ride up, and a line made smaller rode up into it) */
@@ -1458,7 +1461,7 @@
   /* ---- top centre: one notice slot. The cap dare sits there; an announcement takes it for a few seconds. ---- */
   #capDare, #frame.compact #capDare { left: 50%; top: 1.6%; width: auto; max-width: 24em; padding: .22em .8em .3em; font-size: var(--pe); white-space: nowrap;
     transform: translateX(-50%) rotate(-1.5deg) scale(.5); }
-  #capDare.on { transform: translateX(-50%) rotate(-1.5deg) scale(1); }
+  #capDare.on, #frame.compact #capDare.on { transform: translateX(-50%) rotate(-1.5deg) scale(1); }      /* (the phone's rule above had kept it at half size) */
   #capDare .k { font-size: .72em; } #capDare b { font-size: 1.25em; }
   #hud.noticeBusy #capDare { opacity: 0; }
   #callout, #callout.aside { left: 50%; top: 1.2%; }
@@ -1468,6 +1471,13 @@
     text-align: center; font: normal 1.4em/1.14 Impact, 'Arial Black', sans-serif; letter-spacing: .02em; color: #16224a; background: linear-gradient(#ffd23a, #f4ac10); border: .12em solid #3a1c00; border-radius: .25em;
     filter: drop-shadow(0 .2em .15em rgba(0,0,0,.6)); opacity: 0; pointer-events: none; transition: opacity .2s; }
   #strip.on { opacity: 1; animation: stripIn .4s cubic-bezier(.2,1.5,.4,1); }
+  /* (bigger, to be read at a glance: the message strip, the cap dare and the announcements; more so on a phone) */
+  #strip, #frame.compact #strip { font-size: calc(var(--pe) * 2.15); max-width: 54%; }      /* (wider than the stage: below it, between the backpack and the toys, so most fit on one line) */
+  #capDare, #frame.compact #capDare, #callout { font-size: calc(var(--pe) * 1.5); }
+  html.touch #frame.compact #strip { font-size: calc(var(--pe) * 2.05); max-width: calc(var(--sx1) - var(--sx0)); }      /* (a phone: no wider than the stage, clear of the toys) */
+  html.touch #frame.compact #capDare { font-size: calc(var(--pe) * 1.6); }
+  html.touch #frame.compact #callout { font-size: calc(var(--pe) * 1.15); }
+  html.touch #frame.compact #capDare .k { font-size: .8em; }
   @keyframes stripIn { 0% { transform: translateX(-50%) translateY(110%) rotate(3deg); } 100% { transform: translateX(-50%) rotate(-1deg); } }
   #strip[data-level="warn"] { color: #fff6e4; background: linear-gradient(#e2332c, #a8121a); border-color: #4a0508; }
   #strip i { display: none; height: .22em; margin: .2em 0 .05em; border-radius: .11em; background: rgba(255,255,255,.3); overflow: hidden; }
@@ -1505,6 +1515,8 @@
   /* a book, a card or the backpack is open: no dare, no letters, no strip unless it warns, and only the money that book spends */
   #hud.bookOpen :is(#capDare, #letters, #ptTicks, #strip:not([data-level="warn"]), #cashWrap, #jet) { opacity: 0 !important; pointer-events: none !important; }
   #hud.bookOpen.spendsPoints #jet, #hud.bookOpen.spendsCash #cashWrap { opacity: 1 !important; }
+  #hud.bagOpen #strip:not([data-level="warn"]) { opacity: 0 !important; }
+  #hud:has(#statsCard.on) #capDare { opacity: 0 !important; }      /* (the pack receipt reaches up to where the cap dare is pinned) */
   /* the bathroom run, and the opening ad: only what they need */
   #hud.awayNow :is(#cashWrap, #jet, #letters, #ptTicks, :is(#btnRow, #btnRowR), #bladder, #capDare, #strip:not([data-level="warn"]), #callout, #pack, #prizes, #bag, #capJar, #catMark, #catTip, #parcel),
   #hud.introNow :is(:is(#btnRow, #btnRowR), #strip, #capDare) { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }

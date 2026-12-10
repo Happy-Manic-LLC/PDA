@@ -225,7 +225,7 @@ export class Hud {
                 <dt>The cap</dt><dd>The opener waits hooked on the cap. Take it by its handle and lift to pop it, so your hand is clear of the cap.</dd>
                 <dt>Tap</dt><dd>Tap the popped cap to read it. Tap again to put it down.</dd>
                 <dt>Tap the bottle</dt><dd>Settles a shaken one, a tap at a time.</dd>
-                <dt>Twist-off</dt><dd>Press on the cap and drag left, a few times.</dd>
+                <dt>Twist-off</dt><dd>Press on the cap and drag right, a few times.</dd>
                 <dt>Shooting round</dt><dd>Put your thumb down (on the cap is a good place) and slide it toward what you want to hit. The crosshair runs ahead of your thumb. Hold to steady, let go to throw.</dd>
                 <dt>Hold</dt><dd>Rest a finger on a toy, a prize, a stamp or a button to read what it is. Lifting it does nothing else.</dd>
                 <dt>Six-pack</dt><dd>Tap a bottle in it to pick the next one.</dd>
@@ -237,7 +237,7 @@ export class Hud {
                 <dt>Mouse</dt><dd>Put the opener on the front edge of the cap, hold the button and drag up to pop it.</dd>
                 <dt>Click</dt><dd>Grab the popped cap to read it. Click again to put it down.</dd>
                 <dt>Click the bottle</dt><dd>Settles a shaken one, a tap at a time.</dd>
-                <dt>Twist-off</dt><dd>Press on the cap and drag left, a few times.</dd>
+                <dt>Twist-off</dt><dd>Press on the cap and drag right, a few times.</dd>
                 <dt>Shooting round</dt><dd>Hold the button to steady your aim. Let go to throw.</dd>
                 <dt><kbd>1</kbd>–<kbd>6</kbd></dt><dd>Pick your next bottle (or click it in the six-pack).</dd>
                 <dt><kbd>R</kbd></dt><dd>Run to the bathroom.</dd>
@@ -347,7 +347,7 @@ export class Hud {
       this.el.cashVal.textContent = cashT;
       this.el.jetVal.textContent = ptsT;
       // a number that has outgrown its sticker is made smaller, never cut off (only looked at when it gains or loses a digit)
-      if (cashT.length !== this._cashLen && this.el.cash.offsetWidth) { this._cashLen = cashT.length; fitLine(this.el.cashVal, this.el.cash.offsetWidth * 0.95 - this.el.cashVal.offsetLeft); }
+      if (cashT.length !== this._cashLen && this.el.cash.offsetWidth) { this._cashLen = cashT.length; fitLine(this.el.cashVal, this.el.cash.offsetWidth * 0.84); }      // (it is centred on the card)
       if (ptsT.length !== this._ptsLen && this.el.jet.offsetWidth) { this._ptsLen = ptsT.length; this._fitWide(this.el.jetVal); }
       // nearly empty, but never invisible: a sliver of red is the joke
       const f = Math.min(1, s.points / Math.max(1, this.goalItem ? this.goalItem.price : this.goal));      // toward the circled thing, or the jet
@@ -1171,6 +1171,7 @@ export class Hud {
     this.el.tapeN.textContent = `${n}/${total}`;
     b.classList.toggle('shown', !!shown); b.classList.toggle('off', !!off);
   }
+  tapeBump() { const b = this.el.tapeBtn; if (b) restart(b, 'bump'); }
   setStamps(n, total) {
     this.el.stampN.textContent = `${n}/${total}`;
     const b = this.el.stampBtn;

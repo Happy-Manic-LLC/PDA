@@ -113,6 +113,7 @@ export function buildGui(sound, hooks = {}) {
     fill();
     const R = T.rules, ru = bt.addFolder('Warm, rusty and twist-off: how they open').close();
     ru.add(R, 'warmSettle', 1, 6, 0.1).name('Warm: settles this many times slower if left alone');
+    ru.add(R, 'warmTap', 1, 4, 0.1).name('Warm: each tap settles it this many times more');
     ru.add(R, 'rustyLevers', 1, 4, 1).name('Rusty cap: levers it takes (new bottles)');
     ru.add(R, 'rustyStiff', 0.6, 2.5, 0.05).name('Rusty cap: how stiff the lever is');
     ru.add(R, 'rustyBend', 0, 0.6, 0.01).name('Rusty cap: how bent it stays after a lever');
@@ -573,6 +574,7 @@ export function buildGui(sound, hooks = {}) {
   const tp = gui.addFolder('Cassettes & the tape deck').close();
   tp.add(T.tapes, 'bottles', 1, 50, 1).name('Bottles of a brand that earn its cassette');
   tp.add(T.tapes, 'capPoints', 0, 2000, 10).name('The cassette cap pays this once you own them all');
+  tp.add(T.tapes, 'pile').name('Cassettes also lie by the boom box');
   tp.add(T.tapes, 'pileX', -0.1, 0.1, 0.001).name('Cassettes by the boom box: across');
   tp.add(T.tapes, 'pileY', -0.1, 0.1, 0.001).name('Cassettes by the boom box: down');
   tp.add(T.tapes, 'pileSize', 0.2, 2, 0.01).name('Cassettes by the boom box: size');
