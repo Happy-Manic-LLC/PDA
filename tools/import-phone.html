@@ -17,7 +17,7 @@
 Run the game with <code>npm start</code> first, then open this page from it (<code>/tools/import-phone.html</code>).
 Run it again whenever the backdrop or the radio's music changes. Nothing here changes the full-size files.</p>
 <ul>
-  <li><b>Backdrop</b>: <code>assets/img/room-empty.webp</code>, made 2000 pixels wide, to <code>assets/img/room-empty-2k.webp</code>.</li>
+  <li><b>Backdrop</b>: <code>assets/img/room-v2.webp</code>, made 2000 pixels wide, to <code>assets/img/room-v2-2k.webp</code>.</li>
   <li><b>Icons</b>: the game's own cap, liner up, to <code>assets/img/icons</code> (for the home screen, see <code>manifest.webmanifest</code>).</li>
   <li><b>Music</b>: every file in <code>assets/audio/radio</code>, written again as Opus in a WebM file at a lower bitrate, to
     <code>assets/audio/radio-lite</code>, with a list of them in <code>lite.json</code>. A phone that can play them takes these; one that cannot takes the MP3s.
@@ -47,16 +47,16 @@ window.job = { busy: false, done: [], failed: [], bytes: { plate: 0, icons: 0, m
 // ---------- the backdrop ----------
 async function makePlate() {
   const W = +$('#bw').value || 2000, q = +$('#bq').value || 0.8;
-  const src = 'assets/img/room-empty.webp';
+  const src = 'assets/img/room-v2.webp';
   const [img, head] = await Promise.all([loadImg('../' + src + '?' + Date.now()), fetch('../' + src, { cache: 'no-store' })]);
   const before = (await head.arrayBuffer()).byteLength;
   const c = document.createElement('canvas'); c.width = W; c.height = Math.round(img.naturalHeight * W / img.naturalWidth);
   const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, c.width, c.height);
   const blob = await toBlob(c, 'image/webp', q);
-  await save('assets/img/room-empty-2k.webp', blob);
+  await save('assets/img/room-v2-2k.webp', blob);
   job.bytes.plate = blob.size;
-  log(`Backdrop: ${img.naturalWidth}x${img.naturalHeight} (${kb(before)}) -> ${c.width}x${c.height} (${kb(blob.size)})  assets/img/room-empty-2k.webp`);
-  show(c, `room-empty-2k.webp ${c.width}x${c.height} ${kb(blob.size)}`);
+  log(`Backdrop: ${img.naturalWidth}x${img.naturalHeight} (${kb(before)}) -> ${c.width}x${c.height} (${kb(blob.size)})  assets/img/room-v2-2k.webp`);
+  show(c, `room-v2-2k.webp ${c.width}x${c.height} ${kb(blob.size)}`);
 }
 
 // ---------- the icons ----------

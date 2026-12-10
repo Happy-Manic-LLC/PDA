@@ -304,7 +304,8 @@ export class Backdrop {
 
   // layout editor: show another picture (the old room) on top, to line things up against
   setOverlay(image, amt) {
-    if (image && !this.overlay) {
+    if (image && this.overlay?.image !== image) {
+      this.overlay?.dispose();
       const t = new THREE.Texture(image);
       t.colorSpace = THREE.SRGBColorSpace; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true;
       this.overlay = t; this.mat.uniforms.overlayMap.value = t;

@@ -3,7 +3,8 @@
     "Where the cut-out things stand in the room. Edit with the layout editor: tuning panel (Tab) > Room layout > Edit the room layout, then Save.",
     "x, y: where it stands (floor things: the middle of its base; wall things: its middle), as fractions of the picture from the top left.",
     "h: its height as a fraction of the picture's height. z: layer (higher is in front). flip: mirrored.",
-    "nudge: per kind, how far the destroyed picture is shifted to line up with the intact one (in units of the thing's height)."
+    "nudge: per kind, how far the destroyed picture is shifted to line up with the intact one (in units of the thing's height).",
+    "A thing whose sprite is not in assets/img/targets yet is kept here and turns up once its art is imported. The crate is one: put targets/crate.png in the project folder (intact on the left, destroyed on the right), run tools/import-art.html, and it stands at the lower left of the desk and takes the empties."
   ],
   "things": [
     {
@@ -170,6 +171,14 @@
       "y": 0.305,
       "h": 0.276,
       "z": 7
+    },
+    {
+      "id": "crate",
+      "sprite": "crate",
+      "x": 0.115,
+      "y": 0.735,
+      "h": 0.38,
+      "z": 30
     }
   ],
   "nudge": {}

@@ -18,7 +18,8 @@ Run the game with <code>npm start</code> first, then open this page from it. Eac
 <div class="grid" id="grid"></div>
 <script type="module">
 // ---------- settings ----------
-const PLATE_SRC = 'room-plate-empty_upscale.webp';   // the empty room
+const PLATE_SRC = 'room-plate-v2_upscale.webp';      // the empty room (the one before it, room-plate-empty_upscale.webp, is kept in the game as assets/img/room-empty.webp for the layout editor)
+const PLATE_OUT = 'assets/img/room-v2.webp';         // the copy the game loads
 const PLATE_WIDTH = 3840;                            // width of the copy the game loads
 const SPRITE_DIR = 'targets';                        // one sheet per thing: intact on the left, destroyed on the right
 const SPRITE_MAX = 512;                              // longest side of the intact sprite in the game copy (px)
@@ -47,8 +48,9 @@ async function importPlate() {
   const x = c.getContext('2d'); x.imageSmoothingQuality = 'high';
   x.drawImage(img, 0, 0, w, h);
   const blob = await toBlob(c, 'image/webp', 0.88);
-  await save('assets/img/room-empty.webp', blob);
-  log(`Backdrop: ${img.naturalWidth} x ${img.naturalHeight} -> assets/img/room-empty.webp ${w} x ${h}, ${(blob.size / 1e6).toFixed(2)} MB`);
+  await save(PLATE_OUT, blob);
+  window.plateBytes = blob.size;
+  log(`Backdrop: ${img.naturalWidth} x ${img.naturalHeight} -> ${PLATE_OUT} ${w} x ${h}, ${(blob.size / 1e6).toFixed(2)} MB`);
 }
 
 // ---------- sprites ----------

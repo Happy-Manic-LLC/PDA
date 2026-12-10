@@ -5,7 +5,8 @@
     "writer: the balloon with the cap writer's printing on it. fromAct = the act it may first turn up in, chance = per balloon wave.",
     "hides: places a balloon can rise from behind, as a spot on the room picture (u across, v down, 0 to 1): the top edge of the thing.",
     "waves: the recipes a round picks from (one wave, or two from the third round on). from = the first round it may appear in, weight = how often (1 = normal).",
-    "A wave's movers: kind is balloon, plane or soldier; count is how many; a balloon's traits are picked at random from the list (happy, sad, smug, nervous, asleep, saying), so list one twice to make it likelier."
+    "A wave's movers: kind is balloon, plane or soldier; count is how many; a balloon's traits are picked at random from the list (happy, sad, smug, nervous, asleep, saying), so list one twice to make it likelier.",
+    "An army man's rank (private, corporal, sergeant, lieutenant, captain) is drawn by the sliders' 'how often' unless the wave gives its own list: \"ranks\": [\"lieutenant\", \"captain\"] picks from that list instead (again, one named twice is twice as likely). What each rank pays, its size and its speed are sliders (Shooting round > Moving targets > Army men by rank)."
   ],
   "sayings": [
     "POP ME",
@@ -31,6 +32,7 @@
     { "name": "a sad one in the bunch", "from": 2, "weight": 2, "movers": [{ "kind": "balloon", "count": 4, "traits": ["happy", "sad", "saying", "nervous"] }] },
     { "name": "a paper airplane", "from": 2, "weight": 2, "movers": [{ "kind": "plane", "count": 1 }] },
     { "name": "the smug one and a sleeper", "from": 3, "weight": 2, "movers": [{ "kind": "balloon", "count": 4, "traits": ["happy", "smug", "saying", "asleep", "nervous"] }] },
+    { "name": "an officer and his men", "from": 3, "weight": 1, "movers": [{ "kind": "soldier", "count": 1, "ranks": ["sergeant", "lieutenant", "lieutenant", "captain"] }, { "kind": "soldier", "count": 3, "ranks": ["private", "private", "corporal"] }] },
     { "name": "air raid", "from": 4, "weight": 1.5, "movers": [{ "kind": "plane", "count": 2 }, { "kind": "soldier", "count": 3 }] },
     { "name": "a party", "from": 5, "weight": 1.5, "movers": [{ "kind": "balloon", "count": 6, "traits": ["happy", "sad", "smug", "nervous", "asleep", "saying", "saying"] }] },
     { "name": "everything at once", "from": 6, "weight": 1, "movers": [{ "kind": "balloon", "count": 4, "traits": ["happy", "sad", "smug", "nervous", "asleep", "saying"] }, { "kind": "plane", "count": 1 }, { "kind": "soldier", "count": 2 }] }

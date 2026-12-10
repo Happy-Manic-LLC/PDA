@@ -71,7 +71,7 @@ export function buildGui(sound, hooks = {}) {
   const loop = gui.addFolder('Loop (drink, pack, deposit)').close();
   loop.add(f, 'drinkSeconds', 0.3, 3, 0.05).name('Drink time (s)');
   loop.add(f, 'drinkTilt', 0, 1.2, 0.01).name('Drink tip toward you');
-  loop.add(f, 'tossSeconds', 0.15, 1.5, 0.01).name('Toss into crate time (s)');
+  loop.add(f, 'tossSeconds', 0.15, 1.5, 0.01).name('Toss the empty away: time (s)');
   loop.add(f, 'packSize', 1, 12, 1).name('Bottles per pack (next pack)');
   loop.add(f, 'depositCents', 0, 50, 1).name('Deposit per empty (cents)');
 
@@ -162,7 +162,6 @@ export function buildGui(sound, hooks = {}) {
   pr.add(f, 'settleTap', 0, 1.5, 0.01).name('Each tap on the bottle saves (s)');
   pr.add(f, 'jitterErratic', 0, 3, 0.01).name('Jitter jerkiness (sudden jerks)');
   pr.add(f, 'shakeBite', 0, 1, 0.01).name('Shake difficulty (how much it gets in your way)');
-  pr.add(f, 'packStatsPause').name('Stats card pauses at end of pack');
   pr.add(f, 'fullAt', 1, 24, 1).name('Full after (bottles)');
   pr.add(f, 'fullHalfLife', 30, 1200, 10).name('Fullness half-life (s)');
   pr.add(f, 'hookGrip', 0.05, 1.5, 0.01).name('Hook grip (cm of shake before it misses)');
@@ -213,23 +212,68 @@ export function buildGui(sound, hooks = {}) {
     mv.add(M, 'life', 4, 30, 0.5).name('A balloon stays (s)');
     mv.add(M, 'maxBalloons', 1, 10, 1).name('Balloons up at once, at most');
     mv.add(M, 'maxBalloonsPhone', 1, 10, 1).name('...on a phone');
-    for (const [k, n] of [['happy', 'happy balloon'], ['sad', 'sad balloon'], ['smug', 'smug balloon'], ['nervous', 'nervous balloon'], ['asleep', 'sleeping balloon'], ['saying', 'balloon with a saying'], ['plane', 'paper airplane'], ['soldier', 'army man']]) mv.add(M, k, 0, 1000, 5).name('Points: ' + n);
+    for (const [k, n] of [['happy', 'happy balloon'], ['sad', 'sad balloon'], ['smug', 'smug balloon'], ['nervous', 'nervous balloon'], ['asleep', 'sleeping balloon'], ['saying', 'balloon with a saying'], ['plane', 'paper airplane']]) mv.add(M, k, 0, 1000, 5).name('Points: ' + n);
+    mv.add(M, 'soldierSize', 0.1, 0.4, 0.01).name('Army men: how tall a private is (of the screen)');
+    const rk = mv.addFolder('Army men by rank').close();
+    for (const [id, R] of Object.entries(M.ranks)) {
+      const n = id[0].toUpperCase() + id.slice(1);
+      rk.add(R, 'points', 0, 1000, 5).name(n + ': points');
+      rk.add(R, 'often', 0, 20, 0.5).name(n + ': how often (against the others)');
+      rk.add(R, 'size', 0.5, 1.5, 0.01).name(n + ': size (1 = a private)');
+      rk.add(R, 'speed', 0.5, 2.5, 0.01).name(n + ': speed (1 = a private)');
+    }
     mv.add(M, 'multiBonus', 0, 300, 5).name('Bonus: each extra one with the same cap');
     mv.add(M, 'roundMax', 100, 6000, 50).name('The most they pay in one round');
     mv.add(M, 'deskV', 0.6, 0.95, 0.01).name("Where the desk's edge is (army men land here)");
   }
   rd.add({ go: () => hooks.fillJar() }, 'go').name('Fill the jar (round after this bottle)');
   rd.add({ go: () => hooks.roundNow() }, 'go').name('Shooting round now');
+  // ---------- screen layout (UI pass 1): the stage, the paper's size, the desk homes, the boxes ----------
+  {
+    const ad = gui.addFolder('Opening ad (new players, or ?intro)').close();
+    ad.add(T.intro, 'line1', 0, 2, 0.05).name('WIN A FIGHTER JET! comes down at (s after the click)');
+    ad.add(T.intro, 'line2', 0.2, 4, 0.05).name('FOR ONLY 7,000,000 POINTS at');
+    ad.add(T.intro, 'cap', 0.4, 6, 0.05).name('The JUST DRINK. cap at');
+    ad.add(T.intro, 'hold', 0.8, 6, 0.05).name('Seconds from the cap to the game starting');
+    ad.add(T.intro, 'radio').name('The radio comes in with the cap');
+    const U = T.ui, sl = gui.addFolder('Screen layout (the stage, the paper, the boxes)').close();
+    sl.add(U, 'boxes').name('Show the boxes (red = an overlap)').onChange((v) => hooks.uiBoxes(v));
+    const st = sl.addFolder('The stage: computer').close(), sp = sl.addFolder('The stage: phone').close();
+    for (const [fo, o] of [[st, U.stage], [sp, U.stagePhone]]) {
+      fo.add(o, 'x0', 0.1, 0.5, 0.005).name('Left edge'); fo.add(o, 'x1', 0.5, 0.9, 0.005).name('Right edge');
+      fo.add(o, 'y0', 0, 0.4, 0.005).name('Top edge'); fo.add(o, 'y1', 0.6, 1, 0.005).name('Bottom edge');
+    }
+    sl.add(U, 'paper', 0.5, 1.1, 0.01).name('Paper size: computer');
+    sl.add(U, 'paperPhone', 0.6, 1.2, 0.01).name('Paper size: phone');
+    sl.add(U, 'letters', 0.3, 1, 0.01).name('FIGHTER JET strip size');
+    sl.add(U, 'buttons', 0.8, 2, 0.01).name('Button row size: computer'); sl.add(U, 'buttonsPhone', 0.8, 1.6, 0.01).name('Button row size: phone');
+    sl.add(U, 'capDim', 0.3, 1, 0.01).name('Paper brightness while a cap is read');
+    sl.add(U, 'packSize', 0.8, 2.2, 0.05).name('Six-pack size on the stage');
+    sl.add(U, 'packShow', 0, 4, 0.1).name('Seconds a new six-pack shows (no choice)');
+    sl.add(U, 'receiptSize', 0.7, 1.4, 0.01).name('Pack receipt size');
+    const cr = sl.addFolder('Winning caps row').close();
+    cr.add(U.capRow, 'x', 0.1, 0.35, 0.002).name('Starts at (across)'); cr.add(U.capRow, 'y', 0.8, 0.99, 0.002).name('...and down');
+    cr.add(U.capRow, 'gap', 0.015, 0.06, 0.001).name('From one cap to the next'); cr.add(U.capRow, 'size', 0.3, 1, 0.01).name('Cap size'); cr.add(U.capRow, 'max', 1, 8, 1).name('How many');
+    const op = sl.addFolder('Opener at rest (mouse away)').close();
+    op.add(U.openerRest, 'x', 0, 0.2, 0.005).name('Right of the cap'); op.add(U.openerRest, 'y', -0.2, 0.2, 0.005).name('Below the cap'); op.add(U.openerRest, 'angle', 0, 1.6, 0.01).name('How far the handle hangs');
+    const dk = sl.addFolder('Desk homes').close();
+    dk.add(T.bag, 'x', 0.05, 0.4, 0.005).name('Backpack: across'); dk.add(T.bag, 'size', 0.5, 1.2, 0.01).name('Backpack: size');
+    dk.add(T.toys, 'x', 0.5, 0.9, 0.005).name('Toys: first one, across'); dk.add(T.toys, 'y', 0.6, 0.97, 0.005).name('Toys: down');
+    dk.add(T.toys, 'gap', 0.03, 0.1, 0.001).name('Toys: from one to the next'); dk.add(T.toys, 'size', 0.6, 1.5, 0.01).name('Toys: size');
+    dk.add(T.jar, 'x', 0.6, 0.97, 0.005).name('Jar: across'); dk.add(T.jar, 'y', 0.4, 0.9, 0.005).name('Jar: down'); dk.add(T.jar, 'size', 0.6, 1.6, 0.01).name('Jar: size');
+  }
   // ---------- room layout ----------
   const ed = hooks.editor;
   const rl = gui.addFolder('Room layout (the things you can hit)').close();
-  const rs = { edit: false, shapes: false, view: false, old: 0, add: hooks.spriteNames()[0] || '' };
+  const rs = { edit: false, shapes: false, view: false, old: 0, oldPic: Object.keys(ed.oldRooms)[0], add: hooks.spriteNames()[0] || '' };
   const editC = rl.add(rs, 'edit').name('Edit the room layout').onChange((v) => { if (ed.on !== v) ed.toggle(v); });
   ed.onToggle = (v) => { rs.edit = v; editC.updateDisplay(); };
   ed.onShapes = (v) => { rs.shapes = v; };
   rl.add(rs, 'shapes').name('Show hit shapes').onChange((v) => { ed.showShapes = v; }).listen();
   rl.add(rs, 'view').name('View as in a round (pushed in)').onChange((v) => { ed.roundView = v; });
-  rl.add(rs, 'old', 0, 1, 0.01).name('Old room picture on top').onChange((v) => ed.setOverlay(v));
+  const oldC = rl.add(rs, 'old', 0, 1, 0.01).name('Old room picture on top').onChange((v) => ed.setOverlay(v, ed.oldRooms[rs.oldPic]));
+  const oldP = rl.add(rs, 'oldPic', Object.keys(ed.oldRooms)).name('...which old room').onChange((k) => ed.setOverlay(rs.old, ed.oldRooms[k]));
+  ed.onOverlay = (amt, src) => { rs.old = amt; rs.oldPic = Object.keys(ed.oldRooms).find((k) => ed.oldRooms[k] === src) || rs.oldPic; oldC.updateDisplay(); oldP.updateDisplay(); };   // (the O key)
   rl.add(rs, 'add', hooks.spriteNames()).name('Thing to add');
   rl.add({ add: () => ed.add(rs.add) }, 'add').name('Add it (turns editing on)');
   rl.add({ brk: () => ed.breakAll(true) }, 'brk').name('Break everything (check the destroyed pictures)');
@@ -396,6 +440,9 @@ export function buildGui(sound, hooks = {}) {
     flick: 'Flick (firing a cap)', glass: 'Impact: glass breaking', metal: 'Impact: metal struck', metal_ping: 'Impact: metal ping (ricochet)', wood: 'Impact: wood struck',
     crash: 'Impact: crash (heavy fall with debris)', hit_generic: 'Impact: plain hit', whoosh_hit: 'Impact: whoosh then hit', squeak: 'Blow-up chair: squeak', puncture: 'Blow-up chair: puncture',
     tv_on: 'TV: switches on', tv_off: 'TV: switches off', tv_static_loop: 'TV: static (loops for the rest of the round)',
+    balloonPop: 'Balloon: pop', balloonSad: 'Balloon: the sad one\'s whine as it pops', balloonDodge: 'Balloon: the smug one dodges',
+    balloonUp: 'Balloon: blown up (the first balloon of a round)', soldierHit: 'Army man: grunt when hit', soldierCall: 'Army men: the call as the first one drops in',
+    soldierRank: 'Army men: bugle when a lieutenant or captain goes down',
   };
   for (const [role, files] of Object.entries(SOUND_FILES)) {
     const r = T.sound.roles[role];
@@ -621,6 +668,22 @@ export function buildGui(sound, hooks = {}) {
   }
 
   const dbg = gui.addFolder('Debug').close();
+  // ---------- the UI review: every screen state, pictured ----------
+  {
+    const ur = dbg.addFolder('UI review (screenshots of every screen state)').close();
+    const um = { msg: 'Saves into the ui-review folder beside the game folder', state: hooks.uiStates()[0], dir: 'after' };
+    const umC = () => umCtl.updateDisplay();
+    ur.add({ go: async () => {
+      um.msg = 'Working: about two minutes, in a hidden browser…'; umC();
+      try { const r = await fetch(`api/ui-review?dir=${encodeURIComponent(um.dir)}`, { method: 'POST' }); const t = (await r.text()).trim().split('\n'); um.msg = r.ok ? t.find((l) => l.startsWith('Saved')) || 'Done' : t.pop() || 'It did not run'; }
+      catch { um.msg = 'Needs the game started with npm start (not the hosted copy)'; }
+      umC();
+    } }, 'go').name('📸 Screenshot every state (desktop and phone)');
+    ur.add(um, 'dir', ['after', 'check']).name('Into the folder');
+    ur.add(um, 'state', hooks.uiStates()).name('One state');
+    ur.add({ go: async () => { um.msg = `Going to: ${um.state}…`; umC(); um.msg = (await hooks.uiState(um.state)) || `Showing: ${um.state}`; umC(); } }, 'go').name('Show that state here');
+    const umCtl = ur.add(um, 'msg').name('').disable();
+  }
   if (hooks.resetProgress) dbg.add({ c: () => hooks.resetProgress() }, 'c').name('Reset progress (fresh start for the next tester)');
   if (hooks.showLog) dbg.add({ c: () => hooks.showLog() }, 'c').name('Playtest sessions (copy as text)');
   if (hooks.newBottle) dbg.add(hooks, 'newBottle').name('Skip to a fresh bottle');
@@ -665,7 +728,8 @@ export function buildGui(sound, hooks = {}) {
       const say = (s) => { dmsg.msg = s; dmsgCtl.updateDisplay(); };
       for (const [trait, name] of [['happy', 'the happy balloon'], ['sad', 'the sad balloon'], ['smug', 'the smug balloon'], ['nervous', 'the nervous balloon'], ['asleep', 'the sleeping balloon'], ['saying', 'a balloon with a saying'], ['writer', "the cap writer's balloon"]]) dbg.add({ c: () => say(hooks.spawnMover('balloon', trait)) }, 'c').name('Moving target: ' + name);
       dbg.add({ c: () => say(hooks.spawnMover('plane')) }, 'c').name('Moving target: a paper airplane');
-      dbg.add({ c: () => say(hooks.spawnMover('soldier')) }, 'c').name('Moving target: a parachute army man');
+      dbg.add({ c: () => say(hooks.spawnMover('soldier')) }, 'c').name('Moving target: a parachute army man (any rank)');
+      for (const rank of ['private', 'corporal', 'sergeant', 'lieutenant', 'captain']) dbg.add({ c: () => say(hooks.spawnMover('soldier', rank)) }, 'c').name('Moving target: a ' + rank);
       dbg.add({ c: () => say(hooks.spawnMover('wave')) }, 'c').name('Moving target: a full wave of everything (frame-rate check)');
       dbg.add({ c: async () => say(await hooks.reloadMovers()) }, 'c').name('Reload movers.json');
     }
@@ -716,7 +780,9 @@ export function buildGui(sound, hooks = {}) {
 
   gui.hide();
   // the "Opened 12 · last 3.1s" line under the cash tag is a debug readout: only with the panel open
-  const toggle = () => { gui._hidden ? gui.show() : gui.hide(); document.body.classList.toggle('debugOpen', !gui._hidden); };
+  // (the "Tab: tuning panel" note at the corner shows only once debug is on: the panel has been opened, or the page was loaded with ?debug)
+  if (new URLSearchParams(location.search).has('debug')) document.body.classList.add('debugOn');
+  const toggle = () => { gui._hidden ? gui.show() : gui.hide(); document.body.classList.toggle('debugOpen', !gui._hidden); document.body.classList.add('debugOn'); };
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Tab' || e.key === '`') { e.preventDefault(); toggle(); }
   });

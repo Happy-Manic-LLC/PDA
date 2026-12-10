@@ -202,7 +202,9 @@ export class Room {
   setLayout(layout) {
     for (const t of this.things) t.dispose();
     this.things = [];
-    this.layout = { ...layout, things: (layout.things || []).filter((d) => this.sprites[d.sprite]).map((d) => ({ ...d })), nudge: { ...(layout.nudge || {}) } };
+    // (waiting: a thing whose sprite has not been imported yet. It is kept, and saved again with the rest, so it turns up once the art is there.)
+    const all = (layout.things || []).map((d) => ({ ...d }));
+    this.layout = { ...layout, things: all.filter((d) => this.sprites[d.sprite]), waiting: all.filter((d) => !this.sprites[d.sprite]), nudge: { ...(layout.nudge || {}) } };
     for (const d of this.layout.things) this.things.push(new Thing(this, d));
     this.backdrop.dirty = true;
   }
@@ -228,7 +230,8 @@ export class Room {
       || this.bg.find((t) => u >= t.rect[0] && u <= t.rect[2] && v >= t.rect[1] && v <= t.rect[3]) || null;
   }
   // how many different kinds of thing there are to hit
-  get total() { return new Set([...this.things.map((t) => t.kind), ...this.bg.map((t) => t.kind)]).size; }
+  // (canHit: main.js leaves out what a round's view never shows)
+  get total() { const ok = this.canHit || (() => true); return new Set([...this.things.filter(ok).map((t) => t.kind), ...this.bg.map((t) => t.kind)]).size; }
 
   // returns true if this hit broke something
   hit(target, now) {

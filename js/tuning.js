@@ -3,6 +3,7 @@
 
 // numbered files of one impact role, in assets/audio/impacts
 const imp = (name, n) => Array.from({ length: n }, (_, i) => `impacts/${name}_${String(i + 1).padStart(2, '0')}`);
+const mv = (name, n) => Array.from({ length: n }, (_, i) => `movers/${name}_${String(i + 1).padStart(2, '0')}`);
 export const SOUND_FILES = {
   pop: ['pop_01', 'pop_02', 'pop_03', 'pop_04', 'pop_05'],
   open: ['open_01', 'open_02', 'open_03', 'open_04'],
@@ -34,9 +35,17 @@ export const SOUND_FILES = {
   tv_on: imp('tv_on', 1),
   tv_off: imp('tv_off', 1),
   tv_static_loop: imp('tv_static_loop', 1),
+  // the balloons and army men of a shooting round (assets/audio/movers; a name with its own ending keeps it)
+  balloonPop: [...mv('balloon_pop', 5), 'movers/balloon_pop_06.wav'],
+  balloonSad: mv('balloon_sad', 2),
+  balloonDodge: mv('balloon_dodge', 3),
+  balloonUp: mv('balloon_up', 4),
+  soldierHit: mv('soldier_hit', 4),
+  soldierCall: mv('soldier_call', 2),
+  soldierRank: mv('soldier_rank', 2),
 };
 // roles whose files are not .wav (the burps are the original MP3 downloads, level-matched in the game)
-export const FILE_EXT = { burp: 'mp3', heart: 'mp3', flush: 'mp3', pee: 'mp3', ricochet: 'mp3', tink: 'mp3', run: 'mp3', door: 'mp3' };
+export const FILE_EXT = { balloonPop: 'mp3', balloonSad: 'mp3', balloonDodge: 'mp3', balloonUp: 'mp3', soldierHit: 'mp3', soldierCall: 'mp3', soldierRank: 'mp3', burp: 'mp3', heart: 'mp3', flush: 'mp3', pee: 'mp3', ricochet: 'mp3', tink: 'mp3', run: 'mp3', door: 'mp3' };
 export const SYNTH_ROLES = ['punch', 'psst', 'creak', 'hook', 'flip', 'lose', 'win', 'slip', 'coin', 'pack', 'ding', 'steps', 'squirm', 'whoosh', 'boing', 'thud', 'buzz', 'clatter', 'deflate', 'shards', 'clean', 'tap', 'stamp', 'fuse', 'launch', 'boom', 'crackle', 'outside', 'zip', 'twang', 'gurgle', 'bang', 'crumple', 'plastic', 'pet'];
 
 function soundDefaults() {
@@ -79,6 +88,13 @@ function soundDefaults() {
   roles.wood.volume = 0.6;
   roles.crash.volume = 0.6;
   roles.hit_generic.volume = 0.6;
+  Object.assign(roles.balloonPop, { volume: 0.9, pitchVar: 0.1 });
+  roles.balloonSad.volume = 0.45;
+  roles.balloonDodge.volume = 0.6;
+  roles.balloonUp.volume = 0.4;
+  Object.assign(roles.soldierHit, { volume: 0.6, pitchVar: 0.08 });
+  Object.assign(roles.soldierCall, { volume: 0.45, pitchVar: 0.02 });
+  Object.assign(roles.soldierRank, { volume: 0.55, pitchVar: 0 });
   roles.whoosh_hit.volume = 0.5;
   roles.squeak.volume = 0.6;
   roles.puncture.volume = 0.7;
@@ -106,6 +122,14 @@ function soundDefaults() {
 }
 
 export const DEFAULTS = {
+  // the opening ad (new players only, or ?intro): seconds from the click to each line coming down
+  intro: {
+    line1: 0.15,            // WIN A FIGHTER JET!
+    line2: 0.95,            // FOR ONLY 7,000,000 POINTS
+    cap: 1.75,              // the cap that says JUST DRINK.
+    hold: 2.1,              // seconds the finished ad stays up after the cap starts down, before the game begins by itself
+    radio: true,            // the radio comes in as the cap lands (off: it starts after your first bottle, as it used to)
+  },
   feel: {
     leverResistance: 1.0,   // how far you drag (fraction of screen height ~0.22 at 1.0) for a full lever
     stiffening: 1.2,        // how much harder it gets near the end of the drag
@@ -133,7 +157,7 @@ export const DEFAULTS = {
     gasAt: 0.9,             // how far through the lever (0-1) the seal breaks and gas hisses out
     drinkSeconds: 1.0,      // how long the bottle takes to drain (glug)
     drinkTilt: 0.45,        // how far the bottle tips toward you while drinking (radians)
-    tossSeconds: 0.45,      // the empty flying off into the crate
+    tossSeconds: 0.45,      // the empty flying off to the left (into the crate, once there is one)
     packSize: 6,            // bottles per pack
     depositCents: 5,        // paid per empty returned
     dingSpeed: 25,          // cm/s the opener has to be moving to ding the glass when it crosses the bottle
@@ -217,7 +241,16 @@ export const DEFAULTS = {
     asleep: 70,             // ...the sleeper
     saying: 70,             // ...one with a saying on it
     plane: 280,             // ...a paper airplane
-    soldier: 110,           // ...a parachute army man
+    // the parachute army men, by rank: points for one, how often that rank drops in (against the others), its size and
+    // how fast it comes down (against a private's). Privates are common, slow and pay the least; captains are rare.
+    ranks: {
+      private: { points: 90, often: 10, size: 1, speed: 1 },
+      corporal: { points: 110, often: 6, size: 0.95, speed: 1.1 },
+      sergeant: { points: 135, often: 4, size: 0.9, speed: 1.2 },
+      lieutenant: { points: 165, often: 2.5, size: 0.86, speed: 1.32 },
+      captain: { points: 200, often: 1.5, size: 0.82, speed: 1.45 },
+    },
+    soldierSize: 0.2,       // how tall a private is, canopy and all, as a part of the screen's height
     multiBonus: 40,         // extra points for each one after the first popped by the same cap
     roundMax: 2200,         // the most the moving targets pay in one round (in the same points as above); past it each pays 1
     deskV: 0.8,             // how far down the frame the desk's edge is: where army men land and scraps fall to
@@ -268,7 +301,7 @@ export const DEFAULTS = {
     arriveFirst: 1.3,       // extra seconds the first time a brand turns up (its name is shown)
     arriveEase: 0.5,        // seconds the move from the whole-bottle view to the cap view takes
     showX: -3.5,            // where the bottle is in the whole-bottle view (cm): sideways,
-    showY: 1,               // up,
+    showY: -0.8,            // up (low enough that the cap stays under the notice slot at the top of the screen),
     showZ: -5,              // and toward you (smaller = further off, so more of it fits)
     showLean: 2,            // degrees the top leans toward you there
     showTilt: 4,            // degrees the top leans to your right there
@@ -390,38 +423,59 @@ export const DEFAULTS = {
     readFade: 0.2,          // ...and how much of the desk things (toys, jar, backpack, stickers) still shows
     capInk: 1.6,            // how bold the print under the cap is there (never fainter than Cap print contrast)
     // where the things on the desk stand on the smallest phone, when the HUD is at its biggest (in between, in between):
-    toysX: 0.548, toysGap: 0.055,              // the toy row starts a little further left and stands closer together
-    jarX: 0.72, jarY: 0.6, jarSize: 1.05,      // the jar: no further right than this, and always left of where the six-pack panel comes up
-    jarAside: true,                            // ...and it steps out of the way while a bottle is up in your hand (it is back once the cap is off)
-    bagX: 0.27, bagSize: 0.86,                 // the backpack clears the bigger heart monitor
+    toysX: 0.772, toysGap: 0.0635, toysY: 0.87,  // the toy row on the smallest phone: 44 pixels from one toy to the next
+    jarX: 0.9, jarY: 0.7, jarSize: 1.0,          // the jar: at the right, clear of the stage and of the buttons under the points
+    jarAside: false,                           // (it used to step out of the way of the bottle in your hand: it no longer stands there)
+    bagX: 0.105, bagSize: 0.8,                 // the backpack: the bottom left corner
   },
   // how much is drawn when the frame rate drops (js/main.js: updateQuality)
   perf: {
     auto: 'phones',         // who gets it: 'phones' (touch screens only), 'always' or 'off'
     minFps: 50,             // below this for about four seconds, one step down
   },
-  // the toys (the things you click: stress ball, pet, fortune ball, headphones) stand in a row on the desk, to the
-  // right of the bottle. Any prize with "desk": 1 in its place (config/catalogue.json) is one of them.
+  // Screen layout (UI pass 1). Everything on screen is the room, the desk or the paper. The stage is the middle of the
+  // desk: one thing is on it at a time (the bottle and opener, the cap held up, the pack receipt, or the six-pack).
+  // Nothing from the paper layer lies over it and no desk thing rests in it. All of it is in fractions of the picture
+  // (0 = left or top edge, 1 = right or bottom). Tab > Screen layout shows the boxes.
+  ui: {
+    stage: { x0: 0.31, y0: 0.135, x1: 0.69, y1: 0.9 },        // the stage on a computer
+    stagePhone: { x0: 0.3, y0: 0.15, x1: 0.745, y1: 0.87 },   // ...and on a phone held sideways (wider to the right: the opener's handle lies there)
+    paper: 0.75,            // how big the paper is on a computer (1 = as big as before this pass)
+    paperPhone: 0.9,        // ...and on a phone (there it is also made bigger by Touch > hudMin, to stay readable)
+    letters: 1,             // the FIGHTER JET strip under the points (1 = as big as before); it grows for a moment on a new letter
+    buttons: 1.35,          // the four buttons under the cash, against the rest of the paper (1 = the same scale)
+    buttonsPhone: 1.15,
+    capDim: 0.72,           // how much of the paper's brightness is left while a cap is held up to read
+    packShow: 1.6,          // seconds a new six-pack stands on the stage when there is nothing to choose in it
+    packSize: 1.5,          // how big the six-pack is on the stage
+    receiptSize: 1,         // how big the pack receipt is
+    capRow: { x: 0.232, y: 0.945, gap: 0.0225, size: 0.46, max: 4 },          // winning caps: where the row starts, the step, how big (1 = full size), how many
+    capRowPhone: { x: 0.215, y: 0.93, gap: 0.031, size: 0.5, max: 3 },
+    openerRest: { x: 0.085, y: -0.06, angle: 1.25 },   // where the opener waits when the mouse is away: its head this far right of the cap's rim and this far below it (fractions of the picture), its handle hanging down by this angle (radians)
+    boxes: false,           // draw the stage and every item's box; a red box overlaps something it should not
+  },
+  // the toys (the things you click: stress ball, pet, fortune ball, headphones) stand in one row at the right front of
+  // the desk, below the jar. Any prize with "desk": 1 in its place (config/catalogue.json) is one of them.
   toys: {
-    x: 0.595,               // where the first one stands, across the view (0 = left edge, 1 = right)
-    y: 0.795,               // ...and down it (the middle of the toy)
-    gap: 0.063,             // from one toy to the next
-    stagger: 0.055,         // every other toy stands this much further back (and is drawn a little smaller)
-    size: 1.18,             // how big they all are
+    x: 0.784,               // where the first one stands, across the view (0 = left edge, 1 = right)
+    y: 0.92,                // ...and down it (the middle of the toy)
+    gap: 0.053,             // from one toy to the next
+    stagger: 0,             // every other toy stands this much further back (0 = one straight row)
+    size: 0.86,             // how big they all are
   },
   // the cap jar: a glass jar on the desk, at the right, that fills with the losing caps
   jar: {
     x: 0.905,               // where it stands, across the view
-    y: 0.64,                // ...and down it (the bottom of the jar)
+    y: 0.7,                 // ...and down it (the bottom of the jar)
     size: 1.3,
   },
   // the backpack holds what you use up and what is simply working: rockets, antacids, the bucket, the slingshot, the
   // wrist brace. It stands below the bottom edge of the view, by your chair, with only its top showing and the zip
   // open a little.
   bag: {
-    x: 0.245,               // where it is, across the bottom of the view (0 = left edge, 1 = right): clear of the heart monitor
-    peek: 0.42,             // how much of it shows above the bottom edge (0.42 = the top 42%; 1 = all of it)
-    size: 1,                // how big it is (the fan of things grows with it)
+    x: 0.052,               // where it is, across the bottom of the view (0 = left edge, 1 = right): the bottom left corner
+    peek: 0.45,             // how much of it shows above the bottom edge (0.42 = the top 42%; 1 = all of it)
+    size: 1.06,             // how big it is (the fan of things grows with it)
   },
   // the cap writer: someone at the bottling plant writes every cap (the lines: config/capwriter.json; the rest: js/capwriter.js)
   writer: {

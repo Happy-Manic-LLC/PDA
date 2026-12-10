@@ -7,9 +7,16 @@ const r4 = (x) => Math.round(x * 10000) / 10000;
 const HELP = [
   'ROOM LAYOUT   click a thing to pick it · drag to move · mouse wheel to scale (Shift = fine)',
   'arrows nudge (Shift = 10x) · [ and ] layer back / forward · F flip · D duplicate · Delete remove',
-  'B show it destroyed (then Alt+arrows line the destroyed picture up) · H hit shapes · Z round view · O old room on top',
+  'B show it destroyed (then Alt+arrows line the destroyed picture up) · H hit shapes · Z round view',
+  'O an old room on top: the room before this one, then the first room with its things painted in, then off',
   'Ctrl+S save · Esc drop the selection, Esc again to leave',
 ].join('\n');
+
+// the room pictures there have been, to lay over the one in use and see what moved
+export const OLD_ROOMS = {
+  'The room before this one (crate and envelopes on the desk)': 'assets/img/room-empty.webp',
+  'The first room, with its things painted in': 'assets/img/room-plate.png',
+};
 
 export class RoomEditor {
   constructor(room, backdrop, { canvas, frame, setHint, onExit, canEdit }) {
@@ -17,6 +24,7 @@ export class RoomEditor {
     this.on = false; this.sel = null; this.drag = null;
     this.showShapes = false; this.roundView = false; this.overlayAmt = 0; this.unsaved = false; this.msg = '';
     this.onToggle = null;
+    this.oldRooms = OLD_ROOMS; this.oldRoom = Object.values(OLD_ROOMS)[0];
     const o = document.createElement('canvas');
     o.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none;z-index:40';
     frame.appendChild(o); this.overlay = o; this.ctx = o.getContext('2d');
@@ -88,7 +96,13 @@ export class RoomEditor {
     if (k === 'Escape') { done(); if (this.sel) this.sel = null; else this.toggle(false); return; }
     if (k === 'h') { done(); this.showShapes = !this.showShapes; this.onShapes?.(this.showShapes); return; }
     if (k === 'z') { done(); this.roundView = !this.roundView; return; }
-    if (k === 'o') { done(); this.setOverlay(this.overlayAmt > 0 ? 0 : 0.5); return; }
+    if (k === 'o') {
+      done();
+      const list = Object.values(OLD_ROOMS), at = this.overlayAmt > 0 ? list.indexOf(this.oldRoom) : -1;
+      if (at + 1 < list.length) this.setOverlay(this.overlayAmt > 0 ? this.overlayAmt : 0.5, list[at + 1]); else this.setOverlay(0, list[0]);
+      this.onOverlay?.(this.overlayAmt, this.oldRoom);
+      return;
+    }
     if (!t) return;
     const d = t.d, arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
     if (arrows && e.altKey) {
@@ -117,14 +131,14 @@ export class RoomEditor {
     this.sel = this.room.add(sprite, r4(c.u), r4(c.v));
     this.touch(this.sel);
   }
-  setOverlay(amt) {
-    this.overlayAmt = amt;
-    if (amt > 0 && !this.backdrop.overlay && !this._loadingOld) {
-      this._loadingOld = true;
+  setOverlay(amt, src = this.oldRoom) {
+    this.overlayAmt = amt; this.oldRoom = src;
+    if (amt > 0 && this._oldShown !== src && this._oldLoading !== src) {
+      this._oldLoading = src;
       const i = new Image();
-      i.onload = () => this.backdrop.setOverlay(i, this.overlayAmt);
-      i.onerror = () => { this.msg = 'Could not load assets/img/room-plate.png (the old room picture)'; };
-      i.src = 'assets/img/room-plate.png';
+      i.onload = () => { if (this._oldLoading === src) this._oldLoading = null; if (this.oldRoom !== src) return; this._oldShown = src; this.backdrop.setOverlay(i, this.overlayAmt); };
+      i.onerror = () => { if (this._oldLoading === src) this._oldLoading = null; this.msg = `Could not load ${src} (the old room picture)`; };
+      i.src = src;
     }
   }
   breakAll(broken) {
@@ -135,7 +149,7 @@ export class RoomEditor {
 
   async save() {
     const L = this.room.layout;
-    const data = { _help: L._help, things: L.things, nudge: L.nudge };
+    const data = { _help: L._help, things: [...L.things, ...(L.waiting || [])], nudge: L.nudge };
     try {
       const r = await fetch('api/save-room', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
       if (!r.ok) throw new Error(await r.text());
@@ -163,7 +177,7 @@ export class RoomEditor {
       const R = T.round, z = this.roundView ? Math.max(1, R.zoom) : 1, half = 0.5 / z, b = this.backdrop;
       b.sharp = 1; b.zoom = z;
       b.center.set(this.roundView ? clamp(R.centerX, half, 1 - half) : 0.5, this.roundView ? clamp(R.centerY, half, 1 - half) : 0.5);
-      b.overlayAmt = b.overlay ? this.overlayAmt : 0;
+      b.overlayAmt = b.overlay && this._oldShown === this.oldRoom ? this.overlayAmt : 0;
     }
     if (!show) return;
     const o = this.overlay, dpr = window.devicePixelRatio || 1, w = Math.round(o.clientWidth * dpr), h = Math.round(o.clientHeight * dpr);

@@ -16,7 +16,7 @@
     "  pop (a bottle is opened): kind (clean, sloppy, plain = not judged, foam = foamed over), brand (the bottle type id from bottles.json), bpm (heart rate), twist (true for a twisted-off cap), streak.",
     "  cap (you read what is under a cap): id (from prizes.json), win (true or false), countCap (true if it mentions your bottle count), letter, ruined (foamed over, unreadable), lost (a golden cap voided by a sloppy pop), writer (true for one of the cap writer's).",
     "  round (a shooting round ends): shots, hits, misses, broke (things broken), points, combo (best run of hits), balloons (popped), planes (paper airplanes hit), soldiers (army men shot down), escaped (balloons that got away).",
-    "  hit (a cap hits something in a round): thing (its kind from targets.json, or fly, balloon, plane, soldier), trait (a balloon's: happy, sad, smug, nervous, asleep, saying, writer), broke (true if that broke it).",
+    "  hit (a cap hits something in a round): thing (its kind from targets.json, or fly, balloon, plane, soldier), trait (a balloon's: happy, sad, smug, nervous, asleep, saying, writer), rank (an army man's: private, corporal, sergeant, lieutenant, captain), broke (true if that broke it).",
     "  pet (the digital pet starts its death scene): stage (dying).",
     "  run (a bathroom run ends): bottles, late (true if you did not make it), held (how full, 0 to 100).",
     "  skid (the opener skids off a twist-off): brand.   bend (a rusty cap bends without opening): brand.   slip (the opener slips off the cap).",
@@ -25,7 +25,8 @@
     "Stats (numbers kept in the save, over every visit):",
     "  bottles (opened ever), cleanPops, packs (six-packs finished), rounds (shooting rounds played), runs (bathroom runs), lateRuns (runs you did not make),",
     "  bestRun (most bottles in one bathroom run), peakBpm (highest heart rate ever), brands / brandsTotal (different brands opened / brands there are),",
-    "  cassettes / cassettesTotal (cassette singles owned / there are), capMessages / capMessagesTotal (different cap messages read), writerAct (the furthest act of the cap writer's story a cap has been read in, 1 to 4), petRow (most bottles in a row the digital pet was not left hungry), letters / lettersTotal (different letters of the word you hold), thingsBroken / thingsTotal (different things in the room you have broken at least once)."
+    "  cassettes / cassettesTotal (cassette singles owned / there are), capMessages / capMessagesTotal (different cap messages read), writerAct (the furthest act of the cap writer's story a cap has been read in, 1 to 4), petRow (most bottles in a row the digital pet was not left hungry), letters / lettersTotal (different letters of the word you hold), thingsBroken / thingsTotal (different things in the room you have broken at least once).",
+    "  One number starts again at nothing with every visit: ranksVisit (different ranks of army man hit since the page was opened), against ranksTotal (the ranks there are)."
   ],
   "stamps": [
     {
@@ -108,6 +109,15 @@
       "hidden": true,
       "reward": { "points": 30 },
       "condition": { "on": "pet", "when": { "stage": "dying" } }
+    },
+    {
+      "id": "chain_of_command",
+      "name": "CHAIN OF COMMAND",
+      "description": "Shoot down one army man of every rank, private to captain, in a single sitting.",
+      "kind": "skill",
+      "hidden": true,
+      "reward": { "points": 120 },
+      "condition": { "stat": "ranksVisit", "min": "ranksTotal" }
     },
     {
       "id": "partys_over",

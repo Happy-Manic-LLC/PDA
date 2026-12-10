@@ -13,6 +13,7 @@ const { exec } = require('child_process');
 
 const ROOT = __dirname;
 const DEBUG = process.argv.includes('--debug');
+let uiReviewBusy = false;
 const LAN = process.argv.includes('--lan');
 const TUNING = path.join(ROOT, 'config', 'tuning.json');
 const ROOM = path.join(ROOT, 'config', 'room.json');
@@ -128,6 +129,20 @@ const server = http.createServer((req, res) => {
         console.log('Wrote', rel, size, 'bytes');
         send(res, 200, '{"ok":true}', MIME['.json']);
       } catch (e) { send(res, 500, String(e)); }
+    });
+    return;
+  }
+
+  // The UI review (Tab > Debug > UI review): steps the game through every screen state in a hidden browser of its own
+  // and saves a screenshot of each, at desktop size and at phone landscape size, in ../ui-review/<dir>. It takes a
+  // couple of minutes; the answer is what the tool printed. (tools/ui-review.mjs; "before" is kept, never overwritten.)
+  if (req.method === 'POST' && url.pathname === '/api/ui-review') {
+    const dir = (url.searchParams.get('dir') || 'after').replace(/[^a-z0-9_-]/gi, '') || 'after';
+    if (uiReviewBusy) return send(res, 409, 'A UI review is already running.');
+    uiReviewBusy = true;
+    require('child_process').execFile(process.execPath, [path.join(ROOT, 'tools', 'ui-review.mjs'), dir], { cwd: ROOT, timeout: 15 * 60 * 1000, maxBuffer: 4 << 20 }, (err, out, errOut) => {
+      uiReviewBusy = false;
+      send(res, err ? 500 : 200, String(out || '') + (err ? String(errOut || err.message) : ''));
     });
     return;
   }

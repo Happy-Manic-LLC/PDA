@@ -24,6 +24,7 @@
     "poster": { "name": "THE JET POSTER", "points": 100, "sounds": ["hit_generic"], "say": "RIGHT IN THE JET!", "react": "swing", "shadow": 0.6 },
     "boombox": { "name": "BOOMBOX", "points": 80, "sounds": ["crash"], "say": "TURN IT UP!", "react": "hop" },
     "tv": { "name": "THE TV", "points": 75, "sounds": ["glass", "tv_on"], "loop": "tv_static_loop", "loopEnd": "tv_off", "say": "CHANNEL CHANGED!", "react": "static" },
+    "crate": { "name": "CRATE OF EMPTIES", "points": 90, "sounds": ["wood", "glass"], "say": "CLINK!", "react": "rock" },
     "chair": { "name": "BLOW-UP CHAIR", "points": 50, "sounds": ["puncture", "squeak", "deflate"], "say": "PSSSSHH...", "react": "deflate" }
   },
   "targets": [
@@ -34,6 +35,6 @@
     { "id": "dresser", "name": "DRESSER", "rect": [0.82, 0.3, 1, 0.53], "points": 30, "sounds": ["wood"], "say": "KNOCK KNOCK!", "react": "jiggle" },
     { "id": "window", "name": "WINDOW", "rect": [0, 0, 0.17, 0.25], "points": 25, "sounds": ["tink"], "say": "TINK!", "react": "jiggle" },
     { "id": "posters", "name": "THE POSTERS", "rect": [0.182, 0, 0.474, 0.23], "points": 20, "sounds": ["thud"], "say": "THWAP!", "react": "swing" },
-    { "id": "bed", "name": "THE BED", "rect": [0.21, 0.21, 0.535, 0.5], "points": 10, "sounds": ["thud"], "say": "LOST IN THE BLANKETS", "react": "squash" }
+    { "id": "bed", "name": "THE BED", "rect": [0.13, 0.21, 0.535, 0.5], "points": 10, "sounds": ["thud"], "say": "LOST IN THE BLANKETS", "react": "squash" }
   ]
 }

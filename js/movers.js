@@ -1,9 +1,10 @@
 // Moving targets in a shooting round: balloons, paper airplanes, parachute army men (and how the fly is drawn).
 //
 // Everything here is drawn in code on the flat layer over the room (js/fxlayer.js), so a face or a shape is changed
-// by editing one small function below: FACES for the balloons, drawPlane, drawSoldier, drawFly. What a balloon may
-// say and which movers a round gets are in config/movers.json; what they pay and how fast they go are sliders
-// (T.movers in js/tuning.js).
+// by editing one small function below: FACES for the balloons, drawPlane, drawFly. The army men are pictures
+// (assets/img/movers, packed by tools/import-movers.html from the art in targets/movers). What a balloon may say and
+// which movers a round gets are in config/movers.json; what they pay and how fast they go are sliders (T.movers in
+// js/tuning.js).
 //
 // Positions are in "frame heights": x runs 0 to the frame's width / height, y runs 0 (top) to 1 (bottom). The game
 // (js/main.js) tells this file when a round starts and ends, where the crosshair is, where a cap is about to land
@@ -165,54 +166,15 @@ function drawCrumple(c, L, p) {
   c.fillStyle = '#f7c21b'; c.beginPath(); c.arc(0.07 * L, 0.06 * L, 0.03 * L, 0, TAU); c.fill();
 }
 
-// ---------- the parachute army man ----------
-// At the origin = the soldier's middle; u = his height in pixels. state: fall, drop (chute gone), down (hit and
-// lying there), landed (made it: saluting on his stand).
-const GREEN = '#3f7d3a', GREEN_D = '#28552a';
-function drawSoldier(c, u, p) {
-  const man = (salute) => {
-    c.fillStyle = GREEN; c.strokeStyle = GREEN_D; c.lineWidth = Math.max(1, 0.035 * u); c.lineJoin = 'round'; c.lineCap = 'round';
-    // legs, body, head, helmet
-    c.beginPath(); c.moveTo(-0.13 * u, 0.1 * u); c.lineTo(-0.17 * u, 0.5 * u); c.lineTo(-0.05 * u, 0.5 * u); c.lineTo(0, 0.2 * u); c.lineTo(0.05 * u, 0.5 * u); c.lineTo(0.17 * u, 0.5 * u); c.lineTo(0.13 * u, 0.1 * u); c.closePath(); c.fill(); c.stroke();
-    c.beginPath(); c.rect(-0.15 * u, -0.22 * u, 0.3 * u, 0.36 * u); c.fill(); c.stroke();
-    c.beginPath(); c.arc(0, -0.33 * u, 0.1 * u, 0, TAU); c.fill(); c.stroke();
-    c.beginPath(); c.arc(0, -0.36 * u, 0.14 * u, Math.PI, TAU); c.closePath(); c.fill(); c.stroke();
-    // arms: one on the rifle, the other at his side or up at the helmet
-    c.lineWidth = 0.09 * u; c.strokeStyle = GREEN;
-    c.beginPath(); c.moveTo(-0.15 * u, -0.16 * u); c.lineTo(-0.27 * u, 0.08 * u); c.stroke();
-    c.beginPath(); c.moveTo(0.15 * u, -0.16 * u);
-    if (salute) { c.lineTo(0.3 * u, -0.2 * u); c.lineTo(0.14 * u, -0.38 * u); } else c.lineTo(0.27 * u, 0.08 * u);
-    c.stroke();
-    c.lineWidth = 0.05 * u; c.strokeStyle = GREEN_D; c.beginPath(); c.moveTo(-0.3 * u, 0.2 * u); c.lineTo(-0.2 * u, -0.5 * u); c.stroke();     // the rifle
-  };
-  if (p.state === 'landed') {
-    // on his stand, saluting
-    c.fillStyle = GREEN_D; c.beginPath(); c.ellipse(0, 0.52 * u, 0.3 * u, 0.07 * u, 0, 0, TAU); c.fill();
-    man(true); return;
-  }
-  if (p.state === 'down') { c.rotate(p.lie); man(false); return; }
-  const open = p.state === 'fall';
-  // the canopy: open and scalloped, or a streamer flapping above him
-  const top = -1.25 * u, w = 0.62 * u;
-  c.strokeStyle = 'rgba(40,40,30,.7)'; c.lineWidth = Math.max(1, 0.02 * u);
-  if (open) {
-    for (const sx of [-1, -0.5, 0.5, 1]) { c.beginPath(); c.moveTo(sx * w, top + 0.32 * u); c.lineTo(sx * 0.13 * u, -0.2 * u); c.stroke(); }
-    for (let i = 0; i < 4; i++) {
-      c.fillStyle = i % 2 ? '#f4ecd6' : '#8fa86a';
-      c.beginPath(); c.moveTo(0, top - 0.02 * u);
-      c.quadraticCurveTo((-1 + i * 0.5) * w, top - 0.06 * u, (-1 + i * 0.5) * w, top + 0.32 * u);
-      c.quadraticCurveTo((-0.75 + i * 0.5) * w, top + 0.22 * u, (-0.5 + i * 0.5) * w, top + 0.32 * u);
-      c.quadraticCurveTo((-0.5 + i * 0.5) * w, top - 0.06 * u, 0, top - 0.02 * u);
-      c.fill(); c.stroke();
-    }
-  } else {
-    c.fillStyle = '#8fa86a';
-    c.beginPath(); c.moveTo(-0.08 * u, -0.3 * u);
-    for (let i = 1; i <= 6; i++) c.lineTo((i % 2 ? 0.16 : -0.12) * u + Math.sin(p.t * 22 + i) * 0.05 * u, (-0.3 - i * 0.17) * u);
-    c.lineTo(0.08 * u, -0.3 * u); c.closePath(); c.fill(); c.stroke();
-  }
-  man(false);
-}
+// ---------- the parachute army men ----------
+// Pictures: tools/import-movers.html packs the art in the project's targets/movers folder into one picture and a list
+// (assets/img/movers). For each of the five ranks there is a canopy and a body. The two were painted on one canvas, so
+// drawn from the same point they make the whole soldier: that point is the top of the canopy, where he swings from.
+// The list gives each piece's place from that point, in units of the whole soldier's height.
+export const RANKS = ['private', 'corporal', 'sergeant', 'lieutenant', 'captain'];     // lowest to highest
+const piece = (c, img, p, U) => c.drawImage(img, p.x, p.y, p.w, p.h, p.at[0] * U, p.at[1] * U, p.at[2] * U, p.at[3] * U);
+const smooth = (t) => t * t * (3 - 2 * t);
+const lerp = (a, b, k) => a + (b - a) * k;
 
 // ---------- the movers ----------
 export class Movers {
@@ -223,6 +185,7 @@ export class Movers {
     this.list = []; this.scraps = []; this.queue = [];
     this.on = false; this.t = 0; this.A = 16 / 9; this.H = 600;
     this.stats = this._stats();
+    this.art = null;          // the army men's pictures (loadArt)
   }
   _stats() { return { balloons: 0, planes: 0, soldiers: 0, escaped: 0, came: 0, sad: 0, landed: 0, seen: { balloon: 0, plane: 0, soldier: 0 } }; }
   // config/movers.json
@@ -266,12 +229,13 @@ export class Movers {
     return { ...this.stats };
   }
   // everything away at once (the view has gone back to the desk)
-  stop() { this.list = []; this.scraps = []; this.queue = []; this._later = []; this._writerUp = false; this.on = false; this.ending = false; }
+  stop() { this.list = []; this.scraps = []; this.queue = []; this._later = []; this._writerUp = false; this._heard = {}; this.on = false; this.ending = false; }
   get busy() { return this.list.length > 0 || this.scraps.length > 0; }
   get balloonsUp() { return this.list.filter((m) => m.kind === 'balloon' && !m.dead && !m.out).length; }
 
   // ---------- making them ----------
-  // kind: balloon, plane or soldier. trait (a balloon's): happy, sad, smug, nervous, asleep, saying or writer.
+  // kind: balloon, plane or soldier. trait: a balloon's (happy, sad, smug, nervous, asleep, saying or writer) or an
+  // army man's rank (private, corporal, sergeant, lieutenant, captain; left out, one is drawn by how often each comes).
   spawn(kind, trait = null, o = {}) {
     const M = T.movers, A = this.A, size = M.size;
     let m = null;
@@ -292,10 +256,20 @@ export class Movers {
       m = { kind, r: 0.055 * size, L: 0.13 * size, t: 0, seed: rand(0, 100), x: left ? -0.08 : A + 0.08, y: rand(0.14, 0.4), dir: left ? 0 : Math.PI, th: left ? 0 : Math.PI,
         v: 0.5 * M.speed * rand(0.9, 1.15), loopAt: Math.random() < 0.7 ? rand(0.25, 0.6) * A : -1, loop: 0, loopDir: Math.random() < 0.5 ? 1 : -1, state: 'fly' };
     } else if (kind === 'soldier') {
-      m = { kind, r: 0.06 * size, u: 0.1 * size, t: 0, seed: rand(0, 100), x: o.x ?? rand(0.12, 0.88) * A, y: -0.2, x0: 0, vy: 0.085 * M.speed * rand(0.85, 1.15), sway: 0, state: 'fall', lie: 0 };
-      m.x0 = m.x;
+      if (!this.art) return null;                    // (the pictures did not load)
+      const rank = RANKS.includes(trait) ? trait : this._rank(o.ranks), R = M.ranks?.[rank] || {};
+      // U: his whole height, canopy and all. A higher rank is a little smaller and comes down faster.
+      const U = (M.soldierSize || 0.2) * size * (R.size || 1) * (this.art.ranks[rank]?.tall || 1);
+      m = { kind, rank, name: rank.toUpperCase(), U, r: U * 0.33, t: 0, seed: rand(0, 100), x0: o.x ?? rand(0.12, 0.88) * A, px: 0, py: -U * 1.05,
+        vy: 0.085 * M.speed * (R.speed || 1) * rand(0.9, 1.1), amp: rand(0.16, 0.26), sway: 0, state: 'fall', x: 0, y: 0 };
+      m.px = m.x0; this._soldierMid(m);
     }
-    if (m) { this.list.push(m); this.stats.came++; this.stats.seen[kind]++; }
+    if (m) {
+      this.list.push(m); this.stats.came++; this.stats.seen[kind]++;
+      // the first balloon of a round is heard being blown up; the first army man comes with a call
+      const first = kind === 'balloon' ? 'balloonUp' : kind === 'soldier' ? 'soldierCall' : '';
+      if (first && !(this._heard ||= {})[first]) { this._heard[first] = true; this.sound?.play?.(first, { pan: clamp((m.x ?? m.x0) / this.A * 2 - 1, -1, 1) * 0.6 }); }
+    }
     return m;
   }
   _wave(w) {
@@ -312,6 +286,7 @@ export class Movers {
           const wr = this.cfg.writer;
           if (this.act >= (wr.fromAct || 3) && !this._writerUp && Math.random() < (wr.chance ?? 0.12)) { trait = 'writer'; this._writerUp = true; }
         }
+        if (g.kind === 'soldier' && Array.isArray(g.ranks) && g.ranks.length) trait = pick(g.ranks);
         this._later.push({ at: this.t + delay, kind: g.kind, trait });
         delay += g.kind === 'plane' ? rand(1.1, 1.8) : g.kind === 'soldier' ? rand(0.5, 1.1) : rand(0.25, 0.7);
       }
@@ -408,18 +383,71 @@ export class Movers {
       } else if (p.t > 2.5) p.gone = true;
     }
   }
+  // An army man. In the air (fall) the whole of him swings from the top of the canopy as he drifts down. Hit, the two
+  // pieces part: the canopy (can) folds and flutters down slowly, the body (bod) drops, clatters on the desk and
+  // bounces. One nobody hits never lands on the desk: he sinks behind its far edge, to the floor of the room, and is
+  // gone (he got down: stats.landed).
   _soldier(s, dt) {
-    const land = this.deskY - s.u * 0.55;
+    const A = this.art?.ranks[s.rank];
+    if (!A) { s.gone = true; return; }
     if (s.state === 'fall') {
-      s.sway = Math.sin(s.t * 1.7 + s.seed) * 0.3;
-      s.x = s.x0 + Math.sin(s.t * 1.7 + s.seed) * 0.035;
-      s.y += s.vy * dt * (this.ending ? 3 : 1);
-      if (s.y >= land) { s.y = land; s.state = 'landed'; s.sway = 0; s.t = 0; this.stats.landed++; this.sound?.tap?.(0.2); }
-    } else if (s.state === 'drop') {
-      s.vy += 2.2 * dt; s.y += s.vy * dt; s.sway += s.spin * dt;
-      if (s.y >= land + s.u * 0.3) { s.y = land + s.u * 0.3; s.state = 'down'; s.lie = Math.PI / 2 * (s.spin > 0 ? 1 : -1); s.t = 0; this.sound?.plastic?.(); }
-    } else if (s.state === 'down') { if (s.t > 2.5) s.gone = true; }
-    else if (this.ending && s.t > 0.4 && !this.on) s.gone = true;
+      s.py += s.vy * dt * (this.ending ? 3 : 1);
+      const ph = s.t * 1.9 + s.seed;
+      s.sway = Math.sin(ph) * s.amp;
+      s.px = s.x0 + Math.sin(ph * 0.55 + 1) * 0.035;
+      if (s.py >= this.deskY) { s.gone = true; this.stats.landed++; }      // (the top of his canopy has gone behind the desk)
+      this._soldierMid(s);
+    } else if (s.state === 'hit') {
+      const b = s.bod, c = s.can, floor = this.deskY - 0.12 * s.U;
+      if (!b.rest) {
+        b.vy += 2.6 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.a += b.spin * dt;
+        if (b.y >= floor && b.vy > 0) {
+          b.y = floor;
+          if (b.n++) this.sound?.plastic?.(0.5, 2); else this.sound?.plastic?.();
+          if (b.vy > 0.3 && b.n <= 2) { b.vy *= -0.38; b.vx *= 0.6; b.spin = b.spin * 0.45 + rand(-2, 2); }
+          else { b.rest = true; b.t = 0; b.lie = Math.round((b.a - Math.PI / 2) / Math.PI) * Math.PI + Math.PI / 2; }     // on his side
+        }
+      } else { b.t += dt; b.a += (b.lie - b.a) * Math.min(1, dt * 14); }
+      c.t += dt;
+      c.y = Math.min(this.deskY - 0.05 * s.U, c.y + 0.075 * dt); c.x += Math.sin(c.t * 3.6 + s.seed) * 0.06 * dt;
+      if (b.rest && b.t > 3 && c.t > 4) s.gone = true;
+    }
+  }
+  // where on the frame a point of him is, given from the top of the canopy in units of his height (he may be swinging)
+  _soldierAt(s, lx, ly) {
+    const ca = Math.cos(s.sway), sa = Math.sin(s.sway);
+    return [s.px + (lx * ca - ly * sa) * s.U, s.py + (lx * sa + ly * ca) * s.U];
+  }
+  _soldierMid(s) { [s.x, s.y] = this._soldierAt(s, 0, 0.5); }
+  // does (x, y) touch him? The dome of the canopy counts as much as the man; the cords between them do not.
+  _soldierHit(s, x, y, reach) {
+    const A = this.art?.ranks[s.rank];
+    if (!A) return false;
+    const [cx, cy] = this._soldierAt(s, A.canopy.mid[0], A.canopy.at[3] * 0.36);
+    if (Math.hypot(cx - x, cy - y) < 0.25 * s.U + reach) return true;
+    const b = A.body, [x0, y0] = this._soldierAt(s, b.mid[0], b.at[1] + 0.1), [x1, y1] = this._soldierAt(s, b.mid[0], b.at[1] + b.at[3] - 0.08);
+    const dx = x1 - x0, dy = y1 - y0, t = clamp(((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+    return Math.hypot(x0 + dx * t - x, y0 + dy * t - y) < 0.13 * s.U + reach;
+  }
+  // which rank drops in: from the list a wave gives (one named twice is twice as likely), else by how often each comes
+  _rank(list) {
+    const R = T.movers.ranks || {};
+    if (Array.isArray(list) && list.some((r) => RANKS.includes(r))) return pick(list.filter((r) => RANKS.includes(r)));
+    const w = (r) => Math.max(0, R[r]?.often ?? 1);
+    let x = Math.random() * RANKS.reduce((t, r) => t + w(r), 0);
+    for (const r of RANKS) { x -= w(r); if (x <= 0) return r; }
+    return RANKS[0];
+  }
+  // the pictures (assets/img/movers, made by tools/import-movers.html). Without them no army men drop in.
+  async loadArt(base = 'assets/img/movers') {
+    try {
+      const r = await fetch(`${base}/soldiers.json?v=${Date.now()}`, { cache: 'no-store' });
+      if (!r.ok) throw new Error(r.status);
+      const j = await r.json(), img = new Image();
+      img.src = `${base}/${j.file}`; await img.decode();
+      this.art = { img, ranks: j.ranks || {} };
+      return true;
+    } catch (e) { console.warn("The army men's pictures did not load (assets/img/movers): none will drop in.", e); this.art = null; return false; }
   }
 
   // ---------- being shot at ----------
@@ -433,6 +461,7 @@ export class Movers {
       const side = b.x > x ? 1 : -1, d = b.r * 2.6 / Math.max(0.15, dur);
       b.vx = side * d; b.vy = -0.4 * d * Math.sign(b.y - 0.2 || 1); b.kick = dur + 0.25; b.wT = 0;
       dodgers.push(b);
+      this.sound?.play?.('balloonDodge', { pan: clamp(b.x / this.A * 2 - 1, -1, 1) });
     }
     return dodgers;
   }
@@ -440,7 +469,7 @@ export class Movers {
   under(x, y) {
     const m = this._at(x, y, 0.015)[0];
     if (!m) return '';
-    return m.kind === 'balloon' ? (m.trait === 'saying' || m.trait === 'writer' ? 'A BALLOON' : `THE ${m.trait.toUpperCase()} BALLOON`) : m.kind === 'plane' ? 'PAPER AIRPLANE' : 'ARMY MAN';
+    return m.kind === 'balloon' ? (m.trait === 'saying' || m.trait === 'writer' ? 'A BALLOON' : `THE ${m.trait.toUpperCase()} BALLOON`) : m.kind === 'plane' ? 'PAPER AIRPLANE' : m.name;
   }
   _hittable(m) {
     if (m.dead || m.gone) return false;
@@ -451,12 +480,12 @@ export class Movers {
   _at(x, y, reach) {
     return this.list.filter((m) => {
       if (!this._hittable(m)) return false;
-      const cy = m.kind === 'soldier' ? m.y - m.u * 0.45 : m.y;         // (the canopy counts as much as the man)
-      const r = m.kind === 'soldier' ? m.u * 0.95 : m.r;
-      return Math.hypot(m.x - x, cy - y) < r + reach;
+      if (m.kind === 'soldier') return y < this.deskY && this._soldierHit(m, x, y, reach);      // (not the part of him behind the desk)
+      return Math.hypot(m.x - x, m.y - y) < m.r + reach;
     });
   }
   // a cap landed at (x, y): everything it touched. Returns [{ kind, trait, say, points, x, y }], empty for a miss.
+  // (an army man's also has rank, and name: the rank in capitals, for the popup)
   hit(x, y, reach = 0.02) {
     const got = this._at(x, y, reach);
     if (!got.length) return [];
@@ -483,8 +512,16 @@ export class Movers {
       res.say = 'CRUMPLED!'; res.points = P.plane; this.stats.planes++;
       m.state = 'hit'; m.t = 0; m.vx = Math.cos(m.th) * m.v * 0.25; this.sound?.crumple?.();
     } else {
-      res.say = 'MAN DOWN!'; res.points = P.soldier; this.stats.soldiers++;
-      m.state = 'drop'; m.vy = 0.05; m.spin = rand(-5, 5) || 3; this.sound?.crumple?.(0.6);
+      const A = this.art?.ranks[m.rank];
+      res.say = 'MAN DOWN!'; res.rank = m.rank; res.name = m.name; res.points = P.ranks?.[m.rank]?.points ?? 100; this.stats.soldiers++;
+      // the canopy and the body part, each from where it was
+      const [cx, cy] = this._soldierAt(m, A.canopy.mid[0], A.canopy.mid[1]), [bx, by] = this._soldierAt(m, A.body.mid[0], A.body.mid[1]);
+      m.can = { x: cx, y: cy, a: m.sway, t: 0 };
+      m.bod = { x: bx, y: by, vx: rand(-0.12, 0.12), vy: 0.05, a: m.sway, spin: (Math.random() < 0.5 ? -1 : 1) * rand(3, 6), n: 0, rest: false, t: 0 };
+      m.state = 'hit'; this.sound?.crumple?.(0.6);
+      const pan = clamp(m.x / this.A * 2 - 1, -1, 1);
+      this.sound?.play?.('soldierHit', { pan, delay: 0.03 });
+      if (m.rank === 'lieutenant' || m.rank === 'captain') this.sound?.play?.('soldierRank', { pan, delay: 0.35 });
     }
     return res;
   }
@@ -492,7 +529,7 @@ export class Movers {
     if (b.dead) return;
     b.dead = true; b.gone = true;
     const H = this.H, px = b.x * H, py = b.y * H, fx = this.fx;
-    this.sound?.balloonPop?.(clamp(b.x / this.A * 2 - 1, -1, 1));
+    this.sound?.balloonPop?.(clamp(b.x / this.A * 2 - 1, -1, 1), b.trait === 'sad');
     if (fx) {
       const n = this.lite ? 14 : 26;
       for (let i = 0; i < n; i++) { const a = rand(0, TAU), v = rand(0.25, 0.9) * H; fx.spark(px, py, Math.cos(a) * v, Math.sin(a) * v - 0.2 * H, rand(0.5, 1.1), pick(CONFETTI), rand(2, 4) * H / 600, 0.9 * H, 2.4); }
@@ -525,13 +562,7 @@ export class Movers {
       c.restore();
     }
     // soldiers and planes behind, balloons in front
-    for (const m of this.list) if (m.kind === 'soldier') {
-      c.save(); c.translate(m.x * H, m.y * H);
-      if (m.state === 'fall' || m.state === 'drop') { c.translate(0, -1.25 * m.u * H); c.rotate(m.sway); c.translate(0, 1.25 * m.u * H); }
-      if (m.state === 'down') c.globalAlpha = clamp(2.5 - m.t, 0, 1);
-      drawSoldier(c, m.u * H, m);
-      c.restore();
-    }
+    for (const m of this.list) if (m.kind === 'soldier') this._drawSoldier(c, m, H);
     for (const m of this.list) if (m.kind === 'plane') {
       c.save(); c.translate(m.x * H, m.y * H); c.rotate(m.th);
       if (m.state === 'fly') { if (Math.cos(m.th) < 0) c.scale(1, -1); drawPlane(c, m.L * H, m); }
@@ -540,6 +571,35 @@ export class Movers {
     }
     for (const m of this.list) if (m.kind === 'balloon' && !m.dead) this._drawBalloon(c, m, H);
     c.restore();
+  }
+  _drawSoldier(c, m, H) {
+    const A = this.art?.ranks[m.rank];
+    if (!A) return;
+    const img = this.art.img, U = m.U * H;
+    // a piece turned and squashed about its own middle, with that middle at (x, y)
+    const part = (p, x, y, a, sx = 1, sy = 1) => { c.save(); c.translate(x * H, y * H); c.rotate(a); c.scale(sx, sy); c.translate(-p.mid[0] * U, -p.mid[1] * U); piece(c, img, p, U); c.restore(); };
+    const shadow = (x, y, rx, k) => { c.fillStyle = `rgba(10,6,3,${0.42 * k})`; c.beginPath(); c.ellipse(x * H, y * H, rx * H, rx * H * 0.22, 0, 0, TAU); c.fill(); };
+    if (m.state === 'fall') {
+      c.save();
+      c.beginPath(); c.rect(-H, -H, H * 4, H + this.deskY * H); c.clip();      // (he sinks behind the desk's far edge)
+      c.translate(m.px * H, m.py * H); c.rotate(m.sway); piece(c, img, A.canopy, U); piece(c, img, A.body, U); c.restore();
+      return;
+    }
+    if (m.state === 'landed') {
+      // the canopy comes down behind him and lies on the desk; he stands in front of it
+      const k = smooth(clamp(m.t / 0.9, 0, 1)), cm = A.canopy.mid, feet = A.body.feet;
+      part(A.canopy, m.px + (cm[0] + m.side * 0.16 * k) * m.U, lerp(m.py + cm[1] * m.U, this.deskY - 0.075 * m.U, k), m.side * 0.3 * k, 1 + 0.1 * k, 1 - 0.68 * k);
+      shadow(m.px + feet[0] * m.U, m.py + feet[1] * m.U - 0.008 * m.U, 0.13 * m.U, 1);
+      c.save(); c.translate(m.px * H, m.py * H); piece(c, img, A.body, U); c.restore();
+      return;
+    }
+    const cn = m.can, b = m.bod, k = clamp(cn.t / 0.18, 0, 1);
+    c.globalAlpha = clamp((4 - cn.t) / 0.8, 0, 1);
+    part(A.canopy, cn.x, cn.y, cn.a + Math.sin(cn.t * 5 + m.seed) * 0.5 * k, 1 - k * (0.5 + 0.14 * Math.sin(cn.t * 8)), 1 - k * (0.3 + 0.12 * Math.sin(cn.t * 6.3 + 1)));
+    c.globalAlpha = b.rest ? clamp(3 - b.t, 0, 1) : 1;
+    if (b.rest || b.y > this.deskY - 0.3 * m.U) shadow(b.x, this.deskY, 0.2 * m.U, c.globalAlpha * clamp(1 - (this.deskY - 0.12 * m.U - b.y) / (0.2 * m.U), 0, 1));
+    part(A.body, b.x, b.y, b.a);
+    c.globalAlpha = 1;
   }
   _drawBalloon(c, b, H) {
     const x = b.x * H, y = b.y * H, u = b.r * H, rx = u * 0.88, ry = u * 1.04;

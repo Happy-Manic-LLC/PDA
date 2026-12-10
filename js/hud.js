@@ -67,16 +67,14 @@ function starPolygon(n = 14, inner = 0.72) {
 }
 
 function restart(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
-// Where the things from the backpack fan out to: n spots on one or two arcs above it (in em, from the backpack's
-// middle; the arcs lean right, away from the stickers down the left edge). The first arc holds up to four.
-function fanSpots(n) {
-  const out = [], n1 = n <= 4 ? n : Math.min(4, Math.ceil(n / 2));
-  const arc = (k, r, mid, step, max) => {
-    const span = Math.min(max, (k - 1) * step);
-    for (let i = 0; i < k; i++) { const a = (mid + (k > 1 ? span * (i / (k - 1) - 0.5) : 0)) * Math.PI / 180; out.push({ x: Math.sin(a) * r, y: -Math.cos(a) * r }); }
-  };
-  arc(n1, 14.5, 14, 30, 92);
-  arc(n - n1, 23.5, 24, 17.5, 72);
+// Where the things from the backpack fan out to: n spots in rows of three above it (in em, from the backpack's
+// middle), the first row nearest the bag. They stay to the left of the stage and to the right of the body card.
+function fanSpots(n, cols = 3, dx = 8.1, dy = 8.7, x0 = 7.6, y0 = -9.4) {
+  const out = [], rows = Math.ceil(n / cols);
+  for (let i = 0; i < n; i++) {
+    const r = Math.floor(i / cols), k = r === rows - 1 ? n - r * cols : cols, c = i - r * cols;
+    out.push({ x: x0 + (c - (k - 1) / 2) * dx + (r % 2 ? 0.6 : -0.3), y: y0 - r * dy - (c % 2 ? 0.7 : 0) });
+  }
   return out;
 }
 // the booklet's three pages, and the word inked on each kind of stamp
@@ -153,12 +151,12 @@ export class Hud {
       </div>
       <div id="intro">
         <div class="burst1"><div class="in">WIN A<br><b>FIGHTER JET!</b></div></div>
-        <div class="pts">7,000,000 POINTS</div>
-        <div class="just">JUST DRINK.</div>
+        <div class="pts"><small>FOR ONLY</small> 7,000,000 POINTS</div>
+        <div class="just"><img alt="JUST DRINK." draggable="false"><span>JUST DRINK.</span></div>
         <div class="fine">No purchase necessary.* &nbsp; *Purchase necessary.</div>
         <button class="coupon"><span class="sc">✂</span><span class="mouseOnly">CLICK</span><span class="touchOnly">TAP</span> TO ENTER<small class="mouseOnly">or press Space</small></button>
       </div>
-      <div id="musicCtl"><button class="mute" title="Mute the radio (M)">♪</button><button class="gear" title="Settings: volume, screen, controls (Esc)">⚙ <span>SETTINGS</span> <small>(Esc)</small></button></div>
+      <div id="musicCtl"><button class="mute" title="Mute the radio (M)">♪</button><button class="gear" title="Settings: volume, screen, controls">SETTINGS <small>(Esc)</small></button></div>
       <div id="prizes"></div>
       <button id="rocketBtn" title="Light a bottle rocket for your next throw (F)"><span>🚀</span><b>×3</b><em></em><small>(F)</small></button>
       <div id="catMark"><div class="in">ORDER<br>NOW!</div></div>
@@ -184,7 +182,8 @@ export class Hud {
         <div class="fine"></div>
       </div>
       <button id="stampBtn">STAMPS <span class="n">0/0</span> <small>(B)</small></button>
-      <button id="tapeBtn" data-tip="The tape deck: your cassette singles, the radio and its power switch">TAPES <span class="n">0/0</span></button>
+      <button id="tapeBtn" data-tip="The tape deck: your cassette singles, the radio and its power switch">RADIO <span class="n">0/0</span> <small>(T)</small></button>
+      <div id="strip"><span></span><i></i></div>
       <div id="stampSlams"></div>
       <div id="booklet">
         <div class="book">
@@ -229,7 +228,7 @@ export class Hud {
                 <dt>Shooting round</dt><dd>Put your thumb down (on the cap is a good place) and slide it toward what you want to hit. The crosshair runs ahead of your thumb. Hold to steady, let go to throw.</dd>
                 <dt>Hold</dt><dd>Rest a finger on a toy, a prize, a stamp or a button to read what it is. Lifting it does nothing else.</dd>
                 <dt>Six-pack</dt><dd>Tap a bottle in it to pick the next one.</dd>
-                <dt>The desk</dt><dd>Tap the catalogue, the boom box, the backpack, the toys and the flush handle.</dd>
+                <dt>The desk</dt><dd>Tap the catalogue, the backpack, the toys and the flush handle.</dd>
                 <dt>Catalogue</dt><dd>Swipe across the pages, or tap a curled corner, to turn them.</dd>
                 <dt>⚙</dt><dd>This menu. The game waits while it is open.</dd>
               </dl>
@@ -242,7 +241,7 @@ export class Hud {
                 <dt><kbd>1</kbd>–<kbd>6</kbd></dt><dd>Pick your next bottle (or click it in the six-pack).</dd>
                 <dt><kbd>R</kbd></dt><dd>Run to the bathroom.</dd>
                 <dt><kbd>C</kbd></dt><dd>The prize catalogue (or click it on the desk).</dd>
-                <dt><kbd>T</kbd></dt><dd>The tape deck: your cassette singles (or click the boom box).</dd>
+                <dt><kbd>T</kbd></dt><dd>The tape deck: your cassette singles (or the RADIO button).</dd>
                 <dt><kbd>I</kbd></dt><dd>Your backpack (or click it). While it is open, <kbd>1</kbd>–<kbd>9</kbd> use the things in it.</dd>
                 <dt><kbd>F</kbd></dt><dd>In a shooting round: light a bottle rocket, if you own any.</dd>
                 <dt><kbd>P</kbd> <kbd>B</kbd></dt><dd>Prize board. Stamp booklet.</dd>
@@ -314,6 +313,25 @@ export class Hud {
     for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'click', 'wheel']) this.el.booklet.addEventListener(ev, (e) => e.stopPropagation());
     this.el.booklet.addEventListener('pointerdown', (e) => { if (e.target === this.el.booklet) this.closeBooklet(); });
     this.heart = { bpm: 68, shown: 68, phase: 0, buf: new Float32Array(120), jitter: 0, last: performance.now() };
+    // Matching buttons: settings alone under the cash; stamps, prizes and the radio in a row on the right, under the
+    // points card and the letters (the boom box is on that side of the room). (The buttons themselves are the ones
+    // that were scattered about before, so everything wired to them still is.)
+    {
+      const row = document.createElement('div'); row.id = 'btnRow';
+      row.append(this.el.gearBtn);
+      this.el.cashWrap.after(row); this.el.btnRow = row;
+      const rowR = document.createElement('div'); rowR.id = 'btnRowR';
+      rowR.append(this.el.stampBtn, this.el.prizeBtn, this.el.tapeBtn);
+      row.after(rowR); this.el.btnRowR = rowR;
+      for (const r of [row, rowR]) {
+        for (const ev of ['pointerdown', 'pointerup']) r.addEventListener(ev, (e) => e.stopPropagation());
+        for (const b of r.children) b.addEventListener('click', () => b.blur());
+      }
+    }
+    // One body card at the left edge: the bladder, the bottle count, the heart rate and the RUN button.
+    this.el.bladder.insertBefore(this.el.heart, this.el.bGo);
+    this.el.strip = q('#strip'); this.el.stripT = q('#strip span');
+    this._said = new Map(); this._sayN = 0;
     this._roundInit();
     this._tween();
   }
@@ -369,6 +387,7 @@ export class Hud {
     const it = this.goalItem, e = this.el, ready = !!it && this.points >= it.price;
     e.jetLbl.textContent = it ? 'SAVING FOR' : 'GRAND PRIZE';
     e.jetSub.textContent = it ? (ready ? `${it.name}: ORDER IT NOW!` : `${it.name} · ${fmtInt(it.price)} PTS`) : `OF ${fmtInt(this.goal)} PTS`;
+    e.jet.title = it ? `Saving for ${it.name}: ${fmtInt(it.price)} points` : `The grand prize: ${fmtInt(this.goal)} points`;
     this._fitWide(e.jetSub);
     e.jet.classList.toggle('saving', !!it); e.jet.classList.toggle('ready', ready);
   }
@@ -380,8 +399,8 @@ export class Hud {
   // (what: 'cat' = the catalogue, 'deck' = the boom box)
   catTip(on, u = 0, v = 0, what = 'cat') {
     const el = this.el.catTip;
-    if (on && el._what !== what) { el._what = what; el.innerHTML = this.words(what === 'deck' ? 'TAPE DECK <small>click to open (T)</small>' : 'PRIZE CATALOGUE <small>click to open (C)</small>'); }
-    this._at(el, on, u, v);
+    // (it used to pop up by the mouse, over the stage: now it is a line of flavour text in the message strip)
+    this.say('tip', on ? this.words(what === 'deck' ? 'The tape deck: click to open it (T).' : 'The prize catalogue: click to open it (C).') : '', 1);
   }
   // a parcel sitting on the desk (its bottom middle at u, v); parcelDrop() makes it fall in, parcelOpen() bursts it
   parcel({ on, u = 0, v = 0, size = 1 }) {
@@ -499,7 +518,7 @@ export class Hud {
       e.querySelector('.peek').innerHTML = o.items.filter((it) => it.pic || PRIZE_ART[it.id]).slice(0, 3).map((it, i) => `<i style="--i:${i}">${art(it)}</i>`).join('');
       const spots = fanSpots(o.items.length);
       // the tooltip goes above the whole fan, so it never covers a thing you might want next
-      e._tip = spots.length ? { x: spots.reduce((a, p) => a + p.x, 0) / spots.length, y: Math.min(...spots.map((p) => p.y)) - 4.3 } : { x: 0, y: 0 };
+      e._tip = spots.length ? { x: spots.reduce((a, p) => a + p.x, 0) / spots.length, y: Math.min(...spots.map((p) => p.y)) - 5.2 } : { x: 0, y: 0 };
       o.items.forEach((it, i) => {
         const d = document.createElement('div');
         d.dataset.id = it.id;
@@ -686,9 +705,7 @@ export class Hud {
     if (this._bag && this._bag._cls) add(this._bag.querySelector('.pack'));
     // the jar by where it stands, not by how it is drawn just now: it may have stepped aside and be about to come back
     if (el.jar && el.jarIn.offsetWidth > 2) { const x = el.jar.offsetLeft + el.jarIn.offsetLeft, y = el.jar.offsetTop + el.jarIn.offsetTop; out.push({ x0: x - pad, y0: y - pad, x1: x + el.jarIn.offsetWidth + pad, y1: y + el.jarIn.offsetHeight + pad }); }
-    for (const e of [el.catMark, el.catTip, el.parcel, document.getElementById('hint'), el.stampBtn, el.tapeBtn, el.heart, el.bladder, el.cashWrap, el.flush, el.rocketBtn, el.letters, el.musicCtl]) add(e);
-    // the six-pack panel is put away most of the time: keep clear of where it stands when it comes up
-    if (el.pack) { const r = el.pack.getBoundingClientRect(), h = r.height; if (r.width > 2) out.push({ x0: r.left - f.left - pad, y0: f.height * 0.984 - h - pad, x1: r.right - f.left + pad, y1: f.height + pad, soft: true }); }   // (soft: second choice, not out of bounds)
+    for (const e of [el.catMark, el.catTip, el.parcel, el.strip, el.btnRow, el.btnRowR, el.bladder, el.cashWrap, el.jet, el.flush, el.rocketBtn, el.letters, el.dare, el.callout]) add(e);
     return out;
   }
   // where a cap should fly to get into the jar: the slot in its lid (px in the frame)
@@ -740,9 +757,10 @@ export class Hud {
     if (html !== this._lettersHtml) {
       const lit = (this._lettersHtml || '').split('class="on"').length;
       this.el.tiles.innerHTML = html; this._lettersHtml = html;
-      if (html.split('class="on"').length > lit && lit > 0) restart(this.el.letters, 'bump');
+      if (html.split('class="on"').length > lit && lit > 0) { restart(this.el.letters, 'bump'); this.el.letters.classList.add('grow'); clearTimeout(this._growT); this._growT = setTimeout(() => this.el.letters.classList.remove('grow'), 2600); }
     }
     this.el.prizeN.textContent = prizeCount;
+    this.el.prizeBtn.classList.toggle('shown', prizeCount > 0 || this.el.letters.classList.contains('shown'));
     if (prizeCount > 0 || html.includes('class="on"')) this.reveal('letters');
   }
 
@@ -751,7 +769,6 @@ export class Hud {
   // 'next' is the one you have picked to come up next, 'held' the one in your hand. Full bottles can be clicked (onPick).
   // arrive = a fresh pack drops in; added = a bonus bottle; peek = slide up for a moment
   setPack(slots, { arrive = false, added = false, peek = false } = {}) {
-    if (arrive || added || peek) this.peekPack(arrive ? 4 : 3.2);
     const s = this.el.slots, total = slots.length, left = slots.filter((b) => b.state !== 'empty').length;
     const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
     const html = slots.map((b, i) => `<div class="slot ${b.state}${b.isNew ? ' new' : ''}" data-i="${i}" title="${esc(b.hint || b.name)}"
@@ -781,11 +798,11 @@ export class Hud {
         this._pickDown = false;
       });
     }
-    if (arrive) restart(this.el.pack, 'arrive');
-    else if (changed) restart(this.el.pack, 'nudge');
+    if (changed && this._packUp && !arrive) restart(this.el.pack, 'nudge');
   }
   // keep the pack panel up (there is a bottle to pick); choosing = the game is waiting for that pick
   holdPack(on, choosing = false) {
+    if (on !== this._packUp) { this._packUp = on; this.root.classList.toggle('packUp', on); if (on) restart(this.el.pack, 'arrive'); }
     this.el.pack.classList.toggle('hold', on);
     this.el.pack.classList.toggle('choose', choosing);
   }
@@ -804,7 +821,9 @@ export class Hud {
     const e = this.el;
     e.t1.textContent = title; e.t2.textContent = sub;
     e.t2.style.display = sub ? '' : 'none';
-    e.fine.textContent = fine; e.fine.style.display = fine ? '' : 'none';
+    e.fine.textContent = ''; e.fine.style.display = 'none';
+    this.say('fine', fine, 1, fine ? Math.max(hold, 3) : 0);        // (what used to be the italic line under it)
+    this.root.classList.add('noticeBusy');
     e.callout.classList.toggle('win', win);
     e.burst.style.clipPath = starPolygon(win ? 16 : 12, win ? 0.66 : 0.74);
     e.burstIn.style.clipPath = e.burst.style.clipPath;
@@ -821,6 +840,7 @@ export class Hud {
   hideCallout() {
     clearTimeout(this.calloutTimer);
     if (this.el.callout.classList.contains('show')) { this.el.callout.classList.remove('show'); restart(this.el.callout, 'hide'); }
+    this.root.classList.remove('noticeBusy');
   }
 
   setStats(text) { this.el.stats.textContent = text; }
@@ -850,15 +870,36 @@ export class Hud {
   // one-line coaching hints for first-time players ('' hides the line)
   // a brand's name beside its bottle, the first time it turns up: { name, standard, u, v } (u, v = where, 0-1), or null to hide
   brand(o) {
-    const e = this.el.brand;
-    if (!o) { if (this._brand) { this._brand = ''; e.classList.remove('on'); } return; }
+    if (!o) { if (this._brand) { this._brand = ''; this.say('brand', ''); } return; }
     if (this._brand !== o.name) {
       this._brand = o.name;
-      e.querySelector('.k').textContent = o.standard ? 'NOW OPENING' : 'NEW BRAND';
-      e.querySelector('b').textContent = o.name;
-      e.classList.add('on');
+      this.say('brand', `${o.standard ? 'Now opening' : 'New brand'}: ${o.name}.${o.hint ? ` ${o.hint}` : ''}`, 1);
     }
-    e.style.left = `${(o.u * 100).toFixed(2)}%`; e.style.top = `${(o.v * 100).toFixed(2)}%`;
+  }
+  // ---------- the message strip (bottom centre) ----------
+  // Hints, prompts, brand descriptions and small print all come here, one at a time, in the same place and size.
+  // say(who, text, level, hold): who = the source (each has one line at most; '' takes it away); level 3 = a warning,
+  // 2 = an instruction, 1 = flavour; hold = seconds (0 = until it is taken away). The strip shows the highest level,
+  // and among equals the newest.
+  say(who, text, level = 2, hold = 0) {
+    const had = this._said.get(who);
+    if (had) clearTimeout(had.t);
+    if (!text) { if (had) { this._said.delete(who); this._strip(); } return; }
+    if (had && had.text === text && had.level === level) { if (hold > 0) had.t = setTimeout(() => this.say(who, ''), hold * 1000); else had.t = 0; return; }
+    const m = { text, level, n: ++this._sayN, t: hold > 0 ? setTimeout(() => this.say(who, ''), hold * 1000) : 0 };
+    this._said.set(who, m); this._strip();
+  }
+  said(who) { return this._said.get(who)?.text || ''; }
+  _strip() {
+    let top = null;
+    for (const m of this._said.values()) if (!top || m.level > top.level || (m.level === top.level && m.n > top.n)) top = m;
+    const e = this.el.strip, key = top ? `${top.level}|${top.text}` : '';
+    if (key === this._stripKey) return;
+    this._stripKey = key;
+    e.classList.toggle('on', !!top);
+    if (!top) return;
+    e.dataset.level = top.level >= 3 ? 'warn' : top.level >= 2 ? 'tell' : 'say';
+    this.el.stripT.textContent = top.text;
   }
   // ---------- the cap writer's dare ----------
   // A small sticker while a dare is on. { text } puts it up; { text, done: 'won' | 'lost', bonus } stamps the result
@@ -875,10 +916,9 @@ export class Hud {
     if (o.done) this._dareT = setTimeout(() => this.dare(null), 3400);
   }
   teach(text) {
-    const e = this.el.teach;
     if (text === this._teach) return;
     this._teach = text;
-    if (text) { e.textContent = text; restart(e, 'on'); } else e.classList.remove('on');
+    this.say('teach', text || '', 2);
   }
   _ecg() {
     const h = this.heart, now = performance.now();
@@ -919,8 +959,12 @@ export class Hud {
   // ---------- shaken bottle warning (follows the bottle) ----------
   shaken(level, fresh = false, sx = null, sy = null) {
     const e = this.el.shaken;
-    if (level <= 0) { if (!e.classList.contains('settled')) e.classList.remove('on'); return; }
+    if (level <= 0) { if (!e.classList.contains('settled')) { e.classList.remove('on'); if (this.said('shaken')) { this.say('shaken', ''); this.el.strip.classList.remove('bar'); } } return; }
     if (fresh) { e.classList.remove('settled'); e.classList.add('on'); restart(e, 'pop'); this.el.shakenT.textContent = 'SHAKEN!'; this.el.shakenS.textContent = 'tap the bottle to settle it'; }
+    // (the tag over the bottle is not drawn any more: the warning, and how far it has settled, are in the message strip)
+    clearTimeout(this.settleTimer);
+    this.say('shaken', 'SHAKEN! Tap the bottle to settle it.', 3);
+    this.el.strip.classList.add('bar'); this.el.strip.style.setProperty('--bar', level.toFixed(3));
     if (sx != null) { e.style.left = `${(sx * 100).toFixed(2)}%`; e.style.top = `${(sy * 100).toFixed(2)}%`; }
     this.el.shakenBar.style.width = `${(level * 100).toFixed(1)}%`;
   }
@@ -929,17 +973,29 @@ export class Hud {
     const e = this.el.shaken;
     e.classList.add('settled');
     this.el.shakenT.textContent = 'SETTLED'; this.el.shakenS.textContent = 'safe to open';
+    this.el.strip.classList.remove('bar'); this.say('shaken', 'Settled. Safe to open.', 3);
     clearTimeout(this.settleTimer);
-    this.settleTimer = setTimeout(() => e.classList.remove('on', 'settled'), 1100);
+    this.settleTimer = setTimeout(() => { e.classList.remove('on', 'settled'); this.say('shaken', ''); }, 1100);
   }
 
   // ---------- opening ----------
-  intro(on) {
-    this.el.intro.classList.toggle('on', on);
+  // The opening. It waits behind its coupon (a browser plays no sound until you click, so the click comes first);
+  // introPlay() then runs the ad. capUrl: the picture of the cap that JUST DRINK. is printed in ('' = plain words).
+  intro(on, capUrl = '') {
+    const el = this.el.intro;
+    el.classList.toggle('on', on); el.classList.remove('play'); el.classList.toggle('gate', on);
     if (!on) return;
-    restart(this.el.intro, 'play');
-    const b = this.el.intro.querySelector('.burst1');
+    const j = el.querySelector('.just');
+    j.classList.toggle('cap', !!capUrl);
+    if (capUrl) j.querySelector('img').src = capUrl;
+    const b = el.querySelector('.burst1');
     fitBurst(b, b?.querySelector('.in'), 0.65, 0.08);      // (its inner points are at 33% of its width from the middle: see #intro .burst1)
+  }
+  // t: when each of the three lines starts to come down, in seconds from the click
+  introPlay(t = [0.15, 0.95, 1.75]) {
+    const el = this.el.intro;
+    t.forEach((s, i) => el.style.setProperty(`--t${i + 1}`, `${s}s`));
+    el.classList.remove('gate'); restart(el, 'play');
   }
   titleCard() {
     const t = this.el.titleCard;
@@ -955,11 +1011,8 @@ export class Hud {
     setTimeout(() => el.classList.remove('slap'), 600);
   }
   // the pack panel slides up for a few seconds when something about the pack changes
-  peekPack(sec = 3.2) {
-    this.el.pack.classList.add('peek');
-    clearTimeout(this.packTimer);
-    this.packTimer = setTimeout(() => this.el.pack.classList.remove('peek'), sec * 1000);
-  }
+  // (the six-pack no longer peeks up in the corner: it comes to the stage when there is a bottle to pick. See holdPack.)
+  peekPack() {}
 
   // ---------- bladder gauge (left) ----------
   // level and incoming are 0..1; stage 0 calm, 1 bouncing leg, 2 urgent
@@ -973,6 +1026,7 @@ export class Hud {
     e.bladder.classList.toggle('warn', stage === 1);
     e.bladder.classList.toggle('urgent', stage >= 2);
     e.bladder.classList.toggle('ready', bottles > 0);
+    e.bladder.classList.toggle('high', level > 0.8);      // (in a shooting round the card is the tube alone until then)
   }
 
   // full-screen "running to the bathroom" cover
@@ -1140,7 +1194,9 @@ export class Hud {
     }, SLAM_MS + hold * 1000);
   }
   // The booklet. list: [{ id, name, text, kind, hidden, at (when it was stamped, 0 = not yet), reward, have, need, frac, counted }]
-  booklet({ list = [], showHidden = false, notes = null } = {}) {
+  // tally: { rows: [[label, value]], brands: [[name, this pack, this sitting]] }: the sitting's totals and the brand by
+  // brand counts, which used to be on the pack receipt
+  booklet({ list = [], showHidden = false, notes = null, tally = null } = {}) {
     const date = (ms) => new Date(ms).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
     const tilt = (id) => { let h = 7; for (const c of id) h = (h * 31 + c.charCodeAt(0)) % 997; return (h % 17) - 8; };   // each stamp sits a little crooked, always the same way
     const slot = (o) => {
@@ -1160,7 +1216,7 @@ export class Hud {
       const of = list.filter((o) => o.kind === kind);
       if (!of.length) return '';
       return `<section class="${kind}"><h3>${PAGE[kind][0]} <small>${PAGE[kind][1]}</small><span>${of.filter((o) => o.at).length} / ${of.length}</span></h3><div class="grid">${of.map(slot).join('')}</div></section>`;
-    }).join('') + this._notes(notes, tilt);
+    }).join('') + this._notes(notes, tilt) + this._tally(tally);
     const b = this.el.booklet;
     torn(b.querySelector('.paper'), 0.8, 14);
     if (!this.bookletOpen) {
@@ -1183,6 +1239,13 @@ export class Hud {
     const safe = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
     const liner = (n, i) => `<div class="liner ${n.found ? `got ${n.size === 'big' ? 'big' : ''}` : ''}" style="--r:${tilt(n.id) * 0.7}deg"><i>${i + 1}</i><p>${n.found ? n.lines.map(safe).join('<br>') : ''}</p></div>`;
     return `<section class="notes"><h3>NOTES FROM THE PLANT <small>somebody writes these</small><span>${notes.filter((n) => n.found).length} / ${notes.length}</span></h3><div class="liners">${notes.map(liner).join('')}</div></section>`;
+  }
+  _tally(t) {
+    if (!t || !(t.rows?.length || t.brands?.length)) return '';
+    const safe = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const rows = (t.rows || []).map(([a, b]) => `<tr><td>${safe(a)}</td><td></td><td>${safe(b)}</td></tr>`).join('');
+    const brands = (t.brands || []).length ? `<tr class="th"><td>BRAND BY BRAND</td><td>THIS PACK</td><td>THIS SITTING</td></tr>` + t.brands.map(([n, a, b]) => `<tr><td>${safe(n)}</td><td>${safe(a)}</td><td>${safe(b)}</td></tr>`).join('') : '';
+    return `<section class="tally"><h3>THIS SITTING <small>what you have been up to</small></h3><table>${rows}${brands}</table></section>`;
   }
   closeBooklet() {
     if (!this.bookletOpen) return;
@@ -1214,26 +1277,23 @@ export class Hud {
     setTimeout(() => window.addEventListener('keydown', key), 400);   // don't let a held key skip it
   }
 
-  // ---------- end of pack stats card ----------
-  // mini: a small card that slides in at the side for `hold` seconds and doesn't stop anything
-  showStats(d, onContinue, { mini = false, hold = 7 } = {}) {
-    const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+  // ---------- the pack receipt ----------
+  // It comes up on the stage, alone, and waits to be dismissed (the six-pack arrives after it). Short: this pack's
+  // bottles, slips, foam-overs, average time and stamps, your order, and the next three stamps. The session's own
+  // totals and the brand by brand counts are in the stamp booklet (see booklet: tally).
+  showStats(d, onContinue) {
+    const mini = false;
     this.el.cardHead.innerHTML = `<div class="k">SIX-PACK #${d.pack}</div><div class="big">DONE!</div>`;
     const rows = [
-      ['', 'THIS PACK', 'SESSION'],
-      ['Bottles opened', d.packOpened, d.opened],
-      ['Slips', d.packSlips, d.slips],
-      ['Foam-overs', d.packFoam, d.foamOvers],
-      ['Avg time per open', '', `${d.avg.toFixed(1)} s`],
-      ['Session time', '', mmss(d.session)],
-      ['Heart rate', '', `${Math.round(d.bpm)} BPM`],
-      // bottle types (only once there is more than one kind): how many of each, this pack and this session
-      ...(d.types || []),
-      ...(d.stamps ? [['Stamps earned', d.stamps[0], d.stamps[1]]] : []),
+      ['Bottles opened', '', d.packOpened],
+      ['Slips', '', d.packSlips],
+      ['Foam-overs', '', d.packFoam],
+      ['Average time', '', `${d.avg.toFixed(1)} s`],
+      ...(d.stamps ? [['Stamps earned', '', d.stamps[0]]] : []),
     ];
     // the three stamps you are closest to: name, what it takes, and how far along you are
     const goals = (d.goals || []).map((o) => `<tr class="goal"><td colspan="2"><b>${o.name}</b><span>${o.text}</span></td><td>${o.counted ? `${fmtInt(o.have)} / ${fmtInt(o.need)}` : '<i></i>'}</td></tr>`).join('');
-    this.el.cardRows.innerHTML = rows.map((r, i) => `<tr class="${i ? '' : 'th'}"><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')
+    this.el.cardRows.innerHTML = rows.map((r) => `<tr><td colspan="2">${r[0]}</td><td>${r[2]}</td></tr>`).join('')
       + (d.watched ? `<tr class="watched" hidden><td>${d.watched.label}</td><td></td><td>${d.watched.text}</td></tr>` : '')
       + (d.order ? `<tr class="fineRow"><td colspan="3">Your order: ${d.order}</td></tr>` : '')
       + (goals ? `<tr class="th goalsHead"><td colspan="3">NEXT STAMPS <small>(booklet: B)</small></td></tr>${goals}` : '');
@@ -1248,17 +1308,10 @@ export class Hud {
     torn(this.el.card.querySelector('.paper'), 1.2, 12);
     const card = this.el.card;
     clearTimeout(this.cardTimer);
-    card.classList.remove('out');
-    card.classList.toggle('mini', mini);
-    card.classList.add('on'); restart(card, 'pop');
-    if (mini) {
-      this.cardTimer = setTimeout(() => {
-        card.classList.add('out');
-        this.cardTimer = setTimeout(() => card.classList.remove('on', 'out', 'pop'), 500);
-      }, hold * 1000);
-      return;
-    }
+    card.classList.remove('out', 'mini');
+    card.classList.add('on', 'receipt'); restart(card, 'pop');
     const done = () => {
+      card.classList.remove('receipt');
       card.classList.remove('on');
       window.removeEventListener('keydown', key);
       this.el.cardBtn.onclick = null;

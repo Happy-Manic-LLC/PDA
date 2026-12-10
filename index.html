@@ -191,28 +191,40 @@
     background: radial-gradient(ellipse at 50% 55%, rgba(0,0,0,0) 40%, rgba(0,0,0,.55)); }
   #intro.on { display: block; }
   #intro > * { position: absolute; opacity: 0; }
-  #intro.play .burst1 { animation: adStamp .45s .35s cubic-bezier(.2,1.6,.4,1) both; }
-  #intro.play .pts { animation: adStamp .45s 1.15s cubic-bezier(.2,1.6,.4,1) both; }
-  #intro.play .just { animation: adStamp .45s 1.95s cubic-bezier(.2,1.6,.4,1) both; }
-  #intro.play .fine { animation: fadeIn .6s 2.4s both; }
-  #intro.play .coupon { animation: adStamp .45s 2.6s cubic-bezier(.2,1.6,.4,1) both, couponPulse .7s 3.1s ease-in-out infinite alternate; }
+  /* It waits behind its coupon (.gate): a browser plays no sound before a click, so the click comes first. Then the ad
+     plays (.play): three lines come down, each with a thunk (js/main.js: playAd), and the game starts by itself. */
+  #intro.gate .coupon { animation: adStamp .45s .3s cubic-bezier(.2,1.6,.4,1) both, couponPulse .7s .8s ease-in-out infinite alternate; }
+  #intro.play .coupon { animation: couponGo .4s ease-in both; pointer-events: none; }
+  #intro.play .burst1 { animation: adStamp .45s var(--t1, .15s) cubic-bezier(.2,1.6,.4,1) both; }
+  #intro.play .pts { animation: adStamp .45s var(--t2, .95s) cubic-bezier(.2,1.6,.4,1) both; }
+  #intro.play .just { animation: adStamp .45s var(--t3, 1.75s) cubic-bezier(.2,1.6,.4,1) both; }
+  #intro.play .just.cap { animation: capDrop .5s var(--t3, 1.75s) cubic-bezier(.3,1.2,.5,1) both; }
+  #intro.play .fine { animation: fadeIn .6s calc(var(--t3, 1.75s) + .5s) both; }
+  @keyframes couponGo { 0% { opacity: 1; transform: rotate(3deg) scale(1); } 100% { opacity: 0; transform: translateY(60%) rotate(16deg) scale(.8); } }
+  @keyframes capDrop { 0% { scale: 2.6; rotate: -55deg; opacity: 0; } 55% { scale: .95; rotate: 5deg; opacity: 1; } 78% { scale: 1.03; rotate: -2deg; opacity: 1; } 100% { scale: 1; rotate: 0deg; opacity: 1; } }
   @keyframes fadeIn { 0% { opacity: 0; } 100% { opacity: 1; } }
   @keyframes adStamp { 0% { scale: 2.4; opacity: 0; } 100% { scale: 1; opacity: 1; } }
   @keyframes couponPulse { 0% { transform: rotate(3deg) scale(1); } 100% { transform: rotate(-1deg) scale(1.07); } }
-  #intro .burst1 { left: 50%; top: 6%; width: 21em; height: 21em; margin-left: -10.5em; background: #ffcf1a; transform: rotate(-8deg);
+  #intro .burst1 { left: 50%; top: 3.5%; width: 21em; height: 21em; margin-left: -10.5em; background: #ffcf1a; transform: rotate(-8deg);
     clip-path: polygon(50% 0,57% 18%,75% 6%,72% 26%,93% 22%,82% 40%,100% 50%,82% 60%,93% 78%,72% 74%,75% 94%,57% 82%,50% 100%,43% 82%,25% 94%,28% 74%,7% 78%,18% 60%,0 50%,18% 40%,7% 22%,28% 26%,25% 6%,43% 18%);
     display: flex; align-items: center; justify-content: center; filter: drop-shadow(0 .3em .3em rgba(0,0,0,.5)); }
   #intro .burst1 .in { text-align: center; font-family: Impact, 'Arial Black', sans-serif; font-size: calc(2.1em * var(--fit, 1)); line-height: 1; color: #c8141c; }
   /* a line of words fitted to a starburst (js/fit.js): each line is as wide as its words, centred, and never wraps or clips */
   .ln { display: block; width: max-content; margin-left: auto; margin-right: auto; white-space: nowrap; }
   #intro .burst1 .in b { font-weight: normal; font-size: 1.45em; color: #16224a; }
-  #intro .pts { left: 50%; top: 52%; transform: translateX(-50%) rotate(2deg); white-space: nowrap; font-family: Impact, 'Arial Black', sans-serif; font-size: 3.6em;
+  /* (centred with margins, not with a shift in the transform: the stamp animation scales the element, and a scaled shift made these two slide in from the left) */
+  #intro .pts { left: 0; right: 0; width: max-content; margin: 0 auto; top: 41%; transform: rotate(2deg); white-space: nowrap; font-family: Impact, 'Arial Black', sans-serif; font-size: 3.6em;
     color: #fff; background: #c8141c; padding: .05em .45em; border: .09em solid #fff3d6; box-shadow: 0 .1em 0 #5a0a0e; }
-  #intro .just { left: 50%; top: 67%; transform: translateX(-50%) rotate(-3deg); font-family: Impact, 'Arial Black', sans-serif; font-size: 4.6em; color: #ffcf1a;
+  #intro .pts small { font-size: .5em; letter-spacing: .04em; vertical-align: .32em; color: #ffe9a8; }
+  #intro .just img { display: none; }
+  #intro .just.cap { top: 53%; font-size: 1em; transform: rotate(-4deg); text-shadow: none; }
+  #intro .just.cap img { display: block; width: 24em; height: 24em; filter: saturate(1.25) brightness(1.06) drop-shadow(0 .7em .6em rgba(0,0,0,.6)); }
+  #intro .just.cap span { display: none; }
+  #intro .just { left: 0; right: 0; width: max-content; margin: 0 auto; top: 67%; transform: rotate(-3deg); white-space: nowrap; font-family: Impact, 'Arial Black', sans-serif; font-size: 4.6em; color: #ffcf1a;
     text-shadow: .04em .06em 0 #16224a, -.02em -.02em 0 #16224a; }
   #intro .fine { left: 0; right: 0; bottom: 3%; text-align: center; font: italic 700 .9em system-ui, sans-serif; color: #f4ead6; text-shadow: 0 1px 2px #000; }
-  #intro .coupon { right: 4%; bottom: 7%; transform: rotate(3deg); cursor: pointer; padding: .55em 1.1em .45em 1.6em; font-family: Impact, 'Arial Black', sans-serif;
-    font-size: 1.7em; color: #16224a; background: #fff3d6; border: .14em dashed #16224a; border-radius: .25em; box-shadow: 0 .2em .3em rgba(0,0,0,.5); }
+  #intro .coupon { left: 0; right: 0; width: max-content; margin: 0 auto; top: 40%; transform: rotate(3deg); cursor: pointer; padding: .55em 1.1em .45em 1.6em; font-family: Impact, 'Arial Black', sans-serif;
+    font-size: 2.6em; color: #16224a; background: #fff3d6; border: .14em dashed #16224a; border-radius: .25em; box-shadow: 0 .2em .3em rgba(0,0,0,.5); }
   #intro .coupon .sc { position: absolute; left: -.55em; top: -.65em; font-size: 1.2em; color: #c8141c; transform: rotate(-30deg); }
   #intro .coupon small { display: block; font: 700 .42em system-ui, sans-serif; letter-spacing: .05em; opacity: .7; }
   #titleCard { position: absolute; left: 50%; top: 6%; transform: translateX(-50%) rotate(-5deg); display: none; text-align: center; pointer-events: none; }
@@ -255,9 +267,14 @@
   #capJar.off { display: none; }
   #capJar { transition: opacity .3s, transform .32s cubic-bezier(.2,1.5,.4,1); }
   #capJar.aside { opacity: 0; transform: translateY(2.2em) scale(.55); transition: opacity .18s, transform .2s ease-in; }      /* (a phone: out of the opener's way, see jarAside in js/main.js) */
-  #capJar::before { content: ''; position: absolute; left: -6.6em; top: -1.5em; width: 14em; height: 2.9em; border-radius: 50%;
-    background: radial-gradient(ellipse at 46% 50%, rgba(0,0,0,.62), rgba(0,0,0,.3) 45%, rgba(0,0,0,0) 70%); }
-  #capJar .in { position: absolute; left: -5.6em; top: -12.1em; width: 11.2em; height: 12.32em; transform-origin: 50% 96%; filter: drop-shadow(0 .15em .25em rgba(0,0,0,.35)); }
+  /* Its shadow on the bare desk (nothing is painted behind it any more): a dark line right under the base, where the
+     glass meets the wood, and a soft pool thrown down and to the right, away from the window. */
+  #capJar::before { content: ''; position: absolute; left: -8em; top: -2.6em; width: 20em; height: 5.6em; pointer-events: none;
+    background:
+      radial-gradient(ellipse 4.5em .85em at 8em 2.3em, rgba(8,4,2,.78), rgba(8,4,2,.5) 55%, rgba(8,4,2,0) 100%),
+      radial-gradient(ellipse 8.2em 2em at 9.7em 2.9em, rgba(8,4,2,.46), rgba(8,4,2,.2) 52%, rgba(8,4,2,0) 100%);
+    filter: blur(.1em); }
+  #capJar .in { position: absolute; left: -5em; top: -14.13em; width: 10em; height: 14.35em; transform-origin: 50% 96%; filter: drop-shadow(0 .15em .25em rgba(0,0,0,.35)); }
   #capJar svg { display: block; width: 100%; height: 100%; overflow: visible; }
   #capJar .cnt { font: 700 16.5px 'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive; fill: #1c2a78; letter-spacing: .5px; }
   #capJar .jc.drop { animation: jarDrop .5s cubic-bezier(.45,0,.75,.6); }
@@ -914,7 +931,9 @@
   .prz.cool .in { filter: grayscale(.55) brightness(.82) drop-shadow(0 .2em .15em rgba(0,0,0,.5)); }
   .prz.squash .in { transform-origin: 50% 88%; animation: przSquash .62s cubic-bezier(.3,.7,.3,1); }
   @keyframes przSquash { 0% { transform: scale(1); } 16% { transform: scale(1.34, .56); } 30% { transform: scale(1.3, .6); } 52% { transform: scale(.86, 1.16); } 72% { transform: scale(1.07, .94); } 88% { transform: scale(.98, 1.02); } 100% { transform: scale(1); } }
-  #fortune { position: absolute; left: 2.5%; top: 27%; width: 24em; display: none; text-align: center; pointer-events: none; z-index: 6; }
+  /* (above the toys, by the fortune ball itself) */
+  #fortune { position: absolute; right: 1.5%; bottom: 13.5%; width: 24em; display: none; text-align: center; pointer-events: none; z-index: 8; }
+  #fortune::before { content: ''; position: absolute; inset: -2em -1em -1em; z-index: -1; background: radial-gradient(closest-side, rgba(12,8,4,.55), rgba(12,8,4,0)); }
   #fortune.on { display: block; animation: fortuneIn .4s cubic-bezier(.2,1.4,.4,1); }
   #fortune .say { font: 1.55em/1 Impact, 'Arial Black', sans-serif; letter-spacing: .05em; color: #ffcf1a; text-shadow: .06em .07em 0 #16224a, 0 0 .5em rgba(0,0,0,.7); }
   #fortune .ball { position: relative; width: 14em; height: 14em; margin: .5em auto .4em; }
@@ -954,7 +973,8 @@
   #bag .pack .back, #bag .pack .hole { transform: translateY(calc(-1 * var(--lift))); transition: transform .24s cubic-bezier(.2,1.6,.4,1); }
   #bag .pack .back img { filter: brightness(.8); }
   #bag .pack .hole, #bag .pack .front { clip-path: polygon(9% 100%, 9% 60%, 12.5% 40%, 16.5% 28%, 22.5% 21.5%, 33% 19%, 45% 18.3%, 56% 20%, 65% 25%, 71% 32%, 76% 42%, 79.5% 51%, 81% 58%, 81% 100%); }
-  #bag .pack .hole { background: linear-gradient(#040305 0%, #1a0c0f 22%, #2a1317 40%); }
+  /* the inside of the open backpack: its lining, in shadow toward the bottom (it used to be a flat black shape) */
+  #bag .pack .hole { background: radial-gradient(90% 34% at 45% 21%, #7a4b3a 0%, #5a3329 45%, rgba(58,32,27,0) 100%), repeating-linear-gradient(115deg, rgba(255,235,200,.05) 0 .25em, rgba(0,0,0,0) .25em .7em), linear-gradient(#5a3329 16%, #3b2019 34%, #23120f 62%); box-shadow: inset 0 1.2em 1.6em rgba(0,0,0,.35); }
   #bag .pack .peek i { position: absolute; left: calc(27% + var(--i) * 15%); top: 11%; width: 5.4em; height: 5.4em; display: grid; place-items: center;
     transform: translateY(calc(var(--lift) * -.6)) rotate(calc(-13deg + var(--i) * 12deg)); transition: transform .24s cubic-bezier(.2,1.6,.4,1), opacity .12s; filter: brightness(.78); }
   #bag .pack .peek i > * { width: 100%; height: 100%; object-fit: contain; }
@@ -970,10 +990,10 @@
   #bag.hot .tag { display: block; }
   /* the things in it come up out of the zip as themselves (no token behind them), over a patch of dimmed room */
   #bag .fan { position: absolute; left: 0; top: calc(var(--h) * var(--peek, .45) * -1 + 3em); width: 0; height: 0; }
-  #bag .fan::before { content: ''; position: absolute; left: -26em; top: -40em; width: 66em; height: 52em; pointer-events: none; opacity: 0; transition: opacity .2s;
+  #bag .fan::before { content: ''; position: absolute; left: -17em; top: -34em; width: 46em; height: 42em; pointer-events: none; opacity: 0; transition: opacity .2s;
     background: radial-gradient(closest-side, rgba(8,6,14,.72), rgba(8,6,14,.45) 55%, rgba(8,6,14,0)); }
   #bag.open .fan::before { opacity: 1; }
-  #bag .it { position: absolute; left: -3em; top: -3em; width: 6em; height: 6em; transform: translateY(1em) scale(.15); opacity: 0; visibility: hidden;
+  #bag .it { position: absolute; left: -3.75em; top: -3.75em; width: 7.5em; height: 7.5em; transform: translateY(1em) scale(.15); opacity: 0; visibility: hidden;
     transition: transform .14s ease-in, opacity .12s, visibility 0s .14s; }
   #bag.open .it { transform: translate(var(--x), var(--y)) scale(1); opacity: 1; visibility: visible; transition: transform .36s cubic-bezier(.2,1.7,.4,1) var(--d), opacity .1s var(--d), visibility 0s; }
   #bag.open .it.hot { z-index: 2; }
@@ -982,7 +1002,7 @@
   #bag.open .it.hot .in { transform: rotate(0deg) scale(1.16); filter: drop-shadow(0 0 .45em rgba(255,214,90,.95)) drop-shadow(0 .5em .4em rgba(0,0,0,.6)); }
   #bag .it .in > img, #bag .it .in > svg { width: 100%; height: 100%; object-fit: contain; }
   #bag .it .ico { font-size: 3.6em; line-height: 1; }
-  #bag .it kbd { position: absolute; left: -.1em; top: -.2em; min-width: 1.5em; padding: 0 .2em; text-align: center; font: 800 .72em/1.5 system-ui, sans-serif; color: #fff3d6; background: rgba(12,16,34,.82);
+  #bag .it kbd { position: absolute; left: -.1em; top: -.2em; min-width: 1.5em; padding: 0 .2em; text-align: center; font: 800 .95em/1.5 system-ui, sans-serif; color: #fff3d6; background: rgba(12,16,34,.82);
     border-radius: .3em; }
   #bag .it kbd:empty { display: none; }
   #bag .it .chip { position: absolute; left: -3em; right: -3em; bottom: -1.15em; margin: auto; width: fit-content; padding: 0 .5em; border-radius: .3em; white-space: nowrap;
@@ -997,12 +1017,12 @@
   #bag .it.squash .in { transform-origin: 50% 88%; animation: przSquash .62s cubic-bezier(.3,.7,.3,1); }
   #bag .it.shake .in, #bag .it.wiggle .in { animation: przShake .55s ease-in-out; }
   #bag .it.no .in { animation: przNo .35s ease-in-out; }
-  #bag .tip { position: absolute; display: none; width: 17em; transform: translate(-50%, -100%); padding: .45em .8em .55em; border-radius: .5em; text-align: center; z-index: 3;
+  #bag .tip { position: absolute; display: none; width: 21em; transform: translate(-50%, -100%); padding: .45em .8em .55em; border-radius: .5em; text-align: center; z-index: 3;
     background: rgba(12,16,34,.95); border: .12em solid #ffd23a; box-shadow: 0 .4em .8em rgba(0,0,0,.5); }
   #bag .tip.on { display: block; }
-  #bag .tip b { display: block; font: normal 1.25em Impact, 'Arial Black', sans-serif; letter-spacing: .04em; color: #ffd23a; }
-  #bag .tip span { display: block; margin: .2em 0 .3em; font: 700 .82em/1.3 system-ui, sans-serif; color: #fff3d6; }
-  #bag .tip i { display: block; font: normal .95em Impact, 'Arial Black', sans-serif; letter-spacing: .03em; color: #7dffa8; }
+  #bag .tip b { display: block; font: normal 1.55em Impact, 'Arial Black', sans-serif; letter-spacing: .04em; color: #ffd23a; }
+  #bag .tip span { display: block; margin: .2em 0 .3em; font: 700 1.02em/1.3 system-ui, sans-serif; color: #fff3d6; }
+  #bag .tip i { display: block; font: normal 1.18em Impact, 'Arial Black', sans-serif; letter-spacing: .03em; color: #7dffa8; }
   #bag .tip i:empty { display: none; }
   /* the drawn prizes (js/prizeart.js): the pet's face follows its mood, and the ones on the far wall take the room's light */
   .prz.far.drawn .art { filter: brightness(.86) saturate(.88); }
@@ -1325,7 +1345,7 @@
   #throwTag { font-size: calc(1.05em * var(--hudk)); }
   #stampBtn, #tapeBtn { font-size: calc(.95em * var(--hudk)); }
   /* a cap held up to read on a phone: the desk things fade back (js/main.js sets --rf, see readFade) */
-  #hud.reading :is(#prizes .prz:not(.feedme), #bag, #capJar, #catMark, #catTip, #parcel, #pack, #stampBtn, #tapeBtn, #rocketBtn) { filter: opacity(var(--rf, 1)) !important; }
+  #hud.reading :is(#prizes .prz:not(.feedme), #bag, #capJar, #catMark, #catTip, #parcel, #pack, #rocketBtn) { filter: opacity(var(--rf, 1)) !important; }
   /* the pet when it is hungry: it asks for the cap you hold up (its line shows without hovering), and on a phone,
      where a toy is the size of a fingertip, it is drawn bigger: hungry, and bigger again while it asks */
   .prz.feedme { z-index: 4; }
@@ -1351,6 +1371,153 @@
     content: ''; position: absolute; left: 50%; top: 50%; width: 100%; height: 100%; min-width: 44px; min-height: 44px; transform: translate(-50%, -50%); }
   html.touch #musicCtl small, html.touch #stampBtn small, html.touch #letters .prizes small, html.touch #bladder .go small, html.touch #rocketBtn small,
   html.touch #statsCard .next small, html.touch #deck small kbd, html.touch .keyOnly { display: none; }
+  /* =====================================================================================================================
+     UI PASS 1: LAYOUT AND WHAT SHOWS WHEN
+     Everything on screen is the room, the desk or the paper. This block places the paper and says what shows in which
+     state; it comes last, so it wins over the older rules above. It does not change how anything looks: pass 2 does.
+     The numbers come from js/tuning.js (ui) through applyUi() in js/main.js:
+       --pk   how big the paper is (0.75 on a computer)      --lk   the FIGHTER JET strip (0.5)
+       --sx0 --sy0 --sx1 --sy1   the stage: the middle of the desk, which no paper may cover
+     ===================================================================================================================== */
+  #frame { --pk: .75; --lk: .5; --sx0: 31%; --sy0: 13.5%; --sx1: 69%; --sy1: 90%; --capDim: .72; --packSize: 1.5; --receiptSize: 1; --bk: 1.35; --pe: calc(1em * var(--pk) * var(--hudk)); }
+  #cashWrap, #bladder, :is(#btnRow, #btnRowR), #capDare, #callout, #strip, #round, #roundPops, #catTip, #throwTag, #rocketBtn { font-size: var(--pe); }
+  /* things that are gone: the dark pill, the yellow box, the brand tag beside the bottle, the tag over a shaken bottle,
+     the mute pill (M, Settings and the tape deck still mute), the italic line under an announcement */
+  #hint, #teach, #brand, #shakenTag, #musicCtl, #callout .fine { display: none !important; }
+  #tabtip { display: none; } body.debugOn #tabtip { display: block; }
+  /* ---- top left: cash.  top right: the points card as it always was (GRAND PRIZE, the jet, the number, the bar) ---- */
+  #cashWrap { left: 1.4%; top: 2.2%; }
+  #cash { width: 16em; height: 8.2em; }
+  #cash { transform: rotate(-2deg); }
+  #cash .paper { border-width: .22em; border-radius: .6em; }
+  /* (a long number or goal line is made smaller to fit, not cut off) */
+  #jet .val { font-size: calc(4.2em * var(--fit, 1)); top: 18.5%; }
+  #jet .sub { font-size: calc(1.05em * var(--fit, 1)); top: 61%; }
+  #jet.saving .sub { font-size: calc(.95em * var(--fit, 1)); }
+  /* (the number and the line under it are placed by the card's height, not their own size: a number made smaller to
+     fit used to ride up, and a line made smaller rode up into it) */
+  @keyframes bumpCash { 0% { transform: rotate(-2deg) scale(1); } 35% { transform: rotate(0deg) scale(1.1); } 100% { transform: rotate(-2deg) scale(1); } }
+  /* ---- under the points: the letters (Letters size), bigger for a moment when a letter is won ---- */
+  #letters { right: 1.6%; top: calc(1.6% + 12.9em / var(--lk)); width: 19.5em; height: 3.2em; font-size: calc(1em * var(--lk) * var(--hudk));
+    transform: rotate(-1deg); transform-origin: 100% 0; transition: transform .28s cubic-bezier(.2,1.5,.4,1); }
+  #letters.grow { transform: rotate(-1deg) scale(max(1.3, calc(1 / var(--lk) * var(--pk) / .75))); z-index: 6; }
+  #letters.bump { animation: none; }
+  /* ---- matching buttons: SETTINGS alone under the cash; STAMPS, PRIZES, RADIO in a row under the letters, across the
+     points card (the boom box is on that side of the room) ---- */
+  /* (--bk: how much bigger than the rest of the paper the buttons are: they were too small to read) */
+  #btnRowR { position: absolute; right: 1.6%; top: calc(1.6% + 16.9em / var(--pk) / var(--bk)); width: calc(19.5em / var(--pk) / var(--bk)); display: flex; justify-content: center; gap: .35em;
+    pointer-events: auto; font-size: calc(var(--pe) * var(--bk)); transform: rotate(.5deg); }
+  #btnRow { position: absolute; left: 1.4%; top: calc(2.2% + 9.1em / var(--bk)); display: flex; gap: .35em; pointer-events: auto; font-size: calc(var(--pe) * var(--bk)); }
+  :is(#btnRow, #btnRowR) > button, #hud :is(#btnRow, #btnRowR) > button { position: relative; left: auto; right: auto; top: auto; bottom: auto; display: none; flex-direction: column; align-items: center; justify-content: center;
+    width: 4.75em; height: 2.9em; padding: 0; margin: 0; visibility: visible; opacity: 1; transform: none; pointer-events: auto; cursor: pointer; white-space: nowrap;
+    font: normal .95em/1.08 Impact, 'Arial Black', sans-serif; letter-spacing: .03em; color: #16224a; background: linear-gradient(#fff3d6, #efdcae);
+    border: .14em solid #1d3b80; border-radius: .35em; box-shadow: 0 .2em .25em rgba(0,0,0,.5); }
+  :is(#btnRow, #btnRowR) > button.shown, :is(#btnRow, #btnRowR) > .gear { display: flex !important; }
+  :is(#btnRow, #btnRowR) > button:hover { filter: brightness(1.07); }
+  :is(#btnRow, #btnRowR) > button:active { transform: translateY(.1em); }
+  :is(#btnRow, #btnRowR) .n { display: block; font-size: .92em; color: #c8141c; }
+  :is(#btnRow, #btnRowR) #tapeBtn.off .n::after { content: ' OFF'; color: #c8141c; }
+  :is(#btnRow, #btnRowR) small { display: none; }
+  html:not(.touch) :is(#btnRow, #btnRowR) > button:hover small { display: block; position: absolute; left: 50%; top: calc(100% + .35em); transform: translateX(-50%); z-index: 5; padding: .1em .5em .14em;
+    font-size: .8em; opacity: 1; color: #fff3d6; background: #16224a; border-radius: .3em; pointer-events: none; }
+  :is(#btnRow, #btnRowR) > button.slap { animation: slapIn .5s cubic-bezier(.2,1.6,.4,1); }
+  :is(#btnRow, #btnRowR) > button.bump { animation: btnBump .45s cubic-bezier(.2,1.5,.4,1); }
+  @keyframes btnBump { 0% { transform: scale(1); } 35% { transform: scale(1.18); } 100% { transform: scale(1); } }
+  /* ---- left edge: one body card. Bladder, bottle count, heart rate, RUN. ---- */
+  #bladder { left: 1.4%; top: calc(2.2% + 9.6em + 2.9em * var(--bk)); width: 8.4em; height: 27.4em; transform: rotate(1deg); }
+  #bladder .pct { font-size: 2.15em; top: 5.9em; }
+  #bladder .run { top: 15.85em; font-size: .95em; }
+  #bladder #heart { position: absolute; left: .45em; right: .45em; top: 18.1em; bottom: auto; width: auto; height: 7.6em; font-size: 1em; transform: none; filter: none; opacity: 1; visibility: visible; transition: opacity .5s; animation: none !important; }
+  #bladder #heart.show { opacity: 1; }
+  #bladder #heart .paper { background: radial-gradient(rgba(255,255,255,.06) 1px, transparent 1.6px) 0 0/.45em .45em, linear-gradient(175deg, #1f3a78, #11265a);
+    border: .18em solid #efe0c0; border-radius: .45em; box-shadow: 0 .12em .2em rgba(0,0,0,.35); }
+  #heart .tape, #heart .lbl { display: none; }
+  #heart .ecg { left: .35em; right: .35em; top: .45em; width: calc(100% - .7em); height: 3.6em; }
+  #heart .val { bottom: .32em; font-size: 1.75em; white-space: nowrap; letter-spacing: 0; }
+  #bladder .go { bottom: -1.25em; font-size: 1.75em; }
+  @keyframes bladderIn { 0% { transform: translateX(-140%) rotate(-12deg); } 100% { transform: rotate(1deg); } }
+  @keyframes legJig { 0% { transform: rotate(1deg) translateY(0); } 100% { transform: rotate(-.5deg) translateY(-.25em); } }
+  /* before the bladder matters, a racing heart still shows: the card is the heart rate alone */
+  #bladder:is(.off, .later):has(#heart.show) { display: block; height: 8.6em; }
+  #bladder:is(.off, .later):has(#heart.show) > :not(.paper, #heart) { display: none; }
+  #bladder:is(.off, .later) #heart { top: .5em; }
+  /* ---- top centre: one notice slot. The cap dare sits there; an announcement takes it for a few seconds. ---- */
+  #capDare, #frame.compact #capDare { left: 50%; top: 1.6%; width: auto; max-width: 24em; padding: .22em .8em .3em; font-size: var(--pe); white-space: nowrap;
+    transform: translateX(-50%) rotate(-1.5deg) scale(.5); }
+  #capDare.on { transform: translateX(-50%) rotate(-1.5deg) scale(1); }
+  #capDare .k { font-size: .72em; } #capDare b { font-size: 1.25em; }
+  #hud.noticeBusy #capDare { opacity: 0; }
+  #callout, #callout.aside { left: 50%; top: 1.2%; }
+  /* ---- bottom centre: one message strip. Warnings, then instructions, then flavour text: one at a time. ---- */
+  /* (the yellow label, set at a slight angle: the look of the old coaching box, in the strip's one place) */
+  #strip { position: absolute; left: 50%; bottom: 1.6%; transform: translateX(-50%) rotate(-1deg); box-sizing: border-box; max-width: calc(var(--sx1) - var(--sx0)); width: max-content; padding: .26em .9em .3em;
+    text-align: center; font: normal 1.4em/1.14 Impact, 'Arial Black', sans-serif; letter-spacing: .02em; color: #16224a; background: linear-gradient(#ffd23a, #f4ac10); border: .12em solid #3a1c00; border-radius: .25em;
+    filter: drop-shadow(0 .2em .15em rgba(0,0,0,.6)); opacity: 0; pointer-events: none; transition: opacity .2s; }
+  #strip.on { opacity: 1; animation: stripIn .4s cubic-bezier(.2,1.5,.4,1); }
+  @keyframes stripIn { 0% { transform: translateX(-50%) translateY(110%) rotate(3deg); } 100% { transform: translateX(-50%) rotate(-1deg); } }
+  #strip[data-level="warn"] { color: #fff6e4; background: linear-gradient(#e2332c, #a8121a); border-color: #4a0508; }
+  #strip i { display: none; height: .22em; margin: .2em 0 .05em; border-radius: .11em; background: rgba(255,255,255,.3); overflow: hidden; }
+  #strip.bar i { display: block; } #strip i::after { content: ''; display: block; height: 100%; width: calc(var(--bar, 0) * 100%); background: #fff3d6; }
+  /* ---- the stage: the pack receipt alone, then the six-pack ---- */
+  #pack { left: calc((var(--sx0) + var(--sx1)) / 2); top: calc((var(--sy0) + var(--sy1)) / 2); right: auto; bottom: auto !important; translate: -50% -50%; font-size: calc(1em * var(--packSize));
+    opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .25s, visibility 0s .25s; }
+  #pack.hold { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .2s; }
+  html.touch #frame.compact #pack { font-size: calc(1.15em * var(--packSize)); }
+  #hud:has(#statsCard.on) #pack, #hud.inRound #pack { opacity: 0 !important; visibility: hidden !important; }
+  #statsCard { left: calc((var(--sx0) + var(--sx1)) / 2); top: 50%; font-size: calc(1em * var(--receiptSize)); max-height: 96%; box-sizing: border-box; z-index: 8; }
+  #statsCard.receipt { width: 24em; padding: 1.2em 1.5em 1.1em; }
+  #statsCard.receipt .head .big { font-size: 2.6em; }
+  #statsCard.receipt .rows td { padding: .22em .2em; }
+  #booklet section.tally h3 { color: #16224a; }
+  #booklet section.tally table { width: 100%; max-width: 44em; border-collapse: collapse; font: 800 .95em system-ui, sans-serif; color: #16224a; }
+  #booklet section.tally td { padding: .25em .3em; border-bottom: .08em dashed rgba(22,34,74,.25); }
+  #booklet section.tally td:nth-child(n+2) { text-align: right; width: 8em; font: 1.15em Impact, 'Arial Black', sans-serif; }
+  #booklet section.tally tr.th td { font: .7em 'Arial Black', sans-serif; color: #c8141c; letter-spacing: .06em; border-bottom: .12em solid #16224a; padding-top: 1em; }
+  /* ---- the room: while it is blurred, nothing attached to it is drawn sharp (--blur is 1 at the desk, 0 in a round) ---- */
+  .prz.far { filter: blur(calc(var(--blur, 0) * .34em)); pointer-events: none; }
+  .prz.far .n { opacity: calc(1 - var(--blur, 0)); }
+  /* ---- what shows when ---- */
+  /* a cap held up: the paper dims a little, so the cap is the brightest thing on screen */
+  #cashWrap, #jet, #letters, :is(#btnRow, #btnRowR), #bladder, #capDare, #strip, #callout { transition-property: opacity, filter, transform; transition-duration: .3s; }
+  #hud.capUp :is(#cashWrap, #jet, #letters, :is(#btnRow, #btnRowR), #bladder, #capDare) { filter: brightness(var(--capDim)) drop-shadow(0 .25em .2em rgba(0,0,0,.55)); }
+  /* a shooting round: the score, the combo, the ammo and settings. The body card is the bladder tube alone until it passes 80%. */
+  #hud.inRound :is(#cashWrap, #jet, #letters, #ptTicks, #capDare, #strip[data-level="say"], :is(#btnRow, #btnRowR) > :not(.gear)) { opacity: 0 !important; pointer-events: none !important; }
+  /* in a round the strip (a warning or an instruction, never flavour text) lies on the front edge of the desk, just above the round score: no target is down there */
+  #hud.inRound #strip { bottom: calc(2.5% + 4.55em); max-width: 62%; }
+  #hud.inRound :is(#btnRow, #btnRowR) > :not(.gear) { display: none !important; }
+  #hud.inRound :is(#btnRow, #btnRowR) > .gear { opacity: .7; }
+  /* in a round the body card is put away; it comes back whole if the bladder passes 80% */
+  #hud.inRound #bladder:not(.high) { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+  /* a book, a card or the backpack is open: no dare, no letters, no strip unless it warns, and only the money that book spends */
+  #hud.bookOpen :is(#capDare, #letters, #ptTicks, #strip:not([data-level="warn"]), #cashWrap, #jet) { opacity: 0 !important; pointer-events: none !important; }
+  #hud.bookOpen.spendsPoints #jet, #hud.bookOpen.spendsCash #cashWrap { opacity: 1 !important; }
+  /* the bathroom run, and the opening ad: only what they need */
+  #hud.awayNow :is(#cashWrap, #jet, #letters, #ptTicks, :is(#btnRow, #btnRowR), #bladder, #capDare, #strip:not([data-level="warn"]), #callout, #pack, #prizes, #bag, #capJar, #catMark, #catTip, #parcel),
+  #hud.introNow :is(:is(#btnRow, #btnRowR), #strip, #capDare) { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+  /* ---- a phone held sideways: the same homes, drawn to fit ---- */
+  #frame.compact #strip { font-size: calc(var(--pe) * 1.3); bottom: 1%; }
+  #frame.compact #capDare { font-size: calc(var(--pe) * 1.3); }
+  #frame.compact #letters.grow { transform: rotate(-1deg) scale(1.5); }
+  #hud.reading :is(#btnRow, #btnRowR) > button { filter: none !important; }
+  html.touch :is(#btnRow, #btnRowR) > button { min-width: 44px; touch-action: manipulation; }
+  html.touch :is(#btnRow, #btnRowR) > button::after, html.touch #stampBtn::after, html.touch #tapeBtn::after { content: ''; position: absolute; left: 0; top: 50%; width: 100%; height: 100%; min-width: 0; min-height: 44px; transform: translateY(-50%); inset: auto; left: 0; top: 50%; }
+  html.touch #frame.compact :is(#btnRow, #btnRowR) { gap: 3px; }
+  /* (the body card is tall on a phone: the open backpack's things stand further right, clear of it) */
+  /* (the open backpack's things fan out a little to its right, clear of the body card and RUN!) */
+  #bag .fan { left: 4.5em; } #bag .tip { margin-left: 4.5em; }
+  html.touch #frame.compact #bag .fan { left: 5.5em; } html.touch #frame.compact #bag .tip { margin-left: 5.5em; }
+  /* (on a phone the body card is drawn a little smaller, so RUN! stays clear of the backpack) */
+  html.touch #frame.compact #bladder { top: calc(2.2% + 13.6em); scale: .84; transform-origin: 0 0; }
+  html.touch #frame.compact #statsCard { font-size: calc(1.25em * var(--receiptSize)); max-height: 98%; overflow-y: auto; }
+  /* (on a phone the thumb and the slingshot own the middle of the desk: the strip lies at its left, above the ammo and the round score) */
+  html.touch #frame.compact #hud.inRound #strip { left: 32%; bottom: 14.5%; max-width: 40%; }
+  /* ---- the layout boxes (Tab > Screen layout > Show the boxes): the stage, and every item's box; red = an overlap that should not be ---- */
+  #uiBoxes { position: absolute; inset: 0; z-index: 30; pointer-events: none; display: none; font: 700 10px/1.1 ui-monospace, Consolas, monospace; }
+  #uiBoxes.on { display: block; }
+  #uiBoxes i { position: absolute; box-sizing: border-box; border: 1px solid #39e58c; color: #39e58c; font-style: normal; text-shadow: 0 0 2px #000, 0 0 2px #000; padding: 1px 2px; white-space: nowrap; overflow: visible; }
+  #uiBoxes i.room { border-color: #7fb4ff; color: #7fb4ff; } #uiBoxes i.desk { border-color: #ffd23a; color: #ffd23a; }
+  #uiBoxes i.stage { border: 2px dashed #fff; color: #fff; background: rgba(255,255,255,.05); }
+  #uiBoxes i.bad { border: 2px solid #ff2a2a; color: #ff2a2a; background: rgba(255,42,42,.18); }
 </style>
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js", "lil-gui": "./vendor/lil-gui.esm.min.js" } }

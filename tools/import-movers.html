@@ -1,0 +1,105 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Please Drink Again: import the moving targets</title>
+<style>
+  body { background: #2b3440; color: #eee; font: 14px system-ui, sans-serif; margin: 16px; max-width: 1100px; }
+  button { font: 700 15px system-ui; padding: .5em 1em; cursor: pointer; }
+  #log { white-space: pre-wrap; font: 12px ui-monospace, monospace; margin: 12px 0; color: #bcd; }
+  .card { background: repeating-conic-gradient(#56606c 0 25%, #4a535e 0 50%) 0 0 / 20px 20px; padding: 4px; border-radius: 4px; display: inline-block; }
+  canvas { display: block; max-width: 100%; height: auto; }
+  label { margin-right: 1.2em; }
+  input[type=number] { width: 5em; }
+</style>
+<h2>Import the moving targets</h2>
+<p>Reads the parachute soldiers from the project folder (<code>targets/movers</code>, in the folder above <code>game</code>) and writes one
+picture that holds them all, with a list of where each piece is, into <code>game/assets/img/movers</code>.
+Run the game with <code>npm start</code> first, then open this page from it (<code>/tools/import-movers.html</code>). Run it again whenever the art changes.</p>
+<p>For each rank it takes <code>soldier-&lt;rank&gt;-canopy.png</code> and <code>soldier-&lt;rank&gt;-body.png</code>. The two share one canvas, so the
+canopy and the body are trimmed separately and the list remembers where each sits, measured from the top of the canopy (where the soldier swings from)
+in units of the whole soldier's height. <code>soldier-&lt;rank&gt;.png</code> (the whole soldier) is not needed by the game.</p>
+<p>
+  <label>Height of a whole soldier in the game's copy (px) <input id="oh" type="number" value="400" min="120" max="680" step="10"></label>
+  <label>Quality <input id="oq" type="number" value="0.9" min="0.5" max="1" step="0.02"></label>
+  <button id="go">Import the soldiers</button>
+</p>
+<div id="log"></div>
+<div class="card"><canvas id="out" width="16" height="16"></canvas></div>
+<script type="module">
+const RANKS = ['private', 'corporal', 'sergeant', 'lieutenant', 'captain'];     // lowest to highest
+const DIR = 'targets/movers', OUT = 'assets/img/movers';
+const PAD = 2;       // clear pixels round each piece, so a neighbour never bleeds in
+
+const $ = (s) => document.querySelector(s);
+const log = (...a) => { $('#log').textContent += a.join(' ') + '\n'; };
+const loadImg = async (src) => { const i = new Image(); i.src = src; await i.decode(); return i; };
+const toBlob = (c, type, q) => new Promise((r) => c.toBlob(r, type, q));
+async function save(path, body) {
+  const r = await fetch('/api/save-asset?path=' + encodeURIComponent(path), { method: 'POST', body });
+  if (!r.ok) throw new Error('Could not save ' + path + ': ' + (await r.text()));
+}
+// the box round everything that is not clear, and where its weight is
+function measure(img) {
+  const w = img.naturalWidth, h = img.naturalHeight;
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0);
+  const d = x.getImageData(0, 0, w, h).data;
+  let l = w, t = h, r = -1, b = -1, sx = 0, sy = 0, n = 0;
+  for (let y = 0; y < h; y++) for (let xx = 0; xx < w; xx++) {
+    const a = d[(y * w + xx) * 4 + 3];
+    if (a > 16) { if (xx < l) l = xx; if (xx > r) r = xx; if (y < t) t = y; if (y > b) b = y; }
+    if (a > 128) { sx += xx; sy += y; n++; }
+  }
+  if (r < 0) throw new Error('an empty picture');
+  // the lowest solid row: where its feet are, left to right
+  let fl = w, fr = -1;
+  for (let y = Math.max(t, b - Math.round((b - t) * 0.04)); y <= b; y++) for (let xx = l; xx <= r; xx++) if (d[(y * w + xx) * 4 + 3] > 128) { if (xx < fl) fl = xx; if (xx > fr) fr = xx; }
+  return { w, h, l, t, r: r + 1, b: b + 1, cx: sx / n, cy: sy / n, feet: fr < 0 ? (l + r) / 2 : (fl + fr + 1) / 2 };
+}
+
+async function run() {
+  $('#log').textContent = ''; $('#go').disabled = true;
+  try {
+    const OH = +$('#oh').value || 400, Q = +$('#oq').value || 0.9;
+    const parts = [];
+    for (const rank of RANKS) {
+      const [canopy, body] = await Promise.all([loadImg(`/_src/${DIR}/soldier-${rank}-canopy.png`), loadImg(`/_src/${DIR}/soldier-${rank}-body.png`)]);
+      if (canopy.naturalWidth !== body.naturalWidth || canopy.naturalHeight !== body.naturalHeight) throw new Error(`${rank}: the canopy and the body are not on the same canvas`);
+      const mc = measure(canopy), mb = measure(body);
+      parts.push({ rank, canopy, body, mc, mb, top: Math.min(mc.t, mb.t), bottom: Math.max(mc.b, mb.b) });
+    }
+    // every rank at the same scale, so a private and a captain are the same toy (the game makes the higher ranks smaller itself)
+    const tallest = Math.max(...parts.map((p) => p.bottom - p.top)), s = OH / tallest;
+    let x = PAD, H = 0;
+    for (const p of parts) for (const k of ['mc', 'mb']) {
+      const m = p[k]; m.ow = Math.ceil((m.r - m.l) * s); m.oh = Math.ceil((m.b - m.t) * s); m.ox = x; x += m.ow + PAD * 2; H = Math.max(H, m.oh);
+    }
+    const out = $('#out'); out.width = x - PAD; out.height = H + PAD * 2;
+    const g = out.getContext('2d'); g.imageSmoothingQuality = 'high';
+    const ranks = {};
+    const r4 = (v) => +v.toFixed(4);
+    for (const p of parts) {
+      const U = p.bottom - p.top;                              // this soldier's whole height, in its own pixels: the unit below
+      const px = (p.mc.l + p.mc.r) / 2, py = p.mc.t;           // where it swings from: the top of the canopy, in the middle
+      const cell = (m, img) => {
+        g.drawImage(img, m.l, m.t, m.r - m.l, m.b - m.t, m.ox, PAD, m.ow, m.oh);
+        return { x: m.ox, y: PAD, w: m.ow, h: m.oh, at: [r4((m.l - px) / U), r4((m.t - py) / U), r4((m.r - m.l) / U), r4((m.b - m.t) / U)], mid: [r4((m.cx - px) / U), r4((m.cy - py) / U)] };
+      };
+      ranks[p.rank] = { tall: r4(U / tallest), canopy: cell(p.mc, p.canopy), body: { ...cell(p.mb, p.body), feet: [r4((p.mb.feet - px) / U), r4((p.mb.b - py) / U)] } };
+      log(`${p.rank}: ${p.mc.w} x ${p.mc.h}, whole soldier ${U} px tall; canopy ${p.mc.r - p.mc.l} x ${p.mc.b - p.mc.t}, body ${p.mb.r - p.mb.l} x ${p.mb.b - p.mb.t}`);
+    }
+    const blob = await toBlob(out, 'image/webp', Q);
+    await save(`${OUT}/soldiers.webp`, blob);
+    const json = {
+      _help: 'Written by tools/import-movers.html from targets/movers in the project folder: do not edit by hand, run the tool again. file: the picture that holds every piece. For each rank, canopy and body: x, y, w, h = the piece in that picture (pixels); at = [left, top, width, height] where it is drawn, measured from the top middle of the canopy (where the soldier swings from) in units of the whole soldier\'s height; mid = the middle of its weight; feet = where the body stands. tall = this rank\'s height against the tallest (1).',
+      file: 'soldiers.webp', w: out.width, h: out.height, order: RANKS, ranks,
+    };
+    await save(`${OUT}/soldiers.json`, JSON.stringify(json, null, 1) + '\n');
+    window.done = { bytes: blob.size, w: out.width, h: out.height };
+    log(`Wrote ${OUT}/soldiers.webp ${out.width} x ${out.height}, ${(blob.size / 1024).toFixed(0)} KB, and ${OUT}/soldiers.json. Reload the game.`);
+    document.title = 'done';
+  } catch (e) { log('FAILED: ' + (e.message || e)); document.title = 'failed'; console.error(e); }
+  $('#go').disabled = false;
+}
+$('#go').onclick = run;
+if (new URLSearchParams(location.search).has('run')) run();
+</script>

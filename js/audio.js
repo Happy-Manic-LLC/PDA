@@ -31,7 +31,7 @@ export class Sound {
     const all = Object.entries(SOUND_FILES).flatMap(([role, names]) => names.map((n) => [n, FILE_EXT[role] || 'wav']));
     await Promise.all(all.map(async ([name, ext]) => {
       try {
-        const ab = await (await fetch(`${base}/${name}.${ext}`)).arrayBuffer();
+        const ab = await (await fetch(/\.[a-z0-9]{3,4}$/i.test(name) ? `${base}/${name}` : `${base}/${name}.${ext}`)).arrayBuffer();     // (a name may carry its own ending)
         this.buffers[name] = await this.ctx.decodeAudioData(ab);
       } catch (e) { console.warn('Could not load sound', name, e); }
     }));
@@ -106,17 +106,18 @@ export class Sound {
   }
 
   // Play a random enabled file for a role, never the same one twice in a row.
-  play(role, { gain = 1, rate = 1, delay = 0 } = {}) {
+  // pan: -1 (left) to 1 (right), for something heard from one side of the room.
+  play(role, { gain = 1, rate = 1, delay = 0, pan = 0 } = {}) {
     const r = this._role(role);
     const files = (SOUND_FILES[role] || []).filter((f) => r.files?.[f] !== false && this.buffers[f]);
     if (!files.length) return null;
     let pick = files[(Math.random() * files.length) | 0];
     if (files.length > 1 && pick === this.last[role]) pick = files[(files.indexOf(pick) + 1) % files.length];
     this.last[role] = pick;
-    return this.playFile(pick, role, { gain, rate, delay });
+    return this.playFile(pick, role, { gain, rate, delay, pan });
   }
 
-  playFile(name, role, { gain = 1, rate = 1, delay = 0 } = {}) {
+  playFile(name, role, { gain = 1, rate = 1, delay = 0, pan = 0 } = {}) {
     const buf = this.buffers[name];
     if (!buf) return null;
     const r = this._role(role);
@@ -124,7 +125,8 @@ export class Sound {
     src.buffer = buf;
     src.playbackRate.value = rate * (1 + rand(-r.pitchVar, r.pitchVar));
     const g = this._gainNode(r.volume * gain * (this.norm?.[name] || 1));
-    src.connect(g);
+    if (pan && this.ctx.createStereoPanner) { const pn = this.ctx.createStereoPanner(); pn.pan.value = Math.max(-1, Math.min(1, pan)) * 0.7; src.connect(pn); pn.connect(g); }
+    else src.connect(g);
     src.start(this.ctx.currentTime + delay, this.lead?.[name] || 0);
     return { src, gain: g };
   }
@@ -713,7 +715,11 @@ export class Sound {
   }
 
   // a balloon going: a sharp crack with a little thump under it. pan: -1 (left) to 1 (right)
-  balloonPop(pan = 0) {
+  // a balloon popped (sad: the sad one, which also lets out a little whine). The files (Tab > Sound > Balloon pop) if
+  // any are on, else one made here.
+  balloonPop(pan = 0, sad = false) {
+    if (sad) this.play('balloonSad', { pan, delay: 0.04 });
+    if (this.play('balloonPop', { pan })) return;
     const r = this._role('bang'), ctx = this.ctx, t = ctx.currentTime, p = 1 + rand(-0.12, 0.12);
     let dest = this._gainNode(r.volume);
     if (ctx.createStereoPanner) { const pn = ctx.createStereoPanner(); pn.pan.value = Math.max(-1, Math.min(1, pan)) * 0.7; pn.connect(dest); dest = pn; }
@@ -727,11 +733,11 @@ export class Sound {
     let t = this.ctx.currentTime;
     for (let i = 0; i < 7; i++) { this._noiseBurst(t, rand(0.015, 0.04), rand(2500, 6500), 1.2, rand(0.2, 0.5), dest, 'bandpass'); t += rand(0.012, 0.045); }
   }
-  // a plastic toy landing on wood: a few hollow clicks, closer together each time
-  plastic() {
-    const r = this._role('plastic'), dest = this._gainNode(r.volume), p = 1 + rand(-r.pitchVar, r.pitchVar);
+  // a plastic toy landing on wood: a few hollow clicks, closer together each time (loud, clicks: a second, smaller bounce)
+  plastic(loud = 1, clicks = 4) {
+    const r = this._role('plastic'), dest = this._gainNode(r.volume * loud), p = 1 + rand(-r.pitchVar, r.pitchVar);
     let t = this.ctx.currentTime, gap = 0.1, peak = 0.4;
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < clicks; i++) {
       this._ping(t, (900 + rand(-120, 120)) * p, 0.04, peak, dest, 'triangle');
       this._ping(t, 2300 * p, 0.02, peak * 0.4, dest, 'square');
       this._noiseBurst(t, 0.015, 1800, 1, peak * 0.5, dest);

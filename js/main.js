@@ -6,7 +6,7 @@ import { Room } from './room.js';
 import { RoomEditor } from './roomedit.js';
 import { Bottle, applySceneLooks, BOTTLE_TOP, MOUTH_R, softDiscTexture, radiusAt, bottleOutline } from './bottle.js';
 import { Cap, CAP_R, CAP_H, reprintTops, linerCanvas } from './cap.js';
-import { capSprite } from './capsprite.js';
+import { capSprite, capPortrait } from './capsprite.js';
 import { kits } from './kits.js';
 import { Opener } from './opener.js';
 import { Sound } from './audio.js';
@@ -26,7 +26,7 @@ import { TapeDeck, casHtml } from './tapedeck.js';
 import { Hud, torn, SLAM_MS } from './hud.js';
 import { Shaker } from './shaker.js';
 import { FxLayer, ROCKETS } from './fxlayer.js';
-import { Movers, drawFly, BALLOON_TRAITS } from './movers.js';
+import { Movers, drawFly, BALLOON_TRAITS, RANKS } from './movers.js';
 import { petFrame, showPet, PET_ACT } from './pet.js';
 import { touch } from './touch.js';
 import { fitBurst } from './fit.js';
@@ -60,7 +60,7 @@ async function main() {
   sound.onPop = () => radio.duck('pop');
   const [plate, sheet] = await Promise.all([
     // a phone gets the room at about 2000 pixels wide (tools/import-phone.html makes it); anything else, or no such file, the full one
-    touch.phone ? loadImage('assets/img/room-empty-2k.webp').catch(() => loadImage('assets/img/room-empty.webp')) : loadImage('assets/img/room-empty.webp'),
+    touch.phone ? loadImage('assets/img/room-v2-2k.webp').catch(() => loadImage('assets/img/room-v2.webp')) : loadImage('assets/img/room-v2.webp'),
     loadImage('assets/img/cap-sheet.png'),
     sound.load('assets/audio'),
     prizes.load(),
@@ -144,6 +144,7 @@ async function main() {
     catch (e) { console.warn('config/movers.json did not load: no moving targets this time.', e); return 0; }
   };
   loadMovers();
+  movers.loadArt();                         // the army men's pictures (assets/img/movers)
   const opener = new Opener();
   scene.add(opener.root);
 
@@ -176,12 +177,27 @@ async function main() {
     frameEl.style.setProperty('--hudk', k.toFixed(3));
     frameEl.classList.toggle('compact', k > 1.02);
     hudK = k;
+    applyUi();
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2) * quality.pixel);
     renderer.setSize(w, h, false);
     canvas.style.width = '100%'; canvas.style.height = '100%';
     fx.resize(w, h);
   }
   let hudK = 1;        // how much bigger than the picture's scale the HUD is drawn (1 on a computer)
+  // the screen layout's numbers, for the style sheet (index.html: UI pass 1): the paper's size and the stage
+  let _uiKey = '';
+  function uiStage() { return hudK > 1.02 && touch?.on ? T.ui.stagePhone : T.ui.stage; }
+  function applyUi() {
+    const U = T.ui, ph = hudK > 1.02, s = ph ? U.stagePhone : U.stage;
+    const key = [ph, s.x0, s.y0, s.x1, s.y1, U.paper, U.paperPhone, U.letters, U.buttons, U.buttonsPhone, U.capDim, U.packSize, U.receiptSize].join();
+    if (key === _uiKey) return;
+    _uiKey = key;
+    const st = frameEl.style, pc = (v) => `${(v * 100).toFixed(2)}%`;
+    st.setProperty('--pk', ph ? U.paperPhone : U.paper); st.setProperty('--lk', ph ? Math.max(U.letters, 0.62) : U.letters);
+    st.setProperty('--sx0', pc(s.x0)); st.setProperty('--sy0', pc(s.y0)); st.setProperty('--sx1', pc(s.x1)); st.setProperty('--sy1', pc(s.y1));
+    st.setProperty('--bk', ph ? U.buttonsPhone : U.buttons);
+    st.setProperty('--capDim', U.capDim); st.setProperty('--packSize', U.packSize); st.setProperty('--receiptSize', U.receiptSize);
+  }
   window.addEventListener('resize', resize);
   window.addEventListener('orientationchange', () => setTimeout(resize, 250));
   resize();
@@ -530,7 +546,7 @@ async function main() {
     if (h && (now > h.until || busy)) { writerFx.hint = null; hintForState(); }     // back as if nothing happened (at once, if you take hold of the cap)
     // one look per bottle: a fresh bottle, your hands free, nothing else in the hint bar
     const b = g.bottle;
-    if (b && writerFx.bottle !== b && g.state === 'ready' && !b.open && !busy && g.firstOpenDone && !hintEl.textContent) {
+    if (b && writerFx.bottle !== b && g.state === 'ready' && !b.open && !busy && g.firstOpenDone && !hud.said('hint')) {
       writerFx.bottle = b;
       const e = capWriter.escape('hint');
       if (e) writerSays(e);
@@ -541,7 +557,7 @@ async function main() {
     if (d && capWriter.dare) { hud.dare({ text: d.text }); sound.tap(0.6); }
   }
   function writerSays(e) {
-    if (e.where === 'hint') { writerFx.hint = null; hintEl.textContent = e.text; hintEl.style.opacity = 1; writerFx.hint = { until: performance.now() + T.writer.escapeSeconds * 1000 }; return true; }
+    if (e.where === 'hint') { writerFx.hint = null; hud.say('hint', e.text, 1); writerFx.hint = { until: performance.now() + T.writer.escapeSeconds * 1000 }; return true; }
     if (e.where === 'catalogue') return catView.isOpen && catView.whisper(e.text, T.writer.escapeSeconds * 1000);
     return false;
   }
@@ -588,8 +604,7 @@ async function main() {
     // the brand's name, beside the bottle, the first time it turns up
     const named = a.first && a.hold > 0 && !a.fast && b.group.visible && (!g.swap || g.swap.t > 0.5 * T.feel.swapSeconds) && !g.intro && !g.introRising;
     if (named) {
-      const p = toScreen(b.group.localToWorld(_brandAt.set(4.6 / b.size, 13.5, 0)));
-      hud.brand({ name: b.type.name, standard: b.type === bottles.standard, u: p.x / W(), v: p.y / H() });
+      hud.brand({ name: b.type.name, standard: b.type === bottles.standard, hint: b.type === bottles.standard ? '' : b.type.hint || '' });
     } else hud.brand(null);
   }
   const _brandAt = new THREE.Vector3();
@@ -597,69 +612,7 @@ async function main() {
   const canHook = () => !!g.cap && !g.bottle.open && (g.state === 'ready'
     || (g.state === 'waiting' && !!g.swap && g.swap.t > 0.3 * T.feel.swapSeconds && !g.drinking && !g.choosing && !g.statsOpen && !g.away));
 
-  // ---------- the hint bars keep off the label art ----------
-  // The two bars at the bottom of the picture (the hint and the coaching line) never lie over a label on the bottle
-  // in your hand. With the usual layout the top of the front label and the sticker show at the bottom of the cap
-  // view, right where the bars would be, so both bars step over to the right-hand side (they stay in the middle
-  // when nothing is under them: a bottle with no label there, or one moved down out of view with the sliders). A bar with a label still under it there, or with the six-pack
-  // panel up in that corner, fades out. The callout at the top steps right when a new bottle comes up under it.
-  const hudEl = $('hud'), barEls = [$('hint'), null], _lp = [], _lr = [], _homes = new Map();
-  let barsAside = false;
-  const _capPts = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, z]) => new THREE.Vector3(x * CAP_R, CAP_H * 0.6, z * CAP_R)), _cp = new THREE.Vector3();
-  const hitsLabel = (n, l, r, t, bt) => { for (let i = 0; i < n; i++) if (_lr[i].l < r && _lr[i].r > l && _lr[i].t < bt && _lr[i].b > t) return true; return false; };
-  // where a bar sits when it is at home (centred), from its own size: animations and the step aside do not disturb it
-  function homeOf(el, aside) {
-    const key = `${el.textContent}|${W()}|${H()}`;
-    let h = _homes.get(el);
-    if (!aside) { h = { key, w: el.offsetWidth, t: el.offsetTop, b: el.offsetTop + el.offsetHeight }; _homes.set(el, h); }
-    return h && h.key === key ? h : null;   // (null: its words changed while it was aside, so it has to be measured at home again)
-  }
-  function updateHintClear() {
-    barEls[1] ||= $('teach');
-    const b = g.bottle, held = b.group.visible && b.group.position.y > -200 && bottleIsHeld(b) && !g.round && !g.away;
-    let n = 0;
-    if (held) {
-      for (const pts of b.labelPoints(_lp)) {
-        const r = _lr[n] || (_lr[n] = {}); n++;
-        r.l = r.t = 1e9; r.r = r.b = -1e9;
-        for (const p of pts) { const s = toScreen(p); r.l = Math.min(r.l, s.x); r.r = Math.max(r.r, s.x); r.t = Math.min(r.t, s.y); r.b = Math.max(r.b, s.y); }
-      }
-    }
-    // (a little slack: a bar steps aside when a label touches it, and comes back only once there is clear room again,
-    // so shaky hands do not make it hop to and fro)
-    const pad = (barsAside ? 0.03 : 0.004) * H(), edge = 0.006 * H(), mid = W() / 2;
-    // the bars decide together, and only while the bottle is still (not sliding in, not moving between the two views)
-    const steady = held && !g.swap && !(b.show > 0 && b.show < 1);
-    let want = barsAside;
-    if (!n) want = false;
-    else if (steady) {
-      want = false;
-      for (const bar of barEls) {
-        if (!bar.textContent) continue;
-        const h = homeOf(bar, barsAside);
-        if (!h) { want = false; break; }
-        if (hitsLabel(n, mid - h.w / 2 - pad, mid + h.w / 2 + pad, h.t - pad, h.b + pad)) want = true;
-      }
-    }
-    if (want !== barsAside) { barsAside = want; hudEl.classList.toggle('barsAside', want); }
-    const packUp = hud.el.pack.classList.contains('peek') || hud.el.pack.classList.contains('hold');
-    for (const bar of barEls) {
-      const gone = barsAside && !!bar.textContent && (packUp
-        || (steady && hitsLabel(n, bar.offsetLeft - edge, bar.offsetLeft + bar.offsetWidth + edge, bar.offsetTop - edge, bar.offsetTop + bar.offsetHeight + edge)));
-      bar.classList.toggle('gone', gone);
-    }
-    // the callout at the top: clear of the labels and of the cap
-    const co = hud.el.callout;
-    let over = false;
-    if (held && g.cap && co.classList.contains('show')) {
-      const r = _lr[n] || (_lr[n] = {});
-      r.l = r.t = 1e9; r.r = r.b = -1e9;
-      for (const p of _capPts) { const s = toScreen(g.cap.group.localToWorld(_cp.copy(p))); r.l = Math.min(r.l, s.x); r.r = Math.max(r.r, s.x); r.t = Math.min(r.t, s.y); r.b = Math.max(r.b, s.y); }
-      const w = co.offsetWidth;
-      over = hitsLabel(n + 1, mid - w / 2 - edge, mid + w / 2 + edge, co.offsetTop - edge, co.offsetTop + co.offsetHeight + edge);
-    }
-    co.classList.toggle('aside', over);
-  }
+  const hudEl = $('hud');
 
   function spawnBottle(dy = 0, type = bottles.standard) {
     const b = new Bottle(type);
@@ -712,9 +665,8 @@ async function main() {
   }
 
   // ---------- hint / HUD ----------
-  const hintEl = $('hint');
   const writerFx = { hint: null, bottle: null };     // the cap writer off the cap (see writerTick): words in the hint bar, and the bottle last looked at
-  function setHint(text) { if (writerFx.hint) return; hintEl.textContent = say(text); hintEl.style.opacity = text ? 1 : 0; }
+  function setHint(text, level = 2) { if (writerFx.hint) return; hud.say('hint', say(text), level); }      // (the message strip: 2 = an instruction)
   function updateCount() {
     const t = g.times;
     const last = t.length ? t[t.length - 1] : null;
@@ -831,10 +783,10 @@ async function main() {
     g.bottle = b; g.cap = null;
   }
   // take the next bottle, or wait for the player to pick one
-  function takeNext() {
+  function takeNext(show = 0) {
     const i = autoPick();
-    if (i != null) { bringUp(i); return; }
-    g.choosing = true;
+    if (i != null && !(show > 0)) { bringUp(i); return; }
+    g.choosing = true; g.autoUp = i != null ? show : 0;      // (show: a new pack is looked at for this long first)
     showPack({ peek: true });
   }
   function pickBottle(i) {
@@ -842,7 +794,7 @@ async function main() {
     if (!slot || slot.state !== 'full' || g.away || g.round || g.intro || g.introRising || g.statsOpen || room.editing) return;
     sound.unlock();
     sound.play('clink', { gain: 0.4, rate: 1.25 });
-    if (g.choosing) { bringUp(i); hintForState(); }
+    if (g.choosing) { g.autoUp = 0; bringUp(i); hintForState(); }
     else { p.next = p.next === i ? null : i; showPack(); }   // picked ahead: it comes up when the one in your hand is done
   }
   hud.onPick = pickBottle;
@@ -863,14 +815,35 @@ async function main() {
     g.intro = true;
     canvas.classList.add('introZoom');
     g.bottle.group.visible = false;
-    hud.intro(true);
+    hud.intro(true, capPortrait(renderer, scene.environment, sheet, ['JUST', 'DRINK.']));
     setHint('');
     prizes.queued = 'please-drink-again';
     reprintCap();
     g.titlePending = true;
   }
+  // The ad itself, once you have clicked the coupon: three lines come down, each with a thunk and a jolt, the radio
+  // comes in with the cap, and the game starts by itself. Another click (not a double click's second half) skips it.
+  let adTimers = [], adT0 = 0;
+  function playAd() {
+    if (!g.intro || g.introAd) return;
+    g.introAd = true; adT0 = performance.now();
+    sound.unlock();
+    const A = T.intro, land = 0.17;          // (a line lands about this long after it starts to come down)
+    hud.introPlay([A.line1, A.line2, A.cap]);
+    const at = (s, f) => adTimers.push(setTimeout(() => { if (g.intro) f(); }, s * 1000));
+    at(A.line1 + land, () => { sound.stamp(0); shake.add(0.2); });
+    at(A.line2 + land, () => { sound.stamp(0); shake.add(0.16); });
+    at(A.cap + land + 0.08, () => { sound.capTap(1); sound.stamp(0); shake.add(0.12); if (A.radio) g.radioEarly = true; });
+    at(A.cap + A.hold, endIntro);
+  }
+  function introInput() {
+    if (!g.intro) return;
+    if (!g.introAd) playAd(); else if (performance.now() - adT0 > 600) endIntro();
+  }
   function endIntro() {
     if (!g.intro) return;
+    for (const t of adTimers) clearTimeout(t);
+    adTimers = []; g.introAd = false;
     g.intro = false; g.introRising = true;
     session.adSec = (performance.now() - session.t0) / 1000;
     sound.unlock();
@@ -886,11 +859,11 @@ async function main() {
       poseBottle(g.bottle, -SWAP_DROP);
     }, 1500);
   }
-  addEventListener('keydown', (e) => { if (g.intro && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); endIntro(); } });
-  hud.el.intro.addEventListener('pointerdown', (e) => { e.stopPropagation(); endIntro(); });
+  addEventListener('keydown', (e) => { if (g.intro && (e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); introInput(); } });
+  hud.el.intro.addEventListener('pointerdown', (e) => { e.stopPropagation(); introInput(); });
   if (willIntro) startIntro();
   else setTimeout(() => {
-    hud.peekPack(3.5);
+    if (uiQuiet) return;                 // (the UI review pictures the desk without it)
     const goal = goalNow(), can = catalogue.affordable(g.points, catCtx()).length;
     hud.callout({ title: 'WELCOME BACK!', sub: `${g.points.toLocaleString('en-US')} PTS`, hold: 4,
       fine: can ? 'You can afford something in the catalogue on the desk.' : goal ? `Saving for: ${goal.name}. ${(goal.price - g.points).toLocaleString('en-US')} points to go.` : 'Spend them in the catalogue on the desk.' });
@@ -982,11 +955,21 @@ async function main() {
   });
   const brandIds = () => bottles.types.filter((t) => t.weight > 0 || t === bottles.standard).map((t) => t.id);
   const capIds = () => prizes.table.entries.map((e) => e.id);
-  const thingIds = () => room.things.map((t) => t.id);
+  // What a round can show: the part of the picture the view pushes in on. A thing that stands outside it (a crate by
+  // the desk) can never be hit, so it does not count toward "break everything" or "things in the room hit".
+  const canBeHit = (t) => {
+    const z = Math.max(1, T.round.zoom), h = 0.5 / z, cx = clamp(T.round.centerX, h, 1 - h), cy = clamp(T.round.centerY, h, 1 - h), r = t.rect;
+    return !r || (r[2] > cx - h && r[0] < cx + h && r[3] > cy - h && r[1] < cy + h);
+  };
+  room.canHit = canBeHit;
+  const thingIds = () => room.things.filter(canBeHit).map((t) => t.id);
   const wordLetters = () => [...new Set(lettersCfg().word.replace(/ /g, ''))];
   const heldLetters = () => wordLetters().filter((c) => (save.letters[c] || 0) > 0).length;
   // the numbers that follow from the rest of the save and from the config files
+  const ranksHit = new Set();      // the ranks of army man hit in this visit (the stamp CHAIN OF COMMAND wants all five in one)
   function syncStamps() {
+    stamps.set('ranksTotal', RANKS.length);
+    stamps.set('ranksVisit', ranksHit.size);       // (kept in the save like the rest, so it is put back to nothing when the page opens)
     stamps.set('brandsTotal', brandIds().length);
     stamps.set('brands', brandIds().filter((id) => save.seenTypes[id]).length);
     stamps.set('lettersTotal', wordLetters().length);
@@ -1018,6 +1001,7 @@ async function main() {
     stamps.max('peakBpm', Math.round(bpm()));
     for (const c of cassettes.due()) earnTape(c);      // (the slider was lowered: a count that is already there earns now)
     stampWait -= realDt;
+    if (uiQuiet && stampQueue.length) { stampQueue.length = 0; stampCount(); }      // (the UI review: no slams across the picture)
     if (!stampQueue.length || stampWait > 0) return;
     // It lands in the middle of the screen, so it picks its moment: never while you are opening a bottle or reaching
     // for the cap, never over a cap you are reading, and a beat after a pop so the verdict is read first. In practice
@@ -1042,6 +1026,13 @@ async function main() {
       list: stamps.list.map((a) => ({ id: a.id, name: a.name, text: a.description, kind: a.kind, hidden: a.hidden, at: stamps.state.got[a.id] || 0, reward: stampReward(a), ...stamps.progress(a) })),
       // NOTES FROM THE PLANT: the cap writer's story so far (the page is there once somebody has slipped up)
       notes: save.writer.opening < 0 || save.writer.beats.length ? capWriter.notes() : null,
+      // THIS SITTING: the totals and the brand by brand counts that used to be on the pack receipt
+      tally: (() => {
+        const s = g.stats, t = g.times, sec = (performance.now() - s.start) / 1000;
+        return { rows: [['Bottles opened', g.count], ['Slips', s.slips], ['Foam-overs', s.foamOvers], ['Average time', t.length ? `${(t.reduce((a, b) => a + b, 0) / t.length).toFixed(1)} s` : '–'],
+          ['Time at the desk', `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`], ['Heart rate', `${Math.round(bpm())} BPM`], ['Stamps earned', s.stamps || 0]],
+          brands: Object.entries(s.types || {}).map(([k, n]) => [k, s.packTypes?.[k] || 0, n]) };
+      })(),
     });
   }
   addEventListener('keydown', (e) => {
@@ -1080,7 +1071,7 @@ async function main() {
     toLocal(e); mouse.inside = true;   // (a press without a move first: right after a card or the catalogue shuts)
     sound.unlock();
     if (room.editing) return;
-    if (g.intro) { endIntro(); return; }
+    if (g.intro) { introInput(); return; }
     if (g.away || turned()) return;
     mouse.down = true; mouse.id = e.pointerId;
     g.needRelease = false;
@@ -1563,7 +1554,9 @@ async function main() {
       keep.push({ x0: a.x - w, x1: a.x + w, y0: top.y - m, y1: a.y + m });
     }
     // the line at the bottom that says what to do with the cap is not written yet when the cap comes off: where it will be
-    keep.push(barsAside ? { x0: W() * 0.56, x1: W(), y0: H() * 0.8, y1: H() } : { x0: W() * 0.26, x1: W() * 0.74, y0: H() * 0.85, y1: H() });
+    keep.push({ x0: W() * 0.3, x1: W() * 0.7, y0: H() * 0.89, y1: H() });
+    // ...and the row the winning caps wait in
+    { const R = capRow(); keep.push({ x0: (R.x - R.gap) * W() - m, x1: (R.x + R.max * R.gap) * W() + m, y0: (R.y - 0.05) * H() - m, y1: H() }); }
     return keep;
   }
   function pickLandingSpot(prefSide, avoid) {
@@ -1600,6 +1593,24 @@ async function main() {
     return best || new THREE.Vector3(bx + prefSide * 9, 0, -4);
   }
 
+  // ---------- winning caps wait in a row ----------
+  // A tidy row at the left front of the desk, beside the backpack, at about half size (T.ui.capRow): none loose on the
+  // catalogue or behind the bottle. The row holds so many; the oldest makes way.
+  const capRow = () => (phoneUI() ? T.ui.capRowPhone : T.ui.capRow);
+  function deskAt(sx, sy) {
+    _ray.setFromCamera(new THREE.Vector2((sx / W()) * 2 - 1, -(sy / H()) * 2 + 1), camera);
+    const o = _ray.ray.origin, d = _ray.ray.direction;
+    return d.y > -1e-4 ? new THREE.Vector3(-20, 0, 0) : o.clone().addScaledVector(d, -o.y / d.y);
+  }
+  const capRowSpot = (k) => { const R = capRow(); return deskAt((R.x + k * R.gap) * W(), R.y * H()); };
+  let _capRowKey = '';
+  function tidyCaps(force = true) {
+    const R = capRow(), key = `${W()}|${H()}|${R.x}|${R.y}|${R.gap}|${R.size}|${g.deskCaps.length}`;
+    if (!force && key === _capRowKey) return;
+    _capRowKey = key;
+    g.deskCaps.forEach((c, k) => { const p = capRowSpot(k); c.group.position.x = p.x; c.group.position.z = p.z; });
+  }
+
   // ---------- flip / inspect / put down ----------
   function inspectPose(read = true) {
     const camQ = camera.quaternion.clone();
@@ -1633,7 +1644,7 @@ async function main() {
     const flipQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI);
     // face the text roughly toward the camera so you can still read it on the desk
     i.toQ = yaw.multiply(flipQ);
-    i.toPos = new THREE.Vector3(i.rest.x, CAP_H * i.s + 0.02, i.rest.z);
+    { const R = capRow(), k = Math.min(g.deskCaps.length, R.max - 1), p = capRowSpot(k); i.rowS = R.size; i.toPos = new THREE.Vector3(p.x, CAP_H * i.s * R.size + 0.02, p.z); }
     i.toJar = T.round.enabled && isLoser(i);
     if (i.toPet) { const pt = hud.prizePoint(i.toPet); i.toJar = true; i.toPos = screenToPlaneAt(pt.x, pt.y, i.cap.group.position); }
     else if (i.toJar) { const jp = hud.jarPoint(); i.toPos = screenToPlaneAt(jp.x, jp.y, i.cap.group.position); }
@@ -1722,7 +1733,7 @@ async function main() {
     finish(spelled ? 6.8 : 2.8);
   }
 
-  // ---------- drinking: lift, tip toward you, drain with a glug, toss the empty in the crate ----------
+  // ---------- drinking: lift, tip toward you, drain with a glug, toss the empty away to the left ----------
   function startDrink(b) {
     if (!b || !b.open) { startSwap(); return; }
     finishPutDown(b);
@@ -1730,7 +1741,17 @@ async function main() {
     g.drinking = b;
   }
   const DRINK_LIFT = 0.25;
-  const CRATE = new THREE.Vector3(-62, 14, -22);   // off the left edge, where the crate on the desk is
+  // Where the empty goes. The crate of empties that was painted at the lower left is gone from the room picture, so
+  // the bottle is tossed off the left edge at desk height and lands out of sight, with the same clunk of glass.
+  // Once there is a crate again (source art targets/crate.png, imported as a thing in the room and placed by the
+  // "crate" entry in config/room.json), the empties go into that.
+  const OFF_LEFT = new THREE.Vector3(-58, 5, -8), CRATE_DEPTH = new THREE.Vector3(-40, 10, -22);
+  function emptyGoesTo() {
+    const c = room.things.find((t) => t.kind === 'crate');
+    if (!c || !c.rect) return OFF_LEFT.clone();
+    const [l, tp, r, b] = c.rect, s = backdrop.toScreen((l + r) / 2, tp + (b - tp) * 0.3);   // its open top
+    return screenToPlaneAt(s.u * W(), s.v * H(), CRATE_DEPTH);
+  }
   function updateDrink(dt) {
     const b = g.drinking;
     if (!b) return;
@@ -1762,7 +1783,7 @@ async function main() {
       b.group.rotation.set(f.drinkTilt * (1 + 0.35 * k), 0, 0);
       if (k >= 1) {
         d.phase = 'toss'; d.t = 0;
-        d.tossFrom = b.group.position.clone(); d.rot = b.group.rotation.x;
+        d.tossFrom = b.group.position.clone(); d.rot = b.group.rotation.x; d.tossTo = emptyGoesTo();
         b.fill = 0;
         // what you actually drank, times what this type of bottle does (a caffeine-free one takes caffeine away)
         const drank = d.startFill ?? 1;
@@ -1776,14 +1797,14 @@ async function main() {
       }
     } else if (d.phase === 'toss') {
       const k = clamp(d.t / f.tossSeconds, 0, 1);
-      b.group.position.copy(d.tossFrom).lerp(CRATE, easeInCubic(k) * 0.6 + k * 0.4);
+      b.group.position.copy(d.tossFrom).lerp(d.tossTo, easeInCubic(k) * 0.6 + k * 0.4);
       b.group.position.y += Math.sin(k * Math.PI) * 9;
       b.group.rotation.set(d.rot * (1 - k), 0, k * 1.9);
       if (k >= 1) {
         scene.remove(b.group);
         if (g.bottle !== b) b.dispose(); else b.pendingDispose = true;   // still "current" while the stats card is up
         g.drinking = null;
-        sound.play('clunk', { gain: 0.45, rate: 1.15 });   // into the crate
+        sound.play('clunk', { gain: 0.45, rate: 1.15 });   // it lands (out of sight, or in the crate)
         const deposit = Math.max(0, Math.round(f.depositCents * ty.deposit));
         g.cash += deposit;
         if (deposit) hud.setCash(g.cash, deposit);
@@ -2003,7 +2024,7 @@ async function main() {
     // pack finished: show the session stats first; the new pack comes when you click on
     // (or, by default, a small card slides in at the side and the next pack comes straight away)
     if (g.pack.opened >= g.pack.total && !g.statsOpen && !statsSeen) {
-      const pause = T.feel.packStatsPause;
+      const pause = !g.away;              // (the receipt always waits to be dismissed, and the six-pack comes after it; a pack that ends as you run for the bathroom has none, as before)
       g.statsOpen = pause;
       g.stats.packs++;
       const t = g.times;
@@ -2031,7 +2052,7 @@ async function main() {
         packDone();
         g.statsOpen = false;
         startSwap(true);
-      } : null, { mini: !pause, hold: 7 });
+      } : null);
       if (pause) { sound.win(); return; }
       packDone();
     }
@@ -2045,6 +2066,8 @@ async function main() {
       const fresh = g.pack.fresh, title = g.pack.total === 6 ? 'NEW SIX-PACK!' : 'NEW PACK!';
       hud.callout(fresh ? { title, sub: `NEW: ${fresh.name}`, fine: fresh.hint, win: true, hold: 5 } : { title, hold: 1.8 });
       sound.pack();
+      takeNext(T.ui.packShow);
+      return;
     }
     takeNext();
   }
@@ -2154,6 +2177,85 @@ async function main() {
     roundTouchPull: 'Drag back from the bottom of the screen to aim. Hold to steady, then let go to throw.',
     pick: 'Pick your next bottle: click one in the six-pack.',
   };
+  // ---------- the layout boxes (Tab > Screen layout > Show the boxes) ----------
+  // Outlines the stage and every item's box: blue = attached to the room, yellow = a thing on the desk, green = paper.
+  // A box turns red when it overlaps something it should not: paper or a desk thing on the stage, paper on paper,
+  // paper on a desk thing, two desk things. (The pack receipt and the six-pack belong on the stage; the catalogue lies
+  // under it.) uiOverlaps() gives the same list as text, for the UI review.
+  let _boxesOn = false, _boxesEl = null, _overlaps = [];
+  function uiBoxList() {
+    const f = hudEl.getBoundingClientRect(), out = [];
+    const seen = (e) => !!e && (e.checkVisibility ? e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) : true);
+    const add = (name, layer, e, shrink = 0, opt = {}) => {
+      if (!e || !seen(e)) return;
+      const r = e.getBoundingClientRect();
+      if (r.width < 3 || r.height < 3) return;
+      const sx = r.width * shrink, sy = r.height * shrink;
+      out.push({ name, layer, x0: r.left - f.left + sx, y0: r.top - f.top + sy, x1: r.right - f.left - sx, y1: r.bottom - f.top - sy, ...opt });
+    };
+    const E = hud.el, q = (s) => hudEl.querySelector(s);
+    add('cash', 'paper', q('#cash')); add('points', 'paper', E.jet); add('letters', 'paper', E.letters);
+    for (const b of [...E.btnRow.children, ...E.btnRowR.children]) add(b.textContent.trim().split(' ')[0].toLowerCase() + ' button', 'paper', b, 0, { group: 'buttons' });
+    if (E.bladder.matches('#hud.inRound #bladder:not(.high)')) { /* (hidden in a round until it is urgent) */ } else { add('body card', 'paper', E.bladder); add('run button', 'paper', E.bGo, 0, { group: 'body' }); }
+    if (E.dare?.classList.contains('on')) add('cap dare', 'paper', E.dare);
+    if (E.callout.classList.contains('show')) add('announcement', 'paper', q('#callout .burstRow'));
+    if (E.strip.classList.contains('on')) add('message strip', 'paper', E.strip);
+    if (g.round) { add('round score', 'paper', q('#round .score')); add('round ammo', 'paper', q('#round .ammo')); add('round combo', 'paper', q('#round .combo')); add('rocket button', 'paper', E.rocketBtn); }
+    add('backpack', 'desk', q('#bag .pack'), 0.04);
+    for (const it of hudEl.querySelectorAll('#bag.open .it')) add('backpack item', 'desk', it, 0.08, { group: 'fan' });
+    add('cap jar', 'desk', q('#capJar .in'), 0.06);
+    for (const p of hudEl.querySelectorAll('.prz')) add(p.classList.contains('far') ? 'room: ' + (p.classList.contains('pile') ? 'cassettes' : p.dataset.id || 'prize') : 'toy: ' + (p.dataset.id || ''), p.classList.contains('far') ? 'room' : 'desk', p.querySelector('.in'), 0.14, { group: p.classList.contains('far') ? 'room' : 'toys' });
+    add('ORDER NOW burst', 'desk', q('#catMark .in'), 0.1, { onStage: true });
+    add('parcel', 'desk', q('#parcel .box'), 0.05, { onStage: true });
+    add('six-pack', 'desk', E.pack.classList.contains('hold') ? E.pack : null, 0, { onStage: true });
+    add('pack receipt', 'desk', E.card?.classList.contains('on') || q('#statsCard.on') ? q('#statsCard.on') : null, 0, { onStage: true });
+    // the winning caps in their row
+    for (const c of g.deskCaps) {
+      if (!c.group.visible || g.round) continue;
+      const s = toScreen(c.group.position), r = Math.abs(toScreen(c.group.position.clone().add(new THREE.Vector3(CAP_R * c.group.scale.x, 0, 0))).x - s.x);
+      out.push({ name: 'winning cap', layer: 'desk', group: 'caps', x0: s.x - r, y0: s.y - r * 0.6, x1: s.x + r, y1: s.y + r * 0.6 });
+    }
+    const S = uiStage();
+    if (!g.round && !g.away) out.push({ name: 'the stage', layer: 'stage', x0: S.x0 * W(), y0: S.y0 * H(), x1: S.x1 * W(), y1: S.y1 * H() });
+    return out;
+  }
+  function uiOverlapList(list) {
+    const bad = [], hit = (a, b) => a.x0 < b.x1 - 1 && a.x1 > b.x0 + 1 && a.y0 < b.y1 - 1 && a.y1 > b.y0 + 1;
+    for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+      const a = list[i], b = list[j];
+      if (a.layer === 'room' || b.layer === 'room') continue;                      // the room is behind everything
+      if (a.group && a.group === b.group) continue;                                // a row of buttons, a row of toys, a row of caps
+      if ((a.group === 'body' && b.name === 'body card') || (b.group === 'body' && a.name === 'body card')) continue;
+      if (a.layer === 'stage' || b.layer === 'stage') { const o = a.layer === 'stage' ? b : a; if (o.onStage) continue; }
+      else if (a.layer === 'desk' && b.layer === 'desk' && (a.onStage && b.onStage) && !(a.name === 'six-pack' && b.name === 'pack receipt')) continue;   // (the burst and a parcel lie on the catalogue)
+      else if (a.layer === 'desk' && b.layer === 'desk' && (a.name === 'backpack' || b.name === 'backpack') && (a.group === 'fan' || b.group === 'fan')) continue;
+      if (hit(a, b)) bad.push([a, b]);
+    }
+    return bad;
+  }
+  function drawUiBoxes() {
+    const want = T.ui.boxes || _boxesOn;
+    _boxesEl ||= hudEl.appendChild(Object.assign(document.createElement('div'), { id: 'uiBoxes' }));
+    _boxesEl.classList.toggle('on', !!want);
+    if (!want) return;
+    const list = uiBoxList(), bad = uiOverlapList(list), red = new Set(bad.flat());
+    _overlaps = bad.map(([a, b]) => `${a.name} / ${b.name}`);
+    _boxesEl.innerHTML = list.map((b) => `<i class="${b.layer}${red.has(b) ? ' bad' : ''}" style="left:${b.x0.toFixed(1)}px;top:${b.y0.toFixed(1)}px;width:${(b.x1 - b.x0).toFixed(1)}px;height:${(b.y1 - b.y0).toFixed(1)}px">${b.name}</i>`).join('');
+  }
+  const uiOverlaps = () => [...new Set(uiOverlapList(uiBoxList()).map(([a, b]) => `${a.name} / ${b.name}`))];
+  // What shows when (index.html: UI pass 1). The style sheet does the hiding; this says which state it is.
+  function updateUiState() {
+    applyUi(); tidyCaps(false);
+    const cl = hudEl.classList, card = hud.el.card.classList.contains('on') && !hud.el.card.classList.contains('receipt') && !g.away;
+    cl.toggle('capUp', (g.state === 'flipping' || g.state === 'inspect') && !g.round);
+    cl.toggle('bookOpen', !!(hud.bookletOpen || catView.isOpen || deck.isOpen || bagOpen || hud.settingsOpen || card));
+    cl.toggle('spendsPoints', !!catView.isOpen);
+    cl.toggle('awayNow', !!g.away);
+    cl.toggle('introNow', !!(g.intro || g.introRising));
+    // the one warning that outranks everything in the message strip: you have to go
+    hud.say('bladder', (g.lastStage ?? 0) >= 2 && !g.away && !g.intro ? (touch.on ? 'You have to go. Tap RUN!' : 'You have to go. Press R to run for it.') : '', 3);
+    if (T.ui.boxes || _boxesOn || _boxesEl?.classList.contains('on')) drawUiBoxes();
+  }
   function updateTeach() {
     let text = '';
     const r = g.round, b = g.bottle, quiet = g.away || g.intro || g.introRising || g.statsOpen || room.editing;
@@ -2161,7 +2263,7 @@ async function main() {
       // (a thumb that is down is aiming: the note steps out of the way of the room until it lifts)
       if (r.phase === 'play' && r.held && !(touch.on && r.drag && mouse.down) && (!save.taught.round || r.t - (r.lastShotT ?? 0.9) > 5)) text = touch.on ? (T.touch.aimPush ? TEACH.roundTouch : TEACH.roundTouchPull) : TEACH.round;
     } else if (quiet) text = '';
-    else if (g.choosing) text = TEACH.pick;
+    else if (g.choosing) text = g.autoUp > 0 ? '' : TEACH.pick;      // (a new pack with nothing to choose: it only shows itself)
     // the first time a type of bottle is in your hand: one line on what it does (until you open it)
     else if (g.cap && !b.open && b.type?.hint && !save.seenTypes[b.type.id]) text = b.type.hint;
     else if (beat.on && !save.taught.clean) text = TEACH.clean;
@@ -2171,8 +2273,10 @@ async function main() {
   // and bounces while the game is waiting for your pick.
   function updatePackPanel(realDt) {
     const busy = g.away || g.round || g.intro || g.introRising || room.editing;
-    const free = g.state !== 'ready' && g.state !== 'hooked';
-    hud.holdPack(!busy && (g.choosing || (free && packChoice())), g.choosing && !busy);
+    const up = g.choosing && !busy && !g.statsOpen && !g.swap;
+    hud.holdPack(up, up && !(g.autoUp > 0));
+    // a new pack with nothing to choose between: it stands on the stage a moment, then its first bottle comes up
+    if (up && g.autoUp > 0) { g.autoUp -= realDt; if (g.autoUp <= 0) { const i = autoPick(); if (i != null) { bringUp(i); hintForState(); } } }
     // the bottle in your hand can make your heart pound (heartJump): up fast, down slowly
     const held = g.cap && !g.bottle.open && !busy ? g.bottle.type?.heartJump || 0 : 0;
     g.nerves += (held - g.nerves) * (1 - Math.exp(-realDt * (held > g.nerves ? 8 : 1.5)));
@@ -2273,6 +2377,12 @@ async function main() {
         g.hookable = mouse.down && gripNear();
         // a slow glint on the handle shows where to take hold, until the first cap is off
         if (!g.firstOpenDone) { opener.handlePoint(0.78, glint.position).addScaledVector(toCam, 0.7); glint.material.opacity = 0.3 + 0.22 * Math.sin(time * 5); }
+      } else if (!touch.on && !mouse.inside && canHook() && !g.round && !hudEl.classList.contains('bookOpen')) {
+        // the mouse is away: the opener waits to the right of the bottle, inside the stage
+        parked = true;
+        const rim = toScreen(rimWorld()), R = T.ui.openerRest;
+        pos = screenToPlaneAt(rim.x + R.x * W(), rim.y + R.y * H(), anchor);
+        liftTarget = -R.angle;                 // (it hangs head up, so its handle stays inside the stage)
       } else if (canHook() && mouse.inside && !g.round) {
         const rimW = rimWorld();
         const rim = toScreen(rimW);
@@ -2431,7 +2541,7 @@ async function main() {
   }
 
   // ---------- cap fling (experiment): flick a loser at something in the room ----------
-  const everHit = () => Object.keys(save.targets || {}).filter((k) => room.things.some((t) => t.kind === k) || room.bg.some((t) => t.kind === k)).length;
+  const everHit = () => Object.keys(save.targets || {}).filter((k) => room.things.some((t) => t.kind === k && canBeHit(t)) || room.bg.some((t) => t.kind === k)).length;
   // the sounds of a hit: every role the target lists, together. A thing that was already broken just gets a dull knock.
   const loops = {};
   function hitSound(role) {
@@ -2729,7 +2839,7 @@ async function main() {
       r.points += pts; g.points += pts;
       if (!save.taught.round) save.taught.round = true;
       hud.hitFx(f.su, f.sv, true);
-      hud.roundPop(f.su, f.sv, `+${pts}`, [...(r.combo >= 2 ? [`×${+mult.toFixed(2)}`] : []), say].join('  '));
+      hud.roundPop(f.su, f.sv, pops.length === 1 && pops[0].title ? pops[0].title : `+${pts}`, [...(r.combo >= 2 ? [`×${+mult.toFixed(2)}`] : []), say].join('  '));
       hud.round({ points: r.points, combo: r.combo });
       hud.setPoints(g.points, grandPoints(), pts);
       sound.coin(r.combo >= 3 || pops.length > 1);
@@ -2797,14 +2907,20 @@ async function main() {
     pops.forEach((q, i) => {
       const pts = clamp(Math.round(rp(q.points * mult + (i && !rocket ? M.multiBonus : 0)) * sl), 1, Math.max(1, room4 - total));
       total += pts;
-      stamps.emit('hit', { thing: q.kind, trait: q.trait, broke: false });
+      stamps.emit('hit', { thing: q.kind, trait: q.trait, rank: q.rank || '', broke: false });
       if (q.kind === 'balloon') { r.balloons = (r.balloons || 0) + 1; if (q.trait === 'sad') capWriter.did('pop:sad', null, 4); }
       else if (q.kind === 'plane') r.planes = (r.planes || 0) + 1;
-      else r.soldiers = (r.soldiers || 0) + 1;
+      else {
+        r.soldiers = (r.soldiers || 0) + 1;
+        // one of each rank in the same visit is a stamp; a captain is something the cap writer has a word about
+        ranksHit.add(q.rank); stamps.set('ranksVisit', ranksHit.size);
+        if (q.rank === 'captain') capWriter.did('hit:captain', null, 4);
+        q.title = `${q.name} +${pts}`;                 // the popup names the rank: CAPTAIN +200
+      }
       // a rocket's chain says what each one paid as it goes; one cap through a bunch says each one's word
       if (rocket || pops.length > 1) {
         const u = clamp(q.x * H() / W(), 0.05, 0.95), v = clamp(q.y - 0.05, 0.14, 0.95);
-        setTimeout(() => { if (g.round === r) hud.roundPop(u, v, rocket ? `+${pts}` : q.say, rocket ? q.say : '', true, 'mini'); }, rocket ? 240 + q.delay * 1000 : 120 + i * 110);
+        setTimeout(() => { if (g.round === r) hud.roundPop(u, v, rocket ? q.title || `+${pts}` : q.say, rocket ? q.say : '', true, 'mini'); }, rocket ? 240 + q.delay * 1000 : 120 + i * 110);
       }
     });
     r.moverPaid = (r.moverPaid || 0) + total;
@@ -3043,7 +3159,8 @@ async function main() {
         // where you are looking, and the bar stands bigger at mid-height on the side the finger is not on.
         const P = T.touch, gs = s * P.gaugeSize, plate = (1.25 + (o.label ? 9.6 : 6.4)) * gs;
         if (r.drag && mouse.down) r.gaugeLeft = r.drag.x > W() * 0.5;
-        const gx = (r.gaugeLeft ?? true) ? W() * 0.02 + 2.125 * gs : W() * 0.98 - plate + 2.125 * gs;
+        const gx = (r.gaugeLeft ?? true) ? W() * 0.125 + 2.125 * gs :      // (on the left it stands clear of the body card)
+           W() * 0.98 - plate + 2.125 * gs;
         fx.draws.push((c, L) => {
           L.gauge(c, { ...o, s: gs, x: gx, y: H() * P.gaugeY, h: 17 * gs });
           if (P.aimRing > 0 && loaded) L.powerRing(c, { ...o, x: aim.x, y: aim.y, r: P.aimRing * s });
@@ -3144,12 +3261,15 @@ async function main() {
       c.position.copy(i.from.pos).lerp(i.toPos, e);
       c.position.y += arc;
       c.quaternion.copy(i.from.q).slerp(i.toQ, smooth(k));
+      c.scale.setScalar(i.s * (1 + ((i.rowS ?? 1) - 1) * e));
       if (k >= 1) {
         c.position.copy(i.toPos);
         c.quaternion.copy(i.toQ);
         sound.play('clink', { gain: 0.7 });
+        i.cap.rowS = i.s * (i.rowS ?? 1);
         g.deskCaps.push(i.cap);
-        while (g.deskCaps.length > 24) { const old = g.deskCaps.shift(); scene.remove(old.group); old.dispose(); }
+        while (g.deskCaps.length > capRow().max) { const old = g.deskCaps.shift(); scene.remove(old.group); old.dispose(); }
+        tidyCaps();
         g.inspect = null; g.flying = null;
         if (!g.swap && !g.drinking && !g.choosing) { g.state = 'ready'; g.readyAt = performance.now(); }
         else g.state = 'waiting';
@@ -3314,7 +3434,7 @@ async function main() {
   const prizeAt = (it) => {
     if (!it.place.desk) return backdrop.toScreen(it.place.x, it.place.y);
     const i = Math.max(0, toyRow.indexOf(it.id)), D = T.toys;
-    return { u: small(D.x, T.touch.toysX) + i * small(D.gap, T.touch.toysGap), v: D.y - (i % 2 ? D.stagger : 0) };
+    return { u: small(D.x, T.touch.toysX) + i * small(D.gap, T.touch.toysGap), v: small(D.y, T.touch.toysY) - (i % 2 ? D.stagger : 0) };
   };
   // a word from a prize, over it (or over the backpack, when that is where it lives)
   const prizePop = (it, big, small = '', good = true) => {
@@ -3821,7 +3941,7 @@ async function main() {
     // it shows with a bottle up: the pet has just eaten a cap out of it, and no finger is on the glass.
     const bottleUp = g.state === 'ready' || g.state === 'hooked' || (g.state === 'waiting' && !!g.swap);
     const jarAside = phoneUI() && T.touch.jarAside && bottleUp && !(time <= jarShowUntil && !mouse.down && g.state !== 'hooked');
-    hud.jarAt(T.round.enabled && !gone ? (phoneUI() ? { u: T.touch.jarX, v: T.touch.jarY, size: T.touch.jarSize, clear: true } : { u: T.jar.x, v: T.jar.y, size: T.jar.size }) : null, jarAside);
+    hud.jarAt(T.round.enabled && !gone ? (phoneUI() ? { u: T.touch.jarX, v: T.touch.jarY, size: T.touch.jarSize } : { u: T.jar.x, v: T.jar.y, size: T.jar.size }) : null, jarAside);
     bagShown = bagList.length > 0;
     if (bagOpen && (!bagShown || !prizesFree())) bagOpen = false;
     const inBag = new Set(bagList.map((it) => it.id));
@@ -3839,17 +3959,17 @@ async function main() {
       if (!inRound && !far) cls.push('click');
       if (hot?.id === it.id) cls.push('hot');
       const sp = room.sprites?.[it.id]?.states;
-      list.push({ id: it.id, icon: it.icon, pic: it.picture || null, art: sp?.intact?.file ? [sp.intact.file, sp.broken?.file || ''] : null, u: a.u, v: a.v, size: (it.place.size || 1) * (far ? (backdrop.zoom || 1) : it.place.desk ? T.toys.size * (toyRow.indexOf(it.id) % 2 ? 0.9 : 1) : 1), blur: far ? 1 - clamp(roundK, 0, 1) : 0, cls: cls.join(' '), n: st.n, tag: st.tag });
+      list.push({ id: it.id, icon: it.icon, pic: it.picture || null, art: sp?.intact?.file ? [sp.intact.file, sp.broken?.file || ''] : null, u: a.u, v: a.v, size: (it.place.size || 1) * (far ? (backdrop.zoom || 1) : it.place.desk ? T.toys.size * (T.toys.stagger && toyRow.indexOf(it.id) % 2 ? 0.9 : 1) : 1), blur: far ? 1 - clamp(roundK, 0, 1) : 0, cls: cls.join(' '), n: st.n, tag: st.tag });
     }
     // the cassettes you own lie by the boom box (the newest on top); one that is still on its way in a toast is not there yet
     const pn = cassettes.count - tapesWaiting() - tapesFlying, pileP = pn > 0 && !gone ? pilePoint() : null;
     if (pileP) {
       const top = cassettes.newest;
       list.push({ id: `_tapes-${pn}-${top.id}`, html: casHtml(top), u: pileP.u, v: pileP.v, size: T.tapes.pileSize * (backdrop.zoom || 1), blur: 1 - clamp(roundK, 0, 1),
-        cls: `far pile n${Math.min(3, pn)}${inRound ? '' : ' click'}${!inRound && deckUnder() ? ' hot' : ''}`, n: pn > 1 ? `×${pn}` : '', tag: '' });
+        cls: `far pile n${Math.min(3, pn)}`, n: pn > 1 ? `×${pn}` : '', tag: '' });
     }
     hud.prizes(list);
-    hud.setTapes(Math.max(0, pn), cassettes.total, !gone && (g.count >= 1 || cassettes.count > 0), radio.player.mute || radio.player.vol <= 0);
+    hud.setTapes(Math.max(0, pn), cassettes.total, !gone && (g.count >= 1 || cassettes.count > 0 || !!g.radioEarly), radio.player.mute || radio.player.vol <= 0);
     if (bagShown) {
       const items = bagList.map((it) => { const st = states.get(it.id) || prizeState(it, now); return { id: it.id, icon: it.icon, pic: it.picture || null, name: it.name, does: it.does || '', note: st.note, chip: st.chip, cls: st.bagCls, want: st.want }; });
       hud.bag({ u: small(T.bag.x, T.touch.bagX), peek: T.bag.peek, size: small(T.bag.size, T.touch.bagSize), open: bagOpen, hot: mouse.inside && prizesFree() ? hud.bagHit(mouse.x, mouse.y) : null, badge: items.filter((x) => x.want).length, items });
@@ -3885,6 +4005,7 @@ async function main() {
   }
   // is the mouse on the boom box or its cassettes, with nothing in front that a click would go to instead?
   function deckUnder() {
+    return false;      // (UI pass 1: nothing attached to the room is a button in the desk view. RADIO in the button row, or T.)
     if (catBusy() || !mouse.inside) return false;
     if (g.state === 'landed' && capUnderMouse()) return false;
     if (g.bottle?.group.visible && bottleIsHeld(g.bottle) && bottleUnder(mouse.x, mouse.y, 0.2) != null) return false;
@@ -3951,11 +4072,11 @@ async function main() {
   function updateRadio(realDt) {
     writerTick();
     if (!toneOn) {
-      if (sound.ctx.state !== 'running' || g.intro) return;
+      if (sound.ctx.state !== 'running' || (g.intro && !g.introAd)) return;
       toneOn = true;
       roomTone.start();
     }
-    if (!radioOn && (g.count >= 1 || radio.started)) { radioOn = true; radio.start(); }
+    if (!radioOn && (g.count >= 1 || radio.started || g.radioEarly)) { radioOn = true; radio.start(); }       // (radioEarly: it came in with the opening ad)
     const box = room.things.find((t) => t.kind === 'boombox');   // it plays from the first boom box in the room
     if (box) radio.boomboxX = box.d.x;
     // the headphones from the catalogue: on your head unless you have put them down (click them on the desk)
@@ -4090,6 +4211,7 @@ async function main() {
     updateFlash(realDt);
     updateTeach();
     updatePackPanel(realDt);
+    updateUiState();
     session.peak = Math.max(session.peak, bpm());
     // caffeine wears off (real time, so a break cools you down)
     g.caffeine *= Math.pow(0.5, realDt / Math.max(1, T.feel.caffeineHalfLife));
@@ -4110,7 +4232,6 @@ async function main() {
     setAimHighlight(aimed || aimedR, realDt);
     updateSwap(dt);
     updateArrival(dt);
-    updateHintClear();
     if (slingCardDue()) showSlingCard();
     // a full cap jar: the round starts once the next bottle is in your hand
     if (g.roundQueued && !g.round && !room.editing && T.round.enabled && g.state === 'ready' && !g.swap && !g.drinking && !g.away && !g.runQueued
@@ -4349,9 +4470,10 @@ async function main() {
     resetBest: () => { saved.best = 0; saved.runs = 0; saveRuns(); g.run.n = 1; },
     shakeBottle: () => { if (g.state === 'ready' && !g.swap) { shakeBottle(g.bottle); sound.slip(); shake.add(0.3); } },
     fillJar: () => { save.jar = T.round.jarSize; save.jarTops.length = save.jar; showJar(true); g.roundQueued = true; writeSave(); },
-    // a moving target, now (in a round; out of one, a round starts and it comes with it). kind: balloon, plane, soldier or wave
+    // a moving target, now (in a round; out of one, a round starts and it comes with it). kind: balloon, plane, soldier or wave;
+    // trait: a balloon's trait, or an army man's rank
     spawnMover: (kind, trait) => {
-      const list = kind === 'wave' ? [...BALLOON_TRAITS.map((t) => ['balloon', t]), ['balloon', 'saying'], ['plane'], ['plane'], ['soldier'], ['soldier'], ['soldier']] : [[kind, trait]];
+      const list = kind === 'wave' ? [...BALLOON_TRAITS.map((t) => ['balloon', t]), ['balloon', 'saying'], ['plane'], ['plane'], ['soldier', 'private'], ['soldier', 'sergeant'], ['soldier', 'captain']] : [[kind, trait]];
       if (!g.round || g.round.phase === 'card' || g.round.phase === 'out') { if (g.state !== 'ready') return 'Put the cap down first: a round starts from a fresh bottle'; if (save.jar <= 0) save.jar = T.round.jarSize; g.roundQueued = true; g.readyAt = 0; g.moverSpawns = list; return 'A round is starting; it comes with it'; }
       (g.round.moverSpawns ||= []).push(...list);
       return 'Sent';
@@ -4368,11 +4490,124 @@ async function main() {
       if (g.choosing) { g.choosing = false; startSwap(); }
     },
   };
+  // ---------- UI review: every screen state, one after another ----------
+  // tools/ui-review.mjs loads the game in a hidden browser, calls uiSeed() and then uiState(name) for each of these, and
+  // pictures the screen after each (the Debug button "UI review: screenshot every screen state" runs that tool).
+  // uiState() on its own, from the Debug list, shows a state with whatever your own save holds.
+  const UI_STATES = ['bottle-ready', 'levering', 'cap-revealed', 'pack-receipt', 'picking-a-bottle', 'shooting-round', 'backpack-open', 'catalogue-open',
+    'flyer-open', 'stamp-booklet-open', 'bathroom-run', 'tape-deck-open', 'settings-open'];
+  let uiQuiet = false;       // (the review: stamps are counted but do not slam down across the picture)
+  const uiPause = (ms) => new Promise((r) => setTimeout(r, ms));
+  const uiWait = async (cond, sec = 14) => { const t0 = performance.now(); while (!cond() && performance.now() - t0 < sec * 1000) { guiHooks.run(0.1); await uiPause(20); } return !!cond(); };
+  const uiSettle = async (sec = 1.2) => { for (let t = 0; t < sec; t += 0.2) { guiHooks.run(0.2); await uiPause(30); } };
+  // back to a bottle in your hand and nothing open
+  async function uiHome() {
+    mouse.down = false; mouse.inside = false;
+    if (hud.settingsOpen) hud.closeSettings();
+    if (hud.bookletOpen) hud.closeBooklet();
+    if (catView.isOpen) catView.close();
+    if (deck.isOpen) deck.close();
+    if (hud.el.card.classList.contains('on') && !hud.el.card.classList.contains('mini')) hud.el.cardBtn.click();
+    setBag(false);
+    if (g.intro) endIntro();
+    if (g.round || g.away) return false;
+    await uiWait(() => !g.intro && !g.introRising && (g.choosing || (g.state === 'ready' && !g.swap)), 20);
+    if (g.choosing) pickBottle(fullSlots()[0]);
+    const ok = await uiWait(() => g.state === 'ready' && !g.swap && !g.choosing && !g.statsOpen && !g.bottle.arrive, 20);
+    if (uiQuiet) { hud.hideCallout(); hud.say('fine', ''); hud.el.letters.classList.remove('grow'); }      // (WELCOME BACK is on a clock of its own)
+    if (uiQuiet && !capWriter.dare) { capWriter.dare = { id: 'dare-three', kind: 'cleanRow', n: 3, row: 0, text: '3 clean in a row.', pct: 90 }; hud.dare({ text: '3 clean in a row.' }); }
+    return ok;
+  }
+  // open the bottle in your hand and hold its cap up to read (a loser, so the jar and the hint for it are in the picture)
+  async function uiReadCap() {
+    guiHooks.forceCap('please-drink-again');
+    pop(); await uiWait(() => g.state === 'landed', 10); await uiSettle(0.4);
+    startFlip(); await uiWait(() => g.state === 'inspect', 6);
+  }
+  Object.assign(guiHooks, { uiOverlaps, uiBoxes: (on) => { _boxesOn = !!on; drawUiBoxes(); return on ? 'Boxes on' : 'Boxes off'; },
+    uiStates: () => UI_STATES.slice(),
+    // A full desk to look at: every prize owned, points, letters, cassettes, half a bladder and a quick pulse. It writes
+    // to the save, so it is for the review's throwaway browser and never for a save you care about.
+    uiSeed: async () => {
+      uiQuiet = true; hud.hideCallout(); hud.say('fine', '');
+      let done = false; try { done = !!localStorage.getItem('pda.uiSeeded'); } catch { /* private mode */ }
+      if (!done) {
+        if (g.intro) endIntro();
+        await uiWait(() => !g.intro && !g.introRising && g.state === 'ready' && !g.swap, 20);
+        save.cat.cards = { ...(save.cat.cards || {}), slingshot: true };
+        save.taught.flush = true;
+        guiHooks.unlockAll(true);
+        for (const id of guiHooks.prizeIds()) guiHooks.grantPrize(id);
+        guiHooks.addPoints(48250); guiHooks.giveLetters(); save.letters.T = 0; g.cash = 1285; addPrize('FREE BOTTLE'); addPrize('5¢ OFF');
+        for (const id of guiHooks.tapeIds().slice(0, 3)) guiHooks.grantTape(id);
+        for (const id of ['first_sip', 'six_down', 'clean_living']) if (guiHooks.stampIds().includes(id)) guiHooks.unlockStamp(id);
+        save.jar = 3; save.jarTops.length = 3; showJar();
+        g.firstOpenDone = true;
+        refreshProgress(); writeSave();
+        try { localStorage.setItem('pda.uiSeeded', '1'); } catch { /* private mode */ }
+        await uiSettle(2);
+        if (hud.el.card.classList.contains('on')) hud.el.cardBtn.click();
+      }
+      // what a save does not keep
+      g.bladder = 0.55; g.caffeine = 0.72; g.count = Math.max(g.count, 7); g.run.bottles = Math.max(g.run.bottles || 0, 7);
+      return true;
+    },
+    uiState: async (name) => {
+      if (!UI_STATES.includes(name)) return 'No such state';
+      if (name === 'picking-a-bottle') {
+        // a fresh pack with more than one kind in it: the game waits for you to pick
+        if (!g.choosing) { await uiHome(); guiHooks.endPack(); await uiReadCap(); startPutDown(); await uiWait(() => hud.el.card.classList.contains('on') || g.choosing, 30);
+          if (hud.el.card.classList.contains('on') && !hud.el.card.classList.contains('mini')) hud.el.cardBtn.click(); }
+        const ok = await uiWait(() => g.choosing, 30); await uiSettle(uiQuiet ? 7 : 1.5);
+        if (uiQuiet) hud.el.letters.classList.remove('grow');      // (its clock is the wall's, and the review runs faster than that)
+        return ok ? '' : 'There was nothing to choose between: the next bottle came up by itself';
+      }
+      if (!await uiHome()) return 'Not from here: finish the round or the bathroom run first';
+      await uiSettle(uiQuiet ? 6 : 0.6);
+      if (name === 'levering') {
+        const rim = toScreen(rimWorld()); mouse.x = rim.x; mouse.y = rim.y; mouse.inside = true; guiHooks.run(0.2);
+        g.missCool = 0; g.state = 'hooked'; g.hookY = mouse.y; g.hookX = mouse.x; g.creakAcc = 0; g.warned = false; g.drift = 0; g.driftV = 0; g.lastU = 0; g.yank = 0; mouse.down = true;
+        for (let i = 0; i < 60 && g.p < 0.42 && g.state === 'hooked'; i++) { mouse.y -= 3 * pxScale(); guiHooks.run(0.03); }
+      } else if (name === 'cap-revealed') {
+        await uiReadCap(); await uiSettle(1);
+      } else if (name === 'pack-receipt') {
+        const s = g.stats; s.packOpened = Math.max(s.packOpened, 5); s.packSlips = Math.max(s.packSlips, 1); s.slips = Math.max(s.slips, 3); s.packFoam = Math.max(s.packFoam, 1); s.foamOvers = Math.max(s.foamOvers, 2);
+        if (!g.times.length) g.times.push(3.4, 2.9, 4.1);
+        if (Object.keys(s.types).length < 2) { for (const t of bottles.types.slice(0, 3)) { s.types[t.name] = (s.types[t.name] || 0) + 2; s.packTypes[t.name] = (s.packTypes[t.name] || 0) + 2; } if (!g.pack.order.length) g.pack.order.push(...bottles.types.slice(0, 3).map((t) => t.short)); }
+        guiHooks.endPack(); await uiReadCap(); startPutDown();
+        await uiWait(() => hud.el.card.classList.contains('on'), 30); await uiSettle(1.6);
+      } else if (name === 'shooting-round') {
+        const was = T.movers.maxWaves; T.movers.maxWaves = 0;
+        guiHooks.roundNow(); await uiWait(() => g.round?.phase === 'play', 20); await uiPause(900); await uiSettle(3.4);
+        const A = movers.A || W() / H();
+        const put = (rank, fx, py, t) => { const m = movers.spawn('soldier', rank, { x: fx * A }); if (m) { m.py = py; m.t = t; } };
+        put('private', 0.2, 0.1, 0.3); put('sergeant', 0.5, 0.04, 2.2); put('captain', 0.8, 0.14, 3.1);
+        movers.spawn('balloon', 'happy', { x: 0.44 * A, y: 0.42 }); movers.spawn('balloon', 'saying', { x: 0.88 * A, y: 0.5 }); movers.spawn('plane');
+        await uiSettle(1); T.movers.maxWaves = was;
+      } else if (name === 'backpack-open') {
+        guiHooks.run(0.3); setBag(true); await uiSettle(1.4);
+        if (!bagOpen) return 'There is no backpack yet: nothing is in it';
+      } else if (name === 'catalogue-open') {
+        if (!openCatalogue()) return 'The catalogue would not open just now'; await uiPause(900);
+      } else if (name === 'flyer-open') {
+        showPrizeBoard(); await uiSettle(1);
+      } else if (name === 'stamp-booklet-open') {
+        openBooklet(); await uiPause(500);
+      } else if (name === 'bathroom-run') {
+        g.runQueued = 'chose'; await uiWait(() => g.away && hud.el.flush.classList.contains('on'), 40); await uiPause(700);
+      } else if (name === 'tape-deck-open') {
+        if (!openDeck()) return 'The tape deck would not open just now'; await uiPause(900);
+      } else if (name === 'settings-open') {
+        openSettings(); await uiPause(500);
+      }
+      return '';
+    },
+  });
   buildGui(sound, guiHooks);
 
   // expose for debugging in the console
   window.PDA = {
-    g, T, scene, camera, backdrop, room, editor, save, sound, mouse, renderer, foam, fx, shake, hud, prizes, opener,
+    g, T, scene, camera, backdrop, room, editor, save, sound, mouse, renderer, foam, fx, shake, hud, prizes, opener, movers,
     beat, session, bottles, kits, stamps, radio, roomTone, catalogue, catView, capWriter, talk,
     debug: guiHooks,   // everything the Debug folder's buttons do (forceType, unlockAll, fillJar...)
     fn: { startRound, endRound, throwRoundCap, startRun, pop, startFlip, startPutDown, startDrink, startSwap, slip, shakeBottle, shakeGap, jitter, tapBottle, bottleUnder, tryHook, logText, doingNow, writeLog,

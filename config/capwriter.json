@@ -221,6 +221,7 @@
     { "id": "r-pet-attention", "type": "react", "text": "IT DIED / FOR YOUR / ATTENTION.", "when": { "after": "pet:revived" } },
     { "id": "r-sad-balloon", "type": "react", "text": "YOU POPPED / THE SAD / ONE. / MONSTER.", "when": { "after": "pop:sad" } },
     { "id": "r-balloon-away", "type": "react", "text": "A BALLOON / GOT AWAY. / GOOD FOR / IT.", "when": { "after": "balloon:escaped" } },
+    { "id": "r-shot-officer", "type": "react", "text": "YOU SHOT / AN OFFICER. / BOLD.", "when": { "after": "hit:captain" } },
     { "id": "r-butter-fingers", "type": "react", "acts": [2, 4], "text": "BUTTER / FINGERS?", "when": { "after": "slip" } },
     { "id": "r-on-you", "type": "react", "acts": [2, 4], "text": "THAT ONE / WAS ON / YOU.", "when": { "after": "foam" } },
     { "id": "r-still-here", "type": "react", "acts": [2, 4], "text": "STILL / HERE? / BOLD.", "when": { "loserRow": 5 } },

@@ -1,0 +1,210 @@
+{
+ "_help": "Written by tools/import-movers.html from targets/movers in the project folder: do not edit by hand, run the tool again. file: the picture that holds every piece. For each rank, canopy and body: x, y, w, h = the piece in that picture (pixels); at = [left, top, width, height] where it is drawn, measured from the top middle of the canopy (where the soldier swings from) in units of the whole soldier's height; mid = the middle of its weight; feet = where the body stands. tall = this rank's height against the tallest (1).",
+ "file": "soldiers.webp",
+ "w": 1732,
+ "h": 224,
+ "order": [
+  "private",
+  "corporal",
+  "sergeant",
+  "lieutenant",
+  "captain"
+ ],
+ "ranks": {
+  "private": {
+   "tall": 1,
+   "canopy": {
+    "x": 2,
+    "y": 2,
+    "w": 220,
+    "h": 185,
+    "at": [
+     -0.2743,
+     0,
+     0.5487,
+     0.4602
+    ],
+    "mid": [
+     -0.0022,
+     0.1823
+    ]
+   },
+   "body": {
+    "x": 226,
+    "y": 2,
+    "w": 104,
+    "h": 216,
+    "at": [
+     -0.1313,
+     0.4602,
+     0.2581,
+     0.5398
+    ],
+    "mid": [
+     -0.0006,
+     0.7113
+    ],
+    "feet": [
+     0.0177,
+     1
+    ]
+   }
+  },
+  "corporal": {
+   "tall": 0.9676,
+   "canopy": {
+    "x": 334,
+    "y": 2,
+    "w": 222,
+    "h": 175,
+    "at": [
+     -0.2866,
+     0,
+     0.5732,
+     0.4512
+    ],
+    "mid": [
+     0.0004,
+     0.1806
+    ]
+   },
+   "body": {
+    "x": 560,
+    "y": 2,
+    "w": 113,
+    "h": 213,
+    "at": [
+     -0.1646,
+     0.4512,
+     0.2896,
+     0.5488
+    ],
+    "mid": [
+     -0.0295,
+     0.7052
+    ],
+    "feet": [
+     -0.1334,
+     1
+    ]
+   }
+  },
+  "sergeant": {
+   "tall": 1,
+   "canopy": {
+    "x": 677,
+    "y": 2,
+    "w": 216,
+    "h": 181,
+    "at": [
+     -0.2699,
+     0,
+     0.5398,
+     0.4513
+    ],
+    "mid": [
+     -0.0039,
+     0.1758
+    ]
+   },
+   "body": {
+    "x": 897,
+    "y": 2,
+    "w": 142,
+    "h": 220,
+    "at": [
+     -0.2434,
+     0.4513,
+     0.354,
+     0.5487
+    ],
+    "mid": [
+     -0.0415,
+     0.6992
+    ],
+    "feet": [
+     -0.0391,
+     1
+    ]
+   }
+  },
+  "lieutenant": {
+   "tall": 0.9985,
+   "canopy": {
+    "x": 1043,
+    "y": 2,
+    "w": 221,
+    "h": 180,
+    "at": [
+     -0.2755,
+     0,
+     0.551,
+     0.4505
+    ],
+    "mid": [
+     -0.0015,
+     0.1767
+    ]
+   },
+   "body": {
+    "x": 1268,
+    "y": 2,
+    "w": 103,
+    "h": 220,
+    "at": [
+     -0.1411,
+     0.4505,
+     0.2555,
+     0.5495
+    ],
+    "mid": [
+     -0.0251,
+     0.7104
+    ],
+    "feet": [
+     -0.0421,
+     1
+    ]
+   }
+  },
+  "captain": {
+   "tall": 0.9926,
+   "canopy": {
+    "x": 1375,
+    "y": 2,
+    "w": 215,
+    "h": 181,
+    "at": [
+     -0.2704,
+     0,
+     0.5409,
+     0.4547
+    ],
+    "mid": [
+     -0.0009,
+     0.1817
+    ]
+   },
+   "body": {
+    "x": 1594,
+    "y": 2,
+    "w": 136,
+    "h": 217,
+    "at": [
+     -0.2169,
+     0.4547,
+     0.3403,
+     0.5453
+    ],
+    "mid": [
+     -0.0422,
+     0.6964
+    ],
+    "feet": [
+     -0.078,
+     1
+    ]
+   }
+  }
+ }
+}
