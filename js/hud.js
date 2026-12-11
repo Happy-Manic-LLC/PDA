@@ -33,12 +33,13 @@ const LIQUID_D = (() => {
 })();
 const LABEL_Y0 = 8.6 - 2.3, LABEL_Y1 = 8.6 + 2.3;   // the cream label band, as on the 3D bottle
 const band = (y0, y1, cls) => `<rect class="${cls}" x="${(CX - 3.24).toFixed(2)}" y="${(TOPY - y1).toFixed(2)}" width="6.48" height="${(y1 - y0).toFixed(2)}"/>`;
-const BOTTLE_SVG = (cls) => `<svg viewBox="0 0 ${ICON_W} ${ICON_H}" class="bt ${cls}" aria-hidden="true">
+export const BOTTLE_SVG = (cls) => `<svg viewBox="0 0 ${ICON_W} ${ICON_H}" class="bt ${cls}" aria-hidden="true">
   <path class="glass" d="${GLASS_D}"/>
   <path class="liquid" d="${LIQUID_D}"/>
   ${band(LABEL_Y0, LABEL_Y1, 'band')}${band(LABEL_Y0 + 0.35, LABEL_Y0 + 0.85, 'stripe')}${band(LABEL_Y1 - 0.85, LABEL_Y1 - 0.35, 'stripe')}
   <path class="shine" d="M${P(-2.2, 1.6)} L${P(-2.2, 12.5)}"/>
   <path class="outline" d="${GLASS_D}"/>
+  <rect class="cap2" x="${(CX - 1.45).toFixed(2)}" y="${(TOPY - 25.1).toFixed(2)}" width="2.9" height=".62" rx=".18"/><rect class="weld" x="${(CX - 1.75).toFixed(2)}" y="${(TOPY - 23.75).toFixed(2)}" width="3.5" height=".5" rx=".24"/>
 </svg>`;
 
 const BEAT_AT = 0.29;   // where in the ECG cycle the spike (and the thump you hear) falls
@@ -184,6 +185,7 @@ export class Hud {
       </div>
       <button id="stampBtn">STAMPS <span class="n">0/0</span> <small>(B)</small></button>
       <button id="tapeBtn" data-tip="The tape deck: your cassette singles, the radio and its power switch">RADIO <span class="n">0/0</span> <small>(T)</small></button>
+      <button id="vaultBtn" data-tip="The Display Vault: every brand you have opened, on show">VAULT <span class="n">0/0</span> <small>(V)</small></button>
       <div id="strip"><span></span><i></i></div>
       <div id="stampSlams"></div>
       <div id="booklet">
@@ -280,7 +282,7 @@ export class Hud {
       bladder: q('#bladder'), bFill: q('#bladder .fill'), bIn: q('#bladder .incoming'), bPct: q('#bladder .pct'),
       bN: q('#bladder .n'), bBest: q('#bladder .best'), bGo: q('#bladder .go'), away: q('#away'), awayT: q('#away .t'), flush: q('#flush'), flushRig: q('#flush .rig'), flushHandle: q('#flush .handle'), flushNote: q('#flush .note'),
       card: q('#statsCard'), cardHead: q('#statsCard .head'), cardRows: q('#statsCard .rows'), cardBtn: q('#statsCard .next'),
-      stampBtn: q('#stampBtn'), stampN: q('#stampBtn .n'), tapeBtn: q('#tapeBtn'), tapeN: q('#tapeBtn .n'), stampSlams: q('#stampSlams'),
+      stampBtn: q('#stampBtn'), stampN: q('#stampBtn .n'), tapeBtn: q('#tapeBtn'), tapeN: q('#tapeBtn .n'), vaultBtn: q('#vaultBtn'), vaultN: q('#vaultBtn .n'), stampSlams: q('#stampSlams'),
       booklet: q('#booklet'), bookPages: q('#booklet .pages'), bookCount: q('#booklet .count'),
       music: q('#musicCtl'), musicBtn: q('#musicCtl .mute'), gearBtn: q('#musicCtl .gear'), settings: q('#settings'),
       jetLbl: q('#jet .lbl'), catMark: q('#catMark'), prizes: q('#prizes'), rocketBtn: q('#rocketBtn'), catTip: q('#catTip'), parcel: q('#parcel'),
@@ -322,7 +324,7 @@ export class Hud {
       row.append(this.el.gearBtn);
       this.el.cashWrap.after(row); this.el.btnRow = row;
       const rowR = document.createElement('div'); rowR.id = 'btnRowR';
-      rowR.append(this.el.stampBtn, this.el.prizeBtn, this.el.tapeBtn);
+      rowR.append(this.el.stampBtn, this.el.prizeBtn, this.el.tapeBtn, this.el.vaultBtn);
       row.after(rowR); this.el.btnRowR = rowR;
       for (const r of [row, rowR]) {
         for (const ev of ['pointerdown', 'pointerup']) r.addEventListener(ev, (e) => e.stopPropagation());
@@ -783,8 +785,9 @@ export class Hud {
   setPack(slots, { arrive = false, added = false, peek = false } = {}) {
     const s = this.el.slots, total = slots.length, left = slots.filter((b) => b.state !== 'empty').length;
     const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-    const html = slots.map((b, i) => `<div class="slot ${b.state}${b.isNew ? ' new' : ''}" data-i="${i}" title="${esc(b.hint || b.name)}"
-      style="--tint:${esc(b.tint)};--band:${esc(b.band)};--s:${(+b.size || 1).toFixed(2)}">${BOTTLE_SVG(b.state === 'empty' ? 'empty' : 'full')}<span class="lb">${
+    // (err: the bottle is its brand's factory error, config/vault.json: it shows, for a sharp eye)
+    const html = slots.map((b, i) => `<div class="slot ${b.state}${b.isNew ? ' new' : ''}${b.err && b.state !== 'empty' ? ` err-${esc(b.err)}` : ''}" data-i="${i}" title="${esc(b.hint || b.name)}"
+      style="--tint:${esc(b.tint)};--band:${esc(b.band)};--s:${(+b.size || 1).toFixed(2)};--ls:${(+b.labelSize || 1).toFixed(2)}">${BOTTLE_SVG(b.state === 'empty' || (b.err === 'empty' && b.state !== 'empty') ? 'empty' : 'full')}<span class="lb">${
         b.flat ? `<img src="${esc(b.flat)}" alt="" draggable="false">` : '<i class="plain"></i>'}<span class="nm">${esc(b.short)}</span></span></div>`).join('');
     const changed = html !== this._packHtml;
     if (changed) { s.innerHTML = html; this._packHtml = html; }
@@ -1182,6 +1185,18 @@ export class Hud {
     b.classList.toggle('shown', !!shown); b.classList.toggle('off', !!off);
   }
   tapeBump() { const b = this.el.tapeBtn; if (b) restart(b, 'bump'); }
+  // the VAULT button: how much of the collection is on display (a point each for bronze, silver and gold), once there is any
+  setVault(n, total, shown) {
+    const b = this.el.vaultBtn, key = `${n}/${total}|${shown ? 1 : 0}`;
+    if (!b || this._vaultKey === key) return;
+    const grew = this._vaultN !== undefined && n > this._vaultN;
+    this._vaultKey = key; this._vaultN = n;
+    this.el.vaultN.textContent = `${n}/${total}`;
+    if (shown && !b.classList.contains('shown')) { b.classList.add('shown', 'slap'); setTimeout(() => b.classList.remove('slap'), 600); }
+    else if (grew) restart(b, 'bump');
+    if (!shown) b.classList.remove('shown');
+  }
+  vaultBump() { const b = this.el.vaultBtn; if (b) restart(b, 'bump'); }
   setStamps(n, total) {
     this.el.stampN.textContent = `${n}/${total}`;
     const b = this.el.stampBtn;

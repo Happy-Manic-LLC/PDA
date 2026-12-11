@@ -104,6 +104,14 @@
   #pack.choose .val::after { content: ' PICK ONE'; font-size: .42em; color: #ffcf1a; letter-spacing: .04em; }
   #pack .bt .shine { stroke: rgba(255,255,255,.55); stroke-width: .5; stroke-linecap: round; }
   #pack .bt.empty .liquid { display: none; }
+  /* a factory error (config/vault.json), for a sharp eye: the six-pack shows what is wrong with it */
+  #pack .bt { overflow: visible; }
+  #pack .bt :is(.cap2, .weld) { display: none; }
+  #pack .slot.err-double .bt .cap2 { display: block; fill: #5d5d5d; stroke: #cfcfcf; stroke-width: .12; }
+  #pack .slot.err-welded .bt .weld { display: block; fill: #9fb0c4; stroke: #e9d79c; stroke-width: .14; stroke-dasharray: .3 .2; }
+  #pack .slot.err-upside .lb img { transform: rotate(180deg) scale(calc(.5 + .5 * var(--s, 1))); }
+  #pack .slot.err-sideways .lb img { transform: rotate(90deg) scale(.42); }
+  #pack .slot.err-minilabel .lb img { transform: scale(calc(.85 * var(--ls, 1))); }
   #pack .bt.empty .band, #pack .bt.empty .stripe { opacity: .55; }
   #pack .bt.empty .outline { stroke: rgba(235,245,240,.45); }
   #pack .rule { height: .18em; background: #efe0c0; margin: .6em -.3em .3em; border-radius: .1em; }
@@ -1415,7 +1423,7 @@
   /* ---- matching buttons: SETTINGS alone under the cash; STAMPS, PRIZES, RADIO in a row under the letters, across the
      points card (the boom box is on that side of the room) ---- */
   /* (--bk: how much bigger than the rest of the paper the buttons are: they were too small to read) */
-  #btnRowR { position: absolute; right: 1.6%; top: calc(1.6% + 16.9em / var(--pk) / var(--bk)); width: calc(19.5em / var(--pk) / var(--bk)); display: flex; justify-content: center; gap: .35em;
+  #btnRowR { position: absolute; right: 1.6%; top: calc(1.6% + 16.9em / var(--pk) / var(--bk)); width: calc(20.6em / var(--pk) / var(--bk)); display: flex; justify-content: center; gap: .35em;
     pointer-events: auto; font-size: calc(var(--pe) * var(--bk)); transform: rotate(.5deg); }
   #btnRow { position: absolute; left: 1.4%; top: calc(2.2% + 9.1em / var(--bk)); display: flex; gap: .35em; pointer-events: auto; font-size: calc(var(--pe) * var(--bk)); }
   :is(#btnRow, #btnRowR) > button, #hud :is(#btnRow, #btnRowR) > button { position: relative; left: auto; right: auto; top: auto; bottom: auto; display: none; flex-direction: column; align-items: center; justify-content: center;
@@ -1547,6 +1555,85 @@
   #uiBoxes i.room { border-color: #7fb4ff; color: #7fb4ff; } #uiBoxes i.desk { border-color: #ffd23a; color: #ffd23a; }
   #uiBoxes i.stage { border: 2px dashed #fff; color: #fff; background: rgba(255,255,255,.05); }
   #uiBoxes i.bad { border: 2px solid #ff2a2a; color: #ff2a2a; background: rgba(255,42,42,.18); }
+  /* ---------- the Display Vault (js/vaultview.js): full screen over the desk, the game paused underneath ---------- */
+  html.vaultOpen #hud > :not(#vault), html.vaultOpen #stage #fx { visibility: hidden !important; opacity: 0 !important; pointer-events: none !important; }
+  #vault { position: absolute; inset: 0; z-index: 40; display: none; pointer-events: auto; cursor: default; color: #f4ead6; font-family: Impact, 'Arial Black', sans-serif; }
+  #vault.on { display: block; }
+  #vault .vStage { position: absolute; inset: 0; cursor: grab; touch-action: none; }
+  #vault .vStage:active { cursor: grabbing; }
+  #vault button { pointer-events: auto; cursor: pointer; font: inherit; }
+  #vault .vTop { position: absolute; left: 1.6%; right: 1.6%; top: 2%; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; }
+  #vault .vHead { display: flex; flex-direction: column; line-height: 1; text-shadow: 0 .12em .3em rgba(0,0,0,.8); }
+  #vault .vHead b { font-size: 1.9em; letter-spacing: .06em; font-weight: normal; }
+  #vault .vHead .vTier { font-size: 1.05em; letter-spacing: .16em; color: #ffcf1a; margin-top: .25em; }
+  #vault .vClose { padding: .35em .8em .4em; font-size: 1.15em; letter-spacing: .05em; color: #16224a; background: linear-gradient(#fff3d6, #efdcae); border: .14em solid #1d3b80; border-radius: .35em; box-shadow: 0 .2em .25em rgba(0,0,0,.5); }
+  #vault .vClose small { font-size: .65em; opacity: .65; }
+  html.touch #vault .vClose small { display: none; }
+  /* the slots along the bottom: a little bottle each, its number, and what it has earned */
+  #vault .vRow { position: absolute; left: 1.2%; right: 1.2%; bottom: 1.6%; display: flex; align-items: stretch; gap: .4em; pointer-events: none; }
+  #vault .vArrow { flex: none; width: 2.2em; font-size: 1.2em; color: #f4ead6; background: rgba(0,0,0,.45); border: .1em solid rgba(255,255,255,.25); border-radius: .35em; }
+  #vault .vSlots { flex: 1; display: flex; gap: .45em; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; padding: .35em .2em; pointer-events: auto; justify-content: safe center; }
+  #vault .vSlots::-webkit-scrollbar { display: none; }
+  #vault .vSlot { position: relative; flex: none; width: 4.4em; height: 7.3em; padding: .3em 0 0; display: flex; flex-direction: column; align-items: center; color: #f4ead6;
+    background: rgba(12,9,7,.62); border: .14em solid rgba(255,255,255,.14); border-radius: .4em; transition: transform .15s, border-color .15s; }
+  #vault .vSlot.sel { transform: translateY(-.3em); border-color: #ffcf1a; box-shadow: 0 0 .7em rgba(255,207,26,.45); }
+  #vault .vSlot .bt { width: 1.25em; height: 4.4em; overflow: visible; }
+  #vault .vSlot .bt .glass { fill: rgba(205,225,220,.28); }
+  #vault .vSlot .bt .outline { fill: none; stroke: rgba(235,245,240,.75); stroke-width: .3; }
+  #vault .vSlot .bt .liquid { fill: var(--tint, #d4121e); }
+  #vault .vSlot .bt .band { fill: #f2e6c8; } #vault .vSlot .bt .stripe { fill: var(--band, #b8121a); }
+  #vault .vSlot .bt .shine { stroke: rgba(255,255,255,.55); stroke-width: .5; stroke-linecap: round; }
+  #vault .vSlot .bt.empty .liquid, #vault .vSlot .bt :is(.cap2, .weld) { display: none; }
+  #vault .vSlot .no { margin-top: .25em; font-size: .72em; letter-spacing: .06em; opacity: .8; }
+  #vault .vSlot .md { margin-top: .15em; font-size: .7em; letter-spacing: .1em; padding: .05em .45em; border-radius: 1em; }
+  #vault .vSlot.lv-locked .bt { filter: brightness(0); opacity: .85; }
+  #vault .vSlot.lv-locked .md { color: #8a8070; }
+  #vault .vSlot.lv-bronze { border-color: rgba(176,110,58,.6); } #vault .vSlot.lv-bronze .md { background: linear-gradient(#c98a55, #8a5228); color: #2a1406; }
+  #vault .vSlot.lv-bronze .bt { filter: sepia(.35) brightness(.85); }
+  #vault .vSlot.lv-silver { border-color: rgba(210,220,232,.7); } #vault .vSlot.lv-silver .md { background: linear-gradient(#f2f6fa, #9aa6b4); color: #1b2430; }
+  #vault .vSlot.lv-gold { border-color: rgba(240,190,60,.85); box-shadow: 0 0 .55em rgba(240,190,60,.35); } #vault .vSlot.lv-gold .md { background: linear-gradient(#ffe48a, #c08a1c); color: #3a2400; }
+  #vault .vSlot.lv-gold.sel { border-color: #ffe48a; }
+  /* the plaque: what it says, and how seriously, goes with the display */
+  #vault .vPlaque { position: absolute; left: 2%; bottom: calc(1.6% + 9.2em); max-width: 24em; pointer-events: none; white-space: normal; text-align: left; }
+  #vault .vPlaque .pl { display: flex; flex-direction: column; gap: .12em; }
+  #vault .vPlaque .vl { display: block; }
+  #vault .vGuide { display: none; margin-top: .6em; pointer-events: auto; padding: .35em .8em; font: bold .85em/1 Georgia, serif; letter-spacing: .14em; color: #e9e6df; background: #1c1f27; border: .1em solid #6a7080; border-radius: 1.2em; }
+  #vault .vGuide::before { content: ''; display: inline-block; width: .55em; height: .55em; margin-right: .5em; border-radius: 50%; background: #ff3030; box-shadow: 0 0 .4em #ff3030; vertical-align: .05em; }
+  #vault.t3 .vGuide { display: inline-block; }
+  #vault.locked .vGuide { opacity: .45; }
+  /* SHOEBOX: masking tape, a felt-tip pen */
+  #vault.t0 .vPlaque .pl { padding: .7em 1.1em .8em; transform: rotate(-2deg); background: linear-gradient(90deg, rgba(0,0,0,.05), transparent 8%, transparent 92%, rgba(0,0,0,.06)), #e8d9a8; color: #1d2a6a;
+    font: 1.05em/1.25 'Segoe Print', 'Comic Sans MS', 'Bradley Hand', cursive; box-shadow: 0 .2em .4em rgba(0,0,0,.45); clip-path: polygon(0 4%, 3% 0, 8% 3%, 14% 0, 22% 2%, 30% 0, 41% 3%, 52% 0, 63% 2%, 74% 0, 85% 3%, 94% 0, 100% 3%, 99% 96%, 95% 100%, 86% 97%, 75% 100%, 63% 98%, 52% 100%, 40% 97%, 29% 100%, 17% 97%, 7% 100%, 1% 97%); }
+  #vault.t0 .vPlaque .nm { font-size: 1.35em; font-weight: bold; }
+  #vault.t0 .vPlaque .note { margin-top: .2em; color: #8a1414; }
+  /* WALL SHELF: label-maker tape, one strip a line */
+  #vault.t1 .vPlaque .pl { gap: .28em; align-items: flex-start; }
+  #vault.t1 .vPlaque .vl { padding: .2em .55em .22em; background: linear-gradient(#262626, #0d0d0d); color: #f2f2f2; font: bold .9em/1 'Arial Black', Impact, sans-serif; letter-spacing: .12em;
+    text-shadow: 0 -.06em 0 rgba(0,0,0,.9), 0 .06em 0 rgba(255,255,255,.35); border-radius: .12em; box-shadow: 0 .12em .2em rgba(0,0,0,.6); }
+  #vault.t1 .vPlaque .vl:nth-child(2n) { transform: translateX(.3em) rotate(.6deg); } #vault.t1 .vPlaque .vl:nth-child(3n) { transform: rotate(-.8deg); }
+  #vault.t1 .vPlaque .nm { font-size: 1.2em; background: linear-gradient(#c8141c, #8a0a10); }
+  /* CURIO CABINET: an engraved brass plaque, screwed on */
+  #vault.t2 .vPlaque .pl { position: relative; padding: .9em 1.6em 1em; color: #2a1a04; font: 1em/1.3 Georgia, 'Times New Roman', serif; text-shadow: 0 .06em 0 rgba(255,240,190,.55);
+    background: linear-gradient(135deg, #f3d98a, #b88a2e 45%, #e9c770 60%, #9c7220); border: .18em solid #6e4f12; border-radius: .3em; box-shadow: inset 0 0 0 .12em rgba(255,236,170,.5), 0 .25em .45em rgba(0,0,0,.6); }
+  #vault.t2 .vPlaque .pl::before, #vault.t2 .vPlaque .pl::after { content: ''; position: absolute; top: 50%; width: .55em; height: .55em; margin-top: -.27em; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff1c0, #8a6418); box-shadow: inset 0 0 0 .05em #5a3e0a; }
+  #vault.t2 .vPlaque .pl::before { left: .45em; } #vault.t2 .vPlaque .pl::after { right: .45em; }
+  #vault.t2 .vPlaque .nm { font-size: 1.3em; letter-spacing: .12em; font-variant: small-caps; font-weight: bold; }
+  #vault.t2 .vPlaque .note { margin-top: .3em; font-style: italic; }
+  /* THE VAULT: a museum label */
+  #vault.t3 .vPlaque .pl { padding: 1em 1.3em 1.1em; background: #f4f2ec; color: #16171b; font: .92em/1.4 'Helvetica Neue', Arial, sans-serif; border-left: .35em solid #a1161c; box-shadow: 0 .25em .5em rgba(0,0,0,.6); }
+  #vault.t3 .vPlaque .nm { font: bold 1.35em/1.1 Georgia, serif; letter-spacing: .02em; margin-bottom: .2em; }
+  #vault.t3 .vPlaque .note { margin-top: .5em; padding-top: .45em; border-top: .06em solid #c9c5bb; font-style: italic; }
+  #vault.locked .vPlaque .nm { letter-spacing: .3em; }
+  #vault.close .vPlaque { opacity: .25; transition: opacity .3s; }
+  /* the audio guide's subtitles */
+  #vault .vSub { position: absolute; left: 50%; bottom: calc(1.6% + 9.6em); transform: translateX(-50%); max-width: 70%; padding: .35em .8em .4em; text-align: center; opacity: 0; transition: opacity .3s;
+    font: italic 1.15em/1.35 Georgia, serif; color: #fff; background: rgba(0,0,0,.72); border-radius: .25em; pointer-events: none; }
+  #vault .vSub.on { opacity: 1; }
+  /* a factory error's stamp: a quality-control reject tag */
+  .stampSlam.factory .paper { border-color: #1b1b1b; background: repeating-linear-gradient(-45deg, rgba(0,0,0,.05) 0 .5em, transparent .5em 1em), linear-gradient(#fff3d6, #f1dfb6); }
+  .stampSlam.factory .qc { display: flex; flex-direction: column; align-items: center; padding: .3em .6em .35em; line-height: 1; color: #c8141c; border: .22em solid #c8141c; border-radius: .2em; transform: rotate(-8deg); font-size: 1.15em; }
+  .stampSlam.factory .qc span { font-size: .55em; letter-spacing: .2em; } .stampSlam.factory .qc b { font-size: 1.4em; letter-spacing: .06em; font-weight: normal; }
+  .stampSlam.factory .bdg { transform: none; }
 </style>
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js", "lil-gui": "./vendor/lil-gui.esm.min.js" } }

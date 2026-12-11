@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { T } from './tuning.js';
 import { kits } from './kits.js';
+import { paintMisprint } from './misprint.js';
 
 // Outer glass profile (radius, height) in cm. Height 24 cm.
 export const PROFILE = [
@@ -361,12 +362,12 @@ function frontSize(aspect) {
 // right edge; labelFocus in config/bottles.json) faces you rather than its middle
 const frontTurn = (w, focus = 0.5) => (0.5 - focus) * w / Math.max(0.3, radiusAt(shared().outerPts, T.labels.frontY));
 function shapeKit(k) {
-  const L = T.labels, pts = shared().outerPts;
-  const [w, h] = frontSize(k.frontAspect);
-  stickGeo(k.frontGeo, pts, ...GRID.front, w, h, L.frontY, frontTurn(w, k.focus), 0, 0.045);
+  const L = T.labels, pts = shared().outerPts, sc = k.scale ?? 1;      // (scale, turn: a factory error, see lookFor)
+  const [w0, h0] = frontSize(k.frontAspect), w = w0 * sc, h = h0 * sc;
+  stickGeo(k.frontGeo, pts, ...GRID.front, w, h, L.frontY, frontTurn(w, k.focus), k.turn || 0, 0.045);
   // neck: sized by its height; if that would wrap further round than the neck wrap allows (the name
   // would run off the side of the neck) or right round onto itself, it gets smaller instead
-  let nh = L.neckH, nw = nh * k.neckAspect;
+  let nh = L.neckH * sc, nw = nh * k.neckAspect;
   const round = Math.min(
     2 * Math.PI * Math.min(radiusAt(pts, L.neckY - nh / 2), radiusAt(pts, L.neckY + nh / 2)) * 0.97,
     THREE.MathUtils.degToRad(L.neckWrap) * radiusAt(pts, L.neckY));
@@ -382,8 +383,8 @@ function sticker() {
 }
 // The sticker is slapped over the top right corner of the front label, so where it goes follows that label's size
 // (each type's look has its own sticker shape). It lies a little prouder of the glass than the label it overlaps.
-function shapeSticker(geo, aspect = PLAIN_ASPECT, focus = 0.5) {
-  const L = T.labels, pts = shared().outerPts, [w, h] = frontSize(aspect);
+function shapeSticker(geo, aspect = PLAIN_ASPECT, focus = 0.5, scale = 1) {
+  const L = T.labels, pts = shared().outerPts, [w0, h0] = frontSize(aspect), w = w0 * scale, h = h0 * scale;
   const y = L.frontY + h / 2 - L.stickerDown, a = frontTurn(w, focus) + (w / 2 - L.stickerIn) / Math.max(0.3, radiusAt(pts, y));
   stickGeo(geo, pts, ...GRID.sticker, L.stickerSize, L.stickerSize, y, a, THREE.MathUtils.degToRad(L.stickerTilt), 0.085);
 }
@@ -394,20 +395,21 @@ function layoutLabels() {
   const sig = [L.frontWrap, L.frontWideMax, L.frontY, L.frontMaxH, L.neckH, L.neckWrap, L.neckY, L.stickerSize, L.stickerIn, L.stickerDown, L.stickerTilt, kits.version].join();
   if (sig === layoutSig) return;
   layoutSig = sig;
-  for (const look of LOOKS.values()) { if (look.kit) shapeKit(look.kit); shapeSticker(look.stickerGeo, look.kit?.frontAspect, look.kit?.focus); }
+  for (const look of LOOKS.values()) { if (look.kit) shapeKit(look.kit); shapeSticker(look.stickerGeo, look.kit?.frontAspect, look.kit?.focus, look.kit?.scale ?? 1); }
 }
 
 // ---------- the look of a bottle type (config/bottles.json): drink colour, label, size ----------
 const STOCK_TINT = '#d4121e';   // this tint is the cherry soda exactly as it was painted
 const LOOKS = new Map();
-function lookFor(type) {
-  const s = shared();
-  const tintCss = String(type?.tint || STOCK_TINT).toLowerCase();
+// err: the bottle's factory error, if it is the one in 150 (config/vault.json, brands > error): { kind, paint, tint }
+function lookFor(type, err = null) {
+  const s = shared(), ek = err?.kind || '';
+  const tintCss = String((ek === 'silver' && (err.tint || '#d4dae2')) || type?.tint || STOCK_TINT).toLowerCase();
   const band = type?.labelColor || '#b5121b';
   const kit = kits.get(type?.id);
   const dry = type?.rule === 'warm';     // no condensation on a warm bottle
   const focus = Number(type?.labelFocus ?? 0.5), lift = Math.max(0, Number(type?.labelLift) || 0), promo = type?.promoSticker !== false;
-  const key = [tintCss, band, kit ? kit.key : '', dry ? 'dry' : '', focus, lift, promo].join('|');
+  const key = [tintCss, band, kit ? kit.key : '', dry ? 'dry' : '', focus, lift, promo, ek, ek === 'misprint' ? type?.id : ''].join('|');
   let look = LOOKS.get(key);
   if (look) return look;
   const stock = tintCss === STOCK_TINT;
@@ -418,13 +420,17 @@ function lookFor(type) {
   // its label art, if it has a kit: front and neck labels (the plain band is for types without one)
   let art = null;
   if (kit) {
-    art = { src: kit, frontAspect: kit.frontAspect, neckAspect: kit.neckAspect, focus, frontGeo: gridGeo(...GRID.front), neckGeo: gridGeo(...GRID.neck), frontMat: paper(kit.front), neckMat: paper(kit.neck) };
+    // the factory errors that are in the label: painted over (a misprint), the small bottle's labels on a full-size
+    // bottle (minilabel: the labels keep the small bottle's size), stuck on upside down, or sideways
+    const front = ek === 'misprint' && err.paint?.front ? paintMisprint(kit.front, err.paint.front) : kit.front;
+    art = { src: kit, frontAspect: kit.frontAspect, neckAspect: kit.neckAspect, focus, frontGeo: gridGeo(...GRID.front), neckGeo: gridGeo(...GRID.neck), frontMat: paper(front), neckMat: paper(kit.neck),
+      scale: ek === 'minilabel' ? Math.max(0.3, type?.size || 1) : 1, turn: ek === 'upside' ? Math.PI : ek === 'sideways' ? Math.PI / 2 : 0 };
     // dark art can be lifted a little (labelLift in config/bottles.json): it glows faintly with its own colours
     if (lift) for (const m of [art.frontMat, art.neckMat]) { m.emissive.set(0xffffff); m.emissiveMap = m.map; m.emissiveIntensity = lift; }
     shapeKit(art);
   }
   const stickerGeo = gridGeo(...GRID.sticker);
-  shapeSticker(stickerGeo, art?.frontAspect, focus);
+  shapeSticker(stickerGeo, art?.frontAspect, focus, art?.scale ?? 1);
   look = {
     stock, tint, back, kit: art, stickerGeo, dry, promo,
     surfaceTex: stock ? s.surfaceTex : surfaceTexture(tint),
@@ -450,13 +456,42 @@ export function applySceneLooks() {
   layoutLabels();
 }
 
+// the weld round a cap that was welded on (a factory error): a lumpy ring, steel grey with a blue and straw heat tint
+let WELD = null;
+function weldBead() {
+  if (!WELD) {
+    const geo = new THREE.TorusGeometry(1.5, 0.16, 12, 96);
+    const p = geo.attributes.position, col = new Float32Array(p.count * 3), v = new THREE.Vector3();
+    const tints = [[0.62, 0.64, 0.68], [0.45, 0.5, 0.72], [0.78, 0.66, 0.42], [0.55, 0.57, 0.6]];
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i);
+      const a = Math.atan2(v.y, v.x), lump = 1 + 0.35 * Math.sin(a * 37) * Math.sin(a * 11 + 1.3) + 0.15 * Math.sin(a * 83);
+      const r = Math.hypot(v.x, v.y), k = 1.5 + (r - 1.5) * lump;
+      v.x *= k / r; v.y *= k / r; v.z *= lump;
+      p.setXYZ(i, v.x, v.y, v.z);
+      const t = tints[Math.floor((Math.sin(a * 5) * 0.5 + 0.5) * 3.99)];
+      col.set(t, i * 3);
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    geo.computeVertexNormals();
+    geo.rotateX(Math.PI / 2);
+    WELD = { geo, mat: new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.85, roughness: 0.42 }) };
+  }
+  const m = new THREE.Mesh(WELD.geo, WELD.mat);
+  m.position.y = BOTTLE_TOP - 0.52;
+  m.castShadow = true;
+  return m;
+}
+
 const _f = new THREE.Vector3(), _fq = new THREE.Quaternion();
 export class Bottle {
-  /** type: an entry from config/bottles.json (tint, label, size...). Leave it out for the standard bottle. */
-  constructor(type = null) {
+  /** type: an entry from config/bottles.json (tint, label, size...). Leave it out for the standard bottle.
+   *  error: its factory error, if it is the one in 150 ({ kind, ... } from config/vault.json; see lookFor) */
+  constructor(type = null, { error = null } = {}) {
     const s = shared();
-    const look = lookFor(type);
-    this.size = Math.max(0.3, type?.size || 1);
+    const look = lookFor(type, error);
+    this.error = error?.kind || null;
+    this.size = this.error === 'minilabel' ? 1 : Math.max(0.3, type?.size || 1);     // (a full-size bottle with the small one's labels)
     this.group = new THREE.Group();
     this.group.name = 'bottle';
     this.group.scale.setScalar(this.size);
@@ -501,6 +536,7 @@ export class Bottle {
     const hi = new THREE.Mesh(s.glassGeo, gl.glassHi);
     hi.renderOrder = 4;
     this.group.add(tint, spec, hi);
+    if (this.error === 'welded') this.group.add(weldBead());       // the cap is welded on: a rough bead of weld round the bottom of it
     if (type?.rule === 'twist') {
       const th = new THREE.Mesh(threads().geo, threads().mat);
       th.renderOrder = 3;
@@ -547,7 +583,7 @@ export class Bottle {
     this.surface.renderOrder = 1.2;
     this.surface.visible = false;
     this.group.add(this.surface);
-    this.fill = 1;
+    this.fill = this.error === 'empty' ? 0 : 1;      // (the factory error with nothing in it)
 
     this.capSeat = new THREE.Object3D();
     this.capSeat.position.y = BOTTLE_TOP - 0.28;

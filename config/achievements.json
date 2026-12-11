@@ -12,6 +12,7 @@
     "  count: how many times (1 if left out); the progress is saved. inARow: true = an event of the same kind that does not match starts the count again. skip: events that neither count nor start it again (one set of facts, or a list of them: any one is enough).",
     "condition, second form, a number the game keeps: { \"stat\": name, \"min\": 100 }. min can be another stat's name, for 'all of them': { \"stat\": \"brands\", \"min\": \"brandsTotal\" }.",
     "  from (optional): where that number starts, when it is not nothing. A heart rate rests at 68, so { \"stat\": \"peakBpm\", \"min\": 180, \"from\": 68 } shows its progress bar from 68 and not from 0.",
+    "Display Vault numbers (js/vault.js): vaultBronze (brands on display at all), vaultSilver (brands polished to silver or better), vaultTotal (the brands there are to collect), factoryErrors (factory errors found).",
     "Events and their facts:",
     "  pop (a bottle is opened): kind (clean, sloppy, plain = not judged, foam = foamed over), brand (the bottle type id from bottles.json), bpm (heart rate), twist (true for a twisted-off cap), streak.",
     "  cap (you read what is under a cap): id (from prizes.json), win (true or false), countCap (true if it mentions your bottle count), letter, ruined (foamed over, unreadable), lost (a golden cap voided by a sloppy pop), writer (true for one of the cap writer's).",
@@ -335,6 +336,33 @@
       "hidden": true,
       "reward": { "points": 40 },
       "condition": { "stat": "writerAct", "min": 4 }
+    },
+    {
+      "id": "vault_curator",
+      "name": "CURATOR",
+      "description": "Put every brand in the Display Vault: open one of each.",
+      "kind": "discovery",
+      "hidden": false,
+      "reward": { "points": 100 },
+      "condition": { "stat": "vaultBronze", "min": "vaultTotal" }
+    },
+    {
+      "id": "vault_polished",
+      "name": "POLISHED",
+      "description": "Polish five brands to silver in the Display Vault: ten clean opens each.",
+      "kind": "skill",
+      "hidden": false,
+      "reward": { "points": 100 },
+      "condition": { "stat": "vaultSilver", "min": 5 }
+    },
+    {
+      "id": "vault_quality_control",
+      "name": "QUALITY CONTROL",
+      "description": "Find three factory errors.",
+      "kind": "discovery",
+      "hidden": false,
+      "reward": { "points": 100 },
+      "condition": { "stat": "factoryErrors", "min": 3 }
     }
   ]
 }

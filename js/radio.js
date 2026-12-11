@@ -497,6 +497,7 @@ export class Radio {
     const away = this.away ? (performance.now() >= this.away.shutAt ? 2 : 1) : 0;
     const m = mixFor({ inRound: this.inRound, away, broken: this.broken, boomboxX: this.boomboxX, hidden: document.hidden, phones: this.phones, phone: this.onPhone,
       player: P.mute || P.vol <= 0 ? 0 : Math.pow(P.vol / 0.6, 1.36) });     // 60% is the tuned level; all the way up is twice that
+    if (this.vaultOn) m.level *= clamp(T.vault.radioDuck, 0, 1);      // the Display Vault is open: the radio steps back for the jingle
     this._mixNow = m;
     const key = JSON.stringify(m);
     if (key === this._mixKey && !force) return;
@@ -566,6 +567,36 @@ export class Radio {
     this.want = s;
     return true;
   }
+  // ---------- the Display Vault ----------
+  setVault(on) { this.vaultOn = !!on; this._mix(true); this._elMix(); }
+  // one brand's jingle, quietly, over and over with a pause between, while its bottle is on show (not through the boom
+  // box: the vault is somewhere else). Follows the player's radio volume and mute. Returns a function that stops it.
+  vaultJingle(brand) {
+    const s = slug(brand), key = this.keys('jingles').find((j) => brandOf(j) === s);
+    if (!key) return null;
+    const ctx = this.ctx, out = ctx.createGain();
+    out.gain.value = 0;
+    out.connect(this.sound.master);
+    let stopped = false, src = null, timer = 0;
+    const level = () => (this.player.mute || this.player.vol <= 0 ? 0 : Math.pow(this.player.vol / 0.6, 1.36)) * T.radio.volume * T.vault.jingle * 2;
+    const play = async () => {
+      try {
+        const buf = await this._buffer(key);
+        if (stopped) return;
+        src = ctx.createBufferSource(); src.buffer = buf; src.connect(out);
+        out.gain.cancelScheduledValues(ctx.currentTime); out.gain.setTargetAtTime(level(), ctx.currentTime, 0.25);
+        src.onended = () => { if (!stopped) timer = setTimeout(play, Math.max(0, T.vault.jingleGap) * 1000); };
+        src.start();
+      } catch { /* no jingle after all */ }
+    };
+    play();
+    return () => {
+      stopped = true; clearTimeout(timer);
+      out.gain.cancelScheduledValues(ctx.currentTime); out.gain.setTargetAtTime(0, ctx.currentTime, 0.12);
+      setTimeout(() => { try { src?.stop(); } catch { /* already */ } out.disconnect(); }, 700);
+    };
+  }
+
   // ---------- cassettes ----------
   // play one of the full songs now, in full, as a cassette (key = "songs/cola-ish.mp3"). The playlist picks up after it.
   playTape(key) {

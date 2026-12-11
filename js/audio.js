@@ -975,6 +975,67 @@ export class Sound {
     o.connect(lp); o2.connect(g2).connect(lp); lp.connect(g).connect(dest);
     o.start(t); o2.start(t); o.stop(t + dur + 0.05); o2.stop(t + dur + 0.05);
   }
+  // The Display Vault: each display's own music, made here, quiet and without end. tier 0 the shoebox (a cheap music
+  // box), 1 the wall shelf (soft electric piano and the odd twinkle), 2 the curio cabinet (a slow string pad over the hum
+  // of the cabinet light), 3 the vault (a low drone, a slow choir of fifths, a far-off boom). Returns a function that stops it.
+  vaultMusic(tier = 0) {
+    const ctx = this.ctx, r = this._role('vault'), out = ctx.createGain(), live = new Set();
+    out.gain.value = 0.0001; out.connect(this._gainNode(r.volume));
+    out.gain.setTargetAtTime(Math.max(0.0001, T.vault.music), ctx.currentTime, 0.9);
+    const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
+    // one note: an oscillator through an envelope (and a lowpass, if asked)
+    const note = (m, at, dur, { type = 'sine', vol = 0.08, attack = 0.005, cut = 0, detune = 0, to = out } = {}) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type; o.frequency.value = mtof(m); o.detune.value = detune;
+      g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + attack); g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+      let last = o;
+      if (cut) { const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = cut; o.connect(lp); last = lp; }
+      last.connect(g).connect(to);
+      o.start(at); o.stop(at + dur + 0.05);
+      live.add(o); o.onended = () => live.delete(o);
+    };
+    // the steady layers: the cabinet light's hum, the vault's drone
+    const steady = [];
+    const hold = (f, type, vol, cut = 0, lfo = 0) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type; o.frequency.value = f; g.gain.value = vol;
+      let last = o;
+      if (cut) { const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = cut; o.connect(lp); last = lp; }
+      if (lfo) { const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = lfo; lg.gain.value = vol * 0.5; l.connect(lg).connect(g.gain); l.start(); steady.push(l); }
+      last.connect(g).connect(out); o.start(); steady.push(o);
+    };
+    if (tier === 2) { hold(60, 'sine', 0.05); hold(120, 'sine', 0.035, 0, 0.3); hold(180, 'triangle', 0.012); }
+    if (tier === 3) { hold(55, 'sawtooth', 0.05, 220, 0.07); hold(55.4, 'sawtooth', 0.04, 200); hold(82.4, 'sine', 0.025, 0, 0.11); }
+    const BOX = [72, 76, 79, 84, 79, 76, 74, 77, 81, 77, 74, 72, 71, 74, 79, 74, 72, 76, 79, 76, 72, 0, 0, 0];
+    const KEYS = [[60, 64, 67, 71], [57, 60, 64, 67], [53, 57, 60, 64], [55, 59, 62, 65]];
+    const PAD = [[57, 60, 64], [53, 57, 60], [55, 59, 62], [52, 56, 59]];
+    const CHOIR = [[45, 52, 57], [41, 48, 53], [43, 50, 55], [40, 47, 52]];
+    const len = [0.42, 2.6, 4.2, 6][tier] || 1;
+    let next = ctx.currentTime + 0.3, step = 0;
+    const play = (at, i) => {
+      if (tier === 0) {
+        const m = BOX[i % BOX.length];
+        if (m) { note(m, at, 1.6, { type: 'triangle', vol: 0.07, detune: Math.random() * 14 - 7 }); note(m + 12, at, 0.5, { vol: 0.025 }); }
+      } else if (tier === 1) {
+        const ch = KEYS[i % KEYS.length];
+        ch.forEach((m, k) => note(m, at + k * 0.03, 2.4, { type: 'sine', vol: 0.045, attack: 0.02 }));
+        note(ch[0] - 12, at, 2.4, { type: 'triangle', vol: 0.04, attack: 0.02, cut: 600 });
+        if (Math.random() < 0.7) note(84 + [0, 4, 7, 12][Math.floor(Math.random() * 4)], at + 0.6 + Math.random() * 1.5, 0.7, { vol: 0.02 });     // a light twinkles
+      } else if (tier === 2) {
+        PAD[i % PAD.length].forEach((m, k) => { note(m, at, 4.6, { type: 'sawtooth', vol: 0.018, attack: 1.6, cut: 900, detune: -6 }); note(m, at, 4.6, { type: 'sawtooth', vol: 0.014, attack: 1.8, cut: 900, detune: 7 }); });
+      } else {
+        CHOIR[i % CHOIR.length].forEach((m) => note(m + 12, at, 6.5, { type: 'sawtooth', vol: 0.014, attack: 2.6, cut: 700, detune: Math.random() * 10 - 5 }));
+        if (i % 3 === 2) note(28, at + 2, 3.5, { type: 'sine', vol: 0.09, attack: 0.02 });                 // a far-off boom
+        if (Math.random() < 0.5) note(96 + Math.floor(Math.random() * 5), at + 1 + Math.random() * 3, 2.5, { vol: 0.006, attack: 0.8 });   // a shimmer
+      }
+    };
+    const timer = setInterval(() => { while (next < ctx.currentTime + 1.5) { play(next, step++); next += len; } }, 250);
+    return () => {
+      clearInterval(timer);
+      out.gain.cancelScheduledValues(ctx.currentTime); out.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.35);
+      setTimeout(() => { for (const o of [...steady, ...live]) { try { o.stop(); } catch { /* done */ } } out.disconnect(); }, 1800);
+    };
+  }
   slip() {
     const r = this._role('slip');
     const t = this.ctx.currentTime;

@@ -487,7 +487,7 @@ export function buildGui(sound, hooks = {}) {
     fo.add(test, 'play').name('▶ Random pick (as in game)');
   }
   const synthLabels = { fuse: 'Bottle rocket: fuse burning (synth)', launch: 'Bottle rocket: launch whistle (synth)', boom: 'Bottle rocket: the boom (synth)', crackle: 'Bottle rocket: crackle after the screamer (synth)',
-    outside: 'After a rocket: car alarm or dog outside (synth)', zip: 'Backpack zip (synth)', gurgle: 'Flush: the weak gurgle of a second pull (synth)', twang: 'Slingshot snap (synth)', stamp: 'Stamp thunk (synth, a proof of purchase stamp earned)', clean: 'Clean pop (synth, the crisp ting on a well-timed pop)', tap: 'Tap on the glass (synth, settling a shaken bottle)', shards: 'Glass shards (synth, the tinkle on breaking glass)', punch: 'Pop punch (synth, layered on every pop)', psst: 'Gas escaping (synth, seal breaks)', creak: 'Creak (synth)', hook: 'Hook click (synth)', flip: 'Flip swish (synth)', lose: 'Lose sting (synth)', win: 'Win sting (synth)', slip: 'Slip (synth)', coin: 'Coin (deposit / cash, synth)', ding: 'Ding (opener taps the glass, synth)', steps: 'Footsteps (synth, used if the running file is off)', squirm: 'Squirming in the chair (synth)', whoosh: 'Cap in flight: whoosh (synth)', clatter: 'Missed cap clatters away (synth)', deflate: 'Blow-up chair deflating: slow hiss (synth)', boing: 'Boing (synth)', thud: 'Soft hit: thud (synth)', buzz: 'The fly buzzing (synth)', pack: 'New pack thud (synth)', glitch: 'DIOKO-KOLA: the print glitching as a win settles (synth)', y2k: 'DIOKO-KOLA: the Y2K buzz of the cash display (synth)' };
+    outside: 'After a rocket: car alarm or dog outside (synth)', zip: 'Backpack zip (synth)', gurgle: 'Flush: the weak gurgle of a second pull (synth)', twang: 'Slingshot snap (synth)', stamp: 'Stamp thunk (synth, a proof of purchase stamp earned)', clean: 'Clean pop (synth, the crisp ting on a well-timed pop)', tap: 'Tap on the glass (synth, settling a shaken bottle)', shards: 'Glass shards (synth, the tinkle on breaking glass)', punch: 'Pop punch (synth, layered on every pop)', psst: 'Gas escaping (synth, seal breaks)', creak: 'Creak (synth)', hook: 'Hook click (synth)', flip: 'Flip swish (synth)', lose: 'Lose sting (synth)', win: 'Win sting (synth)', slip: 'Slip (synth)', coin: 'Coin (deposit / cash, synth)', ding: 'Ding (opener taps the glass, synth)', steps: 'Footsteps (synth, used if the running file is off)', squirm: 'Squirming in the chair (synth)', whoosh: 'Cap in flight: whoosh (synth)', clatter: 'Missed cap clatters away (synth)', deflate: 'Blow-up chair deflating: slow hiss (synth)', boing: 'Boing (synth)', thud: 'Soft hit: thud (synth)', buzz: 'The fly buzzing (synth)', pack: 'New pack thud (synth)', glitch: 'DIOKO-KOLA: the print glitching as a win settles (synth)', y2k: 'DIOKO-KOLA: the Y2K buzz of the cash display (synth)', vault: 'Display Vault: the music of each display (synth)' };
   for (const role of SYNTH_ROLES) {
     const r = T.sound.roles[role];
     const fo = snd.addFolder(synthLabels[role]).close();
@@ -797,6 +797,34 @@ export function buildGui(sound, hooks = {}) {
       dbg.add({ c: () => tell(D.machineCap()) }, 'c').name("DIOKO-KOLA: the machine's own cap under the next one");
       dbg.add({ c: () => tell(D.pickForYou()) }, 'c').name('DIOKO-KOLA: picks itself for you on your next pick');
       dbg.add({ c: () => tell(D.y2k()) }, 'c').name('DIOKO-KOLA: the Y2K flicker now');
+    }
+    if (hooks.vault) {
+      // the Display Vault: put any brand at any level, any display, a factory error on demand, and its numbers
+      const V = hooks.vault, tell = (s) => { dmsg.msg = s; dmsgCtl.updateDisplay(); };
+      const vd = dbg.addFolder('Display Vault').close();
+      vd.add({ c: () => tell(V.open()) }, 'c').name('Open the vault (V)');
+      const names = Object.fromEntries(V.brands().map((b) => [b.name, b.id]));
+      const vs = { brand: V.brands()[0]?.id || '', all: false };
+      vd.add(vs, 'brand', names).name('Brand');
+      vd.add(vs, 'all').name('...or every brand at once');
+      ['Locked', 'Bronze', 'Silver', 'Gold'].forEach((nm, lv) => vd.add({ c: () => tell(vs.all ? V.brands().map((b) => V.setLevel(b.id, lv)).pop().replace(/^.* is /, 'Every brand is ') : V.setLevel(vs.brand, lv)) }, 'c').name(`Set it to ${nm.toUpperCase()}${lv === 3 ? ' (its factory error)' : ''}`));
+      ['SHOEBOX (free)', 'WALL SHELF', 'CURIO CABINET', 'THE VAULT'].forEach((nm, k) => vd.add({ c: () => tell(V.tier(k)) }, 'c').name(`Display: ${nm}`));
+      vd.add({ c: () => tell(V.forceError()) }, 'c').name('A factory error: the next bottle (or the one in your hand)');
+      const TV = T.vault;
+      vd.add(TV, 'errorOdds', 2, 1000, 1).name('Factory error: 1 bottle in this many');
+      vd.add(TV, 'silverClean', 1, 50, 1).name('Silver after this many clean opens');
+      vd.add(TV, 'weldLevers', 1, 6, 1).name('Welded cap: levers to get it off');
+      vd.add(TV, 'spin', 0, 2, 0.01).name('Turntable: slow spin (radians a second)');
+      vd.add(TV, 'spinEase', 0.2, 6, 0.05).name('Turntable: back to the slow spin after a drag (how fast)');
+      vd.add(TV, 'dragSpin', 0.2, 3, 0.05).name('Turntable: how far a drag turns it');
+      vd.add(TV, 'zoomNear', 8, 80, 1).name('Zoomed all the way in: distance from the label');
+      vd.add(TV, 'radioDuck', 0, 1, 0.01).name('Radio while the vault is open (share of its volume)');
+      vd.add(TV, 'jingle', 0, 1.5, 0.01).name('Brand jingle volume');
+      vd.add(TV, 'jingleGap', 0, 20, 0.5).name('Pause between jingles (s)');
+      vd.add(TV, 'music', 0, 1.5, 0.01).name('Display music volume');
+      vd.add(TV, 'gleamEvery', 1.5, 20, 0.5).name('Gold: a gleam every (s)');
+      vd.add(TV, 'guideRate', 0.5, 1.5, 0.01).name('Audio guide: speaking rate');
+      vd.add(TV, 'guidePitch', 0.1, 2, 0.01).name('Audio guide: pitch');
     }
     if (hooks.unlockStamp) {
       // proof of purchase stamps: open the booklet, stamp any one now, wipe them, show the secret ones

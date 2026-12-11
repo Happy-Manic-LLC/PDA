@@ -46,7 +46,7 @@ export const SOUND_FILES = {
 };
 // roles whose files are not .wav (the burps are the original MP3 downloads, level-matched in the game)
 export const FILE_EXT = { balloonPop: 'mp3', balloonSad: 'mp3', balloonDodge: 'mp3', balloonUp: 'mp3', soldierHit: 'mp3', soldierCall: 'mp3', soldierRank: 'mp3', burp: 'mp3', heart: 'mp3', flush: 'mp3', pee: 'mp3', ricochet: 'mp3', tink: 'mp3', run: 'mp3', door: 'mp3' };
-export const SYNTH_ROLES = ['punch', 'psst', 'creak', 'hook', 'flip', 'lose', 'win', 'slip', 'coin', 'pack', 'ding', 'steps', 'squirm', 'whoosh', 'boing', 'thud', 'buzz', 'clatter', 'deflate', 'shards', 'clean', 'tap', 'stamp', 'fuse', 'launch', 'boom', 'crackle', 'outside', 'zip', 'twang', 'gurgle', 'bang', 'crumple', 'plastic', 'pet', 'glitch', 'y2k'];
+export const SYNTH_ROLES = ['punch', 'psst', 'creak', 'hook', 'flip', 'lose', 'win', 'slip', 'coin', 'pack', 'ding', 'steps', 'squirm', 'whoosh', 'boing', 'thud', 'buzz', 'clatter', 'deflate', 'shards', 'clean', 'tap', 'stamp', 'fuse', 'launch', 'boom', 'crackle', 'outside', 'zip', 'twang', 'gurgle', 'bang', 'crumple', 'plastic', 'pet', 'glitch', 'y2k', 'vault'];
 
 function soundDefaults() {
   const roles = {};
@@ -523,6 +523,23 @@ export const DEFAULTS = {
     pickChance: 0.25,       // you pick another bottle while a DIOKO-KOLA is in the pack: the chance it slides into your hand instead (once a pack, never the last bottle)
     y2k: 0.025,             // chance a DIOKO-KOLA open flickers the cash display to 00/00/00 (0.025 = 1 in 40)
     y2kSeconds: 3,          // ...for this long
+  },
+  // the Display Vault: the bottle showcase behind the VAULT button (js/vault.js, js/vaultview.js; words in config/vault.json)
+  vault: {
+    errorOdds: 150,         // one bottle in this many is its brand's factory error (rolled as the six-pack is dealt)
+    silverClean: 10,        // clean opens of a brand (no slip, no foam-over) that polish its slot to silver
+    weldLevers: 3,          // levers a welded-on cap takes (EZ TWIST's factory error)
+    spin: 0.35,             // the turntable's slow spin (radians a second)
+    spinEase: 1.6,          // how quickly it settles back to the slow spin after you let go (higher = quicker)
+    dragSpin: 1,            // how far a drag turns it
+    zoomNear: 24,           // zoomed all the way in: how far the camera is from the label (the whole bottle is about 85 away)
+    radioDuck: 0.15,        // the radio's level while the vault is open (1 = as usual)
+    jingle: 0.55,           // how loud the selected brand's jingle plays (against the radio at full)
+    jingleGap: 4,           // seconds of quiet between one play of the jingle and the next
+    music: 0.5,             // how loud each display's own music is
+    gleamEvery: 5,          // seconds between the gleams that sweep across a gold one
+    guideRate: 0.86,        // the audio guide's reading speed (1 = the voice's usual)
+    guidePitch: 0.72,       // ...and its pitch
   },
   // the radio: music from the boom box in the room, under everything else (files: assets/audio/radio, see tools/import-radio.mjs)
   radio: {

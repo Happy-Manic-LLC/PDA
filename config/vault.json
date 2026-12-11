@@ -1,0 +1,69 @@
+{
+  "_help": [
+    "The Display Vault: the bottle showcase behind the VAULT button (js/vault.js keeps the records, js/vaultview.js draws it). Edit this file and refresh the page.",
+    "brands: one entry per bottle type, by its id in config/bottles.json. flavour and tagline are printed on the plaque (they are the words on the label). note is the collector's note, the last line of the plaque and what the audio guide reads. hint is what a locked slot says (leave it out for the usual 'Turns up in a six-pack').",
+    "error: that brand's factory error. kind picks what is wrong with the bottle (the code knows these): misprint (the label art is painted over, see paint), minilabel (a full-size bottle with the small bottle's labels), upside (the front label on upside down), silver (silver soda instead of its own colour), sideways (the front label stuck on sideways), double (two caps stacked), welded (the cap is welded on: it takes T.vault.weldLevers levers, with the opener, even on a twist-off), empty (nothing in it). says: what the plaque and the FACTORY ERROR! stamp call it. short: the name printed on its slot in the six-pack, if the error changes it.",
+    "paint: for a misprint, what is painted over the label art, in that picture's own pixels (front = the kit's front label in assets/img/kits, flat = the wide label in assets/img/labels, the one in the six-pack panel). copy: [sx, sy, sw, sh, dx, dy, dw, dh] copies a piece of the art onto another place (the C of COLA over its S). text: words printed in a box [x, y, w, h], after the box is filled with the colour just above it; font and color as in CSS; align left, center or right. frown: [x, y, w, h] the box around a smile: it is painted out in face colour and a frown drawn in. If a label picture is replaced, these numbers have to be measured again.",
+    "tiers: the four displays, in order. item is the catalogue item that unlocks it (config/catalogue.json, effect type vault); the first is free. plaque: how that display's plaque talks, with {words} filled in: {brand} {flavour} {tagline} {series} {no} {opened} {wins} {slips} {best} {first} {note}. locked: what a locked slot's plaque says. error: the extra line on a gold one ({says})."
+  ],
+  "brands": {
+    "cola": {
+      "flavour": "ORIGINAL", "tagline": "Tastes like cola. Legally isn't.", "note": "Legally distinct since 1994.",
+      "error": { "kind": "misprint", "says": "label says COLA-ICH", "short": "COLA-ICH",
+        "paint": { "front": { "copy": [18, 205, 102, 219, 458, 205, 89, 219] }, "flat": { "copy": [176, 118, 224, 274, 1226, 118, 204, 274] } } }
+    },
+    "energy": {
+      "flavour": "EXTREME CITRUS", "tagline": "Now with more milligrams.", "note": "Not recommended for the cardiac.",
+      "error": { "kind": "double", "says": "two caps stacked on one bottle" }
+    },
+    "decaf": {
+      "flavour": "CAFFEINE FREE", "tagline": "All the fizz. None of the point.", "note": "Collectors report waking up in it.",
+      "error": { "kind": "sideways", "says": "label printed sideways" }
+    },
+    "mini": {
+      "flavour": "FUN SIZE", "tagline": "Fun not included.", "note": "Smaller than it looks. It looks small.",
+      "error": { "kind": "minilabel", "says": "a full-size bottle with a mini label" }
+    },
+    "golden": {
+      "flavour": "GRAND PRIZE RESERVE", "tagline": "You probably already lost.", "note": "Gold in colour only.",
+      "error": { "kind": "silver", "says": "the bottle is silver", "tint": "#d4dae2" }
+    },
+    "warm": {
+      "flavour": "ROOT BEER", "tagline": "Served at car temperature.", "note": "Best served at the temperature of a parked car.",
+      "error": { "kind": "upside", "says": "label on upside down" }
+    },
+    "rusty": {
+      "flavour": "SARSAPARILLA", "tagline": "Best before 1987.", "note": "Older than the company that makes it.",
+      "error": { "kind": "misprint", "says": "label dated 2099",
+        "paint": { "front": { "text": "2099", "box": [412, 713, 96, 40], "font": "italic bold 41px Georgia, 'Times New Roman', serif", "color": "#3b4419", "align": "right" },
+                   "flat": { "text": "2099", "box": [555, 291, 88, 32], "font": "italic bold 31px Georgia, 'Times New Roman', serif", "color": "#3b4419", "align": "right" } } }
+    },
+    "twist": {
+      "flavour": "LEMON LIME", "tagline": "No opener needed. Probably.", "note": "Twist rating: aspirational.",
+      "error": { "kind": "welded", "says": "cap welded on: takes three levers" }
+    },
+    "diet": {
+      "flavour": "DIET", "tagline": "Zero sugar. Some regret.", "note": "Contains no regret. Contains nothing.",
+      "error": { "kind": "empty", "says": "the bottle is completely empty" }
+    },
+    "dioko-kola": {
+      "flavour": "BUBBLE GUM KOLA", "tagline": "It knows what you want. It does not.", "note": "Prized by collectors for its confidence.",
+      "error": { "kind": "misprint", "says": "the clown on the label is frowning",
+        "paint": { "front": { "frown": [289, 94, 58, 28] }, "flat": { "frown": [157, 63, 28, 18] } } }
+    }
+  },
+  "tiers": [
+    { "id": "shoebox", "name": "SHOEBOX", "item": "",
+      "plaque": ["{brand} ({flavour})", "\"{tagline}\"", "no. {no}", "opened {opened}x · won {wins} · slipped {slips}", "best clean streak {best} · first one {first}", "{note}"],
+      "locked": ["???", "{hint}"], "error": "!! FACTORY ERROR: {says} !!" },
+    { "id": "wall-shelf", "name": "WALL SHELF", "item": "wall-shelf",
+      "plaque": ["{brand} - {flavour}", "S{series} NO.{no}", "OPEN {opened} WIN {wins} SLIP {slips}", "BEST {best} 1ST {first}", "{note}"],
+      "locked": ["???", "{hint}"], "error": "ERR: {says}" },
+    { "id": "curio-cabinet", "name": "CURIO CABINET", "item": "curio-cabinet",
+      "plaque": ["{brand}", "{flavour} · \"{tagline}\"", "Series {series}, No. {no}", "Opened {opened} · Won {wins} · Slipped {slips}", "Best clean streak {best} · First opened {first}", "{note}"],
+      "locked": ["? ? ?", "{hint}"], "error": "A factory error: {says}." },
+    { "id": "the-vault", "name": "THE VAULT", "item": "the-vault",
+      "plaque": ["{brand}", "{flavour}. \"{tagline}\"", "Series {series}, Number {no}", "Times opened: {opened}. Wins: {wins}. Slips: {slips}.", "Longest clean streak: {best}. Acquired {first}.", "{note}"],
+      "locked": ["NOT YET ACQUIRED", "{hint}"], "error": "Exhibited with a rare factory error: {says}." }
+  ]
+}

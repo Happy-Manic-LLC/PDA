@@ -19,6 +19,9 @@ import { prizes } from './prizes.js';
 import { capWriter, ACTS, EPISODES } from './capwriter.js';
 import { bottles } from './bottles.js';
 import { dioko } from './dioko.js';
+import { vault } from './vault.js';
+import { VaultView } from './vaultview.js';
+import { misprintFlatUrl } from './misprint.js';
 import { stamps } from './stamps.js';
 import { catalogue } from './catalogue.js';
 import { CatView } from './catview.js';
@@ -67,6 +70,7 @@ async function main() {
     prizes.load(),
     bottles.load(),
     dioko.load(),
+    vault.load(),
     kits.load(),
     stamps.load(),
     radio.init(),
@@ -595,6 +599,70 @@ async function main() {
     sound.y2k(Math.max(0.5, T.dioko.y2kSeconds));
     return true;
   }
+
+  // ---------- the Display Vault: the bottle showcase (js/vault.js keeps the records, js/vaultview.js draws it) ----------
+  const vaultIds = () => brandIds().slice().sort((a, b) => (seriesNo(a) || 99) - (seriesNo(b) || 99));      // in series order
+  // (a label not yet tied to a bottle type in labels.json is matched by its name)
+  const labelOf = (id) => labelsList().find((x) => x.type === id) || labelsList().find((x) => !x.type && x.name === bottles.get(id)?.name) || null;
+  function seriesNo(id) { return labelOf(id)?.no || 0; }
+  let LABELS = [];
+  fetch('assets/img/labels/labels.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (j) { LABELS = (j.labels || []).map((l) => ({ ...l, series: j.series || 1 })); syncVault(); } }).catch(() => {});
+  const labelsList = () => LABELS;
+  const vaultTier = () => vault.tierIndex((id) => catalogue.owned(id));
+  // the button's count, and the stamps that follow from the vault
+  function syncVault() {
+    const ids = vaultIds(), t = vault.tally(ids);
+    hud.setVault(t.n, t.total, t.n > 0 || vault.state.opens > 0);
+    stamps.set('vaultTotal', ids.length);
+    stamps.set('vaultBronze', vault.count(ids, 1));
+    stamps.set('vaultSilver', vault.count(ids, 2));
+    stamps.set('factoryErrors', vault.state.errors);
+  }
+  // You opened a factory error: a FACTORY ERROR! stamp slams onto the screen and flies off into the VAULT button (the
+  // bottle is on display there now, gold), and the cap writer has something to say about it on a later cap.
+  function factoryError(b) {
+    const e = b.error, first = vault.state.errors <= 1;
+    const to = () => { const r = hud.el.vaultBtn?.getBoundingClientRect(); return r && r.width > 0 ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; };
+    setTimeout(() => {
+      hud.stampSlam({ head: 'FACTORY ERROR!', name: b.type.name, line: `${String(e.says || '').toUpperCase()} · SAVED TO THE VAULT`, cls: 'factory', kind: 'failure', hold: 2, size: 1.1, y: 0.34,
+        badge: '<div class="qc"><span>QUALITY</span><b>REJECT</b><span>LINE 2</span></div>', to,
+        onLand: () => { shake.add(0.4); sound.play('stamp', { gain: 1 }) || sound.tap?.(1); }, onArrive: () => hud.vaultBump() });
+    }, 550);
+    stamps.emit('factoryError', { brand: b.type.id, kind: e.kind });
+    capWriter.did(first ? 'factoryError' : 'factoryAgain');
+    session.errors = (session.errors || 0) + 1;
+    writeSave();
+  }
+  const vaultView = new VaultView($('hud'), {
+    renderer: () => renderer, env: () => scene.environment, words: (t) => say(t),
+    brands: () => vaultIds().map((id) => {
+      const t = bottles.get(id), l = labelOf(id) || {};
+      return { id, type: t, name: t.name, no: l.no || 0, series: l.series || 1, flat: t.flatLabel, info: vault.brand(id), rec: vault.state.brands[id] || null, level: vault.level(id),
+        error: vault.errorOf(id), hint: lockedHint(t) };
+    }),
+    tier: () => vaultTier(),
+    makeCap: (type, error) => new Cap(sheet, { lines: [], size: 'big' }, T.feel.printFlaw, kits.get(type.id)?.cap, { rust: type.rule === 'rusty' }),
+    radio, sound,
+    onClose: () => { g.paused = false; document.documentElement.classList.remove('vaultOpen'); radio.setVault(false); writeSave(); if (g.state === 'ready') g.readyAt = performance.now(); hintForState(); },
+  });
+  // what a locked slot says: when the brand turns up, or that you only have to open one
+  function lockedHint(t) {
+    if (save.seenTypes[t.id] || (save.packs + 1) >= (t.firstPack || 1) || save.unlockAll) return 'Open one to put it on display.';
+    return `Turns up around six-pack ${t.firstPack}.`;
+  }
+  function openVault() {
+    if (vaultView.isOpen || catView.isOpen || deck.isOpen || hud.settingsOpen || catBusy() || mouse.down) return false;
+    sound.unlock();
+    g.paused = 'vault';           // the game waits while you look (see frame)
+    hud.catTip(false);
+    vault.state.opens++;
+    capWriter.did('vault');
+    document.documentElement.classList.add('vaultOpen');
+    radio.setVault(true);
+    vaultView.open();
+    syncVault(); writeSave();
+    return true;
+  }
   // something in the room was hit (in a round, or by a cap thrown from the desk)
   function writerHit({ thing, broke }) {
     capWriter.did('hit'); capWriter.did(`hit:${thing}`);
@@ -688,19 +756,27 @@ async function main() {
 
   const hudEl = $('hud');
 
-  function spawnBottle(dy = 0, type = bottles.standard) {
-    const b = new Bottle(type);
+  function spawnBottle(dy = 0, type = bottles.standard, error = null) {
+    const b = new Bottle(type, { error });
     b.type = type;
+    b.error = error || null;          // its factory error, if it is one (config/vault.json)
     // the bottles that open differently (rule, in config/bottles.json)
     b.leversLeft = type.rule === 'rusty' ? Math.max(1, Math.round(T.rules.rustyLevers)) : 1;   // a rusty cap only bends until its last lever
     b.stuck = 0;                                                                               // how bent those levers have left it
     b.hand = type.tool === 'hand' || type.rule === 'twist';                                    // opened by hand: the opener is put away (see the hand)
+    if (error?.kind === 'welded') { b.hand = false; b.leversLeft = Math.max(1, Math.round(T.vault.weldLevers)); }   // welded on: even a twist-off needs the opener, and several levers
     b.twist = b.hand ? { turn: 0, angle: 0, skids: 0, clicks: 0, slips: 0, hissed: false } : null;
     b.contactShadow.visible = false; b.glow.visible = false; // not on the desk
     poseBottle(b, dy);
     const { cap, entry, lines, queued } = newCapFor(g.count + 1, type);
     b.entry = entry; b.capLines = lines; b.capQueued = queued;
     b.capSeat.add(cap.group);
+    if (error?.kind === 'double') {
+      // two caps stacked on one bottle: the spare sits on top of the real one and flies off with it
+      const spare = new Cap(sheet, { lines: [], size: 'big' }, T.feel.printFlaw, kits.get(type.id)?.cap, { rust: type.rule === 'rusty' });
+      spare.group.position.y = CAP_H * 0.97; spare.group.rotation.set(0.07, 0.6, -0.05);
+      cap.body.add(spare.group);
+    }
     b.foamHead = new FoamHead(type.foamTint ? { foam: type.foamTint, soda: type.tint } : null);     // (DIOKO-KOLA foams bubble gum pink)
     b.foamHead.mesh.position.y = BOTTLE_TOP - 0.15;
     b.group.add(b.foamHead.mesh);
@@ -773,6 +849,7 @@ async function main() {
   // as your total passed each mark: a save from then keeps the prizes it was given, and all its points to spend.
   save.cat = catalogue.bind(save.cat || {});
   save.tapes = cassettes.bind(save.tapes || {});   // cassette singles: which are owned, and bottles opened of each brand
+  save.vault = vault.bind(save.vault || {}, { opened: save.tapes.n, seen: save.seenTypes || {} });   // the Display Vault: what you have done with each brand (js/vault.js)
   if (save.tiers > 0) for (const id of ['sticker', 'keychain', 'trucker-hat', 't-shirt', 'sunglasses', 'denim-jacket', 'boombox', 'mountain-bike', 'leather-jacket', 'go-kart', 'speedboat', 'fighter-jet'].slice(0, save.tiers)) save.cat.owned[id] ||= 1;
   delete save.tiers;
   const writeSave = () => {
@@ -813,13 +890,21 @@ async function main() {
   function dealPack() {
     const n = save.packs + 1;
     const { ids, fresh } = bottles.deal(n, Math.max(1, Math.round(T.feel.packSize)), save.seenTypes, !!save.unlockAll);
-    return { n, total: ids.length, opened: 0, slots: ids.map((id) => ({ type: bottles.get(id), state: 'full' })), order: [], next: null, fresh };
+    return { n, total: ids.length, opened: 0, slots: ids.map((id) => newSlot(bottles.get(id))), order: [], next: null, fresh };
+  }
+  // one bottle in a six-pack. Once in T.vault.errorOdds it is its brand's factory error (config/vault.json), which you can
+  // spot before you open it: in your hand and, with a sharp eye, in the pack panel.
+  function newSlot(type, error = vault.roll(type.id)) {
+    const slot = { type, state: 'full', error };
+    if (error?.kind === 'misprint' && error.paint?.flat && type.flatLabel) misprintFlatUrl(type.flatLabel, error.paint.flat).then((url) => { slot.flatErr = url; if (g.pack?.slots.includes(slot)) showPack(); });
+    return slot;
   }
   function showPack(o = {}) {
     const p = g.pack, std = bottles.standard;
     hud.setPack(p.slots.map((s, i) => ({
       state: s.state === 'full' && p.next === i ? 'next' : s.state,
-      tint: s.type.tint, band: s.type.labelColor, size: s.type.size, short: s.type.short, name: s.type.name, hint: s.type.hint, flat: s.type.flatLabel,
+      tint: s.error?.kind === 'silver' ? s.error.tint || '#d4dae2' : s.type.tint, band: s.type.labelColor, size: s.error?.kind === 'minilabel' ? 1 : s.type.size, labelSize: s.error?.kind === 'minilabel' ? s.type.size : 1,
+      short: s.error?.short || s.type.short, name: s.type.name, hint: s.type.hint, flat: s.flatErr || s.type.flatLabel, err: s.error?.kind || '',
       isNew: s.type !== std && !save.seenTypes[s.type.id],
     })), o);
   }
@@ -851,10 +936,11 @@ async function main() {
     }
     const slot = p.slots[i];
     if (packChoice()) { talk.choice = true; if (i !== fullSlots()[0]) { talk.jumped = true; capWriter.did('pick'); } }   // (for the cap that notices you always open them left to right)
-    if (g.forceType) { slot.type = bottles.get(g.forceType) || slot.type; g.forceType = null; }   // debug: Next bottle type
+    if (g.forceType) { slot.type = bottles.get(g.forceType) || slot.type; slot.error = null; g.forceType = null; }   // debug: Next bottle type
+    if (g.forceError) { slot.error = vault.errorOf(slot.type.id); g.forceError = false; }                           // debug: the next bottle is its factory error
     slot.state = 'held'; p.next = null;
     g.choosing = false;
-    const s = spawnBottle(rise ? -SWAP_DROP : 0, slot.type);
+    const s = spawnBottle(rise ? -SWAP_DROP : 0, slot.type, slot.error);
     s.b.slot = slot;
     if (rise) g.swap = { t: 0, landed: false };
     if (rise || !willIntro) beginArrival(s.b);     // (the opening starts the first bottle's arrival itself)
@@ -1062,6 +1148,7 @@ async function main() {
     stamps.set('ranksVisit', ranksHit.size);       // (kept in the save like the rest, so it is put back to nothing when the page opens)
     stamps.set('brandsTotal', brandIds().length);
     stamps.set('brands', brandIds().filter((id) => save.seenTypes[id]).length);
+    syncVault();
     stamps.set('lettersTotal', wordLetters().length);
     stamps.max('letters', heldLetters());
     stamps.set('capMessagesTotal', capIds().length);
@@ -1130,6 +1217,7 @@ async function main() {
   });
   hud.el.stampBtn.addEventListener('click', (e) => { e.stopPropagation(); sound.unlock(); openBooklet(); });
   hud.el.tapeBtn.addEventListener('click', (e) => { e.stopPropagation(); sound.unlock(); if (prizesFree()) openDeck(); });
+  hud.el.vaultBtn.addEventListener('click', (e) => { e.stopPropagation(); sound.unlock(); if (prizesFree()) openVault(); });
   function hintForState() {
     if (g.intro || g.introRising) { setHint(''); return; }
     if (g.round) { setHint(''); return; }
@@ -1273,6 +1361,7 @@ async function main() {
     g.streak = 0;
     g.stats.slips++; g.stats.packSlips++;
     session.slips++; logSoon();
+    g.bottle.slipped = true; vault.slip(g.bottle.type.id);      // (a slip spoils this one as a clean open, for the vault)
     capWriter.did('slip');
     stamps.emit('slip', { brand: g.bottle.type.id });
     const c = capScreen();
@@ -1424,7 +1513,7 @@ async function main() {
     shake.add(0.3);
     g.openerAv += 6 * Math.sign(g.drift || 1);
     const c = capScreen();
-    hud.roundPop(c.u + 0.1, c.v, 'RUSTED ON!', b.leversLeft > 1 ? 'it only bent · lever it again' : 'it only bent · one more lever', false, 'verdict');
+    hud.roundPop(c.u + 0.1, c.v, b.error?.kind === 'welded' ? 'WELDED ON!' : 'RUSTED ON!', b.leversLeft > 1 ? 'it only bent · lever it again' : 'it only bent · one more lever', false, 'verdict');
     hintForState();
   }
   // ---------- the hand: bottles opened by hand (tool "hand": the twist-offs) ----------
@@ -1577,6 +1666,10 @@ async function main() {
     stamps.add('bottles'); if (kind === 'clean') stamps.add('cleanPops');
     stamps.set('brands', brandIds().filter((id) => save.seenTypes[id]).length);
     stamps.emit('pop', { kind, brand: type.id, bpm: Math.round(bpm()), twist, streak: g.streak });
+    // the Display Vault keeps count: a clean open is one with no slip and no foam-over
+    vault.opened(type.id, { clean: !foamOver && !g.bottle.slipped, error: !!g.bottle.error });
+    if (g.bottle.error) factoryError(g.bottle);
+    syncVault();
     save.cat.bottles++;         // (parcels are counted in bottles)
     petBottle();
     { const tp = cassettes.opened(type.id); if (tp) earnTape(tp); }   // enough of this brand: its cassette single
@@ -1635,6 +1728,7 @@ async function main() {
     b.surge = Math.min(1.3, fx);          // the gas comes out of the soda all at once: a rush of bubbles
     b.foamHead.amount = Math.min(1.4, 0.5 + 0.6 * fx);
     b.foamHead.start();
+    if (b.fill <= 0) { b.surge = 0; b.fizz = 0; b.foamHead.amount = 0; }      // (the factory error with nothing in it: a puff of air and that's all)
     if (foamOver) {
       // shaken: it erupts, soaks the cap (prize gone) and loses a good part of the drink
       g.stats.foamOvers++; g.stats.packFoam++;
@@ -1644,7 +1738,7 @@ async function main() {
         () => new THREE.Vector3(0, 1, 0).applyQuaternion(b.group.quaternion), fx * 3);
       b.foamHead.amount = 1.6;
       b.surge = 1.6;
-      b.fill = 0.6;
+      b.fill = Math.min(b.fill, 0.6);
       b.shaken = 0;
       hud.shaken(0);
       cap.ruin();
@@ -1852,6 +1946,7 @@ async function main() {
     }
     const a = entry.award || {};
     const win = prizes.isWin(entry);
+    if (win) vault.win(g.inspect?.brand || g.bottle?.type?.id);       // (the vault's record of that brand)
     setTimeout(() => (win ? sound.win() : sound.lose()), 160);
     if (a.cents) {
       g.cash += a.cents;
@@ -1863,7 +1958,7 @@ async function main() {
     }
     if (a.bottles) {
       // bonus bottles are standard ones, added to the pack you're on
-      for (let k = 0; k < a.bottles; k++) g.pack.slots.push({ type: bottles.standard, state: 'full' });
+      for (let k = 0; k < a.bottles; k++) g.pack.slots.push(newSlot(bottles.standard));
       g.pack.total = g.pack.slots.length;
       setTimeout(() => {
         showPack({ added: true });
@@ -3561,6 +3656,7 @@ async function main() {
       // (the slingshot has a card of its own: it comes up as soon as the desk is quiet, see showSlingCard)
       if (it.effect?.kind !== 'slingshot' || save.cat.cards?.slingshot) hud.callout({ title: 'IT ARRIVED!', sub: it.name, fine: `${it.does || ''} ${whereItWent(it)}`.trim(), win: true, hold: 5.5 });
       if (it.effect?.kind === 'pet') save.cat.pet = newPet();
+      if (it.effect?.type === 'vault') { if (vault.data.tiers.findIndex((x) => x.item === it.id) === vault.data.tiers.length - 1) capWriter.did('museum'); syncVault(); }   // a new display (the last one: the cap writer weeps)
     }
     sound.win(); shake.add(0.2);
     writeSave(); refreshProgress(); logSoon();
@@ -3603,7 +3699,7 @@ async function main() {
   const whereItWent = (it) => {
     const t = it.effect?.type, home = bagItems().some((x) => x.id === it.id) ? 'in your backpack' : 'on your desk';
     return t === 'toy' ? (it.place?.desk ? 'It is on your desk, to the right of the bottle: click it.' : `It is ${home}: click it.`) : t === 'passive' ? `It is ${home}, working already.` : t === 'target' ? 'It is up on the wall: aim for it in the next shooting round.'
-      : t === 'decoration' ? 'It is on the fridge.' : t === 'consumable' ? (it.effect.kind === 'rocket' ? (touch.on ? 'Tap the rocket in a shooting round to light one.' : 'Press F in a shooting round to light one.') : it.effect.kind === 'bucket' ? 'It waits by the desk, just in case.' : `They are ${home}: click to take one.`)
+      : t === 'vault' ? 'Your bottles are in it now: open the VAULT to see.' : t === 'decoration' ? 'It is on the fridge.' : t === 'consumable' ? (it.effect.kind === 'rocket' ? (touch.on ? 'Tap the rocket in a shooting round to light one.' : 'Press F in a shooting round to light one.') : it.effect.kind === 'bucket' ? 'It waits by the desk, just in case.' : `They are ${home}: click to take one.`)
       : 'It only took 6 to 8 weeks.';
   };
   // The toys stand in a row on the desk to the right of the bottle (T.toys), in the order you own them. Everything
@@ -4244,6 +4340,7 @@ async function main() {
   }
   addEventListener('keydown', (e) => {
     if ((e.key === 't' || e.key === 'T') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target?.closest?.('.lil-gui, input, textarea')) openDeck();
+    if ((e.key === 'v' || e.key === 'V') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target?.closest?.('.lil-gui, input, textarea') && hud.el.vaultBtn.classList.contains('shown')) { if (vaultView.isOpen) vaultView.close(); else if (prizesFree()) openVault(); }
   });
 
   // ---------- the radio and the room tone ----------
@@ -4344,6 +4441,12 @@ async function main() {
   function frame() {
     const nowT = performance.now(); const realDt = stepDt || Math.min((nowT - lastT) / 1000, 1 / 20); lastT = nowT;
     updateQuality(nowT);
+    if (vaultView.isOpen && !turned()) {
+      // the Display Vault is up: the game waits behind it, and the same renderer draws the showcase instead of the room
+      updateRadio(realDt);
+      vaultView.frame(realDt);
+      return;
+    }
     if (g.paused || turned()) {
       // the settings menu is open: nothing moves but the radio (so you can hear the volume you are setting) and the shake
       // (the same while a phone is held upright, behind the "turn your phone" card)
@@ -4481,11 +4584,12 @@ async function main() {
     // swap the unopened bottle in your hand for a fresh one of a type (it slides in again). False if your hands are busy.
     freshInHand: (t = g.bottle.type) => {
       if (!(g.state === 'ready' && !g.swap && g.cap && g.p < 0.001 && !g.round && !g.away && !g.intro && !g.introRising)) return false;
-      const slot = g.bottle.slot;
-      if (slot) slot.type = t;
+      const slot = g.bottle.slot, err = g.forceError ? vault.errorOf(t.id) : null;
+      if (err) g.forceError = false;
+      if (slot) { slot.type = t; slot.error = err; }
       g.bottle.capSeat.remove(g.cap.group); g.cap.dispose();
       scene.remove(g.bottle.group); g.bottle.dispose();
-      const s = spawnBottle(-SWAP_DROP, t);
+      const s = spawnBottle(-SWAP_DROP, t, err);
       s.b.slot = slot;
       g.swap = { t: 0, landed: false };
       beginArrival(s.b);
@@ -4515,6 +4619,31 @@ async function main() {
         return has ? 'Pick any other bottle from the pack: the DIOKO-KOLA picks itself for you' : 'There is no DIOKO-KOLA left in this pack: it happens in the next pack that has one (Unlock every bottle type helps)';
       },
       y2k: () => (y2kFlicker() ? 'The cash display reads 00/00/00 for a moment' : 'The cash display is not up yet (or is already flickering)'),
+    },
+    // the Display Vault on demand (the Debug folder)
+    vault: {
+      brands: () => vaultIds().map((id) => ({ id, name: bottles.get(id).name })),
+      level: (id) => vault.level(id),
+      setLevel: (id, level) => {
+        vault.setLevel(id, level); syncVault(); writeSave();
+        if (vaultView.isOpen) vaultView.refresh();
+        return `${bottles.get(id)?.name || id} is ${['locked', 'bronze', 'silver', 'gold'][level]} now`;
+      },
+      tier: (k) => {
+        const tiers = vault.data.tiers;
+        for (let i = 1; i < tiers.length; i++) { const id = tiers[i].item; if (!id) continue; if (i <= k) { if (!catalogue.owned(id)) catalogue.grant(id); } else delete save.cat.owned[id]; }
+        if (k === tiers.length - 1) capWriter.did('museum');
+        syncVault(); writeSave();
+        if (vaultView.isOpen) vaultView.refresh();
+        return `The display is ${tiers[k]?.name || '?'}`;
+      },
+      forceError: () => {
+        g.forceError = true;
+        // the bottle in your hand, if you have not started on it, is swapped for its factory error
+        if (g.bottle && !g.choosing && guiHooks.freshInHand(g.bottle.type)) return `A factory error ${g.bottle.type.name} is in your hand: ${g.bottle.error?.says || ''}`;
+        return 'The next bottle you pick is its factory error';
+      },
+      open: () => (vaultView.isOpen ? 'The vault is open' : openVault() ? 'Opened the vault' : 'Not now: your hands are busy'),
     },
     // label art: dress every type that has no kit in a made-up one, to try the layout before the real art arrives
     kitsInfo: () => { const n = bottles.types.filter((t) => kits.real[t.id]).length; return `${n} of ${bottles.types.length} bottle types have a kit${kits.sticker ? '' : ' (no sticker yet: run tools/import-kits.html)'}`; },
@@ -4809,7 +4938,7 @@ async function main() {
   // expose for debugging in the console
   window.PDA = {
     g, T, scene, camera, backdrop, room, editor, save, sound, mouse, renderer, foam, fx, shake, hud, prizes, opener, movers,
-    beat, session, bottles, kits, stamps, radio, roomTone, catalogue, catView, capWriter, talk,
+    beat, session, bottles, kits, stamps, radio, roomTone, catalogue, catView, capWriter, talk, vault, vaultView,
     debug: guiHooks,   // everything the Debug folder's buttons do (forceType, unlockAll, fillJar...)
     fn: { arrows, capPx, handOnCap, machineFx, settling, machineOpened, startRound, endRound, throwRoundCap, startRun, pop, startFlip, startPutDown, startDrink, startSwap, slip, shakeBottle, shakeGap, jitter, tapBottle, bottleUnder, tryHook, logText, doingNow, writeLog,
       pickBottle, dealPack, showPack, bpm, canHook, rimPoint: () => toScreen(rimWorld()), capScreen, aimBase, rimNear, gripNear, gripPoint: (t = 0.8) => toScreen(opener.handlePoint(t)), beginArrival, openSettings, openCatalogue, openParcel, toggleRocket, setBag, clickPrize, showSlingCard, showJar, openDeck, pickLandingSpot, landingKeepOut, toScreen },
