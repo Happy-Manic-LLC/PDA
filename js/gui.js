@@ -348,6 +348,7 @@ export function buildGui(sound, hooks = {}) {
   lb.add(s, 'keyLight', 0, 10, 0.05).name('Window key light');
   lb.add(s, 'rimLight', 0, 12, 0.05).name('Cool rim light');
   lb.add(s, 'fillLight', 0, 3, 0.01).name('Fill light');
+  lb.add(s, 'frontLight', 0, 5, 0.05).name('Front light (on the labels)');
   lb.add(s, 'envIntensity', 0, 3, 0.01).name('Reflections');
   lb.add(s, 'liquidGlow', 0, 2, 0.01).name('Cherry glow');
   lb.add(s, 'condensation', 0, 2, 0.01).name('Condensation');
@@ -815,8 +816,11 @@ export function buildGui(sound, hooks = {}) {
       vd.add(TV, 'silverClean', 1, 50, 1).name('Silver after this many clean opens');
       vd.add(TV, 'weldLevers', 1, 6, 1).name('Welded cap: levers to get it off');
       vd.add(TV, 'spin', 0, 2, 0.01).name('Turntable: slow spin (radians a second)');
-      vd.add(TV, 'spinEase', 0.2, 6, 0.05).name('Turntable: back to the slow spin after a drag (how fast)');
-      vd.add(TV, 'dragSpin', 0.2, 3, 0.05).name('Turntable: how far a drag turns it');
+      vd.add(TV, 'spinEase', 0.2, 6, 0.05).name('Turntable: how fast it gets up to its slow spin');
+      vd.add(TV, 'dragSpin', 0.2, 3, 0.05).name('Bottle: how far a drag turns it');
+      vd.add(TV, 'settle', 0.5, 20, 0.5).name('Bottle: stands back up this long after you let go (s)');
+      vd.add(TV, 'lift', 0, 8, 0.1).name('Bottle: lifted off the turntable while turned (cm)');
+      vd.add(TV, 'frontLight', 0, 3, 0.05).name('Front light on the label (share)');
       vd.add(TV, 'zoomNear', 8, 80, 1).name('Zoomed all the way in: distance from the label');
       vd.add(TV, 'radioDuck', 0, 1, 0.01).name('Radio while the vault is open (share of its volume)');
       vd.add(TV, 'jingle', 0, 1.5, 0.01).name('Brand jingle volume');

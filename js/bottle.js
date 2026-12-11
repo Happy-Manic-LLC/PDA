@@ -657,6 +657,8 @@ export class Bottle {
   _updateLevel(s, level) {
     this.surface.visible = this.fill > 0.004;
     this.liquid.visible = this.fill > 0.004;
+    // sealed (the Display Vault): full to the cap, so turned any way it is soda all through, with no top to it
+    if (this.sealed) { this.surface.visible = false; this.clip.constant = 1e4; return; }
     this.group.updateMatrixWorld(true);
     const p = new THREE.Vector3(0, level, 0).applyMatrix4(this.group.matrixWorld);
     this.clip.constant = p.y;   // keep everything below the surface height (world space, so it stays level)

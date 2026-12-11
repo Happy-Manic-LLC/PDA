@@ -133,6 +133,11 @@ async function main() {
   scene.add(rim, rim.target);
   const fill = new THREE.HemisphereLight(0xffe0bd, 0x4a2a18, 0.5);
   scene.add(fill);
+  // a soft light from where you sit: the key comes from the window behind, so without it the label facing you is in
+  // the bottle's own shade. No shadows from it.
+  const front = new THREE.DirectionalLight(0xfff0dc, 2.4);
+  front.position.set(8, 40, 60); front.target.position.set(0, 9, 0);
+  scene.add(front, front.target);
 
   // invisible desk that only catches shadows
   const desk = new THREE.Mesh(new THREE.PlaneGeometry(160, 70), new THREE.ShadowMaterial({ opacity: 0.4 }));
@@ -2389,7 +2394,7 @@ async function main() {
   function updateLights() {
     const s = T.scene;
     renderer.toneMappingExposure = s.exposure;
-    key.intensity = s.keyLight; rim.intensity = s.rimLight; fill.intensity = s.fillLight;
+    key.intensity = s.keyLight; rim.intensity = s.rimLight; fill.intensity = s.fillLight; front.intensity = s.frontLight;
     scene.environmentIntensity = s.envIntensity;
     desk.material.opacity = s.shadowOpacity;
     applySceneLooks();

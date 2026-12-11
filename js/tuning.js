@@ -278,6 +278,7 @@ export const DEFAULTS = {
     keyLight: 3.2,
     rimLight: 4.0,
     fillLight: 0.5,
+    frontLight: 2.4,        // a soft light from where you sit, on the labels facing you (the key is behind the bottle)
     envIntensity: 0.9,
     liquidGlow: 0.55,
     condensation: 1.0,
@@ -530,8 +531,11 @@ export const DEFAULTS = {
     silverClean: 10,        // clean opens of a brand (no slip, no foam-over) that polish its slot to silver
     weldLevers: 3,          // levers a welded-on cap takes (EZ TWIST's factory error)
     spin: 0.35,             // the turntable's slow spin (radians a second)
-    spinEase: 1.6,          // how quickly it settles back to the slow spin after you let go (higher = quicker)
-    dragSpin: 1,            // how far a drag turns it
+    spinEase: 1.6,          // how quickly the turntable gets up to its slow spin (higher = quicker)
+    dragSpin: 1,            // how far a drag turns the bottle (it turns any way: round, over, upside down)
+    settle: 4,              // seconds after you let go of it before the bottle stands itself back up on the turntable
+    lift: 1.2,              // cm it is lifted off the turntable while it is turned about
+    frontLight: 1,          // the soft light from where you stand, on the label facing you (1 = as set for each display)
     zoomNear: 24,           // zoomed all the way in: how far the camera is from the label (the whole bottle is about 85 away)
     radioDuck: 0.15,        // the radio's level while the vault is open (1 = as usual)
     jingle: 0.55,           // how loud the selected brand's jingle plays (against the radio at full)

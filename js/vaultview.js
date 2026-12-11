@@ -1,6 +1,7 @@
 // The Display Vault, as you see it (the VAULT button): full screen, one bottle at a time on a slowly turning turntable
 // under a light, its plaque underneath, and a row of slots along the bottom, one per brand in series order. Drag to turn
-// the bottle, scroll or pinch to come in on the label; let go and it eases back to its slow spin.
+// the bottle any way you like (round, over, upside down: its top, its bottom), scroll or pinch to come in on the
+// label; leave it a few seconds and it stands itself back up on the turntable and goes on with its slow spin.
 // Four displays, bought in the catalogue (config/vault.json tiers): a SHOEBOX, a WALL SHELF, a CURIO CABINET and THE
 // VAULT, a museum room. Each has its own setting, lighting, music and plaque. A slot is locked (a black silhouette),
 // bronze (a little grubby), silver (polished, a soft shine) or gold (the factory error, on a gold base, with a gleam).
@@ -101,6 +102,8 @@ function gleamMaterial() {
   });
 }
 
+const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
+
 export class VaultView {
   constructor(root, hooks) {
     this.h = hooks;
@@ -141,8 +144,15 @@ export class VaultView {
     // the 3D side
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(32, 16 / 9, 1, 2000);
-    this.spinner = new THREE.Group();          // the turntable's top: turns, with the bottle on it
+    this.spinner = new THREE.Group();          // the turntable's top: it turns slowly
     this.scene.add(this.spinner);
+    // the bottle is held at its middle, so it can be turned any way; standing, it turns with the turntable
+    this.holder = new THREE.Group();
+    this.scene.add(this.holder);
+    this.tb = { q: new THREE.Quaternion(), w: new THREE.Vector3(), free: false, idle: 0, lift: 0, yawOff: 0 };
+    // a soft light from where you stand, so the label facing you is never in the bottle's own shade (no shadows)
+    this.front = new THREE.DirectionalLight(0xffffff, 1);
+    this.scene.add(this.front, this.front.target);
     this.gleam = gleamMaterial();
   }
 
@@ -257,7 +267,7 @@ export class VaultView {
   _clearBottle() {
     const o = this.shown;
     if (!o) return;
-    this.spinner.remove(o.group);
+    this.holder.remove(o.group);
     o.twinDispose?.();
     o.bottle?.dispose(); o.cap?.dispose(); o.spare?.dispose();
     for (const m of o.mats) m.dispose();
@@ -267,6 +277,7 @@ export class VaultView {
     this._clearBottle();
     const err = b.level === 3 ? b.error : null;
     const bottle = new Bottle(b.type, { error: err });
+    bottle.sealed = true;          // (sealed, and full to the cap: it can be turned upside down)
     const group = new THREE.Group();
     group.add(bottle.group);
     const o = { group, bottle, mats: [], cap: null, spare: null, level: b.level, rise: 0 };
@@ -319,8 +330,15 @@ export class VaultView {
         o.gleam = gl;
       }
     }
-    group.scale.setScalar(0.94); group.position.y = -1.5;
-    this.spinner.add(group);
+    // its middle (it is turned about that)
+    const box = new THREE.Box3();
+    group.updateMatrixWorld(true);
+    bottle.group.traverse((m) => { if (m.isMesh && m.visible && m !== bottle.contactShadow && m !== bottle.glow) { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); box.union(m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld)); } });
+    o.cy = box.isEmpty() ? 11 : (box.min.y + box.max.y) / 2;
+    group.scale.setScalar(0.94);
+    this.holder.add(group);
+    // a new one arrives standing on the turntable, facing you
+    const TB = this.tb; TB.free = false; TB.idle = 0; TB.lift = 0; TB.w.set(0, 0, 0); TB.yawOff = -this.spin.a;
     this.shown = o; this.bottle = bottle;
     this.base?.material && this.base.material !== this.goldMat && (this.baseMat = this.base.material);
     if (this.base) this.base.material = b.level === 3 ? this.goldMat : this.baseMat;
@@ -349,7 +367,9 @@ export class VaultView {
     };
     const std = (o) => new THREE.MeshStandardMaterial(o);
     this.goldMat = std({ color: '#ffcf5a', metalness: 1, roughness: 0.2, envMapIntensity: 2.4, emissive: '#7a5410', emissiveIntensity: 0.9 });
-    s.add(new THREE.HemisphereLight(0xffffff, 0x221a10, [0.18, 0.35, 0.25, 0.12][tier]));
+    s.add(new THREE.HemisphereLight(0xffffff, 0x221a10, [0.3, 0.4, 0.3, 0.2][tier]));
+    this.front.color.set(['#ffe6c4', '#fff2e0', '#ffeedd', '#eef3ff'][tier]);
+    fx.front = [1.7, 1.5, 1.5, 1.6][tier];
     // the key light on the bottle
     const key = new THREE.SpotLight(0xffffff, 1, 0, 0.42, 0.55, 1.2);
     key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0004;
@@ -369,9 +389,9 @@ export class VaultView {
     for (const c of [...this.spinner.children]) if (c !== this.shown?.group) this.spinner.remove(c);
 
     if (tier === 0) {
-      // SHOEBOX: bottles on cotton balls in a shoebox, lit by a flashlight taped to the lid
+      // SHOEBOX: a bottle in a shoebox, lit by a flashlight taped to the lid
       this.scene.background = new THREE.Color('#0f0a06');
-      key.color.set('#ffdca8'); key.intensity = 2200; key.angle = 0.4; key.penumbra = 0.6; key.position.set(13, 27.5, 8);
+      key.color.set('#ffdca8'); key.intensity = 1800; key.angle = 0.45; key.penumbra = 0.85; key.position.set(13, 27.5, 8);
       const card = std({ map: cardboard(), roughness: 0.95 });
       card.map.repeat.set(2, 1);
       add(new THREE.PlaneGeometry(90, 50), card, [0, -3.2, 0], [-Math.PI / 2, 0, 0]);            // the floor of the box
@@ -393,21 +413,7 @@ export class VaultView {
       torch.position.set(14, 29.5, 8.5); torch.lookAt(0, 6, 0); torch.rotateX(-Math.PI / 2);
       s.add(torch);
       fx.lens = lens;
-      // cotton balls round the turntable
-      const cotton = std({ color: '#ffffff', roughness: 1, emissive: '#5a524a', emissiveIntensity: 0.55 });
-      const ball = new THREE.SphereGeometry(1, 20, 14);
-      { // lumpy, the same way at every shared point (so no seams), and soft
-        const p = ball.attributes.position, n = ball.attributes.normal, v = new THREE.Vector3();
-        for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const k = 1 + 0.13 * Math.sin(v.x * 5.1 + v.y * 2.3) * Math.cos(v.z * 4.7 - v.y * 3.1); n.setXYZ(i, v.x, v.y, v.z); v.multiplyScalar(k); p.setXYZ(i, v.x, v.y, v.z); }
-      }
-      for (let i = 0; i < 46; i++) {
-        const a = Math.random() * Math.PI * 2, r = 9 + Math.random() * 16;
-        const m = add(ball, cotton, [Math.cos(a) * r, -2.4 + Math.random() * 0.6, Math.sin(a) * r * 0.8]);
-        m.scale.set(1.4 + Math.random(), 1 + Math.random() * 0.6, 1.4 + Math.random());
-      }
       tt(std({ color: '#efeae0', roughness: 1 }), std({ map: cardboard(), roughness: 0.95 }), 7.2, 0.8);
-      // cotton on the turntable too, round the bottle's foot
-      for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; const m = new THREE.Mesh(ball, cotton); m.position.set(Math.cos(a) * 5.2, -0.9, Math.sin(a) * 5.2); m.scale.set(1.3, 0.9, 1.3); m.castShadow = true; this.spinner.add(m); }
     } else if (tier === 1) {
       // WALL SHELF: a wooden shelf, a mirror behind, a string of Christmas lights
       this.scene.background = new THREE.Color('#1d1712');
@@ -564,13 +570,15 @@ export class VaultView {
     const o = this.shown;
     if (this.tier !== 1 || !o || o.twin || o.level === 0) return;
     const twin = new Bottle(this.brands[this.sel].type, { error: o.level === 3 ? this.brands[this.sel].error : null });
+    twin.sealed = true;
     const cap = this.h.makeCap?.(this.brands[this.sel].type);
     if (cap) twin.capSeat.add(cap.group);
     twin.contactShadow.visible = false; twin.glow.visible = false;
-    const g = new THREE.Group(); g.add(twin.group);
-    g.scale.set(0.94, 0.94, -0.94); g.position.set(0, -1.5, 2 * this.fx.mirrorZ);
+    // (held the same way as the real one, through the looking glass: the mirror turns it round front to back)
+    const inner = new THREE.Group(); inner.add(twin.group);
+    const g = new THREE.Group(); g.scale.set(1, 1, -1); g.add(inner);
     this.scene.add(g);
-    o.twin = { g, bottle: twin, cap };
+    o.twin = { g, inner, bottle: twin, cap };
     const dispose = () => { this.scene.remove(g); twin.dispose(); cap?.dispose(); };
     o.twinDispose = dispose;
   }
@@ -579,16 +587,16 @@ export class VaultView {
   _input() {
     const st = this.stageEl;
     st.addEventListener('pointerdown', (e) => {
-      st.setPointerCapture?.(e.pointerId);
+      try { st.setPointerCapture?.(e.pointerId); } catch { /* (a pointer the browser no longer has) */ }
       this.ptr.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (this.ptr.size === 1) { this.spin.drag = true; this.spin.lastX = e.clientX; this.spin.lastT = performance.now(); this.spin.v = 0; }
+      if (this.ptr.size === 1) { this.spin.drag = true; this.spin.lastX = e.clientX; this.spin.lastY = e.clientY; this.spin.lastT = performance.now(); this.tb.w.set(0, 0, 0); }
       else if (this.ptr.size === 2) { this.spin.drag = false; const [a, b] = [...this.ptr.values()]; this.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: this.zoomTo }; }
     });
     const up = (e) => {
       this.ptr.delete(e.pointerId);
       if (this.ptr.size < 2) this.pinch = null;
       if (this.ptr.size === 0) this.spin.drag = false;
-      else if (this.ptr.size === 1) { const p = [...this.ptr.values()][0]; this.spin.drag = true; this.spin.lastX = p.x; this.spin.lastT = performance.now(); }
+      else if (this.ptr.size === 1) { const p = [...this.ptr.values()][0]; this.spin.drag = true; this.spin.lastX = p.x; this.spin.lastY = p.y; this.spin.lastT = performance.now(); }
     };
     st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
     st.addEventListener('pointermove', (e) => {
@@ -600,11 +608,16 @@ export class VaultView {
         const [a, b] = [...this.ptr.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
         this.zoomTo = clamp(this.pinch.z + (d - this.pinch.d) / Math.max(120, r.height * 0.6), 0, 1);
       } else if (this.spin.drag) {
-        const now = performance.now(), dx = e.clientX - this.spin.lastX, dt = Math.max(0.008, (now - this.spin.lastT) / 1000);
-        const da = (dx / Math.max(200, r.width * 0.5)) * Math.PI * T.vault.dragSpin;
-        this.spin.a += da;
-        this.spin.v = this.spin.v * 0.5 + (da / dt) * 0.5;
-        this.spin.lastX = e.clientX; this.spin.lastT = now;
+        // it turns the way you push it: across turns it round, up and down tips it over (about the middle of it)
+        const now = performance.now(), dx = e.clientX - this.spin.lastX, dy = e.clientY - this.spin.lastY, dt = Math.max(0.008, (now - this.spin.lastT) / 1000);
+        const ang = (Math.hypot(dx, dy) / Math.max(200, r.width * 0.5)) * Math.PI * T.vault.dragSpin, TB = this.tb;
+        if (ang > 0) {
+          _v.set(dy, dx, 0).normalize().applyQuaternion(this.camera.quaternion);
+          TB.q.premultiply(_q.setFromAxisAngle(_v, ang));
+          TB.w.multiplyScalar(0.5).addScaledVector(_v, (0.5 * ang) / dt);
+          TB.free = true; TB.idle = 0;
+        }
+        this.spin.lastX = e.clientX; this.spin.lastY = e.clientY; this.spin.lastT = now;
       }
     });
     st.addEventListener('wheel', (e) => { e.preventDefault(); this.zoomTo = clamp(this.zoomTo - Math.sign(e.deltaY) * 0.12, 0, 1); }, { passive: false });
@@ -617,10 +630,30 @@ export class VaultView {
     this.t += dt; fx.t = (fx.t || 0) + dt;
     const size = R.getSize(new THREE.Vector2());
     this.camera.aspect = size.x / Math.max(1, size.y);
-    // the turntable: your hand, or its own slow spin coming back
-    const S = this.spin;
-    if (!S.drag) { S.v += (T.vault.spin - S.v) * (1 - Math.exp(-dt * T.vault.spinEase)); S.a += S.v * dt; }
+    // the turntable keeps up its slow spin; the bottle stands on it and turns with it, unless you have it in hand
+    const S = this.spin, TB = this.tb;
+    S.v += (T.vault.spin - S.v) * (1 - Math.exp(-dt * T.vault.spinEase)); S.a += S.v * dt;
     this.spinner.rotation.y = S.a;
+    let tilt = 0;
+    if (TB.free && !S.drag) {
+      // let go: it carries on turning a little, then is still; left alone a while, it stands itself back up
+      const w = TB.w.length();
+      if (w > 1e-4) TB.q.premultiply(_q.setFromAxisAngle(_v.copy(TB.w).divideScalar(w), w * dt));
+      TB.w.multiplyScalar(Math.exp(-dt * 3));
+      TB.idle += dt;
+      if (TB.idle > T.vault.settle) {
+        _v.set(0, 0, 1).applyQuaternion(TB.q);
+        const yaw = Math.hypot(_v.x, _v.z) > 0.05 ? Math.atan2(_v.x, _v.z) : S.a + TB.yawOff;      // (facing whichever way it faces now)
+        _q.setFromEuler(_e.set(0, yaw, 0));
+        TB.q.slerp(_q, 1 - Math.exp(-dt * 3.5));
+        tilt = TB.q.angleTo(_q);
+        if (tilt < 0.01) { TB.q.copy(_q); TB.free = false; TB.yawOff = yaw - S.a; }
+      } else tilt = 1;
+    } else if (TB.free) tilt = 1;
+    if (!TB.free) TB.q.setFromEuler(_e.set(0, S.a + TB.yawOff, 0));
+    // lifted off the turntable while it is turned about, so it never goes through it
+    TB.lift += (Math.min(1, tilt / 0.25) - TB.lift) * (1 - Math.exp(-dt * 6));
+    this.holder.quaternion.copy(TB.q);
     // the camera: the whole bottle, or in close on the label
     this.zoom += (this.zoomTo - this.zoom) * (1 - Math.exp(-dt * 7));
     const z = smooth(this.zoom), narrow = this.camera.aspect < 1.5;
@@ -629,13 +662,20 @@ export class VaultView {
     this.camera.lookAt(0, ty, 0);
     this.camera.updateProjectionMatrix();
     this.el.classList.toggle('close', this.zoom > 0.45);
+    this.front.position.set(this.camera.position.x + 10, this.camera.position.y + 12, this.camera.position.z);
+    this.front.target.position.set(0, 8, 0);
+    this.front.intensity = (fx.front ?? 1.5) * T.vault.frontLight;
     // the bottle on show: it rises onto the turntable, its bubbles go on rising
     const o = this.shown;
     if (o) {
       o.rise = Math.min(1, o.rise + dt / 0.45);
       const k = smooth(o.rise);
-      o.group.position.y = -1.5 + 0.0 * k - (1 - k) * 2;
       o.group.scale.setScalar(0.94 * (0.92 + 0.08 * k));
+      const cyS = o.cy * o.group.scale.y;
+      o.group.position.y = -cyS - (1 - k) * 2;
+      this.holder.position.set(0, -1.5 + cyS + TB.lift * T.vault.lift, 0);
+      // its shadow and the glow on the turntable stay with the turntable: gone while it is up in the air
+      o.bottle.contactShadow.visible = TB.lift < 0.05; o.bottle.glow.visible = o.level > 0 && TB.lift < 0.05;
       if (o.level > 0) o.bottle.update(dt);
       else { o.bottle.contactShadow.material.opacity = 0.6; }
       if (o.gleam) {
@@ -646,10 +686,16 @@ export class VaultView {
         } else { U.pos.value = 12 + 13 * Math.sin(this.t * 0.45); U.width.value = 6; U.strength.value = 0.16; U.color.value.set('#e8f2ff'); }
       }
       if (this.tier === 1 && !o.twin && o.level > 0) this._mirror();
-      if (o.twin) { o.twin.g.rotation.y = -S.a; o.twin.bottle.update(dt); o.twin.g.position.y = o.group.position.y; }
+      if (o.twin) {
+        const h = this.holder, q = TB.q, t = o.twin;
+        t.g.position.set(h.position.x, h.position.y, 2 * this.fx.mirrorZ - h.position.z);
+        t.g.quaternion.set(-q.x, -q.y, q.z, q.w);
+        t.inner.position.copy(o.group.position); t.inner.scale.copy(o.group.scale);
+        t.bottle.update(dt);
+      }
     }
     // the display itself
-    if (this.tier === 0 && fx.key) { const f = 1 - 0.06 * Math.max(0, Math.sin(this.t * 13) * Math.sin(this.t * 3.1)) - (Math.random() < 0.004 ? 0.4 : 0); fx.key.intensity = 2600 * f; }
+    if (this.tier === 0 && fx.key) { const f = 1 - 0.06 * Math.max(0, Math.sin(this.t * 13) * Math.sin(this.t * 3.1)) - (Math.random() < 0.004 ? 0.4 : 0); fx.key.intensity = 1800 * f; }
     if (fx.bulbs) for (const b of fx.bulbs) b.m.emissiveIntensity = 0.6 + 1.8 * (0.5 + 0.5 * Math.sin(this.t * b.sp + b.ph));
     if (fx.glows) fx.glows.forEach((l, i) => { l.intensity = 40 + 30 * Math.sin(this.t * (0.7 + i * 0.3) + i); });
     if (fx.doors) {
