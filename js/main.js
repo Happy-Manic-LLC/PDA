@@ -2528,6 +2528,28 @@ async function main() {
     hud.say('bladder', (g.lastStage ?? 0) >= 2 && !g.away && !g.intro ? (touch.on ? 'You have to go. Tap RUN!' : 'You have to go. Press R to run for it.') : '', 3);
     if (T.ui.boxes || _boxesOn || _boxesEl?.classList.contains('on')) drawUiBoxes();
   }
+  // The cash card's diary: each time it goes out of sight or comes back, the time and what the game was doing. A bug
+  // report carries the last of it (Settings > FEEDBACK > REPORT A BUG), to find out why it comes and goes.
+  const cashDiary = [];
+  {
+    let was = null, since = performance.now();
+    const why = () => {
+      const cl = hudEl.classList, w = hud.el.cashWrap, r = hud.el.cash.getBoundingClientRect(), f = frameEl.getBoundingClientRect();
+      const open = [hud.settingsOpen && 'settings', hud.bookletOpen && 'stamp booklet', catView.isOpen && 'catalogue', deck.isOpen && 'tape deck',
+        vaultView.isOpen && 'vault', hud.el.card.classList.contains('on') && `card "${hud.el.card.querySelector('.k')?.textContent || ''}"`].filter(Boolean);
+      return [!w.classList.contains('shown') && 'not yet earned', ...['inRound', 'bookOpen', 'awayNow', 'introNow', 'capUp', 'reading'].filter((c) => cl.contains(c)),
+        ...open, `state ${g.state}`, (r.right < f.left || r.left > f.right || r.bottom < f.top || r.top > f.bottom) && 'off the screen',
+        `opacity ${(+getComputedStyle(w).opacity).toFixed(2)}`].filter(Boolean).join(', ');
+    };
+    setInterval(() => {
+      const w = hud.el.cashWrap, seen = w.checkVisibility ? w.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && +getComputedStyle(w).opacity > 0.05 : true;
+      if (seen === was) return;
+      const now = performance.now(), held = was === null ? '' : ` (after ${((now - since) / 1000).toFixed(1)} s)`;
+      was = seen; since = now;
+      cashDiary.push(`${new Date().toTimeString().slice(0, 8)} ${seen ? 'BACK' : 'GONE'}${held}: ${why()}`);
+      if (cashDiary.length > 14) cashDiary.shift();
+    }, 100);
+  }
   function updateTeach() {
     let text = '';
     const r = g.round, b = g.bottle, quiet = g.away || g.intro || g.introRising || g.statsOpen || room.editing;
@@ -4429,7 +4451,8 @@ async function main() {
   let stripOverT = 0;
   const feedback = new Feedback($('hud'), {
     touch: () => touch.on || document.documentElement.classList.contains('touch'),
-    info: () => ({ device: touch.on || document.documentElement.classList.contains('touch') ? 'phone or tablet (touch)' : 'desktop (mouse)', bottles: everOpened(), act: capWriter.act }),
+    info: () => ({ device: touch.on || document.documentElement.classList.contains('touch') ? 'phone or tablet (touch)' : 'desktop (mouse)', bottles: everOpened(), act: capWriter.act,
+      extra: [`CASH CARD (each time it went out of sight or came back, newest last):`, ...(cashDiary.length ? cashDiary : ['(nothing yet)'])] }),
     // (the thank-you goes in the message strip, which shows over the cards for as long as it is up)
     say: (text) => { hud.say('thanks', text, 2, 7); hud.el.strip.classList.add('over'); clearTimeout(stripOverT); stripOverT = setTimeout(() => hud.el.strip.classList.remove('over'), 7000); },
     sound: (k) => (k === 'stamp' ? sound.stamp(0) : k === 'cap' ? sound.capTap(0.5) : k === 'nope' ? sound.beep(false, 0.5) : sound.tap(0.5)),

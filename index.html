@@ -1515,6 +1515,13 @@
   /* a cap held up: the paper dims a little, so the cap is the brightest thing on screen */
   #cashWrap, #jet, #letters, :is(#btnRow, #btnRowR), #bladder, #capDare, #strip, #callout { transition-property: opacity, filter, transform; transition-duration: .3s; }
   #hud.capUp :is(#cashWrap, #jet, #letters, :is(#btnRow, #btnRowR), #bladder, #capDare) { filter: brightness(var(--capDim)) drop-shadow(0 .25em .2em rgba(0,0,0,.55)); }
+  /* (the cash card is the sticker inside #cashWrap, which already has a shadow of its own: the dimming goes on the card, never
+     on the wrapper as well. A filter over a filter, the wrapper's fading over both, and the +5¢ ticks moving inside it is
+     what a phone's browser would stop drawing now and then, so the cash card blinked out on phones) */
+  #cashWrap { transition-property: opacity, transform; }
+  #cash { transition: filter .3s; }
+  #hud.capUp #cashWrap { filter: none; }
+  #hud.capUp #cash { filter: brightness(var(--capDim)) drop-shadow(0 .25em .2em rgba(0,0,0,.55)); }
   /* a shooting round: the score, the combo, the ammo and settings. The body card is the bladder tube alone until it passes 80%. */
   #hud.inRound :is(#cashWrap, #jet, #letters, #ptTicks, #capDare, #strip[data-level="say"], :is(#btnRow, #btnRowR) > :not(.gear)) { opacity: 0 !important; pointer-events: none !important; }
   /* in a round the strip (a warning or an instruction, never flavour text) lies on the front edge of the desk, just above the round score: no target is down there */
@@ -1662,6 +1669,9 @@
   /* the reply card: the business reply card bound into the catalogue, cardstock with a perforated edge, two file tabs */
   #reply, #flyer { position: absolute; inset: 0; z-index: 14; display: none; place-items: center; pointer-events: auto; cursor: default; background: rgba(8,5,3,.5); }
   #reply.on, #flyer.on { display: grid; }
+  /* (one cell the size of the screen: a card taller than that is held to it and its questions scroll, instead of the row
+     growing to fit the card and its foot going off the bottom of a phone) */
+  #reply, #flyer { grid-template: minmax(0, 1fr) / minmax(0, 1fr); justify-items: center; align-items: center; }
   #reply .card { position: relative; width: 44em; max-width: 94%; max-height: 94%; display: flex; flex-direction: column; font-size: 1.25em; color: #16224a; transform: rotate(-.6deg); }
   #reply.pop .card, #flyer.pop .sheet { animation: setIn .32s cubic-bezier(.2,1.3,.4,1); }
   #reply .tabs { flex: none; display: flex; gap: .3em; padding-left: 1.6em; }

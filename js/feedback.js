@@ -259,6 +259,7 @@ export class Feedback {
       `SESSION: ${mins(performance.now() / 1000)}`,
       `PAGE: ${location.host || 'file'}`,
     ];
+    if (kind === 'bug' && i.extra?.length) lines.push(...i.extra);
     if (kind === 'bug') { const t = consoleTail(20); lines.push(`CONSOLE (last ${t.length} lines):`, ...(t.length ? t : ['(nothing)'])); }
     return lines.join('\n');
   }
