@@ -799,6 +799,17 @@ export function buildGui(sound, hooks = {}) {
       dbg.add({ c: () => tell(D.pickForYou()) }, 'c').name('DIOKO-KOLA: picks itself for you on your next pick');
       dbg.add({ c: () => tell(D.y2k()) }, 'c').name('DIOKO-KOLA: the Y2K flicker now');
     }
+    if (hooks.feedback) {
+      // the early prototype: the feedback card, a test answer sent the way a player's goes, the title screen stamp
+      const FB = hooks.feedback, tell = (s) => { dmsg.msg = s; dmsgCtl.updateDisplay(); };
+      const fd = dbg.addFolder('Feedback').close();
+      fd.add({ c: () => tell(FB.open('tell')) }, 'c').name('Open the feedback card (TELL US)');
+      fd.add({ c: () => tell(FB.open('bug')) }, 'c').name('Open the feedback card (REPORT A BUG)');
+      fd.add({ c: () => tell(FB.flyer()) }, 'c').name("Open WHAT'S COMING");
+      fd.add({ c: async () => tell(await FB.test('tell')) }, 'c').name('Send a test answer (TELL US)');
+      fd.add({ c: async () => tell(await FB.test('bug')) }, 'c').name('Send a test bug report');
+      fd.add({ c: () => tell(FB.stamp()) }, 'c').name('Show the title screen stamp');
+    }
     if (hooks.vault) {
       // the Display Vault: put any brand at any level, any display, a factory error on demand, and its numbers
       const V = hooks.vault, tell = (s) => { dmsg.msg = s; dmsgCtl.updateDisplay(); };

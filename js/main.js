@@ -34,6 +34,7 @@ import { Movers, drawFly, BALLOON_TRAITS, RANKS } from './movers.js';
 import { petFrame, showPet, PET_ACT } from './pet.js';
 import { touch } from './touch.js';
 import { fitBurst } from './fit.js';
+import { Feedback } from './feedback.js';
 
 const $ = (id) => document.getElementById(id);
 const frameEl = $('frame'), stageEl = $('stage');
@@ -175,6 +176,7 @@ async function main() {
   const quality = { level: 0, pixel: 1, fx: 1, blur: 1, acc: 0, n: 0, slow: 0, fast: 0, fps: 60, lockedAt: 0 };
   const safeEl = $('safe');
   function resize() {
+    if (document.querySelector('#reply .q.focus')) return;      // (a phone's keyboard is up over the feedback card: the screen stays as it was, js/feedback.js)
     const A = plate.width / plate.height;
     // stay clear of a notch, rounded corners and the bar at the bottom of a phone (index.html: #safe)
     const cs = safeEl ? getComputedStyle(safeEl) : null, pad = (k) => (cs ? parseFloat(cs[k]) || 0 : 0);
@@ -4420,7 +4422,27 @@ async function main() {
     hud.settings(settingsNow());
   }
   hud.onGear = openSettings;
-  hud.onSettingsClosed = () => { g.paused = false; logSoon(); };
+  hud.onSettingsClosed = () => { feedback.close(); feedback.closeFlyer(); g.paused = false; logSoon(); };
+
+  // ---------- the early prototype: the feedback card and the coming-soon flyer (js/feedback.js) ----------
+  // Both open over the settings menu (so the game waits behind them) and go back to it.
+  let stripOverT = 0;
+  const feedback = new Feedback($('hud'), {
+    touch: () => touch.on || document.documentElement.classList.contains('touch'),
+    info: () => ({ device: touch.on || document.documentElement.classList.contains('touch') ? 'phone or tablet (touch)' : 'desktop (mouse)', bottles: everOpened(), act: capWriter.act }),
+    // (the thank-you goes in the message strip, which shows over the cards for as long as it is up)
+    say: (text) => { hud.say('thanks', text, 2, 7); hud.el.strip.classList.add('over'); clearTimeout(stripOverT); stripOverT = setTimeout(() => hud.el.strip.classList.remove('over'), 7000); },
+    sound: (k) => (k === 'stamp' ? sound.stamp(0) : k === 'cap' ? sound.capTap(0.5) : k === 'nope' ? sound.beep(false, 0.5) : sound.tap(0.5)),
+    onSent: () => { capWriter.did('survey'); writeSave(); },      // (the cap writer takes it personally: config/capwriter.json, survey-sent)
+  });
+  function openFeedback(tab = 'tell', flyer = false) {
+    if (!hud.settingsOpen) openSettings();
+    if (!hud.settingsOpen) return false;
+    if (flyer) feedback.openFlyer(); else feedback.open(tab);
+    return true;
+  }
+  hud.onFeedback = () => openFeedback('tell');
+  hud.onRoadmap = () => openFeedback('', true);
   hud.onSetting = (k, v) => {
     if (k === 'music') { radio.setVolume(v); hud.setMusic(radio.player.vol, radio.player.mute); }
     else if (k === 'mute') { radio.setMute(v); hud.setMusic(radio.player.vol, radio.player.mute); }
@@ -4624,6 +4646,17 @@ async function main() {
         return has ? 'Pick any other bottle from the pack: the DIOKO-KOLA picks itself for you' : 'There is no DIOKO-KOLA left in this pack: it happens in the next pack that has one (Unlock every bottle type helps)';
       },
       y2k: () => (y2kFlicker() ? 'The cash display reads 00/00/00 for a moment' : 'The cash display is not up yet (or is already flickering)'),
+    },
+    // the feedback card and the EARLY PROTOTYPE stamp (the Debug folder)
+    feedback: {
+      open: (tab) => (openFeedback(tab) ? 'The feedback card is open' : 'Not now: the hands are busy, or the opening is on'),
+      flyer: () => (openFeedback('', true) ? "WHAT'S COMING is open" : 'Not now: the hands are busy, or the opening is on'),
+      test: async (tab) => {
+        if (!openFeedback(tab)) return 'Not now: the hands are busy, or the opening is on';
+        feedback.fillTest(tab); await feedback.send();
+        return feedback.done ? 'Sent to the form: look in its Responses' : 'No form in config/feedback.json yet: the answers were copied instead';
+      },
+      stamp: () => { hud.protoStamp(4); return 'The EARLY PROTOTYPE stamp, for 4 seconds'; },
     },
     // the Display Vault on demand (the Debug folder)
     vault: {

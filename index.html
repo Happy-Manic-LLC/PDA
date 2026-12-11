@@ -1634,6 +1634,134 @@
   .stampSlam.factory .qc { display: flex; flex-direction: column; align-items: center; padding: .3em .6em .35em; line-height: 1; color: #c8141c; border: .22em solid #c8141c; border-radius: .2em; transform: rotate(-8deg); font-size: 1.15em; }
   .stampSlam.factory .qc span { font-size: .55em; letter-spacing: .2em; } .stampSlam.factory .qc b { font-size: 1.4em; letter-spacing: .06em; font-weight: normal; }
   .stampSlam.factory .bdg { transform: none; }
+  /* ---------- the early prototype: the stamp on the opening, the reply card and the coming-soon flyer (js/feedback.js) ---------- */
+  /* a rubber stamp on the magazine, slightly crooked, the ink worn (a mask of noise) */
+  #intro .proto, .proto.peek { left: 5%; top: 60%; font-size: calc(1em * var(--hudk, 1)); transform: rotate(-11deg); display: flex; flex-direction: column; align-items: center; gap: .12em;
+    padding: .45em .9em .4em; color: #c8141c; border: .28em solid currentColor; border-radius: .35em; box-shadow: inset 0 0 0 .14em #fff0, inset 0 0 0 .22em currentColor;
+    background: rgba(255,243,214,.18); mix-blend-mode: multiply; pointer-events: none; line-height: 1; text-align: center;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.6 2.15'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E") 0 0/12em 12em;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.6 2.15'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E") 0 0/12em 12em; }
+  #intro .proto b { font: normal 2.5em Impact, 'Arial Black', sans-serif; letter-spacing: .04em; }
+  #intro .proto span, .proto.peek span { font: 900 .95em 'Arial Black', Impact, sans-serif; letter-spacing: .09em; padding-top: .3em; border-top: .14em solid currentColor; }
+  #intro .proto small, .proto.peek small { font: 800 .8em ui-monospace, Consolas, monospace; letter-spacing: .12em; opacity: .9; }
+  .proto.peek b { font: normal 2.5em Impact, 'Arial Black', sans-serif; letter-spacing: .04em; }
+  #intro.gate .proto { animation: protoSlam .3s 1.05s cubic-bezier(.2,1.6,.4,1) both; }
+  #intro.play .proto { opacity: 1; }
+  .proto.peek { position: absolute; z-index: 20; mix-blend-mode: normal; background: #fff3d6; animation: protoSlam .3s cubic-bezier(.2,1.6,.4,1) both; }
+  @keyframes protoSlam { 0% { opacity: 0; scale: 2.2; } 70% { opacity: 1; scale: .96; } 100% { opacity: 1; scale: 1; } }
+  /* Settings: the version, and the two buttons for the prototype */
+  #settings .head .ver { order: 1; align-self: center; font: 800 .8em ui-monospace, Consolas, monospace; letter-spacing: .1em; color: #c8141c; padding: .15em .5em; border: .14em solid currentColor; border-radius: .2em; transform: rotate(-3deg); }
+  #settings .head .ver b { font-weight: 900; }
+  #settings h3 small { font: 800 .5em ui-monospace, Consolas, monospace; letter-spacing: .1em; color: #c8141c; vertical-align: .3em; }
+  #settings .mail { display: flex; gap: .8em; margin: .55em 0 .3em; }
+  #settings .mail button { flex: 1; display: flex; flex-direction: column; align-items: center; padding: .4em .5em .45em; cursor: pointer; font: 1.2em Impact, 'Arial Black', sans-serif; letter-spacing: .04em;
+    color: #16224a; background: linear-gradient(#ffd23a, #f4ac10); border: .12em solid #3a1c00; border-radius: .25em; box-shadow: 0 .16em 0 #3a1c00; }
+  #settings .mail .mapBtn { color: #fff3d6; background: linear-gradient(#2b4fa0, #1d3b80); }
+  #settings .mail small { font: 700 .55em system-ui, sans-serif; letter-spacing: 0; opacity: .8; }
+  #settings .mail button:hover { filter: brightness(1.08); } #settings .mail button:active { transform: translateY(.12em); box-shadow: 0 .04em 0 #3a1c00; }
+  /* the reply card: the business reply card bound into the catalogue, cardstock with a perforated edge, two file tabs */
+  #reply, #flyer { position: absolute; inset: 0; z-index: 14; display: none; place-items: center; pointer-events: auto; cursor: default; background: rgba(8,5,3,.5); }
+  #reply.on, #flyer.on { display: grid; }
+  #reply .card { position: relative; width: 44em; max-width: 94%; max-height: 94%; display: flex; flex-direction: column; font-size: 1.25em; color: #16224a; transform: rotate(-.6deg); }
+  #reply.pop .card, #flyer.pop .sheet { animation: setIn .32s cubic-bezier(.2,1.3,.4,1); }
+  #reply .tabs { flex: none; display: flex; gap: .3em; padding-left: 1.6em; }
+  #reply .tabs button { padding: .35em 1.1em .25em; cursor: pointer; font: 1.15em Impact, 'Arial Black', sans-serif; letter-spacing: .05em; color: #6a5a44; background: #e2cfa4; border: .14em solid #16224a; border-bottom: 0; border-radius: .45em .45em 0 0; }
+  #reply .tabs button.on { color: #16224a; background: #fff6df; position: relative; top: .14em; z-index: 1; }
+  #reply .tabs button[data-tab=bug].on { color: #c8141c; }
+  #reply .face { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; border: .14em solid #16224a; border-radius: 0 .4em .4em .4em;
+    background: radial-gradient(rgba(0,0,0,.045) 1px, transparent 1.6px) 0 0/.45em .45em, #fff6df; box-shadow: 0 .5em 1.2em rgba(0,0,0,.55); }
+  #reply .face::before { content: ''; position: absolute; left: .55em; top: 0; bottom: 0; border-left: .16em dotted rgba(22,34,74,.45); }      /* (the perforation it was torn out along) */
+  #reply .top { flex: none; display: flex; align-items: center; gap: 1em; margin: 0 .8em 0 1.4em; padding: .6em .4em .45em; border-bottom: .2em solid #16224a; }
+  #reply .brm { flex: 1; display: flex; flex-direction: column; gap: .1em; }
+  #reply .brm b { font: normal 1.75em Impact, 'Arial Black', sans-serif; letter-spacing: .04em; line-height: 1; }
+  #reply .brm small { font: 800 .62em system-ui, sans-serif; letter-spacing: .12em; color: #4a3a2a; }
+  #reply .post { flex: none; padding: .35em .6em; font: 900 .62em/1.15 'Arial Black', sans-serif; letter-spacing: .06em; text-align: center; border: .2em solid #16224a;
+    background: repeating-linear-gradient(0deg, #16224a 0 .22em, transparent .22em .55em) right .35em top 50%/2.4em 70% no-repeat; padding-right: 3.2em; }
+  #reply .post small { display: block; margin-top: .25em; font: 700 .85em system-ui, sans-serif; letter-spacing: 0; opacity: .75; }
+  #reply .body { flex: 1; min-height: 0; overflow-y: auto; padding: .4em 1.6em .5em 2em; scrollbar-width: thin; overscroll-behavior: contain; }
+  #reply section { display: none; } #reply[data-tab=tell] section[data-tab=tell], #reply[data-tab=bug] section[data-tab=bug] { display: block; }
+  #reply .q { display: block; margin: .55em 0 .2em; }
+  #reply .q > span { display: block; margin-bottom: .25em; font: 800 1em system-ui, sans-serif; }
+  #reply .q > span em { font: normal 1.15em Impact, 'Arial Black', sans-serif; font-style: normal; color: #c8141c; margin-right: .15em; }
+  #reply .q > span small { font-weight: 600; opacity: .65; }
+  #reply textarea { display: block; box-sizing: border-box; width: 100%; resize: none; padding: .15em .3em 0; border: 0; border-radius: 0; outline: none; color: #16224a; background: transparent;
+    font: 600 1.05em/1.6em 'Comic Sans MS', 'Segoe Print', 'Bradley Hand', cursive; background: repeating-linear-gradient(transparent 0 calc(1.6em - .09em), rgba(22,34,74,.45) calc(1.6em - .09em) 1.6em) 0 .15em; }
+  #reply textarea:focus { background-color: rgba(255,207,26,.18); }
+  #reply textarea[readonly] { color: #3d4a70; }
+  #reply .caps { display: flex; gap: .45em; }
+  #reply .cap { width: 2.6em; height: 2.6em; padding: 0; border: 0; background: none; cursor: pointer; filter: drop-shadow(0 .12em .08em rgba(0,0,0,.45)); }
+  /* (a crown cap from above: the flat top, the ring where it bends down, the crimped skirt; bare tin until it is picked, then painted) */
+  #reply .cap i { display: block; width: 100%; height: 100%; transition: transform .12s;
+    background: radial-gradient(circle, transparent 0 60%, rgba(0,0,0,.32) 63%, rgba(255,255,255,.5) 67%, transparent 71%), radial-gradient(circle at 38% 32%, #f4f4f0, #c4c4bc 50%, #9a9a92 72%, #cfcfc8 84%, #74746e 100%); }
+  #reply .cap.on i { background: radial-gradient(circle, #fff3d6 0 15%, transparent 16%), radial-gradient(circle, transparent 0 60%, rgba(0,0,0,.35) 63%, rgba(255,200,190,.55) 67%, transparent 71%),
+    radial-gradient(circle at 38% 32%, #ff7a68, #d0161e 50%, #8a0a10 76%, #e0483a 86%, #6a0508 100%); }
+  #reply .cap.on.hover i { opacity: .8; }
+  #reply .cap:hover i { transform: scale(1.12) rotate(12deg); }
+  #reply .pick { display: flex; gap: .5em; }
+  #reply .pick button { min-width: 4.6em; padding: .25em .8em .2em; cursor: pointer; font: 1.05em Impact, 'Arial Black', sans-serif; letter-spacing: .05em; color: #16224a; background: none; border: .14em solid #16224a; border-radius: 1em; }
+  #reply .pick button.on { color: #fff3d6; background: #16224a; box-shadow: 0 0 0 .16em #ffcf1a; }
+  #reply .contact { margin-top: .9em; padding-top: .5em; border-top: .12em dashed rgba(22,34,74,.4); }
+  #reply .contact > span { font-size: .9em; }
+  #reply .fine { margin: .7em 0 .2em; font: italic 600 .72em/1.35 Georgia, serif; color: #4a3a2a; }
+  #reply[data-tab=tell] .fine .bugOnly { display: none; }
+  #reply .fine button { padding: 0 .3em; cursor: pointer; font: 800 1em system-ui, sans-serif; font-style: normal; color: #1d3b80; background: none; border: 0; text-decoration: underline; }
+  #reply .details { display: none; margin: .2em 0 .4em; padding: .5em .7em; max-height: 12em; overflow: auto; white-space: pre-wrap; word-break: break-word; font: 600 .62em/1.4 ui-monospace, Consolas, monospace; color: #3d3226; background: rgba(22,34,74,.07); border-radius: .3em; }
+  #reply.peeking .details { display: block; }
+  #reply .copybox { display: none; height: 8em; margin: .4em 0; font: 600 .62em/1.4 ui-monospace, Consolas, monospace; background: #fff; border: .12em solid #16224a; }
+  #reply.copying .copybox { display: block; }
+  #reply .foot { flex: none; display: flex; align-items: center; gap: 1em; margin: 0 .8em 0 1.4em; padding: .5em .4em .7em; border-top: .12em dashed rgba(22,34,74,.35); }
+  #reply .msg { flex: 1; text-align: center; font: 800 .95em system-ui, sans-serif; }
+  #reply .msg[data-kind=warn] { color: #c8141c; } #reply .msg[data-kind=ok] { color: #1d7a2c; font: 1.2em Impact, 'Arial Black', sans-serif; letter-spacing: .03em; }
+  #reply .foot button { flex: none; padding: .3em 1em; cursor: pointer; font: 1.25em Impact, 'Arial Black', sans-serif; letter-spacing: .04em; color: #16224a; background: linear-gradient(#ffd23a, #f4ac10);
+    border: .12em solid #3a1c00; border-radius: .25em; box-shadow: 0 .16em 0 #3a1c00; }
+  #reply .foot .back { font-size: 1em; color: #16224a; background: #e9dcba; }
+  #reply .foot .send { color: #fff3d6; background: linear-gradient(#d8242c, #a80f16); }
+  #reply .foot button:disabled { opacity: .6; cursor: wait; }
+  #reply .foot button:hover { filter: brightness(1.08); } #reply .foot button:active { transform: translateY(.12em); box-shadow: 0 .04em 0 #3a1c00; }
+  /* RECEIVED: a date stamp across the card */
+  #reply .rcv { position: absolute; left: 50%; top: 46%; display: none; flex-direction: column; align-items: center; gap: .15em; padding: .25em .8em .35em; pointer-events: none; color: #c8141c;
+    border: .3em double currentColor; border-radius: .3em; transform: translate(-50%, -50%) rotate(-14deg); mix-blend-mode: multiply; opacity: .9; }
+  #reply .rcv b { font: normal 4.4em/1 Impact, 'Arial Black', sans-serif; letter-spacing: .08em; }
+  #reply .rcv small { font: 800 .85em ui-monospace, Consolas, monospace; letter-spacing: .12em; }
+  #reply .rcv.slam { display: flex; animation: rcvSlam .28s cubic-bezier(.2,1.6,.4,1) both; }
+  @keyframes rcvSlam { 0% { opacity: 0; scale: 2.4; } 100% { opacity: .9; scale: 1; } }
+  #reply.done .body { opacity: .75; }
+  /* typing on a phone: the keyboard covers the bottom, so the question being answered is all there is, at the top */
+  #reply.typing { place-items: start center; }
+  #reply.typing .card { position: absolute; left: 50%; transform: translateX(-50%); }
+  #reply.typing :is(.tabs, .top, .fine, .details, .foot) { display: none; }
+  #reply.typing .q:not(.focus) { display: none; }
+  #reply.typing .face { border-radius: .4em; }
+  /* the coming-soon flyer: a sheet of yellow paper from the bottling company */
+  #flyer .sheet { position: relative; width: 40em; max-width: 92%; max-height: 94%; overflow-y: auto; box-sizing: border-box; padding: 1.4em 2.2em 1em; font-size: 1.25em; color: #16224a; transform: rotate(.8deg);
+    background: radial-gradient(rgba(0,0,0,.05) 1px, transparent 1.6px) 0 0/.45em .45em, linear-gradient(#fff2a8, #f6dc6a); border: .3em solid #16224a; box-shadow: 0 .5em 1.2em rgba(0,0,0,.55); scrollbar-width: thin; }
+  #flyer .burst { position: absolute; right: .3em; top: .2em; width: 8em; height: 8em; background: #c8141c; transform: rotate(12deg); display: flex; align-items: center; justify-content: center; filter: drop-shadow(0 .2em .2em rgba(0,0,0,.4)); }
+  #flyer .burst .in { font: normal 1.35em/1 Impact, 'Arial Black', sans-serif; color: #fff3d6; text-align: center; letter-spacing: .03em; }
+  #flyer .from { font: 900 .72em 'Arial Black', sans-serif; letter-spacing: .16em; color: #c8141c; margin-right: 8em; }
+  #flyer h2 { margin: .25em 3.2em .35em 0; font: normal 2.4em/1 Impact, 'Arial Black', sans-serif; letter-spacing: .02em; text-shadow: .04em .05em 0 #fff3d6; }
+  #flyer h2 span { display: block; color: #c8141c; }
+  #flyer p { margin: .5em 0; font: 600 1.02em/1.4 system-ui, sans-serif; }
+  #flyer ul { margin: .6em 0; padding: 0; list-style: none; }
+  #flyer li { position: relative; margin: .55em 0; padding-left: 2.1em; font: 600 1.02em/1.35 system-ui, sans-serif; }
+  #flyer li::before { content: ''; position: absolute; left: 0; top: .05em; width: 1.35em; height: 1.35em; background: radial-gradient(circle at 38% 32%, #ff6a58, #c8141c 50%, #8a0a10 78%, #e0483a 86%, #6a0508 100%); clip-path: var(--crimp); }
+  #flyer li b { font: normal 1.2em Impact, 'Arial Black', sans-serif; letter-spacing: .03em; }
+  #flyer .last { margin-top: .9em; font: normal 1.25em/1.25 Impact, 'Arial Black', sans-serif; letter-spacing: .02em; }
+  #flyer .fb { padding: .05em .45em .1em; cursor: pointer; font: inherit; color: #fff3d6; background: #c8141c; border: .1em solid #16224a; border-radius: .2em; box-shadow: 0 .12em 0 #16224a; transform: rotate(-2deg); }
+  #flyer .fb:hover { filter: brightness(1.1); }
+  #flyer .foot { display: flex; align-items: center; gap: 1em; margin-top: .9em; padding-top: .5em; border-top: .12em dashed rgba(22,34,74,.4); }
+  #flyer .ver { flex: 1; font: 800 .72em ui-monospace, Consolas, monospace; letter-spacing: .12em; color: #4a3a2a; }
+  #flyer .back { padding: .3em 1em; cursor: pointer; font: 1.2em Impact, 'Arial Black', sans-serif; letter-spacing: .04em; color: #16224a; background: #fff3d6; border: .12em solid #3a1c00; border-radius: .25em; box-shadow: 0 .16em 0 #3a1c00; }
+  /* a phone: bigger print, the cards held to the screen, a finger's worth of room on the buttons, and boxes the phone will not zoom into */
+  html.touch :is(#reply, #flyer) * { touch-action: pan-y; }
+  html.touch :is(#reply .body, #flyer .sheet) { -webkit-overflow-scrolling: touch; }
+  html.touch #frame.compact #reply .card { font-size: 1.55em; width: 52em; max-width: 98%; max-height: 98%; }
+  html.touch #frame.compact #flyer .sheet { font-size: 1.5em; width: 50em; max-width: 96%; max-height: 96%; }
+  html.touch #reply textarea { font-size: max(16px, 1.05em); }
+  html.touch #reply :is(.foot button, .pick button, .tabs button, .cap) { position: relative; }
+  html.touch #reply :is(.foot button, .pick button)::after { content: ''; position: absolute; inset: -10px -4px; }
+  html.touch #frame.compact #settings .mail button { font-size: 1.1em; }
+  /* the thank-you in the message strip shows over the cards */
+  #strip.over { z-index: 15; }
 </style>
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js", "lil-gui": "./vendor/lil-gui.esm.min.js" } }

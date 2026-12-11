@@ -1,0 +1,27 @@
+{
+  "_help": [
+    "Where the feedback card (Settings > FEEDBACK) sends its answers: a Google Form. Leave formUrl empty and SEND copies the answers as plain text instead, with 'Copied. Paste it to Joe.'",
+    "formUrl: the form's address. Use the long one that starts https://docs.google.com/forms/d/e/ (the Send > link address with 'Shorten URL' unticked, or the pre-filled link from step 5 below). The short forms.gle address and the editor's /edit address will not work.",
+    "fields: the entry id of each of the form's fields. A number like 123456789; entry.123456789 works too. A field left empty is not sent.",
+    "  fun      = fun rating (1 to 5; TELL US only)",
+    "  laughed  = funniest part (TELL US only)",
+    "  boring   = boring or confusing part (TELL US only)",
+    "  again    = play again (Yes, Maybe or No; TELL US only)",
+    "  bug      = bug report. REPORT A BUG puts its three answers here. TELL US puts its 'Anything else?' here, starting ANYTHING ELSE:",
+    "  contact  = contact (both, if they filled it in)",
+    "  details  = the long text field: TYPE (TELL US or REPORT A BUG) first, then version, device, browser, screen, bottles, act, session, and for a bug the last 20 console lines",
+    "Making the form: every field a Short answer or Paragraph (details must be a Paragraph). If you want fun as a Linear scale, make it 1 to 5; if you want play again as Multiple choice, its choices must be exactly Yes, Maybe and No. Make NO field required: a bug report leaves the TELL US fields empty, and Google turns away an answer that is missing a required one.",
+    "Finding the entry ids: 1. Open the form in Google Forms (the editor). 2. Click the three dots at the top right, then 'Get pre-filled link'. 3. Type something in every field (for example the word fun in the fun rating field, laughed in the funniest part, and so on; pick 3 on a scale, Yes on a choice). 4. Click 'Get link', then 'Copy link'. 5. Paste the link somewhere you can read it. It looks like ...viewform?usp=pp_url&entry.111111=fun&entry.222222=laughed... 6. Each entry.NUMBER=WORD pair tells you the number for that field: put each NUMBER in fields below. 7. Paste the whole link into formUrl too (the game works out where to send from it).",
+    "Then commit and push, so the version on GitHub Pages has it. To try it, use Debug > Feedback > Send a test answer and look in the form's Responses tab (or its spreadsheet)."
+  ],
+  "formUrl": "",
+  "fields": {
+    "fun": "",
+    "laughed": "",
+    "boring": "",
+    "again": "",
+    "bug": "",
+    "contact": "",
+    "details": ""
+  }
+}

@@ -2,6 +2,7 @@ import { PROFILE, FILL_HEIGHT } from './bottle.js';
 import { PRIZE_ART, prizeArt } from './prizeart.js';
 import { jarSvg, capSpot, capSvg, JAR_SLOT } from './capjar.js';
 import { fitBurst, fitLine } from './fit.js';
+import { VERSION_TAG } from './version.js';
 
 // HUD: 90s soda-promo stickers in the corners, rebuilt in HTML/CSS with live numbers.
 // Cash + deposit ticks (top left), grand prize points (top right), six-pack (bottom right),
@@ -156,6 +157,7 @@ export class Hud {
         <div class="pts"><small>FOR ONLY</small> 7,000,000 POINTS</div>
         <div class="just"><img alt="JUST DRINK." draggable="false"><span>JUST DRINK.</span></div>
         <div class="fine">No purchase necessary.* &nbsp; *Purchase necessary.</div>
+        <div class="proto"><b>EARLY PROTOTYPE</b><span>THE SOMEWHAT SANE FOUNDATION</span><small>${VERSION_TAG}</small></div>
         <button class="coupon"><span class="sc">✂</span><span class="mouseOnly">CLICK</span><span class="touchOnly">TAP</span> TO ENTER<small class="mouseOnly">or press Space</small></button>
       </div>
       <div id="musicCtl"><button class="mute" title="Mute the radio (M)">♪</button><button class="gear" title="Settings: volume, screen, controls">SETTINGS <small>(Esc)</small></button></div>
@@ -208,7 +210,7 @@ export class Hud {
       <div id="settings">
         <div class="sheet">
           <div class="paper"></div>
-          <div class="head"><div class="k">GAME PAUSED</div><div class="big">SETTINGS</div></div>
+          <div class="head"><div class="k">GAME PAUSED</div><div class="big">SETTINGS</div><div class="ver">EARLY PROTOTYPE <b>${VERSION_TAG}</b></div></div>
           <div class="cols">
             <div class="col">
               <h3>SOUND</h3>
@@ -220,6 +222,8 @@ export class Hud {
               <label class="row"><span>Screen shake</span><input type="range" min="0" max="100" step="1" data-k="shake" aria-label="Screen shake"><b></b></label>
               <label class="chk full"><input type="checkbox" data-k="full"><span>Full screen</span></label>
               <label class="chk buzz" style="display:none"><input type="checkbox" data-k="buzz"><span>Buzz <small>on a pop and a hit</small></span></label>
+              <h3>THE FOUNDATION <small>${VERSION_TAG}</small></h3>
+              <div class="mail"><button class="fbBtn">FEEDBACK <small>tell us, or report a bug</small></button><button class="mapBtn">WHAT'S COMING <small>the plan</small></button></div>
             </div>
             <div class="col">
               <h3>CONTROLS</h3>
@@ -294,13 +298,16 @@ export class Hud {
     this.el.gearBtn.addEventListener('click', () => { this.el.gearBtn.blur(); this.onGear?.(); });
     // the settings menu. onSetting(key, value): master, music, tone, shake are 0..1; mute and full are true or false.
     // onSettingsClosed() when it shuts; onStartOver() for its red button.
-    this.settingsOpen = false; this.onSetting = null; this.onSettingsClosed = null; this.onStartOver = null;
+    this.settingsOpen = false; this.onSetting = null; this.onSettingsClosed = null; this.onStartOver = null; this.onFeedback = null; this.onRoadmap = null;
     {
       const s = this.el.settings;
       for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'click', 'wheel']) s.addEventListener(ev, (e) => e.stopPropagation());
       s.addEventListener('pointerdown', (e) => { if (e.target === s) this.closeSettings(); });
       s.querySelector('.close').addEventListener('click', () => this.closeSettings());
       s.querySelector('.reset').addEventListener('click', () => this.onStartOver?.());
+      // the early prototype's two: the reply card and the coming-soon flyer (main.js: js/feedback.js)
+      s.querySelector('.fbBtn').addEventListener('click', (e) => { e.currentTarget.blur(); this.onFeedback?.(); });
+      s.querySelector('.mapBtn').addEventListener('click', (e) => { e.currentTarget.blur(); this.onRoadmap?.(); });
       for (const inp of s.querySelectorAll('input[data-k]')) {
         const k = inp.dataset.k, box = inp.type === 'checkbox';
         inp.addEventListener(box ? 'change' : 'input', () => {
@@ -1011,6 +1018,15 @@ export class Hud {
     const el = this.el.intro;
     t.forEach((s, i) => el.style.setProperty(`--t${i + 1}`, `${s}s`));
     el.classList.remove('gate'); restart(el, 'play');
+  }
+  // the EARLY PROTOTYPE stamp from the opening, slapped on the screen by itself for a few seconds (the debug panel)
+  protoStamp(seconds = 4) {
+    const src = this.el.intro.querySelector('.proto');
+    this._proto?.remove();
+    const c = src.cloneNode(true); c.classList.add('peek');
+    this.root.append(c); this._proto = c;
+    clearTimeout(this._protoT);
+    this._protoT = setTimeout(() => { c.remove(); if (this._proto === c) this._proto = null; }, seconds * 1000);
   }
   titleCard() {
     const t = this.el.titleCard;
