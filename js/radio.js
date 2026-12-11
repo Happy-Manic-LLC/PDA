@@ -569,14 +569,20 @@ export class Radio {
   }
   // ---------- the Display Vault ----------
   setVault(on) { this.vaultOn = !!on; this._mix(true); this._elMix(); }
-  // one brand's jingle, quietly, over and over with a pause between, while its bottle is on show (not through the boom
-  // box: the vault is somewhere else). Follows the player's radio volume and mute. Returns a function that stops it.
+  // one brand's jingle (the short ad, not the song: the songs are the cassettes'), quietly, over and over with a pause
+  // between, while its bottle is on show. It sounds the way the radio does: out of the boom box's little speaker, or
+  // clean and full down the headphones once you have them. Follows the player's radio volume and mute. Returns a
+  // function that stops it.
   vaultJingle(brand) {
     const s = slug(brand), key = this.keys('jingles').find((j) => brandOf(j) === s);
     if (!key) return null;
     const ctx = this.ctx, out = ctx.createGain();
     out.gain.value = 0;
-    out.connect(this.sound.master);
+    // its own speaker (one, kept for every jingle after): the radio's is turned down while the vault is open
+    this.vsp ||= buildSpeaker(ctx, this.sound.master);
+    const m = mixFor({ broken: this.broken, phones: this.phones, phone: this.onPhone, boomboxX: 0.5 });
+    m.level = 1; this.vsp.snap(m);
+    out.connect(this.vsp.input);
     let stopped = false, src = null, timer = 0;
     const level = () => (this.player.mute || this.player.vol <= 0 ? 0 : Math.pow(this.player.vol / 0.6, 1.36)) * T.radio.volume * T.vault.jingle * 2;
     const play = async () => {

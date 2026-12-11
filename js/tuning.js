@@ -536,6 +536,8 @@ export const DEFAULTS = {
     settle: 4,              // seconds after you let go of it before the bottle stands itself back up on the turntable
     lift: 1.2,              // cm it is lifted off the turntable while it is turned about
     frontLight: 1,          // the soft light from where you stand, on the label facing you (1 = as set for each display)
+    camFar: 100,            // how far back the camera stands to show the whole display (a phone held tall: a little further)
+    fov: 36,                // the camera's field of view (degrees): wider shows more of the room round the bottle
     zoomNear: 24,           // zoomed all the way in: how far the camera is from the label (the whole bottle is about 85 away)
     radioDuck: 0.15,        // the radio's level while the vault is open (1 = as usual)
     jingle: 0.55,           // how loud the selected brand's jingle plays (against the radio at full)

@@ -821,6 +821,8 @@ export function buildGui(sound, hooks = {}) {
       vd.add(TV, 'settle', 0.5, 20, 0.5).name('Bottle: stands back up this long after you let go (s)');
       vd.add(TV, 'lift', 0, 8, 0.1).name('Bottle: lifted off the turntable while turned (cm)');
       vd.add(TV, 'frontLight', 0, 3, 0.05).name('Front light on the label (share)');
+      vd.add(TV, 'camFar', 60, 160, 1).name('Camera: how far back it stands (room round the bottle)');
+      vd.add(TV, 'fov', 20, 60, 0.5).name('Camera: field of view (degrees)');
       vd.add(TV, 'zoomNear', 8, 80, 1).name('Zoomed all the way in: distance from the label');
       vd.add(TV, 'radioDuck', 0, 1, 0.01).name('Radio while the vault is open (share of its volume)');
       vd.add(TV, 'jingle', 0, 1.5, 0.01).name('Brand jingle volume');

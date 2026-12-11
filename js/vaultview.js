@@ -516,7 +516,7 @@ export class VaultView {
       // velvet ropes on brass posts, in front
       const brass = std({ color: '#c9a04a', metalness: 1, roughness: 0.28 });
       const rope = new THREE.MeshPhysicalMaterial({ color: '#7a0b16', roughness: 0.85, sheen: 1, sheenColor: new THREE.Color('#ff6070') });
-      const posts = [[-30, 22], [0, 26], [30, 22]];
+      const posts = [[-34, 24], [34, 24]];      // (two, with one rope low between them: nothing stands in front of the plinth)
       for (const [x, z] of posts) {
         add(new THREE.CylinderGeometry(0.7, 0.9, 16, 16), brass, [x, FL + 8, z]);
         add(new THREE.CylinderGeometry(3.2, 3.6, 1, 24), brass, [x, FL + 0.5, z]);
@@ -524,7 +524,7 @@ export class VaultView {
       }
       for (let i = 0; i < posts.length - 1; i++) {
         const [x0, z0] = posts[i], [x1, z1] = posts[i + 1];
-        const c = new THREE.QuadraticBezierCurve3(new THREE.Vector3(x0, FL + 15.5, z0), new THREE.Vector3((x0 + x1) / 2, FL + 8, (z0 + z1) / 2), new THREE.Vector3(x1, FL + 15.5, z1));
+        const c = new THREE.QuadraticBezierCurve3(new THREE.Vector3(x0, FL + 15.5, z0), new THREE.Vector3((x0 + x1) / 2, FL + 4, (z0 + z1) / 2 + 3), new THREE.Vector3(x1, FL + 15.5, z1));
         add(new THREE.TubeGeometry(c, 40, 0.55, 8), rope);
       }
       // the laser beams: thin red lines (and a softer glow round each) that sweep slowly across the room
@@ -630,6 +630,7 @@ export class VaultView {
     this.t += dt; fx.t = (fx.t || 0) + dt;
     const size = R.getSize(new THREE.Vector2());
     this.camera.aspect = size.x / Math.max(1, size.y);
+    if (this.camera.fov !== T.vault.fov) this.camera.fov = T.vault.fov;
     // the turntable keeps up its slow spin; the bottle stands on it and turns with it, unless you have it in hand
     const S = this.spin, TB = this.tb;
     S.v += (T.vault.spin - S.v) * (1 - Math.exp(-dt * T.vault.spinEase)); S.a += S.v * dt;
@@ -657,7 +658,7 @@ export class VaultView {
     // the camera: the whole bottle, or in close on the label
     this.zoom += (this.zoomTo - this.zoom) * (1 - Math.exp(-dt * 7));
     const z = smooth(this.zoom), narrow = this.camera.aspect < 1.5;
-    const dist = THREE.MathUtils.lerp(narrow ? 92 : 84, clamp(T.vault.zoomNear, 8, 80), z), ty = THREE.MathUtils.lerp(4.2, 6.8, z);
+    const far = T.vault.camFar * (narrow ? 1.1 : 1), dist = THREE.MathUtils.lerp(far, clamp(T.vault.zoomNear, 8, far), z), ty = THREE.MathUtils.lerp(4.2, 6.8, z);
     this.camera.position.set(0, ty + dist * 0.13, dist);
     this.camera.lookAt(0, ty, 0);
     this.camera.updateProjectionMatrix();
