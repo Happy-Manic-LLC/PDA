@@ -14,6 +14,7 @@ import { T } from './tuning.js';
 
 const BASE = 'assets/audio/radio';
 const PLAYER_KEY = 'pda.music';     // the player's own volume and mute (kept apart from progress, so a reset keeps it)
+const ROUTE_KEY = 'pda.songRoute';          // which copy of a song gets through the mixer on this device (see the Radio constructor)
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -187,6 +188,14 @@ export class Radio {
     this.sound = sound; this.ctx = sound.ctx;
     this.wantLite = !!lite;                // (a phone: js/main.js) take the lighter copies of the music
     this.songPlain = false; this.plainNoUse = false;     // full songs from the MP3 after all (see v.direct in _prepare), unless that was no better
+    // What this device was found to do is kept (ROUTE_KEY), so a song does not start out of the phone's own speaker, in
+    // stereo and clean as if the headphones were on, for its first few seconds every visit while the game finds out
+    // again. An iPhone or iPad starts on the MP3 straight away: its lighter WebM copy is the one known to go out direct.
+    let route = ''; try { route = localStorage.getItem(ROUTE_KEY) || ''; } catch { /* private mode */ }
+    const ua = navigator.userAgent || '', apple = /iPhone|iPad|iPod/.test(ua) || (/Mac OS X/.test(ua) && navigator.maxTouchPoints > 1);
+    if (route === 'plain') this.songPlain = true;
+    else if (route === 'lite') this.plainNoUse = true;
+    else if (apple && this.wantLite) this.songPlain = true;
     this.lite = new Set();                 // the files that have one, until one fails to load or play: then that file goes back to its MP3
     this.list = { music: [], songs: [], jingles: [], idents: [], ambience: [] };
     this.loops = {};                       // config/radio.json: where each instrumental loops
@@ -242,6 +251,9 @@ export class Radio {
   }
   _url(key) { return this.lite.has(key) ? liteUrlOf(key) : urlOf(key); }
   // the lighter copy of a file would not load or play here: from now on its MP3
+  // what this device does with a song's sound (see ROUTE_KEY): plain = the MP3 comes through and the WebM does not; lite =
+  // neither does, so the lighter copy is as good
+  _saveRoute(r) { try { localStorage.setItem(ROUTE_KEY, r); } catch { /* private mode */ } }
   _noLite(key, why) { if (!this.lite.delete(key)) return false; this.raw.delete(key); console.info('Radio: the lighter copy would not do, taking the MP3:', key, why?.message || why || ''); return true; }
   _raw(key) {
     if (!this.raw.has(key)) {
@@ -343,14 +355,14 @@ export class Radio {
           // leaving it out of reach of the volume until it ends (an iPhone will not let a page set an element's volume)
           if (v.lite && !this.plainNoUse) {
             const t = el.currentTime;
-            v.lite = false; v.deaf = 0; v.lastT = 0; this.songPlain = true;
+            v.lite = false; v.deaf = 0; v.lastT = 0; this.songPlain = true; this._saveRoute('plain');
             console.info('Radio: the lighter copy is not coming through the mixer, changing over to the MP3 now:', key);
             el.addEventListener('loadedmetadata', () => { try { el.currentTime = t; } catch { /* from the top, then */ } el.play().catch(() => {}); }, { once: true });
             el.src = urlOf(key); el.load();
             return;
           }
           v.direct = true;
-          if (v.lite) this.songPlain = !this.plainNoUse; else { this.songPlain = false; this.plainNoUse = true; }
+          if (v.lite) this.songPlain = !this.plainNoUse; else { this.songPlain = false; this.plainNoUse = true; this._saveRoute('lite'); }
           console.info(`Radio: this song is not coming through the mixer (${v.lite ? 'the lighter copy' : 'the MP3'}), working its own volume and mute:`, key);
         }
       };

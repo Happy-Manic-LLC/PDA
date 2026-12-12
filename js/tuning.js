@@ -314,6 +314,8 @@ export const DEFAULTS = {
     warmSettle: 2.5,        // a warm bottle takes this many times longer to settle if you leave it alone...
     warmTap: 2,             // ...and each tap on it knocks off this many times as much as on a shaken one (so tapping plainly hurries it)
     rustyLevers: 2,         // levers a rusty cap takes: all but the last only bend it
+    grandpaPerk: 2,         // after a GRANDPA'S ORIGINAL, this many bottles start with the opener's handle standing up (his song)
+    perkAngle: 0.85,        // how far up it stands (radians above level)
     rustyStiff: 1.25,       // how much further you drag to lever a rusty cap (1 = the same as any cap)
     rustyBend: 0.3,         // how bent the cap stays after a lever that did not open it (0-0.6)
     // a bottle opened by hand (tool "hand" in config/bottles.json: the twist-offs): press on the cap, turn it in circles

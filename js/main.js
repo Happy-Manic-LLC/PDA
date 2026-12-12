@@ -1651,6 +1651,9 @@ async function main() {
     if (g.times.length > 50) g.times.shift();
     g.count++;
     g.firstOpenDone = true;
+    // the opener stands up for the next few bottles after a GRANDPA'S ORIGINAL (see updateOpener)
+    if (g.perky > 0) g.perky--;
+    if (g.bottle?.type?.rule === 'rusty') g.perky = Math.max(0, Math.round(T.rules.grandpaPerk ?? 2));
     // a full jar waiting on you: count the bottles, and once there have been enough, say so on every one
     if (roundReady()) save.jarWait = (save.jarWait || 0) + 1;      // (the hint line says so once it is enough: hintForState)
     updateCount();
@@ -2648,7 +2651,11 @@ async function main() {
     const anchor = g.cap ? g.cap.group.getWorldPosition(new THREE.Vector3())
       : g.bottle.group.localToWorld(new THREE.Vector3(0, BOTTLE_TOP, 0));
     const cursor = screenToPlaneAt(mouse.x, mouse.y, anchor);
-    let liftTarget = -f.openerRestAngle;
+    // After a GRANDPA'S ORIGINAL (his song is about exactly this) the opener rests with its handle standing up, for the
+    // next couple of bottles (g.perky, counted down in pop()). It stands proud and bobs a little. Not in a round.
+    const perky = (g.perky || 0) > 0 && !g.round;
+    const restLift = perky ? (T.rules.perkAngle ?? 0.85) + Math.sin(time * 2.3) * 0.05 : -f.openerRestAngle;
+    let liftTarget = restLift;
     let tiltTarget = 1;
     g.hookable = false;
     let parked = false;
@@ -2675,7 +2682,7 @@ async function main() {
       if (touch.on && canHook() && !g.round && !byHand) {
         // a finger does not hover: the opener waits on the cap's edge, hooked, to be taken by its handle
         parked = true;
-        pos = rimWorld(); liftTarget = HOOK_LIFT; tiltTarget = 0;
+        pos = rimWorld(); liftTarget = perky ? restLift : HOOK_LIFT; tiltTarget = 0;
         g.hookable = mouse.down && gripNear();
         // a slow glint on the handle shows where to take hold, until the first cap is off
         if (!g.firstOpenDone) { opener.handlePoint(0.78, glint.position).addScaledVector(toCam, 0.7); glint.material.opacity = 0.3 + 0.22 * Math.sin(time * 5); }
@@ -2684,7 +2691,7 @@ async function main() {
         parked = true;
         const rim = toScreen(rimWorld()), R = T.ui.openerRest;
         pos = screenToPlaneAt(rim.x + R.x * W(), rim.y + R.y * H(), anchor);
-        liftTarget = -R.angle;                 // (it hangs head up, so its handle stays inside the stage)
+        liftTarget = perky ? restLift : -R.angle;                 // (it hangs head up, so its handle stays inside the stage)
       } else if (canHook() && mouse.inside && !g.round && !byHand) {
         const rimW = rimWorld();
         const rim = toScreen(rimW);
@@ -2694,7 +2701,7 @@ async function main() {
           g.hookable = true;
           const k = smooth(clamp(1 - d / tol, 0, 1)) * 0.85 + 0.15;
           pos = cursor.clone().lerp(rimW, k);
-          liftTarget = HOOK_LIFT + (-f.openerRestAngle - HOOK_LIFT) * (1 - k);
+          liftTarget = HOOK_LIFT + (restLift - HOOK_LIFT) * (1 - k);
           tiltTarget = 1 - k;
           glint.position.copy(rimW).addScaledVector(toCam, 0.8);
           glint.material.opacity = 0.35 + 0.25 * Math.sin(time * 9);

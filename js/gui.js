@@ -120,6 +120,8 @@ export function buildGui(sound, hooks = {}) {
     ru.add(R, 'warmSettle', 1, 6, 0.1).name('Warm: settles this many times slower if left alone');
     ru.add(R, 'warmTap', 1, 4, 0.1).name('Warm: each tap settles it this many times more');
     ru.add(R, 'rustyLevers', 1, 4, 1).name('Rusty cap: levers it takes (new bottles)');
+    ru.add(R, 'grandpaPerk', 0, 6, 1).name("After GRANDPA'S: bottles the opener stands up");
+    ru.add(R, 'perkAngle', 0, 1.4, 0.01).name("After GRANDPA'S: how far up");
     ru.add(R, 'rustyStiff', 0.6, 2.5, 0.05).name('Rusty cap: how stiff the lever is');
     ru.add(R, 'rustyBend', 0, 0.6, 0.01).name('Rusty cap: how bent it stays after a lever');
     ru.add(R, 'handTurns', 0.5, 4, 0.05).name('By hand: turns to get the cap off');
