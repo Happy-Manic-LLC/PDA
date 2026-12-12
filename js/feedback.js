@@ -36,7 +36,11 @@ addEventListener('unhandledrejection', (e) => note('error', ['unhandled promise:
 export const consoleTail = (n = 20) => TAIL.slice(-n);
 
 // ---------- where answers go ----------
-const FIELDS = ['fun', 'laughed', 'boring', 'again', 'bug', 'contact', 'details'];
+// one field of the form each (config/feedback.json gives each its entry id), in the form's order
+const FIELDS = ['type', 'fun', 'laughed', 'boring', 'again', 'more', 'what', 'before', 'repeat', 'contact', 'details'];
+// the same answers as plain text, for when there is no form
+const LABELS = [['fun', 'How fun so far'], ['laughed', 'What made you laugh'], ['boring', 'Boring or confusing'], ['again', 'Play again'],
+  ['more', 'Anything else'], ['what', 'What happened'], ['before', 'Just before'], ['repeat', 'Can make it happen again'], ['contact', 'Reply to']];
 let CFG = { formUrl: '', fields: {} };
 async function loadCfg() {
   try {
@@ -232,24 +236,23 @@ export class Feedback {
   _restart(el, c) { el.classList.remove(c); void el.offsetWidth; el.classList.add(c); }
 
   // what was written, by the form's fields
+  // (one key per field of the form; the other tab's keys stay empty)
   answers() {
     const v = (k) => this.f[k].value.trim();
     const contact = v('contact');
     if (this.tab === 'bug') {
-      const what = v('what'), before = v('before'), again = this._picked('repeat');
+      const what = v('what'), before = v('before'), repeat = this._picked('repeat');
       if (!what) return { ok: false, why: 'Tell us what happened first.' };
-      const bug = [`WHAT HAPPENED: ${what}`, before && `JUST BEFORE: ${before}`, again && `CAN MAKE IT HAPPEN AGAIN: ${again}`].filter(Boolean).join('\n');
-      return { ok: true, kind: 'bug', fun: '', laughed: '', boring: '', again: '', bug, contact };
+      return { ok: true, kind: 'bug', type: 'BUG', what, before, repeat, contact };
     }
     const fun = this.fun ? String(this.fun) : '', laughed = v('laughed'), boring = v('boring'), again = this._picked('again'), more = v('more');
     if (!fun && !laughed && !boring && !again && !more) return { ok: false, why: 'Fill in something first. Anything.' };
-    return { ok: true, kind: 'tell', fun, laughed, boring, again, bug: more ? `ANYTHING ELSE: ${more}` : '', contact };
+    return { ok: true, kind: 'tell', type: 'FEEDBACK', fun, laughed, boring, again, more, contact };
   }
   details(kind = this.tab) {
     const i = this.o.info?.() || {};
     const sc = `${innerWidth}x${innerHeight} window, ${screen.width}x${screen.height} screen, x${(devicePixelRatio || 1).toFixed(2).replace(/\.?0+$/, '')} pixels`;
     const lines = [
-      `TYPE: ${kind === 'bug' ? 'REPORT A BUG' : 'TELL US'}`,
       `VERSION: ${VERSION_TAG}`,
       `DEVICE: ${i.device || (this.o.touch?.() ? 'phone' : 'desktop')}`,
       `BROWSER: ${browserName()}`,
@@ -265,15 +268,7 @@ export class Feedback {
   }
   plain(a, details) {
     const L = [`PLEASE DRINK AGAIN: ${a.kind === 'bug' ? 'A BUG' : 'FEEDBACK'}`, ''];
-    if (a.kind === 'bug') L.push(a.bug);
-    else {
-      if (a.fun) L.push(`How fun so far: ${a.fun} of 5`);
-      if (a.laughed) L.push(`What made you laugh: ${a.laughed}`);
-      if (a.boring) L.push(`Boring or confusing: ${a.boring}`);
-      if (a.again) L.push(`Play again: ${a.again}`);
-      if (a.bug) L.push(a.bug);
-    }
-    if (a.contact) L.push(`Reply to: ${a.contact}`);
+    for (const [k, label] of LABELS) if (a[k]) L.push(`${label}: ${a[k]}${k === 'fun' ? ' of 5' : ''}`);
     L.push('', '---', details);
     return L.join('\n');
   }
@@ -350,8 +345,9 @@ export class Feedback {
       this.f.laughed.value = 'TEST: the debug panel sent this.';
       this.f.boring.value = 'Nothing. It is a test.';
       this.el.querySelector('.pick[data-f="again"] button')?.classList.add('on');
+      this.f.more.value = 'TEST: anything else goes here.';
     }
-    this.f.contact.value = '';
+    this.f.contact.value = 'TEST (no reply needed)';
   }
 
   // the phone's keyboard: the question being answered, alone, in the part of the screen the keyboard leaves
