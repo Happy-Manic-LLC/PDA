@@ -46,7 +46,7 @@ export const SOUND_FILES = {
 };
 // roles whose files are not .wav (the burps are the original MP3 downloads, level-matched in the game)
 export const FILE_EXT = { balloonPop: 'mp3', balloonSad: 'mp3', balloonDodge: 'mp3', balloonUp: 'mp3', soldierHit: 'mp3', soldierCall: 'mp3', soldierRank: 'mp3', burp: 'mp3', heart: 'mp3', flush: 'mp3', pee: 'mp3', ricochet: 'mp3', tink: 'mp3', run: 'mp3', door: 'mp3' };
-export const SYNTH_ROLES = ['punch', 'psst', 'creak', 'hook', 'flip', 'lose', 'win', 'slip', 'coin', 'pack', 'ding', 'steps', 'squirm', 'whoosh', 'boing', 'thud', 'buzz', 'clatter', 'deflate', 'shards', 'clean', 'tap', 'stamp', 'fuse', 'launch', 'boom', 'crackle', 'outside', 'zip', 'twang', 'gurgle', 'bang', 'crumple', 'plastic', 'pet', 'glitch', 'y2k', 'vault'];
+export const SYNTH_ROLES = ['punch', 'psst', 'creak', 'hook', 'flip', 'lose', 'win', 'slip', 'coin', 'pack', 'ding', 'steps', 'squirm', 'whoosh', 'boing', 'thud', 'buzz', 'clatter', 'deflate', 'shards', 'clean', 'tap', 'stamp', 'fuse', 'launch', 'boom', 'crackle', 'outside', 'zip', 'twang', 'gurgle', 'bang', 'crumple', 'plastic', 'pet', 'glitch', 'y2k', 'vault', 'doing'];
 
 function soundDefaults() {
   const roles = {};

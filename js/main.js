@@ -1299,7 +1299,8 @@ async function main() {
       return;
     }
     if (g.bottle.arrive) g.bottle.arrive.fast = true;   // no waiting: any press brings the bottle to the cap view
-    if (touch.on) g.hookable = grab;                    // (a finger did not hover there first)
+    if (touch.on) g.hookable = grab && !g.perkWasUp;    // (a finger did not hover there first)
+    if (touch.on && grab && g.perkWasUp && canHook() && !g.bottle.hand) startPushDown();      // (standing up: push it down first, see updateOpener)
     const handTap = g.bottle.shaken > 0 && !g.bottle.open && bottleUnder(mouse.x, mouse.y, 1) != null && !handOnCap();     // (a shaken one is still tapped on the glass)
     if (canHook() && g.bottle.hand && !g.round && !handTap && (touch.on || handOnCap())) {
       // opened by hand: the hand takes the cap, and you turn it in circles (see updateTwist)
@@ -2645,6 +2646,13 @@ async function main() {
     }
   }
 
+  // A finger takes the opener while it stands up (after a GRANDPA'S): from here it is pushed down, by the finger's travel
+  // down the screen over the handle's length, before it can hook (updateOpener)
+  function startPushDown() {
+    const rim = toScreen(rimWorld()), hp = toScreen(opener.handlePoint(0.75));
+    g.pushDown = { y0: mouse.y, a0: g.openerAngle, L: Math.max(40 * pxScale(), Math.hypot(hp.x - rim.x, hp.y - rim.y)) };
+    g.perkWasUp = true;
+  }
   function updateOpener(dt) {
     const f = T.feel;
     const HOOK_LIFT = -0.28, LEVER_RANGE = 1.0;   // radians: handle slightly down when hooked, lifts as you lever
@@ -2653,9 +2661,18 @@ async function main() {
     const cursor = screenToPlaneAt(mouse.x, mouse.y, anchor);
     // After a GRANDPA'S ORIGINAL (his song is about exactly this) the opener rests with its handle standing up, for the
     // next couple of bottles (g.perky, counted down in pop()). It stands proud and bobs a little. Not in a round.
+    // It springs up half a second after the pop, with a twang (it waits while you are levering). With a finger it has to
+    // be pushed down to the cap before it can be levered: g.pushDown, see startPushDown. Let go halfway and it springs
+    // back up, twanging again.
     const perky = (g.perky || 0) > 0 && !g.round;
-    const restLift = perky ? (T.rules.perkAngle ?? 0.85) + Math.sin(time * 2.3) * 0.05 : -f.openerRestAngle;
-    let liftTarget = restLift;
+    if (g.pushDown && (!touch.on || !canHook() || g.round || g.state === 'hooked')) g.pushDown = null;
+    const wantPerk = perky && g.state !== 'hooked';
+    if (!wantPerk) g.perkSince = null; else if (g.perkSince == null) g.perkSince = time;
+    const perkUp = wantPerk && !g.pushDown && time - g.perkSince >= 0.5;
+    if (perkUp && !g.perkWasUp) { sound.doing(); g.openerAv += 7; }
+    g.perkWasUp = perkUp || !!g.pushDown;
+    const restLift = perkUp ? (T.rules.perkAngle ?? 0.85) + Math.sin(time * 2.3) * 0.05 : -f.openerRestAngle;
+    let liftTarget = restLift, follow = null;
     let tiltTarget = 1;
     g.hookable = false;
     let parked = false;
@@ -2682,8 +2699,17 @@ async function main() {
       if (touch.on && canHook() && !g.round && !byHand) {
         // a finger does not hover: the opener waits on the cap's edge, hooked, to be taken by its handle
         parked = true;
-        pos = rimWorld(); liftTarget = perky ? restLift : HOOK_LIFT; tiltTarget = 0;
-        g.hookable = mouse.down && gripNear();
+        pos = rimWorld(); liftTarget = perkUp ? restLift : HOOK_LIFT; tiltTarget = 0;
+        if (g.pushDown) {
+          // being pushed down: it follows the finger, and is hooked once it is down on the cap; then lever it as usual
+          const P = g.pushDown;
+          if (!mouse.down) { g.pushDown = null; g.perkWasUp = false; }
+          else {
+            follow = clamp(P.a0 - (mouse.y - P.y0) / P.L, HOOK_LIFT, P.a0);
+            if (follow <= HOOK_LIFT + 0.03 && g.missCool <= 0 && !g.needRelease && !g.bottle.twist) { follow = HOOK_LIFT; if (tryHook(false)) g.pushDown = null; }
+          }
+        } else if (perkUp && mouse.down && gripNear() && !g.needRelease) startPushDown();
+        else g.hookable = mouse.down && gripNear();
         // a slow glint on the handle shows where to take hold, until the first cap is off
         if (!g.firstOpenDone) { opener.handlePoint(0.78, glint.position).addScaledVector(toCam, 0.7); glint.material.opacity = 0.3 + 0.22 * Math.sin(time * 5); }
       } else if (!touch.on && !mouse.inside && canHook() && !g.round && !byHand && !hudEl.classList.contains('bookOpen') && !bagOpen) {
@@ -2716,6 +2742,7 @@ async function main() {
       const w = 14, zeta = 0.45;
       g.openerAv += (w * w * (liftTarget - g.openerAngle) - 2 * zeta * w * g.openerAv) * dt;
       g.openerAngle += g.openerAv * dt;
+      if (follow != null) { g.openerAngle = follow; g.openerAv = 0; }
     }
     g.tilt += (tiltTarget - g.tilt) * (1 - Math.exp(-dt * 12));
     // resting: turned a little more toward you and rolled; on the cap: settled square to it

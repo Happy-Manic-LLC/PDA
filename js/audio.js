@@ -921,6 +921,25 @@ export class Sound {
       o.connect(og).connect(dest); o.start(at); o.stop(at + 0.1);
     }
   }
+  // a comic twang, a ruler flicked off the edge of a desk, wobbling as it dies away: the opener standing up after a
+  // GRANDPA'S ORIGINAL (js/main.js, updateOpener). Built without being listened to.
+  doing() {
+    const r = this._role('doing'), ctx = this.ctx, t = ctx.currentTime + 0.01, dest = this._gainNode(r.volume), dur = 1.1;
+    const o = ctx.createOscillator(); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(95, t); o.frequency.exponentialRampToValueAtTime(150, t + 0.06); o.frequency.exponentialRampToValueAtTime(128, t + dur);
+    // the wobble: fast and wide at first, slower and narrower as it settles, in the pitch and in the loudness
+    const vib = ctx.createOscillator(); vib.frequency.setValueAtTime(22, t); vib.frequency.exponentialRampToValueAtTime(7, t + dur);
+    const vg = ctx.createGain(); vg.gain.setValueAtTime(38, t); vg.gain.exponentialRampToValueAtTime(4, t + dur);
+    vib.connect(vg).connect(o.frequency);
+    const am = ctx.createGain(); am.gain.value = 0.7;
+    const ag = ctx.createGain(); ag.gain.setValueAtTime(0.3, t); ag.gain.linearRampToValueAtTime(0.05, t + dur);
+    vib.connect(ag).connect(am.gain);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(2600, t); lp.frequency.exponentialRampToValueAtTime(700, t + dur); lp.Q.value = 4;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.55, t + 0.008); g.gain.setTargetAtTime(0.0001, t + 0.08, dur / 4);
+    o.connect(lp).connect(am).connect(g).connect(dest);
+    o.start(t); o.stop(t + dur + 0.2); vib.start(t); vib.stop(t + dur + 0.2);
+    this._noiseBurst(t, 0.025, 2400, 1.5, 0.35, dest);      // the flick
+  }
   // the slingshot let go: the bands snap forward
   twang(power = 1) {
     const r = this._role('twang'), ctx = this.ctx, t = ctx.currentTime, dest = this._gainNode(r.volume * (0.5 + 0.5 * power));
