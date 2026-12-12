@@ -88,7 +88,7 @@
     {
       "id": "sharpshooter",
       "name": "SHARPSHOOTER",
-      "description": "Hit something with all six caps in one shooting round.",
+      "description": "Hit something with every cap in one shooting round (six or more).",
       "kind": "skill",
       "hidden": false,
       "reward": { "points": 80 },
@@ -250,7 +250,7 @@
     {
       "id": "warning_shots",
       "name": "WARNING SHOTS",
-      "description": "Miss with all six caps in one shooting round.",
+      "description": "Miss with every cap in one shooting round (six or more).",
       "kind": "failure",
       "hidden": false,
       "reward": { "cents": 5 },

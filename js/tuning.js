@@ -202,8 +202,10 @@ export const DEFAULTS = {
   },
   round: {
     payScale: 0.22,         // every point a round pays is multiplied by this (1 = the old payouts of 1,000 to 2,700 a round)
-    enabled: true,          // losing caps go in the cap jar; a full jar starts a shooting round
-    jarSize: 6,             // caps the jar holds (= throws in a round)
+    enabled: true,          // losing caps go in the cap jar; a full jar puts a paper target on it that starts a shooting round
+    jarSize: 6,             // caps that make the jar full: the target comes out
+    jarMax: 10,             // caps it can hold if you wait to shoot (every cap in it is a throw)
+    nudgeAfter: 4,          // bottles opened with a full jar before the target swings and the message strip nags
     zoom: 1.45,             // how far the view pushes in on the room for a round
     centerX: 0.6,           // where it pushes in to (fraction of the picture)
     centerY: 0.28,

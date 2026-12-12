@@ -1,6 +1,6 @@
 import { PROFILE, FILL_HEIGHT } from './bottle.js';
 import { PRIZE_ART, prizeArt } from './prizeart.js';
-import { jarSvg, capSpot, capSvg, JAR_SLOT } from './capjar.js';
+import { jarSvg, capSpot, capSvg, JAR_SLOT, targetSvg } from './capjar.js';
 import { fitBurst, fitLine } from './fit.js';
 import { VERSION_TAG } from './version.js';
 
@@ -652,7 +652,7 @@ export class Hud {
   // ---------- the cap jar and shooting rounds ----------
   _roundInit() {
     this.root.insertAdjacentHTML('beforeend', `
-      <div id="capJar" class="off"><div class="in">${jarSvg()}</div></div>
+      <div id="capJar" class="off"><div class="in">${jarSvg()}</div><button class="target" aria-label="Go shootin'!">${targetSvg()}</button></div>
       <div id="round">
         <div class="score sticker"><div class="paper"></div><div class="lbl">SHOOTING ROUND</div><div class="pts">0</div></div>
         <div class="ammo"></div>
@@ -660,13 +660,16 @@ export class Hud {
       </div>
       <div id="roundPops"></div>`);
     const q = (x) => this.root.querySelector(x);
-    Object.assign(this.el, { jar: q('#capJar'), jarIn: q('#capJar .in'), jarCaps: q('#capJar .caps'), jarVal: q('#capJar .cnt'), round: q('#round'), roundPts: q('#round .pts'),
+    Object.assign(this.el, { jar: q('#capJar'), jarIn: q('#capJar .in'), jarCaps: q('#capJar .caps'), jarVal: q('#capJar .cnt'), jarTarget: q('#capJar .target'), round: q('#round'), roundPts: q('#round .pts'),
       ammo: q('#round .ammo'), combo: q('#round .combo'), pops: q('#roundPops') });
     torn(q('#round .paper'));
   }
-  // The cap jar on the desk (js/capjar.js draws it). n caps in a jar that holds size; added = one just dropped in;
-  // tops = the picture on each cap's top (its brand's), where there is one.
-  setJar(n, size, added = false, tops = [], pics = []) {
+  // The cap jar on the desk (js/capjar.js draws it). n caps in a jar that is full at size and holds up to max (the
+  // pile is laid out for max); added = one just dropped in; tops = the picture on each cap's top (its brand's), where
+  // there is one.
+  setJar(n, size, added = false, tops = [], pics = [], max = size) {
+    const fit = size;
+    size = Math.max(size, max);
     const e = this.el, key = `${size}|${tops.slice(0, n).join(',')}|${pics.slice(0, n).map((p) => (p ? 1 : 0)).join('')}`;
     // only touch the caps that changed, so the ones lying there do not flicker
     if (e.jarCaps._key !== key || e.jarCaps.childElementCount > n) {
@@ -678,10 +681,23 @@ export class Hud {
       e.jarCaps._key = key; e.jarCaps._size = size;
       if (added && e.jarCaps.lastElementChild) e.jarCaps.lastElementChild.classList.add('drop');
     }
-    const txt = `${n}/${size}`;
-    if (e.jarVal.textContent !== txt) e.jarVal.textContent = txt;
-    e.jar.classList.toggle('isFull', n >= size && size > 0);
-    if (added) restart(e.jarIn, n >= size ? 'rattle' : 'bump');
+    // the tape: 4/6 on the way to full, then 6+2 for the extras, and PACKED when nothing more fits
+    const txt = n >= size && size > fit ? 'PACKED' : n > fit ? `${fit}+${n - fit}` : `${n}/${fit}`;
+    if (e.jarVal.textContent !== txt) {
+      e.jarVal.textContent = txt;
+      if (txt.length > 4) e.jarVal.setAttribute('textLength', '52'); else e.jarVal.removeAttribute('textLength');      // (PACKED squeezed onto the tape)
+      e.jarVal.setAttribute('lengthAdjust', 'spacingAndGlyphs');
+    }
+    e.jar.classList.toggle('isFull', n >= fit && fit > 0);
+    if (added) restart(e.jarIn, n === fit || n >= size ? 'rattle' : 'bump');
+  }
+  // the paper target hung on the jar: off, on (the round is yours to start) or nudge (it swings: you have waited a while)
+  jarTarget(state) {
+    const e = this.el.jar;
+    if (e._target === state) return;
+    e._target = state;
+    e.classList.toggle('ready', state === 'on' || state === 'nudge');
+    e.classList.toggle('nudge', state === 'nudge');
   }
   // where it stands: null hides it; { u, v (its base, across and down the view), size, clear }
   // clear: keep it left of where the six-pack panel comes up (a phone, where that panel is big), whatever u says

@@ -204,7 +204,9 @@ export function buildGui(sound, hooks = {}) {
   const rd = gui.addFolder('Cap jar & shooting rounds').close();
   const R = T.round;
   rd.add(R, 'enabled').name('Cap jar on (rounds)');
-  rd.add(R, 'jarSize', 1, 20, 1).name('Caps per jar (throws per round)');
+  rd.add(R, 'jarSize', 1, 20, 1).name('Caps per jar (the target comes out)');
+  rd.add(R, 'jarMax', 1, 20, 1).name('Caps the jar holds if you wait (throws)');
+  rd.add(R, 'nudgeAfter', 0, 20, 1).name('Bottles with a full jar before the nudge');
   rd.add(T.jar, 'x', 0.05, 0.97, 0.002).name('The jar on the desk: where, across');
   rd.add(T.jar, 'y', 0.3, 0.98, 0.002).name('The jar on the desk: how far down (its base)');
   rd.add(T.jar, 'size', 0.4, 2, 0.02).name('The jar on the desk: size');
@@ -251,7 +253,9 @@ export function buildGui(sound, hooks = {}) {
     mv.add(M, 'roundMax', 100, 6000, 50).name('The most they pay in one round');
     mv.add(M, 'deskV', 0.6, 0.95, 0.01).name("Where the desk's edge is (army men land here)");
   }
-  rd.add({ go: () => hooks.fillJar() }, 'go').name('Fill the jar (round after this bottle)');
+  rd.add({ go: () => hooks.fillJar() }, 'go').name('Fill the jar to full (the target comes out)');
+  rd.add({ go: () => hooks.packJar() }, 'go').name('Pack the jar (as many as it holds)');
+  rd.add({ go: () => hooks.jarWait(Math.round(T.round.nudgeAfter ?? 4)) }, 'go').name('Waited long enough: the nudge');
   rd.add({ go: () => hooks.roundNow() }, 'go').name('Shooting round now');
   // ---------- screen layout (UI pass 1): the stage, the paper's size, the desk homes, the boxes ----------
   {

@@ -51,6 +51,24 @@ export function jarSvg() {
 </svg>`;
 }
 
+// The paper target hung on the jar by a string once it is full: a range target torn off a pad, two holes already shot
+// through it, GO SHOOTIN'! in marker across the top. Its own units: 100 across, 124 down; the string runs up and right
+// out of the drawing to the lid (index.html places it so the string's end is on the lid's rim).
+export function targetSvg() {
+  const rings = [[34, '#16161a'], [28, '#f3ecd9'], [22, '#16161a'], [16, '#f3ecd9'], [10, '#16161a'], [5.2, '#c8231c']]
+    .map(([r, c]) => `<circle cx="50" cy="76" r="${r}" fill="${c}"/>`).join('');
+  const hole = (x, y) => `<circle cx="${x}" cy="${y}" r="3.1" fill="#e9dcbc"/><circle cx="${x}" cy="${y}" r="2.2" fill="#1a1008"/>`;
+  return `<svg viewBox="0 0 100 124" xmlns="http://www.w3.org/2000/svg">
+  <path d="M5,9 L95,6 L97,119 L3,121 Z" fill="#000" opacity=".3" transform="translate(2 3)"/>
+  <path d="M5,9 L95,6 L97,119 L3,121 Z" fill="#f3ecd9" stroke="#c9bd98" stroke-width=".8"/>
+  <circle cx="50" cy="14" r="3" fill="#3b2a18"/><circle cx="50" cy="14" r="3" fill="none" stroke="#a89a74" stroke-width="1"/>
+  <path class="str" d="M50,13 C68,0 95,-13 118,-22" fill="none" stroke="#d9cfb4" stroke-width="1.6"/>
+  <text x="50" y="33" text-anchor="middle" font-family="'Permanent Marker', 'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-weight="700" font-size="15.5" fill="#c8231c" transform="rotate(-4 50 30)" textLength="84" lengthAdjust="spacingAndGlyphs">GO SHOOTIN'!</text>
+  ${rings}
+  ${hole(38, 66)}${hole(63, 93)}
+</svg>`;
+}
+
 // where cap number i lies in a jar that holds `size`
 export function capSpot(i, size) {
   const perRow = size <= 2 ? 1 : size <= 8 ? 2 : size <= 15 ? 3 : 4, rows = Math.ceil(size / perRow);
