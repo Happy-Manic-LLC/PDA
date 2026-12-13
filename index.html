@@ -993,9 +993,11 @@
   #bag.hot .tag { display: block; }
   /* the things in it come up out of the zip as themselves (no token behind them), over a patch of dimmed room */
   #bag .fan { position: absolute; left: 0; top: calc(var(--h) * var(--peek, .45) * -1 + 3em); width: 0; height: 0; }
-  #bag .fan::before { content: ''; position: absolute; left: -17em; top: -34em; width: 46em; height: 42em; pointer-events: none; opacity: 0; transition: opacity .2s;
+  #bag .fan::before { content: ''; position: absolute; left: calc(var(--gx, 7.6em) - 24.6em); top: -34em; width: 46em; height: 42em; pointer-events: none; opacity: 0; transition: opacity .2s;
     background: radial-gradient(closest-side, rgba(8,6,14,.72), rgba(8,6,14,.45) 55%, rgba(8,6,14,0)); }
   #bag.open .fan::before { opacity: 1; }
+  html.upright #bag .fan::before { left: calc(var(--gx, 7.6em) - 26em); top: -27em; width: 52em; height: 26em; border-radius: 3em;
+    background: radial-gradient(farthest-side, rgba(8,6,14,.86), rgba(8,6,14,.74) 70%, rgba(8,6,14,0)); }
   #bag .it { position: absolute; left: -3.75em; top: -3.75em; width: 7.5em; height: 7.5em; transform: translateY(1em) scale(.15); opacity: 0; visibility: hidden;
     transition: transform .14s ease-in, opacity .12s, visibility 0s .14s; }
   #bag.open .it { transform: translate(var(--x), var(--y)) scale(1); opacity: 1; visibility: visible; transition: transform .36s cubic-bezier(.2,1.7,.4,1) var(--d), opacity .1s var(--d), visibility 0s; }
@@ -1008,7 +1010,7 @@
   #bag .it .ico { font-size: 3.6em; line-height: 1; }
   #bag .it kbd { position: absolute; left: -.1em; top: -.2em; min-width: 1.5em; padding: 0 .2em; text-align: center; font: 800 .95em/1.5 system-ui, sans-serif; color: #fff3d6; background: rgba(12,16,34,.82);
     border-radius: .3em; }
-  #bag .it kbd:empty { display: none; }
+  #bag .it kbd:empty, html.touch #bag .it kbd { display: none; }      /* (the number keys mean nothing to a finger) */
   #bag .it .chip { position: absolute; left: -3em; right: -3em; bottom: -1.15em; margin: auto; width: fit-content; padding: 0 .5em; border-radius: .3em; white-space: nowrap;
     font: normal .82em/1.45 Impact, 'Arial Black', sans-serif; letter-spacing: .05em; color: #fff3d6; background: rgba(12,16,34,.82); }
   #bag .it .chip:empty { display: none; }
@@ -1351,7 +1353,7 @@
   #throwTag { font-size: calc(1.05em * var(--hudk)); }
   #stampBtn, #tapeBtn { font-size: calc(.95em * var(--hudk)); }
   /* a cap held up to read on a phone: the desk things fade back (js/main.js sets --rf, see readFade) */
-  #hud.reading :is(#prizes .prz:not(.feedme), #bag, #capJar, #catMark, #catTip, #parcel, #pack, #rocketBtn) { filter: opacity(var(--rf, 1)) !important; }
+  #hud.reading :is(#prizes .prz:not(.feedme), #bag, #capJar, #catMark, #catTip, #parcel, #pack, #rocketBtn, #grocDesk) { filter: opacity(var(--rf, 1)) !important; }
   /* the pet when it is hungry: it asks for the cap you hold up (its line shows without hovering), and on a phone,
      where a toy is the size of a fingertip, it is drawn bigger: hungry, and bigger again while it asks */
   .prz.feedme { z-index: 4; }
@@ -1529,6 +1531,7 @@
   #hud.bookOpen :is(#capDare, #letters, #ptTicks, #strip:not([data-level="warn"]), #cashWrap, #jet) { opacity: 0 !important; pointer-events: none !important; }
   #hud.bookOpen.spendsPoints #jet, #hud.bookOpen.spendsCash #cashWrap { opacity: 1 !important; }
   #hud.bagOpen #strip:not([data-level="warn"]) { opacity: 0 !important; }
+  #hud.bagOpen #grocDesk { opacity: 0 !important; pointer-events: none !important; }      /* (the backpack's things come out where it lies on a phone) */
   #hud:has(#statsCard.on) #capDare { opacity: 0 !important; }      /* (the pack receipt reaches up to where the cap dare is pinned) */
   /* the bathroom run, and the opening ad: only what they need */
   #hud.awayNow :is(#cashWrap, #jet, #letters, #ptTicks, :is(#btnRow, #btnRowR), #bladder, #capDare, #strip:not([data-level="warn"]), #callout, #pack, #prizes, #bag, #capJar, #catMark, #catTip, #parcel),

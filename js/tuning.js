@@ -418,8 +418,10 @@ export const DEFAULTS = {
   // the BACKYARD ARSENAL (js/arsenal.js): the RAPID CAPPER, the SODA GRENADE and the MINT-O GEYSER, and what the
   // grocery flyer charges for what they use up (js/grocery.js)
   arms: {
-    capperRate: 8,          // RAPID CAPPER: caps a second while you hold
-    capperPay: 0.3,         // ...each cap pays this much of what a flicked cap would
+    capperRate: 6,          // RAPID CAPPER: caps a second while you hold
+    capperPay: 0.2,         // ...each cap pays this much of what a flicked cap would
+    capperLoad: 100,        // ...the caps it comes loaded with each round (its own: the jar's are left for throwing)
+    capperIdle: 8,          // ...once the jar is empty, the round ends after this many seconds without firing it
     capperBreak: 4,         // ...this many of its caps break a thing
     capperShake: 0.35,      // ...how much everything near a hit rattles (fraction of the picture's height it reaches: x 0.1)
     capperSpread: 0.012,    // ...how far its caps scatter round the crosshair (fraction of the screen's height)
@@ -519,8 +521,8 @@ export const DEFAULTS = {
     stageShort: { x0: 0.16, y0: 0.27, x1: 0.84, y1: 0.75 },     // (a phone not much taller than it is wide doubled, like 375 × 667: the top row takes more of it)   // the stage: the bottle, the cap held up, the six-pack, the receipt
     toysX: 0.27, toysGap: 0.1, toysY: 0.862, toySize: 1.05,
     jarX: 0.885, jarY: 0.885, jarSize: 0.62,      // (in the row above the buttons, at its right end)
-    flyerX: 0.925, flyerY: 0.5, flyerSize: 1.5,     // the grocery flyer: poking in from the right edge, beside the stage
-    bagX: 0.1, bagSize: 0.56, bagPeek: 0.6, bagFan: 2.4,     // bagFan: how big the things are when it is open, against the bag
+    flyerX: 0.935, flyerY: 0.715, flyerSize: 1.2,     // the grocery flyer: poking in from the right edge, low, under the opener and clear of a cap being read
+    bagX: 0.1, bagSize: 0.56, bagPeek: 0.6, bagFan: 2.75,     // bagFan: how big the things are when it is open, against the bag
     capRow: { x: 0.6, y: 0.885, gap: 0.062, size: 0.62, max: 2 },
   },
   // how much is drawn when the frame rate drops (js/main.js: updateQuality)

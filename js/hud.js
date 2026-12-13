@@ -541,13 +541,26 @@ export class Hud {
       this.el.prizes.after(e);
       this._bagIt = new Map(); e._key = null; e._cls = '';
     }
-    const fan = e.querySelector('.fan'), key = o.items.map((i) => i.id).join(' ');
+    const fan = e.querySelector('.fan');
+    const fk = o.fan || 1;      // (the things in it drawn bigger than the bag itself: a phone held upright)
+    if (fan.style.fontSize !== `${fk}em`) fan.style.fontSize = `${fk}em`;
+    // o.cols: how many across (upright: 4, a grid centred on the screen rather than over the bag). Where the middle of
+    // the screen is, against the bag, is measured when it opens (and when the screen changes width).
+    const cols = o.cols || 3;
+    if (o.center && o.open && (!e._wasOpen || e._w !== this.root.clientWidth)) {
+      const fr = this.root.getBoundingClientRect(), fb = fan.getBoundingClientRect(), px = parseFloat(getComputedStyle(fan).fontSize) || 1;
+      e._x0 = (fr.left + fr.width / 2 - fb.left) / px; e._w = this.root.clientWidth;
+    }
+    e._wasOpen = !!o.open;
+    const x0 = o.center && e._x0 != null ? e._x0 : 7.6;
+    const key = `${o.items.map((i) => i.id).join(' ')}|${cols}|${x0.toFixed(1)}`;
     if (key !== e._key) {
       e._key = key; fan.replaceChildren(); this._bagIt.clear();
+      fan.style.setProperty('--gx', `${x0.toFixed(2)}em`);
       const art = (it) => (it.pic ? `<img src="assets/img/${it.pic}" alt="" draggable="false">` : prizeArt(it.id) || '<span class="ico"></span>');
       // two or three of the things show in the open zip
       e.querySelector('.peek').innerHTML = o.items.filter((it) => it.pic || PRIZE_ART[it.id]).slice(0, 3).map((it, i) => `<i style="--i:${i}">${art(it)}</i>`).join('');
-      const spots = fanSpots(o.items.length);
+      const spots = fanSpots(o.items.length, cols, o.center ? 8.9 : 8.1, o.center ? 9.2 : 8.7, x0);
       // the tooltip goes above the whole fan, so it never covers a thing you might want next
       e._tip = spots.length ? { x: spots.reduce((a, p) => a + p.x, 0) / spots.length, y: Math.min(...spots.map((p) => p.y)) - 5.2 } : { x: 0, y: 0 };
       o.items.forEach((it, i) => {
@@ -564,8 +577,6 @@ export class Hud {
     const cls = `on${o.open ? ' open' : ''}${o.hot === 'bag' ? ' hot' : ''}`;
     if (e._cls !== cls) { e.className = cls; e._cls = cls; }
     e.style.left = `${(o.u * 100).toFixed(2)}%`; e.style.top = '100%'; e.style.setProperty('--size', o.size || 1); e.style.setProperty('--peek', (o.peek || 0.45).toFixed(3));
-    const fk = o.fan || 1;      // (the things in it drawn bigger than the bag itself: a phone held upright)
-    if (fan.style.fontSize !== `${fk}em`) fan.style.fontSize = `${fk}em`;
     const set = (el, t) => { if (el.textContent !== t) el.textContent = t; };
     set(e.querySelector('.bdg'), o.badge ? String(o.badge) : '');
     set(e.querySelector('.tag'), o.open ? 'click a thing to use it' : 'YOUR BACKPACK: reach in (I)');

@@ -582,7 +582,7 @@ export function buildGui(sound, hooks = {}) {
     // the BACKYARD ARSENAL (js/arsenal.js) and the grocery flyer's prices (js/grocery.js)
     const ar = gui.addFolder('Backyard arsenal').close(), AR = T.arms;
     for (const [k, a, b, st, n] of [
-      ['capperRate', 2, 20, 0.5, 'RAPID CAPPER: caps a second'], ['capperPay', 0, 1, 0.05, 'RAPID CAPPER: each cap pays (x a flicked one)'],
+      ['capperRate', 2, 20, 0.5, 'RAPID CAPPER: caps a second'], ['capperPay', 0, 1, 0.05, 'RAPID CAPPER: each cap pays (x a flicked one)'], ['capperLoad', 10, 300, 5, 'RAPID CAPPER: caps it comes loaded with, a round'], ['capperIdle', 2, 30, 1, 'RAPID CAPPER: jar empty, round ends after (s) not firing'],
       ['capperBreak', 1, 12, 1, 'RAPID CAPPER: caps to break a thing'], ['capperShake', 0, 1, 0.05, 'RAPID CAPPER: how far the rattle reaches'],
       ['capperSpread', 0, 0.05, 0.001, 'RAPID CAPPER: scatter round the crosshair'], ['bandRounds', 1, 20, 1, 'RUBBER BANDS: rounds a pack lasts'],
       ['grenadeRadius', 0.03, 0.3, 0.005, 'SODA GRENADE: foam reach (full shake)'], ['grenadeMin', 0.2, 1, 0.05, 'SODA GRENADE: a nearly settled bottle blows x this'],

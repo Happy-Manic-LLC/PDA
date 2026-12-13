@@ -88,7 +88,7 @@
           "finePrint": "Not street legal. Not driveway legal. Parked outside.",
           "effect": { "type": "keepsake" } },
         { "id": "rapid-capper", "name": "RAPID CAPPER", "price": 6000, "picture": "", "icon": "🔫",
-          "does": "Hold to fire the caps in your jar, 8 a second, for as long as you hold. Runs on RUBBER BANDS (grocery flyer).",
+          "does": "Comes loaded with 100 caps every round. Hold and it fires, 6 a second, for as long as you hold. Runs on RUBBER BANDS (grocery flyer).",
           "finePrint": "Fires bottle caps only. Pictured caps not included. Neither are rubber bands.",
           "effect": { "type": "weapon", "kind": "capper" },
           "place": { "x": 0.5, "y": 0.6 } },

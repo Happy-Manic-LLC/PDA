@@ -1955,6 +1955,13 @@ async function main() {
     const f = g.flying;
     sound.flip();
     g.state = 'flipping';
+    // a twist-off cap is still turned on its thread by however far the hand turned it (a turn and a half leaves the print
+    // upside down): fold that turn into the cap itself, so the flip up to be read always ends the right way up
+    const bd = f.cap.body;
+    if (bd && (bd.rotation.y || bd.position.y)) {
+      f.cap.group.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), bd.rotation.y));
+      bd.rotation.y = 0; bd.position.y = 0;
+    }
     const from = { pos: f.cap.group.position.clone(), q: f.cap.group.quaternion.clone() };
     const axis = new THREE.Vector3(1, 0, 0);
     g.inspect = { cap: f.cap, t: 0, from, axis, rest: f.cap.group.position.clone(), entry: f.entry, lines: f.lines, ruined: f.ruined, lost: f.lost, brand: f.brand, s: f.cap.group.scale.x,
@@ -4625,7 +4632,7 @@ async function main() {
     hud.setTapes(Math.max(0, pn), cassettes.total, !gone && (g.count >= 1 || cassettes.count > 0 || !!g.radioEarly), radio.player.mute || radio.player.vol <= 0);
     if (bagShown) {
       const items = bagList.map((it) => { const st = states.get(it.id) || prizeState(it, now); return { id: it.id, icon: it.icon, pic: it.picture || null, name: it.name, does: it.does || '', note: st.note, chip: st.chip, cls: st.bagCls, want: st.want }; });
-      hud.bag({ u: upright ? T.upright.bagX : small(T.bag.x, T.touch.bagX), peek: upright ? T.upright.bagPeek : T.bag.peek, size: upright ? T.upright.bagSize : small(T.bag.size, T.touch.bagSize), fan: upright ? T.upright.bagFan : 1, open: bagOpen, hot: mouse.inside && prizesFree() ? hud.bagHit(mouse.x, mouse.y) : null, badge: items.filter((x) => x.want).length, items });
+      hud.bag({ u: upright ? T.upright.bagX : small(T.bag.x, T.touch.bagX), peek: upright ? T.upright.bagPeek : T.bag.peek, size: upright ? T.upright.bagSize : small(T.bag.size, T.touch.bagSize), fan: upright ? T.upright.bagFan : 1, cols: upright ? 4 : 3, center: upright, open: bagOpen, hot: mouse.inside && prizesFree() ? hud.bagHit(mouse.x, mouse.y) : null, badge: items.filter((x) => x.want).length, items });
     } else hud.bag(null);
     const bucket = gone || bagOpen ? null : perk('bucket');      // (not while the backpack is open: the bucket itself is out then)
     hud.bucketCover(bucket ? bucket.picture || 'prizes/bucket.webp' : '');

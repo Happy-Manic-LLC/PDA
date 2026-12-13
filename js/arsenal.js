@@ -1,5 +1,8 @@
 // The BACKYARD ARSENAL: three things to shoot with in a round besides the flicked cap (or the slingshot).
-// - RAPID CAPPER: hold and it fires the caps in the jar, T.arms.capperRate a second, for as long as you hold. Each cap
+// - RAPID CAPPER: hold and it fires, T.arms.capperRate a second, for as long as you hold. It comes loaded with its own
+//   T.arms.capperLoad caps each round (the jar's caps are left for throwing), loaded when its rubber band is first used in
+//   the round. When the jar runs out with the capper still loaded, the round goes on with the capper in hand (and ends
+//   after T.arms.capperIdle seconds without firing). Each cap
 //   hits lighter than a flicked one, but a burst chews things up: chips and splinters fly, paper and plaster get holes,
 //   glass gets small cracks that join up, everything near rattles. It runs on RUBBER BANDS: a pack lasts
 //   T.arms.bandRounds rounds (the first burst of a round takes the round's turn of it).
@@ -55,14 +58,14 @@ export function createArsenal(ctx) {
   function ready(k, r) {
     if (k === 'cap') return true;
     if (!has(k)) return false;
-    if (k === 'capper') return (r?.capperOn || S.bands > 0 || free('capper')) && (r ? r.ammo > 0 : true);
+    if (k === 'capper') return r?.capperOn ? r.mag > 0 : S.bands > 0 || free('capper');
     if (k === 'grenade') { const b = nextGrenade(); return !!b && (b.free || S.tape > 0); }
     if (k === 'geyser') return (S.mint > 0 || free('geyser')) && ctx.fullBottles() > 0;
     return false;
   }
   // why it will not go (for the word over its button), or ''
   function why(k, r) {
-    if (k === 'capper') return r && r.ammo <= 0 ? 'NO CAPS LEFT' : !(r?.capperOn || S.bands > 0 || free('capper')) ? 'NO RUBBER BANDS' : '';
+    if (k === 'capper') return r?.capperOn ? (r.mag > 0 ? '' : 'IT IS EMPTY') : !(S.bands > 0 || free('capper')) ? 'NO RUBBER BANDS' : '';
     if (k === 'grenade') return !S.kept.length ? 'NO SHAKEN BOTTLES' : !(nextGrenade()?.free || S.tape > 0) ? 'NO DUCT TAPE' : '';
     if (k === 'geyser') return !(S.mint > 0 || free('geyser')) ? 'NO MINT-O' : ctx.fullBottles() <= 0 ? 'NO FULL BOTTLES' : '';
     return '';
@@ -81,7 +84,7 @@ export function createArsenal(ctx) {
     const list = [{ k: 'cap', name: ctx.slingshot() ? 'SLINGSHOT' : 'CAP', n: '', pic: ctx.slingshot() ? 'assets/img/prizes/slingshot.webp' : '' }];
     for (const k of ARMS) {
       if (!has(k)) continue;
-      const n = k === 'capper' ? (r?.capperOn ? 'ON' : free('capper') ? 'FREE' : S.bands > 0 ? `${S.bands}` : '0')
+      const n = k === 'capper' ? (r?.capperOn ? `${r.mag}` : free('capper') ? 'FREE' : S.bands > 0 ? `${S.bands}` : '0')
         : k === 'grenade' ? `×${S.kept.length}` : `×${S.mint + (S.taste.geyser || 0)}`;
       list.push({ k, name: ARM[k].name, n, pic: ARM[k].pic });
     }
@@ -133,7 +136,7 @@ export function createArsenal(ctx) {
   // ---------- a round ----------
   function roundStart(r) {
     r.arm = 'cap'; r.shotsArm = []; r.lobs = []; r.geysers = []; r.chew = {}; r.foamed = new Set(); r.drips = []; r.burst = 0; r.capAcc = 0;
-    r.capperOn = false; r.capperFree = false;
+    r.capperOn = false; r.capperFree = false; r.mag = 0; r.capIdle = 0; r.capperAuto = false;
     rowKey = '';
   }
   // the burst that ended: FULL AUTO counts it
@@ -142,7 +145,9 @@ export function createArsenal(ctx) {
   }
   function roundEnd(r) { endBurst(r); radio.short(false); rowKey = ''; drawRow(null); }
   // things in the air: the round waits for them before its card
-  const busy = (r) => !!(r && (r.shotsArm?.length || r.lobs?.length || r.geysers?.length));
+  // (and the RAPID CAPPER, in hand and still loaded, once the jar is empty: until it is fired out, or left alone a while)
+  const capperLeft = (r) => r.arm === 'capper' && ready('capper', r) && (r.capIdle || 0) < Math.max(2, T.arms.capperIdle);
+  const busy = (r) => !!(r && (r.shotsArm?.length || r.lobs?.length || r.geysers?.length || (r.ammo <= 0 && !r.held && capperLeft(r))));
   // foamed things pay double for the rest of the round
   const foamMult = (r, t) => (r?.foamed?.has(t?.id) ? Math.max(1, T.arms.foamPay) : 1);
 
@@ -162,6 +167,7 @@ export function createArsenal(ctx) {
     if (free('capper')) { S.taste.capper--; r.capperOn = true; r.capperFree = true; }
     else if (S.bands > 0) { S.bands--; S.bandRound = r.n; r.capperOn = true; }
     else return false;
+    r.mag = Math.max(1, Math.round(T.arms.capperLoad));      // loaded: its own caps for this round
     ctx.writeSave(); rowKey = '';
     if (r.capperFree) hud.roundPop(0.5, 0.7, 'FREE BURST!', 'this round is on the house', true, 'verdict');
     else if (S.bands === 0) hud.roundPop(0.5, 0.7, 'LAST RUBBER BAND', 'more in the grocery flyer', false, 'verdict');
@@ -175,21 +181,23 @@ export function createArsenal(ctx) {
     const A = T.arms, sp = A.capperSpread * H(), m = muzzle(r, aim);
     const x1 = clamp(aim.x + rand(-1, 1) * sp, 2, W() - 2), y1 = clamp(aim.y + rand(-1, 1) * sp, 2, H() - 2);
     r.shotsArm.push({ x0: m.x, y0: m.y, x1, y1, t: 0, dur: 0.12 + Math.hypot(x1 - m.x, y1 - m.y) / H() * 0.12, spin: rand(0, TAU) });
-    r.ammo--; r.shots++; r.burst++; r.kick = 1;
-    ctx.ammo(r.ammo);
+    r.mag--; r.shots++; r.burst++; r.kick = 1; r.capIdle = 0;
+    rowKey = '';
     sound.ratchet(0.9);
     for (let i = 0; i < 3; i++) fx.spark(m.x, m.y, Math.cos(m.ang + rand(-0.4, 0.4)) * rand(150, 380), Math.sin(m.ang + rand(-0.4, 0.4)) * rand(150, 380), rand(0.05, 0.12), '255,236,180', 1.4, 300);
     shake.add(0.012);
     ctx.buzz(8);
     if (r.burst === 1 && !r.firstBurstSaid) { r.firstBurstSaid = true; capWriter.did('arms:capper'); }
-    if (r.ammo <= 0) { endBurst(r); ctx.dropHeld(r); }
+    if (r.mag <= 0) { endBurst(r); hud.roundPop(0.5, 0.7, 'EMPTY', ctx.say('the RAPID CAPPER is fired out for this round'), false, 'verdict'); }
   }
   function capperUpdate(r, dt, aim) {
-    if (r.arm !== 'capper' || !r.pressing || !ctx.mouseDown() || r.phase !== 'play' || r.ammo <= 0) return;
+    if (r.arm !== 'capper' || r.phase !== 'play') return;
+    if (!r.pressing || !ctx.mouseDown()) { r.capIdle = (r.capIdle || 0) + dt; return; }
+    if (r.capperOn && r.mag <= 0) return;
     if (!ctx.pulledEnough(r)) return;      // (a thumb rests first: it fires once it is sliding toward a target)
     if (!capperGo(r)) { r.pressing = false; hud.roundPop(0.5, 0.78, 'NO RUBBER BANDS', ctx.say(need('capper')), false, 'verdict'); return; }
     r.capAcc += dt * T.arms.capperRate;
-    while (r.capAcc >= 1 && r.ammo > 0) { r.capAcc -= 1; fireCap(r, aim); }
+    while (r.capAcc >= 1 && r.mag > 0) { r.capAcc -= 1; fireCap(r, aim); }
   }
   // one cap from the RAPID CAPPER got there
   function capLanded(r, x, y) {
@@ -422,6 +430,11 @@ export function createArsenal(ctx) {
   function update(r, dt, aim) {
     drawRow(r);
     if (!r) return;
+    // the jar is empty but the RAPID CAPPER is still loaded (or has a band to load it): it comes up by itself, once
+    if (r.phase === 'play' && r.ammo <= 0 && !r.held && !r.capperAuto && r.arm !== 'capper' && has('capper') && ready('capper', r)) {
+      r.capperAuto = true; r.capIdle = 0; select('capper');
+      hud.roundPop(0.5, 0.7, 'RAPID CAPPER', ctx.say(r.capperOn ? `still loaded: ${r.mag} caps. Hold to fire` : 'loaded and ready: hold to fire'), true, 'verdict');
+    }
     capperUpdate(r, dt, aim || r.aimNow || { x: W() / 2, y: H() / 2 });
     if (r.kick) r.kick = Math.max(0, r.kick - dt * 14);
     // the RAPID CAPPER's caps in the air
