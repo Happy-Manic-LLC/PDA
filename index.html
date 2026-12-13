@@ -1889,6 +1889,11 @@
   html.upright #deck .phones small { white-space: normal; }
   html.upright.touch #frame.compact #deck .rack { display: flex; flex-wrap: wrap; justify-content: center; gap: .4em; }
   html.upright #deck .rack > * { flex: 0 0 calc(25% - .3em); min-width: 0; box-sizing: border-box; }
+  /* upright the announcement sits lower, under the top row, where sliding up by its own height (how it hides) no longer
+     takes it off the screen: there it is hidden outright until it shows, and fades as it goes */
+  html.upright #callout:not(.show):not(.hide) { visibility: hidden; }
+  html.upright #callout.hide { animation: uprCallOut .3s ease-in forwards; }
+  @keyframes uprCallOut { 0% { opacity: 1; transform: translate(-50%, 0) rotate(-1.5deg); } 100% { opacity: 0; visibility: hidden; transform: translate(-50%, -40%) rotate(2deg); } }
 </style>
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js", "lil-gui": "./vendor/lil-gui.esm.min.js" } }
