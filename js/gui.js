@@ -740,7 +740,7 @@ export function buildGui(sound, hooks = {}) {
     up.add(U, 'shake', 0, 1, 0.05).name('Caffeine shake shown on the bottle');
     up.add(U, 'legBounce', 0, 1, 0.05).name('Bouncing leg: how much');
     up.add(U, 'bounceHz', 0.3, 1, 0.05).name('Bouncing leg: how fast');
-    for (const [k, lo, hi] of [['toysY', 0.7, 0.98], ['toysX', 0.05, 0.6], ['toysGap', 0.05, 0.2], ['toySize', 0.5, 1.6], ['jarX', 0.5, 0.98], ['jarY', 0.7, 1], ['jarSize', 0.4, 1.4], ['bagX', 0, 0.4], ['bagSize', 0.2, 1], ['bagPeek', 0.2, 1]]) up.add(U, k, lo, hi, 0.005).name(`Desk: ${k}`);
+    for (const [k, lo, hi] of [['toysY', 0.7, 0.98], ['toysX', 0.05, 0.6], ['toysGap', 0.05, 0.2], ['toySize', 0.5, 1.6], ['jarX', 0.5, 0.98], ['jarY', 0.7, 1], ['jarSize', 0.4, 1.4], ['bagX', 0, 0.4], ['bagSize', 0.2, 1], ['bagPeek', 0.2, 1], ['bagFan', 1, 3.5]]) up.add(U, k, lo, hi, 0.005).name(`Desk: ${k}`);
     const ust = up.addFolder('The stage (tall phone, short phone)').close();
     for (const [o, w] of [[U.stage, 'tall'], [U.stageShort, 'short']]) for (const k of ['x0', 'y0', 'x1', 'y1']) ust.add(o, k, 0, 1, 0.005).name(`${w}: ${k}`).onChange(lay);
     const pf = ph.addFolder('Frame rate').close();

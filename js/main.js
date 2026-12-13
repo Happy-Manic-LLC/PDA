@@ -68,7 +68,6 @@ async function main() {
     // a phone gets the room at about 2000 pixels wide (tools/import-phone.html makes it); anything else, or no such file, the full one
     touch.phone ? loadImage('assets/img/room-v2-2k.webp').catch(() => loadImage('assets/img/room-v2.webp')) : loadImage('assets/img/room-v2.webp'),
     loadImage('assets/img/cap-sheet.png'),
-    sound.load('assets/audio'),
     prizes.load(),
     bottles.load(),
     dioko.load(),
@@ -78,6 +77,9 @@ async function main() {
     radio.init(),
     catalogue.load(),
   ]);
+  // the sound effects (about 8 MB, half of what the game needs to start) come in while the first picture is up, so a
+  // phone is not left on a black screen for them; a sound asked for before its file is in just does not play
+  sound.load('assets/audio').catch((e) => console.warn('Could not load the sounds', e));
   roomTone.setFiles(radio.list.ambience);
   cassettes.setup(radio.list.songs, bottles.types);   // every full song is a cassette single (js/cassettes.js)
   if (new URLSearchParams(location.search).get('kits') === 'demo') kits.demo(true, bottles.types);   // made-up label art, to try the layout
@@ -2554,6 +2556,7 @@ async function main() {
       const a = list[i], b = list[j];
       if (a.layer === 'room' || b.layer === 'room') continue;                      // the room is behind everything
       if (a.group && a.group === b.group) continue;                                // a row of buttons, a row of toys, a row of caps
+      if (upright && (a.group === 'fan' || b.group === 'fan') && [a, b].some((q) => q.layer === 'stage' || q.name === 'message strip')) continue;   // (upright the open backpack's things reach up over the stage and the strip: the player opened it, and a tap shuts it)
       if ((a.group === 'body' && b.name === 'body card') || (b.group === 'body' && a.name === 'body card')) continue;
       if (a.layer === 'stage' || b.layer === 'stage') { const o = a.layer === 'stage' ? b : a; if (o.onStage) continue; }
       else if (a.layer === 'desk' && b.layer === 'desk' && (a.onStage && b.onStage) && !(a.name === 'six-pack' && b.name === 'pack receipt')) continue;   // (the burst and a parcel lie on the catalogue)
@@ -4498,7 +4501,7 @@ async function main() {
     hud.setTapes(Math.max(0, pn), cassettes.total, !gone && (g.count >= 1 || cassettes.count > 0 || !!g.radioEarly), radio.player.mute || radio.player.vol <= 0);
     if (bagShown) {
       const items = bagList.map((it) => { const st = states.get(it.id) || prizeState(it, now); return { id: it.id, icon: it.icon, pic: it.picture || null, name: it.name, does: it.does || '', note: st.note, chip: st.chip, cls: st.bagCls, want: st.want }; });
-      hud.bag({ u: upright ? T.upright.bagX : small(T.bag.x, T.touch.bagX), peek: upright ? T.upright.bagPeek : T.bag.peek, size: upright ? T.upright.bagSize : small(T.bag.size, T.touch.bagSize), open: bagOpen, hot: mouse.inside && prizesFree() ? hud.bagHit(mouse.x, mouse.y) : null, badge: items.filter((x) => x.want).length, items });
+      hud.bag({ u: upright ? T.upright.bagX : small(T.bag.x, T.touch.bagX), peek: upright ? T.upright.bagPeek : T.bag.peek, size: upright ? T.upright.bagSize : small(T.bag.size, T.touch.bagSize), fan: upright ? T.upright.bagFan : 1, open: bagOpen, hot: mouse.inside && prizesFree() ? hud.bagHit(mouse.x, mouse.y) : null, badge: items.filter((x) => x.want).length, items });
     } else hud.bag(null);
     const bucket = gone || bagOpen ? null : perk('bucket');      // (not while the backpack is open: the bucket itself is out then)
     hud.bucketCover(bucket ? bucket.picture || 'prizes/bucket.webp' : '');

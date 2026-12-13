@@ -21,7 +21,7 @@
   /* the notch, the rounded corners and the bar at the bottom of a phone: resize() in js/main.js reads these four paddings */
   #safe { position: fixed; left: 0; top: 0; width: 0; height: 0; visibility: hidden; pointer-events: none;
     padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
-  #frame { position: absolute; overflow: hidden; overflow: clip; background: #000; }
+  #frame { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; overflow: clip; background: #000; }      /* (the whole window until js/main.js fits it to the picture: before that, the loading message has to show) */
   #stage { position: absolute; inset: 0; transform-origin: 50% 50%; }
   #stage canvas { display: block; width: 100%; height: 100%; cursor: none; touch-action: none; }
   #stage #fx { position: absolute; left: 0; top: 0; pointer-events: none; }      /* rockets, the slingshot: js/fxlayer.js */
@@ -581,7 +581,8 @@
   html:not(.touch) .touchOnly { display: none !important; } html.touch .mouseOnly { display: none !important; }
   html.touch #tabtip { display: none; }
   #tabtip { position: absolute; right: 1.2%; bottom: 1.5%; font-family: system-ui, sans-serif; font-size: 11px; opacity: .45; }
-  #loading { position: absolute; inset: 0; display: grid; place-items: center; color: #fff3d6; font-size: 22px; }
+  #loading { position: absolute; inset: 0; display: grid; place-items: center; padding: 0 8%; text-align: center; color: #fff3d6; font: 22px/1.4 Impact, 'Arial Black', sans-serif; letter-spacing: .04em; animation: loadPulse 1.6s ease-in-out infinite alternate; }
+  @keyframes loadPulse { from { opacity: .45; } to { opacity: 1; } }
   /* the page for a browser that will not start WebGL 2 (cantDraw in js/main.js): over everything, sized by the window
      (the frame's own sizes are not set yet), and it scrolls on a small screen */
   #nogl { position: fixed; inset: 0; z-index: 1000; overflow-y: auto; -webkit-overflow-scrolling: touch; background: #0d0806; color: #fff3d6;
@@ -1808,11 +1809,13 @@
   html.upright.touch #frame.compact #bladder.full .go { left: 50%; top: calc(100% + .5em); bottom: auto; transform: translateX(-50%) rotate(-3deg); }
   html.upright.touch #frame.compact #bladder.full .cover { display: none; }
   /* the buttons: one row of round ones along the bottom edge, between the backpack and the jar */
-  html.upright #btnRow, html.upright #btnRowR, html.upright.touch #frame.compact :is(#btnRow, #btnRowR) { top: auto; right: auto; bottom: 1.1%; width: auto; gap: 4px; font-size: 8px; transform: none; }
-  html.upright #btnRow { left: calc(50% - 118px); }
-  html.upright #btnRowR { left: calc(50% - 70px); }
-  html.upright :is(#btnRow, #btnRowR) > button, html.upright #hud :is(#btnRow, #btnRowR) > button { width: 44px; height: 44px; min-width: 44px; padding: 0; border-radius: 50%; line-height: 1.05; letter-spacing: 0; }
-  html.upright :is(#btnRow, #btnRowR) > button::after { min-height: 44px; }
+  /* (the buttons stand right of the backpack and as big as the width allows, up to 60 pixels: --ub) */
+  html.upright #frame { --ub: min(60px, calc((76.5vw - 20px) / 5)); }
+  html.upright #btnRow, html.upright #btnRowR, html.upright.touch #frame.compact :is(#btnRow, #btnRowR) { top: auto; right: auto; bottom: 1.1%; width: auto; gap: 5px; font-size: calc(var(--ub) * .165); transform: none; }
+  html.upright #btnRow { left: 21.5%; }
+  html.upright #btnRowR { left: calc(21.5% + var(--ub) + 5px); }
+  html.upright :is(#btnRow, #btnRowR) > button, html.upright #hud :is(#btnRow, #btnRowR) > button { width: var(--ub); height: var(--ub); min-width: var(--ub); padding: 0; border-radius: 50%; line-height: 1.05; letter-spacing: 0; }
+  html.upright :is(#btnRow, #btnRowR) > button::after { min-height: var(--ub); }
   html.upright :is(#btnRow, #btnRowR) .n { font-size: 1.05em; }
   html.upright #hud :is(#btnRow, #btnRowR) > .gear { font-size: .92em; }
   /* the message strip: across the screen, just above the things on the desk; two lines if it needs them */
@@ -1873,7 +1876,19 @@
   html.upright #hud.bagOpen .prz:not(.far) { opacity: 0; pointer-events: none; transition: opacity .2s; }
   /* upright on a shorter phone (375 × 667): the top row takes more of the height, so what sits under it goes lower */
   @media (min-aspect-ratio: 10/19) { html.upright #callout, html.upright #callout.aside { top: 20.6%; } html.upright #capDare, html.upright #frame.compact #capDare { top: 18.4%; }
-    html.upright #strip, html.upright.touch #frame.compact #strip { bottom: 19.5%; } }
+    html.upright #strip, html.upright.touch #frame.compact #strip { bottom: 19.5%; max-width: 66%; } }      /* (narrower: on a shorter phone the jar comes up beside it) */
+  /* upright, the tape deck: the width of the screen. The door and the display side by side (no speakers), the stripes left
+     out of the top, and the ten tapes four to a row (the last two in the middle); it scrolls if it is taller than the screen */
+  html.upright.touch #frame.compact #deck .unit { font-size: 1.32em; width: 98%; padding: .6em .8em .7em; }
+  html.upright #deck .head { gap: .6em; } html.upright #deck .stripes { display: none; } html.upright #deck .ttl { flex: 1; letter-spacing: .18em; }
+  html.upright.touch #frame.compact #deck .face { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .7em; }
+  html.upright #deck .face .spk { display: none; }
+  html.upright #deck .face .door { height: auto; aspect-ratio: 1.45; }
+  html.upright #deck .lcd { padding: .4em .55em .45em; }
+  html.upright.touch #frame.compact #deck .btns { flex-direction: column; gap: .35em; } html.upright #deck .btns > * { min-width: 0; }
+  html.upright #deck .phones small { white-space: normal; }
+  html.upright.touch #frame.compact #deck .rack { display: flex; flex-wrap: wrap; justify-content: center; gap: .4em; }
+  html.upright #deck .rack > * { flex: 0 0 calc(25% - .3em); min-width: 0; box-sizing: border-box; }
 </style>
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js", "lil-gui": "./vendor/lil-gui.esm.min.js" } }

@@ -483,10 +483,10 @@ export const DEFAULTS = {
     // row; above it the backpack (left corner), the jar (right corner), and the toys and winning caps between them.
     stage: { x0: 0.16, y0: 0.205, x1: 0.84, y1: 0.775 },
     stageShort: { x0: 0.16, y0: 0.27, x1: 0.84, y1: 0.75 },     // (a phone not much taller than it is wide doubled, like 375 × 667: the top row takes more of it)   // the stage: the bottle, the cap held up, the six-pack, the receipt
-    toysX: 0.27, toysGap: 0.1, toysY: 0.875, toySize: 1.05,
-    jarX: 0.875, jarY: 0.955, jarSize: 0.82,
-    bagX: 0.085, bagSize: 0.44, bagPeek: 0.6,
-    capRow: { x: 0.62, y: 0.885, gap: 0.062, size: 0.62, max: 2 },
+    toysX: 0.27, toysGap: 0.1, toysY: 0.862, toySize: 1.05,
+    jarX: 0.885, jarY: 0.885, jarSize: 0.62,      // (in the row above the buttons, at its right end)
+    bagX: 0.1, bagSize: 0.56, bagPeek: 0.6, bagFan: 2.4,     // bagFan: how big the things are when it is open, against the bag
+    capRow: { x: 0.6, y: 0.885, gap: 0.062, size: 0.62, max: 2 },
   },
   // how much is drawn when the frame rate drops (js/main.js: updateQuality)
   perf: {

@@ -564,6 +564,8 @@ export class Hud {
     const cls = `on${o.open ? ' open' : ''}${o.hot === 'bag' ? ' hot' : ''}`;
     if (e._cls !== cls) { e.className = cls; e._cls = cls; }
     e.style.left = `${(o.u * 100).toFixed(2)}%`; e.style.top = '100%'; e.style.setProperty('--size', o.size || 1); e.style.setProperty('--peek', (o.peek || 0.45).toFixed(3));
+    const fk = o.fan || 1;      // (the things in it drawn bigger than the bag itself: a phone held upright)
+    if (fan.style.fontSize !== `${fk}em`) fan.style.fontSize = `${fk}em`;
     const set = (el, t) => { if (el.textContent !== t) el.textContent = t; };
     set(e.querySelector('.bdg'), o.badge ? String(o.badge) : '');
     set(e.querySelector('.tag'), o.open ? 'click a thing to use it' : 'YOUR BACKPACK: reach in (I)');
@@ -577,7 +579,7 @@ export class Hud {
     const tip = e.querySelector('.tip');
     tip.classList.toggle('on', !!hot);
     if (hot) {
-      tip.style.left = `${e._tip.x.toFixed(2)}em`; tip.style.top = `${(e._tip.y - (29.65 * (o.peek || 0.45) - 3)).toFixed(2)}em`;
+      tip.style.left = `${(e._tip.x * fk).toFixed(2)}em`; tip.style.top = `${(e._tip.y * fk - (29.65 * (o.peek || 0.45) - 3)).toFixed(2)}em`;
       set(tip.querySelector('b'), hot.name || ''); set(tip.querySelector('span'), hot.does || ''); set(tip.querySelector('i'), this.words ? this.words(hot.note || '') : hot.note || '');
     }
   }
