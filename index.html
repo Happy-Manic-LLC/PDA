@@ -1985,6 +1985,18 @@
   #catalogue .groc:hover { filter: brightness(1.1); }
   html.upright #catalogue.single .ttl { display: none; }
   html.upright #catalogue.single .top { justify-content: space-between; }
+
+  /* ---------- the tuning panel on a phone (js/gui.js) ---------- */
+  /* ?debug on the address puts a TUNING button at the top middle (a phone has no Tab key) */
+  #tuneBtn { position: fixed; z-index: 1002; top: env(safe-area-inset-top, 0px); left: 50%; transform: translateX(-50%); min-width: 5.5em; min-height: 32px; padding: 0 .9em;
+    font: 800 12px/32px system-ui, sans-serif; letter-spacing: .08em; color: #fff; background: rgba(20,20,28,.72); border: 1px solid rgba(255,255,255,.35); border-top: 0;
+    border-radius: 0 0 .6em .6em; cursor: pointer; touch-action: manipulation; }
+  #tuneBtn.on { left: 0; transform: none; border-radius: 0 0 .6em 0; background: #2a6cd6; }      /* (open: in the corner, clear of the panel, to shut it) */
+  /* the panel: no wider than the screen, its own scroll for a finger, and clear of the notch */
+  html body > .lil-gui.lil-auto-place { width: min(var(--width, 330px), 94vw); top: env(safe-area-inset-top, 0px); max-height: calc(100% - env(safe-area-inset-top, 0px)); }
+  html.touch body > .lil-gui.lil-auto-place { right: 0; }
+  html body .lil-gui.lil-root > .lil-children { touch-action: pan-y; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  html.touch .lil-gui { -webkit-user-select: text; user-select: text; }
 </style>
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js", "lil-gui": "./vendor/lil-gui.esm.min.js" } }

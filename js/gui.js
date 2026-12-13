@@ -954,5 +954,14 @@ export function buildGui(sound, hooks = {}) {
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Tab' || e.key === '`') { e.preventDefault(); toggle(); }
   });
+  // A phone has no Tab key: with ?debug on the address a small TUNING button at the top opens and shuts the panel.
+  // Without ?debug it is not there at all, so players never see it.
+  if (new URLSearchParams(location.search).has('debug')) {
+    const b = document.createElement('button');
+    b.id = 'tuneBtn'; b.textContent = 'TUNING';
+    for (const ev of ['pointerdown', 'pointerup']) b.addEventListener(ev, (e) => e.stopPropagation());
+    b.addEventListener('click', (e) => { e.stopPropagation(); b.blur(); toggle(); b.classList.toggle('on', !gui._hidden); });
+    document.body.appendChild(b);
+  }
   return gui;
 }
