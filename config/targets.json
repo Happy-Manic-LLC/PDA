@@ -10,22 +10,38 @@
     "say: the line that pops up.",
     "react, for kinds: rock (wobbles on its base), hop (jumps), swing (hangs from the top), flicker (a light sputters out), deflate (sags slowly), shatter (breaks at once), static (hop, and its screen flickers for the rest of the round).",
     "react, for targets: jiggle, swing, spin, flicker, static or squash (the picture itself is bent for a moment).",
-    "shadow: how strong the soft shadow under this kind is (1 = normal, 0 = none)."
+    "shadow: how strong the soft shadow under this kind is (1 = normal, 0 = none).",
+    "label, for kinds: what Mom writes on its cardboard stand-in, once it has been replaced three times (js/wear.js draws it).",
+    "soft, for targets: a cap that lands on it leaves no dent or crack (the bed).",
+    "momFirst: the note Mom tapes on the wall the first time she replaces something. momNotes: the ones after, in turn. A note may be { text, if: a kind } (only when that kind was among what she replaced) or { text, cardboard: true } (only when something came back as cardboard). '- MOM' is signed under each one."
+  ],
+  "momFirst": "FIXED IT. AGAIN.",
+  "momNotes": [
+    "WE ARE TALKING ABOUT THIS LATER.",
+    { "text": "WHY IS THE LAMP WET.", "if": "lamp" },
+    "I FOUND THE DUCT TAPE. I AM KEEPING THE DUCT TAPE.",
+    { "text": "THAT WAS YOUR GRANDMOTHER'S MUG.", "if": "mug" },
+    "I AM NOT MAD. I AM DISAPPOINTED. ALSO MAD.",
+    { "text": "THE TV IS CARDBOARD NOW. YOU DID THIS.", "if": "tv", "cardboard": true },
+    "STOP THROWING THINGS AT THE NICE ROOM.",
+    { "text": "IT WAS A PARTICIPATION TROPHY. IT PARTICIPATED.", "if": "trophy" },
+    { "text": "CARDBOARD. THAT IS WHAT YOU GET NOW.", "cardboard": true },
+    "WHO IS 'THE MANAGEMENT' AND WHY DO THEY WRITE ON BOTTLE CAPS."
   ],
   "firstBonus": 100,
   "brokenPoints": 0.1,
   "kinds": {
-    "neon": { "name": "NEON JET SIGN", "points": 250, "sounds": ["glass", "shards"], "say": "BZZT!", "react": "flicker", "shadow": 0 },
-    "trophy": { "name": "TROPHY", "points": 200, "sounds": ["metal", "metal_ping"], "say": "PING!", "react": "rock" },
-    "mug": { "name": "COFFEE MUG", "points": 180, "sounds": ["glass", "shards"], "say": "NO MORE COFFEE!", "react": "shatter" },
-    "lamp": { "name": "DESK LAMP", "points": 150, "sounds": ["metal", "glass"], "say": "LIGHTS OUT!", "react": "rock" },
-    "bottle": { "name": "EMPTY BOTTLE", "points": 125, "sounds": ["glass", "shards"], "say": "SMASH!", "react": "shatter" },
-    "globe": { "name": "GLOBE", "points": 120, "sounds": ["metal"], "say": "AROUND THE WORLD!", "react": "rock" },
-    "poster": { "name": "THE JET POSTER", "points": 100, "sounds": ["hit_generic"], "say": "RIGHT IN THE JET!", "react": "swing", "shadow": 0.6 },
-    "boombox": { "name": "BOOMBOX", "points": 80, "sounds": ["crash"], "say": "TURN IT UP!", "react": "hop" },
-    "tv": { "name": "THE TV", "points": 75, "sounds": ["glass", "tv_on"], "loop": "tv_static_loop", "loopEnd": "tv_off", "say": "CHANNEL CHANGED!", "react": "static" },
-    "crate": { "name": "CRATE OF EMPTIES", "points": 90, "sounds": ["wood", "glass"], "say": "CLINK!", "react": "rock" },
-    "chair": { "name": "BLOW-UP CHAIR", "points": 50, "sounds": ["puncture", "squeak", "deflate"], "say": "PSSSSHH...", "react": "deflate" }
+    "neon": { "label": "NEON SIGN", "name": "NEON JET SIGN", "points": 250, "sounds": ["glass", "shards"], "say": "BZZT!", "react": "flicker", "shadow": 0 },
+    "trophy": { "label": "TROPHY", "name": "TROPHY", "points": 200, "sounds": ["metal", "metal_ping"], "say": "PING!", "react": "rock" },
+    "mug": { "label": "MUG", "name": "COFFEE MUG", "points": 180, "sounds": ["glass", "shards"], "say": "NO MORE COFFEE!", "react": "shatter" },
+    "lamp": { "label": "LAMP", "name": "DESK LAMP", "points": 150, "sounds": ["metal", "glass"], "say": "LIGHTS OUT!", "react": "rock" },
+    "bottle": { "label": "BOTTLE", "name": "EMPTY BOTTLE", "points": 125, "sounds": ["glass", "shards"], "say": "SMASH!", "react": "shatter" },
+    "globe": { "label": "GLOBE", "name": "GLOBE", "points": 120, "sounds": ["metal"], "say": "AROUND THE WORLD!", "react": "rock" },
+    "poster": { "label": "POSTER", "name": "THE JET POSTER", "points": 100, "sounds": ["hit_generic"], "say": "RIGHT IN THE JET!", "react": "swing", "shadow": 0.6 },
+    "boombox": { "label": "RADIO", "name": "BOOMBOX", "points": 80, "sounds": ["crash"], "say": "TURN IT UP!", "react": "hop" },
+    "tv": { "label": "TV", "name": "THE TV", "points": 75, "sounds": ["glass", "tv_on"], "loop": "tv_static_loop", "loopEnd": "tv_off", "say": "CHANNEL CHANGED!", "react": "static" },
+    "crate": { "label": "CRATE", "name": "CRATE OF EMPTIES", "points": 90, "sounds": ["wood", "glass"], "say": "CLINK!", "react": "rock" },
+    "chair": { "label": "CHAIR", "name": "BLOW-UP CHAIR", "points": 50, "sounds": ["puncture", "squeak", "deflate"], "say": "PSSSSHH...", "react": "deflate" }
   },
   "targets": [
     { "id": "fridge", "name": "MINI FRIDGE", "rect": [0.687, 0.205, 0.772, 0.45], "points": 60, "sounds": ["metal"], "say": "DONK!", "react": "jiggle" },
@@ -35,6 +51,6 @@
     { "id": "dresser", "name": "DRESSER", "rect": [0.82, 0.3, 1, 0.53], "points": 30, "sounds": ["wood"], "say": "KNOCK KNOCK!", "react": "jiggle" },
     { "id": "window", "name": "WINDOW", "rect": [0, 0, 0.17, 0.25], "points": 25, "sounds": ["tink"], "say": "TINK!", "react": "jiggle" },
     { "id": "posters", "name": "THE POSTERS", "rect": [0.182, 0, 0.474, 0.23], "points": 20, "sounds": ["thud"], "say": "THWAP!", "react": "swing" },
-    { "id": "bed", "name": "THE BED", "rect": [0.13, 0.21, 0.535, 0.5], "points": 10, "sounds": ["thud"], "say": "LOST IN THE BLANKETS", "react": "squash" }
+    { "id": "bed", "name": "THE BED", "rect": [0.13, 0.21, 0.535, 0.5], "points": 10, "sounds": ["thud"], "say": "LOST IN THE BLANKETS", "react": "squash", "soft": true }
   ]
 }

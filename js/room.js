@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { T } from './tuning.js';
 import { spriteTexture, spriteMaterial, shadowMaterial } from './backdrop.js';
+import { taped, cardboard } from './wear.js';
 
 const loadImage = (src) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Could not load ' + src)); i.src = src; });
 const getJson = (url) => fetch(`${url}?v=${Date.now()}`, { cache: 'no-store' }).then((r) => r.json());
@@ -48,6 +49,7 @@ class Thing {
     this.room = room; this.d = d;     // d is the layout entry; the editor changes it in place
     this.sprite = room.sprites[d.sprite];
     this.broken = false; this.anim = null; this.hi = 0; this.hitAt = -9; this.preview = false;
+    this.wear = 0;        // how many times it has been replaced: 1, 2 taped up, 3 cardboard (js/damage.js; setWear)
     const st = this.sprite.states;
     this.group = new THREE.Group(); this.rotor = new THREE.Group(); this.group.add(this.rotor);
     this.meshB = new THREE.Mesh(QUAD, spriteMaterial(room.tex[st.broken.file]));
@@ -64,15 +66,30 @@ class Thing {
   get isThing() { return true; }
   get id() { return this.d.id; }
   get kind() { return this.d.sprite; }
-  get info() { return this.room.kinds[this.d.sprite] || {}; }
-  get name() { const n = this.info.name || this.d.sprite.toUpperCase(); return this.broken ? `${n} (BROKEN)` : n; }
-  get points() { const p = this.info.points || 0; return this.broken ? Math.max(5, Math.round(p * this.room.brokenPoints)) : p; }
+  // (a cardboard one is a different thing to hit: it pays less, sounds like cardboard, and only rocks)
+  get info() {
+    const i = this.room.kinds[this.d.sprite] || {};
+    return this.wear >= 3 ? { ...i, sounds: ['thud', 'hit_generic'], loop: null, loopEnd: null, say: 'IT\'S CARDBOARD', react: 'rock' } : i;
+  }
+  get label() { return this.room.kinds[this.d.sprite]?.label || this.d.sprite.toUpperCase(); }
+  get name() {
+    const n = this.wear >= 3 ? `CARDBOARD ${this.label}` : (this.info.name || this.d.sprite.toUpperCase()) + (this.wear ? ' (TAPED)' : '');
+    return this.broken ? `${n} (BROKEN)` : n;
+  }
+  // each repair step pays a little less (T.damage.wearPay)
+  get points() {
+    const p = (this.info.points || 0) * Math.max(0.1, 1 - (T.damage?.wearPay ?? 0.15) * this.wear);
+    return this.broken ? Math.max(5, Math.round(p * this.room.brokenPoints)) : Math.round(p);
+  }
   get say() { return this.broken ? 'ALREADY BROKEN' : this.info.say || 'HIT!'; }
   get sounds() { return this.info.sounds || ['thud']; }
   get react() { return this.info.react || 'rock'; }
   get shown() { return this.broken || this.preview; }   // which picture is up (the editor can preview the destroyed one)
-  get state() { return this.sprite.states[this.shown ? 'broken' : 'intact']; }
-  get nudge() { return (this.shown && this.room.layout.nudge?.[this.d.sprite]) || [0, 0]; }
+  // its broken state: a cardboard one keeps its own outline (its broken picture is drawn from the intact one)
+  get bstate() { return this.wear >= 3 ? this.sprite.states.intact : this.sprite.states.broken; }
+  get state() { return this.shown ? this.bstate : this.sprite.states.intact; }
+  get bnudge() { return this.wear >= 3 ? [0, 0] : this.room.layout.nudge?.[this.d.sprite] || [0, 0]; }
+  get nudge() { return this.shown ? this.bnudge : [0, 0]; }
   get pivot() { const b = this.sprite.states.intact.box; return this.react === 'swing' ? [(b[0] + b[2]) / 2, b[1]] : [0, 0]; }
 
   // picture fraction <-> this thing's own units (its intact height = 1, from where it stands, y down)
@@ -105,6 +122,18 @@ class Thing {
     return true;
   }
   repair() { this.broken = false; this.anim = null; this.hitAt = -9; this.pose(0); }
+  // knocked over while you were away (a saved broken thing, put back as it was when the page opens): no animation
+  breakQuiet() { this.broken = true; this.anim = null; this.pose(0); }
+  // the replacement it is on: its pictures are swapped for the taped or cardboard ones (drawn once, kept by the room)
+  setWear(n) {
+    n = clamp(Math.round(n) || 0, 0, 3);
+    this.wear = n;
+    const st = this.sprite.states, uI = this.meshI.material.uniforms, uB = this.meshB.material.uniforms;
+    uI.map.value = n ? this.room.wearTex(this, n, false) : this.room.tex[st.intact.file];
+    uB.map.value = n >= 3 ? this.room.wearTex(this, n, true) : this.room.tex[st.broken.file];
+    this.pose(0);
+    this.room.backdrop.dirty = true;
+  }
 
   // set everything from the current state and animation; returns true while it's still moving
   pose(now) {
@@ -129,20 +158,20 @@ class Thing {
     this.rotor.position.set(P[0], -P[1] + dy, 0);
     this.rotor.rotation.z = rot;
     this.rotor.scale.setScalar(sc);
-    const nb = this.room.layout.nudge?.[d.sprite] || [0, 0];
+    const nb = this.bnudge, bst = this.bstate;
     const set = (mesh, b, n, squash) => {
       const bw = b[2] - b[0], bh = (b[3] - b[1]) * squash;
       mesh.scale.set(bw, bh, 1);
       mesh.position.set((b[0] + b[2]) / 2 + n[0] - P[0], -(b[3] + n[1] - bh / 2) + P[1], 0);
     };
     set(this.meshI, st.intact.box, [0, 0], sy);
-    set(this.meshB, st.broken.box, nb, 1);
+    set(this.meshB, bst.box, nb, 1);
     const flash = Math.max(0, 0.55 * Math.exp(-(now - this.hitAt) * 14));
     this.meshI.visible = k < 0.999; this.meshB.visible = k > 0.001;
     this.meshI.material.uniforms.opacity.value = 1 - k;
     for (const m of [this.meshI, this.meshB]) { const u = m.material.uniforms; u.hi.value = this.hi; u.flash.value = flash; u.tint.value = tint; }
     // the shadow follows the state it's in
-    const cur = k > 0.5 ? st.broken : st.intact, n = k > 0.5 ? nb : [0, 0], f = d.flip ? -1 : 1;
+    const cur = k > 0.5 ? bst : st.intact, n = k > 0.5 ? nb : [0, 0], f = d.flip ? -1 : 1;
     const strength = (T.round.shadow ?? 0.5) * (this.info.shadow ?? 1);
     const su = this.shadow.material.uniforms;
     this.shadow.visible = strength > 0.001;
@@ -173,6 +202,8 @@ export class Room {
     this.backdrop = backdrop;
     this.sprites = {}; this.kinds = {}; this.bg = []; this.things = [];
     this.tex = {}; this.sil = {}; this.blob = blobTexture();
+    this.worn = {};             // the taped and cardboard pictures, made when first needed (js/wear.js)
+    this.wearOf = null;         // (main.js) id -> the replacement step it is on, for things made by setLayout
     this.layout = { things: [], nudge: {} };
     this.firstBonus = 0; this.brokenPoints = 0.1;
     this.live = false;          // a shooting round is on
@@ -197,6 +228,7 @@ export class Room {
     this.bg = (j.targets || []).map((t) => ({ kind: t.id, sounds: t.sound ? [t.sound] : ['thud'], ...t }));
     this.firstBonus = j.firstBonus || 0;
     this.brokenPoints = j.brokenPoints ?? 0.1;
+    this.momFirst = j.momFirst || ''; this.momNotes = j.momNotes || [];      // Mom's notes on the wall (js/main.js, momFixed)
   }
 
   setLayout(layout) {
@@ -206,7 +238,19 @@ export class Room {
     const all = (layout.things || []).map((d) => ({ ...d }));
     this.layout = { ...layout, things: all.filter((d) => this.sprites[d.sprite]), waiting: all.filter((d) => !this.sprites[d.sprite]), nudge: { ...(layout.nudge || {}) } };
     for (const d of this.layout.things) this.things.push(new Thing(this, d));
+    if (this.wearOf) for (const t of this.things) { const n = this.wearOf(t.id); if (n) t.setWear(n); }
     this.backdrop.dirty = true;
+  }
+  // a thing's taped (n 1, 2) or cardboard (3) picture; broken: the knocked-about cardboard one
+  wearTex(t, n, broken) {
+    const key = `${t.kind}|${n}|${broken ? 1 : 0}`;
+    if (this.worn[key]) return this.worn[key];
+    const img = this.tex[t.sprite.states.intact.file]?.image;
+    if (!img) return this.tex[t.sprite.states[broken ? 'broken' : 'intact'].file];
+    let seed = 0; for (const ch of t.kind) seed = (seed * 31 + ch.charCodeAt(0)) % 9973;
+    const max = this.small ? 512 : 768;
+    const c = n >= 3 ? cardboard(img, t.label, seed, max, broken) : taped(img, n, seed, max);
+    return (this.worn[key] = spriteTexture(c));
   }
   add(sprite, x = 0.5, y = 0.3) {
     let n = 1; while (this.things.some((t) => t.id === `${sprite}${n}`)) n++;
@@ -238,6 +282,7 @@ export class Room {
     if (!target.isThing) { this.backdrop.react(target.react || 'jiggle', target.rect, now); return false; }
     const broke = target.hit(now);
     this.backdrop.dirty = true;
+    if (broke) this.onBroke?.(target);     // (js/damage.js: it is replaced, a step worse, before the next round)
     return broke;
   }
   repairAll() {

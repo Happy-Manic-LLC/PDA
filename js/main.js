@@ -35,6 +35,7 @@ import { petFrame, showPet, PET_ACT } from './pet.js';
 import { touch } from './touch.js';
 import { fitBurst } from './fit.js';
 import { Feedback } from './feedback.js';
+import { Damage } from './damage.js';
 
 const $ = (id) => document.getElementById(id);
 const frameEl = $('frame'), stageEl = $('stage');
@@ -492,12 +493,12 @@ async function main() {
     minutes: (performance.now() - session.t0) / 60000, hour: new Date().getHours(),
     monitor: beat.on ? 1 : 0, rounds: T.round.enabled ? 1 : 0, bladderOn: T.feel.bladderRun && g.bladderShown ? 1 : 0,
     mixed: new Set(g.pack.slots.map((s) => s.type.id)).size > 1 ? 1 : 0, catalogueOut: 1,
-    jarSize: Math.round(T.round.jarSize), tapeNeed: cassettes.need, deposit: Math.round(T.feel.depositCents),
+    shootMin: shootMin(), damage: Math.round(save.room?.meter || 0), tapeNeed: cassettes.need, deposit: Math.round(T.feel.depositCents),
     owns: catalogue.data ? catalogue.ownedItems().map((it) => it.id) : [], standing: room.things.filter((t) => !t.broken).map((t) => t.kind), brand: g.bottle?.type?.id, seen: Object.keys(save.seenTypes || {}),
     dioko: machineOpened(),
   });
   // what a cap's placeholders print ({count}, {total}, {slips}, {streak}, {brand}, {days}; {time} and {nth} fill themselves)
-  const capFill = (type, more = {}) => ({ count: g.count, total: everOpened() + 1, slips: capWriter.slips, streak: talk.cleanRow, brand: capBrand(type), days: capWriter.days, ...more });
+  const capFill = (type, more = {}) => ({ count: g.count, total: everOpened() + 1, slips: capWriter.slips, streak: talk.cleanRow, brand: capBrand(type), days: capWriter.days, thing: save.room?.cardThing || 'TV', ...more });
   function talkBack(kind, foamOver) {
     const b = g.bottle, e = b.entry, type = b.type;
     if (kind === 'sloppy') { talk.sloppyRow++; talk.cleanRow = 0; }
@@ -1231,7 +1232,7 @@ async function main() {
     const L = g.inspect?.ruined ? 'Soaked! Can\'t read it.' : 'Loser!';      // (a foam-over's cap is a loser too: say why)
     // a full jar you have been ignoring: said wherever the jar is in sight and nothing else needs saying (a phone's jar
     // is out of the way while a bottle is up, so not then)
-    const nudge = jarNudge() && g.firstOpenDone, N = "The jar is full. Click the paper target on it: GO SHOOTIN'!";
+    const nudge = jarNudge() && g.firstOpenDone, N = 'Caps in the jar to throw: click SHOOT! on the jar for a shooting round';
     if (g.state === 'ready' && g.bottle.hand && !g.bottle.open && !save.taught.hand) setHint('Twist it. Circles. Like a jar.');
     else if (g.state === 'ready' && g.bottle.hand && !g.bottle.open && g.bottle.twist.slips > 0) setHint(touch.on ? 'Turn it in slow circles, counter-clockwise' : 'Hold the button on the cap and turn it in slow circles, counter-clockwise');
     else if (g.state === 'ready' && g.bottle.stuck > 0 && !g.bottle.open) setHint('The cap is rusted on: lever it again');
@@ -1241,7 +1242,7 @@ async function main() {
     else if (settling()) setHint('');
     else if (g.state === 'inspect' && isLoser(g.inspect) && petNow() && !petNow().happy) setHint(`${L} Click your hungry pet to feed it, or anywhere else ${T.round.enabled && jarRoom() ? 'for the cap jar' : 'to put it down'}`);
     else if (g.state === 'inspect') setHint(canFling() ? (touch.on ? `${L} Hold, drag to aim at something in the room, let go to throw it (or just tap to put it down)` : `${L} Hold the button, aim at something in the room, let go to throw it (or just click to put it down)`)
-      : T.round.enabled && isLoser(g.inspect) ? (jarRoom() ? `${L} Click to toss it in the cap jar${nudge ? " (or click the target on it: GO SHOOTIN'!)" : ''}` : `${L} The jar is packed: click to put it down${nudge ? ", or click the target on the jar: GO SHOOTIN'!" : ''}`) : 'Click to put it down');
+      : T.round.enabled && isLoser(g.inspect) ? (jarRoom() ? `${L} Click to toss it in the cap jar${nudge ? ' (or click SHOOT! on it)' : ''}` : `${L} The jar is packed: click to put it down${nudge ? ', or click SHOOT! on the jar' : ''}`) : 'Click to put it down');
     else setHint(nudge ? N : '');
   }
   hintForState();
@@ -1655,7 +1656,7 @@ async function main() {
     // the opener stands up for the next few bottles after a GRANDPA'S ORIGINAL (see updateOpener)
     if (g.perky > 0) g.perky--;
     if (g.bottle?.type?.rule === 'rusty') g.perky = Math.max(0, Math.round(T.rules.grandpaPerk ?? 2));
-    // a full jar waiting on you: count the bottles, and once there have been enough, say so on every one
+    // a jar ready to shoot waiting on you: count the bottles, and once there have been enough, say so on every one
     if (roundReady()) save.jarWait = (save.jarWait || 0) + 1;      // (the hint line says so once it is enough: hintForState)
     updateCount();
     g.pack.opened++;
@@ -2960,6 +2961,41 @@ async function main() {
     setTimeout(() => refreshProgress(), 400);
   }
 
+  // ---------- the room remembers (js/damage.js) ----------
+  // A thing broken in a round is replaced before the next one, each time a step worse (taped, taped again, cardboard),
+  // and each step pays less. Scorch marks, dents and cracks stay for good. The bedroom damage meter adds it all up.
+  room.small = touch.phone;
+  const damage = new Damage(backdrop, room, { small: touch.phone });
+  save.room = damage.bind(save.room || {});
+  room.onBroke = (t) => damage.broke(t);
+  damage.onMeter = (now, was) => {
+    hud.setDamage(now);
+    if (now >= 50 && was < 50) capWriter.did('room:half', null, 8);
+    if (now >= 100 && was < 100) {
+      capWriter.did('room:totalled', null, 8);
+      if (!g.round) hud.callout({ title: 'BEDROOM: TOTALLED', sub: 'THE DAMAGE METER IS FULL', fine: 'Nothing more happens to it yet. The next room comes later.', win: false, hold: 3.4 });
+    }
+  };
+  hud.setDamage(damage.meter);
+  // Mom has replaced what you broke: her note goes up on the wall (the first time: FIXED IT. AGAIN.), and the cap
+  // writer hears about the first taped thing and the first cardboard one
+  function momFixed(fixed) {
+    const notes = room.momNotes || [], kinds = new Set(fixed.map((f) => f.t.kind)), card = fixed.some((f) => f.step === 3);
+    let text = room.momFirst || 'FIXED IT. AGAIN.';
+    if (save.room.notes > 0 && notes.length) {
+      for (let i = 0; i < notes.length; i++) {
+        const n = notes[(save.room.notes - 1 + i) % notes.length], o = typeof n === 'string' ? { text: n } : n;
+        if ((!o.if || kinds.has(o.if)) && (!o.cardboard || card)) { text = o.text; save.room.notes += i; break; }
+      }
+    }
+    save.room.notes++;
+    setTimeout(() => { if (g.round) hud.momNote(`${text}\n- MOM`, T.damage.noteHold); }, 700);
+    if (fixed.some((f) => f.step === 1)) capWriter.did('room:taped', null, 8);
+    const card1 = fixed.find((f) => f.step === 3 && f.was < 3);
+    if (card1) { save.room.cardThing ||= card1.t.label; capWriter.did('room:cardboard', null, 8); }      // ({thing} on a cap: the first thing that came back as cardboard)
+    writeSave();
+  }
+
   // ---------- the cap jar and shooting rounds ----------
   // Losing caps go in the cap jar. A full jar starts a shooting round after the bottle you're on:
   // the view pushes in on the room (sharp, no blur), the bottle goes away and you get the jar's caps
@@ -2974,23 +3010,24 @@ async function main() {
   // (and a small picture of each as the real 3D cap, lying its own way: js/capsprite.js)
   const jarPics = () => save.jarTops.map((id, i) => capSprite(renderer, scene.environment, sheet, (id && kits.get(id)?.cap) || null, id || '-', i));
   let jarShowUntil = -1;      // a phone's jar comes out until then with a bottle up in your hand (the pet just took a cap out of it), unless a finger is at work
-  // Full (jarSize caps) is not the end of it: a paper target comes out on the jar, and the round starts when you tap it.
-  // Wait, and the jar keeps taking losers up to jarMax, each one more throw. After nudgeAfter bottles of waiting the
-  // target swings and the message strip nags. (save.jarWait: bottles opened since it filled.)
+  // With shootMin caps in it (3) a paper target saying SHOOT! comes out on the jar, and the round starts when you tap it.
+  // Wait, and the jar keeps taking losers up to jarMax (10; a bigger jar is a catalogue upgrade later), each one more
+  // throw. After nudgeAfter bottles of waiting the target swings and the message strip nags. (save.jarWait: bottles
+  // opened since it was ready.)
   // (function declarations, so the hint line, further up, can ask before this part has run)
-  function jarFull() { return Math.max(1, Math.round(T.round.jarSize)); }
-  function jarMax() { return Math.max(jarFull(), Math.round(T.round.jarMax ?? T.round.jarSize)); }
+  function shootMin() { return Math.max(1, Math.round(T.round.shootMin ?? 3)); }
+  function jarMax() { return Math.max(shootMin(), Math.round(T.round.jarMax ?? 10)); }
   function jarRoom() { return (save.jar || 0) < jarMax(); }
-  function roundReady() { return T.round.enabled && (save.jar || 0) >= jarFull() && !g.round && !g.roundQueued; }
+  function roundReady() { return T.round.enabled && (save.jar || 0) >= shootMin() && !g.round && !g.roundQueued; }
   function jarNudge() { return roundReady() && (save.jarWait || 0) >= Math.max(0, T.round.nudgeAfter ?? 4); }
   save.jarWait ??= 0;
-  const showJar = (added = false) => hud.setJar(save.jar, jarFull(), added, jarTops(), jarPics(), jarMax());
+  const showJar = (added = false) => hud.setJar(save.jar, shootMin(), added, jarTops(), jarPics(), jarMax());
   showJar();
   let roundK = 0, deskHidden = false;
   const aimHi = { rect: null, amt: 0 };
   // a losing cap drops through the slot in the lid: it lands on the pile with a clink, and a full jar shakes
   function addToJar(brand = '') {
-    const size = jarFull(), max = jarMax(), was = save.jar;
+    const size = shootMin(), max = jarMax(), was = save.jar;
     if (save.jar < max) save.jarTops[save.jar] = brand || '';
     save.jar = Math.min(max, save.jar + 1);
     save.jarTops.length = save.jar;
@@ -3001,19 +3038,19 @@ async function main() {
     if (full && (was < size || save.jar >= max)) for (let k = 0; k < 7; k++) setTimeout(() => sound.play('clink', { gain: 0.22 + Math.random() * 0.25, rate: 1.1 + Math.random() * 0.7 }), 520 + k * 110 + Math.random() * 60);
     if (full && was < size && !g.roundQueued) {
       save.jarWait = 0;
-      setTimeout(() => hud.callout({ title: 'CAP JAR FULL!', sub: "TAP THE TARGET: GO SHOOTIN'!", fine: `Shoot now, or keep filling it: up to ${max} caps, one more throw each.`, win: true, hold: 3.2 }), 250);
+      setTimeout(() => hud.callout({ title: 'READY TO SHOOT!', sub: 'TAP SHOOT! ON THE JAR', fine: `${size} caps is ${size} throws. Or keep filling it: up to ${max}, one more throw each.`, win: true, hold: 2.8 }), 250);
     } else if (save.jar >= max && was < max && !g.roundQueued) {
-      setTimeout(() => hud.callout({ title: 'JAR PACKED!', sub: "TAP THE TARGET: GO SHOOTIN'!", fine: 'Not one more cap fits. Losers go on the desk until you shoot.', win: true, hold: 3.2 }), 250);
+      setTimeout(() => hud.callout({ title: 'JAR PACKED!', sub: 'TAP SHOOT! ON THE JAR', fine: 'Not one more cap fits. Losers go on the desk until you shoot.', win: true, hold: 3.2 }), 250);
     }
     writeSave();
   }
-  // the paper target on a full jar: the round is called, and starts as soon as a fresh bottle is up (now, if one is)
+  // the SHOOT! target on the jar: the round is called, and starts as soon as a fresh bottle is up (now, if one is)
   function goShoot() {
     if (!roundReady()) return;
     g.roundQueued = true; save.jarWait = 0; writeSave();
     sound.play('clink', { gain: 0.5, rate: 0.9 }); shake.add(0.08);
     const now = g.state === 'ready' && !g.swap && !g.drinking && !(g.bottle.shaken > 0);
-    if (!now) hud.callout({ title: "GO SHOOTIN'!", sub: 'SHOOTING ROUND NEXT', fine: g.bottle?.shaken > 0 && g.state === 'ready' ? 'Once this bottle settles.' : 'It starts as soon as the next bottle is up.', win: true, hold: 2.4 });
+    if (!now) hud.callout({ title: 'SHOOT!', sub: 'SHOOTING ROUND NEXT', fine: g.bottle?.shaken > 0 && g.state === 'ready' ? 'Once this bottle settles.' : 'It starts as soon as the next bottle is up.', win: true, hold: 2.4 });
     hintForState();
   }
   hud.el.jarTarget.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -3041,7 +3078,7 @@ async function main() {
     if (ammo <= 0) return;
     save.jar = 0; save.jarTops = []; writeSave();
     showJar();
-    if (T.round.repair) room.repairAll();
+    const fixed = T.round.repair ? damage.replace() : [];     // what broke last time is back, a step worse
     room.live = true;
     radio.setRound(true);
     g.round = {
@@ -3058,6 +3095,7 @@ async function main() {
     setTimeout(() => hud.callout({ title: 'SHOOTING ROUND!', sub: `${ammo} CAPS`, fine: !touch.on ? 'Hold to steady your hand. Let go to throw.' : T.touch.aimPush ? 'Slide toward your target. Hold to steady. Let go to throw.' : 'Drag back to aim. Hold to steady. Let go to throw.', win: true, hold: 2 }), 100);
     sound.whoosh(1); sound.pack(); shake.add(0.2);
     hud.round({ on: true, points: 0, ammo, combo: 0 });
+    if (fixed.length) momFixed(fixed);
     hintForState();
   }
   const em = () => H() / 60;                 // one "em" of the HUD, in pixels
@@ -3172,6 +3210,7 @@ async function main() {
     r.flights.push({
       cap, from: cap.group.position.clone(), to: camera.position.clone().addScaledVector(dir, dist), su, sv, x: a.x, y: a.y, t: 0, landed: false,
       dur, spin: new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize(), spinRate: 22, scale: cap.group.scale.x,
+      hard: full,      // let go in the power zone: it cracks what it lands on (js/damage.js)
     });
     // the smug balloon sees it coming, the first time
     for (const b of movers.incoming(su * W() / H(), sv, dur)) setTimeout(() => { if (g.round === r && !b.dead) hud.roundPop(clamp(b.x * H() / W(), 0.05, 0.95), clamp(b.y - b.r, 0.1, 0.9), 'TOO SLOW', '', false, 'mini'); }, dur * 1000 + 60);
@@ -3213,6 +3252,7 @@ async function main() {
     else t = targetAt(p.u, p.v);
     if (!t && !isFly) {
       r.combo = 0;
+      damage.landed(p.u, p.v, f.hard);      // a dent in the wall, the floor or the desk (and a crack, thrown hard)
       sound.thud(0.3); sound.clatter();
       hud.hitFx(f.su, f.sv, false);
       hud.roundPop(f.su, f.sv, 'MISS', '', false);
@@ -3243,6 +3283,7 @@ async function main() {
       say = t.say || 'HIT!';
       const broke = room.hit(t, time);   // after the points: a broken thing is worth less from now on
       playHit(t, broke);
+      if (!t.isThing) damage.landed(p.u, p.v, f.hard, !!t.soft);     // the fridge, the dresser, the wall round the posters take a dent too
       if (t.kind === 'boombox') radio.knock(broke);   // it skips to the next item; destroyed, it stays warbly until the next bathroom trip
       if (broke) { r.broke = (r.broke || 0) + 1; stamps.mark('things', t.id, 'thingsBroken', thingIds()); }
       stamps.emit('hit', { thing: t.kind, broke });
@@ -3382,6 +3423,7 @@ async function main() {
         ...(ms.seen.soldier ? [['Army men shot down', '', ms.soldiers + ' of ' + ms.seen.soldier]] : []),
         ['Best round', '', `${(save.roundBest || 0).toLocaleString('en-US')} pts`],
         ['Things in the room hit (ever)', '', `${everHit()} / ${room.total}`],
+        Object.assign([hud.damageMeter(damage.meter)], { wide: true }),
       ],
       button: 'BACK TO DRINKING ▶',
       onContinue: () => { r.phase = 'out'; movers.stop(); hud.round({ on: false }); radio.setRound(false); },
@@ -3865,7 +3907,7 @@ async function main() {
   // a hungry pet takes a cap out of the jar when you click it: not the cap that makes it full (it would put the target
   // away; it may have the ones past that), not once you have called the round, and not while a cap is in your hand
   // (that click is about the cap you hold)
-  const petCanEatFromJar = () => save.jar > 0 && save.jar !== jarFull() && !g.roundQueued && !g.round && g.state !== 'flipping' && g.state !== 'inspect' && g.state !== 'putdown';
+  const petCanEatFromJar = () => save.jar > 0 && save.jar !== shootMin() && !g.roundQueued && !g.round && g.state !== 'flipping' && g.state !== 'inspect' && g.state !== 'putdown';
   function feedPet(brand) {
     const p = petNow();
     if (!p) { addToJar(brand); return; }
@@ -4126,7 +4168,7 @@ async function main() {
     sound.boom(power); touch.buzz([70, 40, 120]);
     g.hitstop = P.rocketSlowMs / 1000 * (kind === 0 ? 1.3 : 1); g.hitScale = clamp(P.rocketSlow, 0.03, 1);
     shake.add(P.rocketShake * (kind === 0 ? 1.2 : 0.95));
-    backdrop.scorch(p.u, p.v, rad * 0.85);
+    damage.scorch(p.u, p.v, rad * 0.85);     // soot on the wall, and a crack: for good (js/damage.js)
     r.lastBoomT = r.t; r.rockets = (r.rockets || 0) + 1;
     session.rockets = (session.rockets || 0) + 1;
     const pops = movers.blast(f.x1 / H(), f.y1 / H(), reach / H());      // every balloon in the blast goes, one after another
@@ -4310,6 +4352,7 @@ async function main() {
     const bottleUp = g.state === 'ready' || g.state === 'hooked' || (g.state === 'waiting' && !!g.swap);
     const jarAside = phoneUI() && T.touch.jarAside && bottleUp && !(time <= jarShowUntil && !mouse.down && g.state !== 'hooked');
     hud.jarTarget(roundReady() && !gone ? (jarNudge() ? 'nudge' : 'on') : 'off');
+    if (hud.momUp) { const m = backdrop.toScreen(T.damage.noteU, T.damage.noteV); hud.momAt(clamp(m.u, 0.1, 0.9), clamp(m.v, 0.14, 0.8)); }
     hud.jarAt(T.round.enabled && !gone ? (phoneUI() ? { u: T.touch.jarX, v: T.touch.jarY, size: T.touch.jarSize } : { u: T.jar.x, v: T.jar.y, size: T.jar.size }) : null, jarAside);
     bagShown = bagList.length > 0;
     if (bagOpen && (!bagShown || !prizesFree())) bagOpen = false;
@@ -4922,20 +4965,30 @@ async function main() {
     runNow: () => { if (!g.away) g.runQueued = 'chose'; },
     resetBest: () => { saved.best = 0; saved.runs = 0; saveRuns(); g.run.n = 1; },
     shakeBottle: () => { if (g.state === 'ready' && !g.swap) { shakeBottle(g.bottle); sound.slip(); shake.add(0.3); } },
-    fillJar: () => { save.jar = Math.max(save.jar, jarFull()); save.jarTops.length = save.jar; save.jarWait = 0; showJar(true); writeSave(); },      // (full: the target comes out)
+    // the room remembers (js/damage.js)
+    roomThings: () => room.things.map((t) => t.id),
+    wearThing: (id, step) => { const t = room.things.find((x) => x.id === id); if (t) { damage.setWear(t, step); writeSave(); } },
+    wearAll: (step) => { for (const t of room.things) damage.setWear(t, step); writeSave(); },
+    breakAll: () => { for (const t of room.things) if (!t.broken) room.hit(t, time); writeSave(); },
+    damageSome: () => { damage.addSome(); writeSave(); },
+    damageMeter: () => damage.meter,
+    setDamageMeter: (n) => { damage.setMeter(n); writeSave(); },
+    momNote: () => { hud.momNote(`${save.room.notes ? (room.momNotes[(save.room.notes - 1) % room.momNotes.length]?.text ?? room.momNotes[(save.room.notes - 1) % room.momNotes.length]) : room.momFirst}\n- MOM`, T.damage.noteHold); save.room.notes++; writeSave(); },
+    roomReset: () => { damage.reset(); writeSave(); },
+    fillJar: () => { save.jar = Math.max(save.jar, shootMin()); save.jarTops.length = save.jar; save.jarWait = 0; showJar(true); writeSave(); },      // (full: the target comes out)
     packJar: () => { save.jar = jarMax(); save.jarTops.length = save.jar; showJar(true); writeSave(); },
     jarWait: (n) => { save.jarWait = n; writeSave(); },
     // a moving target, now (in a round; out of one, a round starts and it comes with it). kind: balloon, plane, soldier or wave;
     // trait: a balloon's trait, or an army man's rank. o: { color, expr } for a balloon of that colour or face.
     spawnMover: (kind, trait, o = null) => {
       const list = kind === 'wave' ? [...BALLOON_TRAITS.map((t) => ['balloon', t]), ['balloon', 'saying'], ['plane'], ['plane'], ['soldier', 'private'], ['soldier', 'sergeant'], ['soldier', 'captain']] : [[kind, trait, o]];
-      if (!g.round || g.round.phase === 'card' || g.round.phase === 'out') { if (g.state !== 'ready') return 'Put the cap down first: a round starts from a fresh bottle'; if (save.jar <= 0) save.jar = T.round.jarSize; g.roundQueued = true; g.readyAt = 0; g.moverSpawns = list; return 'A round is starting; it comes with it'; }
+      if (!g.round || g.round.phase === 'card' || g.round.phase === 'out') { if (g.state !== 'ready') return 'Put the cap down first: a round starts from a fresh bottle'; if (save.jar <= 0) save.jar = shootMin(); g.roundQueued = true; g.readyAt = 0; g.moverSpawns = list; return 'A round is starting; it comes with it'; }
       (g.round.moverSpawns ||= []).push(...list);
       return 'Sent';
     },
     movers,
     reloadMovers: async () => { const n = await loadMovers(); return n ? 'Loaded ' + n + ' wave recipes and ' + movers.cfg.sayings.length + ' sayings' : 'Could not load config/movers.json (see console)'; },
-    roundNow: () => { if (g.round) return; if (save.jar <= 0) save.jar = T.round.jarSize; g.roundQueued = true; if (g.state !== 'ready') return; g.readyAt = 0; },
+    roundNow: () => { if (g.round) return; if (save.jar <= 0) save.jar = shootMin(); g.roundQueued = true; if (g.state !== 'ready') return; g.readyAt = 0; },
     endPack: () => {
       // every bottle still in the pack is thrown out, so the one in your hand is the last
       for (const s of g.pack.slots) if (s.state === 'full') s.state = 'empty';
@@ -5065,7 +5118,7 @@ async function main() {
 
   // expose for debugging in the console
   window.PDA = {
-    g, T, scene, camera, backdrop, room, editor, save, sound, mouse, renderer, foam, fx, shake, hud, prizes, opener, movers,
+    g, T, scene, camera, backdrop, room, damage, editor, save, sound, mouse, renderer, foam, fx, shake, hud, prizes, opener, movers,
     beat, session, bottles, kits, stamps, radio, roomTone, catalogue, catView, capWriter, talk, vault, vaultView,
     debug: guiHooks,   // everything the Debug folder's buttons do (forceType, unlockAll, fillJar...)
     fn: { arrows, capPx, handOnCap, machineFx, settling, machineOpened, startRound, endRound, throwRoundCap, startRun, pop, startFlip, startPutDown, startDrink, startSwap, slip, shakeBottle, shakeGap, jitter, tapBottle, bottleUnder, tryHook, logText, doingNow, writeLog,

@@ -72,12 +72,12 @@ export const FACTS = {
   act: 'the act, 1 to 4', mood: 'the mood, 0 to 100', writerCaps: 'writer caps you have ever had', century: '1 on bottle 100, 200, 300... ever',
   monitor: '1 while the heart monitor is up', rounds: '1 while shooting rounds are on', bladderOn: '1 while the bladder gauge is up',
   mixed: '1 while there is a choice of bottle in the six-pack', catalogueOut: '1 while the catalogue is on the desk',
-  jarSize: 'caps the jar holds', tapeNeed: 'bottles of one brand that earn its tape', deposit: 'cents paid for an empty',
+  shootMin: 'the fewest caps in the jar that can start a round', damage: 'the bedroom damage meter, 0 to 100', tapeNeed: 'bottles of one brand that earn its tape', deposit: 'cents paid for an empty',
   dioko: 'DIOKO-KOLA bottles opened ever (the machine that writes its own caps)',
 };
 const LISTS = ['after', 'until', 'done', 'said', 'owns', 'lacks', 'standing', 'brand', 'seen'];
 // the widest thing each placeholder can print (for the fit check)
-const WIDEST = { count: '999', nth: '999TH', total: '9999', slips: '99', streak: '99', brand: 'XXXXXXXXX', days: '99', time: '12:00AM' };
+const WIDEST = { count: '999', nth: '999TH', total: '9999', slips: '99', streak: '99', brand: 'XXXXXXXXX', days: '99', time: '12:00AM', thing: 'NEON SIGN' };
 
 const merge = (a, b) => { const o = { ...a }; for (const k in b || {}) o[k] = b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) ? merge(a[k] || {}, b[k]) : b[k]; return o; };
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));

@@ -206,9 +206,9 @@ export function buildGui(sound, hooks = {}) {
   const rd = gui.addFolder('Cap jar & shooting rounds').close();
   const R = T.round;
   rd.add(R, 'enabled').name('Cap jar on (rounds)');
-  rd.add(R, 'jarSize', 1, 20, 1).name('Caps per jar (the target comes out)');
-  rd.add(R, 'jarMax', 1, 20, 1).name('Caps the jar holds if you wait (throws)');
-  rd.add(R, 'nudgeAfter', 0, 20, 1).name('Bottles with a full jar before the nudge');
+  rd.add(R, 'shootMin', 1, 20, 1).name('Fewest caps to shoot (the SHOOT! target comes out)');
+  rd.add(R, 'jarMax', 1, 20, 1).name('Caps the jar holds (throws)');
+  rd.add(R, 'nudgeAfter', 0, 20, 1).name('Bottles with caps to shoot before the nudge');
   rd.add(T.jar, 'x', 0.05, 0.97, 0.002).name('The jar on the desk: where, across');
   rd.add(T.jar, 'y', 0.3, 0.98, 0.002).name('The jar on the desk: how far down (its base)');
   rd.add(T.jar, 'size', 0.4, 2, 0.02).name('The jar on the desk: size');
@@ -255,10 +255,39 @@ export function buildGui(sound, hooks = {}) {
     mv.add(M, 'roundMax', 100, 6000, 50).name('The most they pay in one round');
     mv.add(M, 'deskV', 0.6, 0.95, 0.01).name("Where the desk's edge is (army men land here)");
   }
-  rd.add({ go: () => hooks.fillJar() }, 'go').name('Fill the jar to full (the target comes out)');
+  rd.add({ go: () => hooks.fillJar() }, 'go').name('Enough caps to shoot (the target comes out)');
   rd.add({ go: () => hooks.packJar() }, 'go').name('Pack the jar (as many as it holds)');
   rd.add({ go: () => hooks.jarWait(Math.round(T.round.nudgeAfter ?? 4)) }, 'go').name('Waited long enough: the nudge');
   rd.add({ go: () => hooks.roundNow() }, 'go').name('Shooting round now');
+  // ---------- the room remembers (js/damage.js): replaced things come back worse, the marks stay ----------
+  {
+    const D = T.damage, dm = rd.addFolder('The room remembers (damage)').close();
+    dm.add(D, 'wearPay', 0, 0.3, 0.01).name('Each repair step pays this much less');
+    dm.add(D, 'scorch', 0, 20, 0.5).name('Meter: a scorch mark adds (%)');
+    dm.add(D, 'crack', 0, 10, 0.1).name('Meter: a new crack adds (%)');
+    dm.add(D, 'grow', 0, 5, 0.05).name('Meter: a crack growing adds (%)');
+    dm.add(D, 'dent', 0, 3, 0.05).name('Meter: a dent adds (%)');
+    dm.add(D, 'cardboard', 0, 20, 0.5).name('Meter: a thing gone cardboard adds (%)');
+    dm.add(D, 'maxScorch', 1, 40, 1).name('Most scorch marks drawn');
+    dm.add(D, 'maxCracks', 1, 40, 1).name('Most cracks drawn');
+    dm.add(D, 'maxDents', 1, 120, 1).name('Most dents drawn');
+    dm.add(D, 'noteU', 0, 1, 0.005).name("Mom's note: where on the wall (across)");
+    dm.add(D, 'noteV', 0, 1, 0.005).name("Mom's note: where on the wall (down)");
+    dm.add(D, 'noteHold', 1, 12, 0.5).name("Mom's note: seconds up");
+    const ids = hooks.roomThings?.() || [];
+    const pickW = { thing: ids[0] || '', step: 1, meter: hooks.damageMeter?.() ?? 0 };
+    if (ids.length) {
+      dm.add(pickW, 'thing', ids).name('Thing');
+      dm.add(pickW, 'step', { 'as new (0)': 0, 'taped (1)': 1, 'taped again (2)': 2, 'cardboard (3)': 3 }).name('Repair step');
+      dm.add({ go: () => hooks.wearThing(pickW.thing, +pickW.step) }, 'go').name('Set that thing to that step');
+      dm.add({ go: () => hooks.wearAll(+pickW.step) }, 'go').name('Set every thing to that step');
+    }
+    dm.add({ go: () => hooks.breakAll() }, 'go').name('Break everything (replaced at the next round)');
+    dm.add({ go: () => hooks.damageSome() }, 'go').name('Add permanent damage (a scorch, a crack, dents)');
+    dm.add(pickW, 'meter', 0, 100, 1).name('Damage meter (%)').onFinishChange((v) => hooks.setDamageMeter(v));
+    dm.add({ go: () => hooks.momNote() }, 'go').name("Show Mom's next note");
+    dm.add({ go: () => { if (confirm('Reset the room completely? No marks, nothing taped or cardboard, the meter at 0.')) hooks.roomReset(); } }, 'go').name('Reset the room completely');
+  }
   // ---------- screen layout (UI pass 1): the stage, the paper's size, the desk homes, the boxes ----------
   {
     const ad = gui.addFolder('Opening ad (new players, or ?intro)').close();

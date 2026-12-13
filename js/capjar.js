@@ -2,8 +2,8 @@
 // reference/capjar.png), standing on the desk (js/hud.js puts it there), filling with the losing caps. The caps inside
 // are small pictures of the game's real 3D cap (js/capsprite.js), so they are the same metal as the one you just popped.
 // The picture is drawn twice: whole behind the caps, and again in front of them (the lid whole, the glass faint), so
-// the caps are inside the glass. The count (4/6) is on a strip of tape on the lid. How the caps pile up depends on how
-// many the jar holds, so that a full jar looks full whatever "Caps per jar" is set to.
+// the caps are inside the glass. The count (4/10) is on a strip of tape on the lid. How the caps pile up depends on how
+// many the jar holds, so that a full jar looks full whatever "Caps the jar holds" is set to.
 
 const PIC = 'assets/img/ui/capjar.webp';
 const VW = 200, VH = 287;                                    // the drawing's own units (the picture is 520 by 746)
@@ -51,8 +51,8 @@ export function jarSvg() {
 </svg>`;
 }
 
-// The paper target hung on the jar by a string once it is full: a range target torn off a pad, two holes already shot
-// through it, GO SHOOTIN'! in marker across the top. Its own units: 100 across, 124 down; the string runs up and right
+// The paper target hung on the jar by a string once it has enough caps to shoot: a range target torn off a pad, two holes already shot
+// through it, SHOOT! in marker across the top. Its own units: 100 across, 124 down; the string runs up and right
 // out of the drawing to the lid (index.html places it so the string's end is on the lid's rim).
 export function targetSvg() {
   const rings = [[34, '#16161a'], [28, '#f3ecd9'], [22, '#16161a'], [16, '#f3ecd9'], [10, '#16161a'], [5.2, '#c8231c']]
@@ -63,7 +63,7 @@ export function targetSvg() {
   <path d="M5,9 L95,6 L97,119 L3,121 Z" fill="#f3ecd9" stroke="#c9bd98" stroke-width=".8"/>
   <circle cx="50" cy="14" r="3" fill="#3b2a18"/><circle cx="50" cy="14" r="3" fill="none" stroke="#a89a74" stroke-width="1"/>
   <path class="str" d="M50,13 C68,0 95,-13 118,-22" fill="none" stroke="#d9cfb4" stroke-width="1.6"/>
-  <text x="50" y="33" text-anchor="middle" font-family="'Permanent Marker', 'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-weight="700" font-size="15.5" fill="#c8231c" transform="rotate(-4 50 30)" textLength="84" lengthAdjust="spacingAndGlyphs">GO SHOOTIN'!</text>
+  <text x="50" y="33" text-anchor="middle" font-family="'Permanent Marker', 'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive" font-weight="700" font-size="21" fill="#c8231c" transform="rotate(-4 50 30)" textLength="70" lengthAdjust="spacingAndGlyphs">SHOOT!</text>
   ${rings}
   ${hole(38, 66)}${hole(63, 93)}
 </svg>`;

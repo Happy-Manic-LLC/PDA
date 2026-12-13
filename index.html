@@ -331,6 +331,28 @@
   #round .combo.pop { animation: comboPop .35s cubic-bezier(.2,1.8,.4,1); }
   @keyframes comboPop { 0% { transform: scale(1.8) rotate(-10deg); } 100% { transform: scale(1); } }
   #roundPops { position: absolute; inset: 0; }
+  /* Mom's note: a page off a notepad, taped to the wall for a few seconds after she has replaced something (js/damage.js) */
+  #momNote { position: absolute; display: none; width: 10.5em; padding: 1.1em .9em .8em; transform: translate(-50%, -50%) rotate(var(--r, -2deg)); pointer-events: none;
+    background: linear-gradient(#fffbe9, #f6edcf); box-shadow: .15em .3em .5em rgba(0,0,0,.45);
+    background-image: repeating-linear-gradient(transparent 0 1.32em, rgba(70,110,190,.28) 1.32em 1.4em), linear-gradient(#fffbe9, #f3e8c6);
+    font: 700 1.35em/1.05 'Permanent Marker', 'Segoe Print', 'Bradley Hand', 'Chalkboard SE', 'Comic Sans MS', cursive; color: #1d2a66; text-align: center; letter-spacing: .02em;
+    clip-path: polygon(0 2%, 8% 0, 22% 1.5%, 40% 0, 58% 1%, 76% 0, 92% 1.5%, 100% 0, 99% 100%, 0 99%); }
+  #momNote.on { display: block; }
+  #momNote span { white-space: pre-line; }
+  #momNote.in { animation: momIn .35s cubic-bezier(.2,1.6,.4,1); }
+  #momNote.out { opacity: 0; transition: opacity .5s; }
+  #momNote .tape { position: absolute; left: 50%; top: -.35em; width: 5em; height: 1.4em; transform: translateX(-50%) rotate(3deg);
+    background: rgba(235,228,205,.72); box-shadow: 0 .05em .15em rgba(0,0,0,.2); }
+  @keyframes momIn { 0% { transform: translate(-50%, -50%) rotate(var(--r, -2deg)) scale(1.35); opacity: 0; } 100% { transform: translate(-50%, -50%) rotate(var(--r, -2deg)) scale(1); opacity: 1; } }
+  html.touch #frame.compact #momNote { font-size: 1.05em; }
+  /* the bedroom damage meter: in the settings menu and on a round's card */
+  .dmgMeter { display: grid; grid-template-columns: auto 1fr 3em; align-items: center; gap: .6em; font: 1.05em Impact, 'Arial Black', sans-serif; letter-spacing: .04em; color: #1b1b2a; }
+  .dmgMeter .bar { height: .8em; border: .12em solid #1b1b2a; border-radius: .2em; background: repeating-linear-gradient(-45deg, #efe4c8 0 .35em, #e2d4b0 .35em .7em); overflow: hidden; }
+  .dmgMeter .bar i { display: block; height: 100%; background: linear-gradient(90deg, #d9a227, #c8141c); }
+  .dmgMeter b { font-weight: normal; text-align: right; }
+  .dmgMeter.totalled .lbl, .dmgMeter.totalled b { color: #c8141c; }
+  #statsCard .rows tr.wide .dmgMeter { font-size: .95em; padding: .15em 0; }
+  #settings .dmgSlot { margin: .6em 0 .1em; }
   #roundPops .pop { position: absolute; transform: translate(-50%, -120%) rotate(var(--r)); text-align: center; white-space: nowrap; animation: popUp 1.5s ease-out forwards; }
   #roundPops .pop b { display: block; font-family: Impact, 'Arial Black', sans-serif; font-weight: normal; font-size: 2.6em; line-height: 1; color: #ffcf1a;
     text-shadow: .05em .07em 0 #1b1b1b, -.03em -.03em 0 #1b1b1b; }

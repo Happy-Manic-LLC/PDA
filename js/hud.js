@@ -222,6 +222,7 @@ export class Hud {
               <label class="row"><span>Screen shake</span><input type="range" min="0" max="100" step="1" data-k="shake" aria-label="Screen shake"><b></b></label>
               <label class="chk full"><input type="checkbox" data-k="full"><span>Full screen</span></label>
               <label class="chk buzz" style="display:none"><input type="checkbox" data-k="buzz"><span>Buzz <small>on a pop and a hit</small></span></label>
+              <div class="dmgSlot"></div>
               <h3>THE FOUNDATION <small>${VERSION_TAG}</small></h3>
               <div class="mail"><button class="fbBtn">FEEDBACK <small>tell us, or report a bug</small></button><button class="mapBtn">WHAT'S COMING <small>the plan</small></button></div>
             </div>
@@ -652,20 +653,21 @@ export class Hud {
   // ---------- the cap jar and shooting rounds ----------
   _roundInit() {
     this.root.insertAdjacentHTML('beforeend', `
-      <div id="capJar" class="off"><div class="in">${jarSvg()}</div><button class="target" aria-label="Go shootin'!">${targetSvg()}</button></div>
+      <div id="capJar" class="off"><div class="in">${jarSvg()}</div><button class="target" aria-label="Shoot! Start a shooting round">${targetSvg()}</button></div>
       <div id="round">
         <div class="score sticker"><div class="paper"></div><div class="lbl">SHOOTING ROUND</div><div class="pts">0</div></div>
         <div class="ammo"></div>
         <div class="combo"></div>
       </div>
-      <div id="roundPops"></div>`);
+      <div id="roundPops"></div>
+      <div id="momNote"><i class="tape"></i><span></span></div>`);
     const q = (x) => this.root.querySelector(x);
     Object.assign(this.el, { jar: q('#capJar'), jarIn: q('#capJar .in'), jarCaps: q('#capJar .caps'), jarVal: q('#capJar .cnt'), jarTarget: q('#capJar .target'), round: q('#round'), roundPts: q('#round .pts'),
-      ammo: q('#round .ammo'), combo: q('#round .combo'), pops: q('#roundPops') });
+      ammo: q('#round .ammo'), combo: q('#round .combo'), pops: q('#roundPops'), mom: q('#momNote'), momText: q('#momNote span') });
     torn(q('#round .paper'));
   }
-  // The cap jar on the desk (js/capjar.js draws it). n caps in a jar that is full at size and holds up to max (the
-  // pile is laid out for max); added = one just dropped in; tops = the picture on each cap's top (its brand's), where
+  // The cap jar on the desk (js/capjar.js draws it). n caps in a jar that can start a round at size (the SHOOT! target
+  // comes out) and holds up to max (the pile is laid out for max); added = one just dropped in; tops = the picture on each cap's top (its brand's), where
   // there is one.
   setJar(n, size, added = false, tops = [], pics = [], max = size) {
     const fit = size;
@@ -681,8 +683,8 @@ export class Hud {
       e.jarCaps._key = key; e.jarCaps._size = size;
       if (added && e.jarCaps.lastElementChild) e.jarCaps.lastElementChild.classList.add('drop');
     }
-    // the tape: 4/6 on the way to full, then 6+2 for the extras, and PACKED when nothing more fits
-    const txt = n >= size && size > fit ? 'PACKED' : n > fit ? `${fit}+${n - fit}` : `${n}/${fit}`;
+    // the tape: caps in it out of what it holds (4/10), and PACKED when nothing more fits
+    const txt = n >= size && n > 0 ? 'PACKED' : `${n}/${size}`;
     if (e.jarVal.textContent !== txt) {
       e.jarVal.textContent = txt;
       if (txt.length > 4) e.jarVal.setAttribute('textLength', '52'); else e.jarVal.removeAttribute('textLength');      // (PACKED squeezed onto the tape)
@@ -1171,6 +1173,30 @@ export class Hud {
     e.musicBtn.title = this.words(off ? 'The radio is muted: click to turn it back on (M)' : 'Mute the radio (M)');
     if (this.settingsOpen) this.setSettings({ music: vol, mute: !!mute });
   }
+
+  // ---------- the room remembers (js/damage.js) ----------
+  // The bedroom damage meter, as a strip of HTML: in the settings menu, and on a round's card. At 100: TOTALLED.
+  damageMeter(pct) {
+    const p = Math.max(0, Math.min(100, Math.round(pct))), done = p >= 100;
+    return `<div class="dmgMeter${done ? ' totalled' : ''}"><span class="lbl">${done ? 'BEDROOM: TOTALLED' : 'BEDROOM DAMAGE'}</span><span class="bar"><i style="width:${p}%"></i></span><b>${p}%</b></div>`;
+  }
+  setDamage(pct) {
+    const slot = this.el.settings.querySelector('.dmgSlot'), html = this.damageMeter(pct);
+    if (slot._html !== html) { slot.innerHTML = html; slot._html = html; }
+  }
+  // Mom's note, taped up on the wall for a few seconds after she has replaced something. momAt: where (the view's
+  // fractions, from js/main.js every frame while it is up)
+  momNote(text, hold = 4.5) {
+    const e = this.el.mom;
+    this.el.momText.textContent = text;
+    e.style.setProperty('--r', `${(Math.random() * 6 - 4).toFixed(1)}deg`);
+    e.classList.remove('out'); e.classList.add('on'); restart(e, 'in');
+    clearTimeout(this._momT);
+    this._momT = setTimeout(() => { e.classList.add('out'); this._momT = setTimeout(() => e.classList.remove('on', 'out'), 600); }, hold * 1000);
+  }
+  get momUp() { return this.el.mom.classList.contains('on'); }
+  momAt(u, v) { const e = this.el.mom; e.style.left = `${(u * 100).toFixed(2)}%`; e.style.top = `${(v * 100).toFixed(2)}%`; }
+  momHide() { clearTimeout(this._momT); this.el.mom.classList.remove('on', 'out'); }
 
   // ---------- the settings menu ----------
   // values: { master, music, tone, shake } 0..1, { mute, full } true or false, canFull: whether full screen is on offer

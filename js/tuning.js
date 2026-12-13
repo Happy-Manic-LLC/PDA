@@ -202,9 +202,9 @@ export const DEFAULTS = {
   },
   round: {
     payScale: 0.22,         // every point a round pays is multiplied by this (1 = the old payouts of 1,000 to 2,700 a round)
-    enabled: true,          // losing caps go in the cap jar; a full jar puts a paper target on it that starts a shooting round
-    jarSize: 6,             // caps that make the jar full: the target comes out
-    jarMax: 10,             // caps it can hold if you wait to shoot (every cap in it is a throw)
+    enabled: true,          // losing caps go in the cap jar; with enough in it a SHOOT! target hangs on it that starts a shooting round
+    shootMin: 3,            // the fewest caps in the jar that can start a round: the SHOOT! target comes out
+    jarMax: 10,             // caps the jar holds (every cap in it is a throw); an upgrade in the catalogue later
     nudgeAfter: 4,          // bottles opened with a full jar before the target swings and the message strip nags
     zoom: 1.45,             // how far the view pushes in on the room for a round
     centerX: 0.6,           // where it pushes in to (fraction of the picture)
@@ -222,7 +222,22 @@ export const DEFAULTS = {
     flyLife: 7,             // seconds it buzzes around before leaving
     flySpeed: 1,            // how fast it moves
     shadow: 0.5,            // how dark the soft shadows under the things in the room are (0 = none)
-    repair: true,           // everything broken is whole again when the next round starts
+    repair: true,           // everything broken is replaced when the next round starts (each time a step worse: js/damage.js)
+  },
+  // The room remembers (js/damage.js): replaced things come back worse, and scorch marks, dents and cracks stay.
+  damage: {
+    wearPay: 0.15,          // each repair step pays this much less (taped once, taped twice, cardboard: x0.85, x0.7, x0.55)
+    scorch: 3,              // the bedroom damage meter (percent) goes up this much for a rocket's scorch mark
+    crack: 1.5,             // ... a new crack (a rocket, or a hard hit: let go in the power zone, or the slingshot)
+    grow: 0.4,              // ... a crack growing (any cap that lands near one)
+    dent: 0.25,             // ... a dent (a cap that lands on the wall, the floor or the desk)
+    cardboard: 4,           // ... a thing that has come back as cardboard
+    maxScorch: 14,          // the most marks of each kind drawn: past this a new one darkens or grows the nearest
+    maxCracks: 14,
+    maxDents: 40,
+    noteU: 0.4,             // where Mom tapes her note, on the picture (the door is off the picture: so on the poster wall)
+    noteV: 0.06,
+    noteHold: 4.5,          // seconds the note stays up
   },
   // the moving targets in a shooting round: balloons, paper airplanes, parachute army men (js/movers.js, config/movers.json)
   movers: {
