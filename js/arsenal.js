@@ -67,8 +67,8 @@ export function createArsenal(ctx) {
     if (k === 'geyser') return !(S.mint > 0 || free('geyser')) ? 'NO MINT-O' : ctx.fullBottles() <= 0 ? 'NO FULL BOTTLES' : '';
     return '';
   }
-  const need = (k) => (k === 'capper' ? 'RUBBER BANDS: grocery flyer (between rounds)' : k === 'grenade' ? (!S.kept.length ? 'shake a bottle, then KEEP IT' : 'DUCT TAPE: grocery flyer (between rounds)')
-    : ctx.fullBottles() <= 0 ? 'no full bottle left in your six-pack' : 'MINT-O: grocery flyer (between rounds)');
+  const need = (k) => (k === 'capper' ? 'RUBBER BANDS: grocery flyer, on the desk' : k === 'grenade' ? (!S.kept.length ? 'shake a bottle, then KEEP IT' : 'DUCT TAPE: grocery flyer, on the desk')
+    : ctx.fullBottles() <= 0 ? 'no full bottle left in your six-pack' : 'MINT-O: grocery flyer, on the desk');
 
   // ---------- the row of weapons in a round ----------
   const row = document.createElement('div');
@@ -526,6 +526,9 @@ export function createArsenal(ctx) {
     get state() { return S; },
     owned, has, ready, select, roundStart, roundEnd, press, release, update, drawHand, busy, foamMult,
     canKeep, keep, tasteOpen, grantTaste, give, bagNote,
+    // what a weapon you own has run out of (for the SALE burst on the flyer on the desk), and whether you own any
+    outOf: () => [has('capper') && S.bands <= 0 && !free('capper') && 'bands', has('grenade') && S.tape <= 0 && 'tape', has('geyser') && S.mint <= 0 && !free('geyser') && 'mint'].filter(Boolean),
+    ownsAny: () => ['capper', 'grenade', 'geyser'].some((k) => has(k)),
     reset() { for (const k of Object.keys(S)) delete S[k]; Object.assign(S, { bands: 0, bandRound: 0, tape: 0, mint: 0, kept: [], taste: {}, tasted: {}, taught: {} }); rowKey = ''; },
   };
 }

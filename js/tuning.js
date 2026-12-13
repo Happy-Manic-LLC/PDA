@@ -365,6 +365,7 @@ export const DEFAULTS = {
     markX: 0.262,           // across the room picture (0 = left edge, 1 = right)...
     markY: 0.79,            // ...and down it
     markSize: 1,            // how big it is
+    flyerX: 0.79, flyerY: 0.7, flyerSize: 1,     // the grocery flyer on the desk (once you own a weapon): where on the room picture, and how big
     // the "click to open" tip: only once the mouse has rested on the catalogue this long (seconds)...
     tipDelay: 1.2,
     tipOpens: 2,            // ...and not at all once you have opened the catalogue this many times (0 = no tip, ever)
@@ -488,6 +489,7 @@ export const DEFAULTS = {
     toySize: 1.3,                              // the toys (the pet, the 8 ball...) on a phone: how much bigger
     bodyCard: 0.97,                            // the body card (bladder, heart, RUN!) on a phone: how big (1 = as on a computer)
     orderSize: 1.45,                           // the ORDER NOW flash on a phone: how much bigger
+    flyerX: 0.245, flyerY: 0.585, flyerSize: 1.2,     // the grocery flyer on a phone on its side: left of the stage, beside the RUN! button
     moverSize: 1.35,                           // balloons, army men, planes and the fly in a round on a phone: how much bigger
     jarAside: false,                           // (it used to step out of the way of the bottle in your hand: it no longer stands there)
     bagX: 0.105, bagSize: 0.8,                 // the backpack: the bottom left corner
@@ -517,6 +519,7 @@ export const DEFAULTS = {
     stageShort: { x0: 0.16, y0: 0.27, x1: 0.84, y1: 0.75 },     // (a phone not much taller than it is wide doubled, like 375 × 667: the top row takes more of it)   // the stage: the bottle, the cap held up, the six-pack, the receipt
     toysX: 0.27, toysGap: 0.1, toysY: 0.862, toySize: 1.05,
     jarX: 0.885, jarY: 0.885, jarSize: 0.62,      // (in the row above the buttons, at its right end)
+    flyerX: 0.925, flyerY: 0.5, flyerSize: 1.5,     // the grocery flyer: poking in from the right edge, beside the stage
     bagX: 0.1, bagSize: 0.56, bagPeek: 0.6, bagFan: 2.4,     // bagFan: how big the things are when it is open, against the bag
     capRow: { x: 0.6, y: 0.885, gap: 0.062, size: 0.62, max: 2 },
   },

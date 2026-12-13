@@ -30,6 +30,17 @@ export class Grocery {
           <button class="back">BACK ▶</button>
         </div>
       </div>`);
+    // the flyer on the desk, tucked in by the catalogue: tap it to open the sheet. A SALE burst says when something a
+    // weapon of yours runs on has run out.
+    root.insertAdjacentHTML('beforeend', `
+      <div id="grocDesk"><div class="in" role="button" aria-label="Grocery flyer">
+        <b>THRIFT-E-MART</b><i>WEEKLY SPECIALS</i>
+        <p><span></span><span></span><span></span></p>
+        <u>CASH<br>ONLY</u>
+      </div><div class="sale"></div></div>`);
+    const desk = (this.deskEl = root.querySelector('#grocDesk'));
+    for (const ev of ['pointerdown', 'pointerup', 'pointermove']) desk.addEventListener(ev, (e) => e.stopPropagation());
+    desk.addEventListener('click', (e) => { e.stopPropagation(); this.h.onDesk?.(); });
     const el = (this.el = root.querySelector('#grocery'));
     for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'wheel']) el.addEventListener(ev, (e) => e.stopPropagation());
     el.addEventListener('pointerdown', (e) => { if (e.target === el) this.close(); });
@@ -40,6 +51,17 @@ export class Grocery {
       if (b) { b.blur(); this.buy(b.dataset.buy); }
     });
     this._key = (e) => { if (!this.isOpen) return; e.stopPropagation(); if (e.key === 'Escape' || e.key === 'g' || e.key === 'G') { e.preventDefault(); this.close(); } };
+  }
+  // o: { on, u, v (where, as fractions of the view), size, out: ['bands', 'tape', 'mint'] (what has run out) }
+  desk(o) {
+    const d = this.deskEl;
+    d.classList.toggle('on', !!o.on);
+    if (!o.on) return;
+    d.style.left = `${o.u * 100}%`; d.style.top = `${o.v * 100}%`; d.style.setProperty('--size', o.size || 1);
+    const out = o.out || [], txt = out.length === 1 ? { bands: 'BANDS', tape: 'TAPE', mint: 'MINT-O' }[out[0]] : 'SUPPLIES';
+    d.classList.toggle('out', out.length > 0);
+    const s = d.querySelector('.sale'), want = out.length ? `OUT OF<br>${txt}` : '';
+    if (s.innerHTML !== want) s.innerHTML = want;
   }
   open(focus = '') {
     this.focus = focus;

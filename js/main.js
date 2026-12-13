@@ -2552,6 +2552,7 @@ async function main() {
     add('cap jar', 'desk', q('#capJar .in'), 0.06);
     for (const p of hudEl.querySelectorAll('.prz')) add(p.classList.contains('far') ? 'room: ' + (p.classList.contains('pile') ? 'cassettes' : p.dataset.id || 'prize') : 'toy: ' + (p.dataset.id || ''), p.classList.contains('far') ? 'room' : 'desk', p.querySelector('.in'), 0.14, { group: p.classList.contains('far') ? 'room' : 'toys' });
     add('ORDER NOW burst', 'desk', q('#catMark .in'), 0.1, { onStage: true });
+    add('grocery flyer', 'desk', q('#grocDesk.on .in'), 0.1);
     add('parcel', 'desk', q('#parcel .box'), 0.05, { onStage: true });
     add('six-pack', 'desk', E.pack.classList.contains('hold') ? E.pack : null, 0, { onStage: true });
     add('pack receipt', 'desk', E.card?.classList.contains('on') || q('#statsCard.on') ? q('#statsCard.on') : null, 0, { onStage: true });
@@ -3082,6 +3083,7 @@ async function main() {
     pay: (cents, id) => { g.cash -= cents; hud.reveal('cash'); hud.setCash(g.cash, -cents); arsenal.give(id, 1); capWriter.did(`buy:${id}`); writeSave(); },
     sound: (k) => (k === 'buy' ? sound.coin(true) : k === 'no' ? sound.beep(false, 0.5) : sound.flip()),
     onClose: () => { if (g.paused === 'grocery') g.paused = false; if (catView.isOpen) catView.refresh(); },
+    onDesk: () => { if (!openGrocery()) sound.tap(0.3); },
   });
   // it opens over the catalogue (its tab) or by itself from the backpack; the game waits while it is open
   function openGrocery(focus = '') {
@@ -4031,6 +4033,10 @@ async function main() {
     // the flash that says you can afford something: small, still, on the catalogue's near corner (out of the middle)
     const mk = backdrop.toScreen(C.markX, C.markY);
     hud.catMark(!hide && catalogue.affordable(g.points, catCtx()).length > 0, mk.u, mk.v, C.markSize * (phoneUI() && C.markSize > 0 ? T.touch.orderSize : 1));
+    // the grocery flyer, on the desk by the catalogue, once you own a weapon (js/grocery.js)
+    const F = upright ? T.upright : phoneUI() ? T.touch : C;
+    const gf = upright ? { u: F.flyerX, v: F.flyerY } : backdrop.toScreen(F.flyerX, F.flyerY);     // (upright: a fraction of the screen, at its right edge)
+    grocery.desk({ on: !hide && arsenal.ownsAny() && !g.paused, u: gf.u, v: gf.v, size: F.flyerSize, out: arsenal.outOf() });
     // the tip: it does not pop up as the mouse passes over (the catalogue fills the middle of the desk). It shows once
     // the mouse has rested there a moment, by the mouse, and not at all once you have opened the catalogue a few times.
     // (the boom box has the same tip, for the tape deck)
@@ -4056,7 +4062,7 @@ async function main() {
   const whereItWent = (it) => {
     const t = it.effect?.type, home = bagItems().some((x) => x.id === it.id) ? 'in your backpack' : 'on your desk';
     return t === 'toy' ? (it.place?.desk ? 'It is on your desk, to the right of the bottle: click it.' : `It is ${home}: click it.`) : t === 'passive' ? `It is ${home}, working already.` : t === 'target' ? 'It is up on the wall: aim for it in the next shooting round.'
-      : t === 'weapon' ? `It is in your backpack. In a shooting round, pick it in the row along the bottom.${it.effect.kind === 'grenade' ? ' Shake a bottle, then KEEP IT.' : ''}`
+      : t === 'weapon' ? `It is in your backpack. In a shooting round, pick it in the row along the bottom.${it.effect.kind === 'grenade' ? ' Shake a bottle, then KEEP IT.' : ''} What it uses up is in the grocery flyer, now on the desk by the catalogue.`
       : t === 'vault' ? 'Your bottles are in it now: open the VAULT to see.' : t === 'decoration' ? 'It is on the fridge.' : t === 'consumable' ? (it.effect.kind === 'rocket' ? (touch.on ? 'Tap the rocket in a shooting round to light one.' : 'Press F in a shooting round to light one.') : it.effect.kind === 'bucket' ? 'It waits by the desk, just in case.' : `They are ${home}: click to take one.`)
       : 'It only took 6 to 8 weeks.';
   };

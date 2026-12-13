@@ -1935,7 +1935,7 @@
   /* the grocery flyer (js/grocery.js): a sheet of newsprint from THRIFT-E-MART */
   #grocery { position: absolute; inset: 0; z-index: 15; display: none; grid-template: minmax(0, 1fr) / minmax(0, 1fr); justify-items: center; align-items: center; pointer-events: auto; cursor: default; background: rgba(8,5,3,.55); }
   #grocery.on { display: grid; }
-  #grocery .sheet { position: relative; width: 46em; max-width: 94%; max-height: 94%; overflow-y: auto; box-sizing: border-box; padding: 0 0 1em; font-size: 1.2em; color: #1b1b1b; transform: rotate(-.6deg);
+  #grocery .sheet { position: relative; width: 62em; max-width: 96%; max-height: 96%; overflow-y: auto; box-sizing: border-box; padding: 0 0 .6em; font-size: 1.2em; color: #1b1b1b; transform: rotate(-.6deg);
     background: radial-gradient(rgba(0,0,0,.05) 1px, transparent 1.6px) 0 0/.4em .4em, linear-gradient(#f6f1e2, #e9e1c9); border: .2em solid #1b1b1b; box-shadow: 0 .5em 1.2em rgba(0,0,0,.55); scrollbar-width: thin; }
   #grocery.pop .sheet { animation: setIn .32s cubic-bezier(.2,1.3,.4,1); }
   #grocery .mast { padding: .45em 1em .4em; text-align: center; color: #fff6e4; background: linear-gradient(#e0261c, #a80f10); border-bottom: .2em solid #1b1b1b; }
@@ -1948,35 +1948,58 @@
   #grocery .it.focus { background: #fff6c2; box-shadow: 0 0 0 .2em #c8141c; }
   #grocery .it.bought { animation: grocBuy .5s ease-out; }
   @keyframes grocBuy { 0% { transform: scale(1); } 35% { transform: scale(1.07) rotate(-1deg); background: #d9f5c8; } 100% { transform: scale(1); } }
-  #grocery .pic { position: relative; width: 6.5em; height: 4.6em; display: grid; place-items: center; }
-  #grocery .pic img { max-width: 100%; max-height: 100%; transform: rotate(-8deg); filter: drop-shadow(0 .15em .15em rgba(0,0,0,.35)); }
-  #grocery .pic.bands i { position: absolute; width: 3.2em; height: 2.2em; border-radius: 50%; border: .32em solid #d23b2f; }
-  #grocery .pic.bands i:nth-child(2) { border-color: #2f6fd2; transform: translate(.7em, .45em) rotate(25deg); }
-  #grocery .pic.bands i:nth-child(3) { border-color: #e0b020; transform: translate(-.6em, .6em) rotate(-30deg); }
-  #grocery .pic.tape i { position: absolute; width: 4em; height: 4em; border-radius: 50%; background: radial-gradient(circle, transparent 34%, #6d6a64 35%, #8a8780 42%, #b9b6ae 60%, #9a978f 78%, #6d6a64 80%, transparent 81%); }
-  #grocery .pic.tape i:nth-child(2) { width: 4em; height: .5em; border-radius: 0; background: #9a978f; transform: translate(2.2em, 1.6em) rotate(8deg); }
+  #grocery .pic { position: relative; width: 11em; height: 7.4em; display: grid; place-items: center; }
+  #grocery .pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transform: rotate(-8deg); filter: drop-shadow(0 .15em .15em rgba(0,0,0,.35)); }
+  #grocery .pic.bands i { position: absolute; width: 5.4em; height: 3.7em; border-radius: 50%; border: .5em solid #d23b2f; }
+  #grocery .pic.bands i:nth-child(2) { border-color: #2f6fd2; transform: translate(1.2em, .75em) rotate(25deg); }
+  #grocery .pic.bands i:nth-child(3) { border-color: #e0b020; transform: translate(-1em, 1em) rotate(-30deg); }
+  #grocery .pic.tape i { position: absolute; width: 6.6em; height: 6.6em; border-radius: 50%; background: radial-gradient(circle, transparent 34%, #6d6a64 35%, #8a8780 42%, #b9b6ae 60%, #9a978f 78%, #6d6a64 80%, transparent 81%); }
+  #grocery .pic.tape i:nth-child(2) { width: 6.4em; height: .8em; border-radius: 0; background: #9a978f; transform: translate(3.6em, 2.7em) rotate(8deg); }
   #grocery .pic.tape i:nth-child(3) { display: none; }
-  #grocery .tag { margin-top: .2em; padding: .05em .45em; font: normal .72em Impact, 'Arial Black', sans-serif; letter-spacing: .06em; color: #fff; background: #1f7a2a; transform: rotate(-3deg); }
-  #grocery .nm { margin-top: .25em; font: normal 1.35em/1 Impact, 'Arial Black', sans-serif; letter-spacing: .03em; }
-  #grocery .what { margin: .3em 0; font: 600 .78em/1.3 system-ui, sans-serif; }
-  #grocery .price { margin: .1em 0 .2em; }
-  #grocery .price b { display: inline-block; padding: .05em .4em; font: normal 2.3em/1 Impact, 'Arial Black', sans-serif; color: #c8141c; background: #ffe14a; transform: rotate(-4deg); box-shadow: .08em .1em 0 #1b1b1b; }
-  #grocery .have { font: 800 .7em 'Arial Black', sans-serif; letter-spacing: .06em; color: #3a3a3a; }
-  #grocery .it button { margin-top: .4em; min-width: 6em; min-height: 2.2em; padding: .2em .9em; cursor: pointer; font: normal 1.15em Impact, 'Arial Black', sans-serif; letter-spacing: .05em;
+  #grocery .tag { margin-top: .3em; padding: .08em .5em; font: normal .95em Impact, 'Arial Black', sans-serif; letter-spacing: .06em; color: #fff; background: #1f7a2a; transform: rotate(-3deg); }
+  #grocery .nm { margin-top: .25em; font: normal 2em/1 Impact, 'Arial Black', sans-serif; letter-spacing: .03em; }
+  #grocery .what { margin: .35em 0; font: 600 1em/1.3 system-ui, sans-serif; }
+  #grocery .price { margin: .1em 0 .45em; }
+  #grocery .price b { display: inline-block; padding: .05em .4em; font: normal 3em/1 Impact, 'Arial Black', sans-serif; color: #c8141c; background: #ffe14a; transform: rotate(-4deg); box-shadow: .08em .1em 0 #1b1b1b; }
+  #grocery .have { font: 800 .9em 'Arial Black', sans-serif; letter-spacing: .06em; color: #3a3a3a; }
+  #grocery .it button { margin-top: .45em; min-width: 7em; min-height: 2.3em; padding: .2em 1em; cursor: pointer; font: normal 1.6em Impact, 'Arial Black', sans-serif; letter-spacing: .05em;
     color: #fff6e4; background: linear-gradient(#e0261c, #a80f10); border: .12em solid #1b1b1b; border-radius: .25em; box-shadow: 0 .14em 0 #1b1b1b; }
   #grocery .it button:disabled { cursor: default; color: #eee; background: #8a8a8a; box-shadow: 0 .14em 0 #444; }
   #grocery .it button:not(:disabled):active { transform: translateY(.1em); box-shadow: 0 .04em 0 #1b1b1b; }
-  #grocery .why { min-height: 1.2em; margin-top: .25em; font: 700 .66em system-ui, sans-serif; color: #a80f10; }
-  #grocery .fp { margin-top: .2em; font: italic 600 .6em/1.25 Georgia, serif; color: #555; }
-  #grocery .fine { padding: .2em 1.6em; font: italic 600 .66em/1.3 Georgia, serif; color: #444; text-align: center; }
-  #grocery .back { display: block; margin: .5em auto 0; padding: .3em 1.2em; cursor: pointer; font: normal 1.2em Impact, 'Arial Black', sans-serif; letter-spacing: .05em; color: #16224a;
+  #grocery .why { min-height: 1.2em; margin-top: .25em; font: 700 .85em system-ui, sans-serif; color: #a80f10; }
+  #grocery .fp { margin-top: .2em; font: italic 600 .78em/1.25 Georgia, serif; color: #555; }
+  #grocery .fine { padding: .2em 1.6em; font: italic 600 .8em/1.3 Georgia, serif; color: #444; text-align: center; }
+  #grocery .back { position: sticky; bottom: .2em; z-index: 1; display: block; margin: .5em auto 0; padding: .3em 1.4em; cursor: pointer; font: normal 1.6em Impact, 'Arial Black', sans-serif; letter-spacing: .05em; color: #16224a;
     background: linear-gradient(#ffd23a, #f4ac10); border: .14em solid #3a1c00; border-radius: .3em; box-shadow: 0 .16em 0 #3a1c00; }
-  #frame.compact #grocery .sheet { font-size: 1.05em; max-height: 96%; }
-  html.upright #grocery .sheet { font-size: 1.55em; width: 98%; max-width: 98%; }
+  #frame.compact #grocery .sheet { font-size: calc(var(--pe) * 1.15); max-height: 98%; }
+  html.upright #grocery .sheet { font-size: min(calc(var(--pe) * 1.5), 3.1vw); width: 98%; max-width: 98%; max-height: 98%; }
   html.upright #grocery .items { grid-template-columns: minmax(0, 1fr); }
-  html.upright #grocery .it { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); column-gap: .6em; text-align: left; align-items: center; }
+  html.upright #grocery .it { display: grid; grid-template-columns: 10em minmax(0, 1fr); column-gap: .6em; text-align: left; align-items: center; }
   html.upright #grocery .it > :not(.pic) { grid-column: 2; justify-self: start; }
-  html.upright #grocery .it .pic { grid-row: 1 / span 6; }
+  html.upright #grocery .it .pic { grid-row: 1 / span 6; width: 9.4em; height: 7.4em; overflow: hidden; }
+  /* the flyer on the desk by the catalogue, once you own a weapon: a folded sheet of newsprint. Tap it for the sheet. */
+  #grocDesk { position: absolute; width: 0; height: 0; display: none; font-size: calc(1em * var(--size, 1)); }
+  #grocDesk.on { display: block; }
+  #grocDesk .in { position: absolute; left: -3.4em; top: -4.3em; width: 6.8em; height: 8.6em; box-sizing: border-box; padding: 0 0 .4em; overflow: hidden; cursor: pointer; pointer-events: auto; touch-action: manipulation;
+    color: #1b1b1b; text-align: center; transform: rotate(9deg); transform-origin: 50% 60%;
+    background: radial-gradient(rgba(0,0,0,.06) 1px, transparent 1.5px) 0 0/.3em .3em, linear-gradient(100deg, #efe8d2 0 48%, #ddd4bb 50%, #ece4cd 52%);
+    border-radius: .1em; box-shadow: .15em .35em .5em rgba(0,0,0,.55), inset 0 0 0 .06em rgba(0,0,0,.25); animation: grocDeskIn .5s cubic-bezier(.2,1.4,.4,1); transition: transform .15s; }
+  @keyframes grocDeskIn { 0% { transform: translate(2em, 1em) rotate(30deg); opacity: 0; } 100% { transform: rotate(9deg); opacity: 1; } }
+  #grocDesk .in:hover { transform: rotate(5deg) scale(1.06); }
+  #grocDesk .in:active { transform: rotate(7deg) scale(.97); }
+  #grocDesk b { display: block; padding: .32em 0 .26em; font: normal .8em/1 Impact, 'Arial Black', sans-serif; letter-spacing: .02em; color: #fff6e4; background: linear-gradient(#e0261c, #a80f10); }
+  #grocDesk i { display: block; margin: .3em 0 .2em; font: 800 .48em 'Arial Black', sans-serif; font-style: normal; letter-spacing: .08em; }
+  #grocDesk p { margin: .25em .55em 0; }
+  #grocDesk p span { display: block; height: .32em; margin: .32em 0; background: repeating-linear-gradient(90deg, rgba(0,0,0,.45) 0 .5em, transparent .5em .62em); }
+  #grocDesk p span:nth-child(2) { margin-right: 1.4em; } #grocDesk p span:nth-child(3) { margin-right: .7em; }
+  #grocDesk u { position: absolute; right: .45em; bottom: .5em; padding: .2em .35em; font: normal .62em/1 Impact, 'Arial Black', sans-serif; text-decoration: none; color: #c8141c; background: #ffe14a; transform: rotate(-8deg); box-shadow: .06em .08em 0 #1b1b1b; }
+  #grocDesk .sale { position: absolute; left: -3.3em; top: -1.7em; width: 4.4em; height: 4.4em; display: none; place-content: center; text-align: center; pointer-events: none;
+    font: normal .78em/1 Impact, 'Arial Black', sans-serif; color: #c8141c; background: #ffd23a;
+    clip-path: polygon(50% 0, 61% 18%, 82% 10%, 79% 32%, 100% 39%, 84% 55%, 96% 75%, 73% 76%, 68% 98%, 50% 84%, 32% 98%, 27% 76%, 4% 75%, 16% 55%, 0 39%, 21% 32%, 18% 10%, 39% 18%); animation: grocSale 1.6s ease-in-out infinite; }
+  #grocDesk.out .sale { display: grid; }
+  @keyframes grocSale { 0%, 70%, 100% { transform: rotate(-10deg) scale(1); } 80% { transform: rotate(4deg) scale(1.14); } 90% { transform: rotate(-14deg) scale(1.04); } }
+  html.touch #grocDesk .in::after { content: ''; position: absolute; inset: -6px; }
+  #hud.awayNow #grocDesk, #hud.inRound #grocDesk { display: none; }
   /* its tab, on the catalogue: a strip of newsprint sticking out of the pages */
   #catalogue .groc { flex: none; display: flex; flex-direction: column; align-items: center; padding: .25em .8em .3em; cursor: pointer; transform: rotate(2deg); color: #fff6e4;
     background: linear-gradient(#e0261c, #a80f10); border: .14em solid #1b1b1b; border-radius: .2em; box-shadow: 0 .18em 0 #1b1b1b; }
