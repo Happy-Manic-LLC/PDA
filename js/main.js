@@ -3044,13 +3044,21 @@ async function main() {
     }
     writeSave();
   }
-  // the SHOOT! target on the jar: the round is called, and starts as soon as a fresh bottle is up (now, if one is)
+  // The SHOOT! target on the jar: the round starts now. With a bottle in your hand (shaken or not), while you drink or
+  // while the next bottle comes up, at once: the bottle steps aside and waits. A cap you are reading is put away first
+  // (half a second; a loser goes in the jar, one more throw). Only two things are waited out: a cap that has just come
+  // off and is still to be flipped and read (the round starts when you put it down), and the six-pack waiting for your
+  // pick (or its receipt).
+  function roundCanStart() {
+    if (g.round || room.editing || !T.round.enabled || g.away || g.runQueued || g.statsOpen || g.choosing || g.intro || g.introRising || g.paused) return false;
+    return (g.state === 'ready' && g.p < 0.001) || g.state === 'waiting';
+  }
   function goShoot() {
     if (!roundReady()) return;
     g.roundQueued = true; save.jarWait = 0; writeSave();
     sound.play('clink', { gain: 0.5, rate: 0.9 }); shake.add(0.08);
-    const now = g.state === 'ready' && !g.swap && !g.drinking && !(g.bottle.shaken > 0);
-    if (!now) hud.callout({ title: 'SHOOT!', sub: 'SHOOTING ROUND NEXT', fine: g.bottle?.shaken > 0 && g.state === 'ready' ? 'Once this bottle settles.' : 'It starts as soon as the next bottle is up.', win: true, hold: 2.4 });
+    if (g.state === 'inspect') g.shootPut = true;
+    else if (!roundCanStart()) hud.callout({ title: 'SHOOT!', sub: 'SHOOTING ROUND NEXT', fine: g.choosing ? 'Pick your next bottle first.' : g.statsOpen ? 'Once this card is away.' : ['flying', 'landed', 'flipping'].includes(g.state) ? 'As soon as you have read this cap.' : 'In a moment.', win: true, hold: 2.4 });
     hintForState();
   }
   hud.el.jarTarget.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -3074,7 +3082,7 @@ async function main() {
   }
   function startRound() {
     const ammo = save.jar;
-    g.roundQueued = false; save.jarWait = 0;
+    g.roundQueued = false; g.shootPut = false; save.jarWait = 0;
     if (ammo <= 0) return;
     save.jar = 0; save.jarTops = []; writeSave();
     showJar();
@@ -3444,6 +3452,7 @@ async function main() {
     }
     const hideDesk = roundK > 0.02 || room.editing;
     if (hideDesk !== deskHidden) setDeskVisible(!hideDesk);
+    else if (deskHidden && (g.bottle.group.visible || g.drinking?.group.visible)) setDeskVisible(false);
     canvas.classList.toggle('roundCursor', !!r);
     if (!r) return null;
     r.t += dt;
@@ -4674,15 +4683,17 @@ async function main() {
     const aimed = updateAim();
     const aimedR = updateRound(dt);
     setAimHighlight(aimed || aimedR, realDt);
-    updateSwap(dt);
-    updateArrival(dt);
+    // (a round can start while you are still drinking or the next bottle is on its way up: they wait behind it, out of
+    // sight, and carry on when it is over)
+    if (!g.round) { updateSwap(dt); updateArrival(dt); }
     if (slingCardDue()) showSlingCard();
-    // a full cap jar: the round starts once the next bottle is in your hand
-    if (g.roundQueued && !g.round && !room.editing && T.round.enabled && g.state === 'ready' && !g.swap && !g.drinking && !g.away && !g.runQueued
-      && !g.statsOpen && !g.intro && !g.introRising && g.p < 0.001 && !(g.bottle.shaken > 0) && performance.now() - g.readyAt > 600) startRound();
+    // SHOOT! was tapped: the round starts as soon as nothing is in the way (roundCanStart); a cap you were reading when
+    // you tapped it is put away first (a loser into the jar: one more throw)
+    if (g.roundQueued && g.shootPut && g.state === 'inspect' && !g.grab && !settling()) { g.shootPut = false; startPutDown(); }
+    if (g.roundQueued && roundCanStart()) startRound();
     g.bottle.update(dt);
     g.bottle.foamHead.update(dt, MOUTH_R, g.bottle);
-    updateDrink(dt);
+    if (!g.round) updateDrink(dt);
     if (g.drinking && g.drinking !== g.bottle) { g.drinking.update(dt); g.drinking.foamHead.update(dt, MOUTH_R, g.drinking); }
     foam.update(dt);
     fx.render(dt, realDt);
