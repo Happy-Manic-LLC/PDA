@@ -466,8 +466,8 @@ export const DEFAULTS = {
     bottle: 1.05,           // the bottle, against how big it is on the same phone held sideways
     lookUp: -8.5,           // moves the view up or down so the cap sits in the upper middle (cm; down the screen is less)
     deskU: 0.5,             // the room picture fills the screen's height and is cropped at the sides: across the picture, the middle of what shows
-    aim: 'look',            // shooting rounds: 'look' (drag the top of the screen to look round, pull back at the bottom to throw),
-                            // 'turn' (the view turns toward where you aim) or 'tilt' (tilt the phone to look round)
+    aim: 'turn',            // shooting rounds: 'turn' (the view turns toward where you aim), 'look' (drag the top of the screen to
+                            // look round, pull back at the bottom to throw) or 'tilt' (tilt the phone to look round)
     lookZone: 0.66,         // 'look': a finger that comes down above this share of the screen's height looks round; below it, it aims
     lookGain: 1,            // 'look': how far the room moves for each bit the finger drags (1 = it stays under the finger)
     turnEdge: 0.3,          // 'turn': the view turns once the crosshair is this near the edge (share of the screen's width)...
@@ -476,6 +476,9 @@ export const DEFAULTS = {
     tiltSmooth: 8,          //   how quickly the view follows the tilt (higher = quicker, and twitchier)
     arrows: true,           // an arrow at the edge for a moving target (or the fly) that is off the screen
     turnHold: 0.7,          // seconds a round waits while the screen turns round
+    shake: 0.5,             // how much of the caffeine shake shows on the bottle and the opener
+    legBounce: 0.45,        // how much the bouncing leg (past the bladder warning) moves the view
+    bounceHz: 0.6,          // and how fast, against sideways
     // where things stand on an upright phone (fractions of the screen: across, down). The bottom edge is the button
     // row; above it the backpack (left corner), the jar (right corner), and the toys and winning caps between them.
     stage: { x0: 0.16, y0: 0.205, x1: 0.84, y1: 0.775 },

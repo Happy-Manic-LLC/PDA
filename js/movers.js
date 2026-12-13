@@ -686,9 +686,11 @@ export class Movers {
   }
   // black ink printed on the rubber, a little worn: drawn on a scrap canvas, rubbed, then laid on
   _ink(c, u, b, draw) {
-    const k = c.getTransform().a || 1, S = Math.ceil(u * 2.6 * k);
+    const m = c.getTransform(), k = Math.hypot(m.a, m.b) || 1, S = Math.ceil(u * 2.6 * k);      // (its scale, turned or not)
     const cv = this._inkCv ||= document.createElement('canvas');
-    if (cv.width < S) cv.width = cv.height = S;
+    // (square, and at least as big as the face: a new canvas is 300 by 150, and Safari stretches what is left of a
+    // face cut off at its foot down over the balloon)
+    if (cv.width < S || cv.height < S) cv.width = cv.height = Math.max(S, cv.width, cv.height);
     const x = cv.getContext('2d');
     x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, S, S);
     x.setTransform(k, 0, 0, k, S / 2, S / 2); draw(x);

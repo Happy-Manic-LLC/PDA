@@ -485,6 +485,9 @@ async function main() {
   const bottleShake = new Shaker({ scale: 0.6, tremorHz: 5.5 });
   // hand-to-bottle shake right now (cm): too much and the opener can't catch the cap
   // (scaled by shakeBite: the shake looks as big as ever, but only this much of it gets in your way)
+  // how much of the caffeine shake is drawn (upright the bottle is big on a narrow screen: T.upright.shake). The game's
+  // own sums (shakeGap, a slip) use the whole shake either way.
+  const shakeSeen = () => (upright ? T.upright.shake : 1);
   const shakeGap = () => Math.hypot(handShake.ox - bottleShake.ox, handShake.oy - bottleShake.oy) * T.feel.shakeBite;
 
   // roll what's under the cap when the bottle is made; the payout happens when you read it
@@ -2431,8 +2434,10 @@ async function main() {
     const f = T.feel, u = smooth(clamp((g.bladder - f.bladderWarn) / Math.max(0.05, 1 - f.bladderWarn), 0, 1));
     let bob = 0;
     if (u > 0 && !g.away) {
-      bob = f.legBounce * (0.12 + 0.35 * u) * Math.abs(Math.sin(time * Math.PI * (4 + 3.5 * u)));
-      camera.position.y += bob; camera.position.x += f.legBounce * 0.05 * u * Math.sin(time * 23);
+      // (upright the bottle fills the screen, and the same jiggle looked like a fault: smaller and slower, T.upright.legBounce)
+      const lb = f.legBounce * (upright ? T.upright.legBounce : 1), hz = (4 + 3.5 * u) * (upright ? T.upright.bounceHz : 1);
+      bob = lb * (0.12 + 0.35 * u) * Math.abs(Math.sin(time * Math.PI * hz));
+      camera.position.y += bob; camera.position.x += lb * 0.05 * u * Math.sin(time * 23 * (upright ? T.upright.bounceHz : 1));
     }
     camera.lookAt(0, s.lookHeight + (upright ? T.upright.lookUp : 0) + bob * 0.7, 0);
     camera.updateProjectionMatrix();
@@ -2776,7 +2781,7 @@ async function main() {
         }
       }
       // caffeine shakes in the hand holding the opener
-      pos = pos.clone().add(new THREE.Vector3(handShake.ox, handShake.oy, 0).multiplyScalar(parked ? 0.25 : 1));     // (on the cap it only trembles)
+      pos = pos.clone().add(new THREE.Vector3(handShake.ox, handShake.oy, 0).multiplyScalar((parked ? 0.25 : 1) * shakeSeen()));     // (on the cap it only trembles)
       opener.root.position.copy(pos);
       // holding the button on the cap: keep trying to catch it
       if (g.hookable && mouse.down && canHook() && g.missCool <= 0 && !g.needRelease && !g.bottle.twist) tryHook(false);
@@ -3073,9 +3078,9 @@ async function main() {
   const roundCenterX = () => { const hz = 0.5 / Math.max(1, T.round.zoom); return clamp(T.round.centerX, hz, 1 - hz); };
   const vfW = () => (upright ? H() * backdrop.aspect : W());         // the round's whole view, in pixels across
   const toVf = (x) => x + vf.px, fromVf = (x) => x - vf.px;
-  // How you look round in a round upright (Settings, or the tuning panel): 'look' drag the top of the screen, 'turn' the
-  // view turns toward your aim, 'tilt' tilt the phone. Tilt asks for the motion sensors (an iPhone asks you first).
-  const aimMode = () => (AIMS.includes(prefs.aim) ? prefs.aim : AIMS.includes(T.upright.aim) ? T.upright.aim : 'look');
+  // How you look round in a round upright (Settings, or the tuning panel): 'turn' the view turns toward your aim (the
+  // default), 'look' drag the top of the screen, 'tilt' tilt the phone. Tilt asks for the motion sensors (an iPhone asks you first).
+  const aimMode = () => (AIMS.includes(prefs.aim) ? prefs.aim : AIMS.includes(T.upright.aim) ? T.upright.aim : 'turn');
   let tiltAsked = false;
   function setAim(v) {
     if (!AIMS.includes(v)) return;
@@ -4756,8 +4761,9 @@ async function main() {
       poseBottle(g.bottle);
       // the bottle hand shakes too: it moves and tips
       const bg = g.bottle.group;
-      bg.position.x += bottleShake.ox; bg.position.y += bottleShake.oy;
-      bg.rotation.z += bottleShake.ox * 0.05; bg.rotation.x += bottleShake.oy * 0.03;
+      const sk = shakeSeen();
+      bg.position.x += bottleShake.ox * sk; bg.position.y += bottleShake.oy * sk;
+      bg.rotation.z += bottleShake.ox * 0.05 * sk; bg.rotation.x += bottleShake.oy * 0.03 * sk;
       bg.position.y -= 0.45 * g.tapKick;   // a tap knocks it down a touch
     }
     if (bottleIsHeld(g.bottle)) g.bottle.face(camera.position);   // the front label faces you

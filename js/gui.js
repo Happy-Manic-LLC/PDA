@@ -728,7 +728,7 @@ export function buildGui(sound, hooks = {}) {
     const U = T.upright, up = ph.addFolder('Held upright').close();
     up.add(U, 'bottle', 0.7, 1.5, 0.01).name('Bottle size against sideways').onChange(lay);
     up.add(U, 'lookUp', -20, 10, 0.1).name('Camera looks this much higher (cm)');
-    up.add(U, 'aim', { 'DRAG: the top of the screen looks round': 'look', 'AIM: the view turns toward your aim': 'turn', 'TILT: tilt the phone': 'tilt' }).name('Rounds: looking round').onChange((v) => hooks.setAim?.(v));
+    up.add(U, 'aim', { 'AIM: the view turns toward your aim': 'turn', 'DRAG: the top of the screen looks round': 'look', 'TILT: tilt the phone': 'tilt' }).name('Rounds: looking round').onChange((v) => hooks.setAim?.(v));
     up.add(U, 'lookZone', 0.3, 0.9, 0.01).name('DRAG: the top part that looks round');
     up.add(U, 'lookGain', 0.3, 3, 0.05).name('DRAG: room per finger travel');
     up.add(U, 'turnEdge', 0.1, 0.5, 0.01).name('AIM: turns this near an edge');
@@ -737,6 +737,9 @@ export function buildGui(sound, hooks = {}) {
     up.add(U, 'tiltSmooth', 1, 20, 0.5).name('TILT: how quickly it follows');
     up.add(U, 'arrows').name('Arrows for targets off the screen');
     up.add(U, 'turnHold', 0, 2, 0.05).name('Turned mid-round: wait this long (s)');
+    up.add(U, 'shake', 0, 1, 0.05).name('Caffeine shake shown on the bottle');
+    up.add(U, 'legBounce', 0, 1, 0.05).name('Bouncing leg: how much');
+    up.add(U, 'bounceHz', 0.3, 1, 0.05).name('Bouncing leg: how fast');
     for (const [k, lo, hi] of [['toysY', 0.7, 0.98], ['toysX', 0.05, 0.6], ['toysGap', 0.05, 0.2], ['toySize', 0.5, 1.6], ['jarX', 0.5, 0.98], ['jarY', 0.7, 1], ['jarSize', 0.4, 1.4], ['bagX', 0, 0.4], ['bagSize', 0.2, 1], ['bagPeek', 0.2, 1]]) up.add(U, k, lo, hi, 0.005).name(`Desk: ${k}`);
     const ust = up.addFolder('The stage (tall phone, short phone)').close();
     for (const [o, w] of [[U.stage, 'tall'], [U.stageShort, 'short']]) for (const k of ['x0', 'y0', 'x1', 'y1']) ust.add(o, k, 0, 1, 0.005).name(`${w}: ${k}`).onChange(lay);

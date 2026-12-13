@@ -1788,14 +1788,16 @@
   html.upright #callout, html.upright #callout.aside { top: 14.2%; }
   html.upright.touch #frame.compact #callout { font-size: calc(var(--pe) * 1.05); }
   /* the body card: a slim strip down the left edge (tap it for the whole card, js/hud.js) */
-  html.upright.touch #frame.compact #bladder:not(.full) { left: 1.5%; top: 21%; width: 5.4em; height: 23.6em; scale: 1; transform: rotate(.5deg); pointer-events: auto; cursor: pointer; }
+  html.upright.touch #frame.compact #bladder:not(.full) { left: 1.5%; top: 21%; width: 6.6em; height: 26.2em; scale: 1; transform: rotate(.5deg); pointer-events: auto; cursor: pointer; }
   html.upright #bladder:not(.full) :is(.lbl, .run) { display: none; }
   html.upright #bladder:not(.full) .tape { width: 2.4em; right: -.9em; }
-  html.upright #bladder:not(.full) .tube { top: .9em; width: 2.1em; height: 11.4em; }
-  html.upright #bladder:not(.full) .pct { top: 9.3em; font-size: 1.32em; }
-  html.upright.touch #frame.compact #bladder:not(.full) #heart { left: .3em; right: .3em; top: 15.6em; height: 7.4em; }
-  html.upright #bladder:not(.full) #heart .ecg { display: none; }
-  html.upright #bladder:not(.full) #heart .val { left: 0; right: 0; top: .5em; bottom: auto; font-size: 1.32em; line-height: 1.05; white-space: normal; text-align: center; }
+  html.upright #bladder:not(.full) .tube { top: .9em; width: 2.1em; height: 10.2em; }
+  /* (the % on a cream tag under the tube, not on the yellow) */
+  html.upright #bladder:not(.full) .pct { top: 6.15em; left: .25em; right: .25em; padding: .06em 0 .04em; font-size: 1.85em; color: #16224a; background: #fff3d6; border: .07em solid #16224a; border-radius: .18em; }
+  html.upright.touch #frame.compact #bladder:not(.full) #heart { left: .3em; right: .3em; top: 15.4em; height: 10.3em; }
+  /* the heart: the trace on top, the beats a minute under it */
+  html.upright #bladder:not(.full) #heart .ecg { left: .25em; right: .25em; top: .35em; width: calc(100% - .5em); height: 4.6em; }
+  html.upright #bladder:not(.full) #heart .val { left: 0; right: 0; top: auto; bottom: .3em; font-size: 1.6em; line-height: 1; white-space: normal; text-align: center; }
   html.upright.touch #frame.compact #bladder:not(.full) .go { left: 50%; top: calc(100% + .5em); bottom: auto; transform: translateX(-50%) rotate(-3deg); font-size: 1.75em; }
   html.upright.touch #frame.compact #bladder:not(.full) .cover { left: 50%; top: calc(100% + 4.6em); bottom: auto; margin-left: -2em; width: 4em; height: 4em; }
   html.upright #bladder:is(.off, .later):has(#heart.show):not(.full) { height: 7.8em; }

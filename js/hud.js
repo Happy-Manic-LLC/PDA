@@ -223,8 +223,8 @@ export class Hud {
               <label class="chk full"><input type="checkbox" data-k="full"><span>Full screen</span></label>
               <label class="chk buzz" style="display:none"><input type="checkbox" data-k="buzz"><span>Buzz <small>on a pop and a hit</small></span></label>
               <div class="row aimUp touchOnly"><span>Look round <small>a round, phone upright</small></span><div class="seg">
-                <label title="Drag the top of the screen to look round; pull back at the bottom to throw"><input type="radio" name="aimUp" value="look"><b>DRAG</b></label>
                 <label title="The view turns toward where you aim"><input type="radio" name="aimUp" value="turn"><b>AIM</b></label>
+                <label title="Drag the top of the screen to look round; pull back at the bottom to throw"><input type="radio" name="aimUp" value="look"><b>DRAG</b></label>
                 <label title="Tilt the phone to look round"><input type="radio" name="aimUp" value="tilt"><b>TILT</b></label></div></div>
               <div class="dmgSlot"></div>
               <h3>THE FOUNDATION <small>${VERSION_TAG}</small></h3>
