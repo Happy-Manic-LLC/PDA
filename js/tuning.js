@@ -460,6 +460,31 @@ export const DEFAULTS = {
     jarAside: false,                           // (it used to step out of the way of the bottle in your hand: it no longer stands there)
     bagX: 0.105, bagSize: 0.8,                 // the backpack: the bottom left corner
   },
+  // A phone held upright (js/main.js: resize, updateCamera, updateRound; index.html: html.upright). The same room,
+  // desk, paper and stage, laid out for a tall screen. Sideways is as it always was.
+  upright: {
+    bottle: 1.05,           // the bottle, against how big it is on the same phone held sideways
+    lookUp: -8.5,           // moves the view up or down so the cap sits in the upper middle (cm; down the screen is less)
+    deskU: 0.5,             // the room picture fills the screen's height and is cropped at the sides: across the picture, the middle of what shows
+    aim: 'look',            // shooting rounds: 'look' (drag the top of the screen to look round, pull back at the bottom to throw),
+                            // 'turn' (the view turns toward where you aim) or 'tilt' (tilt the phone to look round)
+    lookZone: 0.66,         // 'look': a finger that comes down above this share of the screen's height looks round; below it, it aims
+    lookGain: 1,            // 'look': how far the room moves for each bit the finger drags (1 = it stays under the finger)
+    turnEdge: 0.3,          // 'turn': the view turns once the crosshair is this near the edge (share of the screen's width)...
+    turnSpeed: 1.6,         //   ...this fast (screens a second, at the very edge)
+    tiltRange: 22,          // 'tilt': degrees of tilt from one end of the room to the other, each way from where you held it
+    tiltSmooth: 8,          //   how quickly the view follows the tilt (higher = quicker, and twitchier)
+    arrows: true,           // an arrow at the edge for a moving target (or the fly) that is off the screen
+    turnHold: 0.7,          // seconds a round waits while the screen turns round
+    // where things stand on an upright phone (fractions of the screen: across, down). The bottom edge is the button
+    // row; above it the backpack (left corner), the jar (right corner), and the toys and winning caps between them.
+    stage: { x0: 0.16, y0: 0.205, x1: 0.84, y1: 0.775 },
+    stageShort: { x0: 0.16, y0: 0.27, x1: 0.84, y1: 0.75 },     // (a phone not much taller than it is wide doubled, like 375 × 667: the top row takes more of it)   // the stage: the bottle, the cap held up, the six-pack, the receipt
+    toysX: 0.27, toysGap: 0.1, toysY: 0.875, toySize: 1.05,
+    jarX: 0.875, jarY: 0.955, jarSize: 0.82,
+    bagX: 0.085, bagSize: 0.44, bagPeek: 0.6,
+    capRow: { x: 0.62, y: 0.885, gap: 0.062, size: 0.62, max: 2 },
+  },
   // how much is drawn when the frame rate drops (js/main.js: updateQuality)
   perf: {
     auto: 'phones',         // who gets it: 'phones' (touch screens only), 'always' or 'off'

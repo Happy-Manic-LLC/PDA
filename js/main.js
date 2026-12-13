@@ -27,7 +27,7 @@ import { catalogue } from './catalogue.js';
 import { CatView } from './catview.js';
 import { cassettes } from './cassettes.js';
 import { TapeDeck, casHtml } from './tapedeck.js';
-import { Hud, torn, SLAM_MS } from './hud.js';
+import { Hud, SLAM_MS } from './hud.js';
 import { Shaker } from './shaker.js';
 import { FxLayer, ROCKETS } from './fxlayer.js';
 import { Movers, drawFly, BALLOON_TRAITS, RANKS } from './movers.js';
@@ -176,6 +176,17 @@ async function main() {
   // screen's own pixels drawn. fx: the share of foam and sparks. blur: the share of the room's blur samples.
   const quality = { level: 0, pixel: 1, fx: 1, blur: 1, acc: 0, n: 0, slow: 0, fast: 0, fps: 60, lockedAt: 0 };
   const safeEl = $('safe');
+  // Held upright or sideways. A finger on a screen taller than it is wide plays upright (html.upright: the styles for it
+  // are at the end of index.html). A mouse never does: a tall window on a computer shows the usual picture, letterboxed.
+  let upright = false, turnHoldUntil = 0, turnAt = 0, turnFrom = null;
+  const isUpright = () => !!touch.on && window.innerHeight > window.innerWidth;
+  function turnedTo(up) {
+    const was = upright;
+    upright = up;
+    document.documentElement.classList.toggle('upright', up);
+    turnAt = performance.now();         // (frame: a round waits a moment while the screen turns round)
+    turnFrom = was;
+  }
   function resize() {
     if (document.querySelector('#reply .q.focus')) return;      // (a phone's keyboard is up over the feedback card: the screen stays as it was, js/feedback.js)
     const A = plate.width / plate.height;
@@ -183,11 +194,18 @@ async function main() {
     const cs = safeEl ? getComputedStyle(safeEl) : null, pad = (k) => (cs ? parseFloat(cs[k]) || 0 : 0);
     const sl = pad('paddingLeft'), sr = pad('paddingRight'), st = pad('paddingTop'), sb = pad('paddingBottom');
     const W = Math.max(1, window.innerWidth - sl - sr), H = Math.max(1, window.innerHeight - st - sb);
-    const w = Math.min(W, H * A), h = w / A;
-    Object.assign(frameEl.style, { width: `${w}px`, height: `${h}px`, left: `${sl + (W - w) / 2}px`, top: `${st + (H - h) / 2}px`, fontSize: `${h / 60}px` });
+    // A phone held upright: the frame is the whole screen (the room picture fills its height and is cropped at the
+    // sides), and the HUD's unit goes by its width, as it would go by the height of the same phone held sideways.
+    const up = isUpright();
+    if (up !== upright) turnedTo(up);
+    const w = up ? W : Math.min(W, H * A), h = up ? H : w / A, base = up ? w / 60 : h / 60;
+    uiBase = base;
+    Object.assign(frameEl.style, { width: `${w}px`, height: `${h}px`, left: `${sl + (W - w) / 2}px`, top: `${st + (H - h) / 2}px`, fontSize: `${base}px` });
+    camera.aspect = w / h; camera.updateProjectionMatrix();
+    backdrop.crop = Math.min(1, (w / h) / A);
     // On a small screen the stickers and gauges are drawn bigger than the picture's own scale, so they can be read:
     // their text is never smaller than T.touch.hudMin pixels to the "em", up to hudMax times the usual size.
-    const k = clamp(T.touch.hudMin / (h / 60), 1, Math.max(1, T.touch.hudMax));
+    const k = clamp(T.touch.hudMin / base, 1, Math.max(1, T.touch.hudMax));
     frameEl.style.setProperty('--hudk', k.toFixed(3));
     frameEl.classList.toggle('compact', k > 1.02);
     hudK = k;
@@ -198,12 +216,14 @@ async function main() {
     fx.resize(w, h);
   }
   let hudK = 1;        // how much bigger than the picture's scale the HUD is drawn (1 on a computer)
+  let uiBase = 10;     // one "em" of the frame, in pixels (before hudK)
   // the screen layout's numbers, for the style sheet (index.html: UI pass 1): the paper's size and the stage
   let _uiKey = '';
-  function uiStage() { return hudK > 1.02 && touch?.on ? T.ui.stagePhone : T.ui.stage; }
+  const shortPhone = () => upright && innerHeight / innerWidth < 1.9;      // (upright, the frame is the window)
+  function uiStage() { return upright ? (shortPhone() ? T.upright.stageShort : T.upright.stage) : hudK > 1.02 && touch?.on ? T.ui.stagePhone : T.ui.stage; }
   function applyUi() {
-    const U = T.ui, ph = hudK > 1.02, s = ph ? U.stagePhone : U.stage;
-    const key = [ph, s.x0, s.y0, s.x1, s.y1, U.paper, U.paperPhone, U.letters, U.buttons, U.buttonsPhone, U.capDim, U.packSize, U.receiptSize, T.touch.bodyCard].join();
+    const U = T.ui, ph = hudK > 1.02, s = uiStage();
+    const key = [ph, upright, s.x0, s.y0, s.x1, s.y1, U.paper, U.paperPhone, U.letters, U.buttons, U.buttonsPhone, U.capDim, U.packSize, U.receiptSize, T.touch.bodyCard].join();
     if (key === _uiKey) return;
     _uiKey = key;
     const st = frameEl.style, pc = (v) => `${(v * 100).toFixed(2)}%`;
@@ -222,8 +242,8 @@ async function main() {
   const phoneUI = () => touch.on && hudK > 1.02;
   const capInk = () => (phoneUI() ? Math.max(T.feel.printContrast, T.touch.capInk) : T.feel.printContrast);   // a phone's cap is printed bolder
   let readFade = 1;      // how much of the desk things shows (a phone fades them while a cap is held up: see updateReadFade)
-  // a phone held upright: the game waits behind the "turn your phone" card (index.html: #turnCard)
-  const turned = () => touch.on && document.documentElement.classList.contains('portrait');
+  // the screen has just turned round in a round: it waits until the new layout is in place (T.upright.turnHold)
+  const turned = () => performance.now() < turnHoldUntil;
 
   // ---------- pointer ----------
   const mouse = { x: 0, y: 0, inside: false, down: false, id: null };   // (id: the finger or mouse that is down)
@@ -232,7 +252,10 @@ async function main() {
     mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top;
   };
   const W = () => frameEl.clientWidth, H = () => frameEl.clientHeight;
-  const pxScale = () => H() / 941; // tolerances are authored at the plate's native height
+  // the height of the view the bottle is drawn for: the frame's own height, or on an upright phone the height the same
+  // phone held sideways would have (times T.upright.bottle, as the bottle is drawn that much bigger)
+  const viewH = () => (upright ? W() * T.upright.bottle : H());
+  const pxScale = () => viewH() / 941; // tolerances are authored at the plate's native height
 
   const _v = new THREE.Vector3();
   function toScreen(v) {
@@ -670,6 +693,10 @@ async function main() {
     vaultView.open();
     syncVault(); writeSave();
     return true;
+  }
+  // the cap writer notices the phone turned sideways again, the first time after it was played upright
+  function turnSeen() {
+    if (!upright && turnFrom && save.upright === 1) { save.upright = 2; capWriter.did('turn:sideways', null, 8); writeSave(); }
   }
   // something in the room was hit (in a round, or by a cap thrown from the desk)
   function writerHit({ thing, broke }) {
@@ -1254,6 +1281,7 @@ async function main() {
   const otherFinger = (e) => mouse.down && mouse.id != null && e.pointerId !== mouse.id;
   canvas.addEventListener('pointermove', (e) => {
     if (otherFinger(e)) return; touch.note(e); if (touch.on && !mouse.down && !g.tapItem) return; toLocal(e); mouse.inside = true;
+    if (look.drag && g.round && mouse.down) look.p = clamp(look.drag.p - (mouse.x - look.drag.x) * T.upright.lookGain / Math.max(1, (vfW() - W()) / 2), -1, 1);
     const dg = g.round?.drag;       // a thumb aiming in a round: where it has just been (a thumb twitches as it lifts, see T.touch.liftMs)
     if (dg) { const n = performance.now(); dg.trail.push({ t: n, x: mouse.x, y: mouse.y }); while (dg.trail.length > 2 && dg.trail[1].t < n - 400) dg.trail.shift(); }
   });
@@ -1270,6 +1298,12 @@ async function main() {
     try { canvas.setPointerCapture(e.pointerId); } catch { /* a made-up pointer, in a test */ }
     if (g.round) {
       const r = g.round;
+      if (r.phase === 'play' && upright && aimMode() === 'look' && mouse.y < H() * T.upright.lookZone) {
+        // upright, DRAG: a finger on the top of the screen looks round the room (it does not aim or throw)
+        look.drag = { x: mouse.x, p: look.p };
+        r.pressing = false; r.drag = null;
+        return;
+      }
       if (r.phase === 'play') {
         r.pressing = true; r.holdT = 0;
         r.drag = touch.on ? { x: mouse.x, y: mouse.y, trail: [{ t: performance.now(), x: mouse.x, y: mouse.y }] } : null;      // a thumb aims from wherever it lands (see aimBase)
@@ -1441,6 +1475,7 @@ async function main() {
   const release = (e) => {
     if (e.pointerId != null && mouse.id != null && e.pointerId !== mouse.id && (mouse.down || g.tapItem)) return;   // another finger
     letGo(e);
+    look.drag = null;
     if (touch.on) { mouse.inside = false; if (g.round) g.round.drag = null; }      // the finger is off the glass: nothing is under it
     mouse.id = null;
   };
@@ -1808,9 +1843,10 @@ async function main() {
     const a = T.scene;
     let best = null, bestScore = -Infinity;
     for (let i = 0; i < 30; i++) {
-      const p = new THREE.Vector3(rand(a.putDownMinX, a.putDownMaxX), 0, rand(a.putDownMinZ, a.putDownMaxZ));
+      // (upright the desk shows narrow: it goes down nearer the middle, right of the body card and above the toys)
+      const p = upright ? new THREE.Vector3(rand(a.putDownMaxX, -1), 0, rand(a.putDownMinZ, a.putDownMaxZ)) : new THREE.Vector3(rand(a.putDownMinX, a.putDownMaxX), 0, rand(a.putDownMinZ, a.putDownMaxZ));
       const sc = toScreen(p);
-      if (sc.x < W() * 0.06 || sc.x > W() * 0.55 || sc.y > H() * 0.97 || sc.y < H() * 0.5) continue;
+      if (upright ? sc.x < W() * 0.2 || sc.x > W() * 0.5 || sc.y > H() * 0.8 || sc.y < H() * 0.5 : sc.x < W() * 0.06 || sc.x > W() * 0.55 || sc.y > H() * 0.97 || sc.y < H() * 0.5) continue;
       let minD = 99;
       for (const c of g.deskCaps) minD = Math.min(minD, c.group.position.distanceTo(p));
       const score = Math.min(minD, 4.5) + Math.random() * 1.5;
@@ -1872,7 +1908,7 @@ async function main() {
   // ---------- winning caps wait in a row ----------
   // A tidy row at the left front of the desk, beside the backpack, at about half size (T.ui.capRow): none loose on the
   // catalogue or behind the bottle. The row holds so many; the oldest makes way.
-  const capRow = () => (phoneUI() ? T.ui.capRowPhone : T.ui.capRow);
+  const capRow = () => (upright ? T.upright.capRow : phoneUI() ? T.ui.capRowPhone : T.ui.capRow);
   function deskAt(sx, sy) {
     _ray.setFromCamera(new THREE.Vector2((sx / W()) * 2 - 1, -(sy / H()) * 2 + 1), camera);
     const o = _ray.ray.origin, d = _ray.ray.direction;
@@ -2387,7 +2423,9 @@ async function main() {
 
   function updateCamera() {
     const s = T.scene;
-    camera.fov = s.fov;
+    // upright: a wider view (the screen is far taller than the same phone held sideways is high), so the bottle is
+    // T.upright.bottle times as big as it is sideways, and the view tips so the cap is in the upper middle
+    camera.fov = upright ? THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(s.fov / 2)) * H() / viewH())) : s.fov;
     camera.position.set(0, s.camHeight, s.camDistance);
     // the bouncing leg: past bladderWarn the whole view jiggles, faster and bigger as it gets worse
     const f = T.feel, u = smooth(clamp((g.bladder - f.bladderWarn) / Math.max(0.05, 1 - f.bladderWarn), 0, 1));
@@ -2396,7 +2434,7 @@ async function main() {
       bob = f.legBounce * (0.12 + 0.35 * u) * Math.abs(Math.sin(time * Math.PI * (4 + 3.5 * u)));
       camera.position.y += bob; camera.position.x += f.legBounce * 0.05 * u * Math.sin(time * 23);
     }
-    camera.lookAt(0, s.lookHeight + bob * 0.7, 0);
+    camera.lookAt(0, s.lookHeight + (upright ? T.upright.lookUp : 0) + bob * 0.7, 0);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     backdrop.fit(camera);
@@ -2456,6 +2494,9 @@ async function main() {
     clean: 'Pop the cap between heartbeats: your hands hold still in the gap.',
     round: 'Hold the mouse button to steady your aim, then let go to throw. Hold too long and your arm tires.',
     roundTouch: 'Thumb on the cap, slide toward your target. Hold to steady, then let go to throw.',
+    roundLook: 'Drag the top of the screen to look round. Thumb on the cap, slide toward your target, let go to throw.',
+    roundTurn: 'Slide toward your target: aim near an edge and the room turns. Hold to steady, let go to throw.',
+    roundTilt: 'Tilt the phone to look round. Thumb on the cap, slide toward your target, let go to throw.',
     roundTouchPull: 'Drag back from the bottom of the screen to aim. Hold to steady, then let go to throw.',
     pick: 'Pick your next bottle: click one in the six-pack.',
   };
@@ -2567,7 +2608,7 @@ async function main() {
     const r = g.round, b = g.bottle, quiet = g.away || g.intro || g.introRising || g.statsOpen || room.editing;
     if (r) {
       // (a thumb that is down is aiming: the note steps out of the way of the room until it lifts)
-      if (r.phase === 'play' && r.held && !(touch.on && r.drag && mouse.down) && (!save.taught.round || r.t - (r.lastShotT ?? 0.9) > 5)) text = touch.on ? (T.touch.aimPush ? TEACH.roundTouch : TEACH.roundTouchPull) : TEACH.round;
+      if (r.phase === 'play' && r.held && !(touch.on && r.drag && mouse.down) && (!save.taught.round || r.t - (r.lastShotT ?? 0.9) > 5)) text = touch.on ? (upright ? TEACH[{ look: 'roundLook', turn: 'roundTurn', tilt: 'roundTilt' }[aimMode()]] : T.touch.aimPush ? TEACH.roundTouch : TEACH.roundTouchPull) : TEACH.round;
     } else if (quiet) text = '';
     else if (g.choosing) text = g.autoUp > 0 ? '' : TEACH.pick;      // (a new pack with nothing to choose: it only shows itself)
     // the first time a type of bottle is in your hand: one line on what it does (until you open it)
@@ -2597,7 +2638,7 @@ async function main() {
     if (g.state === 'hooked') {
       // the handle end swings up and outward, so count movement along that diagonal
       const dl = Math.hypot(0.35, 1);
-      const drag = Math.max(0, ((mouse.x - g.hookX) * 0.35 / dl + (g.hookY - mouse.y) / dl) / H());
+      const drag = Math.max(0, ((mouse.x - g.hookX) * 0.35 / dl + (g.hookY - mouse.y) / dl) / viewH());
       const u = drag / (0.22 * f.leverResistance * (b.type?.rule === 'rusty' ? Math.max(0.3, T.rules.rustyStiff) : 1));   // a rusty cap is stiff
       // how hard you're pulling right now, in lever lengths per second (smoothed over a few frames)
       const du = Math.max(0, u - (g.lastU ?? u)) / Math.max(dt, 1e-4);
@@ -3024,6 +3065,30 @@ async function main() {
   const showJar = (added = false) => hud.setJar(save.jar, shootMin(), added, jarTops(), jarPics(), jarMax());
   showJar();
   let roundK = 0, deskHidden = false;
+  // A round on a phone held upright shows a window on the round's view, which is as wide as a sideways screen would
+  // show it. The moving targets and the fly live in that whole view (vf: its own pixels; vf.px is where the screen's
+  // left edge is in it), so they stay put in the room while you look round. Sideways the window is the whole view.
+  const look = { p: 0, v: 0, drag: null, tilt0: null, tilt: null };
+  const vf = { on: false, px: 0 };
+  const roundCenterX = () => { const hz = 0.5 / Math.max(1, T.round.zoom); return clamp(T.round.centerX, hz, 1 - hz); };
+  const vfW = () => (upright ? H() * backdrop.aspect : W());         // the round's whole view, in pixels across
+  const toVf = (x) => x + vf.px, fromVf = (x) => x - vf.px;
+  // How you look round in a round upright (Settings, or the tuning panel): 'look' drag the top of the screen, 'turn' the
+  // view turns toward your aim, 'tilt' tilt the phone. Tilt asks for the motion sensors (an iPhone asks you first).
+  const aimMode = () => (AIMS.includes(prefs.aim) ? prefs.aim : AIMS.includes(T.upright.aim) ? T.upright.aim : 'look');
+  let tiltAsked = false;
+  function setAim(v) {
+    if (!AIMS.includes(v)) return;
+    prefs.aim = v; T.upright.aim = v; keepPrefs();
+    if (v === 'tilt') listenTilt();
+  }
+  function listenTilt() {
+    if (tiltAsked) return;
+    const go = () => { tiltAsked = true; addEventListener('deviceorientation', (e) => { if (e.gamma != null) look.tilt = e.gamma; }); };
+    const D = globalThis.DeviceOrientationEvent;
+    if (typeof D?.requestPermission === 'function') D.requestPermission().then((s) => { if (s === 'granted') go(); else hud.callout({ title: 'NO TILT', sub: 'THE PHONE SAID NO', fine: '', win: false, hold: 2.4 }); }).catch(() => {});
+    else go();
+  }
   const aimHi = { rect: null, amt: 0 };
   // a losing cap drops through the slot in the lid: it lands on the pile with a clink, and a full jar shakes
   function addToJar(brand = '') {
@@ -3055,6 +3120,7 @@ async function main() {
   }
   function goShoot() {
     if (!roundReady()) return;
+    if (upright && aimMode() === 'tilt') listenTilt();      // (an iPhone asks for the motion sensors on a tap)
     g.roundQueued = true; save.jarWait = 0; writeSave();
     sound.play('clink', { gain: 0.5, rate: 0.9 }); shake.add(0.08);
     if (g.state === 'inspect') g.shootPut = true;
@@ -3095,6 +3161,7 @@ async function main() {
       fly: null, flyAt: rand(1.5, 5), flySeen: false, flyHit: false, ending: false,
       air: [], pull: 0, snap: null, rocketArmed: false, rocketKind: 0, fuse: null,     // rockets in the air, the slingshot's bands, a lit rocket
     };
+    look.p = 0; look.drag = null; look.tilt0 = null;
     movers.start({ n: g.round.n, act: capWriter.act, lite: phoneUI() });
     if (g.moverSpawns) { g.round.moverSpawns = g.moverSpawns; g.moverSpawns = null; }
     mouse.down = false;
@@ -3106,7 +3173,7 @@ async function main() {
     if (fixed.length) momFixed(fixed);
     hintForState();
   }
-  const em = () => H() / 60;                 // one "em" of the HUD, in pixels
+  const em = () => uiBase;                   // one "em" of the HUD, in pixels (before hudK)
   // The slingshot in your hand (once you own it). Its pouch sits between the fork's tips; holding the button pulls it
   // back toward you (pull 0-1), and letting go whips it forward past the tips before it settles (pull below 0).
   // Where the throwing hand is, across the screen. With a mouse: bottom right. With a finger it stands further in,
@@ -3217,11 +3284,12 @@ async function main() {
     const dur = (0.3 + dist / 1000) * (perk('slingshot') ? T.prizes.slingSpeed : 1) * (full ? 0.8 : 1);
     r.flights.push({
       cap, from: cap.group.position.clone(), to: camera.position.clone().addScaledVector(dir, dist), su, sv, x: a.x, y: a.y, t: 0, landed: false,
+      plate: backdrop.toPlate(su, sv), fx: toVf(su * W()),      // (where it was aimed in the room and in the round's whole view: the view may move while it flies)
       dur, spin: new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize(), spinRate: 22, scale: cap.group.scale.x,
       hard: full,      // let go in the power zone: it cracks what it lands on (js/damage.js)
     });
     // the smug balloon sees it coming, the first time
-    for (const b of movers.incoming(su * W() / H(), sv, dur)) setTimeout(() => { if (g.round === r && !b.dead) hud.roundPop(clamp(b.x * H() / W(), 0.05, 0.95), clamp(b.y - b.r, 0.1, 0.9), 'TOO SLOW', '', false, 'mini'); }, dur * 1000 + 60);
+    for (const b of movers.incoming(toVf(su * W()) / H(), sv, dur)) setTimeout(() => { if (g.round === r && !b.dead) hud.roundPop(clamp(fromVf(b.x * H()) / W(), 0.05, 0.95), clamp(b.y - b.r, 0.1, 0.9), 'TOO SLOW', '', false, 'mini'); }, dur * 1000 + 60);
     r.reloadAt = r.t + T.round.reload;
     r.lastShotT = r.t;
     g.stats.flings++;
@@ -3232,10 +3300,10 @@ async function main() {
   }
   function landRoundCap(f) {
     const r = g.round, R = T.round;
-    const p = backdrop.toPlate(f.su, f.sv);
+    const p = f.plate || backdrop.toPlate(f.su, f.sv);
     if (hoopAt(p.u, p.v)) { landHoop(f); return; }
     // whatever is floating in front of the room first
-    const pops = movers.hit(f.su * W() / H(), f.sv);
+    const pops = movers.hit((f.fx ?? f.su * W()) / H(), f.sv);
     if (pops.length) {
       r.hits++; r.combo++; r.bestCombo = Math.max(r.bestCombo, r.combo);
       g.stats.flingHits++;
@@ -3256,7 +3324,7 @@ async function main() {
     // then the fly: is it near where the cap got to?
     const fly = r.fly;
     let t = null, isFly = false;
-    if (fly && !fly.dead && Math.hypot(fly.x - f.su * W(), fly.y - f.sv * H()) < 0.05 * H()) isFly = true;
+    if (fly && !fly.dead && Math.hypot(fly.x - (f.fx ?? f.su * W()), fly.y - f.sv * H()) < 0.05 * H()) isFly = true;
     else t = targetAt(p.u, p.v);
     if (!t && !isFly) {
       r.combo = 0;
@@ -3331,7 +3399,7 @@ async function main() {
       }
       // a rocket's chain says what each one paid as it goes; one cap through a bunch says each one's word
       if (rocket || pops.length > 1) {
-        const u = clamp(q.x * H() / W(), 0.05, 0.95), v = clamp(q.y - 0.05, 0.14, 0.95);
+        const u = clamp(fromVf(q.x * H()) / W(), 0.05, 0.95), v = clamp(q.y - 0.05, 0.14, 0.95);
         setTimeout(() => { if (g.round === r) hud.roundPop(u, v, rocket ? q.title || `+${pts}` : q.say, rocket ? q.say : '', true, 'mini'); }, rocket ? 240 + q.delay * 1000 : 120 + i * 110);
       }
     });
@@ -3340,22 +3408,22 @@ async function main() {
   }
   // the hiding places in config/movers.json, as spots in the frame (they move with the view)
   function moverSpots() {
-    const A = W() / H();
-    return movers.cfg.hides.map((h) => { const s = backdrop.toScreen(h.u, h.v); return { x: s.u * A, y: s.v }; }).filter((s) => s.x > 0.1 && s.x < A - 0.1 && s.y > 0.15 && s.y < 0.7);
+    const A = vfW() / H();
+    return movers.cfg.hides.map((h) => { const s = backdrop.toScreen(h.u, h.v); return { x: toVf(s.u * W()) / H(), y: s.v }; }).filter((s) => s.x > 0.1 && s.x < A - 0.1 && s.y > 0.15 && s.y < 0.7);
   }
   function updateMovers(r, dt) {
-    const play = r.phase === 'play', A = W() / H();
+    const play = r.phase === 'play', A = vfW() / H();
     if (play) {
       movers.spots = moverSpots();
       while (r.moverSpawns?.length) { const [kind, trait, o] = r.moverSpawns.shift(); movers.lite = phoneUI(); movers.spawn(kind, trait, o || {}); }
     }
-    const a = play && (mouse.inside || touch.on) && r.aimNow ? { x: r.aimNow.x / H(), y: r.aimNow.y / H() } : null;
+    const a = play && (mouse.inside || touch.on) && r.aimNow ? { x: toVf(r.aimNow.x) / H(), y: r.aimNow.y / H() } : null;
     movers.update(dt, { A, H: H(), aim: a, play });
-    if (movers.busy) fx.draws.push((c) => movers.draw(c));
+    if (movers.busy) { const px = vf.px; fx.draws.push((c) => { if (px) { c.save(); c.translate(-px, 0); } movers.draw(c); if (px) c.restore(); }); }
   }
   // the fly, drawn on the flat layer over the room (js/movers.js has its shape)
   function showFly(f, dead = false, k = 0) {
-    const x = f.x, y = f.y + (dead ? k * k * 0.05 * H() : 0), a = f.angle, s = em() * 3.1 * roundScale();
+    const x = fromVf(f.x), y = f.y + (dead ? k * k * 0.05 * H() : 0), a = f.angle, s = em() * 3.1 * roundScale();
     fx.draws.push((c) => { c.save(); if (dead) c.globalAlpha = clamp(1.6 - k * 1.6, 0, 1); drawFly(c, x, y, a, s, time, dead); c.restore(); });
   }
   // the fly: wanders between random spots, sometimes lands for a moment, leaves when its time is up
@@ -3366,7 +3434,7 @@ async function main() {
       if (Math.random() < R.flyChance) {
         const fromLeft = Math.random() < 0.5;
         r.flyCame = true;
-        r.fly = { x: fromLeft ? -0.05 * W() : 1.05 * W(), y: rand(0.1, 0.4) * H(), vx: 0, vy: 0, t: 0, wp: null, wpT: 0, rest: 0, buzz: sound.buzz(), angle: 0 };
+        r.fly = { x: fromLeft ? -0.05 * vfW() : 1.05 * vfW(), y: rand(0.1, 0.4) * H(), vx: 0, vy: 0, t: 0, wp: null, wpT: 0, rest: 0, buzz: sound.buzz(), angle: 0 };
       }
     }
     const f = r.fly;
@@ -3379,9 +3447,9 @@ async function main() {
     }
     const leaving = f.t > R.flyLife || r.ending || r.ammo <= 0 && !r.held && !r.flights.length && !r.air.length;
     f.wpT -= dt;
-    if (leaving) f.wp = { x: f.x < W() / 2 ? -0.1 * W() : 1.1 * W(), y: f.y - 0.2 * H() };
+    if (leaving) f.wp = { x: f.x < vfW() / 2 ? -0.1 * vfW() : 1.1 * vfW(), y: f.y - 0.2 * H() };
     else if (!f.wp || f.wpT <= 0) {
-      f.wp = { x: rand(0.14, 0.86) * W(), y: rand(0.08, 0.52) * H() };
+      f.wp = { x: rand(0.14, 0.86) * vfW(), y: rand(0.08, 0.52) * H() };
       f.wpT = rand(0.6, 1.5);
       f.rest = Math.random() < 0.3 ? rand(0.5, 1.2) : 0;   // lands on something for a moment
     }
@@ -3395,9 +3463,9 @@ async function main() {
     f.x += f.vx * dt; f.y += f.vy * dt;
     const sp = Math.hypot(f.vx, f.vy);
     if (sp > 0.05 * H()) { const d = Math.atan2(f.vy, f.vx) + Math.PI / 2 - f.angle; f.angle += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * 10); }
-    f.buzz?.set(f.x / W() * 2 - 1, sp < 0.05 * H() ? 0.08 : clamp(0.4 + sp / H(), 0.4, 1));
+    f.buzz?.set(f.x / vfW() * 2 - 1, sp < 0.05 * H() ? 0.08 : clamp(0.4 + sp / H(), 0.4, 1));
     showFly(f);
-    if (leaving && (f.x < -0.08 * W() || f.x > 1.08 * W())) { f.buzz?.stop(); r.fly = null; }
+    if (leaving && (f.x < -0.08 * vfW() || f.x > 1.08 * vfW())) { f.buzz?.stop(); r.fly = null; }
   }
   function endRound() {
     const r = g.round;
@@ -3438,6 +3506,28 @@ async function main() {
     });
     sound.win();
   }
+  // Upright: looking round the room. DRAG moves it in the pointer handlers; AIM turns it while the crosshair is near an
+  // edge; TILT follows the phone's tilt from how you held it when the round began. Nothing moves it otherwise.
+  function lookRound(r, dt) {
+    const U = T.upright, m = aimMode(), span = Math.max(1, (vfW() - W()) / 2);
+    if (m === 'turn' && r.drag && mouse.down && r.aimAt) {
+      const e = Math.max(1, U.turnEdge * W()), ax = r.aimAt.x;
+      const k = ax < e ? -(1 - ax / e) : ax > W() - e ? (ax - (W() - e)) / e : 0;
+      look.p = clamp(look.p + k * U.turnSpeed * W() * dt / span, -1, 1);
+    } else if (m === 'tilt' && look.tilt != null) {
+      if (look.tilt0 == null) look.tilt0 = look.tilt;
+      const want = clamp((look.tilt - look.tilt0) / Math.max(3, U.tiltRange), -1, 1);
+      look.p += (want - look.p) * (1 - Math.exp(-dt * U.tiltSmooth));
+    }
+    // arrows at the edges: a moving target or the fly that is off the screen, at the height it is
+    const out = [];
+    if (U.arrows) {
+      const add = (x, y) => { const sx = fromVf(x); if (sx < -0.01 * W()) out.push({ side: -1, y: y / H() }); else if (sx > W() * 1.01) out.push({ side: 1, y: y / H() }); };
+      for (const m2 of movers.list) if (movers._hittable(m2)) add(m2.x * H(), m2.y * H());
+      if (r.fly && !r.fly.dead) add(r.fly.x, r.fly.y);
+    }
+    hud.edgeArrows(out);
+  }
   // runs every frame: the push-in, the held cap, aiming, flights, the fly; returns what you're aiming at
   function updateRound(dt) {
     const r = g.round, R = T.round;
@@ -3448,8 +3538,14 @@ async function main() {
     backdrop.maxZoom = Math.max(1, R.zoom);
     if (!room.editing) {   // the layout editor has its own view of the room
       backdrop.sharp = e; backdrop.zoom = z;
-      backdrop.center.set(0.5 + (clamp(R.centerX, half, 1 - half) - 0.5) * e, 0.5 + (clamp(R.centerY, half, 1 - half) - 0.5) * e);
+      // (upright: the desk view is the middle of the picture, cropped at the sides; a round shows the room as high as it
+      // is sideways, and you look left and right across it: look.p, -1 to 1)
+      const bx = upright ? T.upright.deskU : 0.5;
+      const tx = upright ? roundCenterX() + look.p * (1 - backdrop.crop) / (2 * z) : clamp(R.centerX, half, 1 - half);
+      backdrop.center.set(bx + (tx - bx) * e, 0.5 + (clamp(R.centerY, half, 1 - half) - 0.5) * e);
     }
+    vf.on = upright && !!r;
+    vf.px = upright ? (H() * backdrop.aspect - W()) / 2 * (1 + look.p) : 0;
     const hideDesk = roundK > 0.02 || room.editing;
     if (hideDesk !== deskHidden) setDeskVisible(!hideDesk);
     else if (deskHidden && (g.bottle.group.visible || g.drinking?.group.visible)) setDeskVisible(false);
@@ -3501,6 +3597,7 @@ async function main() {
       if (r.aimIdle > 0.3) { const q = aimRest(), k = 1 - Math.exp(-dt * 9); r.aimAt.x += (q.x - r.aimAt.x) * k; r.aimAt.y += (q.y - r.aimAt.y) * k; }
     }
     const aimNow = r.aimNow = roundAim(), Z = holdZone();
+    if (upright) lookRound(r, dt);
     // the slingshot's bands: they follow the button; let go and they whip forward, then settle
     if (r.snap && r.pressing && r.held) r.snap = null;
     if (r.snap) {
@@ -3530,7 +3627,7 @@ async function main() {
     if ((!mouse.inside && !touch.on) || r.ending) { hud.aim(null); return null; }      // (a finger's crosshair waits in the room between throws)
     const a = aimNow, su = a.x / W(), sv = a.y / H();
     const p = backdrop.toPlate(su, sv);
-    const overFly = r.fly && !r.fly.dead && Math.hypot(r.fly.x - a.x, r.fly.y - a.y) < 0.05 * H();
+    const overFly = r.fly && !r.fly.dead && Math.hypot(fromVf(r.fly.x) - a.x, r.fly.y - a.y) < 0.05 * H();
     const mover = overFly ? '' : movers.under(a.x / H(), a.y / H());
     const target = overFly || mover ? null : targetAt(p.u, p.v);
     hud.aim({ u: su, v: sv, target, pts: target ? rp(target.points) : 0, fly: overFly, mover, steady: r.steady, tired: r.tired, reach: r.rocketArmed ? rocketReach(r.rocketKind) * (backdrop.zoom || 1) : 0 });
@@ -3573,10 +3670,11 @@ async function main() {
         // where you are looking, and the bar stands bigger at mid-height on the side the finger is not on.
         const P = T.touch, gs = s * P.gaugeSize, plate = (1.25 + (o.label ? 9.6 : 6.4)) * gs;
         if (r.drag && mouse.down) r.gaugeLeft = r.drag.x > W() * 0.5;
-        const gx = (r.gaugeLeft ?? true) ? W() * 0.125 + 2.125 * gs :      // (on the left it stands clear of the body card)
+        const gx = upright ? W() * 0.025 + 2.125 * gs : (r.gaugeLeft ?? true) ? W() * 0.125 + 2.125 * gs :      // (on the left it stands clear of the body card)
            W() * 0.98 - plate + 2.125 * gs;
+        // (upright: it stands short in the bottom left corner, with the score and the ammo along the bottom)
         fx.draws.push((c, L) => {
-          L.gauge(c, { ...o, s: gs, x: gx, y: H() * P.gaugeY, h: 17 * gs });
+          L.gauge(c, { ...o, s: gs, x: gx, y: upright ? H() * 0.975 - 0.8 * gs : H() * P.gaugeY, h: (upright ? 11 : 17) * gs });
           if (P.aimRing > 0 && loaded) L.powerRing(c, { ...o, x: aim.x, y: aim.y, r: P.aimRing * s });
         });
       } else fx.draws.push((c, L) => L.gauge(c, { ...o, x: W() * 0.905, y: H() * 0.93, h: 17 * s }));
@@ -3851,6 +3949,7 @@ async function main() {
   const prizeAt = (it) => {
     if (!it.place.desk) return backdrop.toScreen(it.place.x, it.place.y);
     const i = Math.max(0, toyRow.indexOf(it.id)), D = T.toys;
+    if (upright) { const U = T.upright; return { u: U.toysX + i * U.toysGap, v: U.toysY }; }
     return { u: small(D.x, T.touch.toysX) + i * small(D.gap, T.touch.toysGap), v: small(D.y, T.touch.toysY) - (i % 2 ? D.stagger : 0) };
   };
   // a word from a prize, over it (or over the backpack, when that is where it lives)
@@ -4169,7 +4268,7 @@ async function main() {
     const found = new Map();
     for (const t of [...room.things, ...room.bg]) if (t.rect && off(t.rect) <= rad) found.set(t.id, t);
     if (f.knocked) found.set(f.knocked.id, f.knocked);
-    const fly = r.fly, flyHit = !!fly && !fly.dead && Math.hypot(fly.x - f.x1, fly.y - f.y1) < reach;
+    const fly = r.fly, flyHit = !!fly && !fly.dead && Math.hypot(fromVf(fly.x) - f.x1, fly.y - f.y1) < reach;
     const hoop = perk('hoop'), hoopHit = !!hoop?.place && Math.hypot((p.u - hoop.place.x) * A, p.v - hoop.place.y) <= rad;
     // the bang: flash, shockwave, sparks, smoke, the boom, a beat of slow motion, the shake, and soot on the wall
     fx.burst(f.x1, f.y1, reach, { kind, power, flash: clamp(P.rocketFlash * (kind === 0 ? 0.7 : 0.5), 0, 0.8), s });   // (the whole screen whitens for a blink; the fireball does the rest)
@@ -4218,7 +4317,7 @@ async function main() {
     if (flyHit) {
       fly.dead = true; fly.deadAt = r.t; r.flyHit = true; fly.buzz?.stop(); fly.buzz = null;
       stamps.emit('hit', { thing: 'fly', broke: false });
-      const pts = Math.round(rp(R.flyPoints * mult * chain) * sl), fu = fly.x / W(), fv = fly.y / H();
+      const pts = Math.round(rp(R.flyPoints * mult * chain) * sl), fu = fromVf(fly.x) / W(), fv = fly.y / H();
       total += pts; sound.splat();
       setTimeout(() => hud.roundPop(fu, fv, `+${pts}`, 'SPLAT!', true, 'mini'), 240 + i++ * 95);
     }
@@ -4362,7 +4461,7 @@ async function main() {
     const jarAside = phoneUI() && T.touch.jarAside && bottleUp && !(time <= jarShowUntil && !mouse.down && g.state !== 'hooked');
     hud.jarTarget(roundReady() && !gone ? (jarNudge() ? 'nudge' : 'on') : 'off');
     if (hud.momUp) { const m = backdrop.toScreen(T.damage.noteU, T.damage.noteV); hud.momAt(clamp(m.u, 0.1, 0.9), clamp(m.v, 0.14, 0.8)); }
-    hud.jarAt(T.round.enabled && !gone ? (phoneUI() ? { u: T.touch.jarX, v: T.touch.jarY, size: T.touch.jarSize } : { u: T.jar.x, v: T.jar.y, size: T.jar.size }) : null, jarAside);
+    hud.jarAt(T.round.enabled && !gone ? (upright ? { u: T.upright.jarX, v: T.upright.jarY, size: T.upright.jarSize } : phoneUI() ? { u: T.touch.jarX, v: T.touch.jarY, size: T.touch.jarSize } : { u: T.jar.x, v: T.jar.y, size: T.jar.size }) : null, jarAside);
     bagShown = bagList.length > 0;
     if (bagOpen && (!bagShown || !prizesFree())) bagOpen = false;
     const inBag = new Set(bagList.map((it) => it.id));
@@ -4380,7 +4479,7 @@ async function main() {
       if (!inRound && !far) cls.push('click');
       if (hot?.id === it.id) cls.push('hot');
       const sp = room.sprites?.[it.id]?.states;
-      list.push({ id: it.id, icon: it.icon, pic: it.picture || null, art: sp?.intact?.file ? [sp.intact.file, sp.broken?.file || ''] : null, u: a.u, v: a.v, size: (it.place.size || 1) * (far ? (backdrop.zoom || 1) : it.place.desk ? T.toys.size * (phoneUI() ? T.touch.toySize : 1) * (T.toys.stagger && toyRow.indexOf(it.id) % 2 ? 0.9 : 1) : 1), blur: far ? 1 - clamp(roundK, 0, 1) : 0, cls: cls.join(' '), n: st.n, tag: st.tag });
+      list.push({ id: it.id, icon: it.icon, pic: it.picture || null, art: sp?.intact?.file ? [sp.intact.file, sp.broken?.file || ''] : null, u: a.u, v: a.v, size: (it.place.size || 1) * (far ? (backdrop.zoom || 1) : it.place.desk ? T.toys.size * (upright ? T.upright.toySize : phoneUI() ? T.touch.toySize : 1) * (T.toys.stagger && toyRow.indexOf(it.id) % 2 ? 0.9 : 1) : 1), blur: far ? 1 - clamp(roundK, 0, 1) : 0, cls: cls.join(' '), n: st.n, tag: st.tag });
     }
     // the cassettes you own are counted on the RADIO button (they no longer lie by the boom box: T.tapes.pile brings that back);
     // one that is still on its way in a toast is not counted yet
@@ -4394,7 +4493,7 @@ async function main() {
     hud.setTapes(Math.max(0, pn), cassettes.total, !gone && (g.count >= 1 || cassettes.count > 0 || !!g.radioEarly), radio.player.mute || radio.player.vol <= 0);
     if (bagShown) {
       const items = bagList.map((it) => { const st = states.get(it.id) || prizeState(it, now); return { id: it.id, icon: it.icon, pic: it.picture || null, name: it.name, does: it.does || '', note: st.note, chip: st.chip, cls: st.bagCls, want: st.want }; });
-      hud.bag({ u: small(T.bag.x, T.touch.bagX), peek: T.bag.peek, size: small(T.bag.size, T.touch.bagSize), open: bagOpen, hot: mouse.inside && prizesFree() ? hud.bagHit(mouse.x, mouse.y) : null, badge: items.filter((x) => x.want).length, items });
+      hud.bag({ u: upright ? T.upright.bagX : small(T.bag.x, T.touch.bagX), peek: upright ? T.upright.bagPeek : T.bag.peek, size: upright ? T.upright.bagSize : small(T.bag.size, T.touch.bagSize), open: bagOpen, hot: mouse.inside && prizesFree() ? hud.bagHit(mouse.x, mouse.y) : null, badge: items.filter((x) => x.want).length, items });
     } else hud.bag(null);
     const bucket = gone || bagOpen ? null : perk('bucket');      // (not while the backpack is open: the bucket itself is out then)
     hud.bucketCover(bucket ? bucket.picture || 'prizes/bucket.webp' : '');
@@ -4540,8 +4639,9 @@ async function main() {
   // The player's own settings: kept in the browser under their own key, so Start over and Reset progress leave them
   // alone. Each is 0..1 on top of the tuned value (1 = as tuned). The radio keeps its own two (radio.player).
   const PREFS_KEY = 'pda.settings';
+  const AIMS = ['look', 'turn', 'tilt'];
   const prefs = { master: 1, tone: 1, shake: 1 };
-  try { const p = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'); for (const k of Object.keys(prefs)) if (typeof p[k] === 'number' && isFinite(p[k])) prefs[k] = clamp(p[k], 0, 1); if (p.buzz === false) touch.buzzOn = false; } catch { /* private mode */ }
+  try { const p = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'); for (const k of Object.keys(prefs)) if (typeof p[k] === 'number' && isFinite(p[k])) prefs[k] = clamp(p[k], 0, 1); if (p.buzz === false) touch.buzzOn = false; if (AIMS.includes(p.aim)) prefs.aim = p.aim; } catch { /* private mode */ }
   const keepPrefs = () => { try { localStorage.setItem(PREFS_KEY, JSON.stringify({ ...prefs, buzz: touch.buzzOn })); } catch { /* private mode */ } };
   const loud = (v) => v * v;      // a volume slider's travel to loudness: halfway sounds about half as loud
   function applyPrefs() {
@@ -4551,7 +4651,7 @@ async function main() {
   }
   applyPrefs();
   const canFull = () => !!document.documentElement.requestFullscreen && document.fullscreenEnabled !== false;
-  const settingsNow = () => ({ ...prefs, music: radio.player.vol, mute: radio.player.mute, full: !!document.fullscreenElement, canFull: canFull(), buzz: touch.buzzOn, canBuzz: touch.on && touch.canBuzz });
+  const settingsNow = () => ({ ...prefs, aim: aimMode(), music: radio.player.vol, mute: radio.player.mute, full: !!document.fullscreenElement, canFull: canFull(), buzz: touch.buzzOn, canBuzz: touch.on && touch.canBuzz });
   // The game waits while the menu is open (see tick). Not during the opening ad or a bathroom run (both run on their own
   // clocks), nor with the mouse button down (a lever or a throw is in progress and would be left hanging).
   function openSettings() {
@@ -4588,6 +4688,7 @@ async function main() {
     else if (k === 'mute') { radio.setMute(v); hud.setMusic(radio.player.vol, radio.player.mute); }
     else if (k === 'full') { (v ? document.documentElement.requestFullscreen() : document.exitFullscreen())?.catch?.(() => hud.setSettings({ full: !!document.fullscreenElement })); }
     else if (k === 'buzz') { touch.buzzOn = !!v; keepPrefs(); touch.buzz(30); }
+    else if (k === 'aim') setAim(v);
     else if (k in prefs) {
       prefs[k] = clamp(v, 0, 1);
       keepPrefs();
@@ -4614,9 +4715,16 @@ async function main() {
       vaultView.frame(realDt);
       return;
     }
+    if (turnAt) {
+      // the screen turned round: a round waits until the new layout is in place, with a word to say so
+      if (g.round && g.round.phase === 'play') { turnHoldUntil = turnAt + T.upright.turnHold * 1000; mouse.down = false; g.round.pressing = false; g.round.drag = null; hud.callout({ title: 'HANG ON', sub: 'TURNING THE ROOM ROUND', win: false, hold: T.upright.turnHold }); }
+      turnAt = 0;
+      turnSeen();
+    }
+    if (upright && !save.upright && !g.intro && !g.away && g.state === 'ready') { save.upright = 1; capWriter.did('turn:upright', null, 8); writeSave(); }      // the first time it is played upright
     if (g.paused || turned()) {
       // the settings menu is open: nothing moves but the radio (so you can hear the volume you are setting) and the shake
-      // (the same while a phone is held upright, behind the "turn your phone" card)
+      // (and for a moment after the phone is turned round in a round: T.upright.turnHold)
       updateRadio(realDt);
       stopFuse(g.round);          // (a lit fuse does not hiss through the menu: it picks up again after)
       shake.update(realDt, T.feel.shake * prefs.shake);
@@ -5014,7 +5122,7 @@ async function main() {
   // pictures the screen after each (the Debug button "UI review: screenshot every screen state" runs that tool).
   // uiState() on its own, from the Debug list, shows a state with whatever your own save holds.
   const UI_STATES = ['bottle-ready', 'levering', 'cap-revealed', 'pack-receipt', 'picking-a-bottle', 'shooting-round', 'backpack-open', 'catalogue-open',
-    'flyer-open', 'stamp-booklet-open', 'bathroom-run', 'tape-deck-open', 'settings-open'];
+    'flyer-open', 'stamp-booklet-open', 'bathroom-run', 'tape-deck-open', 'settings-open', 'vault-open', 'feedback-open', 'whats-coming-open', 'title-screen'];
   let uiQuiet = false;       // (the review: stamps are counted but do not slam down across the picture)
   const uiPause = (ms) => new Promise((r) => setTimeout(r, ms));
   const uiWait = async (cond, sec = 14) => { const t0 = performance.now(); while (!cond() && performance.now() - t0 < sec * 1000) { guiHooks.run(0.1); await uiPause(20); } return !!cond(); };
@@ -5043,7 +5151,7 @@ async function main() {
     pop(); await uiWait(() => g.state === 'landed', 10); await uiSettle(0.4);
     startFlip(); await uiWait(() => g.state === 'inspect', 6);
   }
-  Object.assign(guiHooks, { uiOverlaps, uiBoxes: (on) => { _boxesOn = !!on; drawUiBoxes(); return on ? 'Boxes on' : 'Boxes off'; },
+  Object.assign(guiHooks, { setAim: (v) => setAim(v), resize: () => { _uiKey = null; resize(); }, uiOverlaps, uiBoxes: (on) => { _boxesOn = !!on; drawUiBoxes(); return on ? 'Boxes on' : 'Boxes off'; },
     uiStates: () => UI_STATES.slice(),
     // A full desk to look at: every prize owned, points, letters, cassettes, half a bladder and a quick pulse. It writes
     // to the save, so it is for the review's throwaway browser and never for a save you care about.
@@ -5057,7 +5165,7 @@ async function main() {
         save.taught.flush = true;
         guiHooks.unlockAll(true);
         for (const id of guiHooks.prizeIds()) guiHooks.grantPrize(id);
-        guiHooks.addPoints(48250); guiHooks.giveLetters(); save.letters.T = 0; g.cash = 1285; addPrize('FREE BOTTLE'); addPrize('5¢ OFF');
+        guiHooks.addPoints(48250); guiHooks.giveLetters(); save.letters.T = 0; g.cash = 1285; addPrize('FREE BOTTLE'); addPrize('5¢ OFF'); hud.reveal('cash'); hud.setCash(g.cash);
         for (const id of guiHooks.tapeIds().slice(0, 3)) guiHooks.grantTape(id);
         for (const id of ['first_sip', 'six_down', 'clean_living']) if (guiHooks.stampIds().includes(id)) guiHooks.unlockStamp(id);
         save.jar = 3; save.jarTops.length = 3; showJar();
@@ -5121,6 +5229,14 @@ async function main() {
         if (!openDeck()) return 'The tape deck would not open just now'; await uiPause(900);
       } else if (name === 'settings-open') {
         openSettings(); await uiPause(500);
+      } else if (name === 'vault-open') {
+        if (!openVault()) return 'The vault would not open just now'; await uiPause(900);
+      } else if (name === 'feedback-open') {
+        if (!openFeedback('tell')) return 'The feedback card would not open just now'; await uiPause(700);
+      } else if (name === 'whats-coming-open') {
+        if (!openFeedback('', true)) return "WHAT'S COMING would not open just now"; await uiPause(700);
+      } else if (name === 'title-screen') {
+        startIntro(); await uiPause(1600);
       }
       return '';
     },
@@ -5137,14 +5253,6 @@ async function main() {
     prefs,
   };
   requestAnimationFrame(tick);
-}
-
-// A phone or tablet plays it with a finger (js/touch.js). Held upright it shows the "turn your phone" card that is
-// already on the page (index.html: #turnCard); its torn paper edge is cut here.
-{
-  const p = document.querySelector('#turnCard .paper'); if (p) torn(p, 1.2, 12);
-  const fitTurn = () => { const b = document.querySelector('#turnCard .burst'); fitBurst(b, b?.querySelector('.in'), 0.78, 0.1); };
-  addEventListener('resize', () => setTimeout(fitTurn, 60)); fitTurn();
 }
 
 // The page for a browser that cannot draw the game. It asks the browser once more, on a canvas of its own, to hear

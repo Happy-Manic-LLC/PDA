@@ -222,6 +222,10 @@ export class Hud {
               <label class="row"><span>Screen shake</span><input type="range" min="0" max="100" step="1" data-k="shake" aria-label="Screen shake"><b></b></label>
               <label class="chk full"><input type="checkbox" data-k="full"><span>Full screen</span></label>
               <label class="chk buzz" style="display:none"><input type="checkbox" data-k="buzz"><span>Buzz <small>on a pop and a hit</small></span></label>
+              <div class="row aimUp touchOnly"><span>Look round <small>a round, phone upright</small></span><div class="seg">
+                <label title="Drag the top of the screen to look round; pull back at the bottom to throw"><input type="radio" name="aimUp" value="look"><b>DRAG</b></label>
+                <label title="The view turns toward where you aim"><input type="radio" name="aimUp" value="turn"><b>AIM</b></label>
+                <label title="Tilt the phone to look round"><input type="radio" name="aimUp" value="tilt"><b>TILT</b></label></div></div>
               <div class="dmgSlot"></div>
               <h3>THE FOUNDATION <small>${VERSION_TAG}</small></h3>
               <div class="mail"><button class="fbBtn">FEEDBACK <small>tell us, or report a bug</small></button><button class="mapBtn">WHAT'S COMING <small>the plan</small></button></div>
@@ -309,6 +313,7 @@ export class Hud {
       // the early prototype's two: the reply card and the coming-soon flyer (main.js: js/feedback.js)
       s.querySelector('.fbBtn').addEventListener('click', (e) => { e.currentTarget.blur(); this.onFeedback?.(); });
       s.querySelector('.mapBtn').addEventListener('click', (e) => { e.currentTarget.blur(); this.onRoadmap?.(); });
+      for (const inp of s.querySelectorAll('input[name="aimUp"]')) inp.addEventListener('change', () => { if (inp.checked) this.onSetting?.('aim', inp.value); });
       for (const inp of s.querySelectorAll('input[data-k]')) {
         const k = inp.dataset.k, box = inp.type === 'checkbox';
         inp.addEventListener(box ? 'change' : 'input', () => {
@@ -341,6 +346,20 @@ export class Hud {
     }
     // One body card at the left edge: the bladder, the bottle count, the heart rate and the RUN button.
     this.el.bladder.insertBefore(this.el.heart, this.el.bGo);
+    // On a phone held upright the body card is a slim strip down the left edge: a tap opens the whole card over the
+    // stage, another tap (or a few seconds) puts it back. RUN! and the bucket do what they always do.
+    {
+      const b = this.el.bladder;
+      const shut = () => { b.classList.remove('full'); clearTimeout(this._fullT); };
+      b.addEventListener('pointerdown', (e) => { if (document.documentElement.classList.contains('upright') && !e.target.closest('.go, .cover')) e.stopPropagation(); });
+      b.addEventListener('click', (e) => {
+        if (!document.documentElement.classList.contains('upright') || e.target.closest('.go, .cover')) return;
+        e.stopPropagation();
+        if (b.classList.contains('full')) { shut(); return; }
+        b.classList.add('full'); clearTimeout(this._fullT); this._fullT = setTimeout(shut, 6000);
+      });
+      this.shutBody = shut;
+    }
     this.el.strip = q('#strip'); this.el.stripT = q('#strip span');
     this._said = new Map(); this._sayN = 0;
     this._roundInit();
@@ -1069,6 +1088,20 @@ export class Hud {
     el.classList.add('shown', 'slap');
     setTimeout(() => el.classList.remove('slap'), 600);
   }
+  // Upright, in a round: a red paper arrow at the left or right edge for each moving target (or the fly) that is off the
+  // screen, at its height. list: [{ side: -1 | 1, y: 0..1 }]
+  edgeArrows(list) {
+    let box = this._edge;
+    if (!box) { box = this._edge = document.createElement('div'); box.id = 'edgeArrows'; this.root.appendChild(box); }
+    while (box.children.length < list.length) box.appendChild(document.createElement('i'));
+    [...box.children].forEach((e, i) => {
+      const it = list[i];
+      e.classList.toggle('on', !!it);
+      if (!it) return;
+      e.classList.toggle('r', it.side > 0);
+      e.style.top = `${(Math.min(0.86, Math.max(0.1, it.y)) * 100).toFixed(1)}%`;
+    });
+  }
   // the pack panel slides up for a few seconds when something about the pack changes
   // (the six-pack no longer peeks up in the corner: it comes to the stage when there is a bottle to pick. See holdPack.)
   peekPack() {}
@@ -1223,6 +1256,7 @@ export class Hud {
       else { if (document.activeElement !== inp) inp.value = Math.round(v * 100); inp.parentElement.querySelector('b').textContent = `${Math.round(v * 100)}%`; }
     }
     if (values.mute !== undefined) s.classList.toggle('muted', !!values.mute);
+    if (values.aim !== undefined) for (const inp of s.querySelectorAll('input[name="aimUp"]')) inp.checked = inp.value === values.aim;
     if (values.canFull !== undefined) s.querySelector('.chk.full').style.display = values.canFull ? '' : 'none';
     if (values.canBuzz !== undefined) s.querySelector('.chk.buzz').style.display = values.canBuzz ? '' : 'none';
   }

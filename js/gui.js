@@ -724,6 +724,22 @@ export function buildGui(sound, hooks = {}) {
     pd.add(P, 'jarAside').name('Cap jar: steps aside while a bottle is in your hand');
     pd.add(P, 'bagX', 0.05, 0.6, 0.002).name('Backpack: where, across').onChange(lay);
     pd.add(P, 'bagSize', 0.4, 1.6, 0.02).name('Backpack: size').onChange(lay);
+    // a phone held upright (main.js: upright): the desk view, and a round's room wider than the screen
+    const U = T.upright, up = ph.addFolder('Held upright').close();
+    up.add(U, 'bottle', 0.7, 1.5, 0.01).name('Bottle size against sideways').onChange(lay);
+    up.add(U, 'lookUp', -20, 10, 0.1).name('Camera looks this much higher (cm)');
+    up.add(U, 'aim', { 'DRAG: the top of the screen looks round': 'look', 'AIM: the view turns toward your aim': 'turn', 'TILT: tilt the phone': 'tilt' }).name('Rounds: looking round').onChange((v) => hooks.setAim?.(v));
+    up.add(U, 'lookZone', 0.3, 0.9, 0.01).name('DRAG: the top part that looks round');
+    up.add(U, 'lookGain', 0.3, 3, 0.05).name('DRAG: room per finger travel');
+    up.add(U, 'turnEdge', 0.1, 0.5, 0.01).name('AIM: turns this near an edge');
+    up.add(U, 'turnSpeed', 0.3, 4, 0.05).name('AIM: how fast it turns');
+    up.add(U, 'tiltRange', 6, 45, 1).name('TILT: degrees, middle to edge');
+    up.add(U, 'tiltSmooth', 1, 20, 0.5).name('TILT: how quickly it follows');
+    up.add(U, 'arrows').name('Arrows for targets off the screen');
+    up.add(U, 'turnHold', 0, 2, 0.05).name('Turned mid-round: wait this long (s)');
+    for (const [k, lo, hi] of [['toysY', 0.7, 0.98], ['toysX', 0.05, 0.6], ['toysGap', 0.05, 0.2], ['toySize', 0.5, 1.6], ['jarX', 0.5, 0.98], ['jarY', 0.7, 1], ['jarSize', 0.4, 1.4], ['bagX', 0, 0.4], ['bagSize', 0.2, 1], ['bagPeek', 0.2, 1]]) up.add(U, k, lo, hi, 0.005).name(`Desk: ${k}`);
+    const ust = up.addFolder('The stage (tall phone, short phone)').close();
+    for (const [o, w] of [[U.stage, 'tall'], [U.stageShort, 'short']]) for (const k of ['x0', 'y0', 'x1', 'y1']) ust.add(o, k, 0, 1, 0.005).name(`${w}: ${k}`).onChange(lay);
     const pf = ph.addFolder('Frame rate').close();
     pf.add(T.perf, 'auto', { 'On phones and tablets': 'phones', 'Everywhere': 'always', 'Never': 'off' }).name('Turn effects down when it runs slow');
     pf.add(T.perf, 'minFps', 30, 60, 1).name('Slow means under this many frames a second');

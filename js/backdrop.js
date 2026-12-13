@@ -41,7 +41,7 @@ const FX_SLOTS = 6;
 
 const displayFrag = `
 uniform sampler2D map, sharpMap, overlayMap;
-uniform float brightness, sharp, zoom, aspect, time, hiAmt, overlayAmt;
+uniform float brightness, sharp, zoom, crop, aspect, time, hiAmt, overlayAmt;
 uniform vec2 center;
 uniform vec4 hiRect;
 uniform vec4 fxRect[${FX_SLOTS}];
@@ -54,8 +54,9 @@ float ell(vec2 p, vec4 r, float inner) {
 }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void main() {
-  // p: where on the picture this pixel is (top-down, 0..1), after the zoom
-  vec2 p = center + (vec2(vUv.x, 1.0 - vUv.y) - 0.5) / zoom;
+  // p: where on the picture this pixel is (top-down, 0..1), after the zoom (crop: the share of the picture's width
+  // that shows across the screen at zoom 1: less than 1 on a screen narrower than the picture, a phone held upright)
+  vec2 p = center + (vec2(vUv.x, 1.0 - vUv.y) - 0.5) * vec2(crop, 1.0) / zoom;
   float mulB = 1.0, stat = 0.0;
   for (int i = 0; i < ${FX_SLOTS}; i++) {
     float t = fxInfo[i].y;
@@ -235,6 +236,7 @@ export class Backdrop {
     this.dim = 1;
     this.flick = 1;               // the room lights flickering (1 = steady)
     this.sharp = 0; this.zoom = 1; this.center = new THREE.Vector2(0.5, 0.5);
+    this.crop = 1;                // the share of the picture's width on the screen at zoom 1 (main.js: resize)
     this.maxZoom = 1.5;           // the sharp copy is made big enough for this much push-in
     this.hiRect = null; this.hiAmt = 0;
     this.overlay = null; this.overlayAmt = 0;
@@ -248,7 +250,7 @@ export class Backdrop {
       uniforms: {
         map: { value: this.rtB.texture }, sharpMap: { value: this.rtSharp.texture }, overlayMap: { value: null }, overlayAmt: { value: 0 },
         brightness: { value: 1 },
-        sharp: { value: 0 }, zoom: { value: 1 }, center: { value: this.center }, aspect: { value: w / h }, time: { value: 0 },
+        sharp: { value: 0 }, zoom: { value: 1 }, crop: { value: 1 }, center: { value: this.center }, aspect: { value: w / h }, time: { value: 0 },
         hiRect: { value: new THREE.Vector4() }, hiAmt: { value: 0 },
         fxRect: { value: fxRect }, fxInfo: { value: fxInfo },
       },
@@ -274,8 +276,8 @@ export class Backdrop {
   }
 
   // screen fraction (0..1, top-down) -> picture fraction, and back, with the current zoom
-  toPlate(su, sv) { return { u: this.center.x + (su - 0.5) / this.zoom, v: this.center.y + (sv - 0.5) / this.zoom }; }
-  toScreen(pu, pv) { return { u: 0.5 + (pu - this.center.x) * this.zoom, v: 0.5 + (pv - this.center.y) * this.zoom }; }
+  toPlate(su, sv) { return { u: this.center.x + (su - 0.5) * this.crop / this.zoom, v: this.center.y + (sv - 0.5) / this.zoom }; }
+  toScreen(pu, pv) { return { u: 0.5 + (pu - this.center.x) * this.zoom / this.crop, v: 0.5 + (pv - this.center.y) * this.zoom }; }
 
   // a background target got hit: kind is a FX_KINDS name; rect [l, t, r, b] of the picture
   react(kind, rect, now) {
@@ -324,7 +326,7 @@ export class Backdrop {
     if (this.sharp > 0.001) this.renderSharp();
     const u = this.mat.uniforms;
     u.brightness.value = s.backdropBrightness * this.dim * this.flick;
-    u.sharp.value = this.sharp; u.zoom.value = this.zoom; u.time.value = now;
+    u.sharp.value = this.sharp; u.zoom.value = this.zoom; u.crop.value = this.crop; u.time.value = now;
     u.overlayAmt.value = this.overlayAmt;
     u.hiAmt.value = this.hiRect ? this.hiAmt : 0;
     if (this.hiRect) u.hiRect.value.set(...this.hiRect);
@@ -344,7 +346,7 @@ export class Backdrop {
   // the sharp room, at the size the screen needs for the push-in
   renderSharp() {
     const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
-    const w = Math.round(Math.min(this.plateW, Math.max(1024, size.x * this.maxZoom))), h = Math.round(w / this.aspect);
+    const w = Math.round(Math.min(this.plateW, Math.max(1024, size.x / this.crop * this.maxZoom))), h = Math.round(w / this.aspect);
     if (this.rtSharp.width !== w || this.rtSharp.height !== h) this.rtSharp.setSize(w, h);
     this._draw(this.rtSharp);
   }

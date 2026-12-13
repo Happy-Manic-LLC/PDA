@@ -1,9 +1,11 @@
-// UI review: steps the game through every screen state and saves a screenshot of each, at desktop size and at
-// phone landscape size.
+// UI review: steps the game through every screen state and saves a screenshot of each, at desktop size, at phone
+// landscape size and at three phone sizes held upright.
 //
-//   node tools/ui-review.mjs after            writes ../ui-review/after/<state>-desktop.jpg and <state>-phone.jpg
+//   node tools/ui-review.mjs after            writes ../ui-review/after/<state>-<size>.jpg for every size below
 //   node tools/ui-review.mjs before bottle-ready,shooting-round     only those states
+//   node tools/ui-review.mjs after --sizes=portrait,portrait-small  only those sizes
 //   node tools/ui-review.mjs compare          writes ../ui-review/compare/<state>.jpg: before and after, side by side
+//   node tools/ui-review.mjs compare pre-portrait after             two other folders to compare
 //
 // The Debug folder's "UI review: screenshot every screen state" button runs the first form (through serve.js).
 // It needs Edge or Chrome on this machine and downloads nothing. It runs a hidden browser window with a throwaway
@@ -20,7 +22,13 @@ export const OUT = resolve(GAME, '..', 'ui-review');
 export const SIZES = {
   desktop: { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false, query: '' },
   phone: { width: 844, height: 390, deviceScaleFactor: 2, mobile: true, query: '?phone' },
+  // a phone held upright: a usual one, a big one and a small one
+  portrait: { width: 390, height: 844, deviceScaleFactor: 2, mobile: true, query: '?phone' },
+  'portrait-big': { width: 430, height: 932, deviceScaleFactor: 2, mobile: true, query: '?phone' },
+  'portrait-small': { width: 375, height: 667, deviceScaleFactor: 2, mobile: true, query: '?phone' },
 };
+const UPRIGHT = ['portrait', 'portrait-big', 'portrait-small'];
+const SIZE_END = new RegExp(`-(${Object.keys(SIZES).join('|')})\\.jpg$`);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function findBrowser() {
@@ -101,7 +109,7 @@ export async function launch() {
 
 // A game server of its own, in debug mode, on a spare port (serve.js moves up a port when one is taken).
 export async function serve() {
-  const proc = spawn(process.execPath, [join(GAME, 'serve.js'), '--no-open', '--debug'], { cwd: GAME, env: { ...process.env, PORT: '5190' }, stdio: ['ignore', 'pipe', 'ignore'] });
+  const proc = spawn(process.execPath, [join(GAME, 'serve.js'), '--no-open', '--debug'], { cwd: GAME, env: { ...process.env, PORT: process.env.PDA_PORT || '5190' }, stdio: ['ignore', 'pipe', 'ignore'] });
   let out = '';
   proc.stdout.on('data', (d) => { out += d; });
   for (let i = 0; i < 100; i++) {
@@ -120,10 +128,11 @@ export async function openGame(page, base, size) {
   await page.run('PDA.debug.uiSeed()');
 }
 
-async function capture(dir, only, boxes = false) {
+async function capture(dir, only, boxes = false, sizes = null) {
   const server = await serve(), page = await launch(), done = [], failed = [], overlaps = [];
   try {
     for (const [name, size] of Object.entries(SIZES)) {
+      if (sizes && !sizes.includes(name)) continue;
       await openGame(page, server.url, size);
       const states = await page.run('PDA.debug.uiStates()');
       for (const st of states) {
@@ -154,24 +163,26 @@ async function capture(dir, only, boxes = false) {
 }
 
 // Before and after, side by side, one picture for each state: desktop on top, phone underneath.
-async function compare() {
-  const a = join(OUT, 'before'), b = join(OUT, 'after'), out = join(OUT, 'compare');
-  const states = [...new Set(readdirSync(b).filter((f) => /-desktop\.jpg$/.test(f)).map((f) => f.replace(/-desktop\.jpg$/, '')))];
+async function compare(A = 'before', B = 'after') {
+  const a = join(OUT, A), b = join(OUT, B), out = join(OUT, 'compare');
+  const states = [...new Set(readdirSync(b).filter((f) => SIZE_END.test(f)).map((f) => f.replace(SIZE_END, '')))];
   const page = await launch();
   const html = join(OUT, 'compare', '_page.html');
   mkdirSync(out, { recursive: true });
   try {
-    await page.size({ width: 1960, height: 1010, deviceScaleFactor: 1, mobile: false });
+    await page.size({ width: 1960, height: 1400, deviceScaleFactor: 1, mobile: false });
     for (const st of states) {
       const img = (d, s) => existsSync(join(d, `${st}-${s}.jpg`)) ? `<img src="${pathToFileURL(join(d, `${st}-${s}.jpg`))}">` : '<div class="none">no picture</div>';
       writeFileSync(html, `<!doctype html><meta charset="utf-8"><style>
-        body{margin:0;background:#1b1714;color:#f3e7c9;font:600 22px/1.2 system-ui,sans-serif;width:1960px;height:1010px;overflow:hidden}
+        body{margin:0;background:#1b1714;color:#f3e7c9;font:600 22px/1.2 system-ui,sans-serif;width:1960px;height:1400px;overflow:hidden}
         h1{font-size:26px;margin:0;padding:12px 20px 4px;letter-spacing:.04em} .row{display:flex;gap:20px;padding:0 20px}
         .col{flex:1;min-width:0} .k{font-size:17px;opacity:.75;padding:6px 0 4px;letter-spacing:.08em} img{display:block;width:100%;border:1px solid #5a4c3e}
-        .ph img{width:74%} .none{height:200px;display:grid;place-items:center;border:1px dashed #5a4c3e;opacity:.6}</style>
+        .ph img{width:74%} .none{height:200px;display:grid;place-items:center;border:1px dashed #5a4c3e;opacity:.6}
+        .up{display:flex;gap:14px;padding:0 20px} .up .col{flex:0 0 auto} .up .col img{height:330px;width:auto} .up .none{height:330px;width:150px}</style>
         <h1>${st.replace(/-/g, ' ').toUpperCase()}</h1>
         <div class="row"><div class="col"><div class="k">BEFORE, DESKTOP</div>${img(a, 'desktop')}</div><div class="col"><div class="k">AFTER, DESKTOP</div>${img(b, 'desktop')}</div></div>
-        <div class="row ph"><div class="col"><div class="k">BEFORE, PHONE</div>${img(a, 'phone')}</div><div class="col"><div class="k">AFTER, PHONE</div>${img(b, 'phone')}</div></div>`);
+        <div class="row ph"><div class="col"><div class="k">BEFORE, PHONE</div>${img(a, 'phone')}</div><div class="col"><div class="k">AFTER, PHONE</div>${img(b, 'phone')}</div></div>`
+        + (UPRIGHT.some((s) => existsSync(join(b, `${st}-${s}.jpg`))) ? `<div class="up">${UPRIGHT.map((s) => `<div class="col"><div class="k">BEFORE, ${s.toUpperCase()}</div>${img(a, s)}</div><div class="col"><div class="k">AFTER, ${s.toUpperCase()}</div>${img(b, s)}</div>`).join('')}</div>` : ''));
       await page.goto(String(pathToFileURL(html)));
       await page.until('[...document.images].every((i) => i.complete)', 8000);
       await sleep(150);
@@ -179,23 +190,26 @@ async function compare() {
     }
   } finally { await page.close(); try { rmSync(html); } catch { /* fine */ } }
   // ...and one page with all of them, to scroll through in a browser: ui-review/compare.html
+  const upright = (st) => UPRIGHT.some((s) => existsSync(join(b, `${st}-${s}.jpg`))) ? `<div class="up">${UPRIGHT.map((s) => `<div><div class="k">BEFORE, ${s.toUpperCase()}</div>${pic(A, st, s)}</div><div><div class="k">AFTER, ${s.toUpperCase()}</div>${pic(B, st, s)}</div>`).join('')}</div>` : '';
   const pic = (d, st, s) => existsSync(join(OUT, d, `${st}-${s}.jpg`)) ? `<a href="${d}/${st}-${s}.jpg"><img loading="lazy" src="${d}/${st}-${s}.jpg"></a>` : '<div class="none">no picture</div>';
   writeFileSync(join(OUT, 'compare.html'), `<!doctype html><meta charset="utf-8"><title>UI review: before and after</title><style>
     body{margin:0 0 60px;background:#1b1714;color:#f3e7c9;font:600 16px/1.3 system-ui,sans-serif} h1{margin:0;padding:18px 24px 0;font-size:26px}
     h2{margin:34px 24px 6px;font-size:22px;letter-spacing:.04em;border-top:1px solid #5a4c3e;padding-top:18px} p{margin:6px 24px;opacity:.8;font-weight:400}
     .row{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:0 24px 10px} .k{font-size:13px;opacity:.7;letter-spacing:.08em;padding:6px 0 3px}
-    img{display:block;width:100%;border:1px solid #5a4c3e} .none{height:160px;display:grid;place-items:center;border:1px dashed #5a4c3e;opacity:.6}</style>
-    <h1>UI review: before and after</h1><p>Each state at desktop size (1920 by 1080) and at phone landscape size (844 by 390). Click a picture for the full-size one.</p>
+    img{display:block;width:100%;border:1px solid #5a4c3e} .none{height:160px;display:grid;place-items:center;border:1px dashed #5a4c3e;opacity:.6}
+    .up{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;padding:0 24px 10px}</style>
+    <h1>UI review: before and after</h1><p>Each state at desktop size (1920 by 1080), at phone landscape size (844 by 390) and on phones held upright (390 by 844, 430 by 932 and 375 by 667): ${A} against ${B}. Click a picture for the full-size one.</p>
     ${states.map((st) => `<h2>${st.replace(/-/g, ' ').toUpperCase()}</h2>
-    <div class="row"><div><div class="k">BEFORE, DESKTOP</div>${pic('before', st, 'desktop')}</div><div><div class="k">AFTER, DESKTOP</div>${pic('after', st, 'desktop')}</div></div>
-    <div class="row"><div><div class="k">BEFORE, PHONE</div>${pic('before', st, 'phone')}</div><div><div class="k">AFTER, PHONE</div>${pic('after', st, 'phone')}</div></div>`).join('')}`);
+    <div class="row"><div><div class="k">BEFORE, DESKTOP</div>${pic(A, st, 'desktop')}</div><div><div class="k">AFTER, DESKTOP</div>${pic(B, st, 'desktop')}</div></div>
+    <div class="row"><div><div class="k">BEFORE, PHONE</div>${pic(A, st, 'phone')}</div><div><div class="k">AFTER, PHONE</div>${pic(B, st, 'phone')}</div></div>${upright(st)}`).join('')}`);
   console.log(`Saved ${states.length} comparisons in ${out}, and ${join(OUT, 'compare.html')}`);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const dir = (process.argv[2] || 'after').replace(/[^a-z0-9_-]/gi, '') || 'after';
-  const only = process.argv[3] ? process.argv[3].split(',') : null;
   const boxes = process.argv.includes('--boxes');
+  const sizesArg = process.argv.find((a) => a.startsWith('--sizes='))?.slice(8).split(',') || null;
+  const rest = process.argv.slice(3).filter((a) => !a.startsWith('--'));
   if (dir === 'before' && existsSync(join(OUT, 'before')) && !process.argv.includes('--force')) { console.error('ui-review/before is the set from before the layout pass: it is kept. (--force to overwrite it.)'); process.exit(1); }
-  (dir === 'compare' ? compare() : capture(dir, only && only[0] !== '--boxes' && only[0] !== '--force' ? only : null, boxes)).then(() => process.exit(0), (e) => { console.error(String(e.message || e)); process.exit(1); });
+  (dir === 'compare' ? compare(rest[0] || 'before', rest[1] || 'after') : capture(dir, rest[0] ? rest[0].split(',') : null, boxes, sizesArg)).then(() => process.exit(0), (e) => { console.error(String(e.message || e)); process.exit(1); });
 }
