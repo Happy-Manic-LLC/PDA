@@ -9,10 +9,25 @@
     "w": 457,
     "h": 512
   },
+  "mint-o": {
+    "file": "mint-o.webp",
+    "w": 512,
+    "h": 203
+  },
+  "rapid-capper": {
+    "file": "rapid-capper.webp",
+    "w": 512,
+    "h": 349
+  },
   "slingshot": {
     "file": "slingshot.webp",
     "w": 512,
     "h": 474
+  },
+  "soda-grenade": {
+    "file": "soda-grenade.webp",
+    "w": 191,
+    "h": 512
   },
   "stress-ball": {
     "file": "stress-ball.webp",

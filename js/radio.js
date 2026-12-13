@@ -510,6 +510,7 @@ export class Radio {
     const m = mixFor({ inRound: this.inRound, away, broken: this.broken, boomboxX: this.boomboxX, hidden: document.hidden, phones: this.phones, phone: this.onPhone,
       player: P.mute || P.vol <= 0 ? 0 : Math.pow(P.vol / 0.6, 1.36) });     // 60% is the tuned level; all the way up is twice that
     if (this.vaultOn) m.level *= clamp(T.vault.radioDuck, 0, 1);      // the Display Vault is open: the radio steps back for the jingle
+    if (this.shorted) m.level = 0;                                     // foam in the boom box: it cut out (until the round is over)
     this._mixNow = m;
     const key = JSON.stringify(m);
     if (key === this._mixKey && !force) return;
@@ -544,6 +545,7 @@ export class Radio {
     on = !!on;
     if (on === this.inRound) return;
     this.inRound = on;
+    if (!on) this.short(false);
     if (!this.started) return;
     if (on) {
       if (!this.roundLoops().length) return;
@@ -571,6 +573,8 @@ export class Radio {
     this.skip();
   }
   skip() { if (this.started) this._cue(this._pick(), { now: true }); }
+  // a SODA GRENADE's foam got into the boom box: it cuts out mid-song (on) and comes back when the round is over (off)
+  short(on) { on = !!on; if (on === !!this.shorted) return; this.shorted = on; this._mix(true); this._elMix(); }
   // you opened this brand: its jingle is the next ad break (if it has one, and not more often than every few minutes)
   request(brand) {
     const s = slug(brand);

@@ -50,6 +50,8 @@ class Thing {
     this.sprite = room.sprites[d.sprite];
     this.broken = false; this.anim = null; this.hi = 0; this.hitAt = -9; this.preview = false;
     this.wear = 0;        // how many times it has been replaced: 1, 2 taped up, 3 cardboard (js/damage.js; setWear)
+    this.fall = null;     // knocked off its shelf (a MINT-O GEYSER): { du, dv, rot } from where it stood, as picture fractions; it lies there until replaced
+    this.shorted = false; // foam got into it (a SODA GRENADE): a screen goes dark instead of flickering
     const st = this.sprite.states;
     this.group = new THREE.Group(); this.rotor = new THREE.Group(); this.group.add(this.rotor);
     this.meshB = new THREE.Mesh(QUAD, spriteMaterial(room.tex[st.broken.file]));
@@ -93,8 +95,21 @@ class Thing {
   get pivot() { const b = this.sprite.states.intact.box; return this.react === 'swing' ? [(b[0] + b[2]) / 2, b[1]] : [0, 0]; }
 
   // picture fraction <-> this thing's own units (its intact height = 1, from where it stands, y down)
-  local(u, v) { const d = this.d; return [(u - d.x) * this.room.backdrop.aspect / d.h * (d.flip ? -1 : 1), (v - d.y) / d.h]; }
-  toPlate(lx, ly) { const d = this.d; return [d.x + (d.flip ? -1 : 1) * lx * d.h / this.room.backdrop.aspect, d.y + ly * d.h]; }
+  local(u, v) { const d = this.d, f = this.fall; if (f) { u -= f.du; v -= f.dv; } return [(u - d.x) * this.room.backdrop.aspect / d.h * (d.flip ? -1 : 1), (v - d.y) / d.h]; }
+  toPlate(lx, ly) { const d = this.d, f = this.fall; return [d.x + (d.flip ? -1 : 1) * lx * d.h / this.room.backdrop.aspect + (f ? f.du : 0), d.y + ly * d.h + (f ? f.dv : 0)]; }
+  // where it stands now, as picture fractions (its base, or a wall thing's middle)
+  get at() { const d = this.d, f = this.fall; return { u: d.x + (f ? f.du : 0), v: d.y + (f ? f.dv : 0) }; }
+  // Knocked off its shelf: it drops to f (du, dv from where it stood; rot: how it lies), bounces twice and shows its
+  // broken picture as it lands. Returns false if it was already down.
+  knock(now, f) {
+    if (this.fall) return false;
+    this.hitAt = now; this.broken = true;
+    this.fall = { du: f.du, dv: f.dv, rot: f.rot };
+    this.anim = { type: 'fall', t0: now, dur: 1.3 };
+    return true;
+  }
+  // (from the save: it is still lying where it fell)
+  setFallen(f) { this.broken = true; this.anim = null; this.fall = { du: f.du || 0, dv: f.dv || 0, rot: f.rot || 0 }; this.pose(0); }
   contains(u, v) { const [x, y] = this.local(u, v), n = this.nudge; return this.state.shape.some((p) => inPoly(p, x - n[0], y - n[1])); }
   inBox(u, v) { const [x, y] = this.local(u, v), b = this.state.box, n = this.nudge; return x >= b[0] + n[0] && x <= b[2] + n[0] && y >= b[1] + n[1] && y <= b[3] + n[1]; }
   get rect() {
@@ -121,7 +136,7 @@ class Thing {
     this.anim = { type, t0: now, dur };
     return true;
   }
-  repair() { this.broken = false; this.anim = null; this.hitAt = -9; this.pose(0); }
+  repair() { this.broken = false; this.anim = null; this.hitAt = -9; this.fall = null; this.shorted = false; this.pose(0); }
   // knocked over while you were away (a saved broken thing, put back as it was when the page opens): no animation
   breakQuiet() { this.broken = true; this.anim = null; this.pose(0); }
   // the replacement it is on: its pictures are swapped for the taped or cardboard ones (drawn once, kept by the room)
@@ -148,14 +163,31 @@ class Thing {
       else if (a.type === 'flicker') { k = t < 0.08 ? 0 : t < 0.8 ? (hash(Math.floor(t * 26)) > 0.5 ? 1 : 0) : 1; if (t < 0.08) tint = 1.7; }
       else if (a.type === 'deflate') { k = smooth(clamp(t / 1.5, 0, 1)); sy = 1 - 0.22 * k; rot = 0.02 * Math.sin(26 * t) * Math.exp(-4 * t); }
       else if (a.type === 'shatter') sc = 1 + 0.1 * Math.exp(-14 * t);
-      else if (a.type === 'jiggle') rot = 0.035 * Math.sin(34 * t) * Math.exp(-7 * t);
+      else if (a.type === 'jiggle') rot = 0.035 * Math.sin(34 * t) * Math.exp(-7 * t) * (a.amp || 1);
+      else if (a.type === 'fall') {
+        // off the shelf: it drops (picking up speed), bounces twice, and the broken picture comes up as it lands
+        const f = this.fall, land = 0.42, q = clamp(t / land, 0, 1);
+        const fallK = q * q, b1 = t > land ? Math.max(0, Math.sin(Math.PI * clamp((t - land) / 0.26, 0, 1))) * 0.18 + Math.max(0, Math.sin(Math.PI * clamp((t - land - 0.26) / 0.16, 0, 1))) * 0.06 : 0;
+        a.k = fallK; a.bounce = b1;
+        rot = f.rot * smooth(clamp(t / (land + 0.3), 0, 1)) + (t < land ? 0.4 * Math.sin(t * 16) * (1 - q) : 0);
+        k = t < land ? 0 : 1;
+      }
       if (t > a.dur) this.anim = null;
+    }
+    // lying on the floor: where it fell, on its side
+    let fx = 0, fy = 0;
+    if (this.fall) {
+      const f = this.fall, fa = a?.type === 'fall' ? a : null, kk = fa ? fa.k : 1, bb = fa ? fa.bounce : 0;
+      fx = f.du * this.room.backdrop.aspect / d.h * (d.flip ? -1 : 1) * (fa ? Math.min(1, kk * 1.2) : 1);
+      fy = f.dv / d.h * kk - bb;
+      if (!fa) rot = f.rot;
     }
     if (this.preview) k = 1;
     // a broken screen keeps flickering while a round is on
-    if (this.react === 'static' && this.broken && this.room.live) tint = 0.86 + 0.28 * hash(Math.floor(now * 14));
+    if (this.react === 'static' && this.broken && this.room.live && !this.shorted) tint = 0.86 + 0.28 * hash(Math.floor(now * 14));
+    if (this.shorted) tint = 0.55;      // (dark: shorted out)
     const P = this.pivot;
-    this.rotor.position.set(P[0], -P[1] + dy, 0);
+    this.rotor.position.set(P[0] + fx, -P[1] + dy - fy, 0);
     this.rotor.rotation.z = rot;
     this.rotor.scale.setScalar(sc);
     const nb = this.bnudge, bst = this.bstate;
@@ -174,7 +206,7 @@ class Thing {
     const cur = k > 0.5 ? bst : st.intact, n = k > 0.5 ? nb : [0, 0], f = d.flip ? -1 : 1;
     const strength = (T.round.shadow ?? 0.5) * (this.info.shadow ?? 1);
     const su = this.shadow.material.uniforms;
-    this.shadow.visible = strength > 0.001;
+    this.shadow.visible = strength > 0.001 && !this.fall;
     if (this.floor) {
       const base = cur.base || [cur.box[0], cur.box[2]], w = (base[1] - base[0]) * d.h;
       this.shadow.position.set(d.x * A + f * ((base[0] + base[1]) / 2 + n[0]) * d.h + w * 0.07, 1 - d.y - n[1] * d.h - w * 0.012, 0);

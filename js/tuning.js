@@ -235,6 +235,12 @@ export const DEFAULTS = {
     maxScorch: 14,          // the most marks of each kind drawn: past this a new one darkens or grows the nearest
     maxCracks: 14,
     maxDents: 40,
+    hole: 0.06,             // ... a hole (a RAPID CAPPER cap through paper or plaster)
+    chip: 0.04,             // ... a paint chip knocked off a thing
+    stain: 1.2,             // ... a sticky stain (a SODA GRENADE's foam)
+    stripe: 2,              // ... a soda stripe across the wall (a MINT-O GEYSER)
+    maxHoles: 160, maxChips: 120, maxGlass: 30, maxStains: 16, maxStripes: 10,
+    flushMs: 120,           // a burst of new marks is sent to the screen at most this often (milliseconds)
     noteU: 0.4,             // where Mom tapes her note, on the picture (the door is off the picture: so on the poster wall)
     noteV: 0.06,
     noteHold: 4.5,          // seconds the note stays up
@@ -407,6 +413,32 @@ export const DEFAULTS = {
     rocketSlow: 0.16,       // ...and how slow (1 = full speed)
     rocketChain: 0.25,      // ...every extra thing one blast destroys adds this much to each thing's own points, not its bonuses (0.25 = +25% each, up to 8)
     rocketOutside: 0.8,     // ...how often something outside reacts (a car alarm, a dog)
+  },
+  // the BACKYARD ARSENAL (js/arsenal.js): the RAPID CAPPER, the SODA GRENADE and the MINT-O GEYSER, and what the
+  // grocery flyer charges for what they use up (js/grocery.js)
+  arms: {
+    capperRate: 8,          // RAPID CAPPER: caps a second while you hold
+    capperPay: 0.3,         // ...each cap pays this much of what a flicked cap would
+    capperBreak: 4,         // ...this many of its caps break a thing
+    capperShake: 0.35,      // ...how much everything near a hit rattles (fraction of the picture's height it reaches: x 0.1)
+    capperSpread: 0.012,    // ...how far its caps scatter round the crosshair (fraction of the screen's height)
+    bandRounds: 5,          // a pack of RUBBER BANDS lasts this many rounds
+    grenadeRadius: 0.11,    // SODA GRENADE: how far the foam reaches (fraction of the picture's height), for a bottle shaken to the full
+    grenadeMin: 0.55,       // ...a bottle that had nearly settled blows this much of that
+    grenadeArc: 0.22,       // ...how high its arc goes (fraction of the screen's height)
+    grenadeTime: 0.85,      // ...seconds in the air
+    foamPay: 2,             // ...foamed things pay this many times as much for the rest of the round
+    keepMax: 3,             // ...shaken bottles the backpack holds
+    geyserTime: 0.75,       // MINT-O GEYSER: seconds in the air
+    geyserWobble: 0.035,    // ...how much it wobbles and veers (fraction of the screen's height)
+    geyserReach: 0.06,      // ...things this close to where it hits are knocked off (fraction of the picture's height)
+    geyserSweep: 0.11,      // ...and it skids on along a shelf this far, knocking off what it meets (fraction of the picture's width)
+    geyserPay: 1.3,         // ...each thing knocked off pays this many times what it is worth
+    floorV: 0.47,           // where knocked-off things land: how far down the picture the floor is (0 = top)
+    floorSpread: 0.035,     // ...give or take this much
+    priceBands: 60,         // grocery flyer prices (cents): RUBBER BANDS (a pack)
+    priceTape: 25,          // ...DUCT TAPE (a roll)
+    priceMint: 45,          // ...MINT-O (a roll of 3)
   },
   // the flush: in the bathroom you pull the handle down yourself
   flush: {

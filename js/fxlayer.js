@@ -31,6 +31,7 @@ export class FxLayer {
     this.ctx = c.getContext('2d');
     this.w = this.h = 1; this.k = 1;
     this.sparks = []; this.smokes = []; this.rings = []; this.balls = []; this.crackles = [];
+    this.bits = []; this.globs = [];      // the BACKYARD ARSENAL's mess, drawn plainly (not as light): chips and debris; foam and soda (js/arsenal.js)
     this.flashA = 0; this.flashRgb = '255,246,214';
     this.puffs = [puffSprite('70,66,62'), puffSprite('120,84,150'), puffSprite('225,220,210')];
     this.draws = [];        // what main.js wants drawn this frame (functions of this layer's context), under the sparks
@@ -44,7 +45,7 @@ export class FxLayer {
     this.canvas.width = Math.max(1, Math.round(w * k)); this.canvas.height = Math.max(1, Math.round(h * k));
     this._drawn = true;
   }
-  get busy() { return this.sparks.length + this.smokes.length + this.rings.length + this.balls.length + this.crackles.length > 0 || this.flashA > 0.004; }
+  get busy() { return this.sparks.length + this.smokes.length + this.rings.length + this.balls.length + this.crackles.length + this.bits.length + this.globs.length > 0 || this.flashA > 0.004; }
 
   // ---------- particles ----------
   spark(x, y, vx, vy, life, rgb, size = 2, grav = 900, drag = 1.6) { if (this.sparks.length < 700 * (this.quality ?? 1) && Math.random() < (this.quality ?? 1)) this.sparks.push({ x, y, vx, vy, t: 0, life, rgb, size, grav, drag }); }
@@ -89,6 +90,47 @@ export class FxLayer {
     }
     this.flash(flash, k.smoke ? '240,214,255' : '255,246,214');
   }
+  // ---------- the BACKYARD ARSENAL's mess (js/arsenal.js) ----------
+  // a chip of paint, a splinter, a scrap of paper: a little flat piece that tumbles and falls (rgb: its colour)
+  bit(x, y, vx, vy, life, rgb, size = 2.5, grav = 1400) { if (this.bits.length < 260 * (this.quality ?? 1) && Math.random() < (this.quality ?? 1)) this.bits.push({ x, y, vx, vy, t: 0, life, rgb, size, grav, rot: rand(0, TAU), vr: rand(-18, 18), w: rand(0.5, 1) }); }
+  // a cap hit something: chips of it fly off (pal: its colours), with a few bright sparks for the knock
+  chips(x, y, s, pal, n = 7) {
+    for (let i = 0; i < n; i++) { const a = rand(-Math.PI, 0) + rand(-0.5, 0.5), v = rand(90, 360) * s / 12; this.bit(x, y, Math.cos(a) * v, Math.sin(a) * v, rand(0.45, 0.9), pick(pal), rand(1.6, 3.4) * s / 12); }
+    for (let i = 0; i < 3; i++) { const a = rand(0, TAU), v = rand(80, 260) * s / 12; this.spark(x, y, Math.cos(a) * v, Math.sin(a) * v, rand(0.08, 0.2), '255,240,200', rand(0.9, 1.6) * s / 12, 600); }
+  }
+  // A glob of foam or a drop of soda. stick: it stops where it lands on the wall and slides down slowly (a drip), until
+  // life is up. rgb: its colour; a: how solid.
+  glob(x, y, vx, vy, r, life, rgb, { stick = 0.3, grav = 900, a = 0.95, drip = 1 } = {}) {
+    if (this.globs.length < 420 * (this.quality ?? 1)) this.globs.push({ x, y, vx, vy, r, t: 0, life, rgb, stick, grav, a, drip, stuck: false, trail: 0 });
+  }
+  // the soda grenade goes off: foam bursts out to reach, splats, sticks and drips. tint: the soda's own colour
+  foam(x, y, reach, tint = '120,60,24', s = 12) {
+    const q = this.quality ?? 1;
+    for (let i = 0; i < Math.round(110 * q); i++) {
+      const a = rand(0, TAU), v = reach * rand(1.2, 4.2), cream = Math.random() < 0.72;
+      this.glob(x, y, Math.cos(a) * v, Math.sin(a) * v - reach * 0.8, rand(0.35, 1) * s * (cream ? 0.55 : 0.35), rand(2.2, 4.2), cream ? pick(['255,250,238', '250,240,214', '255,246,230']) : tint,
+        { stick: rand(0.18, 0.42), grav: reach * 3, a: cream ? 0.95 : 0.85, drip: rand(0.4, 1.4) });
+    }
+    for (let i = 0; i < Math.round(14 * q); i++) { const a = rand(0, TAU), d = reach * rand(0, 0.5); this.puff(x + Math.cos(a) * d, y + Math.sin(a) * d, Math.cos(a) * rand(20, 80), Math.sin(a) * rand(20, 80) - 20, rand(0.8, 1.6), reach * 0.2, reach * rand(0.5, 0.8), 0.5, 2); }
+    this.ring(x, y, reach * 0.1, reach, 0.35, '255,250,236', reach * 0.08);
+  }
+  // soda spraying out behind something in flight (dx, dy: its heading, a unit vector)
+  spray(x, y, dx, dy, s = 12, tint = '120,60,24', n = 3) {
+    for (let i = 0; i < n; i++) {
+      const v = rand(140, 420) * s / 12, a = Math.atan2(-dy, -dx) + rand(-0.35, 0.35);
+      this.glob(x, y, Math.cos(a) * v, Math.sin(a) * v, rand(0.12, 0.26) * s, rand(0.35, 0.7), Math.random() < 0.6 ? tint : '255,246,228', { stick: 9, grav: 700, a: 0.8, drip: 0 });
+    }
+    if (Math.random() < 0.6) this.puff(x, y, -dx * 30, -dy * 30 - 10, rand(0.4, 0.8), s * 0.4, s * 1.6, 0.35, 2);
+  }
+  // a drop of soda running off something sticky
+  drip(x, y, s = 12, tint = '120,60,24') { this.glob(x, y, 0, rand(5, 25), rand(0.12, 0.22) * s, rand(0.7, 1.3), tint, { stick: 9, grav: 520, a: 0.8, drip: 0 }); }
+  // electricity: a short circuit spitting blue-white sparks
+  zap(x, y, s = 12, n = 26) {
+    for (let i = 0; i < n; i++) { const a = rand(0, TAU), v = rand(160, 620) * s / 12; this.spark(x, y, Math.cos(a) * v, Math.sin(a) * v - 60, rand(0.12, 0.45), pick(['255,255,255', '190,225,255', '120,180,255']), rand(1, 2.4) * s / 12, 900); }
+    this.ring(x, y, s * 0.3, s * 3.2, 0.18, '200,230,255', s * 0.2);
+    this.flash(0.12, '210,235,255');
+  }
+
   // the purple crackle after a screamer: little stars popping all over its reach for dur seconds
   crackle(x, y, reach, dur, kind = 2, s = 12) { this.crackles.push({ x, y, reach, t: 0, dur, kind, s, acc: 0 }); }
 
@@ -128,6 +170,34 @@ export class FxLayer {
     }
     this.smokes = this.smokes.filter((p) => p.t < p.life);
     c.globalAlpha = 1;
+    // the arsenal's mess: foam and soda, then chips (plain paint, not light)
+    for (const p of this.globs) {
+      p.t += dt;
+      if (p.t >= p.life) continue;
+      if (!p.stuck) {
+        p.vx *= Math.exp(-dt * 2.2); p.vy = p.vy * Math.exp(-dt * 2.2) + p.grav * dt;
+        p.x += p.vx * dt; p.y += p.vy * dt;
+        if (p.t >= p.stick) { p.stuck = true; p.vx = 0; p.vy = 0; }
+      } else if (p.drip > 0) { const v = p.drip * 14 * Math.max(0, 1 - (p.t - p.stick) / 3); p.y += v * dt; p.trail += v * dt; }
+      const q = p.t / p.life, a = p.a * (q < 0.75 ? 1 : 1 - (q - 0.75) / 0.25);
+      c.fillStyle = `rgba(${p.rgb},${a.toFixed(3)})`;
+      if (p.trail > 0.5) { c.fillRect(p.x - p.r * 0.45, p.y - p.trail, p.r * 0.9, p.trail); }
+      c.beginPath(); c.arc(p.x, p.y, p.r * (p.stuck ? 1.15 : 1), 0, TAU); c.fill();
+      if (p.r > 3 && p.rgb.startsWith('25')) { c.fillStyle = `rgba(255,255,255,${(a * 0.6).toFixed(3)})`; c.beginPath(); c.arc(p.x - p.r * 0.35, p.y - p.r * 0.35, p.r * 0.3, 0, TAU); c.fill(); }
+    }
+    this.globs = this.globs.filter((p) => p.t < p.life);
+    for (const p of this.bits) {
+      p.t += dt;
+      if (p.t >= p.life) continue;
+      p.vx *= Math.exp(-dt * 1.2); p.vy = p.vy * Math.exp(-dt * 1.2) + p.grav * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+      const q = p.t / p.life;
+      c.globalAlpha = Math.min(1, (1 - q) * 2.5);
+      c.fillStyle = `rgb(${p.rgb})`;
+      c.save(); c.translate(p.x, p.y); c.rotate(p.rot); c.fillRect(-p.size / 2, -p.size * p.w / 2 * Math.abs(Math.cos(p.rot * 1.7)) - 0.4, p.size, p.size * p.w * Math.abs(Math.cos(p.rot * 1.7)) + 0.8); c.restore();
+    }
+    c.globalAlpha = 1;
+    this.bits = this.bits.filter((p) => p.t < p.life);
     // what main.js asked for: the slingshot, the gauge, a rocket
     for (const d of draws) { c.save(); d(c, this); c.restore(); }
     // light: fireballs, rings, sparks
@@ -169,7 +239,7 @@ export class FxLayer {
       c.fillStyle = `rgba(${this.flashRgb},${Math.min(1, this.flashA)})`; c.fillRect(0, 0, this.w, this.h);
       this.flashA *= Math.exp(-realDt * 8);
     } else this.flashA = 0;
-    this.count = this.sparks.length + this.smokes.length;
+    this.count = this.sparks.length + this.smokes.length + this.bits.length + this.globs.length;
   }
 
   // ---------- things main.js asks for (called from a draw function, with this layer's context) ----------

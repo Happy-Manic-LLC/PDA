@@ -36,6 +36,7 @@ export class CatView {
         <div class="top">
           <div class="pts"><small>YOUR POINTS</small><b>0</b></div>
           <div class="ttl"></div>
+          <button class="groc" title="The grocery flyer: what cash buys (G)"><b>GROCERY FLYER</b><small>CASH BUYS SUPPLIES</small></button>
           <button class="close">BACK TO THE DESK ▶</button>
         </div>
         <div class="book">
@@ -65,6 +66,8 @@ export class CatView {
       form: q('.form'), formNo: q('.form .h small'), formRows: q('.form table'), stampbox: q('.form .stampbox'), formFine: q('.form .fine') };
     // it is a page of its own: what you do on it does not reach the desk
     for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'wheel']) el.addEventListener(ev, (e) => e.stopPropagation());
+    // the grocery flyer tucked into it (js/grocery.js): it opens over the catalogue
+    q('.top .groc').addEventListener('click', (e) => { e.stopPropagation(); e.currentTarget.blur(); this.hooks.onGrocery?.(); });
     el.addEventListener('click', (e) => { e.stopPropagation(); if (performance.now() - (this._swiped || -1e9) < 400) return; this._click(e); });
     el.addEventListener('wheel', (e) => { if (!this.formId && Math.abs(e.deltaY) > 20) this.flip(e.deltaY > 0 ? 1 : -1); });
     // The pages turn by their bottom corners: a slight curl at rest, a bigger one on the page the mouse is over; a click
@@ -284,7 +287,7 @@ export class CatView {
     const m = this.m, st = m.status(it.id), can = !st && m.points >= it.price, circ = !st && m.circled === it.id;
     const left = st === 'post' ? m.left(it.id) : 0;
     const uses = st === 'owned' ? m.uses?.(it.id) || 0 : 0;
-    const act = st === 'owned' ? (it.effect?.uses ? `${uses} left. Order more when ${it.effect.uses === 1 ? 'it is' : 'they are'} gone.` : it.place ? 'Yours. It is in the room.' : 'On your prize board.')
+    const act = st === 'owned' ? (it.effect?.uses ? `${uses} left. Order more when ${it.effect.uses === 1 ? 'it is' : 'they are'} gone.` : it.effect?.type === 'weapon' ? 'Yours. It is in your backpack.' : it.place ? 'Yours. It is in the room.' : 'On your prize board.')
       : st === 'post' ? (left > 0 ? `In the post: about ${left} more bottle${left === 1 ? '' : 's'}.` : 'In the post: any moment now.')
       : st === 'parcel' ? 'It has arrived! Open the parcel on your desk.'
       : can ? '▶ ORDER IT'

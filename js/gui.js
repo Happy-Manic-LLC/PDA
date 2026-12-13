@@ -578,6 +578,33 @@ export function buildGui(sound, hooks = {}) {
     cmsgCtl = ctl.add(cmsg, 'msg').name('').disable();
   }
 
+  {
+    // the BACKYARD ARSENAL (js/arsenal.js) and the grocery flyer's prices (js/grocery.js)
+    const ar = gui.addFolder('Backyard arsenal').close(), AR = T.arms;
+    for (const [k, a, b, st, n] of [
+      ['capperRate', 2, 20, 0.5, 'RAPID CAPPER: caps a second'], ['capperPay', 0, 1, 0.05, 'RAPID CAPPER: each cap pays (x a flicked one)'],
+      ['capperBreak', 1, 12, 1, 'RAPID CAPPER: caps to break a thing'], ['capperShake', 0, 1, 0.05, 'RAPID CAPPER: how far the rattle reaches'],
+      ['capperSpread', 0, 0.05, 0.001, 'RAPID CAPPER: scatter round the crosshair'], ['bandRounds', 1, 20, 1, 'RUBBER BANDS: rounds a pack lasts'],
+      ['grenadeRadius', 0.03, 0.3, 0.005, 'SODA GRENADE: foam reach (full shake)'], ['grenadeMin', 0.2, 1, 0.05, 'SODA GRENADE: a nearly settled bottle blows x this'],
+      ['grenadeArc', 0, 0.5, 0.01, 'SODA GRENADE: height of its arc'], ['grenadeTime', 0.3, 2, 0.05, 'SODA GRENADE: seconds in the air'],
+      ['foamPay', 1, 4, 0.1, 'Foamed things pay x this'], ['keepMax', 1, 6, 1, 'Shaken bottles the backpack holds'],
+      ['geyserTime', 0.3, 2, 0.05, 'MINT-O GEYSER: seconds in the air'], ['geyserWobble', 0, 0.1, 0.002, 'MINT-O GEYSER: wobble'],
+      ['geyserReach', 0.01, 0.2, 0.005, 'MINT-O GEYSER: knock-off reach'], ['geyserSweep', 0, 0.3, 0.005, 'MINT-O GEYSER: skids along a shelf this far'],
+      ['geyserPay', 0, 3, 0.1, 'MINT-O GEYSER: pay per thing knocked off (x)'], ['floorV', 0.3, 0.7, 0.005, 'Knocked-off things land this far down'],
+      ['floorSpread', 0, 0.1, 0.005, '...give or take'], ['priceBands', 0, 500, 5, 'Price: RUBBER BANDS (cents)'], ['priceTape', 0, 500, 5, 'Price: DUCT TAPE (cents)'],
+      ['priceMint', 0, 500, 5, 'Price: MINT-O roll of 3 (cents)'],
+    ]) ar.add(AR, k, a, b, st).name(n);
+    if (hooks.arms) {
+      const amsg = { msg: 'Debug: hand them over, or put a free-try cap under the next bottle' };
+      let amsgCtl = null;
+      const asay = (s) => { amsg.msg = s || ''; amsgCtl?.updateDisplay(); };
+      for (const [cmd, name] of [['capper', 'Give the RAPID CAPPER + a pack of RUBBER BANDS'], ['grenade', 'Give the SODA GRENADE KIT + 3 rolls of DUCT TAPE'], ['geyser', 'Give the MINT-O GEYSER + a roll of MINT-O'],
+        ['shaken', 'Give 3 shaken bottles (in the backpack)'], ['cash', 'Give $5.00 cash (for the grocery flyer)'], ['grocery', 'Open the grocery flyer (G)'],
+        ['cap:capper', 'Next cap: a free RAPID CAPPER'], ['cap:grenade', 'Next cap: a free SODA GRENADE'], ['cap:geyser', 'Next cap: a free MINT-O GEYSER'],
+        ['knockback', 'Put back everything knocked onto the floor'], ['none', 'Take away every weapon and supply']]) ar.add({ c: () => asay(hooks.arms(cmd)) }, 'c').name(name);
+      amsgCtl = ar.add(amsg, 'msg').name('').disable();
+    }
+  }
   const pz = gui.addFolder('Prizes that do things').close();
   const PZ = T.prizes;
   pz.add(PZ, 'ballCalm', 0, 0.3, 0.01).name('Stress ball: caffeine off per squeeze (0.07 = about 8 BPM)');

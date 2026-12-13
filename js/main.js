@@ -36,6 +36,8 @@ import { touch } from './touch.js';
 import { fitBurst } from './fit.js';
 import { Feedback } from './feedback.js';
 import { Damage } from './damage.js';
+import { createArsenal } from './arsenal.js';
+import { Grocery } from './grocery.js';
 
 const $ = (id) => document.getElementById(id);
 const frameEl = $('frame'), stageEl = $('stage');
@@ -492,10 +494,11 @@ async function main() {
   const shakeSeen = () => (upright ? T.upright.shake : 1);
   const shakeGap = () => Math.hypot(handShake.ox - bottleShake.ox, handShake.oy - bottleShake.oy) * T.feel.shakeBite;
 
+  let arsenal = null;      // the BACKYARD ARSENAL (made further down, once the room is: js/arsenal.js)
   // roll what's under the cap when the bottle is made; the payout happens when you read it
   // (the bottle's type picks the prize table and how often winners come up)
   function newCapFor(count, type = bottles.standard) {
-    const entry = prizes.roll({ highHeartRate: bpm() >= 135, table: type.prizeTable, luck: type.luck, cassetteLeft: cassettes.left.length > 0, avoid: capsToAvoid() });
+    const entry = prizes.roll({ highHeartRate: bpm() >= 135, table: type.prizeTable, luck: type.luck, cassetteLeft: cassettes.left.length > 0, avoid: capsToAvoid(), ...(arsenal ? arsenal.tasteOpen() : {}) });
     const lines = entry.lines.map((l) => fillPlaceholders(l, { count }));
     return { cap: new Cap(sheet, { lines, size: entry.size, smudged: entry.smudged, contrast: capInk() }, T.feel.printFlaw, kits.get(type.id)?.cap, { rust: type.rule === 'rusty' }), entry, lines, queued: prizes.wasQueued };
   }
@@ -1312,7 +1315,8 @@ async function main() {
       if (r.phase === 'play') {
         r.pressing = true; r.holdT = 0;
         r.drag = touch.on ? { x: mouse.x, y: mouse.y, trail: [{ t: performance.now(), x: mouse.x, y: mouse.y }] } : null;      // a thumb aims from wherever it lands (see aimBase)
-        if (r.held && perk('slingshot')) sound.creak(0.18, 0.35);
+        if (r.held && perk('slingshot') && (!r.arm || r.arm === 'cap')) sound.creak(0.18, 0.35);
+        if (r.arm && r.arm !== 'cap') arsenal.press(r);
       }
       return;
     }
@@ -1512,6 +1516,12 @@ async function main() {
       }
       // a thumb has to slide a little before letting go counts as a throw (a tap is not one)
       const pulled = !r.drag || Math.hypot(mouse.x - r.drag.x, mouse.y - r.drag.y) >= T.touch.minPull * H();
+      // a weapon from the row is up: it fires (or stops firing) instead of a cap being thrown
+      if (r.arm && r.arm !== 'cap') {
+        if (r.pressing && r.phase === 'play') arsenal.release(r, roundAim(), pulled && e.type === 'pointerup');
+        r.pressing = false;
+        return;
+      }
       if (r.pressing && r.held && r.phase === 'play' && e.type === 'pointerup' && pulled) throwRoundCap();
       else if (r.pressing && r.held && r.phase === 'play' && !pulled) {
         if (T.touch.aimPush) hud.roundPop(mouse.x / W(), mouse.y / H() - 0.12, 'SLIDE IT', 'toward your target, then let go', false, 'verdict');
@@ -2038,6 +2048,11 @@ async function main() {
         setTimeout(() => { hud.setPoints(g.points, grandPoints(), p); sound.coin(true); }, 380);
         capNote = [`${p.toLocaleString('en-US')} POINTS`, 'You own every cassette there is. Have some points instead.'];
       }
+    }
+    // a free go of a weapon you do not own yet
+    if (a.weapon && arsenal.ARM[a.weapon]) {
+      arsenal.grantTaste(a.weapon);
+      capNote = [entry.win || `A FREE ${arsenal.ARM[a.weapon].name}`, say(a.weapon === 'grenade' ? 'One ready to throw: it is in your backpack. Pick it in the next shooting round.' : `One free go: pick it in the row at the bottom of the next shooting round.`)];
     }
     let spelled = null;
     if (entry.letter) spelled = addLetter(entry.letter);
@@ -2616,7 +2631,7 @@ async function main() {
     const r = g.round, b = g.bottle, quiet = g.away || g.intro || g.introRising || g.statsOpen || room.editing;
     if (r) {
       // (a thumb that is down is aiming: the note steps out of the way of the room until it lifts)
-      if (r.phase === 'play' && r.held && !(touch.on && r.drag && mouse.down) && (!save.taught.round || r.t - (r.lastShotT ?? 0.9) > 5)) text = touch.on ? (upright ? TEACH[{ look: 'roundLook', turn: 'roundTurn', tilt: 'roundTilt' }[aimMode()]] : T.touch.aimPush ? TEACH.roundTouch : TEACH.roundTouchPull) : TEACH.round;
+      if (r.phase === 'play' && r.held && (!r.arm || r.arm === 'cap') && !(touch.on && r.drag && mouse.down) && (!save.taught.round || r.t - (r.lastShotT ?? 0.9) > 5)) text = touch.on ? (upright ? TEACH[{ look: 'roundLook', turn: 'roundTurn', tilt: 'roundTilt' }[aimMode()]] : T.touch.aimPush ? TEACH.roundTouch : TEACH.roundTouchPull) : TEACH.round;
     } else if (quiet) text = '';
     else if (g.choosing) text = g.autoUp > 0 ? '' : TEACH.pick;      // (a new pack with nothing to choose: it only shows itself)
     // the first time a type of bottle is in your hand: one line on what it does (until you open it)
@@ -3026,6 +3041,91 @@ async function main() {
     }
   };
   hud.setDamage(damage.meter);
+
+  // ---------- the BACKYARD ARSENAL (js/arsenal.js) and the grocery flyer (js/grocery.js) ----------
+  // The RAPID CAPPER, the SODA GRENADE and the MINT-O GEYSER: bought in the catalogue, picked in a round from the row
+  // along the bottom. What they use up comes out of the grocery flyer, for cash.
+  arsenal = createArsenal({
+    sound, fx, room, damage, movers, backdrop, catalogue, stamps, capWriter, radio, hud, shake,
+    W: () => W(), H: () => H(), em: () => em(), hudRoot: $('hud'), roundScale: () => roundScale(),
+    round: () => g.round, time: () => time, touchOn: () => touch.on, say: (t) => say(t),
+    slingshot: () => !!perk('slingshot'), writeSave: () => writeSave(),
+    setHint: (text, hold = 6) => hud.say('arms', say(text), 2, hold),
+    toVf: (x) => toVf(x), targetAt: (u, v) => targetAt(u, v), rp: (n) => rp(n), playHit: (t, b) => playHit(t, b),
+    payMovers: (r, pops, mult, rocket) => payMovers(r, pops, mult, rocket),
+    markBroken: (t) => stamps.mark('things', t.id, 'thingsBroken', thingIds()),
+    addPoints: (n) => { g.points += n; hud.setPoints(g.points, grandPoints(), n); },
+    ammo: (n) => hud.round({ ammo: n }), buzz: (p) => touch.buzz(p),
+    dropHeld: (r) => { if (r.held) { scene.remove(r.held.group); r.held.dispose(); r.held = null; } },
+    mouseDown: () => mouse.down, mouseIn: () => mouse.inside || touch.on,
+    pulledEnough: (r) => !r.drag || Math.hypot(mouse.x - r.drag.x, mouse.y - r.drag.y) >= T.touch.minPull * H(),
+    handBase: (r) => ({ x: W() * handX(false) + (r.ride?.x || 0), y: H() * 0.9 + (r.ride?.y || 0) }),
+    // a MINT-O GEYSER takes a full bottle out of the six-pack you are on (not the one in your hand)
+    fullBottles: () => (g.pack ? fullSlots().length : 0),
+    nextBottleTint: () => { const i = g.pack ? fullSlots()[0] : null; return i != null ? g.pack.slots[i].type.tint : '#5a2a14'; },
+    takeBottle: () => {
+      const i = g.pack ? fullSlots()[fullSlots().length - 1] : null;
+      if (i == null) return null;
+      const slot = g.pack.slots[i];
+      slot.state = 'empty'; g.pack.opened++;
+      if (g.pack.next === i) g.pack.next = null;
+      showPack(); writeSave();
+      return slot;
+    },
+    // the TV shorted out: its static stops with the switch-off sound
+    tvOff: (t) => { const l = loops[t.id]; if (l) { l.h?.stop(0.1); delete loops[t.id]; } sound.play('tv_off'); },
+  });
+  save.arms = arsenal.bind(save.arms || {});
+  const grocery = new Grocery($('hud'), {
+    cash: () => g.cash, have: () => ({ bands: save.arms.bands, tape: save.arms.tape, mint: save.arms.mint }),
+    owns: (k) => arsenal.owned(k),
+    pay: (cents, id) => { g.cash -= cents; hud.reveal('cash'); hud.setCash(g.cash, -cents); arsenal.give(id, 1); capWriter.did(`buy:${id}`); writeSave(); },
+    sound: (k) => (k === 'buy' ? sound.coin(true) : k === 'no' ? sound.beep(false, 0.5) : sound.flip()),
+    onClose: () => { if (g.paused === 'grocery') g.paused = false; if (catView.isOpen) catView.refresh(); },
+  });
+  // it opens over the catalogue (its tab) or by itself from the backpack; the game waits while it is open
+  function openGrocery(focus = '') {
+    if (grocery.isOpen) return true;
+    if (!catView.isOpen && (catBusy() || mouse.down)) return false;
+    sound.unlock();
+    if (!g.paused) g.paused = 'grocery';
+    setBag(false);
+    grocery.open(focus);
+    return true;
+  }
+  addEventListener('keydown', (e) => {
+    if ((e.key === 'g' || e.key === 'G') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target?.closest?.('.lil-gui, input, textarea') && !grocery.isOpen && !catView.isOpen) openGrocery();
+  });
+  // KEEP IT: a shaken bottle, once you own the grenade kit, goes in the backpack instead of being opened
+  const keepBtn = document.createElement('button');
+  keepBtn.id = 'keepIt';
+  keepBtn.innerHTML = 'KEEP IT<small>for a SODA GRENADE</small>';
+  $('hud').appendChild(keepBtn);
+  for (const ev of ['pointerdown', 'pointerup']) keepBtn.addEventListener(ev, (e) => e.stopPropagation());
+  keepBtn.addEventListener('click', (e) => { e.stopPropagation(); keepBtn.blur(); keepBottle(); });
+  const canKeepNow = () => arsenal.canKeep() && g.state === 'ready' && !g.swap && !g.round && !g.away && !g.paused && !g.intro && !g.introRising
+    && g.bottle && !g.bottle.open && g.bottle.shaken > 0 && g.bottle.slot?.state === 'held' && !g.drinking;
+  function keepBottle() {
+    if (!canKeepNow()) return;
+    const b = g.bottle, sl = b.slot, n = arsenal.keep(b.type, b.shaken);
+    sl.state = 'empty'; g.pack.opened++;
+    hud.shaken(0); keepBtn.classList.remove('on');
+    sound.zip(true); sound.play('clink', { gain: 0.4, rate: 0.9 });
+    const c = capScreen();
+    hud.roundPop(clamp(c.u, 0.15, 0.85), clamp(c.v, 0.2, 0.8), 'KEPT!', say(`in your backpack (${n} of ${Math.round(T.arms.keepMax)})`), true, 'verdict');
+    g.state = 'waiting';
+    scene.remove(b.group); b.dispose();
+    emptyHand(); startSwap();
+    writeSave();
+  }
+  function updateKeep() {
+    const on = canKeepNow();
+    keepBtn.classList.toggle('on', on);
+    if (!on) return;
+    const c = capScreen();
+    keepBtn.style.left = `${clamp(c.u + (upright ? 0.24 : 0.13), 0.1, 0.9) * 100}%`;
+    keepBtn.style.top = `${clamp(c.v + (upright ? 0.1 : 0.2), 0.1, 0.85) * 100}%`;
+  }
   // Mom has replaced what you broke: her note goes up on the wall (the first time: FIXED IT. AGAIN.), and the cap
   // writer hears about the first taped thing and the first cardboard one
   function momFixed(fixed) {
@@ -3169,6 +3269,7 @@ async function main() {
       fly: null, flyAt: rand(1.5, 5), flySeen: false, flyHit: false, ending: false,
       air: [], pull: 0, snap: null, rocketArmed: false, rocketKind: 0, fuse: null,     // rockets in the air, the slingshot's bands, a lit rocket
     };
+    arsenal.roundStart(g.round);
     look.p = 0; look.drag = null; look.tilt0 = null;
     movers.start({ n: g.round.n, act: capWriter.act, lite: phoneUI() });
     if (g.moverSpawns) { g.round.moverSpawns = g.moverSpawns; g.moverSpawns = null; }
@@ -3361,7 +3462,8 @@ async function main() {
       save.targets[t.kind] = (save.targets[t.kind] || 0) + 1;
       const fresh = !r.hitIds.has(t.id);
       r.hitIds.add(t.id);
-      pts = Math.round(rp((t.points || 0) * mult + (fresh ? R.newTargetBonus : 0) + (firstEver ? room.firstBonus : 0)) * (perk('slingshot') ? T.prizes.slingPoints : 1));
+      pts = Math.round(rp((t.points || 0) * mult + (fresh ? R.newTargetBonus : 0) + (firstEver ? room.firstBonus : 0)) * (perk('slingshot') ? T.prizes.slingPoints : 1) * arsenal.foamMult(r, t));
+      if (arsenal.foamMult(r, t) > 1) extra.push('FOAMED ×' + +arsenal.foamMult(r, t).toFixed(1));
       if (!save.taught.round) save.taught.round = true;   // a first hit: the hint has done its job
       if (firstEver) extra.push('FIRST HIT EVER!');
       say = t.say || 'HIT!';
@@ -3479,6 +3581,7 @@ async function main() {
     const r = g.round;
     r.phase = 'card';
     r.rocketArmed = false; stopFuse(r);
+    arsenal.roundEnd(r);
     hud.aim(null);
     stopLoops();
     save.rounds++;
@@ -3558,8 +3661,9 @@ async function main() {
     if (hideDesk !== deskHidden) setDeskVisible(!hideDesk);
     else if (deskHidden && (g.bottle.group.visible || g.drinking?.group.visible)) setDeskVisible(false);
     canvas.classList.toggle('roundCursor', !!r);
-    if (!r) return null;
+    if (!r) { arsenal.update(null, dt); return null; }
     r.t += dt;
+    arsenal.update(r, dt, r.aimNow);
     if (r.phase === 'in' && r.t > 0.9) { r.phase = 'play'; hintForState(); }
     if (r.phase === 'out') {
       if (roundK <= 0.002) {
@@ -3627,24 +3731,27 @@ async function main() {
       if (!hand.sling) { c.position.x += handShake.ox * 0.3; c.position.y += handShake.oy * 0.3; }
       c.quaternion.copy(pose.q).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.sin(time * 1.7) * 0.06, Math.sin(time * 1.3) * 0.08, 0)));
       c.scale.setScalar(0.5);
-      c.visible = !hand.sling && !r.rocketArmed;     // in the slingshot the cap is drawn in the pouch; a lit rocket takes its place
+      c.visible = !hand.sling && !r.rocketArmed && (!r.arm || r.arm === 'cap');     // in the slingshot the cap is drawn in the pouch; a lit rocket (or a weapon from the row) takes its place
     }
     drawHand(r, hand, aimNow, Z);
     // out of caps: wait for the last one to land (and a rocket's dust to settle), then the card
-    if (r.ammo <= 0 && !r.held && !r.flights.length && !r.air.length && !r.ending) { r.ending = true; setTimeout(endRound, r.lastBoomT != null && r.t - r.lastBoomT < 1.5 ? 2000 : 900); }
+    if (r.ammo <= 0 && !r.held && !r.flights.length && !r.air.length && !arsenal.busy(r) && !r.ending) { r.ending = true; setTimeout(endRound, r.lastBoomT != null && r.t - r.lastBoomT < 1.5 ? 2000 : 900); }
     if ((!mouse.inside && !touch.on) || r.ending) { hud.aim(null); return null; }      // (a finger's crosshair waits in the room between throws)
     const a = aimNow, su = a.x / W(), sv = a.y / H();
     const p = backdrop.toPlate(su, sv);
     const overFly = r.fly && !r.fly.dead && Math.hypot(fromVf(r.fly.x) - a.x, r.fly.y - a.y) < 0.05 * H();
     const mover = overFly ? '' : movers.under(a.x / H(), a.y / H());
     const target = overFly || mover ? null : targetAt(p.u, p.v);
-    hud.aim({ u: su, v: sv, target, pts: target ? rp(target.points) : 0, fly: overFly, mover, steady: r.steady, tired: r.tired, reach: r.rocketArmed ? rocketReach(r.rocketKind) * (backdrop.zoom || 1) : 0 });
+    const armReach = r.arm === 'grenade' ? T.arms.grenadeRadius * (backdrop.zoom || 1) : r.arm === 'geyser' ? T.arms.geyserReach * (backdrop.zoom || 1) : 0;
+    hud.aim({ u: su, v: sv, target, pts: target ? rp(target.points) : 0, fly: overFly, mover, steady: r.arm && r.arm !== 'cap' ? 1 : r.steady, tired: r.tired && (!r.arm || r.arm === 'cap'),
+      reach: r.rocketArmed && (!r.arm || r.arm === 'cap') ? rocketReach(r.rocketKind) * (backdrop.zoom || 1) : armReach });
     return target;
   }
   // What is drawn in your throwing hand in a round (on the flat layer over the scene): the slingshot if you own it,
   // with the cap in its pouch and a dotted line to where the shot will go; a lit rocket if one is armed; the power gauge.
   function drawHand(r, hand, aim, Z) {
-    const s = em(), sl = hand.sling, loaded = !!r.held, armed = r.rocketArmed && loaded, kind = r.rocketKind || 0;
+    const weapon = arsenal.drawHand(r, aim);      // a weapon from the row is up: it is drawn instead of the cap or the slingshot, and there is no power gauge
+    const s = em(), sl = weapon ? null : hand.sling, loaded = !!r.held && !weapon, armed = r.rocketArmed && loaded, kind = r.rocketKind || 0;
     const rise = loaded ? 0.25 * Math.pow(1 - clamp(r.heldT / 0.22, 0, 1), 2) * H() : 0;      // the next one comes up from below
     if (sl) {
       fx.draws.push((c, L) => L.sling(c, { x: sl.x, y: sl.y, lean: sl.lean, px: sl.px, py: sl.py + rise * 0.4, pull: sl.pull, s: sl.s, cap: loaded && !armed }));
@@ -3669,7 +3776,7 @@ async function main() {
       const cx = sl ? sl.px + Math.cos(ang) * len * 0.32 : hand.x - 0.02 * W() + handShake.ox * 2, cy = sl ? sl.py + Math.sin(ang) * len * 0.32 : hand.y - 0.05 * H() + rise - handShake.oy * 2;
       fx.draws.push((c, L) => { const q = L.rocket(c, cx, cy, ang, len, kind, true); L.sputter(q.x, q.y, s, 2); });
     }
-    if (!r.ending) {
+    if (!r.ending && !weapon) {
       const ratio = (Z.z1 - Z.z0) / Math.max(0.05, Z.bare1 - Z.bare0);
       const o = { at: clamp(r.holdT / Z.span, 0, 1), z0: Z.z0 / Z.span, z1: Math.min(1, Z.z1 / Z.span), s,
         big: Z.sling, holding: r.pressing && mouse.down && loaded, label: Z.sling ? `SLINGSHOT ×${ratio.toFixed(1)}` : '' };
@@ -3844,6 +3951,7 @@ async function main() {
   }
   const catView = new CatView($('hud'), {
     words: (s) => say(s),
+    onGrocery: () => openGrocery(),
     single: () => phoneUI(),
     model: () => ({ ed: catalogue.edition(catCtx()), points: g.points, circled: catalogue.circledItem()?.id || null, delay: T.catalogue.delay,
       status: (id) => catalogue.status(id), uses: (id) => catalogue.uses(id), left: (id) => { const o = catalogue.order(id); return o ? catalogue.bottlesLeft(o) : 0; } }),
@@ -3948,6 +4056,7 @@ async function main() {
   const whereItWent = (it) => {
     const t = it.effect?.type, home = bagItems().some((x) => x.id === it.id) ? 'in your backpack' : 'on your desk';
     return t === 'toy' ? (it.place?.desk ? 'It is on your desk, to the right of the bottle: click it.' : `It is ${home}: click it.`) : t === 'passive' ? `It is ${home}, working already.` : t === 'target' ? 'It is up on the wall: aim for it in the next shooting round.'
+      : t === 'weapon' ? `It is in your backpack. In a shooting round, pick it in the row along the bottom.${it.effect.kind === 'grenade' ? ' Shake a bottle, then KEEP IT.' : ''}`
       : t === 'vault' ? 'Your bottles are in it now: open the VAULT to see.' : t === 'decoration' ? 'It is on the fridge.' : t === 'consumable' ? (it.effect.kind === 'rocket' ? (touch.on ? 'Tap the rocket in a shooting round to light one.' : 'Press F in a shooting round to light one.') : it.effect.kind === 'bucket' ? 'It waits by the desk, just in case.' : `They are ${home}: click to take one.`)
       : 'It only took 6 to 8 weeks.';
   };
@@ -4087,6 +4196,11 @@ async function main() {
   function clickPrize(it) {
     const kind = it.effect?.kind, P = T.prizes, now = performance.now();
     sound.unlock();
+    if (it.effect?.type === 'weapon') {
+      // a weapon in the backpack: the grocery flyer, at what it runs on
+      if (!openGrocery({ capper: 'bands', grenade: 'tape', geyser: 'mint' }[kind] || '')) { sound.tap(0.3); }
+      return;
+    }
     capWriter.did(`use:${it.id}`, {}, 2);
     if (kind === 'calm') {
       const wait = P.ballCooldown - (now - ballAt) / 1000;
@@ -4413,6 +4527,10 @@ async function main() {
       want = full && uses > 0; if (want) bag.push('want');
     } else if (kind === 'bucket') note = `${uses} left · it works by itself, if you leave it too late`;
     else if (kind === 'rocket') note = `${uses} left · next: ${ROCKETS[rocketKind()].name} · F in a shooting round`;
+    else if (type === 'weapon') {
+      const w = arsenal.bagNote(kind);
+      if (w) { chip = w.chip; note = w.note; tag = it.name; bag.push('equipped'); }
+    }
     else if (type === 'passive') {
       tag = `${it.name}: always on`; chip = 'EQUIPPED'; bag.push('equipped');
       note = kind === 'popWindow' ? 'EQUIPPED: working on every bottle' : kind === 'slingshot' ? 'EQUIPPED: in your hand in every shooting round' : 'EQUIPPED: always working';
@@ -4777,6 +4895,7 @@ async function main() {
     updateOpener(dt);
     updateDing(dt);
     updateShaken(dt);
+    updateKeep();
     updateBeatRing();
     updateFlash(realDt);
     updateTeach();
@@ -4966,6 +5085,27 @@ async function main() {
       g.pack.next = null;
       showPack({ peek: true });
       return on ? `Every bottle type is unlocked (${bottles.types.length})` : `Types unlock by pack number again (this is pack ${g.pack.n})`;
+    },
+    // the BACKYARD ARSENAL (js/arsenal.js): hand things over, a free-try cap, the grocery flyer
+    arms: (cmd) => {
+      const item = { capper: 'rapid-capper', grenade: 'soda-grenade', geyser: 'mint-o' };
+      if (item[cmd]) {
+        if (!catalogue.owned(item[cmd])) catalogue.grant(item[cmd]);
+        arsenal.give({ capper: 'bands', grenade: 'tape', geyser: 'mint' }[cmd], cmd === 'grenade' ? 3 : 1);
+        writeSave(); refreshProgress(); catView.refresh();
+        return `${catalogue.item(item[cmd])?.name}: yours, with supplies`;
+      }
+      if (cmd === 'shaken') { arsenal.give('shaken', 3); return `${save.arms.kept.length} shaken bottles in the backpack`; }
+      if (cmd === 'cash') { g.cash += 500; hud.reveal('cash'); hud.setCash(g.cash, 500); writeSave(); return 'Cash +$5.00'; }
+      if (cmd === 'grocery') return openGrocery() ? '' : 'Not now: the hands are busy';
+      if (cmd.startsWith('cap:')) { const k = cmd.slice(4); save.arms.tasted[k] = false; return guiHooks.forceCap(`free-${k}`); }
+      if (cmd === 'knockback') { let n = 0; for (const t of room.things) if (t.fall) { damage.setWear(t, t.wear); n++; } writeSave(); return n ? `${n} put back on their shelves` : 'Nothing is on the floor'; }
+      if (cmd === 'none') {
+        for (const id of Object.values(item)) { delete save.cat.owned[id]; }
+        arsenal.reset(); writeSave(); refreshProgress(); catView.refresh();
+        return 'No weapons, no supplies, no kept bottles';
+      }
+      return '';
     },
     prizeIds: () => prizes.table.entries.map((e) => e.id),
     forceCap: (id) => {
@@ -5255,7 +5395,7 @@ async function main() {
   // expose for debugging in the console
   window.PDA = {
     g, T, scene, camera, backdrop, room, damage, editor, save, sound, mouse, renderer, foam, fx, shake, hud, prizes, opener, movers,
-    beat, session, bottles, kits, stamps, radio, roomTone, catalogue, catView, capWriter, talk, vault, vaultView,
+    beat, session, bottles, kits, stamps, radio, roomTone, catalogue, catView, capWriter, talk, vault, vaultView, arsenal, grocery,
     debug: guiHooks,   // everything the Debug folder's buttons do (forceType, unlockAll, fillJar...)
     fn: { arrows, capPx, handOnCap, machineFx, settling, machineOpened, startRound, endRound, throwRoundCap, startRun, pop, startFlip, startPutDown, startDrink, startSwap, slip, shakeBottle, shakeGap, jitter, tapBottle, bottleUnder, tryHook, logText, doingNow, writeLog,
       pickBottle, dealPack, showPack, bpm, canHook, rimPoint: () => toScreen(rimWorld()), capScreen, aimBase, rimNear, gripNear, gripPoint: (t = 0.8) => toScreen(opener.handlePoint(t)), beginArrival, openSettings, openCatalogue, openParcel, toggleRocket, setBag, clickPrize, showSlingCard, showJar, openDeck, pickLandingSpot, landingKeepOut, toScreen },

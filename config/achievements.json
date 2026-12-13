@@ -24,6 +24,7 @@
     "  pack (a six-pack is finished): slips, foam (foam-overs in that pack), opened.",
     "  fooled (a DIOKO-KOLA win turns out to be made up, and settles into an apology): brand.",
     "  song (a cassette single plays from its start to its end with the boom box switched on): tape (its file name, like cola-ish).",
+    "  burst (a RAPID CAPPER burst ends: the finger or button came up, or the jar ran out): caps (fired in it).   short (a SODA GRENADE's foam shorted something out): thing (tv or boombox), by (grenade).   geyser (a MINT-O GEYSER hit): knocked (things knocked off their shelves by it).",
     "Stats (numbers kept in the save, over every visit):",
     "  bottles (opened ever), cleanPops, packs (six-packs finished), rounds (shooting rounds played), runs (bathroom runs), lateRuns (runs you did not make),",
     "  bestRun (most bottles in one bathroom run), peakBpm (highest heart rate ever), brands / brandsTotal (different brands opened / brands there are),",
@@ -363,6 +364,33 @@
       "hidden": false,
       "reward": { "points": 100 },
       "condition": { "stat": "factoryErrors", "min": 3 }
+    },
+    {
+      "id": "full_auto",
+      "name": "FULL AUTO",
+      "description": "Fire 100 caps in one RAPID CAPPER burst.",
+      "kind": "skill",
+      "hidden": false,
+      "reward": { "points": 150 },
+      "condition": { "on": "burst", "when": { "caps": { "min": 100 } } }
+    },
+    {
+      "id": "shake_and_bake",
+      "name": "SHAKE AND BAKE",
+      "description": "Short out the TV with a SODA GRENADE.",
+      "kind": "discovery",
+      "hidden": false,
+      "reward": { "points": 100 },
+      "condition": { "on": "short", "when": { "thing": "tv", "by": "grenade" } }
+    },
+    {
+      "id": "houston",
+      "name": "HOUSTON",
+      "description": "Knock 5 things off the shelves with one MINT-O GEYSER.",
+      "kind": "skill",
+      "hidden": false,
+      "reward": { "points": 150 },
+      "condition": { "on": "geyser", "when": { "knocked": { "min": 5 } } }
     }
   ]
 }

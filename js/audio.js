@@ -635,6 +635,33 @@ export class Sound {
       t += gap; gap *= 0.68; peak *= 0.72;
     }
   }
+  // ---------- the BACKYARD ARSENAL (js/arsenal.js) ----------
+  // the RAPID CAPPER: one turn of the ratchet as a cap goes (a hard tick, a spring, a faint rattle of caps in the drum)
+  ratchet(loud = 1) {
+    const r = this._role('clatter'), dest = this._gainNode(r.volume * loud), t = this.ctx.currentTime + 0.005, p = rand(0.92, 1.1);
+    this._noiseBurst(t, 0.018, 3200 * p, 3, 0.55, dest, 'bandpass');
+    this._ping(t, 1450 * p, 0.03, 0.22, dest, 'square');
+    this._noiseBurst(t + 0.03, 0.03, 6200 * p, 1.2, 0.14, dest, 'highpass');
+    this._ping(t + 0.035, 4200 * p, 0.04, 0.09, dest, 'triangle');
+  }
+  // a shaken bottle's cap blowing off and the foam coming out: a pop, then a wet rushing hiss (power 0-1)
+  foamBurst(power = 1) {
+    const r = this._role('thud'), dest = this._gainNode(r.volume), t = this.ctx.currentTime;
+    this._noiseBurst(t, 0.05, 2400, 1, 0.8, dest, 'bandpass');
+    this._ping(t, 180, 0.12, 0.45, dest, 'sine');
+    const f = this._noiseBurst(t + 0.03, 0.6 + 0.8 * power, 4200, 0.7, 0.32 + 0.25 * power, dest, 'bandpass');
+    f.frequency.setValueAtTime(5200, t + 0.03); f.frequency.exponentialRampToValueAtTime(1400, t + 0.7 + 0.8 * power);
+    for (let i = 0; i < 7; i++) this._noiseBurst(t + 0.15 + i * rand(0.05, 0.11), 0.05, 900 + rand(-200, 300), 2, 0.18 * (1 - i / 8), dest, 'bandpass');     // (splats)
+  }
+  // electricity shorting out: a crackling buzz that dies
+  zap(dur = 0.5) {
+    const r = this._role('thud'), dest = this._gainNode(r.volume * 0.9), t = this.ctx.currentTime;
+    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(55, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.2, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(dest); o.start(t); o.stop(t + dur + 0.05);
+    for (let i = 0; i < 14; i++) this._noiseBurst(t + rand(0, dur), rand(0.008, 0.03), rand(2500, 7000), 1.5, rand(0.15, 0.45), dest, 'bandpass');
+  }
   // glass going: a sharp crack, then the pieces ringing as they scatter
   shards() {
     const r = this._role('shards'), dest = this._gainNode(r.volume), p = 1 + rand(-r.pitchVar, r.pitchVar);
