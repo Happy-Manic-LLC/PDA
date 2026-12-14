@@ -221,10 +221,15 @@
     clip-path: polygon(50% 0,57% 18%,75% 6%,72% 26%,93% 22%,82% 40%,100% 50%,82% 60%,93% 78%,72% 74%,75% 94%,57% 82%,50% 100%,43% 82%,25% 94%,28% 74%,7% 78%,18% 60%,0 50%,18% 40%,7% 22%,28% 26%,25% 6%,43% 18%);
     display: flex; align-items: center; justify-content: center; filter: drop-shadow(0 .3em .3em rgba(0,0,0,.5)); }
   /* the jet itself, flying out from behind the WIN A FIGHTER JET! burst: it comes in with the burst, then floats */
-  #intro .jet { left: 50%; top: 10%; width: 26em; margin-left: -3em; transform: rotate(-4deg); filter: drop-shadow(.4em .8em .5em rgba(0,0,0,.55)); }
-  #intro.play .jet { animation: jetIn .7s var(--t1, .15s) cubic-bezier(.2,1.1,.4,1) both, jetFloat 6.5s calc(var(--t1, .15s) + .7s) ease-in-out infinite; }
+  /* The jet is already there on the click-to-enter screen, in the middle above the coupon; when the ad plays it moves
+     right to make room for the burst that stamps down in front of it. (Its animations hang on .on, which stays through both, so the click does not start them again.) */
+  #intro .jet { left: 50%; top: 10%; width: 26em; margin-left: -3em; transform: rotate(-4deg); filter: drop-shadow(.4em .8em .5em rgba(0,0,0,.55));
+    transition: margin-left .55s var(--t1, .15s) cubic-bezier(.3,1.2,.5,1), top .55s var(--t1, .15s) cubic-bezier(.3,1.2,.5,1); }
+  #intro.gate .jet { top: 6%; margin-left: -13em; }
+  html.upright #intro.gate .jet { top: 16%; }      /* (held upright the points card reaches further down: the jet waits below it) */
+  #intro.on .jet { animation: jetIn .8s .1s cubic-bezier(.2,1.1,.4,1) both, jetFloat 6.5s .9s ease-in-out infinite; }
   @keyframes jetIn { 0% { opacity: 0; translate: -60% 30%; scale: .6; } 100% { opacity: 1; translate: 0 0; scale: 1; } }
-  @media (prefers-reduced-motion: reduce) { #intro.play .jet { animation: fadeIn .4s var(--t1, .15s) both; } }
+  @media (prefers-reduced-motion: reduce) { #intro.on .jet { animation: fadeIn .4s .1s both; transition: none; } }
   #intro .burst1 .in { text-align: center; font-family: Impact, 'Arial Black', sans-serif; font-size: calc(2.1em * var(--fit, 1)); line-height: 1; color: #c8141c; }
   /* a line of words fitted to a starburst (js/fit.js): each line is as wide as its words, centred, and never wraps or clips */
   .ln { display: block; width: max-content; margin-left: auto; margin-right: auto; white-space: nowrap; }
