@@ -1,6 +1,7 @@
 // Debug tuning panel (Tab or ` to toggle).
 import GUI from 'lil-gui';
 import { T, SOUND_FILES, SYNTH_ROLES, saveTuning, resetTuning } from './tuning.js';
+import { features, FEATURES } from './features.js';
 
 export function buildGui(sound, hooks = {}) {
   const gui = new GUI({ title: 'Tuning  (Tab to hide)', width: 330 });
@@ -73,7 +74,8 @@ export function buildGui(sound, hooks = {}) {
   loop.add(f, 'drinkTilt', 0, 1.2, 0.01).name('Drink tip toward you');
   loop.add(f, 'tossSeconds', 0.15, 1.5, 0.01).name('Toss the empty away: time (s)');
   loop.add(f, 'packSize', 1, 12, 1).name('Bottles per pack (next pack)');
-  loop.add(f, 'depositCents', 0, 50, 1).name('Deposit per empty (cents)');
+  loop.add(f, 'depositCents', 0, 50, 1).name(features.on('cash') ? 'Deposit per empty (cents)' : 'Deposit per empty (cents: x points a cent, below)');
+  if (!features.on('cash')) loop.add(f, 'centPoints', 0, 10, 0.5).name('Cash parked: points a cent pays (deposits, stamps)');
 
   // ---------- bottle types (config/bottles.json) ----------
   // One folder per type. The numbers are the same ones as in the file; Save writes them back to it.
@@ -93,7 +95,8 @@ export function buildGui(sound, hooks = {}) {
         const fo = bt.addFolder(`${t.name} (${t.id})`).close();
         const n = (key, lo, hi, step, name) => fo.add(t, key, lo, hi, step).name(name).onChange(touched);
         n('weight', 0, 200, 1, 'How often it turns up (weight)');
-        n('firstPack', 1, 40, 1, 'First appears in pack number');
+        n('firstBottle', -1, 200, 1, 'Turns up once you have opened this many bottles (-1: by pack)');
+        n('firstPack', 1, 40, 1, '...or (firstBottle -1) first appears in pack number');
         n('caffeine', -2, 6, 0.05, 'Caffeine (below 0 calms you)');
         n('fullness', 0, 4, 0.05, 'Fullness');
         n('bladder', 0, 4, 0.05, 'Bladder');
@@ -355,7 +358,8 @@ export function buildGui(sound, hooks = {}) {
   bl.add(f, 'bladderWarn', 0.1, 0.95, 0.01).name('Leg starts bouncing at');
   bl.add(f, 'bladderUrgent', 0.2, 0.99, 0.01).name('Urgent (squirming) at');
   bl.add(f, 'legBounce', 0, 3, 0.01).name('Leg bounce amount');
-  bl.add(f, 'laundryCents', 0, 1000, 5).name('Laundry bill when too late (cents)');
+  if (features.on('cash')) bl.add(f, 'laundryCents', 0, 1000, 5).name('Laundry bill when too late (cents)');
+  else bl.add(f, 'laundryPoints', 0, 3000, 25).name('Laundry bill when too late (points)');
 
   const s = T.scene;
   const bd = gui.addFolder('Backdrop & camera').close();
@@ -524,7 +528,10 @@ export function buildGui(sound, hooks = {}) {
   }
   const synthLabels = { fuse: 'Bottle rocket: fuse burning (synth)', launch: 'Bottle rocket: launch whistle (synth)', boom: 'Bottle rocket: the boom (synth)', crackle: 'Bottle rocket: crackle after the screamer (synth)',
     outside: 'After a rocket: car alarm or dog outside (synth)', zip: 'Backpack zip (synth)', gurgle: 'Flush: the weak gurgle of a second pull (synth)', twang: 'Slingshot snap (synth)', stamp: 'Stamp thunk (synth, a proof of purchase stamp earned)', clean: 'Clean pop (synth, the crisp ting on a well-timed pop)', tap: 'Tap on the glass (synth, settling a shaken bottle)', shards: 'Glass shards (synth, the tinkle on breaking glass)', punch: 'Pop punch (synth, layered on every pop)', psst: 'Gas escaping (synth, seal breaks)', creak: 'Creak (synth)', hook: 'Hook click (synth)', flip: 'Flip swish (synth)', lose: 'Lose sting (synth)', win: 'Win sting (synth)', slip: 'Slip (synth)', coin: 'Coin (deposit / cash, synth)', ding: 'Ding (opener taps the glass, synth)', steps: 'Footsteps (synth, used if the running file is off)', squirm: 'Squirming in the chair (synth)', whoosh: 'Cap in flight: whoosh (synth)', clatter: 'Missed cap clatters away (synth)', deflate: 'Blow-up chair deflating: slow hiss (synth)', boing: 'Boing (synth)', thud: 'Soft hit: thud (synth)', buzz: 'The fly buzzing (synth)', pack: 'New pack thud (synth)', glitch: 'DIOKO-KOLA: the print glitching as a win settles (synth)', y2k: 'DIOKO-KOLA: the Y2K buzz of the cash display (synth)', vault: 'Display Vault: the music of each display (synth)' };
+  // (a parked feature's sounds have no folder: config/features.json)
+  const parkedSound = { vault: 'vault', y2k: 'cash', pet: 'toys' };
   for (const role of SYNTH_ROLES) {
+    if (parkedSound[role] && !features.on(parkedSound[role])) continue;
     const r = T.sound.roles[role];
     const fo = snd.addFolder(synthLabels[role]).close();
     fo.add(r, 'volume', 0, 1.5, 0.01).name('Volume');
@@ -591,15 +598,16 @@ export function buildGui(sound, hooks = {}) {
       ['geyserTime', 0.3, 2, 0.05, 'MINT-O GEYSER: seconds in the air'], ['geyserWobble', 0, 0.1, 0.002, 'MINT-O GEYSER: wobble'],
       ['geyserReach', 0.01, 0.2, 0.005, 'MINT-O GEYSER: knock-off reach'], ['geyserSweep', 0, 0.3, 0.005, 'MINT-O GEYSER: skids along a shelf this far'],
       ['geyserPay', 0, 3, 0.1, 'MINT-O GEYSER: pay per thing knocked off (x)'], ['floorV', 0.3, 0.7, 0.005, 'Knocked-off things land this far down'],
-      ['floorSpread', 0, 0.1, 0.005, '...give or take'], ['priceBands', 0, 500, 5, 'Price: RUBBER BANDS (cents)'], ['priceTape', 0, 500, 5, 'Price: DUCT TAPE (cents)'],
-      ['priceMint', 0, 500, 5, 'Price: MINT-O roll of 3 (cents)'],
+      ['floorSpread', 0, 0.1, 0.005, '...give or take'],
+      ...(features.on('cash') ? [['priceBands', 0, 500, 5, 'Price: RUBBER BANDS (cents)'], ['priceTape', 0, 500, 5, 'Price: DUCT TAPE (cents)'], ['priceMint', 0, 500, 5, 'Price: MINT-O roll of 3 (cents)']] : []),
     ]) ar.add(AR, k, a, b, st).name(n);
     if (hooks.arms) {
       const amsg = { msg: 'Debug: hand them over, or put a free-try cap under the next bottle' };
       let amsgCtl = null;
       const asay = (s) => { amsg.msg = s || ''; amsgCtl?.updateDisplay(); };
       for (const [cmd, name] of [['capper', 'Give the RAPID CAPPER + a pack of RUBBER BANDS'], ['grenade', 'Give the SODA GRENADE KIT + 3 rolls of DUCT TAPE'], ['geyser', 'Give the MINT-O GEYSER + a roll of MINT-O'],
-        ['shaken', 'Give 3 shaken bottles (in the backpack)'], ['cash', 'Give $5.00 cash (for the grocery flyer)'], ['grocery', 'Open the grocery flyer (G)'],
+        ['shaken', 'Give 3 shaken bottles (in the backpack)'],
+        ...(features.on('cash') ? [['cash', 'Give $5.00 cash (for the grocery flyer)'], ['grocery', 'Open the grocery flyer (G)']] : [['grocery', 'Open the catalogue at the ammo (supplies, for points)'], ['broke', 'Spend every point (to see the free refill)']]),
         ['cap:capper', 'Next cap: a free RAPID CAPPER'], ['cap:grenade', 'Next cap: a free SODA GRENADE'], ['cap:geyser', 'Next cap: a free MINT-O GEYSER'],
         ['knockback', 'Put back everything knocked onto the floor'], ['none', 'Take away every weapon and supply']]) ar.add({ c: () => asay(hooks.arms(cmd)) }, 'c').name(name);
       amsgCtl = ar.add(amsg, 'msg').name('').disable();
@@ -607,19 +615,22 @@ export function buildGui(sound, hooks = {}) {
   }
   const pz = gui.addFolder('Prizes that do things').close();
   const PZ = T.prizes;
-  pz.add(PZ, 'ballCalm', 0, 0.3, 0.01).name('Stress ball: caffeine off per squeeze (0.07 = about 8 BPM)');
-  pz.add(PZ, 'ballCooldown', 0, 180, 1).name('Stress ball: rest between squeezes (s)');
+  const toys = features.on('toys');      // (parked: the stress ball, fortune ball, antacids and pet have no sliders)
+  if (toys) pz.add(PZ, 'ballCalm', 0, 0.3, 0.01).name('Stress ball: caffeine off per squeeze (0.07 = about 8 BPM)');
+  if (toys) pz.add(PZ, 'ballCooldown', 0, 180, 1).name('Stress ball: rest between squeezes (s)');
   pz.add(PZ, 'braceWindow', 1, 2, 0.01).name('Wrist brace: clean pop window × this');
-  pz.add(PZ, 'fortuneRight', 0.5, 1, 0.01).name('Fortune ball: how often it is right');
-  pz.add(PZ, 'fortuneMom', 0, 1, 0.01).name('Fortune ball: how often it says ASK YOUR MOM');
-  pz.add(PZ, 'antacidMin', 0, 6, 0.1).name('Antacids: only work once this full (bottles)');
-  pz.add(PZ, 'petPeckish', 1, 30, 1).name('Pet: peckish after this many bottles with no cap');
-  pz.add(PZ, 'petHungry', 2, 40, 1).name('Pet: hungry after (the points stop)');
-  pz.add(PZ, 'petDying', 3, 60, 1).name('Pet: plays dead after');
-  pz.add(PZ, 'petSulk', 0, 12, 1).name('Pet: sulks this many bottles after you revive it');
-  pz.add(PZ, 'petPay', 0, 100, 1).name('Pet: points added to every cap while fed or peckish');
-  pz.add(PZ, 'petNag', 4, 90, 1).name('Pet: how often it nags (s; peckish = twice as long)');
-  pz.add(PZ, 'petQuiet', 2, 20, 0.5).name('Pet: never two noises closer than (s)');
+  if (toys) {
+    pz.add(PZ, 'fortuneRight', 0.5, 1, 0.01).name('Fortune ball: how often it is right');
+    pz.add(PZ, 'fortuneMom', 0, 1, 0.01).name('Fortune ball: how often it says ASK YOUR MOM');
+    pz.add(PZ, 'antacidMin', 0, 6, 0.1).name('Antacids: only work once this full (bottles)');
+    pz.add(PZ, 'petPeckish', 1, 30, 1).name('Pet: peckish after this many bottles with no cap');
+    pz.add(PZ, 'petHungry', 2, 40, 1).name('Pet: hungry after (the points stop)');
+    pz.add(PZ, 'petDying', 3, 60, 1).name('Pet: plays dead after');
+    pz.add(PZ, 'petSulk', 0, 12, 1).name('Pet: sulks this many bottles after you revive it');
+    pz.add(PZ, 'petPay', 0, 100, 1).name('Pet: points added to every cap while fed or peckish');
+    pz.add(PZ, 'petNag', 4, 90, 1).name('Pet: how often it nags (s; peckish = twice as long)');
+    pz.add(PZ, 'petQuiet', 2, 20, 0.5).name('Pet: never two noises closer than (s)');
+  }
   pz.add(PZ, 'slingSway', 0, 1, 0.05).name('Slingshot: crosshair wander × this');
   pz.add(PZ, 'slingSpeed', 0.2, 1, 0.05).name('Slingshot: flight time × this');
   pz.add(PZ, 'slingPoints', 1, 3, 0.05).name('Slingshot: hit points × this');
@@ -653,8 +664,8 @@ export function buildGui(sound, hooks = {}) {
     pz.add({ c: () => psay(hooks.grantPrize(pick.id)) }, 'c').name('▶ Grant this prize now');
     pz.add({ c: () => psay(hooks.grantPrize(null)) }, 'c').name('Grant every prize now');
     pz.add({ c: () => psay(hooks.resetPrizes()) }, 'c').name('Reset all prizes (none owned, nothing ordered)');
-    for (const [n, name] of [[1, 'fed and happy'], [2, 'peckish'], [3, 'hungry'], [4, 'playing dead']]) pz.add({ c: () => psay(hooks.petStage(n)) }, 'c').name('Pet: make it ' + name + ' now');
-    for (const [k, name] of [['chirp', 'the polite chirp'], ['rumble', 'tummy rumble'], ['whine', 'whiny falling note'], ['wail', 'off-key wail'], ['trombone', 'sad trombone'], ['funeral', 'funeral march'], ['jingle', 'back-to-life jingle']]) pz.add({ c: () => psay(hooks.petNoise(k)) }, 'c').name('Pet noise: ' + name);
+    if (toys) for (const [n, name] of [[1, 'fed and happy'], [2, 'peckish'], [3, 'hungry'], [4, 'playing dead']]) pz.add({ c: () => psay(hooks.petStage(n)) }, 'c').name('Pet: make it ' + name + ' now');
+    if (toys) for (const [k, name] of [['chirp', 'the polite chirp'], ['rumble', 'tummy rumble'], ['whine', 'whiny falling note'], ['wail', 'off-key wail'], ['trombone', 'sad trombone'], ['funeral', 'funeral march'], ['jingle', 'back-to-life jingle']]) pz.add({ c: () => psay(hooks.petNoise(k)) }, 'c').name('Pet noise: ' + name);
     pmsgCtl = pz.add(pmsg, 'msg').name('').disable();
   }
 
@@ -780,6 +791,17 @@ export function buildGui(sound, hooks = {}) {
   }
 
   const dbg = gui.addFolder('Debug').close();
+  // ---------- parked features (config/features.json): turn one on here to look at it, in this browser only ----------
+  {
+    const pf = dbg.addFolder('Parked features').close();
+    const sw = {};
+    for (const [k, name] of Object.entries(FEATURES)) {
+      sw[k] = features.on(k);
+      pf.add(sw, k).name(`${name}${k in features.over ? ' (this browser)' : ''}`).onChange((v) => { features.set(k, v); location.reload(); });
+    }
+    pf.add({ c: () => { features.clear(); location.reload(); } }, 'c').name('↺ Back to config/features.json');
+    pf.add({ msg: 'Ticked = on. A change reloads the page. Saves are not touched.' }, 'msg').name('').disable();
+  }
   // ---------- the UI review: every screen state, pictured ----------
   {
     const ur = dbg.addFolder('UI review (screenshots of every screen state)').close();
@@ -869,7 +891,7 @@ export function buildGui(sound, hooks = {}) {
       dbg.add(tp, 'next', ['(as dealt)', ...hooks.bottleTypes().map((t) => t.id)]).name('Next bottle type')
         .onChange((id) => { if (id !== '(as dealt)') { dmsg.msg = hooks.forceType(id); dmsgCtl.updateDisplay(); } });
       dbg.add({ c: () => { dmsg.msg = hooks.unlockAll(true); dmsgCtl.updateDisplay(); } }, 'c').name('Unlock every bottle type now');
-      dbg.add({ c: () => { dmsg.msg = hooks.unlockAll(false); dmsgCtl.updateDisplay(); } }, 'c').name('Lock them again (unlock by pack number)');
+      dbg.add({ c: () => { dmsg.msg = hooks.unlockAll(false); dmsgCtl.updateDisplay(); } }, 'c').name('Lock them again (unlock by bottles opened)');
     }
     if (hooks.dioko) {
       // DIOKO-KOLA: each of its tricks on demand
@@ -878,7 +900,7 @@ export function buildGui(sound, hooks = {}) {
       dbg.add({ c: () => tell(D.fakeWin()) }, 'c').name('DIOKO-KOLA: a hallucinated win under the next one');
       dbg.add({ c: () => tell(D.machineCap()) }, 'c').name("DIOKO-KOLA: the machine's own cap under the next one");
       dbg.add({ c: () => tell(D.pickForYou()) }, 'c').name('DIOKO-KOLA: picks itself for you on your next pick');
-      dbg.add({ c: () => tell(D.y2k()) }, 'c').name('DIOKO-KOLA: the Y2K flicker now');
+      if (features.on('cash')) dbg.add({ c: () => tell(D.y2k()) }, 'c').name('DIOKO-KOLA: the Y2K flicker now');
     }
     if (hooks.feedback) {
       // the early prototype: the feedback card, a test answer sent the way a player's goes, the title screen stamp
@@ -891,7 +913,7 @@ export function buildGui(sound, hooks = {}) {
       fd.add({ c: async () => tell(await FB.test('bug')) }, 'c').name('Send a test bug report');
       fd.add({ c: () => tell(FB.stamp()) }, 'c').name('Show the title screen stamp');
     }
-    if (hooks.vault) {
+    if (hooks.vault && features.on('vault')) {
       // the Display Vault: put any brand at any level, any display, a factory error on demand, and its numbers
       const V = hooks.vault, tell = (s) => { dmsg.msg = s; dmsgCtl.updateDisplay(); };
       const vd = dbg.addFolder('Display Vault').close();

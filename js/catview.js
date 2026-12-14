@@ -5,7 +5,9 @@ import { fitBurst } from './fit.js';
 // catalogue's memory and js/main.js moves the points. Styles are in index.html (#catalogue).
 //
 // new CatView(root, hooks)   hooks:
-//   model()        -> { ed, points, circled, status(id), left(id), delay }   read fresh every time it draws
+//   model()        -> { ed, points, circled, status(id), left(id), delay, supply(it), grocery }   read fresh every time it draws
+//                     supply(it): for a supply (what a weapon uses up) { need: the weapon's name if you do not own it, have: what you have }
+//                     grocery: false while cash and the grocery flyer are parked (no GROCERY FLYER tab)
 //   onCircle(id)   the player circled (or un-circled) something they cannot afford yet
 //   onOrder(id)    the player stamped the order form: take the points and place the order. Returns true if it went through.
 //   onPage(n)      the spread it is open at (so it reopens there)
@@ -94,7 +96,8 @@ export class CatView {
     const m = this.hooks.model();
     if (!this.isOpen) { this.single = !!this.hooks.single?.(); this.el.root.classList.toggle('single', this.single); }
     this._build(m);
-    if (spread != null && this.single) spread = spread <= 0 ? 0 : 2 * spread - 1;      // (it is remembered by spread)
+    if (spread && typeof spread === 'object') spread = this.single ? spread.page : Math.ceil(spread.page / 2);      // (a page: spreadOf)
+    else if (spread != null && this.single) spread = spread <= 0 ? 0 : 2 * spread - 1;      // (it is remembered by spread)
     this.spread = Math.max(0, Math.min(this.max, spread ?? this.spread));
     this._show();
     if (this.isOpen) return;
@@ -145,16 +148,28 @@ export class CatView {
     this.m = m;
     const ed = m.ed, shop = ed.items.filter((it) => !it.grand), grand = ed.items.find((it) => it.grand);
     const pages = [{ kind: 'cover' }];
-    for (let i = 0; i < shop.length; i += PER_PAGE) pages.push({ kind: 'items', items: shop.slice(i, i + PER_PAGE), title: (ed.pageTitles || [])[pages.length - 1] || 'MORE STUFF' });
+    if (shop.some((it) => it.page)) {
+      // each item names its page: the ones on one page are printed together, three to a page, pages in the order they first come up
+      const groups = new Map();
+      for (const it of shop) { const t = it.page || 'MORE STUFF'; if (!groups.has(t)) groups.set(t, []); groups.get(t).push(it); }
+      for (const [title, list] of groups) for (let i = 0; i < list.length; i += PER_PAGE) pages.push({ kind: 'items', items: list.slice(i, i + PER_PAGE), title });
+    } else for (let i = 0; i < shop.length; i += PER_PAGE) pages.push({ kind: 'items', items: shop.slice(i, i + PER_PAGE), title: (ed.pageTitles || [])[pages.length - 1] || 'MORE STUFF' });
     if (pages.length % 2 === 0) pages.push({ kind: 'ad' });               // (so the next one is a left-hand page)
     pages.push({ kind: 'howto', grand });
     if (grand) pages.push({ kind: 'grand', item: grand });
     this.pages = pages;
     this.max = this.single ? pages.length - 1 : Math.ceil((pages.length - 1) / 2);
     this.el.pts.textContent = fmt(m.points);
+    this.el.root.querySelector('.top .groc').hidden = m.grocery === false;
     this.el.ttl.innerHTML = `${esc(ed.title || 'PRIZE CATALOGUE')} <small>VOL. ${esc(ed.volume)} · ${esc(ed.season || '')}</small>`;
   }
   _page(i) { return i >= 0 && i < this.pages.length ? this.pages[i] : null; }
+  // the spread an item is printed on (to open the catalogue there)
+  spreadOf(id, m = this.hooks.model()) {
+    this._build(m);
+    const i = this.pages.findIndex((p) => p.items?.some((it) => it.id === id) || p.item?.id === id);
+    return { page: Math.max(0, i) };
+  }
   _set(el, i, side) {
     const p = this._page(i);
     el.className = `${el.classList.contains('face') ? `face ${el.classList.contains('front') ? 'front' : 'back'}` : 'pg'} ${side} ${p ? `k-${p.kind}` : i < 0 ? 'k-slip' : 'k-none'}`;
@@ -277,6 +292,7 @@ export class CatView {
   // what sort of prize it is, as a small tag under the name
   _kind(it) {
     const e = it.effect || {}, t = e.type;
+    if (t === 'supply') return '<i class="kind k-supply">AMMO · STRAIGHT TO YOUR BACKPACK</i>';
     const say = t === 'toy' ? this.words('TOY · CLICK IT ON YOUR DESK') : t === 'passive' ? 'ALWAYS ON' : t === 'target' ? 'NEW TARGET IN SHOOTING ROUNDS' : t === 'decoration' ? 'DECORATION'
       : t === 'consumable' ? `${e.uses} USE${e.uses === 1 ? '' : 'S'}` : '';
     return say ? `<i class="kind k-${esc(t)}">${say}</i>` : '';
@@ -284,6 +300,7 @@ export class CatView {
   _ring(on) { return on ? `<svg class="ring${this._fresh ? ' draw' : ''}" viewBox="0 0 100 60" preserveAspectRatio="none"><path d="${RING}" pathLength="1"/></svg>` : ''; }
   _mark(st) { return st === 'owned' ? '<div class="mark own">YOURS</div>' : st === 'post' ? '<div class="mark post">IN THE POST</div>' : st === 'parcel' ? '<div class="mark post">ON YOUR DESK</div>' : ''; }
   _item(it) {
+    if (it.effect?.type === 'supply') return this._supply(it);
     const m = this.m, st = m.status(it.id), can = !st && m.points >= it.price, circ = !st && m.circled === it.id;
     const left = st === 'post' ? m.left(it.id) : 0;
     const uses = st === 'owned' ? m.uses?.(it.id) || 0 : 0;
@@ -300,16 +317,26 @@ export class CatView {
         ${this._ring(circ)}${this._mark(st)}
       </div>`;
   }
+  // a supply: what a weapon uses up. Never owned, never circled: ordered as often as you like, once you own its weapon
+  _supply(it) {
+    const m = this.m, s = m.supply?.(it) || {}, can = !s.need && m.points >= it.price;
+    const act = s.need ? `For the ${s.need}. Order that first.` : can ? `▶ ORDER IT${s.have ? ` · you have ${s.have}` : ''}` : `${fmt(it.price - m.points)} points to go${s.have ? ` · you have ${s.have}` : ''}.`;
+    return `<div class="item supply ${can ? 'can' : ''} ${s.need ? 'locked' : ''}" data-id="${esc(it.id)}" data-tip="${esc(`${it.name}\n${[it.does, it.finePrint].filter(Boolean).join(' ')}\n${fmt(it.price)} points. ${act}`)}">
+        <div class="pic">${this._pic(it)}</div>
+        <div class="tx"><b class="nm">${esc(it.name)}</b>${this._kind(it)}<span class="does">${this.words(esc(it.does || ''))}</span><span class="fp">${esc(it.finePrint || '')}</span><span class="act">${act}</span></div>
+        <div class="price" style="clip-path:${STAR}"><div><b>${fmt(it.price)}</b><small>POINTS</small></div></div>
+      </div>`;
+  }
   // beside the closed catalogue: where your account stands
   _slip() {
     const m = this.m, ed = m.ed;
     const post = ed.items.filter((it) => m.status(it.id) === 'post' || m.status(it.id) === 'parcel');
-    const own = ed.items.filter((it) => m.status(it.id) === 'owned').length;
+    const own = ed.items.filter((it) => m.status(it.id) === 'owned').length, kept = ed.items.filter((it) => it.effect?.type !== 'supply').length;
     const circ = m.circled ? ed.items.find((it) => it.id === m.circled) : null;
-    const can = ed.items.filter((it) => !m.status(it.id) && m.points >= it.price).length;
+    const can = ed.items.filter((it) => !m.status(it.id) && m.points >= it.price && !m.supply?.(it)?.need).length;
     const rows = [
       ['POINTS TO SPEND', fmt(m.points)],
-      ['PRIZES OWNED', `${own} OF ${ed.items.length}`],
+      ['PRIZES OWNED', `${own} OF ${kept}`],
       ['IN THE POST', post.length ? post.map((it) => { const n = m.left(it.id); return `${esc(it.name)} <small>${m.status(it.id) === 'parcel' ? 'on your desk' : n > 0 ? `${n} bottle${n === 1 ? '' : 's'}` : 'any moment'}</small>`; }).join('<br>') : 'NOTHING'],
       ['SAVING FOR', circ ? `${esc(circ.name)} <small>${fmt(Math.max(0, circ.price - m.points))} to go</small>` : 'NOTHING CIRCLED'],
     ];
@@ -340,6 +367,10 @@ export class CatView {
     const m = this.hooks.model(), it = m.ed.items.find((x) => x.id === id);
     if (!it) return;
     if (m.status(id)) { this.hooks.sound?.('no'); return; }
+    if (it.effect?.type === 'supply') {           // (nothing to circle: it is cheap, and it is ordered again and again)
+      if (!m.supply?.(it)?.need && m.points >= it.price) this._openForm(it, m); else this.hooks.sound?.('no');
+      return;
+    }
     if (m.points >= it.price) { this._openForm(it, m); return; }
     this.hooks.onCircle?.(id);
     this.hooks.sound?.('circle');
@@ -353,7 +384,9 @@ export class CatView {
     this.el.formNo.textContent = `NO. ${String(100000 + Math.floor(Math.random() * 899999))}`;
     this.el.formRows.innerHTML = [['ITEM', esc(it.name)], ['PRICE', `${fmt(it.price)} PTS`], ['YOU HAVE', `${fmt(m.points)} PTS`], ['YOU WILL HAVE LEFT', `${fmt(m.points - it.price)} PTS`]]
       .map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('');
-    this.el.formFine.textContent = `*Weeks may be shorter than they appear: about ${d} bottle${d === 1 ? '' : 's'}. No refunds.`;
+    const now = it.effect?.type === 'supply';
+    this.el.formFine.textContent = now ? '*Straight to your backpack. No weeks at all. No refunds.' : `*Weeks may be shorter than they appear: about ${d} bottle${d === 1 ? '' : 's'}. No refunds.`;
+    this.el.form.querySelector('.weeks').textContent = now ? 'In your backpack at once.*' : 'Allow 6 to 8 weeks for delivery.*';
     this.el.form.classList.remove('done'); this.el.form.classList.add('on');
   }
   _stamp() {

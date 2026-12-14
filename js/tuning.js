@@ -167,6 +167,8 @@ export const DEFAULTS = {
     settleTime: 4,          // seconds a shaken bottle takes to settle if you leave it alone
     settleTap: 0.36,        // seconds each tap on the bottle knocks off that wait (0.36 = about 1.5 s of tapping instead of 4 s)
     laundryCents: 150,      // the laundry bill when you leave the bathroom run too late (cents; cash never goes below zero)
+    laundryPoints: 300,     // ...the same bill in points, while cash is parked (config/features.json; points never go below zero)
+    centPoints: 2,          // while cash is parked, what paid cash pays points instead: this many points a cent (a 5 cent deposit = 10 points)
     jitterErratic: 1,       // how many sudden jerks ride on the shake (0 = smooth tremor only)
     shakeBite: 0.3,         // how much the shake actually gets in your way (1 = all of it); the look stays the same
     heartShowBpm: 125,      // the heart monitor sticker only shows from this heart rate

@@ -3,7 +3,7 @@
 const DEFAULTS = {
   name: 'BOTTLE', short: '', hint: '', tint: '#d4121e', labelColor: '#b5121b', flatLabel: '',
   size: 1, caffeine: 1, fullness: 1, bladder: 1, drinkTime: 1, deposit: 1, prizeTable: 'main', luck: 1,
-  weight: 0, firstPack: 1, popWindow: 1, heartJump: 0, sloppyLosesPrize: false, rule: '',
+  weight: 0, firstPack: 1, firstBottle: -1, popWindow: 1, heartJump: 0, sloppyLosesPrize: false, rule: '',
   tool: 'opener',     // what you open it with: 'opener' (lever it) or 'hand' (twist it off: js/main.js, the hand)
   foamTint: '',       // the colour of its foam ('' = the usual cherry pink)
   machine: false,     // true = a machine writes some of its caps (DIOKO-KOLA: hallucinated wins, its own caps, it picks itself for you; js/main.js)
@@ -54,14 +54,18 @@ export const bottles = {
   get standard() { return this.get(this.data.standard) || this.data.types[0]; },
   get(id) { return this.data.types.find((t) => t.id === id) || null; },
 
-  // Deal one pack: `size` type ids. packNo counts every pack ever finished, plus one. seen = { id: true } for the
-  // types the player has opened before. all = every type is unlocked (debug).
-  // Returns { ids, fresh }: fresh is the type this pack introduces, if any.
-  deal(packNo, size, seen = {}, all = false) {
+  // has this type unlocked? By bottles opened ever (firstBottle), or, for a type without one, by pack number (firstPack)
+  unlocked(t, packNo, opened = 0) { return t.firstBottle >= 0 ? opened >= t.firstBottle : t.firstPack <= packNo; },
+  // when it unlocks, to put them in order (in bottles: a pack-numbered type counts as that pack's first bottle)
+  unlockAt(t, packSize = 6) { return t.firstBottle >= 0 ? t.firstBottle : (t.firstPack - 1) * packSize; },
+  // Deal one pack: `size` type ids. packNo counts every pack ever finished, plus one; opened = bottles opened ever.
+  // seen = { id: true } for the types the player has opened before (they stay in, whatever the numbers say).
+  // all = every type is unlocked (debug). Returns { ids, fresh }: fresh is the type this pack introduces, if any.
+  deal(packNo, size, seen = {}, all = false, opened = 0) {
     const std = this.standard, P = this.data.pack;
-    let pool = this.types.filter((t) => all || t === std || t.firstPack <= packNo);
+    let pool = this.types.filter((t) => all || t === std || seen[t.id] || this.unlocked(t, packNo, opened));
     // at most one type you have never seen per pack: the one that unlocked earliest
-    const unseen = pool.filter((t) => t !== std && !seen[t.id] && t.weight > 0).sort((a, b) => a.firstPack - b.firstPack);
+    const unseen = pool.filter((t) => t !== std && !seen[t.id] && t.weight > 0).sort((a, b) => this.unlockAt(a, size) - this.unlockAt(b, size));
     const fresh = all ? null : unseen[0] || null;
     if (!all) pool = pool.filter((t) => t === std || seen[t.id] || t === fresh);
     const count = {};

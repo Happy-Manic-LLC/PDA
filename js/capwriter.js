@@ -16,6 +16,7 @@
 //   an episode  a run of caps in one extreme state (manic, crash, rage, paranoid, clingy), set off by how you play.
 // A writer cap only ever takes the place of a LOSING cap. A prize is never lost to one: at most it waits under the
 // next cap (only for a line marked "immediate"). No line comes twice in a visit.
+import { features } from './features.js';
 
 export const ACTS = ['the trainee', 'the jabs', 'the confessions', 'the tip-off'];
 export const EPISODES = ['manic', 'crash', 'rage', 'paranoid', 'clingy'];
@@ -328,6 +329,7 @@ export const capWriter = {
   // may this line be printed right now?
   _ok(m, f) {
     if (this.used.has(m.id) || (m.once && this.mem.once[m.id])) return false;
+    if (features.parked(m)) return false;          // (a line about a parked feature: js/features.js)
     if (m.fits === false) return false;
     if (m.type === 'teaser' && !this.tune.teasers) return false;
     if (m.mood && !(this.mood >= m.mood[0] && this.mood <= m.mood[1])) return false;

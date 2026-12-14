@@ -2,6 +2,7 @@
   "_help": [
     "Achievements: the proof of purchase stamps in the collector's booklet (press B in the game). Edit this file and refresh the page, or press Reload achievements.json in the tuning panel (Debug folder).",
     "To add a stamp: copy one of the blocks under stamps, give it a new id, and change what you like. No code needed.",
+    "core: true = one of the stamps kept while most are parked (the stamps switch in config/features.json is off): the core ones are about opening well, the cap writer, shooting, the weapons and DIOKO-KOLA. feature: a parked feature this stamp belongs to (vault, toys): while that is parked the stamp is out, whatever core says. A stamp that is out is not shown, counted or earned; one already earned stays in the save.",
     "id: never change one once players have it. Earned stamps are saved by id, and the ids are what will map to Steam achievements later. Lower case, no spaces.",
     "name: what is printed on the stamp. description: the condition in plain words, shown under a stamp that is not earned yet.",
     "kind: skill, discovery or failure. It decides which page of the booklet the stamp is on and the colour of its ink.",
@@ -61,6 +62,7 @@
     },
     {
       "id": "clean_living",
+      "core": true,
       "name": "CLEAN LIVING",
       "description": "10 clean pops in a row.",
       "kind": "skill",
@@ -70,6 +72,7 @@
     },
     {
       "id": "steady_hands",
+      "core": true,
       "name": "STEADY HANDS",
       "description": "A clean pop above 160 BPM.",
       "kind": "skill",
@@ -79,6 +82,7 @@
     },
     {
       "id": "gold_standard",
+      "core": true,
       "name": "GOLD STANDARD",
       "description": "A clean pop on a JACKPOT GOLD.",
       "kind": "skill",
@@ -88,6 +92,7 @@
     },
     {
       "id": "sharpshooter",
+      "core": true,
       "name": "SHARPSHOOTER",
       "description": "Hit something with every cap in one shooting round (six or more).",
       "kind": "skill",
@@ -97,6 +102,7 @@
     },
     {
       "id": "good_owner",
+      "feature": "toys",
       "name": "GOOD OWNER",
       "description": "Keep your digital pet fed for 30 bottles in a row: never let it go hungry.",
       "kind": "skill",
@@ -106,6 +112,7 @@
     },
     {
       "id": "drama",
+      "feature": "toys",
       "name": "DRAMA",
       "description": "Let your digital pet get all the way to its death scene.",
       "kind": "failure",
@@ -124,6 +131,7 @@
     },
     {
       "id": "partys_over",
+      "core": true,
       "name": "PARTY'S OVER",
       "description": "Pop five balloons in one shooting round.",
       "kind": "skill",
@@ -268,6 +276,7 @@
     },
     {
       "id": "turing_test",
+      "core": true,
       "name": "TURING TEST",
       "description": "Get fooled by three hallucinated DIOKO-KOLA wins.",
       "kind": "failure",
@@ -277,6 +286,7 @@
     },
     {
       "id": "i_for_one",
+      "core": true,
       "name": "I, FOR ONE",
       "description": "Open 25 DIOKO-KOLA. Welcome them.",
       "kind": "discovery",
@@ -304,6 +314,7 @@
     },
     {
       "id": "writer_act_1",
+      "core": true,
       "name": "SOMEBODY WRITES THESE",
       "description": "Read a cap from the cap writer.",
       "kind": "discovery",
@@ -331,6 +342,7 @@
     },
     {
       "id": "writer_act_4",
+      "core": true,
       "name": "IN ON IT",
       "description": "Keep opening until the cap writer tips you off.",
       "kind": "discovery",
@@ -340,6 +352,7 @@
     },
     {
       "id": "vault_curator",
+      "feature": "vault",
       "name": "CURATOR",
       "description": "Put every brand in the Display Vault: open one of each.",
       "kind": "discovery",
@@ -349,6 +362,7 @@
     },
     {
       "id": "vault_polished",
+      "feature": "vault",
       "name": "POLISHED",
       "description": "Polish five brands to silver in the Display Vault: ten clean opens each.",
       "kind": "skill",
@@ -358,6 +372,7 @@
     },
     {
       "id": "vault_quality_control",
+      "feature": "vault",
       "name": "QUALITY CONTROL",
       "description": "Find three factory errors.",
       "kind": "discovery",
@@ -367,6 +382,7 @@
     },
     {
       "id": "full_auto",
+      "core": true,
       "name": "FULL AUTO",
       "description": "Fire 100 caps in one RAPID CAPPER burst.",
       "kind": "skill",
@@ -376,6 +392,7 @@
     },
     {
       "id": "shake_and_bake",
+      "core": true,
       "name": "SHAKE AND BAKE",
       "description": "Short out the TV with a SODA GRENADE.",
       "kind": "discovery",
@@ -385,6 +402,7 @@
     },
     {
       "id": "houston",
+      "core": true,
       "name": "HOUSTON",
       "description": "Knock 5 things off the shelves with one MINT-O GEYSER.",
       "kind": "skill",

@@ -109,6 +109,35 @@ export const PRIZE_ART = {
       <path d="M32.6 72 Q50 78.5 67.4 72 M35.4 81 Q50 86.5 64.6 81 M38.6 90 Q50 94.5 61.4 90"/>
     </g>
     <path d="M29 63 A21 5.4 0 0 0 71 63" fill="none" stroke="#f0661f" stroke-width="3.4" stroke-linecap="round"/></svg>`,
+
+  // a fistful of rubber bands in three colours, tangled, one stretched over the rest
+  'rubber-bands': `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+    <ellipse cx="50" cy="80" rx="36" ry="6" fill="#000" opacity=".28"/>
+    <g fill="none" stroke-linecap="round">
+      <ellipse cx="42" cy="58" rx="24" ry="14" transform="rotate(-14 42 58)" stroke="#7c1a12" stroke-width="7.4"/>
+      <ellipse cx="42" cy="58" rx="24" ry="14" transform="rotate(-14 42 58)" stroke="#d23b2f" stroke-width="5"/>
+      <ellipse cx="58" cy="55" rx="22" ry="13" transform="rotate(22 58 55)" stroke="#173f80" stroke-width="7.4"/>
+      <ellipse cx="58" cy="55" rx="22" ry="13" transform="rotate(22 58 55)" stroke="#2f6fd2" stroke-width="5"/>
+      <ellipse cx="50" cy="64" rx="19" ry="10" transform="rotate(4 50 64)" stroke="#8a6410" stroke-width="7.4"/>
+      <ellipse cx="50" cy="64" rx="19" ry="10" transform="rotate(4 50 64)" stroke="#e0b020" stroke-width="5"/>
+      <path d="M14 44 Q50 26 86 40" stroke="#1f6b2e" stroke-width="6.6"/>
+      <path d="M14 44 Q50 26 86 40" stroke="#3fae55" stroke-width="4.2"/>
+      <path d="M20 41 Q50 28 80 38" stroke="#fff" stroke-width="1.2" opacity=".45"/>
+    </g></svg>`,
+
+  // a roll of grey duct tape, a strip pulled off and curling, the torn end jagged
+  'duct-tape': `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="pa-dt1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d2cfc7"/><stop offset=".5" stop-color="#a19e96"/><stop offset="1" stop-color="#6f6c66"/></linearGradient>
+      <radialGradient id="pa-dt2" cx=".5" cy=".5" r=".5"><stop offset=".55" stop-color="#3b2a18"/><stop offset=".62" stop-color="#9c7a4c"/><stop offset="1" stop-color="#c9a46e"/></radialGradient>
+    </defs>
+    <ellipse cx="46" cy="82" rx="34" ry="6" fill="#000" opacity=".3"/>
+    <path d="M62 66 L90 74 L86 80 L91 84 L84 88 L58 79 Z" fill="url(#pa-dt1)" stroke="#5c5a55" stroke-width=".8"/>
+    <circle cx="44" cy="50" r="31" fill="url(#pa-dt1)" stroke="#5c5a55" stroke-width="1"/>
+    <circle cx="44" cy="50" r="31" fill="none" stroke="#fff" stroke-width="1" opacity=".25" stroke-dasharray="2 3"/>
+    <circle cx="44" cy="50" r="15" fill="url(#pa-dt2)"/>
+    <circle cx="44" cy="50" r="9" fill="#1d150d"/>
+    <path d="M18 34 A31 31 0 0 1 40 19" fill="none" stroke="#fff" stroke-width="2.4" opacity=".5" stroke-linecap="round"/></svg>`,
 };
 
 // One copy of a drawing, ready to put in the page ('' if that prize has none). Every copy gets its own gradient names:

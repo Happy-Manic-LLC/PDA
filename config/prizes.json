@@ -5,11 +5,12 @@
     "weight: how often it comes up compared to the others. 0 = never rolled at random.",
     "finePrint: shown in the HUD starburst, never on the cap.",
     "win: shown in the starburst under YOU WON! Leave it out for losers.",
-    "award: cents (cash), points (toward the jet), bottles (added to the six-pack), cassette (a random cassette single you do not own; see free-cassette) or weapon (capper, grenade or geyser: one free go of a BACKYARD ARSENAL weapon you do not own yet; see free-capper).",
+    "feature: a parked feature this cap belongs to (config/features.json): while that switch is off it is never rolled (the cash caps and the COUPON cap are \"cash\").",
+    "award: item (a catalogue prize handed over at once, by id; uses: how many uses of a consumable, else its usual number), supply (bands, tape or mint: one pack of what a BACKYARD ARSENAL weapon uses up), cents (cash), points (toward the jet), bottles (added to the six-pack), cassette (a random cassette single you do not own; see free-cassette) or weapon (capper, grenade or geyser: one free go of a BACKYARD ARSENAL weapon you do not own yet; see free-capper).",
     "next: the id of the cap that always comes right after this one.",
     "{count} prints the bottle number plainly (12), {nth} prints it as 1ST, 2ND, 9TH..., {time} prints the time on the clock (3:07AM).",
     "The caps that talk back (the cap writer) are not in this file: see config/capwriter.json.",
-    "onlyIf: highHeartRate = only rolled when the heart rate is high (milestone 3). cassetteLeft = only rolled while there is a cassette single you do not own. taste:capper, taste:grenade, taste:geyser = only while you do not own that weapon and have never had its free cap.",
+    "onlyIf: highHeartRate = only rolled when the heart rate is high (milestone 3). cassetteLeft = only rolled while there is a cassette single you do not own. taste:capper, taste:grenade, taste:geyser = only while you do not own that weapon and have never had its free cap. owns:capper, owns:grenade, owns:geyser = only once you own that weapon. lacks:bucket = only while you have no bucket.",
     "smudged: always printed smeared.",
     "economy: every cap you read pays basePoints (a random amount in the range), raised by the bonuses: streak (+streakStep for each pop in a row without a sloppy pop, slip or foam-over, up to streakMax), a clean pop (popped between heartbeats; its size is in the tuning panel under Clean pop) and squirm (bladder above squirmFrom, up to squirmBonusAt100 at 100%).",
     "Points are spent in the prize catalogue: its items and prices are in config/catalogue.json. grandPrize here is only used if that file has no grand prize.",
@@ -28,20 +29,20 @@
     { "id": "legal", "lines": ["YOU LOST.", "LEGAL SAID", "BE DIRECT."], "size": "small", "weight": 45 },
     { "id": "won-this-cap", "lines": ["YOU WON", "THIS CAP"], "size": "big", "weight": 50 },
     { "id": "chance-to-win", "lines": ["YOU WON", "A CHANCE", "TO WIN"], "size": "big", "weight": 50 },
-    { "id": "coupon", "lines": ["COUPON", "FOR A", "COUPON"], "size": "big", "weight": 45 },
+    { "id": "coupon", "lines": ["COUPON", "FOR A", "COUPON"], "size": "big", "weight": 45, "feature": "cash" },
     { "id": "one-more-bottle", "lines": ["YOU WON", "1 MORE", "BOTTLE"], "size": "big", "weight": 30, "win": "1 MORE BOTTLE", "finePrint": "Added to your six-pack.", "award": { "bottles": 1 }
     },
-    { "id": "five-cents", "lines": ["5 CENTS"], "size": "big", "weight": 45, "win": "5 CENTS", "award": { "cents": 5 }
+    { "id": "five-cents", "lines": ["5 CENTS"], "size": "big", "weight": 45, "win": "5 CENTS", "award": { "cents": 5 }, "feature": "cash"
     },
-    { "id": "hundred-points", "lines": ["100", "POINTS"], "size": "big", "weight": 50, "win": "100 POINTS", "finePrint": "Only 6,999,900 to go.", "award": { "points": 100 }
+    { "id": "hundred-points", "lines": ["100", "POINTS"], "size": "big", "weight": 70, "win": "100 POINTS", "finePrint": "Only 6,999,900 to go.", "award": { "points": 100 }
     },
-    { "id": "ten-cents", "lines": ["10 CENTS"], "size": "big", "weight": 30, "win": "10 CENTS", "award": { "cents": 10 }
+    { "id": "ten-cents", "lines": ["10 CENTS"], "size": "big", "weight": 30, "win": "10 CENTS", "award": { "cents": 10 }, "feature": "cash"
     },
-    { "id": "quarter", "lines": ["25 CENTS"], "size": "big", "weight": 15, "win": "25 CENTS", "award": { "cents": 25 }
+    { "id": "quarter", "lines": ["25 CENTS"], "size": "big", "weight": 15, "win": "25 CENTS", "award": { "cents": 25 }, "feature": "cash"
     },
-    { "id": "one-dollar", "lines": ["ONE", "DOLLAR!"], "size": "big", "weight": 3, "win": "$1.00", "finePrint": "Do not spend it all at once.", "award": { "cents": 100 }
+    { "id": "one-dollar", "lines": ["ONE", "DOLLAR!"], "size": "big", "weight": 3, "win": "$1.00", "finePrint": "Do not spend it all at once.", "award": { "cents": 100 }, "feature": "cash"
     },
-    { "id": "points-250", "lines": ["250", "POINTS"], "size": "big", "weight": 25, "win": "250 POINTS", "award": { "points": 250 }
+    { "id": "points-250", "lines": ["250", "POINTS"], "size": "big", "weight": 35, "win": "250 POINTS", "award": { "points": 250 }
     },
     { "id": "points-1000", "lines": ["1,000", "POINTS"], "size": "big", "weight": 6, "win": "1,000 POINTS", "finePrint": "Only 6,999,000 to go.", "award": { "points": 1000 }
     },
@@ -67,6 +68,11 @@
     { "id": "free-capper", "lines": ["FREE", "RAPID", "CAPPER"], "size": "big", "weight": 4, "onlyIf": "taste:capper", "win": "A FREE RAPID CAPPER BURST", "finePrint": "One round of it, free. After that it is 6,000 points like everyone else.", "award": { "weapon": "capper" } },
     { "id": "free-grenade", "lines": ["FREE SODA", "GRENADE"], "size": "big", "weight": 4, "onlyIf": "taste:grenade", "win": "A FREE SODA GRENADE", "finePrint": "Pre-shaken. Pre-taped. Pre-regretted.", "award": { "weapon": "grenade" } },
     { "id": "free-geyser", "lines": ["FREE", "MINT-O", "GEYSER"], "size": "big", "weight": 4, "onlyIf": "taste:geyser", "win": "A FREE MINT-O GEYSER", "finePrint": "Bottle not included. Use one of yours.", "award": { "weapon": "geyser" } },
+    { "id": "free-rocket", "lines": ["FREE", "BOTTLE", "ROCKET"], "size": "big", "weight": 20, "win": "A FREE BOTTLE ROCKET", "finePrint": "One rocket. In your backpack. Point it away from your face.", "award": { "item": "bottle-rockets", "uses": 1 } },
+    { "id": "free-bucket", "lines": ["FREE", "BUCKET"], "size": "big", "weight": 8, "onlyIf": "lacks:bucket", "win": "AN EMERGENCY BUCKET", "finePrint": "For emergencies. You know the kind.", "award": { "item": "bucket" } },
+    { "id": "free-bands", "lines": ["FREE", "RUBBER", "BANDS"], "size": "big", "weight": 14, "onlyIf": "owns:capper", "win": "RUBBER BANDS", "finePrint": "Five more rounds of the RAPID CAPPER.", "award": { "supply": "bands" } },
+    { "id": "free-tape", "lines": ["FREE", "DUCT", "TAPE"], "size": "big", "weight": 14, "onlyIf": "owns:grenade", "win": "A ROLL OF DUCT TAPE", "finePrint": "Tapes up one SODA GRENADE.", "award": { "supply": "tape" } },
+    { "id": "free-mint", "lines": ["FREE", "MINT-O"], "size": "big", "weight": 14, "onlyIf": "owns:geyser", "win": "A ROLL OF MINT-O", "finePrint": "Three of them. Not for eating. Not for soda. For soda.", "award": { "supply": "mint" } },
     { "id": "letter-f", "lines": ["LETTER", "F", "COLLECT!"], "size": "big", "weight": 14, "letter": "F", "win": "LETTER F", "finePrint": "Spell FIGHTER JET to win!" },
     { "id": "letter-i", "lines": ["LETTER", "I", "COLLECT!"], "size": "big", "weight": 14, "letter": "I", "win": "LETTER I", "finePrint": "Spell FIGHTER JET to win!" },
     { "id": "letter-g", "lines": ["LETTER", "G", "COLLECT!"], "size": "big", "weight": 14, "letter": "G", "win": "LETTER G", "finePrint": "Spell FIGHTER JET to win!" },

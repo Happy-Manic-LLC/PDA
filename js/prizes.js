@@ -1,6 +1,7 @@
 // Prize table: loaded from config/prizes.json, rolled by weight when a bottle is made.
 // (The caps that talk back are the cap writer's: config/capwriter.json, js/capwriter.js. One may take a losing cap's place.)
 import { capWriter } from './capwriter.js';
+import { features } from './features.js';
 const FALLBACK = {
   grandPrize: { name: 'FIGHTER JET', points: 7000000 },
   entries: [{ id: 'please-drink-again', lines: ['PLEASE', 'DRINK', 'AGAIN'], size: 'big', weight: 1 }],
@@ -70,7 +71,7 @@ export const prizes = {
     if (this.queued) { pick = this.get(this.queued); this.queued = null; }
     this.wasQueued = !!pick;
     if (!pick) {
-      const ok = (e) => (e.weight || 0) > 0 && (!e.onlyIf || ctx[e.onlyIf]);
+      const ok = (e) => (e.weight || 0) > 0 && (!e.onlyIf || ctx[e.onlyIf]) && !features.parked(e);
       let pool = this.table.entries.filter((e) => ok(e) && this.inTable(e, ctx.table));
       if (!pool.length) pool = this.table.entries.filter((e) => ok(e) && this.inTable(e));   // a table with no caps: use the main one
       const luck = Math.max(0, ctx.luck ?? 1);

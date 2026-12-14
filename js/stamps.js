@@ -2,7 +2,12 @@
 // The list is config/achievements.json (how to write a condition is explained at the top of that file).
 // This file only keeps score: the game tells it what happened (emit) and what the running numbers are
 // (set / add / max / mark), and it says which stamps that earns. It draws nothing and knows nothing about the game.
+import { features } from './features.js';
 const KINDS = ['skill', 'discovery', 'failure'];
+// Parked stamps (js/features.js): a stamp with a "feature" that is parked is out, and with the "stamps" switch off only
+// the stamps marked "core": true are in. Out means out of the booklet, the count and the goals, and not earned or
+// counted toward; what the save already holds for it (earned, its count) stays for when it is back.
+const active = (a) => !features.parked(a) && (a.core || features.on('stamps'));
 
 // does one fact fit what the condition asks for? a plain value, a list of values, or a range
 function fits(want, got) {
@@ -33,13 +38,20 @@ export function tidy(data) {
     if (!KINDS.includes(a.kind)) a.kind = 'discovery';
     a.hidden = !!a.hidden;
     a.reward ||= {};
+    a.core = !!a.core;
   }
   return list;
 }
 
 export const stamps = {
   KINDS,
-  list: [],
+  all: [],           // every stamp in the file
+  get list() {       // the ones that are in (see active, above)
+    const key = `${features.on('stamps')}${features.on('vault')}${features.on('toys')}${features.on('cash')}${this.all.length}`;
+    if (this._key !== key) { this._key = key; this._list = this.all.filter(active); }
+    return this._list;
+  },
+  set list(v) { this.all = v; this._key = null; },
   state: { got: {}, n: {}, stat: {}, sets: {} },
   onEarn: () => {},
   dirty: false,      // something changed that the save has not got yet

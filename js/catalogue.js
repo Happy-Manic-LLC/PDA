@@ -8,6 +8,11 @@
 //   circled: itemId or null            the thing the player is saving for (the grand prize panel shows it)
 //   page:    the spread the catalogue was last open at
 //   bottles: bottles opened so far (what `due` is counted in)
+// A parked feature's items (`feature` in config/catalogue.json, js/features.js) are left out of the edition the player
+// reads, and one they own does nothing and shows nowhere: owned() says 0. What the save holds of it is not touched.
+// Supplies (effect type 'supply': what a BACKYARD ARSENAL weapon uses up) are never owned: they can always be ordered
+// (once you own the weapon they are for), and main.js hands them straight over, with no parcel.
+import { features } from './features.js';
 const FALLBACK = { editions: [{ id: 'vol-1', volume: 1, season: '', title: 'PRIZE CATALOGUE', arrives: {}, items: [] }] };
 
 export const catalogue = {
@@ -73,12 +78,20 @@ export const catalogue = {
     if (a.to && !(now <= new Date(`${a.to}T23:59:59`))) return false;
     return true;
   },
-  // the one the player reads: the newest that has arrived (the first, if somehow none has)
+  // the one the player reads: the newest that has arrived (the first, if somehow none has), without parked items
   edition(ctx = {}) {
     const eds = this.data.editions;
-    for (let i = eds.length - 1; i >= 0; i--) if (this.arrived(eds[i], ctx)) return eds[i];
-    return eds[0];
+    let ed = eds[0];
+    for (let i = eds.length - 1; i >= 0; i--) if (this.arrived(eds[i], ctx)) { ed = eds[i]; break; }
+    // (pageIf: { "!sticker": "A PAGE" } prints it on that page while the switch says so: it fills a parked item's gap)
+    const pageOf = (it) => { for (const [k, p] of Object.entries(it.pageIf || {})) if (features.on(k)) return p; return it.page; };
+    const items = ed.items.filter((it) => !features.parked(it)).map((it) => (pageOf(it) === it.page ? it : { ...it, page: pageOf(it) }));
+    if (items.every((it, i) => it === ed.items[i]) && items.length === ed.items.length) return ed;
+    const key = items.map((it) => `${it.id}:${it.page}`).join(' ');
+    if (ed._shown?.key !== key) ed._shown = { key, ed: { ...ed, items } };      // (the same object while nothing changes)
+    return ed._shown.ed;
   },
+  parked(it) { return features.parked(typeof it === 'string' ? this.item(it) : it); },
   item(id) {
     for (const ed of this.data.editions) { const it = ed.items.find((x) => x.id === id); if (it) return it; }
     return null;
@@ -87,7 +100,14 @@ export const catalogue = {
 
   // ---------- one item ----------
   // (a consumable is only yours while it has uses left: after that it can be ordered again)
-  owned(id) { const it = this.item(id); return it?.effect?.uses ? (this.state.uses[id] > 0 ? 1 : 0) : this.state.owned[id] || 0; },
+  owned(id) {
+    const it = this.item(id);
+    if (features.parked(it) || it?.effect?.type === 'supply') return 0;
+    return it?.effect?.uses ? (this.state.uses[id] > 0 ? 1 : 0) : this.state.owned[id] || 0;
+  },
+  // a supply needs its weapon: the weapon's item (effect.kind = the supply's needs), or null if you do not own it
+  needs(it) { return it?.effect?.needs ? this.withEffect(it.effect.needs) : true; },
+  isSupply(it) { return it?.effect?.type === 'supply'; },
   uses(id) { return this.state.uses[id] || 0; },
   // one use of a consumable: how many are left afterwards
   use(id) { const n = Math.max(0, (this.state.uses[id] || 0) - 1); this.state.uses[id] = n; return n; },
@@ -118,7 +138,7 @@ export const catalogue = {
     const o = this.order(id);
     return o ? (o.landed ? 'parcel' : 'post') : '';
   },
-  canBuy(it, points) { return !!it && !this.status(it.id) && points >= it.price; },
+  canBuy(it, points) { return !!it && !this.status(it.id) && !!this.needs(it) && points >= it.price; },
   // what the player could order right now, from the edition they are reading
   affordable(points, ctx) { return this.edition(ctx).items.filter((it) => this.canBuy(it, points)); },
 
@@ -142,8 +162,9 @@ export const catalogue = {
   },
   bottlesLeft(o) { return Math.max(0, o.due - this.state.bottles); },
   // the next order whose time has come and that is not on the desk yet
-  nextDue() { return this.state.orders.find((o) => !o.landed && this.state.bottles >= o.due) || null; },
-  landed() { return this.state.orders.find((o) => o.landed) || null; },
+  // (an order for a parked prize waits in the save, neither landing nor on the desk, until it is back)
+  nextDue() { return this.state.orders.find((o) => !o.landed && this.state.bottles >= o.due && !this.parked(o.id)) || null; },
+  landed() { return this.state.orders.find((o) => o.landed && !this.parked(o.id)) || null; },
   // the parcel is opened: the thing is the player's
   unwrap(id) {
     const i = this.state.orders.findIndex((o) => o.id === id);

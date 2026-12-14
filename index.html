@@ -1553,6 +1553,17 @@
   html.touch #frame.compact #statsCard { font-size: calc(1.25em * var(--receiptSize)); max-height: 98%; overflow-y: auto; }
   /* (on a phone the thumb and the slingshot own the middle of the desk: the strip lies at its left, above the ammo and the round score) */
   html.touch #frame.compact #hud.inRound #strip { left: 32%; bottom: 14.5%; max-width: 40%; }
+  /* ---- parked features (config/features.json, js/features.js): html.park-<feature> while it is parked ---- */
+  /* cash: no cash card; SETTINGS and the body card move up into its place */
+  html.park-cash #cashWrap { display: none !important; }
+  html.park-cash #btnRow { top: 2.2%; }
+  html.park-cash #bladder { top: calc(2.2% + .5em + 2.9em * var(--bk)); }
+  html.touch.park-cash #frame.compact #bladder { top: calc(2.2% + 4.6em); }
+  /* upright: the letters take the cash card's corner, beside the grand prize, and the notice slot comes up under them */
+  html.upright.touch.park-cash #frame.compact #letters { right: auto; left: 2%; top: calc(1.1% + 2.6em * var(--hudk) * .8); width: 17.2em; }
+  html.upright.park-cash #capDare, html.upright.park-cash #frame.compact #capDare { top: 9.6%; }
+  @media (min-aspect-ratio: 10/19) { html.upright.park-cash #capDare, html.upright.park-cash #frame.compact #capDare { top: 12.4%; } }
+  html.upright.touch.park-cash #frame.compact #bladder:is(:not(.full), .full) { top: 13.5%; }
   /* ---- the layout boxes (Tab > Screen layout > Show the boxes): the stage, and every item's box; red = an overlap that should not be ---- */
   #uiBoxes { position: absolute; inset: 0; z-index: 30; pointer-events: none; display: none; font: 700 10px/1.1 ui-monospace, Consolas, monospace; }
   #uiBoxes.on { display: block; }
@@ -1857,7 +1868,7 @@
   html.upright #round:not(.on) { transform: translateY(160%); }
   html.upright #round .ammo { order: -1; flex-wrap: wrap; justify-content: flex-end; max-width: 13em; }
   html.upright #round .combo { position: absolute; right: 0; bottom: calc(100% + .2em); min-width: 0; font-size: 1.7em; white-space: nowrap; text-align: right; }
-  html.upright #rocketBtn { left: 2%; bottom: auto; top: calc(1.2% + 52px); }
+  html.upright #rocketBtn { left: 2%; bottom: auto; top: calc(1.2% + 64px); }
   html.upright.touch #frame.compact #hud.inRound #strip { left: 50%; bottom: 17%; max-width: 92%; }
   html.upright.touch #frame.compact #hud.inRound #teach { top: 8%; left: 50%; max-width: 78%; }
   html.upright #titleCard { top: 20.5%; font-size: 1.2em; }
@@ -2009,6 +2020,7 @@
   #catalogue .groc b { font: normal 1.15em/1 Impact, 'Arial Black', sans-serif; letter-spacing: .05em; }
   #catalogue .groc small { font: 800 .55em 'Arial Black', sans-serif; letter-spacing: .1em; color: #ffe08a; }
   #catalogue .groc:hover { filter: brightness(1.1); }
+  #catalogue .groc[hidden], html.park-cash #catalogue .groc { display: none; }      /* (parked with cash: config/features.json) */
   html.upright #catalogue.single .ttl { display: none; }
   html.upright #catalogue.single .top { justify-content: space-between; }
 

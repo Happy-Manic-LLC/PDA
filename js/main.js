@@ -38,6 +38,7 @@ import { Feedback } from './feedback.js';
 import { Damage } from './damage.js';
 import { createArsenal } from './arsenal.js';
 import { Grocery } from './grocery.js';
+import { features, FEATURES } from './features.js';
 
 const $ = (id) => document.getElementById(id);
 const frameEl = $('frame'), stageEl = $('stage');
@@ -61,7 +62,9 @@ function loadImage(src) {
 
 
 async function main() {
-  await loadTuning();
+  await Promise.all([loadTuning(), features.load()]);
+  // a parked feature (config/features.json) can be hidden by a class: html.park-vault, park-cash, park-toys, park-stamps...
+  for (const k of Object.keys(FEATURES)) document.documentElement.classList.toggle(`park-${k}`, !features.on(k));
   const sound = new Sound();
   // the radio and the room tone: only two small lists are read here; the music itself loads once the game is going
   const radio = new Radio(sound, { lite: touch.phone, phone: touch.phone }), roomTone = new RoomTone(sound);
@@ -558,7 +561,8 @@ async function main() {
     if (!m) { if (mach) machineCap(b, { fake, win: win && !title, loser: !win && !title && !e.next }); return; }      // (a prize that waited under this cap is a win like any other)
     if (m.give) {
       // a plain cap from the prize table, by name: the gift the cap writer hid for you, or a step of the opening run
-      const pe = prizes.get(m.give);
+      let pe = prizes.get(m.give);
+      if (pe && features.parked(pe)) pe = prizes.get('points-250');      // (a parked cap, like the quarter while cash is parked: points instead)
       if (!pe) return;
       const lines = pe.lines.map((l) => fillPlaceholders(l, { count: g.count }));
       g.cap.reprint(sheet, { lines, size: pe.size, smudged: pe.smudged, contrast: capInk() }, T.feel.printFlaw);
@@ -634,6 +638,7 @@ async function main() {
   }
   // the cash display goes back to 00/00/00 for a few seconds (only the display: the money is all there)
   function y2kFlicker() {
+    if (!cashOn()) return false;      // (no cash display while cash is parked)
     if (!hud.y2k(Math.max(0.5, T.dioko.y2kSeconds))) return false;
     sound.y2k(Math.max(0.5, T.dioko.y2kSeconds));
     return true;
@@ -651,7 +656,8 @@ async function main() {
   // the button's count, and the stamps that follow from the vault
   function syncVault() {
     const ids = vaultIds(), t = vault.tally(ids);
-    hud.setVault(t.n, t.total, t.n > 0 || vault.state.opens > 0);
+    // (parked: the button stays away. The records go on being kept, out of sight, so the vault comes back up to date)
+    hud.setVault(t.n, t.total, features.on('vault') && (t.n > 0 || vault.state.opens > 0));
     stamps.set('vaultTotal', ids.length);
     stamps.set('vaultBronze', vault.count(ids, 1));
     stamps.set('vaultSilver', vault.count(ids, 2));
@@ -686,10 +692,11 @@ async function main() {
   });
   // what a locked slot says: when the brand turns up, or that you only have to open one
   function lockedHint(t) {
-    if (save.seenTypes[t.id] || (save.packs + 1) >= (t.firstPack || 1) || save.unlockAll) return 'Open one to put it on display.';
-    return `Turns up around six-pack ${t.firstPack}.`;
+    if (save.seenTypes[t.id] || bottles.unlocked(t, save.packs + 1, everOpened()) || save.unlockAll) return 'Open one to put it on display.';
+    return t.firstBottle >= 0 ? `Turns up after about ${t.firstBottle} bottles.` : `Turns up around six-pack ${t.firstPack}.`;
   }
   function openVault() {
+    if (!features.on('vault')) return false;
     if (vaultView.isOpen || catView.isOpen || deck.isOpen || hud.settingsOpen || catBusy() || mouse.down) return false;
     sound.unlock();
     g.paused = 'vault';           // the game waits while you look (see frame)
@@ -901,6 +908,17 @@ async function main() {
     stamps.dirty = false;
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch { /* private mode */ }
   };
+  // Cash, unless it is parked (config/features.json): then what paid cash pays points (T.feel.centPoints a cent), and the
+  // cash a save already has stays in it, untouched, for when cash is back.
+  const cashOn = () => features.on('cash');
+  const centPoints = (c) => Math.max(0, Math.round((c || 0) * Math.max(0, T.feel.centPoints)));
+  function payCents(cents, show = true) {
+    if (!(cents > 0)) return;
+    if (cashOn()) { g.cash += cents; if (show) hud.setCash(g.cash, cents); return; }
+    const p = centPoints(cents);
+    g.points += p;
+    if (show && p) { hud.reveal('jet'); hud.setPoints(g.points, grandPoints(), p); }
+  }
   const econ = () => ({ basePoints: [10, 40], streakStep: 0.25, streakMax: 8, squirmFrom: 0.5, squirmBonusAt100: 1, ...(prizes.table.economy || {}) });
   // the catalogue: which edition is on the desk, and the thing circled in it
   const catCtx = () => ({ earned: g.earned, bottles: save.cat.bottles, now: new Date() });
@@ -914,7 +932,7 @@ async function main() {
   };
   hud.setCash(g.cash);
   refreshProgress();
-  if (g.cash > 0) hud.reveal('cash');
+  if (g.cash > 0 && cashOn()) hud.reveal('cash');
   if (g.points > 0) hud.reveal('jet');
 
   // ---------- the opening ----------
@@ -926,18 +944,18 @@ async function main() {
   const willIntro = new URLSearchParams(location.search).has('intro') || !returning;
 
   // ---------- the six-pack: a mix of bottle types, opened in the order you pick ----------
-  // Each pack is dealt from config/bottles.json. Types unlock by pack number (counted over every pack you have ever
-  // finished), at most one new type per pack. You pick the next bottle by clicking it in the pack panel (or pressing
+  // Each pack is dealt from config/bottles.json. Types unlock by bottles opened ever (firstBottle), at most one new type
+  // per pack, and it comes with the pack after its number is reached. You pick the next bottle by clicking it in the pack panel (or pressing
   // its number); when every bottle left is the same type there is nothing to choose and the next one just comes up.
   save.packs ??= 0; save.seenTypes ??= {};
   function dealPack() {
     const n = save.packs + 1;
-    const { ids, fresh } = bottles.deal(n, Math.max(1, Math.round(T.feel.packSize)), save.seenTypes, !!save.unlockAll);
+    const { ids, fresh } = bottles.deal(n, Math.max(1, Math.round(T.feel.packSize)), save.seenTypes, !!save.unlockAll, everOpened());
     return { n, total: ids.length, opened: 0, slots: ids.map((id) => newSlot(bottles.get(id))), order: [], next: null, fresh };
   }
   // one bottle in a six-pack. Once in T.vault.errorOdds it is its brand's factory error (config/vault.json), which you can
   // spot before you open it: in your hand and, with a sharp eye, in the pack panel.
-  function newSlot(type, error = vault.roll(type.id)) {
+  function newSlot(type, error = features.on('vault') ? vault.roll(type.id) : null) {      // (no factory errors while the vault is parked)
     const slot = { type, state: 'full', error };
     if (error?.kind === 'misprint' && error.paint?.flat && type.flatLabel) misprintFlatUrl(type.flatLabel, error.paint.flat).then((url) => { slot.flatErr = url; if (g.pack?.slots.includes(slot)) showPack(); });
     return slot;
@@ -980,7 +998,7 @@ async function main() {
     const slot = p.slots[i];
     if (packChoice()) { talk.choice = true; if (i !== fullSlots()[0]) { talk.jumped = true; capWriter.did('pick'); } }   // (for the cap that notices you always open them left to right)
     if (g.forceType) { slot.type = bottles.get(g.forceType) || slot.type; slot.error = null; g.forceType = null; }   // debug: Next bottle type
-    if (g.forceError) { slot.error = vault.errorOf(slot.type.id); g.forceError = false; }                           // debug: the next bottle is its factory error
+    if (g.forceError && features.on('vault')) { slot.error = vault.errorOf(slot.type.id); g.forceError = false; }                           // debug: the next bottle is its factory error
     slot.state = 'held'; p.next = null;
     g.choosing = false;
     const s = spawnBottle(rise ? -SWAP_DROP : 0, slot.type, slot.error);
@@ -1092,8 +1110,10 @@ async function main() {
 
   function addPrize(name) { save.prizes[name] = (save.prizes[name] || 0) + 1; }
   function showPrizeBoard() {
-    const won = Object.entries(save.prizes);
-    const goal = goalNow(), post = save.cat.orders.map((o) => catalogue.item(o.id)?.name).filter(Boolean);
+    // (a parked prize, like the stress ball while toys are parked, is left off the board: it stays in the save)
+    const parkedNames = new Set(catalogue.everyItem().filter((it) => catalogue.parked(it)).map((it) => it.name));
+    const won = Object.entries(save.prizes).filter(([name]) => !parkedNames.has(name));
+    const goal = goalNow(), post = save.cat.orders.filter((o) => !catalogue.parked(o.id)).map((o) => catalogue.item(o.id)?.name).filter(Boolean);
     const word = lettersCfg().word;
     const have = { ...save.letters };
     const spelled = [...word].map((c) => (c === ' ' ? ' ' : (have[c] = (have[c] || 0) - 1) >= 0 ? c : '_')).join('');
@@ -1167,7 +1187,7 @@ async function main() {
   stamps.bind(save.stamps, (a) => {
     const r = a.reward || {};
     if (r.points) g.points += r.points;
-    if (r.cents) g.cash += r.cents;
+    if (r.cents) payCents(r.cents, false);
     session.stamps.push(a.name); g.stats.stamps++; g.stats.packStamps++;
     stampQueue.push(a);
     writeSave(); logSoon();
@@ -1207,7 +1227,8 @@ async function main() {
   }
   if (oldSave) stamps.max('bottles', (save.packs || 0) * Math.max(1, Math.round(T.feel.packSize)));
   syncStamps();
-  const stampReward = (a) => [a.reward?.points && `+${a.reward.points} PTS`, a.reward?.cents && `+${a.reward.cents}¢`].filter(Boolean).join(' ');
+  const stampReward = (a) => (cashOn() ? [a.reward?.points && `+${a.reward.points} PTS`, a.reward?.cents && `+${a.reward.cents}¢`]
+    : [(a.reward?.points || a.reward?.cents) && `+${(a.reward.points || 0) + centPoints(a.reward.cents)} PTS`]).filter(Boolean).join(' ');
   const stampsWaiting = () => stampQueue.filter((a) => !a.tape).length, tapesWaiting = () => stampQueue.filter((a) => a.tape).length;
   const stampCount = () => hud.setStamps(stamps.earned - stampsWaiting(), stamps.list.length);   // (one still waiting to land is not on the button yet)
   stampCount();
@@ -1233,8 +1254,8 @@ async function main() {
     const a = stampQueue.shift(), r = a.reward || {};
     if (a.tape) { slamTape(a.tape, a.how); stampWait = T.stamps.hold + 1.5; return; }
     slamStamp({ name: a.name, kind: a.kind, reward: stampReward(a), n: stamps.earned - stampsWaiting(), total: stamps.list.length }, stampCount);
-    if (r.points) hud.setPoints(g.points, grandPoints(), r.points);
-    if (r.cents) hud.setCash(g.cash, r.cents);
+    if (r.points || (r.cents && !cashOn())) hud.setPoints(g.points, grandPoints(), (r.points || 0) + (cashOn() ? 0 : centPoints(r.cents)));
+    if (r.cents && cashOn()) hud.setCash(g.cash, r.cents);
     stampWait = T.stamps.hold + 0.9;
   }
   // the booklet: every stamp, earned or not (B, or the STAMPS button)
@@ -2026,8 +2047,8 @@ async function main() {
     if (win) vault.win(g.inspect?.brand || g.bottle?.type?.id);       // (the vault's record of that brand)
     setTimeout(() => (win ? sound.win() : sound.lose()), 160);
     if (a.cents) {
-      g.cash += a.cents;
-      setTimeout(() => { hud.setCash(g.cash, a.cents); sound.coin(true); }, 380);
+      if (cashOn()) { g.cash += a.cents; setTimeout(() => { hud.setCash(g.cash, a.cents); sound.coin(true); }, 380); }
+      else { const p = centPoints(a.cents); g.points += p; setTimeout(() => { hud.setPoints(g.points, grandPoints(), p); sound.coin(true); }, 380); }
     }
     if (a.points) {
       g.points += a.points;
@@ -2061,6 +2082,17 @@ async function main() {
       arsenal.grantTaste(a.weapon);
       capNote = [entry.win || `A FREE ${arsenal.ARM[a.weapon].name}`, say(a.weapon === 'grenade' ? 'One ready to throw: it is in your backpack. Pick it in the next shooting round.' : `One free go: pick it in the row at the bottom of the next shooting round.`)];
     }
+    // a prize from the catalogue, handed over at once (a bottle rocket, a bucket), or a pack of what a weapon uses up
+    if (a.item) {
+      const it = catalogue.item(a.item);
+      if (it && !catalogue.parked(it)) {
+        if (a.uses && it.effect?.uses) { save.cat.uses[it.id] = (save.cat.uses[it.id] || 0) + a.uses; save.cat.owned[it.id] = Math.max(1, save.cat.owned[it.id] || 0); }
+        else catalogue.grant(it.id);
+        writeSave();
+        capNote = [entry.win || it.name, say(entry.finePrint || 'It is in your backpack.')];
+      }
+    }
+    if (a.supply) { arsenal.give(a.supply, 1); writeSave(); }
     let spelled = null;
     if (entry.letter) spelled = addLetter(entry.letter);
     if (win) hud.callout({ title: 'YOU WON!', sub: capNote ? capNote[0] : entry.win, fine: capNote ? capNote[1] : entry.finePrint || '', win: true });
@@ -2148,8 +2180,7 @@ async function main() {
         g.drinking = null;
         sound.play('clunk', { gain: 0.45, rate: 1.15 });   // it lands (out of sight, or in the crate)
         const deposit = Math.max(0, Math.round(f.depositCents * ty.deposit));
-        g.cash += deposit;
-        if (deposit) hud.setCash(g.cash, deposit);
+        payCents(deposit);          // (cash parked: it pays points)
         writeSave();
         if (deposit) setTimeout(() => sound.coin(), 90);
         if (g.state === 'waiting' && !g.swap && !g.statsOpen && !g.choosing) { g.state = 'ready'; g.readyAt = performance.now(); hintForState(); }
@@ -2318,11 +2349,12 @@ async function main() {
       saveRuns();
       stamps.max('runs', saved.runs); if (forced) stamps.add('lateRuns');
       stamps.emit('run', { bottles, late: forced, held: Math.round(held * 100) });
-      // too late: the laundry bill comes out of your cash (never below zero)
-      const bucket = forced ? usePerk('bucket') : null;
-      const billWant = forced && !bucket ? Math.max(0, Math.round(T.feel.laundryCents)) : 0, bill = Math.min(g.cash, billWant);
-      if (bill > 0) { g.cash -= bill; hud.setCash(g.cash, -bill); writeSave(); }
-      const money = (c) => `$${(c / 100).toFixed(2)}`;
+      // too late: the laundry bill comes out of your cash (never below zero); while cash is parked, out of your points
+      const bucket = forced ? usePerk('bucket') : null, inCash = cashOn();
+      const billWant = forced && !bucket ? Math.max(0, Math.round(inCash ? T.feel.laundryCents : T.feel.laundryPoints)) : 0, bill = Math.min(inCash ? g.cash : g.points, billWant);
+      if (bill > 0 && inCash) { g.cash -= bill; hud.setCash(g.cash, -bill); writeSave(); }
+      if (bill > 0 && !inCash) { g.points -= bill; hud.setPoints(g.points, grandPoints(), -bill); capWriter.did('laundry'); writeSave(); }
+      const money = (c) => (inCash ? `$${(c / 100).toFixed(2)}` : `${c.toLocaleString('en-US')} PTS`);
       const sec = (performance.now() - r.start) / 1000;
       const mmss = `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
       hud.showCard({
@@ -2340,7 +2372,7 @@ async function main() {
           ...(bucket ? [[`${bucket.name}*`, '', 'USED']] : []),
           ...(billWant ? [Object.assign([`Laundry bill*${bill < billWant ? (bill ? ' (all you had)' : ' (you were broke)') : ''}`, '', `−${money(bill)}`], { bad: true })] : []),
         ],
-        fine: bucket ? '*You left it too late, but the bucket was there. No laundry bill this time. The bucket is gone now (do not ask): order another from the catalogue.' : billWant ? `*You left it too late, so the cleaners charge ${money(billWant)} to your cash. Go before the gauge hits 100% (press R) and it costs nothing. Cash cannot go below zero. Dignity can.` : '',
+        fine: bucket ? '*You left it too late, but the bucket was there. No laundry bill this time. The bucket is gone now (do not ask): order another from the catalogue.' : billWant ? `*You left it too late, so the cleaners charge ${money(billWant)} to your ${inCash ? 'cash' : 'points'}. Go before the gauge hits 100% (press R) and it costs nothing. ${inCash ? 'Cash' : 'Points'} cannot go below zero. Dignity can.` : '',
         button: 'BACK TO THE DESK ▶',
         onContinue: () => {
           // relieved, a bit calmer, a bit less full
@@ -3052,7 +3084,8 @@ async function main() {
 
   // ---------- the BACKYARD ARSENAL (js/arsenal.js) and the grocery flyer (js/grocery.js) ----------
   // The RAPID CAPPER, the SODA GRENADE and the MINT-O GEYSER: bought in the catalogue, picked in a round from the row
-  // along the bottom. What they use up comes out of the grocery flyer, for cash.
+  // along the bottom. What they use up is on the catalogue's BACKYARD ARSENAL page, for points (or, while cash is not
+  // parked, in the grocery flyer for cash).
   arsenal = createArsenal({
     sound, fx, room, damage, movers, backdrop, catalogue, stamps, capWriter, radio, hud, shake,
     W: () => W(), H: () => H(), em: () => em(), hudRoot: $('hud'), roundScale: () => roundScale(),
@@ -3080,10 +3113,17 @@ async function main() {
       showPack(); writeSave();
       return slot;
     },
+    // where what the weapons use up is sold, and can you pay for one more of it (bands, tape, mint)?
+    shopWhere: () => (cashOn() ? 'the grocery flyer, on the desk' : 'the catalogue, BACKYARD ARSENAL'),
+    canAfford: (sup) => {
+      if (cashOn()) return g.cash >= Math.round({ bands: T.arms.priceBands, tape: T.arms.priceTape, mint: T.arms.priceMint }[sup] || 0);
+      const it = catalogue.everyItem().find((x) => x.effect?.type === 'supply' && x.effect.kind === sup);
+      return !it || g.points >= it.price;
+    },
     // the TV shorted out: its static stops with the switch-off sound
     tvOff: (t) => { const l = loops[t.id]; if (l) { l.h?.stop(0.1); delete loops[t.id]; } sound.play('tv_off'); },
   });
-  save.arms = arsenal.bind(save.arms || {});
+  save.arms = arsenal.bind(save);      // (it takes the whole save and keeps save.arms: handing it save.arms lost the supplies on every reload)
   const grocery = new Grocery($('hud'), {
     cash: () => g.cash, have: () => ({ bands: save.arms.bands, tape: save.arms.tape, mint: save.arms.mint }),
     owns: (k) => arsenal.owned(k),
@@ -3094,6 +3134,8 @@ async function main() {
   });
   // it opens over the catalogue (its tab) or by itself from the backpack; the game waits while it is open
   function openGrocery(focus = '') {
+    // cash parked: what the flyer sold is on the catalogue's BACKYARD ARSENAL page, for points
+    if (!cashOn()) return catView.isOpen ? false : openCatalogue({ bands: 'rubber-bands', tape: 'duct-tape', mint: 'mint-o-roll' }[focus] || 'rubber-bands');
     if (grocery.isOpen) return true;
     if (!catView.isOpen && (catBusy() || mouse.down)) return false;
     sound.unlock();
@@ -3103,7 +3145,7 @@ async function main() {
     return true;
   }
   addEventListener('keydown', (e) => {
-    if ((e.key === 'g' || e.key === 'G') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target?.closest?.('.lil-gui, input, textarea') && !grocery.isOpen && !catView.isOpen) openGrocery();
+    if ((e.key === 'g' || e.key === 'G') && cashOn() && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target?.closest?.('.lil-gui, input, textarea') && !grocery.isOpen && !catView.isOpen) openGrocery();
   });
   // KEEP IT: a shaken bottle, once you own the grenade kit, goes in the backpack instead of being opened
   const keepBtn = document.createElement('button');
@@ -3963,13 +4005,21 @@ async function main() {
     onGrocery: () => openGrocery(),
     single: () => phoneUI(),
     model: () => ({ ed: catalogue.edition(catCtx()), points: g.points, circled: catalogue.circledItem()?.id || null, delay: T.catalogue.delay,
-      status: (id) => catalogue.status(id), uses: (id) => catalogue.uses(id), left: (id) => { const o = catalogue.order(id); return o ? catalogue.bottlesLeft(o) : 0; } }),
+      status: (id) => catalogue.status(id), uses: (id) => catalogue.uses(id), left: (id) => { const o = catalogue.order(id); return o ? catalogue.bottlesLeft(o) : 0; },
+      grocery: cashOn(), supply: (it) => supplyNote(it) }),
     onCircle: (id) => { catalogue.circle(id); writeSave(); refreshProgress(); },
     // the order form is stamped: the points go now, the parcel comes later
     onOrder: (id) => {
       const it = catalogue.item(id);
       if (!catalogue.canBuy(it, g.points)) return false;
       g.points -= it.price;
+      if (catalogue.isSupply(it)) {
+        // what a weapon uses up: no parcel, it goes straight into the backpack
+        arsenal.give(it.effect.kind, 1);
+        capWriter.did(`buy:${it.effect.kind}`);
+        writeSave(); refreshProgress(-it.price); logSoon();
+        return true;
+      }
       catalogue.place(id, T.catalogue.delay);
       session.orders = (session.orders || 0) + 1;
       capWriter.did('bought'); capWriter.did(`buy:${id}`);
@@ -3991,13 +4041,22 @@ async function main() {
     onClose: () => { g.paused = false; writeSave(); if (g.state === 'ready') g.readyAt = performance.now(); hintForState(); },
     sound: (name) => { if (name === 'flip') sound.flip(); else if (name === 'stamp') { sound.stamp(0); sound.coin(true); } else if (name === 'circle') sound.tap(0.85); else sound.hook(); },
   });
-  function openCatalogue() {
+  // a supply in the catalogue (what a weapon uses up): the weapon it needs, if you do not own it, and what you have
+  function supplyNote(it) {
+    if (!catalogue.isSupply(it)) return null;
+    const k = it.effect.needs, A = save.arms, w = arsenal.ARM[k];
+    if (!arsenal.owned(k)) return { need: w?.name || 'WEAPON' };
+    const have = it.effect.kind === 'bands' ? `${A.bands} round${A.bands === 1 ? '' : 's'}` : it.effect.kind === 'tape' ? `${A.tape} roll${A.tape === 1 ? '' : 's'}` : `${A.mint} MINT-O`;
+    return { need: '', have };
+  }
+  // focus: an item id to open the catalogue at (the page it is on), in place of where it was left
+  function openCatalogue(focus = '') {
     if (catView.isOpen || catBusy() || mouse.down) return false;
     sound.unlock();
     g.paused = 'catalogue';      // the game waits (see tick)
     hud.catTip(false);
     save.cat.opens = (save.cat.opens || 0) + 1;
-    catView.open(save.cat.page);
+    catView.open(focus ? catView.spreadOf(focus, catView.hooks.model()) : save.cat.page);
     capWriter.did('catalogue');
     sound.flip();
     return true;
@@ -4022,6 +4081,8 @@ async function main() {
       // (the slingshot has a card of its own: it comes up as soon as the desk is quiet, see showSlingCard)
       if (it.effect?.kind !== 'slingshot' || save.cat.cards?.slingshot) hud.callout({ title: 'IT ARRIVED!', sub: it.name, fine: `${it.does || ''} ${whereItWent(it)}`.trim(), win: true, hold: 5.5 });
       if (it.effect?.kind === 'pet') save.cat.pet = newPet();
+      // a weapon comes with one pack of what it uses up
+      if (it.effect?.type === 'weapon') { const sup = { capper: 'bands', grenade: 'tape', geyser: 'mint' }[it.effect.kind]; if (sup) arsenal.give(sup, 1); }
       if (it.effect?.type === 'vault') { if (vault.data.tiers.findIndex((x) => x.item === it.id) === vault.data.tiers.length - 1) capWriter.did('museum'); syncVault(); }   // a new display (the last one: the cap writer weeps)
     }
     sound.win(); shake.add(0.2);
@@ -4043,7 +4104,7 @@ async function main() {
     // the grocery flyer, on the desk by the catalogue, once you own a weapon (js/grocery.js)
     const F = upright ? T.upright : phoneUI() ? T.touch : C;
     const gf = upright ? { u: F.flyerX, v: F.flyerY } : backdrop.toScreen(F.flyerX, F.flyerY);     // (upright: a fraction of the screen, at its right edge)
-    grocery.desk({ on: !hide && arsenal.ownsAny() && !g.paused, u: gf.u, v: gf.v, size: F.flyerSize, out: arsenal.outOf() });
+    grocery.desk({ on: !hide && cashOn() && arsenal.ownsAny() && !g.paused, u: gf.u, v: gf.v, size: F.flyerSize, out: arsenal.outOf() });
     // the tip: it does not pop up as the mouse passes over (the catalogue fills the middle of the desk). It shows once
     // the mouse has rested there a moment, by the mouse, and not at all once you have opened the catalogue a few times.
     // (the boom box has the same tip, for the tape deck)
@@ -4069,7 +4130,7 @@ async function main() {
   const whereItWent = (it) => {
     const t = it.effect?.type, home = bagItems().some((x) => x.id === it.id) ? 'in your backpack' : 'on your desk';
     return t === 'toy' ? (it.place?.desk ? 'It is on your desk, to the right of the bottle: click it.' : `It is ${home}: click it.`) : t === 'passive' ? `It is ${home}, working already.` : t === 'target' ? 'It is up on the wall: aim for it in the next shooting round.'
-      : t === 'weapon' ? `It is in your backpack. In a shooting round, pick it in the row along the bottom.${it.effect.kind === 'grenade' ? ' Shake a bottle, then KEEP IT.' : ''} What it uses up is in the grocery flyer, now on the desk by the catalogue.`
+      : t === 'weapon' ? `It is in your backpack. In a shooting round, pick it in the row along the bottom.${it.effect.kind === 'grenade' ? ' Shake a bottle, then KEEP IT.' : ''} One pack of what it uses up came with it${cashOn() ? '; more is in the grocery flyer, now on the desk by the catalogue' : '; more is on the catalogue\'s BACKYARD ARSENAL page'}.`
       : t === 'vault' ? 'Your bottles are in it now: open the VAULT to see.' : t === 'decoration' ? 'It is on the fridge.' : t === 'consumable' ? (it.effect.kind === 'rocket' ? (touch.on ? 'Tap the rocket in a shooting round to light one.' : 'Press F in a shooting round to light one.') : it.effect.kind === 'bucket' ? 'It waits by the desk, just in case.' : `They are ${home}: click to take one.`)
       : 'It only took 6 to 8 weeks.';
   };
@@ -4210,7 +4271,7 @@ async function main() {
     const kind = it.effect?.kind, P = T.prizes, now = performance.now();
     sound.unlock();
     if (it.effect?.type === 'weapon') {
-      // a weapon in the backpack: the grocery flyer, at what it runs on
+      // a weapon in the backpack: the grocery flyer (or, cash parked, the catalogue's page), at what it runs on
       if (!openGrocery({ capper: 'bands', grenade: 'tape', geyser: 'mint' }[kind] || '')) { sound.tap(0.3); }
       return;
     }
@@ -5091,13 +5152,13 @@ async function main() {
     unlockAll: (on) => {
       save.unlockAll = !!on; writeSave();
       const full = fullSlots();
-      const { ids } = bottles.deal(g.pack.n, full.length, save.seenTypes, save.unlockAll);
+      const { ids } = bottles.deal(g.pack.n, full.length, save.seenTypes, save.unlockAll, everOpened());
       // unlocking shows them off: one of every type first, as far as the pack has room, then the usual deal
       if (on) bottles.types.filter((t) => t !== bottles.standard).forEach((t, k) => { if (k < ids.length) ids[k] = t.id; });
       full.forEach((i, k) => { g.pack.slots[i].type = bottles.get(ids[k]) || bottles.standard; });
       g.pack.next = null;
       showPack({ peek: true });
-      return on ? `Every bottle type is unlocked (${bottles.types.length})` : `Types unlock by pack number again (this is pack ${g.pack.n})`;
+      return on ? `Every bottle type is unlocked (${bottles.types.length})` : `Types unlock by bottles opened again (${everOpened()} so far)`;
     },
     // the BACKYARD ARSENAL (js/arsenal.js): hand things over, a free-try cap, the grocery flyer
     arms: (cmd) => {
@@ -5111,6 +5172,7 @@ async function main() {
       if (cmd === 'shaken') { arsenal.give('shaken', 3); return `${save.arms.kept.length} shaken bottles in the backpack`; }
       if (cmd === 'cash') { g.cash += 500; hud.reveal('cash'); hud.setCash(g.cash, 500); writeSave(); return 'Cash +$5.00'; }
       if (cmd === 'grocery') return openGrocery() ? '' : 'Not now: the hands are busy';
+      if (cmd === 'broke') { const p = g.points; g.points = 0; refreshProgress(-p); writeSave(); return `Spent all ${p.toLocaleString('en-US')} points. The next round gives free supplies to a weapon that has none.`; }
       if (cmd.startsWith('cap:')) { const k = cmd.slice(4); save.arms.tasted[k] = false; return guiHooks.forceCap(`free-${k}`); }
       if (cmd === 'knockback') { let n = 0; for (const t of room.things) if (t.fall) { damage.setWear(t, t.wear); n++; } writeSave(); return n ? `${n} put back on their shelves` : 'Nothing is on the floor'; }
       if (cmd === 'none') {
@@ -5179,9 +5241,9 @@ async function main() {
     openCatalogue: () => (openCatalogue() ? '' : 'Not now: your hands are busy'),
     deliverNow: () => { const n = save.cat.orders.filter((o) => !o.landed).length; for (const o of save.cat.orders) o.due = save.cat.bottles; writeSave(); return n ? `${n} on the way: a parcel lands when your hands are free` : 'Nothing is in the post'; },
     resetCatalogue: () => { catalogue.reset(); hud.parcel({ on: false }); writeSave(); refreshProgress(); return 'Nothing owned, nothing ordered, nothing circled (points and the prize board are untouched)'; },
-    prizeIds: () => catalogue.everyItem().filter((it) => it.effect?.type && it.effect.type !== 'keepsake').map((it) => it.id),
+    prizeIds: () => catalogue.everyItem().filter((it) => it.effect?.type && it.effect.type !== 'keepsake' && it.effect.type !== 'supply' && !catalogue.parked(it)).map((it) => it.id),
     grantPrize: (id) => {
-      const ids = id ? [id] : catalogue.everyItem().filter((it) => it.effect?.type !== 'keepsake').map((it) => it.id);
+      const ids = id ? [id] : catalogue.everyItem().filter((it) => it.effect?.type !== 'keepsake' && it.effect?.type !== 'supply' && !catalogue.parked(it)).map((it) => it.id);
       for (const i of ids) { const it = catalogue.grant(i); if (it?.effect?.kind === 'pet') save.cat.pet ||= newPet(); }
       writeSave(); refreshProgress(); catView.refresh();
       return id ? `${catalogue.item(id)?.name || id}: yours${catalogue.uses(id) ? ` (${catalogue.uses(id)} uses)` : ''}` : `${ids.length} prizes granted`;
@@ -5284,7 +5346,8 @@ async function main() {
   // pictures the screen after each (the Debug button "UI review: screenshot every screen state" runs that tool).
   // uiState() on its own, from the Debug list, shows a state with whatever your own save holds.
   const UI_STATES = ['bottle-ready', 'levering', 'cap-revealed', 'pack-receipt', 'picking-a-bottle', 'shooting-round', 'backpack-open', 'catalogue-open',
-    'flyer-open', 'stamp-booklet-open', 'bathroom-run', 'tape-deck-open', 'settings-open', 'vault-open', 'feedback-open', 'whats-coming-open', 'title-screen'];
+    'flyer-open', 'stamp-booklet-open', 'bathroom-run', 'tape-deck-open', 'settings-open', 'vault-open', 'feedback-open', 'whats-coming-open', 'title-screen']
+    .filter((s) => !(s === 'vault-open' && !features.on('vault')) && !(s === 'flyer-open' && !cashOn()));      // (not a parked feature's screen)
   let uiQuiet = false;       // (the review: stamps are counted but do not slam down across the picture)
   const uiPause = (ms) => new Promise((r) => setTimeout(r, ms));
   const uiWait = async (cond, sec = 14) => { const t0 = performance.now(); while (!cond() && performance.now() - t0 < sec * 1000) { guiHooks.run(0.1); await uiPause(20); } return !!cond(); };

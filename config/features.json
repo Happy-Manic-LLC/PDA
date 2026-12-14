@@ -1,0 +1,17 @@
+{
+  "_help": [
+    "Parked features: one switch each. false = parked: everything it shows or does is skipped (buttons, things on the desk, catalogue pages, hints, stamps, sounds, debug folders, cap writer lines about it).",
+    "Its code, config and art stay, and so does what a player has of it in their save (vault levels, cash, stamps, prizes owned). Set it back to true and it all comes back.",
+    "To look at one without editing this file: Debug > Parked features in the tuning panel (?debug). That only changes this browser, and reloads the page.",
+    "vault: the Display Vault (the VAULT button, factory error bottles, the displays and their catalogue page, its stamps and cap writer lines).",
+    "cash: cash and the grocery flyer (the cash card, the THRIFT-E-MART flyer and its supplies, the cash caps and the COUPON cap, the Y2K flicker on DIOKO-KOLA). Parked, deposits and the laundry bill are points, and the weapon supplies are on the catalogue's BACKYARD ARSENAL page.",
+    "toys: the prizes that are not weapons or for shooting: the digital pet keychain, the stress ball, the fortune ball and the antacids (on the desk, in the backpack, in the catalogue, their stamps and cap writer lines).",
+    "stamps: every stamp. Parked, only the stamps marked \"core\": true in config/achievements.json are in the booklet (about 12: opening, the cap writer, shooting, weapons, DIOKO-KOLA).",
+    "sticker: the STICKER (decoration only: a star on the fridge). Out of the catalogue and off the fridge."
+  ],
+  "vault": false,
+  "cash": false,
+  "toys": false,
+  "stamps": false,
+  "sticker": false
+}

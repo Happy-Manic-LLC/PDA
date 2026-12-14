@@ -13,7 +13,10 @@
 // - MINT-O GEYSER: a full bottle out of your six-pack and one MINT-O: it launches as a fizzing missile, wobbling and
 //   veering, and knocks what it hits off its shelf (it skids on along the shelf, knocking off what it meets). Those lie
 //   on the floor until they are replaced. Its spray leaves a soda stripe across the wall.
-// Points buy the weapons (config/catalogue.json, BACKYARD ARSENAL); cash buys what they use up (js/grocery.js). Each
+// Points buy the weapons (config/catalogue.json, BACKYARD ARSENAL); what they use up is on the page after them, for points
+// (or, while cash is not parked (config/features.json), in the grocery flyer for cash: js/grocery.js). A weapon comes
+// with one pack of it, and a round never starts with you stuck: a weapon with nothing to run on, and not enough to buy
+// any, gets one pack on the house (ctx.canAfford). Each
 // can also turn up once as a winning cap before you own it: one free go.
 // What is saved (save.arms): bands (rounds of rubber band left), bandRound (the round that last took one), tape, mint,
 // kept ([{ brand, tint, shake, free }] the shaken bottles in the backpack), taste ({ kind: free goes }), tasted
@@ -70,8 +73,8 @@ export function createArsenal(ctx) {
     if (k === 'geyser') return !(S.mint > 0 || free('geyser')) ? 'NO MINT-O' : ctx.fullBottles() <= 0 ? 'NO FULL BOTTLES' : '';
     return '';
   }
-  const need = (k) => (k === 'capper' ? 'RUBBER BANDS: grocery flyer, on the desk' : k === 'grenade' ? (!S.kept.length ? 'shake a bottle, then KEEP IT' : 'DUCT TAPE: grocery flyer, on the desk')
-    : ctx.fullBottles() <= 0 ? 'no full bottle left in your six-pack' : 'MINT-O: grocery flyer, on the desk');
+  const need = (k) => (k === 'capper' ? `RUBBER BANDS: ${ctx.shopWhere()}` : k === 'grenade' ? (!S.kept.length ? 'shake a bottle, then KEEP IT' : `DUCT TAPE: ${ctx.shopWhere()}`)
+    : ctx.fullBottles() <= 0 ? 'no full bottle left in your six-pack' : `MINT-O: ${ctx.shopWhere()}`);
 
   // ---------- the row of weapons in a round ----------
   const row = document.createElement('div');
@@ -138,6 +141,13 @@ export function createArsenal(ctx) {
     r.arm = 'cap'; r.shotsArm = []; r.lobs = []; r.geysers = []; r.chew = {}; r.foamed = new Set(); r.drips = []; r.burst = 0; r.capAcc = 0;
     r.capperOn = false; r.capperFree = false; r.mag = 0; r.capIdle = 0; r.capperAuto = false;
     rowKey = '';
+    // nobody is ever stuck: a weapon you own with nothing to run on, and not enough to buy any, gets one pack free
+    const onHouse = [];
+    for (const [k, sup, left] of [['capper', 'bands', S.bands], ['grenade', 'tape', S.kept.length ? S.tape : 1], ['geyser', 'mint', S.mint]]) {
+      if (!owned(k) || left > 0 || free(k) || ctx.canAfford(sup)) continue;
+      give(sup, 1); onHouse.push(ARM[k].supply);
+    }
+    if (onHouse.length) hud.roundPop(0.5, 0.7, `FREE ${onHouse.join(' + ')}`, ctx.say('on the house: you were out, and short of points'), true, 'verdict');
   }
   // the burst that ended: FULL AUTO counts it
   function endBurst(r) {
@@ -170,7 +180,7 @@ export function createArsenal(ctx) {
     r.mag = Math.max(1, Math.round(T.arms.capperLoad));      // loaded: its own caps for this round
     ctx.writeSave(); rowKey = '';
     if (r.capperFree) hud.roundPop(0.5, 0.7, 'FREE BURST!', 'this round is on the house', true, 'verdict');
-    else if (S.bands === 0) hud.roundPop(0.5, 0.7, 'LAST RUBBER BAND', 'more in the grocery flyer', false, 'verdict');
+    else if (S.bands === 0) hud.roundPop(0.5, 0.7, 'LAST RUBBER BAND', `more: ${ctx.shopWhere()}`, false, 'verdict');
     return true;
   }
   function muzzle(r, aim) {
@@ -511,7 +521,7 @@ export function createArsenal(ctx) {
     else S.taste[k] = (S.taste[k] || 0) + 1;
     ctx.writeSave();
   }
-  // (debug, and the grocery flyer) supplies
+  // supplies: bought (the catalogue, or the grocery flyer), won on a cap, on the house when you are stuck, or debug
   function give(what, n = 1) {
     if (what === 'bands') S.bands += Math.max(1, Math.round(T.arms.bandRounds)) * n;
     else if (what === 'tape') S.tape += n;
@@ -521,7 +531,7 @@ export function createArsenal(ctx) {
   }
   // the backpack's chip and note for a weapon
   function bagNote(k) {
-    if (k === 'capper') return { chip: S.bands > 0 ? `${S.bands} ROUND${S.bands === 1 ? '' : 'S'}` : free('capper') ? 'FREE' : 'NO BANDS', note: S.bands > 0 ? `RUBBER BANDS for ${S.bands} more round${S.bands === 1 ? '' : 's'} · in a shooting round, pick it in the row at the bottom` : 'Out of RUBBER BANDS: tap for the grocery flyer', want: false };
+    if (k === 'capper') return { chip: S.bands > 0 ? `${S.bands} ROUND${S.bands === 1 ? '' : 'S'}` : free('capper') ? 'FREE' : 'NO BANDS', note: S.bands > 0 ? `RUBBER BANDS for ${S.bands} more round${S.bands === 1 ? '' : 's'} · in a shooting round, pick it in the row at the bottom` : `Out of RUBBER BANDS: tap for ${ctx.shopWhere()}`, want: false };
     if (k === 'grenade') return { chip: `×${S.kept.length}`, note: `${S.kept.length} shaken bottle${S.kept.length === 1 ? '' : 's'} kept (of ${Math.round(T.arms.keepMax)}) · ${S.tape} roll${S.tape === 1 ? '' : 's'} of DUCT TAPE · shake a bottle, then KEEP IT`, want: false };
     if (k === 'geyser') return { chip: `×${S.mint}`, note: `${S.mint} MINT-O · each launch takes one and a full bottle from your six-pack`, want: false };
     return null;
