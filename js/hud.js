@@ -8,7 +8,9 @@ import { VERSION_TAG } from './version.js';
 // Cash + deposit ticks (top left), grand prize points (top right), six-pack (bottom right),
 // starburst callout for wins and fine print (top center).
 
-const JET_SVG = `<svg viewBox="0 0 120 36" class="jetsvg" aria-hidden="true"><path d="M119 21 C111 19.8 104 18.9 97 18 C93 13.8 86 11.4 78 11.4 C72 11.5 67.5 13 64 15.2 L42 16 L34 16 L21 2 L14 2 L15 15.8 L7 16.6 L3 17.6 L3 22.6 L7 23.6 L30 24.6 L54 25.2 C62 27.6 75 27.8 82 25 L97 23.2 C106 22.6 113 22 119 21 Z M78 24.6 L36 34.6 L25 35 L29.5 30.8 L46 25 Z M27 23.8 L12 30.2 L6 30.4 L8.5 27.2 L16 24 Z"/><path class="canopy" d="M95.6 17.9 C91.8 14.2 85.4 12.2 78.4 12.2 C72.8 12.3 69 13.4 66 15.2 Z"/></svg>`;
+// the grand prize's picture (tools/import-prizes.html makes both from prizes/fighter-jet.png): the small one on the points
+// card and the FIGHTER JET strip, the big one in the opening ad
+const JET_ICON = 'assets/img/prizes/fighter-jet-icon.webp', JET_BIG = 'assets/img/prizes/fighter-jet.webp';
 // Pack icons are drawn from the real bottle's profile, so they match the bottle in your hand.
 const ICON_W = 6.8, ICON_H = 24.3, CX = ICON_W / 2, TOPY = 24.1;
 const OUTER = PROFILE.filter(([r, y], i) => i < PROFILE.length - 1 || r > 1.1);   // skip the inner lip
@@ -107,13 +109,14 @@ export class Hud {
       <div id="jet" class="sticker">
         <div class="paper"></div>
         <div class="tape"></div>
-        <div class="lbl">GRAND PRIZE</div>${JET_SVG}
+        <div class="lbl">GRAND PRIZE</div><img class="jetpic" src="${JET_ICON}" alt="" draggable="false">
         <div class="val">0</div>
         <div class="sub">OF 7,000,000 PTS</div>
         <div class="bar"><i></i></div>
       </div>
       <div id="letters" class="sticker">
         <div class="paper"></div>
+        <img class="jetpic" src="${JET_ICON}" alt="" draggable="false">
         <div class="tiles"></div>
         <button class="prizes">PRIZES <span class="n">0</span> <small>(P)</small></button>
       </div>
@@ -153,6 +156,7 @@ export class Hud {
         </div>
       </div>
       <div id="intro">
+        <img class="jet" src="${JET_BIG}" alt="" draggable="false">
         <div class="burst1"><div class="in">WIN A<br><b>FIGHTER JET!</b></div></div>
         <div class="pts"><small>FOR ONLY</small> 7,000,000 POINTS</div>
         <div class="just"><img alt="JUST DRINK." draggable="false"><span>JUST DRINK.</span></div>

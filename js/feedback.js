@@ -149,6 +149,7 @@ export class Feedback {
             <li><b>MORE TO BUY.</b> Prizes that do worse things to your room.</li>
             <li><b>THE WORLD.</b> Your room is just the beginning. Eventually you will blow up all of it.</li>
           </ul>
+          <img class="jet" src="assets/img/prizes/fighter-jet.webp" alt="" draggable="false">
           <p class="last">Things will get more explosive. Tell us what you want first: <button class="fb">FEEDBACK</button></p>
           <div class="foot"><span class="ver">EARLY PROTOTYPE &nbsp;·&nbsp; ${VERSION_TAG}</span><button class="back">BACK ▶</button></div>
         </div>

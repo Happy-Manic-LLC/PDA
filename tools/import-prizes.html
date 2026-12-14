@@ -25,6 +25,8 @@ Run the game with <code>npm start</code> first, then open this page from it (<co
 <script type="module">
 // ---------- settings ----------
 const PRIZE_MAX = 512;        // longest side of a prize picture in the game copy (px)
+const PRIZE_BIG = { 'fighter-jet': 1100 };   // the grand prize is the hero of its catalogue page: kept bigger
+const PRIZE_ICON = { 'fighter-jet': 192 };   // a small copy too, <id>-icon.webp, for where it is shown as an icon (the points card, the letters)
 const UI_MAX = 1672;          // longest side of a screen picture (px)
 const QUALITY = 0.9;
 const ALPHA_MIN = 10;         // fainter than this is treated as nothing (stray specks do not widen the trim)
@@ -93,10 +95,17 @@ async function run(only = null) {
     const base = slug(name.replace(/\.[a-z0-9]+$/i, '')), id = byName.get(base);
     if (!id) { log(`SKIPPED prizes/${name}: no prize has the id or the name "${base}"`); continue; }
     try {
-      const out = prepare(await load('/_src/prizes/' + encodeURIComponent(name)), PRIZE_MAX, true);
+      const im = await load('/_src/prizes/' + encodeURIComponent(name));
+      const out = prepare(im, PRIZE_BIG[id] || PRIZE_MAX, true);
       const blob = await toBlob(out, 'image/webp', QUALITY);
       await save(`assets/img/prizes/${id}.webp`, blob);
       manifest[id] = { file: `${id}.webp`, w: out.width, h: out.height };
+      if (PRIZE_ICON[id]) {
+        const ic = prepare(im, PRIZE_ICON[id], true), ib = await toBlob(ic, 'image/webp', QUALITY);
+        await save(`assets/img/prizes/${id}-icon.webp`, ib);
+        manifest[id].icon = `${id}-icon.webp`;
+        log(`  and its icon: assets/img/prizes/${id}-icon.webp  (${ic.width}x${ic.height}, ${Math.round(ib.size / 1024)} KB)`);
+      }
       show(out, `${id}  ${out.width}x${out.height}  ${Math.round(blob.size / 1024)} KB`);
       log(`prizes/${name} -> assets/img/prizes/${id}.webp  (${out.width}x${out.height}, ${Math.round(blob.size / 1024)} KB)`);
     } catch (e) { log(`FAILED prizes/${name}: ${e.message}`); }

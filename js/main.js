@@ -4027,6 +4027,8 @@ async function main() {
       writeSave(); refreshProgress(-it.price); logSoon();
       return true;
     },
+    // the grand prize page is open: the cap writer has a word about it, the first time
+    onGrand: () => capWriter.did('grandpage'),
     onPage: (n) => {
       save.cat.page = n;
       // the cap writer, in the fine print of a page you have had open a moment

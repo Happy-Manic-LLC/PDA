@@ -11,6 +11,7 @@ import { fitBurst } from './fit.js';
 //   onCircle(id)   the player circled (or un-circled) something they cannot afford yet
 //   onOrder(id)    the player stamped the order form: take the points and place the order. Returns true if it went through.
 //   onPage(n)      the spread it is open at (so it reopens there)
+//   onGrand()      the grand prize page is showing (the cap writer has a line for the first time)
 //   single()       true on a phone: one page at a time, laid out sideways with bigger print (index.html: #catalogue.single)
 //   onClose()
 //   sound(name)    'flip', 'circle', 'stamp', 'no'
@@ -186,6 +187,7 @@ export class CatView {
       this.el.book.classList.toggle('noL', s <= 0); this.el.book.classList.toggle('noR', s >= this.max);
       this.el.where.textContent = s === 0 ? 'THE COVER' : `PAGE ${s} OF ${last}`;
       this.hooks.onPage?.(Math.ceil(s / 2));
+      if (this.pages[s]?.kind === 'grand') this.hooks.onGrand?.();
       this._fit();
       return;
     }
@@ -196,6 +198,7 @@ export class CatView {
     const a = 2 * s - 1, b = Math.min(2 * s, this.pages.length - 1), last = this.pages.length - 1;
     this.el.where.textContent = s === 0 ? 'THE COVER' : a === b ? `PAGE ${a} OF ${last}` : `PAGES ${a}–${b} OF ${last}`;
     this.hooks.onPage?.(s);
+    if ([a, b].some((i) => this.pages[i]?.kind === 'grand')) this.hooks.onGrand?.();
     this._fit();
   }
   // the words in every price star and the cover's starburst are fitted to the star's solid middle (js/fit.js)
@@ -275,7 +278,7 @@ export class CatView {
       const act = st === 'owned' ? 'It is yours. Somehow.' : st ? 'On its way. Clear the driveway.' : can ? '▶ ORDER IT' : circ ? `Circled. Only ${fmt(togo)} points to go.` : this.words('Click to circle it. Dream big.');
       return `<div class="gp item ${st ? `st-${st}` : ''} ${can ? 'can' : ''} ${circ ? 'circled' : ''}" data-id="${esc(it.id)}" data-tip="${esc(`${it.name}\n${it.does || ''}\n${fmt(it.price)} points. ${act}`)}">
           <div class="gk">THE GRAND PRIZE</div>
-          <div class="gpic">${this._pic(it)}</div>
+          <div class="gpic">${this._hero(it)}</div>
           <div class="gname">${esc(it.name)}</div>
           <div class="gprice" style="clip-path:${STAR_BIG}"><div><b>${fmt(it.price)}</b><small>POINTS</small></div></div>
           <div class="does">${this.words(esc(it.does || ''))}</div>
@@ -288,7 +291,14 @@ export class CatView {
     }
     return '';
   }
-  _pic(it) { return prizeArtHtml(it, esc); }      // its picture, its drawing (js/prizeart.js) or, for the big stuff, an emoji
+  _pic(it) { return prizeArtHtml(it, esc); }
+  // the grand prize, the hero of its page: its picture in front of a big starburst, floating, with a gleam that runs
+  // across it now and then (the gleam is masked to the picture's own shape, so it only lights the jet)
+  _hero(it) {
+    if (!it.picture) return this._pic(it);
+    const src = `assets/img/${esc(it.picture)}`;
+    return `<div class="hero" style="--pic:url('${src}')"><i class="hburst"></i><div class="fly"><img src="${src}" alt="" draggable="false"><b class="gleam"></b></div></div>`;
+  }      // its picture, its drawing (js/prizeart.js) or, for the big stuff, an emoji
   // what sort of prize it is, as a small tag under the name
   _kind(it) {
     const e = it.effect || {}, t = e.type;
