@@ -56,8 +56,11 @@
       linear-gradient(175deg, #1f3a78, #142a5c 60%, #0f2049); border: .3em solid #efe0c0; border-radius: .7em; }
   #jet .tape { position: absolute; right: -1em; top: -.6em; width: 4em; height: 1.4em; background: rgba(225,200,140,.85); transform: rotate(32deg); }
   #jet .lbl { position: absolute; left: 1.1em; top: .7em; font-size: 1.25em; color: #f4ead6; letter-spacing: .03em; text-shadow: 0 .08em 0 #0a1430; }
-  #jet .jetpic { position: absolute; right: .7em; top: -1.25em; width: 7.4em; transform: rotate(-8deg); pointer-events: none;
-    filter: drop-shadow(0 .14em .08em rgba(0,0,0,.55)); }
+  /* the grand prize's jet, here and on the FIGHTER JET strip, is a die-cut sticker: a white edge all round and a shadow, so a
+     grey jet still stands out on the blue card and on the room */
+  :is(#jet, #letters) .jetpic { filter: drop-shadow(.22em 0 0 #fff) drop-shadow(-.22em 0 0 #fff) drop-shadow(0 .22em 0 #fff) drop-shadow(0 -.22em 0 #fff)
+    contrast(1.12) saturate(1.25) drop-shadow(0 .16em .1em rgba(0,0,0,.6)); }
+  #jet .jetpic { position: absolute; right: .7em; top: -1.25em; width: 7.4em; transform: rotate(-8deg); pointer-events: none; }
   #jet .val { position: absolute; left: 0; right: 0; top: .62em; font-family: Impact, 'Arial Black', sans-serif; font-size: 4.2em; line-height: 1;
     color: #ffc81e; text-shadow: .03em .05em 0 #7a4a00, 0 .08em .1em rgba(0,0,0,.5); }
   #jet .sub { position: absolute; left: 0; right: 0; top: 6.75em; font-size: 1.05em; white-space: nowrap; color: #f4ead6; letter-spacing: .03em; }
@@ -175,7 +178,7 @@
   #letters .tiles b.on:nth-child(even) { transform: rotate(5deg); }
   #letters .tiles .gap { width: .5em; }
   /* the jet they spell, parked on the strip's corner like a sticker */
-  #letters .jetpic { position: absolute; left: -2.2em; top: -1.6em; width: 4.6em; transform: rotate(-14deg); pointer-events: none; filter: drop-shadow(0 .12em .06em rgba(0,0,0,.5)); }
+  #letters .jetpic { position: absolute; left: -3.6em; top: -1.5em; width: 6.2em; transform: rotate(-14deg); pointer-events: none; }
   #letters .prizes { position: absolute; right: .2em; bottom: -2.85em; pointer-events: auto; cursor: pointer; font-family: Impact, 'Arial Black', sans-serif;
     font-size: .95em; padding: .18em .6em; color: #fff; background: #1d3b80; border: .14em solid #f1e2c4; border-radius: .35em; transform: rotate(2deg); }
   #letters .prizes .n { color: #ffcf1a; }
@@ -314,12 +317,14 @@
      starts. The string's end (118, -22 in the drawing) is pinned to the lid's left rim; it swings from there. It sways a
      little while it waits, and swings hard once you have opened a few bottles with the jar full (.nudge). */
   #capJar .target { position: absolute; left: -9.54em; top: -11.36em; width: 5.2em; height: 6.45em; padding: 0; border: 0; background: none; font-size: inherit;
-    cursor: pointer; pointer-events: auto; display: none; transform-origin: 6.14em -1.14em; -webkit-tap-highlight-color: transparent; }
+    cursor: pointer; pointer-events: auto; display: none; transform-origin: 6.14em -1.14em; scale: var(--tk, 1); -webkit-tap-highlight-color: transparent; }
+  /* upright the jar is small, and the target with it: there it is drawn bigger (from the string's end, so it stays tied on) */
+  html.upright #capJar .target { --tk: 2.4; }
   #capJar .target svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 .12em .18em rgba(0,0,0,.4)); }
   #capJar.ready .target { display: block; animation: tgtIn .6s cubic-bezier(.3,1.6,.5,1), tgtSway 3.2s ease-in-out .6s infinite; }
   #capJar.ready.nudge .target { animation: tgtSwing 1.15s ease-in-out infinite; }
   #capJar .target:hover svg { filter: drop-shadow(0 .12em .18em rgba(0,0,0,.4)) brightness(1.08); }
-  #capJar .target:active { scale: .94; }
+  #capJar .target:active { scale: calc(var(--tk, 1) * .94); }
   @keyframes tgtIn { 0% { transform: rotate(-70deg); opacity: 0; } 30% { opacity: 1; } 100% { transform: rotate(0); } }
   @keyframes tgtSway { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(2.5deg); } }
   @keyframes tgtSwing { 0%, 100% { transform: rotate(-13deg); } 50% { transform: rotate(11deg); } }
@@ -772,7 +777,6 @@
   #booklet .close.top { display: none; }      /* a second way out, at the top, on a phone: see the phone rules */
   #booklet .close:hover { filter: brightness(1.08); } #booklet .close:active { transform: translateY(.12em); box-shadow: 0 .06em 0 #3a1c00; }
   /* ---------- the prize catalogue (js/catview.js): a mail-order spread, pages that flip, an order form ---------- */
-  #jet.saving .jetpic { opacity: .3; }
   #jet.saving .lbl { color: #ffcf1a; }
   #jet.saving .sub { font-size: .95em; }
   #jet.ready .sub { color: #ffcf1a; animation: catPulse .9s ease-in-out infinite; }
@@ -1841,7 +1845,7 @@
   html.upright #jet .tape { width: 3em; height: 1.1em; right: -.7em; top: -.45em; }
   html.upright #jet .lbl { left: .9em; top: .45em; font-size: 1.05em; }
   html.upright #jet .jetpic { width: 5.8em; right: .5em; top: -1.2em; }
-  html.upright #letters .jetpic { left: auto; right: -3.4em; top: -1.2em; transform: rotate(-10deg); }     /* (the strip is at the screen's left edge here) */
+  html.upright #letters .jetpic { left: auto; right: -4.2em; top: -1.8em; transform: rotate(-10deg); }     /* (the strip is at the screen's left edge here) */
   html.upright #jet .val { top: 17%; font-size: calc(3.5em * var(--fit, 1)); }
   html.upright #jet .sub { display: none; }
   html.upright #jet .bar { left: 1em; right: 1em; bottom: .7em; height: .95em; }
