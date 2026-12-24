@@ -1,6 +1,6 @@
 // Go-kart test: keyboard (arrows or WASD, Space = handbrake), a game controller, and thumbs: the left thumb steers from
 // wherever it lands, the right side has gas, brake and handbrake. Whatever is pushing hardest wins.
-export function buildInput({ onCamera, onReset, onPanel, onMute, onStand, onFirst }) {
+export function buildInput({ onCamera, onReset, onPanel, onMute, onStand, onEngine, onFirst }) {
   const inp = { steer: 0, gas: 0, brake: 0, hand: false, pad: false, touch: false, script: null };
   const keys = new Set(), first = () => { onFirst?.(); };
   const USED = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'];
@@ -11,7 +11,7 @@ export function buildInput({ onCamera, onReset, onPanel, onMute, onStand, onFirs
     if (USED.includes(e.code)) e.preventDefault();
     document.documentElement.classList.remove('touch'); inp.touch = false;           // a keyboard is in use: put the thumb controls away (a touch brings them back)
     first(); keys.add(e.code); if (e.repeat) return;
-    if (e.code === 'KeyC') onCamera(); else if (e.code === 'KeyR') onReset(); else if (e.code === 'KeyM') onMute(); else if (e.code === 'KeyT') onStand();
+    if (e.code === 'KeyC') onCamera(); else if (e.code === 'KeyR') onReset(); else if (e.code === 'KeyM') onMute(); else if (e.code === 'KeyT') onStand(); else if (e.code === 'KeyE') onEngine();
   });
   addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
   addEventListener('pointerdown', first);
@@ -51,8 +51,8 @@ export function buildInput({ onCamera, onReset, onPanel, onMute, onStand, onFirs
     inp.pad = !!pad;
     if (pad) {
       const b = (i) => pad.buttons[i]?.value || 0, x = dead(pad.axes[0] || 0) + b(15) - b(14); if (Math.abs(x) > Math.abs(steer)) steer = Math.max(-1, Math.min(1, x));
-      gas = Math.max(gas, b(7), b(0) > 0.5 ? 1 : 0); brake = Math.max(brake, b(6), b(2) > 0.5 ? 1 : 0); hand = hand || b(1) > 0.5 || b(5) > 0.5;
-      const edge = (i, fn) => { const on = b(i) > 0.5; if (on && !was[i]) { first(); fn(); } was[i] = on; }; edge(3, onCamera); edge(9, onReset); edge(8, onPanel);
+      gas = Math.max(gas, b(7), b(0) > 0.5 ? 1 : 0); brake = Math.max(brake, b(6), b(2) > 0.5 ? 1 : 0); hand = hand || b(1) > 0.5 || b(5) > 0.5; if (gas > 0.2 || Math.abs(x) > 0.4) first();
+      const edge = (i, fn) => { const on = b(i) > 0.5; if (on && !was[i]) { first(); fn(); } was[i] = on; }; edge(3, onCamera); edge(9, onReset); edge(8, onPanel); edge(13, onEngine);
     }
     Object.assign(inp, { steer, gas, brake, hand }); return inp;
   }

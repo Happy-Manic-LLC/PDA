@@ -14,7 +14,7 @@ const $ = (id) => document.getElementById(id);
 const phone = matchMedia('(hover: none) and (pointer: coarse)').matches || /[?&]phone/.test(location.search);
 
 async function boot() {
-  await loadTuning();
+  const sound = buildSound(T); await Promise.all([loadTuning(), sound.load()]);
   const canvas = $('view'), renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -32,7 +32,7 @@ async function boot() {
   Object.assign(sun.shadow.camera, { left: -HALF, right: HALF, top: HALF, bottom: -HALF, near: 1, far: 90 }); sun.shadow.bias = -0.0007; sun.shadow.normalBias = 0.035; sun.shadow.radius = 2.5; scene.add(sun, sun.target);
 
   const world = W.buildWorld(scene, { lowEnd: phone }), kart = buildKart(); scene.add(kart.group);
-  const fx = buildFx(scene, W), sound = buildSound(T), view = buildCam(T, world.canopyFade);
+  const fx = buildFx(scene, W), view = buildCam(T, world.canopyFade);
   let lastSplash = 0, time = 0;
   const drive = createDrive(T, W, {
     land(hit, air) { sound.land(hit); view.kick(hit); fx.burst(d.x, d.y, d.z, d.rearSurf, hit); if (hit > 5.5) rumble(0.8, 160); if (hit > 7.5) props.laundry.drop(); },
@@ -51,9 +51,13 @@ async function boot() {
   const stand = () => { props.restore(); fx.clear(); };
   const camera = () => { const m = view.toggle(); $('bCam').textContent = `CAMERA ${m}`; };
   let tuneInfoAt = 0;
-  const panel = buildPanel({ onReset: () => reset(), onCamera: camera, onStand: stand });
+  const panel = buildPanel({ onReset: () => reset(), onCamera: camera, onStand: stand, onEngine: () => (motor.state === 'off' ? crank() : cut()) });
   const tune = () => { panel.toggle(); document.body.classList.toggle('tuning', panel.open); };
-  const input = buildInput({ onCamera: camera, onReset: () => reset(), onPanel: () => tune(), onMute: () => sound.toggle(), onStand: stand, onFirst: () => { sound.start(); document.body.classList.add('going'); } });
+  // the engine: off until your first key or tap, when the cord is pulled; the gas does nothing until it fires. E cuts it.
+  const motor = { state: 'off', t: 0, gas: 0, begun: false };
+  const crank = () => { if (motor.state !== 'off') return; motor.state = 'pulling'; motor.t = sound.pull(); };
+  const cut = () => { if (motor.state === 'off') return; motor.state = 'off'; sound.cut(); };
+  const input = buildInput({ onCamera: camera, onReset: () => reset(), onPanel: () => tune(), onMute: () => sound.toggle(), onStand: stand, onEngine: () => (motor.state === 'off' ? crank() : cut()), onFirst: () => { sound.start(); if (!motor.begun) { motor.begun = true; crank(); } document.body.classList.add('going'); } });
   for (const [id, fn] of [['bCam', camera], ['bReset', () => reset()], ['bTune', () => tune()]]) $(id).addEventListener('click', (e) => { fn(); e.currentTarget.blur(); });
 
   // ---------------------------------------------------------------- size, and staying smooth
@@ -64,7 +68,10 @@ async function boot() {
 
   const stats = { fps: 0, ms: 0, worst: 0, frames: 0, t0: performance.now(), work: 0, long: 0 }, texel = HALF * 2 / SH, snap = new THREE.Vector3(), sq = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), SUN), sqi = sq.clone().invert();
   function tick(dt) {
-    time += dt; const inp = input.read(), n = Math.max(1, Math.ceil(dt * 120)), h = dt / n;
+    time += dt; const inp = input.read();
+    if (inp.script) motor.state = 'on'; else if (motor.state === 'pulling' && (motor.t -= dt) <= 0) motor.state = 'on'; else if (motor.state === 'off' && motor.begun && inp.gas > 0.5 && motor.gas <= 0.5) crank();       // (press the gas again to pull the cord again)
+    motor.gas = inp.gas; inp.dead = motor.state !== 'on';
+    const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n;
     for (let i = 0; i < n; i++) drive.step(h, inp);
     props.update(dt, d);
     kart.update(d, W, dt);
@@ -81,12 +88,12 @@ async function boot() {
         if (surf === 5 && k >= 2 && d.speed > 2.2 && time - lastSplash > 0.55) { lastSplash = time; fx.splash(d.x + sf * 0.4, W.heightAt(wx, wz) + 0.05, d.z + cf * 0.4, d.vx, d.vz, d.speed); sound.splash(d.speed); d.mud = Math.min(1, d.mud + 0.07); }
       }
     });
-    fx.update(dt); sound.update(d, dt); view.update(d, dt, aspect);
+    fx.update(dt); sound.update(d, dt, motor.state === 'on'); view.update(d, dt, aspect);
     // the sun's shadow box follows the kart, a whole shadow pixel at a time so edges do not crawl
     const ahead = view.c.mode === 'A' ? 9 : 4; snap.set(d.x + Math.sin(view.c.yaw) * ahead, 0, d.z + Math.cos(view.c.yaw) * ahead).applyQuaternion(sqi); snap.x = Math.round(snap.x / texel) * texel; snap.y = Math.round(snap.y / texel) * texel; snap.applyQuaternion(sq);
     sun.target.position.copy(snap); sun.position.copy(snap).addScaledVector(SUN, 45); scene.userData.sky.position.set(view.cam.position.x, 0, view.cam.position.z);
     // the little readout
-    if (time - tuneInfoAt > 0.12) { tuneInfoAt = time; $('mph').textContent = Math.round(d.speed * 2.237); $('surf').textContent = d.air ? 'IN THE AIR' : d.driftTime > 0.15 ? 'DRIFTING' : W.SURF_NAMES[d.surf].toUpperCase(); $('fps').textContent = `${Math.round(stats.fps)} FPS`; if (panel.open) Object.assign(panel.info, { fps: `${Math.round(stats.fps)} fps, ${stats.ms.toFixed(1)} ms of work a frame`, surface: W.SURF_NAMES[d.surf], speed: `${d.speed.toFixed(1)} m/s (${Math.round(d.speed * 2.237)} mph)` }); }
+    if (time - tuneInfoAt > 0.12) { tuneInfoAt = time; $('mph').textContent = Math.round(d.speed * 2.237); $('surf').textContent = motor.state === 'pulling' ? 'PULL THE CORD' : motor.state === 'off' && motor.begun ? 'ENGINE OFF' : d.air ? 'IN THE AIR' : d.driftTime > 0.15 ? 'DRIFTING' : W.SURF_NAMES[d.surf].toUpperCase(); $('fps').textContent = `${Math.round(stats.fps)} FPS`; if (panel.open) Object.assign(panel.info, { fps: `${Math.round(stats.fps)} fps, ${stats.ms.toFixed(1)} ms of work a frame`, surface: W.SURF_NAMES[d.surf], speed: `${d.speed.toFixed(1)} m/s (${Math.round(d.speed * 2.237)} mph)` }); }
   }
   let last = performance.now();
   function frame(now) {
@@ -102,7 +109,7 @@ async function boot() {
   }
 
   // for tests and for poking at it from the console
-  const api = window.KART = { d, T, W, drive, props, view, input: input.inp, renderer, stats, sound, fx, kart, reset, stand, held: false,
+  const api = window.KART = { d, T, W, drive, props, view, input: input.inp, renderer, stats, sound, motor, fx, kart, reset, stand, held: false,
     get ratio() { return ratio; },
     // run it by hand, frame by frame: hold(), then run(seconds, { steer, gas, brake, hand } or a function of time)
     hold() { api.held = true; }, run(secs, script, fps = 60) { const n = Math.round(secs * fps); for (let i = 0; i < n; i++) { input.inp.script = typeof script === 'function' ? script(i / fps, d) : script; tick(1 / fps); } renderer.render(scene, view.cam); return { x: d.x, z: d.z, speed: d.speed, beta: d.beta, air: d.air, surf: d.surf, mud: d.mud }; },

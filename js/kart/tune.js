@@ -44,7 +44,7 @@ export const DEFAULTS = {
   camA: { height: 2.75, distance: 4.7, fov: 62 },         // the chase camera
   camB: { height: 15, ahead: 3.5, fov: 50 },            // the top-down camera
   cam: { lean: 1.0, pull: 1.0, shake: 1.0 },             // both: lean into turns, pull back at speed, shake on hard landings
-  sound: { volume: 0.8, engine: 1.0 },
+  sound: { volume: 0.8, engine: 1.0, burnout: 1.0, spray: 1.0, chain: 1.0, recorded: true },   // recorded: the placeholder recordings, where they are there
 };
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -82,7 +82,7 @@ export async function saveTuning() {
 }
 
 // the panel (lil-gui), hidden until Tab or the TUNE button
-export function buildPanel({ onReset, onCamera, onStand, onChange }) {
+export function buildPanel({ onReset, onCamera, onStand, onEngine, onChange }) {
   const gui = new GUI({ title: 'DIRT DOG 212 tuning  (Tab)', width: 310 });
   gui.domElement.id = 'tunePanel';
   const info = { fps: '–', surface: '–', speed: '–', status: '' };
@@ -130,19 +130,25 @@ export function buildPanel({ onReset, onCamera, onStand, onChange }) {
   c.add(T.cam, 'shake', 0, 3, 0.01).name('Landing jolt');
   const so = f('Sound');
   so.add(T.sound, 'volume', 0, 1, 0.01).name('Volume');
-  so.add(T.sound, 'engine', 0, 2, 0.01).name('Engine loudness');
+  so.add(T.sound, 'engine', 0, 2, 0.01).name('Engine');
+  so.add(T.sound, 'burnout', 0, 2, 0.01).name('Burnout squeal');
+  so.add(T.sound, 'spray', 0, 2, 0.01).name('Gravel and mud');
+  so.add(T.sound, 'chain', 0, 3, 0.01).name('Chain rattle');
+  so.add(T.sound, 'recorded').name('Use the recordings');
 
   const acts = {
     save: async () => { info.status = 'Saving…'; info.status = await saveTuning(); stat.updateDisplay(); },
     reset: () => onReset(),
     camera: () => onCamera(),
     stand: () => onStand(),
+    engine: () => onEngine(),
     defaults: () => { mergeInto(T, clone(DEFAULTS)); gui.controllersRecursive().forEach((x) => x.updateDisplay()); onChange?.(); },
   };
   gui.add(acts, 'save').name('SAVE these settings to config/go-kart.json');
   const stat = gui.add(info, 'status').name('').disable();
   gui.add(acts, 'reset').name('Reset the kart to the driveway  (R)');
   gui.add(acts, 'stand').name('Stand everything back up  (T)');
+  gui.add(acts, 'engine').name('Engine on or off  (E)');
   gui.add(acts, 'camera').name('Switch camera  (C)');
   gui.add(acts, 'defaults').name('Back to the built-in numbers');
   gui.onChange(() => onChange?.());

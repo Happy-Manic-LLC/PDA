@@ -184,7 +184,7 @@ export function buildKart() {
       chain.offset.x -= d.rearSpeed * dt * 0.1 / R_REAR / 0.04;
       uMud.value += (d.mud - uMud.value) * Math.min(1, dt * 3);
       // it shivers when it idles and buzzes as it revs, like a mower
-      const buzz = 0.0016 + d.revs * 0.0014, tt = performance.now() / 1000;
+      const buzz = d.on === false ? 0 : 0.0016 + d.revs * 0.0014, tt = performance.now() / 1000;
       body.position.y += Math.sin(tt * 71) * buzz; body.rotation.z += Math.sin(tt * 57) * buzz * 0.8;
     },
   };

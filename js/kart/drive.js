@@ -48,7 +48,8 @@ export function createDrive(T, world, on = {}) {
     const speed = Math.hypot(s.vx, s.vz), top = T.engine.topSpeed;
     s.surf = world.surfAt(s.x, s.z); s.rearSurf = world.surfAt(s.x + fx * REAR, s.z + fz * REAR);
     const S = SURF[s.rearSurf], grip = T.grip[GRIP[s.rearSurf]], gripF = T.grip[GRIP[s.surf]];
-    s.gas = inp.gas; s.hand = inp.hand;
+    const gas = inp.dead ? 0 : inp.gas;                      // (dead: the engine is not running)
+    s.gas = gas; s.hand = inp.hand; s.on = !inp.dead;
 
     // the wheel turns toward where you push it, with less lock at speed
     const lock = T.steer.max * (1 - T.steer.highSpeed * clamp(speed / top, 0, 1));
@@ -61,15 +62,15 @@ export function createDrive(T, world, on = {}) {
       const topS = top * S.top;
       s.braking = 0;
       let a = 0;
-      if (inp.gas > 0) a += vf < -0.3 ? T.engine.brake * inp.gas : inp.gas * T.engine.accel * S.power * clamp(1 - (vf / topS) ** 2, 0, 1);
+      if (gas > 0) a += vf < -0.3 ? T.engine.brake * gas : gas * T.engine.accel * S.power * clamp(1 - (vf / topS) ** 2, 0, 1);
       if (inp.brake > 0) {
         if (vf > 0.4) { a -= T.engine.brake * inp.brake * (0.55 + 0.45 * clamp(grip / 9, 0, 1)); s.braking = inp.brake; }
-        else a -= inp.brake * T.engine.accel * 0.6 * clamp(1 - vf / -T.engine.reverse, 0, 1);
+        else if (!inp.dead) a -= inp.brake * T.engine.accel * 0.6 * clamp(1 - vf / -T.engine.reverse, 0, 1);
       }
       if (vf > topS) a -= (vf - topS) * 2.2;                // mud and puddles haul you down
       vf += a * dt;
-      let rub = (0.5 + Math.abs(vf) * S.drag * (inp.gas > 0 ? 0.25 : 1) + (inp.hand ? 4.5 + grip * 0.25 : 0)) * dt;
-      if (Math.abs(vf) <= rub && !(inp.gas > 0 || inp.brake > 0)) vf = 0; else if (Math.abs(vf) > rub) vf -= Math.sign(vf) * rub;
+      let rub = (0.5 + Math.abs(vf) * S.drag * (gas > 0 ? 0.25 : 1) + (inp.hand ? 4.5 + grip * 0.25 : 0)) * dt;
+      if (Math.abs(vf) <= rub && !(gas > 0 || inp.brake > 0)) vf = 0; else if (Math.abs(vf) > rub) vf -= Math.sign(vf) * rub;
       vf -= Math.sin(s.pitch) * T.jump.gravity * 0.45 * dt;             // hills pull
 
       // ---- letting go: hard steering at speed on something loose, or the handbrake anywhere
@@ -87,7 +88,7 @@ export function createDrive(T, world, on = {}) {
       const roll = vf * Math.tan(s.steer) / WHEELBASE;       // where the front wheels point it...
       const wGrip = Math.sign(roll) * Math.min(Math.abs(roll), bite / Math.max(1, Math.abs(vf)));      // ...as far as they can hold
       const most = 0.85 * T.drift.amount * (inp.hand ? 1.4 : 1);                                    // the slide you are asking for
-      let want = push * most + Math.sign(beta) * Math.min(Math.abs(beta), 0.3) * T.drift.hold * 0.6 * inp.gas;
+      let want = push * most + Math.sign(beta) * Math.min(Math.abs(beta), 0.3) * T.drift.hold * 0.6 * gas;
       want = clamp(want, -most * 1.15, most * 1.15);
       const over = Math.abs(beta) > most ? T.drift.catch : 1;
       const wSlide = g * Math.sin(beta) + 3.4 * over * (want - beta);
@@ -101,11 +102,11 @@ export function createDrive(T, world, on = {}) {
       s.latAcc = lerp(s.latAcc, clamp(-(nl - vl) / dt, -30, 30) * -1, ease(14, dt));      // + = pushed to the right
       vl = nl;
       s.beta = beta;
-      const spinTo = inp.hand ? 0 : inp.gas > 0 ? Math.max(vf, inp.gas * topS * (S.loose > 0.5 ? 0.75 : 0.35) * clamp(1.4 - vf / topS, 0, 1)) : vf;
+      const spinTo = inp.hand ? 0 : gas > 0 ? Math.max(vf, gas * topS * (S.loose > 0.5 ? 0.75 : 0.35) * clamp(1.4 - vf / topS, 0, 1)) : vf;
       s.rearSpeed += (spinTo - s.rearSpeed) * ease(12, dt);
     } else {
       s.w *= Math.exp(-0.5 * dt); s.airTime += dt; s.latAcc *= Math.exp(-6 * dt);
-      s.rearSpeed += ((inp.gas > 0 ? top * 1.15 * inp.gas : vf * 0.8) - s.rearSpeed) * ease(3.5, dt);     // the wheels race in the air
+      s.rearSpeed += ((gas > 0 ? top * 1.15 * gas : vf * 0.8) - s.rearSpeed) * ease(3.5, dt);     // the wheels race in the air
     }
     s.longAcc = lerp(s.longAcc, s.air ? 0 : clamp((vf - vfWas) / dt, -25, 25), ease(12, dt));
     s.slide = s.air ? 0 : Math.abs(vl) + Math.max(0, Math.abs(s.rearSpeed - vf) - 1) * 0.55;
@@ -181,7 +182,7 @@ export function createDrive(T, world, on = {}) {
     s.vf = s.vx * fx + s.vz * fz; s.vl = s.vx * -fz + s.vz * fx; s.speed = Math.hypot(s.vx, s.vz);
     if (!s.air && s.speed > 0.8) { if (s.surf === 2) s.mud = Math.min(1, s.mud + dt * 0.075 * clamp(s.speed / 6, 0.2, 1.3)); else if (s.surf === 5) s.mud = Math.min(1, s.mud + dt * 0.12); }
     // the engine: revs follow the back wheels, and it revs up on its own when you blip the gas
-    const revT = clamp(Math.abs(s.rearSpeed) / top, 0, 1.2) * 0.86 + inp.gas * 0.14;
+    const revT = clamp(Math.abs(s.rearSpeed) / top, 0, 1.2) * 0.86 + gas * 0.14;
     s.revs += (revT - s.revs) * ease(revT > s.revs ? 9 : 5, dt);
   }
   return { s, step, reset };

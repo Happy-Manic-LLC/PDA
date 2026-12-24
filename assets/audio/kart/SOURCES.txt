@@ -1,0 +1,23 @@
+Go-kart sounds: PLACEHOLDERS ONLY
+
+Cut from a downloaded YouTube video, "1WD Go-kart w/ Stock Predator 212cc
+Engine | Drifting | Burnout". The sound belongs to whoever made that video.
+Use these only to tune the go-kart test. Replace every file with our own
+recording or with free library sounds (CC0) before anything is released.
+
+All files: mono WAV, 44.1 kHz, peak -1 dB.
+
+kart_engine_idle_loop.wav   2.8 s  idle, loops seamlessly (about 22 firings a second)
+kart_engine_full_loop.wav   2.4 s  full throttle, loops seamlessly (about 37 a second)
+kart_burnout_loop.wav       8.0 s  full throttle with tyre squeal, loops; for drifts and burnouts
+kart_rev_up.wav             3.3 s  one-shot: idle revving up to full throttle
+kart_pull_start.wav         3.7 s  one-shot: a pull, a pause, then the engine catches and idles
+kart_passby.wav             5.8 s  one-shot: the kart driving past at a distance
+
+How to use the engine loops: play the idle and full loops together. As speed
+rises, crossfade from idle to full and raise the playback rate of both
+(idle loop about 1.0 to 1.7, full loop about 0.6 to 1.0), so the two meet
+at the same engine speed.
+
+Not in the video, so still needed: engine shut-off, chain rattle, gravel
+spray, landing thuds, mud splashes.
