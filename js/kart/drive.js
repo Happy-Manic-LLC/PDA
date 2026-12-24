@@ -36,13 +36,14 @@ export function createDrive(T, world, on = {}) {
     air: false, airTime: 0, pitch: 0, roll: 0, surf: 3, rearSurf: 3, gas: 0, braking: 0, hand: false,
     h: 0, hv: 0, p: 0, pv: 0, r: 0, rv: 0,            // the body on its springs: height, pitch, roll
     rearSpeed: 0, slide: 0, latAcc: 0, longAcc: 0, mud: 0, revs: 0,
+    berm: 0, bermTime: 0, burst: 0, bermHigh: 0,     // how much of a banked turn is under it, for how long, the kick coming out, how high up the bank
   };
   let hf = 0, hr = 0, vyf = 0, vyAvg = 0;
   const hits = [];
 
   function reset(p) {
     Object.assign(s, { x: p.x, z: p.z, yaw: p.yaw, vx: 0, vz: 0, vy: 0, w: 0, steer: 0, vf: 0, vl: 0, speed: 0, beta: 0, drift: 0, driftTime: 0, air: false, airTime: 0,
-      h: 0, hv: 0, p: 0, pv: 0, r: 0, rv: 0, rearSpeed: 0, slide: 0, latAcc: 0, longAcc: 0, mud: 0, revs: 0 });
+      h: 0, hv: 0, p: 0, pv: 0, r: 0, rv: 0, rearSpeed: 0, slide: 0, latAcc: 0, longAcc: 0, mud: 0, revs: 0, berm: 0, bermTime: 0, burst: 0, bermHigh: 0 });
     const v = p.speed || 0; s.vx = Math.sin(s.yaw) * v; s.vz = Math.cos(s.yaw) * v; s.rearSpeed = v;
     const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw);
     hf = world.heightAt(s.x + fx * FRONT, s.z + fz * FRONT); hr = world.heightAt(s.x + fx * REAR, s.z + fz * REAR);
@@ -54,6 +55,12 @@ export function createDrive(T, world, on = {}) {
     let vf = s.vx * fx + s.vz * fz, vl = s.vx * rx + s.vz * rz;
     const boost = inp.dead ? 0 : inp.boost || 0, speed = Math.hypot(s.vx, s.vz), base = T.engine.topSpeed, top = base * (1 + T.turbo.speed * boost), pull = T.engine.accel * (1 + T.turbo.power * boost);
     s.surf = world.surfAt(s.x, s.z); s.rearSurf = world.surfAt(s.x + fx * REAR, s.z + fz * REAR);
+    // ---- a berm: the bank under the wheels pushes the kart round the corner
+    const B = !s.air && world.bermAt ? world.bermAt(s.x, s.z) : null, bk = B ? B.k : 0, riding = bk > 0.3 && speed > 5;
+    s.berm += (bk - s.berm) * ease(bk > s.berm ? 14 : 7, dt); s.bermHigh = B ? clamp(B.t, 0, 1.4) : 0;
+    if (riding) s.bermTime += dt;
+    else if (s.bermTime > 0 && !s.air) { if (bk < 0.12) { if (s.bermTime > 0.4) { s.burst = clamp(s.bermTime / 1.1, 0.35, 1); on.burst?.(s.burst); } s.bermTime = 0; } }
+    s.burst = Math.max(0, s.burst - dt * 1.7);
     const S = SURF[s.rearSurf], grip = T.grip[GRIP[s.rearSurf]], gripF = T.grip[GRIP[s.surf]];
     const gas = inp.dead ? 0 : inp.gas;                      // (dead: the engine is not running)
     s.gas = gas; s.hand = inp.hand; s.on = !inp.dead;
@@ -66,7 +73,7 @@ export function createDrive(T, world, on = {}) {
 
     if (!s.air) {
       // ---- engine and brakes, along the heading
-      const topS = top * S.top;
+      const topS = top * lerp(S.top, 1.02, clamp(bk * 1.4, 0, 1)) + s.burst * T.berm.burst;
       s.braking = 0;
       let a = 0;
       const steep = sst(0.42, 0.53, Math.sin(s.pitch));                 // a hill climb: gravity takes over from the engine
@@ -76,6 +83,7 @@ export function createDrive(T, world, on = {}) {
         if (vf > 0.4) { a -= T.engine.brake * inp.brake * (0.55 + 0.45 * clamp(grip / 9, 0, 1)); s.braking = inp.brake; }
         else if (!inp.dead) a -= inp.brake * T.engine.accel * 0.6 * clamp(1 - vf / -T.engine.reverse, 0, 1);
       }
+      a += s.burst * T.berm.burst * 2.6;                    // the kick out of a berm
       if (vf > topS) a -= (vf - topS) * (s.rearSurf === 8 ? 2.4 * T.woods.creek : S.drag > 1 ? 2.2 : S.drag > 0.8 ? 1.5 : 0.9);                // mud and puddles haul you down; off the turbo it eases back
       if (inp.seized) a -= Math.sign(vf) * Math.min(Math.abs(vf) * 1.5, 1.6 + Math.abs(vf) * 0.42);        // blown up: the engine drags the kart to a stop
       vf += a * dt;
@@ -85,16 +93,17 @@ export function createDrive(T, world, on = {}) {
 
       // ---- letting go: hard steering at speed on something loose, or the handbrake anywhere
       const beta = speed > 0.6 && vf > -1 ? Math.atan2(-vl, Math.abs(vf)) : 0;
-      const start = (inp.hand && speed > 3.5 && Math.abs(push) > 0.15) || (S.loose > 0.5 && Math.abs(push) > T.drift.trigger && speed > 5 && vf > 0);
+      const start = (inp.hand || bk < 0.35) && ((inp.hand && speed > 3.5 && Math.abs(push) > 0.15) || (S.loose > 0.5 && Math.abs(push) > T.drift.trigger && speed > 5 && vf > 0));
+      if (bk > 0.35 && !inp.hand) s.drift = Math.max(0, s.drift - dt * 3 * T.berm.hold);
       if (start) s.drift = Math.min(1, s.drift + dt * (inp.hand ? 6 : 3.6));
       else if (Math.abs(beta) < 0.16 || S.loose < 0.5 || speed < 3) s.drift = Math.max(0, s.drift - dt * (S.loose < 0.5 ? 4 : 2.6));
       else s.drift = Math.max(0, s.drift - dt * 0.35);     // still sideways: the slide carries on
       s.driftTime = s.drift > 0.5 && Math.abs(beta) > 0.2 ? s.driftTime + dt : 0;
 
       // ---- turning
-      let g = grip * (1 - T.drift.letGo * s.drift * (0.35 + 0.65 * S.loose));
+      let g = (grip + 7 * bk * T.berm.hold) * (1 - T.drift.letGo * s.drift * (0.35 + 0.65 * S.loose));
       if (inp.hand) g *= lerp(1, T.drift.handbrake, clamp(speed / 5, 0, 1)) * 1.6;
-      const bite = 5 + 1.3 * gripF;                          // the most the front wheels can pull sideways (m/s²)
+      const bite = 5 + 1.3 * gripF + 13 * bk * T.berm.hold;                          // the most the front wheels can pull sideways (m/s²)
       const roll = vf * Math.tan(s.steer) / WHEELBASE;       // where the front wheels point it...
       const wGrip = Math.sign(roll) * Math.min(Math.abs(roll), bite / Math.max(1, Math.abs(vf)));      // ...as far as they can hold
       const most = 0.85 * T.drift.amount * (inp.hand ? 1.4 : 1);                                    // the slide you are asking for
@@ -104,6 +113,16 @@ export function createDrive(T, world, on = {}) {
       const wSlide = g * Math.sin(beta) + 3.4 * over * (want - beta);
       const wT = lerp(wGrip, clamp(wSlide, -4.2, 4.2), s.drift * clamp((speed - 2) / 3, 0, 1));
       s.w += (wT - s.w) * ease(T.steer.response, dt);
+      // it holds its line: nose and speed are both swung along the way the berm runs, easing back down off the lip. Steer
+      // against it, or brake, and it lets you go
+      if (bk > 0.05 && speed > 4 && T.berm.hold > 0) {
+        const go = s.vx * B.tx + s.vz * B.tz < 0 ? -1 : 1, up = clamp((B.t - 0.72) * 0.9, -0.12, 0.5), tx = B.tx * go - B.nx * up, tz = B.tz * go - B.nz * up;
+        let a = s.yaw - Math.atan2(tx, tz); while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2;                      // + = it should turn right
+        const out = -push * B.side * go > 0.25 ? 1 : push * B.side * go > 0.25 ? 0.25 : 0.8, k = clamp(bk * 1.5, 0, 1) * T.berm.hold * out * clamp((speed - 4) / 4, 0, 1);
+        s.yaw -= a * ease(5.5 * k, dt); s.w += clamp(a * 5, -2.4, 2.4) * ease(6 * k, dt) * 0.5;
+        const c = Math.cos(s.yaw), n = Math.sin(s.yaw), sp = Math.hypot(vf, vl), ax = fx * vf + rx * vl, az = fz * vf + rz * vl; let q = Math.atan2(ax, az) - Math.atan2(tx, tz); while (q > Math.PI) q -= Math.PI * 2; while (q < -Math.PI) q += Math.PI * 2;
+        if (vf > 0) { const m = Math.atan2(ax, az) - q * ease(7.5 * k, dt), nx = Math.sin(m) * sp, nz = Math.cos(m) * sp; fx = n; fz = c; rx = -fz; rz = fx; vf = nx * fx + nz * fz; vl = nx * rx + nz * rz; }
+      }
 
       // ---- grip swings the velocity round to the heading; some of the sideways speed is kept as forward speed
       const nl = vl * Math.exp(-g * dt), keep = lerp(0.88, 0.55, s.drift);
@@ -153,9 +172,9 @@ export function createDrive(T, world, on = {}) {
         s.hv += 0.55 * T.susp.bump * clamp(speed / 8, 0.2, 1.2); s.pv += (step > 0.05 ? 1.1 : -0.9) * T.susp.bump * clamp(speed / 8, 0.2, 1);
         s.vx *= 0.97; s.vz *= 0.97; on.bump?.(speed);
       }
-      if (vyf > 1.2 && nf < hf + vyf * dt - 0.5 * G * dt * dt - 0.004) {                        // off the lip of a jump
+      if (s.berm < 0.22 && vyf > 1.2 && nf < hf + vyf * dt - 0.5 * G * dt * dt - 0.004) {                        // off the lip of a jump
         s.air = true; s.airTime = 0; s.vy = vyf * T.jump.height; s.y += s.vy * dt; s.pv += 0.4; on.launch?.(s.vy);
-      } else if (ground < s.y - 0.035) { s.air = true; s.airTime = 0; s.vy = 0; }                  // off a curb
+      } else if (ground < s.y - (s.berm > 0.22 ? 0.12 : 0.035)) { s.air = true; s.airTime = 0; s.vy = 0; }                  // off a curb
       else {
         const vA = clamp((ground - s.y) / dt, -speed * 0.7, speed * 0.7);
         if (stepUp <= 0.05) { s.hv -= clamp(vA - vyAvg, -0.6, 0.6) * 0.45 * T.susp.bump; vyAvg = vA; vyf = lerp(vyf, vNow, ease(60, dt)); }

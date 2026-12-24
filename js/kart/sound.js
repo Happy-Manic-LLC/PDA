@@ -88,6 +88,12 @@ export function buildSound(T) {
       crunch: buf(2.6, (d, n) => { for (let k = 0; k < 1500; k++) { const v = 0.08 + R() ** 3 * 0.8, tau = 0.0006 + R() * 0.0022; let lp = 0; put(d, (R() * n) | 0, tau * 7, (t) => { const w = R() * 2 - 1; lp += (w - lp) * 0.45; return v * (w - lp * 0.7) * Math.exp(-t / tau); }); } for (let k = 0; k < 13; k++) { const f = 700 + R() * 900, r = ring([f, f * 2.3], 0.006); put(d, (R() * n) | 0, 0.05, (t) => 0.75 * (r(t) + (R() - 0.5) * 2 * Math.exp(-t / 0.002))); } }),
       // the creek: bubbles over a soft rush
       brook: buf(3.2, (d, n) => { let a = 0, b = 0; for (let i = 0; i < n; i++) { a += ((R() * 2 - 1) - a) * 0.12; b += (a - b) * 0.02; d[i] = (a - b) * 0.55 * Math.min(1, i / 2000, (n - i) / 2000); } for (let k = 0; k < 210; k++) { const f = 350 + R() * 1100, v = 0.05 + R() * 0.16, up = 1 + R() * 5; put(d, (R() * n) | 0, 0.06, (t) => v * Math.sin(6.2832 * f * (1 + up * t) * t) * Math.sin(Math.PI * Math.min(1, t / 0.06)) * Math.exp(-t * 30)); } }),
+      // an empty steel can hit hard: a hollow boom with a rattle in it
+      bin: buf(1.1, (d) => { put(d, 0, 0.03, (t) => (R() * 2 - 1) * Math.exp(-t * 130)); const a = ring([178, 291, 433, 688, 1010, 1520], 0.17); put(d, 0, 1.1, (t) => a(t) * 0.5); const b = ring([96, 143], 0.1); put(d, 0, 0.5, (t) => b(t) * 0.7); for (let k = 0; k < 6; k++) { const q = ring([700 + R() * 600, 1900], 0.012); put(d, ((0.08 + R() * 0.5) * sr) | 0, 0.08, (t) => q(t) * 0.16); } }),
+      // the lid spinning down on its rim: faster and faster, quieter and quieter
+      lid: buf(1.9, (d) => { let at = 0, gap = 0.15; for (let k = 0; k < 34 && at < 1.7; k++) { const v = Math.max(0.05, 1 - at / 1.75), q = ring([842, 1377, 2290, 3480], 0.03 + 0.05 * v); put(d, (at * sr) | 0, 0.16, (t) => q(t) * v * 0.6); at += gap; gap = Math.max(0.022, gap * 0.9); } }),
+      // paper and plastic bags thrown about
+      paper: buf(1.2, (d) => { for (let k = 0; k < 420; k++) { const at = R() ** 1.4 * 1.1, tau = 0.0008 + R() * 0.003, v = (0.15 + R() ** 2 * 0.8) * (1.2 - at); let lp = 0; put(d, (at * sr) | 0, tau * 7, (t) => { const w = R() * 2 - 1; lp += (w - lp) * 0.35; return v * (w - lp) * Math.exp(-t / tau); }); } }),
       // rocks knocking together and tumbling
       clatter: buf(1.1, (d) => { let at = 0; for (let k = 0; k < 13; k++) { const f = 480 + R() * 900, v = (0.5 + R() * 0.5) * (1 - k / 15), r = ring([f, f * 1.83, f * 2.9], 0.009 + R() * 0.008); put(d, (at * sr) | 0, 0.09, (t) => v * (r(t) + (R() - 0.5) * Math.exp(-t / 0.003))); at += 0.02 + R() * 0.12; } }),
       // the gate going down: the crash, chain-link shivering, posts ringing, the sign wobbling away
@@ -196,7 +202,7 @@ export function buildSound(T) {
     // rolling over the ground, stones off the tyres, mud off the tyres
     const G = S.spray, rs = d.rearSurf, wet = rs === 2 || rs === 5, fling = d.air ? 0 : clamp(d.slide / 7), go = clamp(d.speed / 11);
     dirt.g.gain.setTargetAtTime(d.air ? 0 : hard ? go * 0.05 : (go * 0.13 + fling * 0.07) * G, t, 0.05); dirt.f.frequency.setTargetAtTime(wet || rs === 8 ? 300 : rs === 0 || rs === 7 ? 900 : 520, t, 0.08);
-    const grit = d.air ? 0 : rs === 9 ? go * 0.55 + fling * 0.8 : rs === 1 ? go * 0.16 + fling * 0.62 : rs === 6 || rs === 11 ? go * 0.1 + fling * 0.42 : rs === 0 ? fling * 0.13 : 0;
+    const grit = d.air ? 0 : d.berm > 0.3 ? 0.2 + d.berm * go * 0.75 : rs === 9 ? go * 0.55 + fling * 0.8 : rs === 1 ? go * 0.16 + fling * 0.62 : rs === 6 || rs === 11 ? go * 0.1 + fling * 0.42 : rs === 0 ? fling * 0.13 : 0;
     code.gravelLoop.g.setTargetAtTime(grit * G, t, 0.05); code.gravelLoop.rate.setTargetAtTime((rs === 9 ? 0.62 : 0.8) + go * 0.4, t, 0.08);
     // leaves and twigs under the wheels, water over them, branches along the frame
     const Na = S.nature, area = env?.area || 'yard'; code.crunchLoop.g.setTargetAtTime(!d.air && rs === 7 && d.speed > 0.4 ? (0.15 + go * 0.6 + fling * 0.25) * Na : 0, t, 0.05); code.crunchLoop.rate.setTargetAtTime(0.6 + go * 0.75, t, 0.08);
@@ -220,6 +226,8 @@ export function buildSound(T) {
     const k = Math.random() * 4 | 0; if (k === 0) for (let i = 0; i < 3 + Math.random() * 4; i++) note(i * 0.13, 4300, 3300, 0.08); else if (k === 1) { note(0, 3700, 3500, 0.32); note(0.42, 2950, 2850, 0.42); } else if (k === 2) for (let i = 0; i < 9; i++) note(i * 0.055, i % 2 ? 5200 : 4600, i % 2 ? 4700 : 5100, 0.045, 0.7); else { note(0, 2400, 3300, 0.16); note(0.2, 3300, 2500, 0.2); note(0.48, 2700, 3900, 0.12); }
     if (Math.random() < 0.35) setTimeout(() => { try { pan.disconnect(); } catch { /* gone */ } }, 3000);
   }
+  const lidAt = (at, v) => { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = code.lid; s.playbackRate.value = 0.92 + Math.random() * 0.2; g.gain.value = v; s.connect(g).connect(out); s.start(now() + at); };
+  const clink = (at, v) => { const f = 2300 + Math.random() * 1700; tone(f, f * 0.99, v, 0.16, 'sine', at); tone(f * 2.71, f * 2.68, v * 0.5, 0.09, 'sine', at); };
   const ok = () => ac && ac.state === 'running' && !muted, j = () => 0.9 + Math.random() * 0.2;
   const api = {
     load, start, update, tap: null, get recorded() { return !!using(); }, get context() { return ac; }, get levels() { return rec ? Object.fromEntries(['idle', 'full', 'burn'].map((k) => [k, +rec[k].g.value.toFixed(2)]).concat([['rev', rec.rev ? +rec.rev.g.value.toFixed(2) : 0], ['pull', rec.shot ? 1 : 0], ['gravel', +code.gravelLoop.g.value.toFixed(2)], ['mud', +code.mudLoop.g.value.toFixed(2)], ['chain', +code.chainLoop.g.value.toFixed(2)], ['squeal', +squeal.g.gain.value.toFixed(3)], ['whine', +whine.a.g.value.toFixed(3)], ['whineHz', Math.round(whine.a.f.value)], ['shrill', +whine.c.g.value.toFixed(3)], ['crunch', +code.crunchLoop.g.value.toFixed(2)], ['brook', +code.brookLoop.g.value.toFixed(2)], ['scrape', +scrape.g.gain.value.toFixed(2)], ['echoWoods', +echo.woods.g.gain.value.toFixed(2)], ['echoQuarry', +echo.quarry.g.gain.value.toFixed(2)]])) : null; }, toggle() { muted = !muted; return muted; },
@@ -230,6 +238,10 @@ export function buildSound(T) {
       if (rec) go(); else decoding?.then(go); return CATCH;
     },
     cut() { if (rec) { fade(rec.shot, 0.06); rec.shot = null; } if (ok()) shot(code.cut, 0.8 * T.sound.engine); },
+    // the shove out of a berm: a rush of air and dirt
+    burst(k) { if (!ok()) return; hiss(500, 1900, 0.8, 0.4 * k, 0.4); hiss(260, 120, 0.7, 0.5 * k, 0.28, 'lowpass'); },
+    // a trash can going: the hollow bang, the lid off on its rim, paper, bottles
+    bin(v) { if (!ok()) return; shot(code.bin, 0.55 + 0.6 * v, 0.95 + Math.random() * 0.12); shot(code.paper, 0.35 + 0.3 * v, 0.9 + Math.random() * 0.25); lidAt(0.32 + Math.random() * 0.2, 0.35 + 0.3 * v); for (let i = 0; i < 3 + v * 4; i++) clink(0.12 + Math.random() * 0.9, 0.12 + 0.12 * v); },
     snap(v) { if (ok()) shot(code.crack, 0.9 * v * T.sound.nature, 0.9 + Math.random() * 0.25); }, rustle(v) { if (!ok()) return; v *= T.sound.nature; hiss(2600, 4200, 0.5, 0.36 * v, 0.24); hiss(5200, 2800, 0.6, 0.2 * v, 0.32, 'bandpass', 0.06); },
     stones(v) { if (ok()) shot(code.clatter, 0.55 * v * T.sound.spray, 0.75 + Math.random() * 0.5); }, smash() { if (ok()) shot(code.gate, 1.1); },
     // letting go of the turbo dumps its air: a quick fluttering sneeze
@@ -241,6 +253,10 @@ export function buildSound(T) {
     bump(s) { if (!ok()) return; const v = clamp(s / 12); shot(code.thud, 0.15 + v * 0.4, 1.45 + Math.random() * 0.15); },
     knock(kind, v) {
       if (!ok()) return; v = Math.min(1, v);
+      if (kind === 'lid') { lidAt(0, 0.28 * v); return; }
+      if (kind === 'glass') { clink(0, 0.2 * v); return; }
+      if (kind === 'paper') { hiss(3200, 1900, 0.6, 0.16 * v, 0.09); return; }
+      if (kind === 'tin') { const f = 1150 * j(); tone(f, f * 0.96, 0.13 * v, 0.07, 'triangle'); hiss(3600, 2200, 1.4, 0.13 * v, 0.05); return; }
       if (kind === 'machine') { shot(code.clang, 0.35 + 0.75 * v, 0.92 + Math.random() * 0.16); return; }
       if (kind === 'stone' || kind === 'rock') { shot(code.clatter, (kind === 'rock' ? 0.75 : 0.45) * v, (kind === 'rock' ? 0.6 : 1) + Math.random() * 0.3); if (kind === 'rock') tone(130, 60, 0.7 * v, 0.12); return; }
       if (kind === 'gate' || kind === 'chain') { shot(code.gate, 0.34 * v, 1.25 + Math.random() * 0.2); return; }

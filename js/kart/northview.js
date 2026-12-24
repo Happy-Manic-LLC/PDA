@@ -7,11 +7,11 @@ import { Parts, place, canvasTex, rng } from './mesh.js';
 import * as L from './north.js';
 
 const { N, TW, RW } = L, CELL = 32, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), sst = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
-const NOISE = `float dh(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+const SUNNY = L.clearings.map((c) => `vec3(${c.x.toFixed(1)}, ${c.z.toFixed(1)}, ${c.r.toFixed(1)})`), NOISE = `float dh(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float dn(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(dh(i), dh(i + vec2(1, 0)), f.x), mix(dh(i + vec2(0, 1)), dh(i + vec2(1, 1)), f.x), f.y); }`;
 // the same light and shade, for the kart: 0.62 (shade) to 1.12 (a patch of sun)
 const h2 = (x, y) => { x = x * 123.34 % 1; y = y * 456.21 % 1; if (x < 0) x++; if (y < 0) y++; const q = x * (x + 45.32) + y * (y + 45.32); x += q; y += q; return (x * y) % 1; };
-export const shadeAt = (x, z, t) => { const n = (px, py) => { const i = Math.floor(px), j = Math.floor(py), f = px - i, g = py - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g); return (h2(i, j) * (1 - u) + h2(i + 1, j) * u) * (1 - v) + (h2(i, j + 1) * (1 - u) + h2(i + 1, j + 1) * u) * v; }; return 0.62 + 0.5 * sst(0.45, 0.68, n(x * 0.42 + t * 0.05, z * 0.42) * 0.65 + n(x * 1.3, z * 1.3 + t * 0.09) * 0.35); };
+export const shadeAt = (x, z, t) => { let open = 0; for (const c of L.clearings) open = Math.max(open, sst(c.r + 1, c.r - 3.5, Math.hypot(x - c.x, z - c.z))); if (open > 0.95) return 1.1; const n = (px, py) => { const i = Math.floor(px), j = Math.floor(py), f = px - i, g = py - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g); return (h2(i, j) * (1 - u) + h2(i + 1, j) * u) * (1 - v) + (h2(i, j + 1) * (1 - u) + h2(i + 1, j + 1) * u) * v; }; return Math.max(open * 1.1, 0.62 + 0.5 * sst(0.45, 0.68, n(x * 0.42 + t * 0.05, z * 0.42) * 0.65 + n(x * 1.3, z * 1.3 + t * 0.09) * 0.35)); };
 
 export function buildNorth(scene, { phone, leafMat, mat, on }) {
   const root = new THREE.Group(); scene.add(root);
@@ -24,36 +24,46 @@ export function buildNorth(scene, { phone, leafMat, mat, on }) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWp; uniform float uTime;\n${NOISE}`).replace('#include <color_fragment>', `#include <color_fragment>
       { float w = smoothstep(-137.0, -131.0, vWp.z) * smoothstep(-27.0, -34.0, vWp.z);                     // light coming through the leaves, moving a little
         float n = dn(vWp.xz * 0.42 + vec2(uTime * 0.05, 0.0)) * 0.65 + dn(vWp.xz * 1.3 + vec2(0.0, uTime * 0.09)) * 0.35, k = smoothstep(0.45, 0.68, n);
+        ${SUNNY.map((v) => `k = max(k, 0.94 * smoothstep(${v}.z + 1.0, ${v}.z - 3.5, distance(vWp.xz, ${v}.xy)));`).join('\n        ')}                    // full sun in the clearings
         diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.56, 0.63, 0.66), vec3(1.22, 1.14, 0.92), k), w); }`); };
-  const col = Object.fromEntries(Object.entries({ leaf1: '#645b33', leaf2: '#7a6135', leaf3: '#55642e', trail: '#b08d62', trail2: '#96754d', creek: '#5e5a48', gravel: '#a89d8b', gravel2: '#93897a', road: '#b7a488', rock: '#8e877c', rock2: '#6f6a62', rock3: '#a59a86', ledge: '#8b8a52', mud: '#5b4630', dark: '#3f3a24', grass: '#7d9440' }).map(([k, v]) => [k, new THREE.Color(v)]));
+  const col = Object.fromEntries(Object.entries({ leaf1: '#645b33', leaf2: '#7a6135', leaf3: '#55642e', trail: '#b08d62', trail2: '#96754d', creek: '#5e5a48', gravel: '#a89d8b', gravel2: '#93897a', road: '#b7a488', rock: '#8e877c', rock2: '#6f6a62', rock3: '#a59a86', ledge: '#8b8a52', mud: '#5b4630', dark: '#3f3a24', grass: '#7d9440', meadow: '#8f9a4c', berm: '#a97f52' }).map(([k, v]) => [k, new THREE.Color(v)]));
   const nz2 = (x, z) => Math.sin(x * 1.31 + z * 0.7) * Math.sin(z * 1.77 - x * 0.4) * 0.5 + Math.sin(x * 3.7) * Math.sin(z * 4.1) * 0.3 + (R() - 0.5) * 0.5;
   function colour(x, z, y, slope, c) {
     const q = nz2(x, z);
     if (z > N.gateZ) {
       c.copy(q > 0.15 ? col.leaf2 : q < -0.2 ? col.leaf3 : col.leaf1).lerp(col.dark, clamp(0.25 - q * 0.3)); const d = L.trailDist(x, z), on = sst(TW / 2 + 0.55, TW / 2 - 0.35, d); if (on > 0) c.lerp(C.copy(col.trail).lerp(col.trail2, clamp(0.5 + q)), on);
+      const cl = L.clearAt(x, z); if (cl > 0) c.lerp(C.copy(col.meadow).lerp(col.trail, clamp(0.35 + q * 0.7)), cl * (1 - on * 0.8));
+      for (const J of L.nJumps) if (J.small && J.z > N.gateZ) { const dx = x - J.x, dz = z - J.z, u = dx * J.tx + dz * J.tz, v = Math.abs(-dx * J.tz + dz * J.tx), m = sst(J.hw + 1, J.hw, v) * sst(-15, -12, u) * sst(13, 9, u); if (m > 0) c.lerp(C.copy(col.trail).lerp(col.trail2, clamp(0.5 + q)), m); }
       const w = sst(3.0, 1.3, L.creekDist(x, z)); if (w > 0) c.lerp(col.creek, w * 0.85); if (z > -31) c.lerp(col.grass, (1 - on) * sst(-31, -28.3, z));
     } else {
       const e = L.pit(x, z), wall = sst(-160, -174, z), floor = sst(3, -1, e); c.copy(q > 0 ? col.leaf1 : col.leaf3); c.lerp(C.copy(col.ledge).lerp(col.gravel2, clamp(0.45 + q * 0.6)), wall);
       if (floor > 0) c.lerp(C.copy(col.gravel).lerp(col.gravel2, clamp(0.5 + q)), floor); const r = sst(RW / 2 + 0.8, RW / 2 - 0.8, L.ringDist(x, z)); if (r > 0) c.lerp(C.copy(col.road).lerp(col.gravel, clamp(0.3 + q * 0.5)), r * 0.85);
       const s = L.surfN(x, z); if (s === L.GRAVEL && e > 0) c.copy(col.road).lerp(col.gravel, clamp(0.5 + q)); if (s === L.MUD || s === L.PUDDLE) c.copy(col.mud); else if (s === L.ROCK && e < 0) c.copy(col.rock3);
-      const st = sst(0.85, 1.5, slope); if (st > 0) { const band = Math.sin(y * 3.3 + Math.sin(x * 0.4) * 0.8 + z * 0.1) * 0.5 + 0.5; c.lerp(C.copy(col.rock2).lerp(col.rock3, clamp(band * 0.7 + q * 0.5 + 0.1)), st); }
+      const li = sst(L.LW / 2 + 0.5, L.LW / 2 - 0.5, L.lineDist(x, z)); if (li > 0 && e < 2 && s !== L.MUD && s !== L.PUDDLE) c.lerp(C.copy(col.road).lerp(col.trail, 0.35 + q * 0.2), li * 0.8);
+      const st = L.bermAt(x, z) ? 0 : sst(0.85, 1.5, slope); if (st > 0) { const band = Math.sin(y * 3.3 + Math.sin(x * 0.4) * 0.8 + z * 0.1) * 0.5 + 0.5; c.lerp(C.copy(col.rock2).lerp(col.rock3, clamp(band * 0.7 + q * 0.5 + 0.1)), st); }
     }
+    // berms: fresh packed dirt, darker where wheels have worn the bank
+    { const b = L.bermAt(x, z); if (b && b.h > 0.02) c.lerp(C.copy(col.berm).lerp(col.trail2, clamp(0.25 + q * 0.4 + 0.45 * Math.exp(-(((b.t - 0.62) / 0.16) ** 2)))), sst(0.02, 0.2, b.h)); }
     return c;
   }
   function tile(ch, half) {
     const st = 0.5, x0 = ch.x0, z0 = ch.z0 + half * CELL / 2, w = Math.round(Math.min(CELL, N.x1 - x0) / st), h = Math.round(Math.min(CELL / 2, N.z1 - z0) / st); if (w < 1 || h < 1) return;
-    const n = (w + 1) * (h + 1), P = new Float32Array(n * 3), Nn = new Float32Array(n * 3), K = new Float32Array(n * 3), U = new Float32Array(n * 2), idx = new Uint16Array(w * h * 6), c = new THREE.Color(), dark = ch.solid; let k = 0;
+    const n0 = (w + 1) * (h + 1), rim = []; for (let i = 0; i < w; i++) rim.push(i); for (let j = 0; j < h; j++) rim.push(j * (w + 1) + w); for (let i = w; i > 0; i--) rim.push(h * (w + 1) + i); for (let j = h; j > 0; j--) rim.push(j * (w + 1));
+    const n = n0 + rim.length, P = new Float32Array(n * 3), Nn = new Float32Array(n * 3), K = new Float32Array(n * 3), U = new Float32Array(n * 2), idx = new Uint16Array(w * h * 6), c = new THREE.Color(), dark = ch.solid; let k = 0;
     for (let j = 0; j <= h; j++) for (let i = 0; i <= w; i++, k++) {
       const x = x0 + i * st, z = z0 + j * st, y = L.groundN(x, z), gx = L.groundN(x + 0.4, z) - L.groundN(x - 0.4, z), gz = L.groundN(x, z + 0.4) - L.groundN(x, z - 0.4), l = Math.hypot(gx, 0.8, gz);
       P.set([x, y, z], k * 3); Nn.set([-gx / l, 0.8 / l, -gz / l], k * 3); U.set([x / 5, z / 5], k * 2); colour(x, z, y, Math.hypot(gx, gz) / 0.8, c);
       let ao = 1; for (const t of dark) { const d = (t.x - x) ** 2 + (t.z - z) ** 2, r = t.r; if (d < r * r) ao = Math.min(ao, 0.5 + 0.5 * Math.sqrt(d) / r); } K.set([c.r * ao, c.g * ao, c.b * ao], k * 3);
     }
+    // a skirt hanging off the edge, so no light shows between a near square and a coarser far one
+    rim.forEach((v, q) => { const o = (n0 + q) * 3; for (let e = 0; e < 3; e++) { P[o + e] = P[v * 3 + e] - (e === 1 ? 0.9 : 0); Nn[o + e] = Nn[v * 3 + e]; K[o + e] = K[v * 3 + e]; } U[(n0 + q) * 2] = U[v * 2]; U[(n0 + q) * 2 + 1] = U[v * 2 + 1]; });
+    const skirt = (st2) => { const o = []; for (let q = 0; q < rim.length; q += st2) { const r2 = (q + st2) % rim.length, a = rim[q], b = rim[r2], c = n0 + q, e = n0 + r2; o.push(a, b, c, b, e, c, a, c, b, b, c, e); } return o; };
     k = 0; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const a = j * (w + 1) + i, b = a + w + 1; idx.set([a, b, a + 1, a + 1, b, b + 1], k); k += 6; }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(Nn, 3)); g.setAttribute('color', new THREE.BufferAttribute(K, 3)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); g.setIndex(new THREE.BufferAttribute(idx, 1));
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(Nn, 3)); g.setAttribute('color', new THREE.BufferAttribute(K, 3)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); g.setIndex(new THREE.BufferAttribute(Uint16Array.from([...idx, ...skirt(1)]), 1));
     const m = new THREE.Mesh(g, ground); m.receiveShadow = true;
     // far off, the same points with a quarter of the triangles
     const co = new Uint16Array((w >> 1) * (h >> 1) * 6); k = 0; for (let j = 0; j < h; j += 2) for (let i = 0; i < w; i += 2) { const a = j * (w + 1) + i, b = a + 2 * (w + 1); co.set([a, b, a + 2, a + 2, b, b + 2], k); k += 6; }
-    const gf = new THREE.BufferGeometry(); for (const q of ['position', 'normal', 'color', 'uv']) gf.setAttribute(q, g.attributes[q]); gf.setIndex(new THREE.BufferAttribute(co, 1)); const mf = new THREE.Mesh(gf, ground); mf.visible = false; ch.group.add(m, mf); ch.fine.push(m); ch.coarse.push(mf);
+    const gf = new THREE.BufferGeometry(); for (const q of ['position', 'normal', 'color', 'uv']) gf.setAttribute(q, g.attributes[q]); gf.setIndex(new THREE.BufferAttribute(Uint16Array.from([...co, ...skirt(2)]), 1)); const mf = new THREE.Mesh(gf, ground); mf.visible = false; ch.group.add(m, mf); ch.fine.push(m); ch.coarse.push(mf);
   }
 
   // ---------------------------------------------------------------- the shapes that repeat
@@ -95,7 +105,7 @@ export function buildNorth(scene, { phone, leafMat, mat, on }) {
   // ---------------------------------------------------------------- the made things
   const W = new Parts(), Qy = new Parts(), gy = (x, z) => L.groundN(x, z);
   // the fallen logs over the jump on the trail
-  { const J = L.nJumps[0], a = Math.atan2(J.tx, J.tz); for (const [u, y, r] of [[0.75, 0.52, 0.3], [1.22, 0.4, 0.27]]) { const x = J.x + J.tx * u, z = J.z + J.tz * u; W.cyl(r, r * 1.08, 6.4, '#7b5d42', place(x, gy(J.x - J.tx * 5, J.z - J.tz * 5) + y, z, 0, a, 0).multiply(place(0, 0, 0, 0, 0, Math.PI / 2)), 10); for (const s of [-3.21, 3.21]) W.cyl(r * 0.92, r * 0.92, 0.03, '#c9a473', place(x, gy(J.x - J.tx * 5, J.z - J.tz * 5) + y, z, 0, a, 0).multiply(place(s, 0, 0, 0, 0, Math.PI / 2)), 10); } }
+  { const J = L.nJumps[0], a = Math.atan2(J.tx, J.tz); for (const [u, y, r] of [[0.75, 0.52, 0.3], [1.22, 0.4, 0.27]]) { const x = J.x + J.tx * u, z = J.z + J.tz * u; W.cyl(r, r * 1.08, 4.3, '#7b5d42', place(x, gy(J.x - J.tx * 5, J.z - J.tz * 5) + y, z, 0, a, 0).multiply(place(0, 0, 0, 0, 0, Math.PI / 2)), 10); for (const s of [-2.16, 2.16]) W.cyl(r * 0.92, r * 0.92, 0.03, '#c9a473', place(x, gy(J.x - J.tx * 5, J.z - J.tz * 5) + y, z, 0, a, 0).multiply(place(s, 0, 0, 0, 0, Math.PI / 2)), 10); } }
   // the roots you can see: knobbly ridges running out from the big trees and over the trail
   for (const r of L.roots) { const pts = []; for (let k = -3; k <= 3; k++) { const v = k / 3 * r.l, x = r.x - r.tz * v + r.tx * Math.sin(k * 2.1) * 0.06, z = r.z + r.tx * v + r.tz * Math.sin(k * 2.1) * 0.06; pts.push([x, gy(x, z) + r.h * 0.45 - (Math.abs(k) === 3 ? 0.06 : 0), z]); } W.tube(pts, 0.062 + r.h * 0.2, '#6a4f39', false, 9, 5); }
   // the tree fort: a platform round the trunk, rails, a crooked roof

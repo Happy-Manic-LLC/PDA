@@ -62,6 +62,8 @@ export const DEFAULTS = {
     shudder: 1.0,         // how much the kart shakes near the red
   },
   woods: { roots: 1.0, creek: 1.0 },                     // how big the roots are, how hard the creek drags
+  berm: { hold: 1.0, burst: 3.2 },                      // how strongly a bank holds the kart to its line; the kick coming out (m/s)
+  trash: { bits: 1.0, power: 1.0 },                     // how much trash is in a can, how hard it flies
   quarry: { hill: 1.25, smash: 7, spray: 1.0 },          // how hard the steep hills pull you back; speed needed to break the gate; how much gravel flies
   sound: { volume: 0.8, engine: 1.0, burnout: 1.0, squeal: 0.5, turbo: 1.0, nature: 1.0, echo: 1.0, spray: 1.0, chain: 1.0, recorded: true },   // recorded: the placeholder recordings, where they are there
 };
@@ -127,9 +129,11 @@ export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onCh
   tu.add(T.turbo, 'shudder', 0, 3, 0.01).name('Shudder near the red');
   const g = f('Grip on each surface', true);
   for (const k of Object.keys(T.grip)) g.add(T.grip, k, 0.2, 20, 0.05).name(k[0].toUpperCase() + k.slice(1));
-  const wo = f('Woods and quarry');
+  const wo = f('Woods and quarry', true);
   wo.add(T.woods, 'roots', 0, 2.5, 0.01).name('Roots: how big');
   wo.add(T.woods, 'creek', 0, 4, 0.01).name('Creek: how hard it drags');
+  wo.add(T.berm, 'hold', 0, 2.5, 0.01).name('Berms: how hard they hold');
+  wo.add(T.berm, 'burst', 0, 10, 0.1).name('Berms: kick coming out');
   wo.add(T.quarry, 'hill', 0.4, 2, 0.01).name('Steep hills pull back');
   wo.add(T.quarry, 'smash', 0, 16, 0.1).name('Speed to smash the gate');
   wo.add(T.quarry, 'spray', 0, 3, 0.01).name('Gravel thrown');
@@ -164,6 +168,9 @@ export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onCh
   c.add(T.cam, 'lean', 0, 3, 0.01).name('Lean into turns');
   c.add(T.cam, 'pull', 0, 3, 0.01).name('Pull back at speed');
   c.add(T.cam, 'shake', 0, 3, 0.01).name('Landing jolt');
+  const tr = f('Trash cans');
+  tr.add(T.trash, 'bits', 0, 2, 0.01).name('Trash in each can');
+  tr.add(T.trash, 'power', 0, 3, 0.01).name('How hard it bursts');
   const so = f('Sound');
   so.add(T.sound, 'volume', 0, 1, 0.01).name('Volume');
   so.add(T.sound, 'engine', 0, 2, 0.01).name('Engine');

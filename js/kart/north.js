@@ -10,37 +10,80 @@ export const N = { x0: -96, x1: 64, z0: -244, z1: -28, res: 0.5, gateZ: -135, wx
 const nx = Math.round((N.x1 - N.x0) / N.res) + 1, nz = Math.round((N.z1 - N.z0) / N.res) + 1;
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), sst = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, lerp = (a, b, t) => a + (b - a) * t;
 
-// ---------------------------------------------------------------- the paths (map pixels → metres)
-const WP = ([px, py]) => [(px - 594) * 0.105, -25 - (905 - py) * 0.2037], QP = ([px, py]) => [(px - 621) * 0.15, -140 - (360 - py) * 0.297];
+// ---------------------------------------------------------------- the paths (metres: x runs right, z toward the street)
+// The woods' trail: out of the yard, a berm round to the creek, a straight with rollers, a big berm on the left, back past
+// the first clearing over the log, a berm on the right, a long turbo straight, a berm on the left, and up to the gate.
+// It keeps the map's order of things but sweeps where the map wriggles, so it can be driven flat out.
 function curve(pts, closed, step) {
   const c = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z)), closed, 'centripetal'), n = Math.round(c.getLength() / step), P = c.getSpacedPoints(n).map((v) => ({ x: v.x, z: v.z }));
   if (closed) P.pop();
   P.forEach((p, i) => { const a = P[closed ? (i + 1) % P.length : Math.min(P.length - 1, i + 1)], b = P[closed ? (i - 1 + P.length) % P.length : Math.max(0, i - 1)], l = Math.hypot(a.x - b.x, a.z - b.z) || 1; p.tx = (a.x - b.x) / l; p.tz = (a.z - b.z) / l; p.s = i * step; });
   return P;
 }
-export const trail = curve([[768, 928], [768, 905], [774, 874], [822, 850], [790, 820], [700, 836], [640, 824], [585, 800], [470, 776], [330, 778], [236, 756], [250, 716], [370, 704], [520, 724], [640, 738], [694, 700], [630, 662], [520, 660], [440, 664], [330, 676], [220, 692], [145, 655], [180, 610], [300, 590], [420, 606], [530, 582], [650, 574], [744, 560], [748, 520], [645, 505], [590, 474], [640, 444], [716, 436], [728, 408], [690, 390], [685, 365], [685, 345]].map(WP), false, 0.8);
-export const creek = curve([[1080, 600], [935, 648], [865, 700], [800, 758], [700, 786], [585, 802], [480, 828], [380, 856], [240, 852], [60, 872]].map(WP), false, 0.9);
-export const ring = curve([[9.6, -146], [2, -150.5], [-20, -152], [-43, -154.5], [-62, -159], [-70.5, -167.5], [-57, -174.5], [-35, -178.5], [-11.5, -177.5], [6, -173], [24, -174.5], [38, -169], [36, -160], [21, -156]], true, 0.9);
-export const TW = 3.3, RW = 6.4;                                     // how wide the trail and the quarry's road are
+export const trail = curve([[18.3, -20.3], [18.3, -26], [19.4, -32], [24.5, -38], [31, -44], [33.6, -51.5], [29.5, -59], [20, -63], [6, -63.6], [-10, -63.4], [-26, -63], [-37, -65], [-44.2, -70.5], [-45.4, -78], [-40, -84.6], [-30, -87], [-16, -87.2], [0, -86.8], [14, -86.2], [27, -86.4], [36, -89.4], [39.6, -96], [36, -103], [26, -106.2], [10, -106.6], [-8, -106.4], [-25, -106.4], [-36.5, -108.2], [-43, -113.6], [-42.6, -120.6], [-35, -125.6], [-22, -126.4], [-7, -124.8], [3, -125], [8.4, -129], [9.6, -135], [9.6, -142]], false, 0.8);
+export const creek = curve([[56, -86], [44, -76.5], [34, -70], [25, -60.5], [14, -52], [2, -46.5], [-12, -42.5], [-26, -38], [-42, -37], [-60, -33]], false, 0.9);
+export const ring = curve([[10, -151.4], [-8, -151], [-26, -151.6], [-43, -153.6], [-60, -157.8], [-69.8, -167], [-61, -176.4], [-43, -179.4], [-26, -179.6], [-9, -178.6], [8, -177], [24, -175.4], [36.6, -170], [38.2, -160.4], [27, -153.6]], true, 0.9);
+// the quarry's playful line: small jumps beside the big ones, then a banked turn round the pond and back onto the road
+export const line2 = curve([[-56, -172.6], [-46, -173.2], [-30, -173.2], [-12, -173], [2, -172.6], [12, -171], [17.6, -165.6], [14.6, -159.4], [4, -155.8]], false, 0.8);
+export const TW = 5.2, RW = 6.4, LW = 3.8;                          // how wide the trail, the quarry's road and that line are
+// where the trees stand back and you can go where you like
+export const clearings = [{ x: -19, z: -88, r: 12.5 }, { x: 13, z: -96.4, r: 11.5 }, { x: -11, z: -116, r: 11.5 }];
+export const clearAt = (x, z) => { let k = 0; for (const c of clearings) k = Math.max(k, sst(c.r + 1.5, c.r - 2, Math.hypot(x - c.x, z - c.z))); return k; };
 
 const near = (P, x, z) => P.reduce((a, q) => ((q.x - x) ** 2 + (q.z - z) ** 2 < (a.x - x) ** 2 + (a.z - z) ** 2 ? q : a));
 const gateP = near(trail, 9.6, N.gateZ); export const gate = { x: gateP.x, z: N.gateZ, w: 5.4 };
-// jumps: the fallen log on the trail, and four big ones round the quarry (len stretches the yard's shape)
-export const nJumps = [{ ...pick(trail, ...WP([478, 662])), h: 0.92, len: 0.9, hw: TW / 2 + 0.2, log: true }, ...[[250, 250, 2.3], [335, 310, 2.1], [545, 232, 2.0], [760, 305, 2.2]].map(([a, b, h]) => ({ ...pick(ring, ...QP([a, b])), h, len: 1.65, hw: RW / 2 }))];
+// jumps: the fallen log on the trail (you can go round it), kickers beside the trail, four big ones round the quarry and a
+// line of little ones next to them. hw = half its width, len stretches the yard's shape, small = you never have to hit it
+const beside = (P, x, z, off, o) => { const p = pick(P, x, z); return { ...p, x: p.x - p.tz * off, z: p.z + p.tx * off, ...o }; };
+const KICK = { h: 0.55, len: 0.5, hw: 1.15, small: true };
+export const nJumps = [{ ...pick(trail, 2, -86.8), h: 0.92, len: 0.9, hw: 1.7, log: true },
+  ...[[-43, -179.4, 2.3], [-4, -178, 2.0], [-28, -151.7, 2.1], [23, -152.6, 2.2]].map(([x, z, h]) => ({ ...pick(ring, x, z), h, len: 1.65, hw: RW / 2 })),
+  beside(trail, -22, -63, -4.6, KICK), beside(trail, 20, -86.3, 4.5, KICK), beside(trail, 8, -106.6, -4.6, { ...KICK, h: 0.62 }), beside(trail, -20, -106.4, 4.7, { ...KICK, h: 0.62 }),
+  ...[-47, -39.5, -32, -24, -16, -7].map((x, i) => ({ ...pick(line2, x, -173), h: [0.4, 0.46, 0.52, 0.56, 0.6, 0.66][i], len: 0.45, hw: LW / 2 - 0.2, small: true }))];
+// rollers: a row of low bumps down one lane of the first straight (the other lane is flat)
+export const rollers = Array.from({ length: 6 }, (_, i) => beside(trail, 9 - i * 4.4, -63.5, -1.35, { h: 0.3, hw: 1.15, r: 1.35 }));
+// berms: curved dirt walls round the outside of a turn, from one point on a path to another. side = +1 when the outside is
+// to the driver's right; w = half the path, so the bank starts inside its edge
+const span = (P, a, b) => { const i = P.indexOf(near(P, ...a)), j = P.indexOf(near(P, ...b)); return i < j ? P.slice(i, j + 1) : [...P.slice(i), ...P.slice(0, j + 1)]; };
+const BIN = 1.7, BOUT = 1.5;                                          // the bank starts this far inside the path's edge and tops out this far beyond it (bin, bout)
+export const berms = [
+  { name: 'creek bend', p: span(trail, [23, -36], [15, -63.2]), side: 1, h: 1.25, w: TW / 2 },
+  { name: 'big left', p: span(trail, [-29, -63.3], [-23, -87.1]), side: -1, h: 1.6, w: TW / 2 },
+  { name: 'far right', p: span(trail, [27, -86.4], [19, -106.4]), side: 1, h: 1.5, w: TW / 2 },
+  { name: 'last left', p: span(trail, [-29, -106.8], [-22, -126.4]), side: -1, h: 1.45, w: TW / 2 },
+  { name: 'hill climb bowl', p: span(ring, [-46, -154], [-68.4, -172]), side: -1, h: 2.3, w: RW / 2 - 0.9, bin: 2.3, bout: 2.5 },
+  { name: 'far bowl', p: span(ring, [36, -170.6], [22, -152.6]), side: -1, h: 1.9, w: RW / 2, bin: 2.7, bout: 1.8 },
+  { name: 'pond turn', p: span(line2, [6, -172.2], [6, -156.4]), side: -1, h: 1.25, w: LW / 2 },
+].map((b) => { let cx = 0, cz = 0; for (const q of b.p) { cx += q.x / b.p.length; cz += q.z / b.p.length; } return { bin: BIN, bout: BOUT, ...b, cx, cz, R: Math.max(...b.p.map((q) => Math.hypot(q.x - cx, q.z - cz))) + b.w + 7.5 }; });
+// where a point is on a berm: how high the dirt is there, how much it is a bank under you (0..1), and which way it runs
+export function bermAt(x, z) {
+  let best = null;
+  for (const b of berms) {
+    if (Math.abs(x - b.cx) > b.R || Math.abs(z - b.cz) > b.R) continue;
+    let bi = 0, bd = 1e9; for (let i = 0; i < b.p.length; i++) { const d = (b.p[i].x - x) ** 2 + (b.p[i].z - z) ** 2; if (d < bd) { bd = d; bi = i; } }
+    const p = b.p[bi], v = (-(x - p.x) * p.tz + (z - p.z) * p.tx) * b.side, along = (x - p.x) * p.tx + (z - p.z) * p.tz, n = b.p.length;
+    if (v < b.w - b.bin || v > b.w + b.bout + 2.4 + b.bin * 0.4 || (bi === 0 && along < -4) || (bi === n - 1 && along > 4)) continue;
+    const i = bi + along / 0.8, end = sst(-1, 6, i) * sst(n, n - 6, i), t = (v - (b.w - b.bin)) / (b.bin + b.bout), h = b.h * end * (t < 1 ? t * t * (1.35 - 0.35 * t) : 1 - sst(1.05, 1.75, t));
+    if (!best || h > best.h) best = { h, k: end * sst(0.06, 0.3, t) * sst(1.35, 1.05, t), t, tx: p.tx, tz: p.tz, side: b.side, nx: -p.tz * b.side, nz: p.tx * b.side, b };
+  }
+  return best;
+}
 function pick(P, x, z) { const p = near(P, x, z); return { x: p.x, z: p.z, tx: p.tx, tz: p.tz }; }
 const prof = (u) => { if (u < -4.2 || u > 2.3) return 0; if (u < 0.9) { const t = (u + 4.2) / 5.1; return Math.pow(t, 1.6) * (1 - 0.15 * (1 - t)); } const t = (u - 0.9) / 1.4; return 1 - t * t * (3 - 2 * t); };
 
 // roots: little ridges across the trail, in bunches beside big trees
 const R0 = rng(77);
-export const roots = []; export const rootSpots = [30, 62, 96, 128, 168, 201, 226, 252].map((s) => Math.min(trail.length - 12, Math.round(s / 0.8))).map((i) => { const p = trail[i], side = R0() < 0.5 ? -1 : 1; for (let k = 0; k < 4; k++) { const off = (k - 1.5) * (0.75 + R0() * 0.35), a = (R0() - 0.5) * 0.7; roots.push({ x: p.x + p.tx * off, z: p.z + p.tz * off, tx: p.tx * Math.cos(a) - p.tz * Math.sin(a), tz: p.tz * Math.cos(a) + p.tx * Math.sin(a), h: 0.075 + R0() * 0.05, l: TW / 2 + 0.7, side }); } return { x: p.x, z: p.z, side, tree: { x: p.x - p.tz * side * (TW / 2 + 1.25), z: p.z + p.tx * side * (TW / 2 + 1.25) } }; });
+export const roots = []; export const rootSpots = [14, 78, 116, 160, 236, 262, 330, 372].map((m) => Math.min(trail.length - 12, Math.round(m / 0.8))).filter((i) => clearAt(trail[i].x, trail[i].z) < 0.1 && !bermAt(trail[i].x - trail[i].tz * 3, trail[i].z + trail[i].tx * 3) && !bermAt(trail[i].x + trail[i].tz * 3, trail[i].z - trail[i].tx * 3)).map((i) => { const p = trail[i], side = R0() < 0.5 ? -1 : 1, ox = p.x - p.tz * side * (TW / 2 + 0.75), oz = p.z + p.tx * side * (TW / 2 + 0.75);
+  // (they reach in over the trail's edge and stop: the middle is clean)
+  for (let k = 0; k < 4; k++) { const off = (k - 1.5) * (0.75 + R0() * 0.35), a = (R0() - 0.5) * 0.5; roots.push({ x: ox + p.tx * off, z: oz + p.tz * off, tx: p.tx * Math.cos(a) - p.tz * Math.sin(a), tz: p.tz * Math.cos(a) + p.tx * Math.sin(a), h: 0.07 + R0() * 0.045, l: 1.45, side }); } return { x: ox, z: oz, side, tree: { x: p.x - p.tz * side * (TW / 2 + 2.5), z: p.z + p.tx * side * (TW / 2 + 2.5) } }; });
 
 // ---------------------------------------------------------------- the quarry's shape
-const Q = { x: -18, z: -170, a: 52, b: 26 }; export const TOP = 13.5;
+const Q = { x: -16, z: -170, a: 60, b: 27 }; export const TOP = 13.5;
 // how far outside the pit's floor a point is, along the line from its middle (negative = on the floor)
 export const pit = (x, z) => { const dx = x - Q.x, dz = z - Q.z, r = Math.hypot(dx / Q.a, dz / Q.b); return r < 1e-3 ? -26 : (r - 1) * Math.hypot(dx, dz) / r; };
-export const pond = { x: -7.6, z: -162.5, rx: 10.5, rz: 5.6, y: -3.0 };
-export const climbs = [[-61, -183.6, -58.5, -203.4], [30, -179.2, 36, -198.2]].map(([x, z, x1, z1]) => { const l = Math.hypot(x1 - x, z1 - z); return { x, z, tx: (x1 - x) / l, tz: (z1 - z) / l, l, hw: 3.3 }; });
-export const piles = [{ x: -25, z: -187.5, r: 4.2, h: 2.3, a: 1 }, { x: 13, z: -183.5, r: 4.6, h: 2.6, a: 1 }, { x: 35.5, z: -156.5, r: 2.8, h: 1.5, a: 1 }, { x: -72, z: -178, r: 2.8, h: 1.4, a: 1 }];
+export const pond = { x: -7.6, z: -162.5, rx: 10, rz: 5, y: -3.0 };
+export const climbs = [[-61, -187.4, -58.5, -207.2], [29, -187.2, 35, -206.2]].map(([x, z, x1, z1]) => { const l = Math.hypot(x1 - x, z1 - z); return { x, z, tx: (x1 - x) / l, tz: (z1 - z) / l, l, hw: 3.3 }; });
+export const piles = [{ x: -24, z: -190, r: 4.2, h: 2.3, a: 1 }, { x: 13.5, z: -187.5, r: 4.4, h: 2.5, a: 1 }, { x: 28.6, z: -164.6, r: 2.8, h: 1.5, a: 1 }, { x: -48, z: -165.5, r: 3, h: 1.5, a: 1 }];
 
 // ---------------------------------------------------------------- distance to the paths, on a grid
 function field(paths, reach) {
@@ -52,7 +95,7 @@ function field(paths, reach) {
   }
   return f;
 }
-const dTrail = field([[trail, false]], 6), dCreek = field([[creek, false]], 6), dRing = field([[ring, true], [[{ x: gate.x, z: -130 }, { x: gate.x, z: -147 }], false]], 7);
+const dTrail = field([[trail, false]], 6), dCreek = field([[creek, false]], 6), dRing = field([[ring, true], [[{ x: gate.x, z: -130 }, { x: gate.x, z: -151 }], false]], 7), dLine = field([[line2, false]], 5);
 const H = new Float32Array(nx * nz), SU = new Uint8Array(nx * nz);
 const roll = (x, z) => (0.34 * Math.sin(x * 0.11 + 1) * Math.sin(z * 0.09) + 0.2 * Math.sin(x * 0.23 - z * 0.17)) * sst(-29, -42, z) * sst(-133, -120, z);
 export const creekY = (x, z) => roll(x, z) - 0.2;
@@ -64,7 +107,9 @@ export const creekY = (x, z) => roll(x, z) - 0.2;
       const dt = dTrail[k], dc = dCreek[k], on = sst(TW / 2 + 0.6, TW / 2 - 0.5, dt);
       h = roll(x, z) - 0.09 * on * sst(-28, -33, z) + (1 - on) * sst(-28, -31, z) * (0.055 * Math.sin(x * 1.7 + z * 0.4) * Math.sin(z * 1.9 - x * 0.5) + 0.05);
       h -= sst(3.4, 0.9, dc) * lerp(0.62, 0.4, on);
-      s = dc < 1.75 ? CREEK : dt < TW / 2 ? TRAIL : LEAVES;
+      const cl = clearAt(x, z); h -= cl * (1 - on) * 0.05 * Math.sin(x * 1.7 + z * 0.4) * Math.sin(z * 1.9 - x * 0.5);          // (a clearing is smoother)
+      s = dc < 1.75 ? CREEK : dt < TW / 2 || cl > 0.45 ? TRAIL : LEAVES;
+      for (const r of rollers) { const dx = x - r.x, dz = z - r.z, u = dx * r.tx + dz * r.tz, v = Math.abs(-dx * r.tz + dz * r.tx); if (Math.abs(u) < 2.2 && v < 2.2) h += r.h * Math.max(0, Math.cos(u / 2.2 * Math.PI / 2)) ** 2 * sst(r.hw + 0.8, r.hw - 0.2, v); }
       if (z > -29.5 && dt >= TW / 2) s = GRASS;
     } else {                                 // ---- the quarry
       const e = pit(x, z), wall = sst(-160, -174, z), dr = dRing[k];
@@ -74,22 +119,28 @@ export const creekY = (x, z) => roll(x, z) - 0.2;
       const pd = Math.hypot((x - pond.x) / pond.rx, (z - pond.z) / pond.rz); h -= 1.05 * sst(1.25, 0.45, pd) * (e < 0 ? 1 : 0);
       s = e < 0.4 ? GRAVEL : wall > 0.3 ? ROCK : dr < RW / 2 ? GRAVEL : LEAVES;
       if (e < 0 && dr > RW / 2 + 1 && Math.sin(x * 0.21 + 2) * Math.sin(z * 0.27) > 0.62) s = ROCK;            // bare rock showing through the floor
+      if (e < 2 && dLine[k] < LW / 2) s = GRAVEL;
       if (pd < 1.28) s = MUD; if (pd < 0.97) s = PUDDLE;
       // the hill climbs: a road straight up the terraces, curving up out of the floor
       for (const c of climbs) { const u = (x - c.x) * c.tx + (z - c.z) * c.tz, v = Math.abs(-(x - c.x) * c.tz + (z - c.z) * c.tx); if (u > -5 && u < c.l + 5 && v < 5.2) { const m = sst(4.9, c.hw, v) * sst(-5, -1.5, u) * sst(c.l + 5, c.l + 1.5, u), base = -1.4, S0 = (TOP - base) / c.l, foot = u < -2.5 ? base : u < 2.5 ? base + S0 * (u + 2.5) ** 2 / 10 : base + S0 * u, hr = Math.min(TOP, u < -2.5 ? lerp(h, base, sst(-5, -2.5, u)) : foot); h = lerp(h, hr, m); if (m > 0.5) s = GRAVEL; } }
     }
-    for (const J of nJumps) { const dx = x - J.x, dz = z - J.z; if (dx * dx + dz * dz > 150) continue; const u = (dx * J.tx + dz * J.tz) / J.len, v = Math.abs(-dx * J.tz + dz * J.tx); h += J.h * prof(u) * sst(J.hw + 1.6, J.hw - 0.4, v); }
+    // the berms: packed dirt, wherever they are
+    { const b = bermAt(x, z); if (b) { h += b.h; if (b.h > 0.03) s = z > N.gateZ && dCreek[k] < 1.75 ? s : TRAIL; } }
+    for (const J of nJumps) { const dx = x - J.x, dz = z - J.z; if (dx * dx + dz * dz > 150) continue; const u = (dx * J.tx + dz * J.tz) / J.len, v = Math.abs(-dx * J.tz + dz * J.tx); h += J.h * prof(u) * sst(J.hw + (J.small ? 0.7 : 1.6), J.hw - (J.small ? 0.15 : 0.4), v); if (J.small && z > N.gateZ && v < J.hw + 0.4 && u > -14 && u < 12) s = TRAIL; }
     H[k] = h; SU[k] = s;
   }
 }());
 
 const bil = (g, x, z) => { let fx = (x - N.x0) / N.res, fz = (z - N.z0) / N.res; fx = clamp(fx, 0, nx - 1.001); fz = clamp(fz, 0, nz - 1.001); const i = fx | 0, j = fz | 0, a = fx - i, b = fz - j, k = j * nx + i; return (g[k] * (1 - a) + g[k + 1] * a) * (1 - b) + (g[k + nx] * (1 - a) + g[k + nx + 1] * a) * b; };
-export const trailDist = (x, z) => bil(dTrail, x, z), creekDist = (x, z) => bil(dCreek, x, z), ringDist = (x, z) => bil(dRing, x, z), groundN = (x, z) => bil(H, x, z);
+export const trailDist = (x, z) => bil(dTrail, x, z), creekDist = (x, z) => bil(dCreek, x, z), ringDist = (x, z) => bil(dRing, x, z), lineDist = (x, z) => bil(dLine, x, z), groundN = (x, z) => bil(H, x, z);
+// room kept clear round the kickers: a run-up and somewhere to land
+const kickRoom = (x, z, w) => nJumps.some((J) => { if (!J.small || J.z < N.gateZ) return false; const dx = x - J.x, dz = z - J.z, u = dx * J.tx + dz * J.tz; return u > -8 && u < 14 && Math.abs(-dx * J.tz + dz * J.tx) < J.hw + w; });
+const offBerm = (x, z, m = 0.9) => { for (const [a, b] of [[0, 0], [m, 0], [-m, 0], [0, m], [0, -m]]) { const q = bermAt(x + a, z + b); if (q && q.h > 0.02) return false; } return true; };
 let rootBump = 1; export const setRoots = (v) => { rootBump = v; };
 export function pileAt(x, z) { for (const p of piles) { const d = Math.hypot(x - p.x, z - p.z), r = p.r * (1 + (1 - p.a) * 0.45); if (d < r) return p; } return null; }
 export function heightN(x, z) {
   let h = bil(H, x, z);
-  if (z > N.gateZ) { if (bil(dTrail, x, z) < TW / 2 + 0.7) for (const r of roots) { const dx = x - r.x, dz = z - r.z, u = dx * r.tx + dz * r.tz; if (u > -0.35 && u < 0.35 && Math.abs(-dx * r.tz + dz * r.tx) < r.l) h += r.h * rootBump * Math.exp(-u * u / 0.012); } }
+  if (z > N.gateZ) { if (bil(dTrail, x, z) < TW / 2 + 3) for (const r of roots) { const dx = x - r.x, dz = z - r.z, u = dx * r.tx + dz * r.tz; if (u > -0.35 && u < 0.35 && Math.abs(-dx * r.tz + dz * r.tx) < r.l) h += r.h * rootBump * Math.exp(-u * u / 0.012); } }
   else { const p = pileAt(x, z); if (p) { const d = Math.hypot(x - p.x, z - p.z) / (p.r * (1 + (1 - p.a) * 0.45)); h += p.h * p.a * (1 - d) * (1 - 0.25 * d); } }
   return h;
 }
@@ -116,32 +167,32 @@ export function init({ circle, box, line, prop }) {
   const tree = (x, z, s, big = false) => { trees.push({ x, z, s, a: R() * 6.28, big, c: R() }); circle(x, z, (big ? 0.62 : 0.4) * s, 'tree'); take(x, z, 1.1 * s); };
   for (const r of rootSpots) tree(r.tree.x, r.tree.z, 1.25, true);
   // the tree with the rope swing, and the one with the fort, each a little off the trail
-  const beside = (i, off) => { const p = trail[i]; return { x: p.x - p.tz * off, z: p.z + p.tx * off }; };
-  { const p = beside(Math.round(80 / 0.8), 4.6), q = beside(Math.round(80 / 0.8), 2.35); tree(p.x, p.z, 1.45, true); Object.assign(swing, { x: q.x, z: q.z, tx: p.x, tz: p.z }); take(q.x, q.z, 1.6); }
-  { const p = beside(Math.round(183 / 0.8), -5.2), q = beside(Math.round(183 / 0.8), -3.2); tree(p.x, p.z, 1.6, true); Object.assign(fort, { x: p.x, z: p.z, a: Math.atan2(q.x - p.x, q.z - p.z) }); prop('ladder', q.x, q.z, fort.a); take(q.x, q.z, 1.2); }
+  const nextTo = (x, z, off) => { const p = near(trail, x, z); return { x: p.x - p.tz * off, z: p.z + p.tx * off }; };
+  { const p = nextTo(-4, -63.5, 6.2), q = nextTo(-4, -63.5, 3.9); tree(p.x, p.z, 1.45, true); Object.assign(swing, { x: q.x, z: q.z, tx: p.x, tz: p.z }); take(q.x, q.z, 1.6); }
+  { const p = nextTo(-3, -87, -6.6), q = nextTo(-3, -87, -4.5); tree(p.x, p.z, 1.6, true); Object.assign(fort, { x: p.x, z: p.z, a: Math.atan2(q.x - p.x, q.z - p.z) }); prop('ladder', q.x, q.z, fort.a); take(q.x, q.z, 1.2); }
   // the big ones the map shows by the bends, then the rest, thick
-  for (let z = -31; z > N.gateZ + 3; z -= 4.5) for (let x = N.wx0 + 1; x < N.wx1; x += 4.5) {
+  for (let z = -31; z > N.gateZ + 3; z -= 5.2) for (let x = N.wx0 + 1; x < N.wx1; x += 5.2) {
     const px = x + (R() - 0.5) * 3.2, pz = z + (R() - 0.5) * 3.2, d = trailDist(px, pz), c = creekDist(px, pz), s = 0.85 + R() * 0.6, edge = px < N.wx0 + 6 || px > N.wx1 - 6;
-    if (d < TW / 2 + 1.15 + 0.4 * s || c < 2.6 || (Math.abs(px - gate.x) < 6 && pz < N.gateZ + 8) || !clear(px, pz, 1.3) || (!edge && R() < 0.2)) continue;
+    if (d < TW / 2 + 1.9 + 0.4 * s || clearAt(px, pz) > (R() < 0.04 ? 0.6 : 0.02) || kickRoom(px, pz, 1.6) || !offBerm(px, pz, 1.3) || c < 2.6 || (Math.abs(px - gate.x) < 6 && pz < N.gateZ + 8) || !clear(px, pz, 1.3) || (!edge && R() < 0.2)) continue;
     tree(px, pz, s);
   }
   // round the quarry: along the front, and up on the rim
   for (let z = -139; z > N.z0 + 2; z -= 5) for (let x = N.x0 + 2; x < N.x1 - 1; x += 5) {
     const px = x + (R() - 0.5) * 3, pz = z + (R() - 0.5) * 3, e = pit(px, pz), wall = sst(-160, -174, pz);
-    if (e < (wall > 0.3 ? 30 : 4.5) || ringDist(px, pz) < RW / 2 + 2 || (Math.abs(px - gate.x) < 7 && pz > -150) || climbs.some((c) => { const u = (px - c.x) * c.tx + (pz - c.z) * c.tz, v = Math.abs(-(px - c.x) * c.tz + (pz - c.z) * c.tx); return u > c.l - 3 && u < c.l + 13 && v < 6; }) || R() < 0.15) continue;
+    if (e < (wall > 0.3 ? 30 : 4.5) || !offBerm(px, pz, 2) || ringDist(px, pz) < RW / 2 + 2 || (Math.abs(px - gate.x) < 7 && pz > -150) || climbs.some((c) => { const u = (px - c.x) * c.tx + (pz - c.z) * c.tz, v = Math.abs(-(px - c.x) * c.tz + (pz - c.z) * c.tx); return u > c.l - 3 && u < c.l + 13 && v < 6; }) || R() < 0.15) continue;
     tree(px, pz, 0.8 + R() * 0.5);
   }
   const rock = (x, z, s, solid = true) => { rocks.push({ x, z, s, a: R() * 6.28, sq: 0.6 + R() * 0.35, c: R() }); if (solid) circle(x, z, s * 0.86, 'rock'); take(x, z, s); };
-  for (let i = 8; i < trail.length - 14; i += 5 + ((R() * 9) | 0)) { const p = trail[i], sd = R() < 0.5 ? -1 : 1, s = 0.3 + R() * 0.45, off = sd * (TW / 2 + 0.35 + s), x = p.x - p.tz * off, z = p.z + p.tx * off; if (clear(x, z, s + 0.2) && trailDist(x, z) > TW / 2 + s * 0.8) rock(x, z, s); }
-  for (let i = 0; i < creek.length; i += 2) for (const sd of [-1, 1]) if (R() < 0.62) { const p = creek[i], s = 0.22 + R() * 0.5, off = sd * (1.9 + R() * 0.7), x = p.x - p.tz * off, z = p.z + p.tx * off; if (trailDist(x, z) > TW / 2 + s + 0.3 && x > N.wx0 && x < N.wx1) rock(x, z, s, s > 0.36); }
-  for (let k = 0; k < 90; k++) { const x = N.x0 + 6 + R() * 146, z = -141 - R() * 90, e = pit(x, z); if (ringDist(x, z) < RW / 2 + 1.5 || climbs.some((c) => { const u = (x - c.x) * c.tx + (z - c.z) * c.tz; return u > -26 && u < c.l + 9 && Math.abs(-(x - c.x) * c.tz + (z - c.z) * c.tx) < 5.8; }) || Math.hypot((x - pond.x) / pond.rx, (z - pond.z) / pond.rz) < 1.1 || piles.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + 2) || Math.hypot(x + 38, z + 185) < 8 || (z < -183 && Math.abs(x + 2) < 14) || !clear(x, z, 1)) continue; if (Math.abs(groundN(x + 0.9, z) - groundN(x - 0.9, z)) + Math.abs(groundN(x, z + 0.9) - groundN(x, z - 0.9)) > 1.1) continue; if (e > -5 || R() < 0.2) rock(x, z, 0.4 + R() * (e > -2 ? 1.0 : 0.5)); }
+  for (let i = 8; i < trail.length - 14; i += 12 + ((R() * 16) | 0)) { const p = trail[i], sd = R() < 0.5 ? -1 : 1, s = 0.3 + R() * 0.45, off = sd * (TW / 2 + 1.2 + s + R() * 0.8), x = p.x - p.tz * off, z = p.z + p.tx * off; if (clear(x, z, s + 0.2) && trailDist(x, z) > TW / 2 + s + 0.9 && clearAt(x, z) < 0.05 && !kickRoom(x, z, s + 0.8) && offBerm(x, z)) rock(x, z, s); }
+  for (let i = 0; i < creek.length; i += 2) for (const sd of [-1, 1]) if (R() < 0.62) { const p = creek[i], s = 0.22 + R() * 0.5, off = sd * (1.9 + R() * 0.7), x = p.x - p.tz * off, z = p.z + p.tx * off; if (trailDist(x, z) > TW / 2 + s + 1.1 && offBerm(x, z) && x > N.wx0 && x < N.wx1) rock(x, z, s, s > 0.36); }
+  for (let k = 0; k < 90; k++) { const x = N.x0 + 6 + R() * 146, z = -141 - R() * 90, e = pit(x, z); if (ringDist(x, z) < RW / 2 + 1.5 || lineDist(x, z) < LW / 2 + 1.6 || !offBerm(x, z, 1.6) || climbs.some((c) => { const u = (x - c.x) * c.tx + (z - c.z) * c.tz; return u > -26 && u < c.l + 9 && Math.abs(-(x - c.x) * c.tz + (z - c.z) * c.tx) < 5.8; }) || Math.hypot((x - pond.x) / pond.rx, (z - pond.z) / pond.rz) < 1.1 || piles.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + 2) || Math.hypot(x + 39, z + 189.5) < 8 || (z < -186 && Math.abs(x + 2) < 14) || !clear(x, z, 1)) continue; if (Math.abs(groundN(x + 0.9, z) - groundN(x - 0.9, z)) + Math.abs(groundN(x, z + 0.9) - groundN(x, z - 0.9)) > 1.1) continue; if (e > -5 || R() < 0.2) rock(x, z, 0.4 + R() * (e > -2 ? 1.0 : 0.5)); }
   for (let a = 0; a < 6.28; a += 0.36) { const x = pond.x + Math.cos(a) * pond.rx * 1.18, z = pond.z + Math.sin(a) * pond.rz * 1.22; if (R() < 0.55 && ringDist(x, z) > RW / 2 + 0.6) rock(x, z, 0.25 + R() * 0.3, false); }
-  for (let k = 0; k < 420 && bushes.length < 170; k++) { const x = N.wx0 + 2 + R() * (N.wx1 - N.wx0 - 4), z = -30 - R() * 103, s = 0.5 + R() * 0.45, d = trailDist(x, z); if (d < TW / 2 + s * 0.9 || creekDist(x, z) < 2.4 || !clear(x, z, s * 0.7) || (Math.abs(x - gate.x) < 4 && z < -128)) continue; bushes.push({ x, z, s, a: R() * 6.28, c: R() }); take(x, z, s * 0.8); }
+  for (let k = 0; k < 420 && bushes.length < 170; k++) { const x = N.wx0 + 2 + R() * (N.wx1 - N.wx0 - 4), z = -30 - R() * 103, s = 0.5 + R() * 0.45, d = trailDist(x, z); if (d < TW / 2 + 0.7 + s || clearAt(x, z) > 0.02 || kickRoom(x, z, s + 0.4) || !offBerm(x, z) || creekDist(x, z) < 2.4 || !clear(x, z, s * 0.7) || (Math.abs(x - gate.x) < 4 && z < -128)) continue; bushes.push({ x, z, s, a: R() * 6.28, c: R() }); take(x, z, s * 0.8); }
   // a tangle down both edges of the woods, so you cannot see out of them
   for (let z = -30; z > N.gateZ + 1; z -= 1.9) for (const x of [N.wx0 - 0.6, N.wx1 + 0.6]) bushes.push({ x: x + (R() - 0.5) * 0.8, z, s: 1.5 + R() * 0.8, a: R() * 6.28, c: R() * 0.6, wall: true });
-  for (let k = 0; k < 400 && saplings.length < 46; k++) { const near = R() < 0.6, p = trail[(R() * trail.length) | 0], off = (R() < 0.5 ? -1 : 1) * (TW / 2 + 0.2 + R() * 2.4), x = near ? p.x - p.tz * off : N.wx0 + 4 + R() * 96, z = near ? p.z + p.tx * off : -32 - R() * 98; if (z > -30 || z < N.gateZ + 3 || trailDist(x, z) < TW / 2 + 0.1 || creekDist(x, z) < 2.1 || !clear(x, z, 0.5)) continue; saplings.push({ x, z, s: 0.8 + R() * 0.5, a: R() * 6.28 }); take(x, z, 0.5); }
+  for (let k = 0; k < 400 && saplings.length < 46; k++) { const near = R() < 0.6, p = trail[(R() * trail.length) | 0], off = (R() < 0.5 ? -1 : 1) * (TW / 2 + 0.9 + R() * 2.4), x = near ? p.x - p.tz * off : N.wx0 + 4 + R() * 96, z = near ? p.z + p.tx * off : -32 - R() * 98; if (z > -30 || z < N.gateZ + 3 || trailDist(x, z) < TW / 2 + 0.7 || clearAt(x, z) > 0.02 || kickRoom(x, z, 0.5) || !offBerm(x, z, 0.5) || creekDist(x, z) < 2.1 || !clear(x, z, 0.5)) continue; saplings.push({ x, z, s: 0.8 + R() * 0.5, a: R() * 6.28 }); take(x, z, 0.5); }
   // loose rocks on the quarry floor, that clatter off
-  for (let k = 0, n = 0; k < 200 && n < 34; k++) { const a = R() * 6.28, q = Math.sqrt(R()) * 0.93, x = Q.x + Math.cos(a) * Q.a * q, z = Q.z + Math.sin(a) * Q.b * q; if (Math.hypot((x - pond.x) / pond.rx, (z - pond.z) / pond.rz) < 1.3 || piles.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + 0.6) || climbs.some((c) => { const u = (x - c.x) * c.tx + (z - c.z) * c.tz; return u > -24 && u < 5 && Math.abs(-(x - c.x) * c.tz + (z - c.z) * c.tx) < 3; }) || !clear(x, z, 0.4)) continue; prop('stone', x, z, R() * 6); n++; }
+  for (let k = 0, n = 0; k < 200 && n < 34; k++) { const a = R() * 6.28, q = Math.sqrt(R()) * 0.93, x = Q.x + Math.cos(a) * Q.a * q, z = Q.z + Math.sin(a) * Q.b * q; if (Math.hypot((x - pond.x) / pond.rx, (z - pond.z) / pond.rz) < 1.3 || piles.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + 0.6) || climbs.some((c) => { const u = (x - c.x) * c.tx + (z - c.z) * c.tz; return u > -24 && u < 5 && Math.abs(-(x - c.x) * c.tz + (z - c.z) * c.tx) < 3; }) || lineDist(x, z) < LW / 2 + 0.7 || ringDist(x, z) < 2 || !offBerm(x, z) || !clear(x, z, 0.4)) continue; prop('stone', x, z, R() * 6); n++; }
   // the gate and its sign, the chain-link fence, the edges of the world
   for (const s of [-1, 1]) prop('gate', gate.x + s * 1.34, gate.z, 0); prop('sign', gate.x - 0.2, gate.z + 0.12, 0);
   line(N.x0 + 2, gate.z, gate.x - gate.w / 2, gate.z, 0.14, 'chain'); line(gate.x + gate.w / 2, gate.z, N.x1 - 2, gate.z, 0.14, 'chain'); circle(gate.x - gate.w / 2, gate.z, 0.1, 'chain'); circle(gate.x + gate.w / 2, gate.z, 0.1, 'chain');
@@ -150,7 +201,7 @@ export function init({ circle, box, line, prop }) {
   // the machines
   box(TRUCK.x, TRUCK.z, 3.3, 1.45, TRUCK.a, 'machine'); for (const [u, r] of [[-6.6, 1.15], [-2.4, 0.3], [2.0, 0.3], [5.6, 0.3], [6.9, 1.25]]) circle(BELT.x + Math.cos(BELT.a) * u, BELT.z + Math.sin(BELT.a) * u, r, 'machine');
 }
-export const TRUCK = { x: -39, z: -185.5, a: 0.12 }, BELT = { x: -3, z: -188.5, a: -0.08 };
+export const TRUCK = { x: -39.5, z: -189.6, a: 0.12 }, BELT = { x: -3, z: -191.5, a: -0.08 };
 export const areaOf = (z) => (z < N.gateZ - 0.5 ? 'quarry' : z < -26 ? 'woods' : 'yard');
 const first = trail.find((p) => p.z < -30.5);
 export const starts = { woods: { x: first.x, z: first.z, yaw: Math.atan2(first.tx, first.tz) }, quarry: { x: gate.x, z: gate.z - 5, yaw: Math.PI } };

@@ -8,7 +8,7 @@ const turn = (a, b, t) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d 
 
 export function buildCam(T, canopyFade) {
   const cam = new THREE.PerspectiveCamera(60, 1, 0.06, 340);
-  const c = { mode: 'A', yaw: 0, pitch: 0, x: 0, y: 0, z: 0, roll: 0, fast: 0, jolt: 0, joltV: 0, shake: 0, boost: 0, blend: 1 };
+  const c = { mode: 'A', yaw: 0, pitch: 0, x: 0, y: 0, z: 0, roll: 0, bank: 0, fast: 0, jolt: 0, joltV: 0, shake: 0, boost: 0, blend: 1 };
   const eye = new THREE.Vector3(), at = new THREE.Vector3(), up = new THREE.Vector3(), eye0 = new THREE.Vector3(), q0 = new THREE.Quaternion(), hits = [];
   let near = 1, time = 0;
   function update(d, dt, aspect, tb = null) {
@@ -32,7 +32,7 @@ export function buildCam(T, canopyFade) {
       near += (free - near) * ease(free < near ? 14 : 3, dt);
       eye.set(c.x - fx * dist * near, c.y + h * (1 + (1 - near) * 0.35) + jy, c.z - fz * dist * near); eye.y = Math.max(eye.y, heightAt(eye.x, eye.z) + 0.7);
       const look = 1.5 + c.fast * 1.2; at.set(c.x + fx * look, c.y + 0.42 + jy * 0.6, c.z + fz * look); up.set(0, 1, 0);
-      cam.fov = (A.fov + (c.fast * 7 + c.boost * 11) * T.cam.pull) * (tall ? 1.14 : 1);
+      cam.fov = (A.fov + (c.fast * 7 + c.boost * 11 + d.burst * 5) * T.cam.pull) * (tall ? 1.14 : 1);
     } else {
       // your head: it follows the kart's own position exactly, but takes the edge off its bucking
       const B = T.camB, sy = Math.sin(d.yaw), cy = Math.cos(d.yaw), p = c.pitch * 0.75, back = B.back * (tall ? 1.35 : 1), h = B.height + d.h * 0.8 + jy * 0.45 + (tall ? 0.08 : 0);
@@ -41,7 +41,7 @@ export function buildCam(T, canopyFade) {
       const q = p * 0.9 - 0.2; at.set(eye.x + fx * Math.cos(q) * 4, eye.y + Math.sin(q) * 4 + jy * 0.4, eye.z + fz * Math.cos(q) * 4); up.set(0, 1, 0);
       cam.fov = (B.fov + (c.fast * 5 + c.boost * 9) * T.cam.pull) * (tall ? 1.08 : 1);
     }
-    cam.up.copy(up); cam.position.copy(eye); cam.position.x += jx; cam.lookAt(at); cam.rotateZ(c.mode === 'A' ? -c.roll : -c.roll * 0.8 + d.roll * 0.55 - d.r * 0.5);
+    cam.up.copy(up); cam.position.copy(eye); cam.position.x += jx; cam.lookAt(at); c.bank += ((d.air ? 0 : d.roll * d.berm) - c.bank) * ease(6, dt); cam.rotateZ(c.mode === 'A' ? -c.roll + c.bank * 0.42 * T.cam.lean : -c.roll * 0.8 + d.roll * 0.55 - d.r * 0.5);
     if (c.blend < 1) { c.blend = Math.min(1, c.blend + dt * 2.2); const k = c.blend * c.blend * (3 - 2 * c.blend); cam.position.lerpVectors(eye0, cam.position, k); cam.quaternion.slerpQuaternions(q0, cam.quaternion.clone(), k); }
     cam.aspect = aspect; cam.updateProjectionMatrix();
     // leaves right in front of the camera fade
