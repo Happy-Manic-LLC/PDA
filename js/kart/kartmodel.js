@@ -86,6 +86,7 @@ export function buildKart() {
   }
   P.tube([[0.25, 0.17, -0.42], [0.25, 0.55, -0.47], [0.2, 0.8, -0.54], [0, 0.88, -0.56], [-0.2, 0.8, -0.54], [-0.25, 0.55, -0.47], [-0.25, 0.17, -0.42]], t, RED);   // the hoop behind the seat
   for (const z of [0.55, 0.12, -0.4]) P.cyl(t, t, 0.78, RED, [0, 0.165, z, 0, 0, Math.PI / 2], 8);
+  P.cyl(0.02, 0.024, 0.1, '#2a2c2f', [0.3, 0.2, -0.84], 8);                     // the flag's socket
   // ---- axles, tie rods, the steel floor pan with its bolts
   P.cyl(0.018, 0.018, 0.92, DARK, [0, 0.2, 0.55, 0, 0, Math.PI / 2], 8); P.cyl(0.02, 0.02, 1.0, METAL, [0, R_REAR, -0.55, 0, 0, Math.PI / 2], 8);
   P.cyl(0.009, 0.009, 0.8, BLACK, [0, 0.2, 0.68, 0, 0, Math.PI / 2], 6);
@@ -176,10 +177,10 @@ export function buildKart() {
 
   const s = { body, wheels };
   return {
-    group, ...s, setMud(v) { uMud.value = v; },
+    group, ...s, setMud(v) { uMud.value = v; }, setShade(k) { bodyMat.color.setScalar(k); wheelMat.color.setScalar(k); hot.color.setScalar(k); st.color.setScalar(k); },
     // place it from the driving numbers: `d` is drive.js's state, world.heightAt lets each wheel ride its own ground
     // where things come out of, in the world: the engine's top, the turbo's exhaust, the bottle's mouth
-    point(name, v) { const p = { engine: [ex, 0.62, ez], exhaust: [hx + 0.02, hy, hz - 0.3], mouth: [ex + 0.1, 0.86, ez] }[name]; return body.localToWorld(v.set(p[0], p[1], p[2])); },
+    point(name, v) { const p = { engine: [ex, 0.62, ez], exhaust: [hx + 0.02, hy, hz - 0.3], mouth: [ex + 0.1, 0.86, ez], flag: [0.3, 0.2, -0.84], flagUp: [0.3, 1.2, -0.88] }[name]; return body.localToWorld(v.set(p[0], p[1], p[2])); },
     update(d, world, dt, tb = null, shudder = 1) {
       group.position.set(d.x, d.y, d.z); group.rotation.set(-d.pitch, d.yaw, d.roll, 'YXZ');
       body.position.y = d.h; body.rotation.set(-d.p, 0, -d.r);

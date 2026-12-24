@@ -11,7 +11,7 @@ export function createTurbo(T, on = {}) {
     const C = T.turbo, was = s.held; s.held = held && running;
     s.boost += ((s.held ? 1 : 0) - s.boost) * (1 - Math.exp(-(s.held ? 9 : 3.5) * dt));
     if (was && !s.held) on.release?.(s.boost);
-    const wet = !d.air && d.speed > 1 && (d.surf === 2 || d.surf === 5 || d.rearSurf === 2 || d.rearSurf === 5), still = d.speed < 0.7;
+    const wet = !d.air && d.speed > 1 && (d.surf === 2 || d.surf === 5 || d.surf === 8 || d.rearSurf === 2 || d.rearSurf === 5 || d.rearSurf === 8), still = d.speed < 0.7;
     if (s.held) s.heat += C.heat / 100 * (wet ? 0.7 : 1) * dt;
     else s.heat -= C.cool / 100 * (still ? C.coolStill : 1) * (wet ? C.coolWet : 1) * dt;
     s.heat = clamp(s.heat, 0, 1); s.pour = Math.max(0, s.pour - dt);

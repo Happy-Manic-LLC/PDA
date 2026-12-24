@@ -10,6 +10,9 @@ import { buildSound } from './sound.js';
 import { buildCam } from './cam.js';
 import { buildInput } from './input.js';
 import { createTurbo } from './turbo.js';
+import { buildNorth, shadeAt } from './northview.js';
+import { buildFlag } from './flag.js';
+import { creekDist, setRoots, N as NORTH } from './north.js';
 
 const $ = (id) => document.getElementById(id);
 const phone = matchMedia('(hover: none) and (pointer: coarse)').matches || /[?&]phone/.test(location.search);
@@ -27,21 +30,36 @@ async function boot() {
     for (const [at, c] of [[0, '#5f9fce'], [0.3, '#a5c9d8'], [0.45, '#f3dcb2'], [0.5, '#f6cf98'], [1, '#e9bd84']]) gr.addColorStop(at, c); g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
     const sky = new THREE.Mesh(new THREE.SphereGeometry(300, 20, 14), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false, depthWrite: false })); sky.renderOrder = -1; sky.frustumCulled = false; scene.add(sky); scene.userData.sky = sky; }
-  scene.add(new THREE.HemisphereLight('#dbe3ea', '#a08850', 1.45));
+  const sky2 = new THREE.HemisphereLight('#dbe3ea', '#a08850', 1.45); scene.add(sky2);
   const sun = new THREE.DirectionalLight('#ffca86', 3.7), SUN = new THREE.Vector3(-0.62, 0.62, 0.42).normalize();
   sun.castShadow = true; const SH = phone ? 1024 : 2048, HALF = 23; sun.shadow.mapSize.set(SH, SH);
   Object.assign(sun.shadow.camera, { left: -HALF, right: HALF, top: HALF, bottom: -HALF, near: 1, far: 90 }); sun.shadow.bias = -0.0007; sun.shadow.normalBias = 0.035; sun.shadow.radius = 2.5; scene.add(sun, sun.target);
 
   const world = W.buildWorld(scene, { lowEnd: phone }), kart = buildKart(); scene.add(kart.group);
   const fx = buildFx(scene, W), view = buildCam(T, world.canopyFade);
+  // the land behind the fence: the woods and the quarry, drawn in pieces as you get near
+  const north = buildNorth(scene, { phone, leafMat: world.leafMat, mat: world.mat, on: { rustle: (v) => sound.rustle(v), snap(v) { sound.snap(v); view.kick(2.4 + v); }, knock: (k, v) => sound.knock(k, v), stones: (v) => sound.stones(v) } });
+  const flag = buildFlag(scene, kart);
+  // the light and the haze of each place, blended as you go from one to the next
+  const AIR = { yard: { near: 45, far: 210, fog: '#f2cf9c', sun: 3.7, sky: 1.45, top: '#dbe3ea', exp: 1.12 }, woods: { near: 16, far: phone ? 78 : 96, fog: '#a9b98c', sun: 2.5, sky: 1.5, top: '#c6dbd6', exp: 1.04 }, quarry: { near: 50, far: phone ? 150 : 190, fog: '#ecd3a8', sun: 4.0, sky: 1.4, top: '#dde4ea', exp: 1.1 } };
+  const air = { near: 45, far: 210, sun: 3.7, sky: 1.45, exp: 1.12 }, cTo = new THREE.Color(), RANGE = phone ? 115 : 170;
+  let area = 'yard', hideAt = 0;
+  function surroundings(dt) {
+    area = W.areaOf(d.z); const a = AIR[area], k = 1 - Math.exp(-1.6 * dt); for (const q of ['near', 'far', 'sun', 'sky', 'exp']) air[q] += (a[q] - air[q]) * k;
+    scene.fog.near = air.near; scene.fog.far = air.far; scene.fog.color.lerp(cTo.set(a.fog), k); sky2.color.lerp(cTo.set(a.top), k); sun.intensity = air.sun; sky2.intensity = air.sky; renderer.toneMappingExposure = air.exp;
+    kart.setShade(area === 'woods' ? shadeAt(d.x, d.z, time) : 1); const far = Math.min(RANGE, air.far);
+    north.update(dt, d, view.cam, area === 'yard' ? Math.min(far, phone ? 80 : 110) : far, fx); props.cull(d, Math.min(95, far)); setRoots(T.woods.roots); fx.setSpray(T.quarry.spray);
+    if (hideAt++ % 9 === 0) for (const b of world.blocks) { const s = b.geometry.boundingSphere; b.visible = Math.hypot(s.center.x - view.cam.position.x, s.center.z - view.cam.position.z) - s.radius < far; }
+  }
   let lastSplash = 0, time = 0;
   const drive = createDrive(T, W, {
-    land(hit, air) { sound.land(hit); view.kick(hit); fx.burst(d.x, d.y, d.z, d.rearSurf, hit); if (hit > 5.5) rumble(0.8, 160); if (hit > 7.5) props.laundry.drop(); },
+    land(hit, air) { sound.land(hit); view.kick(hit); fx.burst(d.x, d.y, d.z, d.rearSurf, hit); if (hit > 5.5) rumble(0.8, 160); if (hit > 7.5) props.laundry.drop(); if ((d.rearSurf === 9 || d.rearSurf === 10) && hit > 3) sound.stones(Math.min(1, hit / 9)); },
     launch() {}, bump(s) { sound.bump(s); view.kick(2.6 + s * 0.06); },
     hit(kind, v, x, z) { sound.knock(kind, v / 9); view.kick(2.2 + v * 0.7); if (v > 3) fx.burst(x, d.y + 0.2, z, kind === 'bush' ? 0 : 3, v * 0.5); if (kind === 'pool') fx.splash(x, 0.4, z, d.vx * 0.3, d.vz * 0.3, v); rumble(Math.min(1, v / 9), 120); },
   });
   const d = drive.s;
   const props = buildProps(scene, {
+    T, smash(v, x, z) { sound.smash(); view.kick(7.5); rumble(1, 300); fx.burst(x, d.y + 0.3, z, 3, 6); },
     hit(kind, v, x, z, m) { sound.knock(kind, 0.25 + v / 11); view.kick(2.2 + v * 0.05 * Math.min(6, m) * 0.5); rumble(Math.min(0.7, 0.2 + v * m / 120), 70); },
     sound(kind, v, x, z) { const far = Math.hypot(x - d.x, z - d.z); if (far < 25) sound.knock(kind, v * 0.7 * (1 - far / 25)); },
     cloth() { sound.cloth(); }, over() {},
@@ -55,8 +73,8 @@ async function boot() {
     blow() { motor.state = 'stalled'; motor.t = T.turbo.stall; sound.blow(); const p = kart.point('engine', V); fx.bang(p.x, p.y, p.z, d.vx, d.vz); fx.steam(p.x, p.y, p.z, d.vx, d.vz, 34, 1.25); view.kick(8); rumble(1, 260); d.hv += 0.5; },
     soda(was) { sound.soda(was); const p = kart.point('engine', V); fx.steam(p.x, p.y, p.z, d.vx, d.vz, 4 + Math.round(was * 22), 0.55 + was * 0.4); if (motor.state === 'stalled') motor.t = Math.min(motor.t, 0.7); },
   });
-  const reset = (p = W.L.start) => { if (motor.state === 'stalled') { motor.state = 'off'; crank(); } turbo.reset(); drive.reset(p); view.snap(d); fx.track(0, 0, 0, 0, 0, 0); fx.track(1, 0, 0, 0, 0, 0); };
-  const stand = () => { props.restore(); fx.clear(); };
+  const reset = (p = W.startOf(d.z)) => { if (motor.state === 'stalled') { motor.state = 'off'; crank(); } turbo.reset(); drive.reset(p); view.snap(d); flag.reset(); fx.track(0, 0, 0, 0, 0, 0); fx.track(1, 0, 0, 0, 0, 0); };
+  const stand = () => { props.restore(); north.restore(); fx.clear(); };
   const camera = () => { const m = view.toggle(); $('bCam').textContent = `CAMERA ${m}`; };
   let tuneInfoAt = 0;
   // the engine: off until your first key or tap, when the cord is pulled; the gas does nothing until it fires. E cuts it.
@@ -92,18 +110,18 @@ async function boot() {
     // what the back tyres (and the front ones in the wet) are doing to the ground
     const sf = Math.sin(d.yaw), cf = Math.cos(d.yaw);
     [[0.54, REAR, 0.2], [-0.54, REAR, 0.2], [0.5, 0.55, 0.13], [-0.5, 0.55, 0.13]].forEach(([x, z, w], k) => {
-      const wx = d.x + cf * x + sf * z, wz = d.z - sf * x + cf * z, surf = W.surfAt(wx, wz), hard = surf === 3 || surf === 4, moving = d.speed > 0.6 || d.slide > 1.5;
+      const wx = d.x + cf * x + sf * z, wz = d.z - sf * x + cf * z, surf = W.surfAt(wx, wz), hard = surf === 3 || surf === 4 || surf === 10, moving = d.speed > 0.6 || d.slide > 1.5;
       const slide = Math.abs(d.vl), spin = d.slide;
-      const ink = d.air || !moving ? 0 : hard ? (k < 2 ? Math.max(0, Math.min(1, (slide - 2.2) / 3 + (d.hand && d.speed > 2 ? 0.8 : 0) + (d.braking > 0.5 && d.speed > 6 ? 0.5 : 0) + (d.gas > 0.6 && d.speed < 5 && spin > 1.6 ? 0.45 : 0))) : 0) : surf === 5 ? 0 : k < 2 ? 0.55 + Math.min(0.45, slide * 0.14 + spin * 0.03) : 0.32 + Math.min(0.3, slide * 0.08);
+      const ink = d.air || !moving ? 0 : hard ? (k < 2 ? Math.max(0, Math.min(1, (slide - 2.2) / 3 + (d.hand && d.speed > 2 ? 0.8 : 0) + (d.braking > 0.5 && d.speed > 6 ? 0.5 : 0) + (d.gas > 0.6 && d.speed < 5 && spin > 1.6 ? 0.45 : 0))) : 0) : surf === 5 || surf === 8 ? 0 : k < 2 ? 0.55 + Math.min(0.45, slide * 0.14 + spin * 0.03) : 0.32 + Math.min(0.3, slide * 0.08);
       fx.track(k, wx, wz, w, surf, ink);
       if (!d.air && d.speed + spin > 0.8) {
         const kick = Math.min(6, Math.max(1.5, d.rearSpeed - d.vf) * 0.7 + 1);
         if (k < 2) fx.tyre(k, surf, wx, d.y, wz, d.vx * 0.35 - sf * kick - cf * -d.vl * 0.5, d.vz * 0.35 - cf * kick + sf * -d.vl * 0.5, spin, d.speed, dt);
-        if (surf === 5 && k >= 2 && d.speed > 2.2 && time - lastSplash > 0.55) { lastSplash = time; fx.splash(d.x + sf * 0.4, W.heightAt(wx, wz) + 0.05, d.z + cf * 0.4, d.vx, d.vz, d.speed); sound.splash(d.speed); d.mud = Math.min(1, d.mud + 0.07); }
+        if ((surf === 5 || surf === 8) && k >= 2 && d.speed > 2.2 && time - lastSplash > 0.55) { lastSplash = time; fx.splash(d.x + sf * 0.4, W.heightAt(wx, wz) + 0.05, d.z + cf * 0.4, d.vx, d.vz, d.speed); sound.splash(d.speed); if (surf === 5) d.mud = Math.min(1, d.mud + 0.07); }
       }
     });
-    fx.update(dt); sound.update(d, dt, motor.state === 'on', turbo.s); view.update(d, dt, aspect, turbo.s);
-    dash(dt);
+    fx.update(dt); sound.update(d, dt, motor.state === 'on', turbo.s, { area, brush: north.brush, creek: d.z < -28 && d.z > -135 ? creekDist(d.x, d.z) : 99 }); view.update(d, dt, aspect, turbo.s);
+    surroundings(dt); flag.update(dt, d); dash(dt);
     // the sun's shadow box follows the kart, a whole shadow pixel at a time so edges do not crawl
     const ahead = view.c.mode === 'A' ? 9 : 4; snap.set(d.x + Math.sin(view.c.yaw) * ahead, 0, d.z + Math.cos(view.c.yaw) * ahead).applyQuaternion(sqi); snap.x = Math.round(snap.x / texel) * texel; snap.y = Math.round(snap.y / texel) * texel; snap.applyQuaternion(sq);
     sun.target.position.copy(snap); sun.position.copy(snap).addScaledVector(SUN, 45); scene.userData.sky.position.set(view.cam.position.x, 0, view.cam.position.z);
@@ -131,12 +149,12 @@ async function boot() {
   }
 
   // for tests and for poking at it from the console
-  const api = window.KART = { d, T, W, drive, props, view, input: input.inp, renderer, stats, sound, motor, turbo, fx, kart, reset, stand, held: false,
-    get ratio() { return ratio; },
+  const api = window.KART = { d, T, W, drive, props, view, input: input.inp, renderer, stats, sound, north, flag, NORTH, motor, turbo, fx, kart, reset, stand, held: false,
+    get area() { return area; }, get ratio() { return ratio; },
     // run it by hand, frame by frame: hold(), then run(seconds, { steer, gas, brake, hand } or a function of time)
     hold() { api.held = true; }, run(secs, script, fps = 60) { const n = Math.round(secs * fps); for (let i = 0; i < n; i++) { input.inp.script = typeof script === 'function' ? script(i / fps, d) : script; tick(1 / fps); } renderer.render(scene, view.cam); return { x: d.x, z: d.z, speed: d.speed, beta: d.beta, air: d.air, surf: d.surf, mud: d.mud }; },
     go() { api.held = false; input.inp.script = null; last = performance.now(); requestAnimationFrame(frame); } };
-  reset(); await renderer.compileAsync(scene, view.cam); document.body.classList.add('ready');
+  reset(W.L.start); north.preload(4, -20, phone ? 60 : 84); surroundings(9); surroundings(9); await renderer.compileAsync(scene, view.cam); document.body.classList.add('ready');
   requestAnimationFrame((t) => { last = t; frame(t); });
 }
 boot().catch((e) => { console.error(e); const l = $('loading'); l.textContent = `It did not start: ${e.message}`; });

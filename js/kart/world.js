@@ -8,10 +8,15 @@
 // and what solid things a circle touches (collide).
 import * as THREE from 'three';
 import { Parts, place, hipRoof, gableRoof, canvasTex, rng } from './mesh.js';
+import { init as northInit, heightN, surfN, cliff, trail, TW, N as NORTH, areaOf, starts } from './north.js';
 
 export const GRASS = 0, DIRT = 1, MUD = 2, CONCRETE = 3, STREET = 4, PUDDLE = 5;
-export const SURF_NAMES = ['grass', 'dirt', 'mud', 'concrete', 'street', 'puddle'];
+export const SURF_NAMES = ['grass', 'dirt', 'mud', 'concrete', 'street', 'puddle', 'trail', 'leaves', 'creek', 'gravel', 'rock', 'roots'];
+export { areaOf };
+// where RESET puts you: the start of whichever area you are in
+export const startOf = (z) => starts[areaOf(z)] || L.start;
 
+const lead = trail.filter((p) => p.z > -30);               // the first bit of the trail, from the loop out through the gap in the back fence
 const PX = (px, py) => [(px - 768) / 20, (py - 512) / 20];
 
 // ---------------------------------------------------------------- the layout
@@ -25,7 +30,7 @@ export const L = {
   curbN: 21.4, curbF: 30.0,                             // the street runs between the two curbs
   sidewalkF: { z0: 31.0, z1: 32.5 },
   streetX: 158,                                         // the street ends (barriers) at ±158
-  fence: { left: -31, right: 34, back: -25, side: 9.5, gate0: 21.9, gate1: 26.3 },
+  fence: { left: -31, right: 34, back: -25, side: 9.5, gate0: 21.9, gate1: 26.3, gap0: 16.0, gap1: 20.6 },       // gap = the way into the woods
   trackW: 4.6, spurW: 3.4,
   shed: { x: -4.9, z: -12.1, w: 3.6, d: 3.2 },
   tree: { x: 7.1, z: -13.85 },
@@ -119,6 +124,7 @@ function segDist(pts, closed, x, z) {
       const [d] = segDist(spur, false, x, z);
       if (d < sw + 1) { dirt = Math.max(dirt, sstep(sw + 0.5, sw - 0.7, d)); if (d < sw) surf = DIRT; }
     }
+    if (surf === GRASS && x > 12 && x < 25 && z < -18) { const [d] = segDist(lead, false, x, z); if (d < TW / 2 + 1) { dirt = Math.max(dirt, sstep(TW / 2 + 0.5, TW / 2 - 0.6, d)); if (d < TW / 2) surf = DIRT; } }
     // the bare patches under the swings
     for (const dx of [-0.9, 0.9]) { const e = Math.hypot((x - (L.swing.x + dx)) / 0.9, (z - (L.swing.z + 0.6)) / 0.55); if (e < 1) { surf = DIRT; dirt = Math.max(dirt, 0.5); } }
     for (const p of puddles) if (Math.hypot(x - p.x, z - p.z) < p.r) surf = PUDDLE;
@@ -134,6 +140,7 @@ for (const cx of nearHouses) drives.push({ x0: cx + 2.2, x1: cx + 6.2, z0: 8.0, 
 for (const cx of farHouses) drives.push({ x0: cx + 2.2, x1: cx + 6.2, z0: L.curbF, z1: 44 });
 
 export function surfAt(x, z) {
+  if (z < NORTH.z1) return surfN(x, z);
   if (z > L.curbN && z < L.curbF) return Math.abs(x) < L.streetX + 1 ? STREET : GRASS;
   if (z >= L.curbN - 0.25 && z <= L.curbN) return CONCRETE;
   if (z >= L.curbF && z <= L.curbF + 0.15) return CONCRETE;
@@ -156,6 +163,7 @@ function jumpProfile(u) {
   const t = (u - 0.9) / 1.4; return 1 - t * t * (3 - 2 * t);                                       // a short steep back side
 }
 export function heightAt(x, z) {
+  if (z < NORTH.z1) return heightN(x, z);
   let h = 0;
   if (z > L.curbN && z < L.curbF) {
     h = -0.12;
@@ -200,7 +208,7 @@ function lineCollider(ax, az, bx, bz, t, kind) {
 }
 // what a circle at x, z with radius r runs into: [{ nx, nz, depth, kind }] (n points away from the thing)
 const _seen = new Set();
-export function collide(x, z, r, out = []) {
+export function collide(x, z, r, out = [], y) {
   out.length = 0; _seen.clear();
   for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++)
     for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++) {
@@ -224,6 +232,7 @@ export function collide(x, z, r, out = []) {
         }
       }
     }
+  if (y !== undefined && z < NORTH.gateZ) cliff(x, z, r, y, out);           // the quarry's rock faces
   return out;
 }
 
@@ -274,7 +283,7 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
     const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: tex })); m.receiveShadow = true; scene.add(m); return m;
   };
   const SX = L.streetX + 2, FAR = 200, gx1 = G.x0 + G.w, gz1 = G.z0 + G.d;
-  slab([{ x0: -FAR, x1: FAR, z0: -70, z1: G.z0 }, { x0: -FAR, x1: G.x0, z0: G.z0, z1: gz1 }, { x0: gx1, x1: FAR, z0: G.z0, z1: gz1 }, { x0: -FAR, x1: FAR, z0: L.curbF, z1: 110 },
+  slab([{ x0: -FAR, x1: NORTH.x0, z0: -270, z1: G.z0 }, { x0: NORTH.x1, x1: FAR, z0: -270, z1: G.z0 }, { x0: -FAR, x1: G.x0, z0: G.z0, z1: gz1 }, { x0: gx1, x1: FAR, z0: G.z0, z1: gz1 }, { x0: -FAR, x1: FAR, z0: L.curbF, z1: 110 },
     { x0: -FAR, x1: -SX, z0: gz1, z1: L.curbF }, { x0: SX, x1: FAR, z0: gz1, z1: L.curbF }], 0, lawnTex, 9);
   slab([{ x0: -SX, x1: SX, z0: L.curbN, z1: L.curbF }], -0.12, asphalt, 6);
   slab([{ x0: -SX, x1: SX, ...L.sidewalk }, { x0: -SX, x1: SX, ...L.sidewalkF }, ...drives.map((r) => ({ ...r, z0: r.z0, z1: r.z1 })), L.walk,
@@ -320,7 +329,10 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
 
   // the fences: wooden ones round the backyard (with the open gate right of the garage), and between the neighbours
   const F = L.fence;
-  fence(yard, F.left, F.back, F.right, F.back, R);
+  fence(yard, F.left, F.back, F.gap0, F.back, R); fence(yard, F.gap1, F.back, F.right, F.back, R);
+  for (const x of [F.gap0, F.gap1]) yard.box(0.17, 2.05, 0.17, '#5f4934', [x, 1.02, F.back]);
+  // brambles between our fence and the edges of the woods, so the only way in is the gap
+  for (const [a, b] of [[NORTH.wx0 - 2, F.left], [F.right, NORTH.wx1 + 2]]) { for (let x = a + 0.7; x < b; x += 1.5) bush(near, x, -27.2 + R() * 0.5, 0.95 + R() * 0.3, false, R); boxCollider((a + b) / 2, -27, (b - a) / 2, 0.8, 0, 'bush'); }
   fence(yard, F.left, F.back, F.left, F.side, R);
   fence(yard, F.right, F.back, F.right, F.side, R);
   fence(yard, F.left, F.side, L.house.x0, F.side, R);
@@ -376,6 +388,7 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
   prop('can', 14.35, 10.55, 0.3); prop('can', 15.2, 10.6, 1.2); prop('can', 6.9, 20.62, 2); prop('can', 7.75, 20.6, 0.4);
   for (const [x, z] of [[-18, 14.5], [-14, 16.8], [-3, 13.6], [1.5, 15.8], [-10.5, 12.8], [-6.2, 15.2], [-22.5, 13.2]]) prop('gnome', x, z, R() * 6.28);
   for (const [x, z] of [[-20, 16.5], [-19.2, 17.25], [-12, 14.2], [-11.25, 15.0], [2.8, 13.4], [3.55, 14.05], [-25.5, 16.8], [-1.2, 17.1]]) prop('flamingo', x, z, R() * 6.28);
+  northInit({ circle: circleCollider, box: boxCollider, line: lineCollider, prop });
   prop('chair', 20.35, -9.1, -2.4); prop('ball', 22.35, -7.35, 0);
 
   // street trees on the grass strips, the neighbours' trees, and a wall of trees behind the back fence
@@ -384,7 +397,6 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
     if (!drives.some((r) => r.z1 >= L.curbN - 1 && x > r.x0 - 2 && x < r.x1 + 2) && Math.abs(x - 4.6) > 3) treeAt(near, canopy, x, 20.45, 0.85 + R() * 0.3);
     if (!drives.some((r) => r.z0 <= L.curbF + 1 && x + 9 > r.x0 - 2 && x + 9 < r.x1 + 2)) treeAt(far, canopyFar, x + 9, 31.0 - 0.5, 0.85 + R() * 0.3);
   }
-  for (let x = -60; x <= 64; x += 7 + R() * 3) tree(near, canopyFar, x, -28.5 - R() * 3, 1.1 + R() * 0.5, R);
   for (let z = -22; z <= 2; z += 8) { tree(near, canopyFar, F.left - 4 - R() * 3, z, 1 + R() * 0.4, R); tree(near, canopyFar, F.right + 4 + R() * 3, z, 1 + R() * 0.4, R); }
   treeAt(yard, canopy, 29.6, 6.6, 0.75);                     // the round tree in the right front of the backyard (map: bottom right)
   bush(yard, -29.2, 1.5, 1.0, false, R); circleCollider(-29.2, 1.5, 0.9, 'bush');
@@ -465,24 +477,23 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
   { const far = canvasTex(1024, 128, (g) => { for (const [y, c, r] of [[62, '#b3b27c', 26], [84, '#98a062', 24]]) { g.fillStyle = c; g.fillRect(0, y + 8, 1024, 128); for (let x = 0; x < 1024 + r; x += 13) { g.beginPath(); g.arc(x % 1024, y + Math.sin(x * 0.7) * 9 + R() * 12, r * (0.5 + R() * 0.6), 0, 7); g.fill(); } } }, { repeat: [5, 1] });
     far.wrapT = THREE.ClampToEdgeWrapping;
     const fm = new THREE.MeshBasicMaterial({ map: far, alphaTest: 0.5, fog: false, side: THREE.DoubleSide });
-    for (const [x, z, w, ry] of [[0, -66, 420, 0], [0, 104, 420, 0], [-196, 18, 190, Math.PI / 2], [196, 18, 190, Math.PI / 2]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 15), fm); m.position.set(x, 6.5, z); m.rotation.y = ry; scene.add(m); } }
+    for (const [x, z, w, ry] of [[0, -268, 420, 0], [0, 104, 420, 0], [-196, -80, 400, Math.PI / 2], [196, -80, 400, Math.PI / 2]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 15), fm); m.position.set(x, 6.5, z); m.rotation.y = ry; scene.add(m); } }
 
-  // the canopies fade around the kart when the camera looks straight down, so you can see it under a tree
+  // leaves right in front of the camera fade, so you can see the kart under a tree (only the green: trunks stay)
   const cmat = new THREE.MeshLambertMaterial({ vertexColors: true });
   const fade = { uKart: { value: new THREE.Vector3() }, uFade: { value: 0 } };
   cmat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, fade);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <fog_vertex>', '#include <fog_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <fog_vertex>', '#include <fog_vertex>\n\n#ifdef USE_INSTANCING\nvWp = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\n#else\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#endif');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; uniform vec3 uKart; uniform float uFade; float leaf = 1.0;\nfloat lh(vec3 p) { p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }\nfloat ln(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(lh(i), lh(i + vec3(1,0,0)), f.x), mix(lh(i + vec3(0,1,0)), lh(i + vec3(1,1,0)), f.x), f.y), mix(mix(lh(i + vec3(0,0,1)), lh(i + vec3(1,0,1)), f.x), mix(lh(i + vec3(0,1,1)), lh(i + vec3(1,1,1)), f.x), f.y), f.z); }')
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-      leaf = 0.8 + 0.2 * smoothstep(0.25, 0.7, ln(vWp * 6.5)) + 0.22 * ln(vWp * 1.7);
-      if (uFade > 0.0) { float d = distance(vWp.xz, uKart.xz); float k = uFade * (1.0 - smoothstep(4.0, 7.5, d));
+      if (vColor.g > vColor.r * 1.03) leaf = 0.8 + 0.2 * smoothstep(0.25, 0.7, ln(vWp * 6.5)) + ${lowEnd ? '0.11' : '0.22 * ln(vWp * 1.7)'};
+      if (uFade > 0.0 && vColor.g > vColor.r * 1.03) { float d = distance(vWp, uKart); float k = uFade * (1.0 - smoothstep(2.2, 5.0, d));
         vec2 c = floor(gl_FragCoord.xy); if (fract((c.x + c.y * 2.0) / 4.0) < k * 1.0 || (k > 0.6 && mod(c.x + c.y, 2.0) < 1.0)) discard; }`)
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vec3(leaf * 1.06, leaf, leaf * 0.85);');
   };
-  out.canopyFade = fade;
-  for (const [P, m] of [[near, mat], [far, mat], [yard, mat]]) scene.add(P.blocks(m));
-  scene.add(canopy.blocks(cmat), canopyFar.blocks(cmat));
+  out.canopyFade = fade; out.leafMat = cmat; out.mat = mat;
+  out.blocks = [near.blocks(mat), far.blocks(mat), yard.blocks(mat), canopy.blocks(cmat), canopyFar.blocks(cmat)].flatMap((g) => { scene.add(g); return g.children; });           // (main.js hides the ones out in the haze)
   return out;
 }
 
@@ -500,7 +511,7 @@ function paintGround(g, W, H, ppm, R) {
   const path = (pts, closed) => { g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(X(p.x), Z(p.z)) : g.moveTo(X(p.x), Z(p.z)))); if (closed) g.closePath(); };
   const offsetPath = (pts, closed, off) => { g.beginPath(); pts.forEach((p, i) => { const x = X(p.x - p.tz * off), y = Z(p.z + p.tx * off); i ? g.lineTo(x, y) : g.moveTo(x, y); }); if (closed) g.closePath(); };
   g.lineJoin = g.lineCap = 'round';
-  for (const [pts, closed, w] of [[track, true, L.trackW], [spur, false, L.spurW]]) {
+  for (const [pts, closed, w] of [[track, true, L.trackW], [spur, false, L.spurW], [lead, false, TW]]) {
     path(pts, closed); g.strokeStyle = 'rgba(110,86,46,.55)'; g.lineWidth = (w + 1.1) * ppm; g.stroke();
     path(pts, closed); g.strokeStyle = '#8f7352'; g.lineWidth = w * ppm; g.stroke();
   }
@@ -512,7 +523,7 @@ function paintGround(g, W, H, ppm, R) {
   path(track, true); g.lineWidth = L.trackW * ppm; g.strokeStyle = '#000';
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const m = cv.getContext('2d');
   m.lineJoin = m.lineCap = 'round'; m.strokeStyle = '#fff';
-  for (const [pts, closed, w] of [[track, true, L.trackW], [spur, false, L.spurW]]) { m.beginPath(); pts.forEach((p, i) => (i ? m.lineTo(X(p.x), Z(p.z)) : m.moveTo(X(p.x), Z(p.z)))); if (closed) m.closePath(); m.lineWidth = w * ppm; m.stroke(); }
+  for (const [pts, closed, w] of [[track, true, L.trackW], [spur, false, L.spurW], [lead, false, TW]]) { m.beginPath(); pts.forEach((p, i) => (i ? m.lineTo(X(p.x), Z(p.z)) : m.moveTo(X(p.x), Z(p.z)))); if (closed) m.closePath(); m.lineWidth = w * ppm; m.stroke(); }
   m.globalCompositeOperation = 'source-atop';
   m.fillStyle = '#8f7352'; m.fillRect(0, 0, W, H);
   for (let i = 0; i < 500; i++) { m.fillStyle = i % 2 ? 'rgba(180,142,96,.13)' : 'rgba(80,54,30,.12)'; m.beginPath(); m.ellipse(R() * W, R() * H, ppm * (0.4 + R() * 1.6), ppm * (0.3 + R() * 0.7), R() * 3, 0, 7); m.fill(); }

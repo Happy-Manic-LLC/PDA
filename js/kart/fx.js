@@ -33,6 +33,9 @@ export function buildFx(scene, world) {
   // what comes off one back tyre: `amount` is how hard it is sliding or spinning, dx/dz is where it is thrown
   const owed = [0, 0];
   function tyre(k, surf, x, y, z, dx, dz, amount, speed, dt) {
+    if (surf === 7) { owed[k] = Math.min(4, owed[k] + (amount * 1.6 + speed * 0.7) * dt); while (owed[k] >= 1) { owed[k]--; leaf(x + rnd(0.2), y + 0.1, z + rnd(0.2), dx * 0.4 + rnd(0.9), 1.1 + Math.random() * 1.6, dz * 0.4 + rnd(0.9), true); } return; }
+    if (surf === 9) { owed[k] = Math.min(9, owed[k] + (amount * 13 + speed * 1.7) * spray * dt); while (owed[k] >= 1) { owed[k]--; const p = 0.3 + Math.random() * 0.6; if (Math.random() < 0.2) emit(x, y + 0.1, z, dx * p * 0.5 + rnd(0.4), 0.5 + Math.random() * 0.6, dz * p * 0.5 + rnd(0.4), '#cbbfa9', 0.5, 1 + Math.random() * 0.5, { puff: 1, gr: 1.8, a: 0.42, f: -0.2 }); else emit(x + rnd(0.1), y + 0.05, z + rnd(0.1), dx * p + rnd(1.3), 1 + Math.random() * 3.1, dz * p + rnd(1.3), pick(STONE), 0.025 + Math.random() * 0.05, 1); } return; }
+    if (surf === 6 || surf === 11) surf = 1; else if (surf === 8) surf = 5; else if (surf === 10) surf = 3;
     const rate = surf === 2 ? amount * 9 + speed * 2.4 : surf === 1 ? amount * 9 + speed * 0.7 : surf === 0 ? amount * 4.5 : surf === 5 ? speed * 9 : amount > 4 ? amount * 1.3 : 0;
     owed[k] = Math.min(6, owed[k] + rate * dt);
     while (owed[k] >= 1) {
@@ -45,6 +48,11 @@ export function buildFx(scene, world) {
       else emit(x, y + 0.1, z, dx * 0.12 + jx * 0.3, 0.4, dz * 0.12 + jz * 0.3, '#d8d2ca', 0.4, 0.7, { puff: 1, gr: 1.6, a: 0.3, f: -0.4 });
     }
   }
+  // leaves: they flutter down slowly. dry = the brown ones off the ground
+  const STONE = ['#a59c8d', '#8a8276', '#beb5a4', '#6f695f'], LEAF = ['#7da542', '#9cb84d', '#b9a83e', '#5f8d35'], DRY = ['#9a7434', '#7c5a2c', '#b48a3f', '#6b6a34']; let spray = 1;
+  function leaf(x, y, z, vx, vy, vz, dry) { emit(x, y, z, vx, vy, vz, pick(dry ? DRY : LEAF), 0.05 + Math.random() * 0.05, dry ? 0.9 : 1.6, { f: dry ? 6 : 2.6 }); }
+  function leaves(x, y, z, vx, vz, n) { for (let i = 0; i < n; i++) leaf(x + rnd(0.6), y + rnd(0.4), z + rnd(0.6), vx + rnd(1.6), 0.6 + Math.random() * 1.9, vz + rnd(1.6), Math.random() < 0.2); }
+  let owe = 0; function stones(x, y, z, vx, vz, n) { owe = Math.min(24, owe + n * spray); while (owe >= 1) { owe--; const a = Math.random() * 6.28, q = 1.2 + Math.random() * 3; emit(x + Math.cos(a) * 0.6, y, z + Math.sin(a) * 0.6, vx * 0.5 + Math.cos(a) * q, 1.4 + Math.random() * 2.8, vz * 0.5 + Math.sin(a) * q, pick(STONE), 0.035 + Math.random() * 0.085, 1.2); if (Math.random() < 0.12) emit(x, y + 0.3, z, vx * 0.3 + rnd(1), 0.8, vz * 0.3 + rnd(1), '#cbbfa9', 0.6, 1.2, { puff: 1, gr: 2, a: 0.4, f: -0.2 }); } }
   // driving into a puddle: two sheets of water out to the sides and a spray over the nose
   function splash(x, y, z, vx, vz, power) {
     const sp = Math.hypot(vx, vz) || 1, fx = vx / sp, fz = vz / sp, n = Math.round(90 + power * 22);
@@ -55,6 +63,7 @@ export function buildFx(scene, world) {
     for (let i = 0; i < 16; i++) { const side = i % 2 ? 1 : -1, q = 0.6 + Math.random() * 1.8; emit(x - fz * side * 0.6, y + 0.2, z + fx * side * 0.6, vx * 0.4 - fz * side * q, 1.6 + Math.random() * 1.8, vz * 0.4 + fx * side * q, i % 3 ? '#eef3f1' : '#b7a58c', 0.4, 0.6, { puff: 1, gr: 2.2, a: 0.42, f: 4 }); }
   }
   function burst(x, y, z, surf, power) {                // a landing, or a crash
+    if (surf === 9 || surf === 10) { stones(x, y + 0.1, z, 0, 0, 8 + power * 5); return; } if (surf === 7) { leaves(x, y + 0.2, z, 0, 0, 6 + power * 2); return; } if (surf === 6 || surf === 11) surf = 1; if (surf === 8) surf = 5;
     const n = Math.round(6 + power * 3), cols = surf === 0 ? GRASSC : surf === 2 || surf === 5 ? MUDC : surf === 1 ? DIRTC : ['#cfc6b8', '#a69c8e'];
     for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, q = 1 + Math.random() * 2.4; emit(x + Math.cos(a) * 0.5, y + 0.08, z + Math.sin(a) * 0.6, Math.cos(a) * q, 0.8 + Math.random() * 1.8, Math.sin(a) * q, pick(cols), 0.03 + Math.random() * 0.05, 0.7); }
     if (surf === 1 || surf === 0) for (let i = 0; i < 8; i++) { const a = i * 0.785; emit(x + Math.cos(a) * 0.5, y + 0.15, z + Math.sin(a) * 0.5, Math.cos(a) * 2, 0.5, Math.sin(a) * 2, '#b98d5e', 0.6, 0.8, { puff: 1, gr: 1.8, a: 0.36, f: -0.2 }); }
@@ -81,7 +90,7 @@ export function buildFx(scene, world) {
   tm.frustumCulled = false; tm.renderOrder = 1; scene.add(tm);
   let th = 0, dirtyFrom = -1, dirtyN = 0;
   const lastT = [null, null, null, null];
-  const INK = [['#3f5a1e', 0.42], ['#4b2d16', 0.5], ['#22130a', 0.72], ['#1c1a19', 0.6], ['#121111', 0.62], ['#22130a', 0]].map(([h, a]) => { const q = new THREE.Color(h); return [q.r, q.g, q.b, a]; });
+  const INK = [['#3f5a1e', 0.42], ['#4b2d16', 0.5], ['#22130a', 0.72], ['#1c1a19', 0.6], ['#121111', 0.62], ['#22130a', 0], ['#41281a', 0.45], ['#33291a', 0.45], ['#22130a', 0], ['#5c5347', 0.42], ['#1c1a19', 0.4], ['#41281a', 0.45]].map(([h, a]) => { const q = new THREE.Color(h); return [q.r, q.g, q.b, a]; });
   // tyre k is at x, z: lay a strip from where it was. strength 0 lifts the pen.
   function track(k, x, z, w, surf, strength) {
     const p = lastT[k];
@@ -111,5 +120,5 @@ export function buildFx(scene, world) {
     }
   }
   function clear() { tc.fill(0); tP.clearUpdateRanges(); tC.clearUpdateRanges(); tP.needsUpdate = tC.needsUpdate = true; life.fill(0); lastT.fill(null); dirtyFrom = -1; dirtyN = 0; }
-  return { tyre, splash, burst, smoke, steam, bang, flame, fizz, track, update, clear, setScale: (px) => { mat.uniforms.uScale.value = px; }, after() { tP.clearUpdateRanges(); tC.clearUpdateRanges(); } };
+  return { leaves, stones, setSpray(v) { spray = v; }, tyre, splash, burst, smoke, steam, bang, flame, fizz, track, update, clear, setScale: (px) => { mat.uniforms.uScale.value = px; }, after() { tP.clearUpdateRanges(); tC.clearUpdateRanges(); } };
 }

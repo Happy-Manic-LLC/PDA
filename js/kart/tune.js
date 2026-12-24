@@ -21,6 +21,12 @@ export const DEFAULTS = {
     grass: 2.6,
     dirt: 3.4,
     mud: 1.2,
+    trail: 4.0,           // the woods: packed trail dirt
+    roots: 2.6,
+    leaves: 2.2,          // off the trail
+    creek: 1.7,
+    gravel: 2.4,          // the quarry's loose stones
+    rock: 6.5,
   },
   drift: {
     amount: 1.0,          // how far the back end swings out when it lets go
@@ -42,7 +48,7 @@ export const DEFAULTS = {
     gravity: 15,          // a little more than real, so jumps feel snappy
   },
   camA: { height: 2.75, distance: 4.7, fov: 62 },         // the chase camera
-  camB: { height: 15, ahead: 3.5, fov: 50 },            // the top-down camera
+  camB: { height: 1.02, back: 0.42, fov: 82 },          // the driver's seat: how high and how far behind the kart's middle your head is
   cam: { lean: 1.0, pull: 1.0, shake: 1.0 },             // both: lean into turns, pull back at speed, shake on hard landings
   turbo: {
     power: 1.1,           // extra pull while it is on (1 = twice the acceleration)
@@ -55,7 +61,9 @@ export const DEFAULTS = {
     sodas: 3,             // sodas for each run (a reset starts a new run)
     shudder: 1.0,         // how much the kart shakes near the red
   },
-  sound: { volume: 0.8, engine: 1.0, burnout: 1.0, squeal: 0.5, turbo: 1.0, spray: 1.0, chain: 1.0, recorded: true },   // recorded: the placeholder recordings, where they are there
+  woods: { roots: 1.0, creek: 1.0 },                     // how big the roots are, how hard the creek drags
+  quarry: { hill: 1.25, smash: 7, spray: 1.0 },          // how hard the steep hills pull you back; speed needed to break the gate; how much gravel flies
+  sound: { volume: 0.8, engine: 1.0, burnout: 1.0, squeal: 0.5, turbo: 1.0, nature: 1.0, echo: 1.0, spray: 1.0, chain: 1.0, recorded: true },   // recorded: the placeholder recordings, where they are there
 };
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -119,6 +127,12 @@ export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onCh
   tu.add(T.turbo, 'shudder', 0, 3, 0.01).name('Shudder near the red');
   const g = f('Grip on each surface', true);
   for (const k of Object.keys(T.grip)) g.add(T.grip, k, 0.2, 20, 0.05).name(k[0].toUpperCase() + k.slice(1));
+  const wo = f('Woods and quarry');
+  wo.add(T.woods, 'roots', 0, 2.5, 0.01).name('Roots: how big');
+  wo.add(T.woods, 'creek', 0, 4, 0.01).name('Creek: how hard it drags');
+  wo.add(T.quarry, 'hill', 0.4, 2, 0.01).name('Steep hills pull back');
+  wo.add(T.quarry, 'smash', 0, 16, 0.1).name('Speed to smash the gate');
+  wo.add(T.quarry, 'spray', 0, 3, 0.01).name('Gravel thrown');
   const d = f('Drift', true);
   d.add(T.drift, 'amount', 0, 3, 0.01).name('Back end swings out');
   d.add(T.drift, 'letGo', 0, 0.95, 0.01).name('Grip lost in a drift');
@@ -144,8 +158,9 @@ export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onCh
   c.add(T.camA, 'height', 1, 10, 0.05).name('A: chase height');
   c.add(T.camA, 'distance', 2, 15, 0.05).name('A: chase distance');
   c.add(T.camA, 'fov', 40, 90, 1).name('A: field of view');
-  c.add(T.camB, 'height', 6, 40, 0.1).name('B: top-down height');
-  c.add(T.camB, 'ahead', 0, 10, 0.1).name('B: look ahead');
+  c.add(T.camB, 'height', 0.6, 2.2, 0.01).name('B: driver, eye height');
+  c.add(T.camB, 'back', -0.2, 2.2, 0.01).name('B: driver, how far back');
+  c.add(T.camB, 'fov', 50, 110, 1).name('B: field of view');
   c.add(T.cam, 'lean', 0, 3, 0.01).name('Lean into turns');
   c.add(T.cam, 'pull', 0, 3, 0.01).name('Pull back at speed');
   c.add(T.cam, 'shake', 0, 3, 0.01).name('Landing jolt');
@@ -155,6 +170,8 @@ export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onCh
   so.add(T.sound, 'burnout', 0, 2, 0.01).name('Burnout');
   so.add(T.sound, 'squeal', 0, 2, 0.01).name('Tyre squeal');
   so.add(T.sound, 'turbo', 0, 2, 0.01).name('Turbo whine');
+  so.add(T.sound, 'nature', 0, 2, 0.01).name('Birds, creek, leaves');
+  so.add(T.sound, 'echo', 0, 2, 0.01).name('Echo');
   so.add(T.sound, 'spray', 0, 2, 0.01).name('Gravel and mud');
   so.add(T.sound, 'chain', 0, 3, 0.01).name('Chain rattle');
   so.add(T.sound, 'recorded').name('Use the recordings');

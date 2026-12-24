@@ -1,14 +1,14 @@
-// Go-kart test: the two cameras. A chases from behind and above; B looks straight down from above, turned so the way
-// the kart is heading is up. Both lean a little into turns, pull back with speed, and jolt on hard landings.
+// Go-kart test: the two cameras. A chases from behind and above; B is the driver's seat, looking over the steering
+// wheel. Both lean a little into turns, open up with speed, and jolt on hard landings.
 import * as THREE from 'three';
-import { collide } from './world.js';
+import { collide, heightAt } from './world.js';
 
 const ease = (rate, dt) => 1 - Math.exp(-rate * dt), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const turn = (a, b, t) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return a + d * t; };
 
 export function buildCam(T, canopyFade) {
-  const cam = new THREE.PerspectiveCamera(60, 1, 0.1, 340);
-  const c = { mode: 'A', yaw: 0, x: 0, y: 0, z: 0, roll: 0, fast: 0, jolt: 0, joltV: 0, shake: 0, boost: 0, blend: 1 };
+  const cam = new THREE.PerspectiveCamera(60, 1, 0.06, 340);
+  const c = { mode: 'A', yaw: 0, pitch: 0, x: 0, y: 0, z: 0, roll: 0, fast: 0, jolt: 0, joltV: 0, shake: 0, boost: 0, blend: 1 };
   const eye = new THREE.Vector3(), at = new THREE.Vector3(), up = new THREE.Vector3(), eye0 = new THREE.Vector3(), q0 = new THREE.Quaternion(), hits = [];
   let near = 1, time = 0;
   function update(d, dt, aspect, tb = null) {
@@ -17,8 +17,8 @@ export function buildCam(T, canopyFade) {
     c.fast += (sp - c.fast) * ease(2.2, dt);
     // it looks where the kart is going more than where its nose points, so a slide shows
     const go = d.speed > 1.5 && d.vf > 0 ? Math.atan2(d.vx, d.vz) : d.yaw;
-    const aim = c.mode === 'A' ? turn(d.yaw, go, 0.5) : turn(d.yaw, go, 0.35);
-    c.yaw = turn(c.yaw, aim, ease(c.mode === 'A' ? 5.2 : 4.2, dt));
+    const aim = c.mode === 'A' ? turn(d.yaw, go, 0.5) : turn(d.yaw, go, 0.22) - d.steer * 0.2;
+    c.yaw = turn(c.yaw, aim, ease(c.mode === 'A' ? 5.2 : 15, dt)); c.pitch += (d.pitch - c.pitch) * ease(11, dt);
     c.x += (d.x - c.x) * ease(22, dt); c.z += (d.z - c.z) * ease(22, dt); c.y += (d.y - c.y) * ease(d.air ? 5 : 9, dt);
     c.roll += (clamp(d.latAcc * 0.0036, -0.075, 0.075) * T.cam.lean - c.roll) * ease(4, dt);
     // the jolt: a stiff spring kicked by a landing
@@ -30,20 +30,23 @@ export function buildCam(T, canopyFade) {
       // not through the walls: come in closer when a house is in the way
       let free = 1; for (let k = 1; k <= 5; k++) { const f = k / 5; if (collide(c.x - fx * dist * f, c.z - fz * dist * f, 0.25, hits).some((q) => q.kind === 'wall')) { free = Math.max(0.3, (k - 1) / 5); break; } }
       near += (free - near) * ease(free < near ? 14 : 3, dt);
-      eye.set(c.x - fx * dist * near, c.y + h * (1 + (1 - near) * 0.35) + jy, c.z - fz * dist * near);
+      eye.set(c.x - fx * dist * near, c.y + h * (1 + (1 - near) * 0.35) + jy, c.z - fz * dist * near); eye.y = Math.max(eye.y, heightAt(eye.x, eye.z) + 0.7);
       const look = 1.5 + c.fast * 1.2; at.set(c.x + fx * look, c.y + 0.42 + jy * 0.6, c.z + fz * look); up.set(0, 1, 0);
       cam.fov = (A.fov + (c.fast * 7 + c.boost * 11) * T.cam.pull) * (tall ? 1.14 : 1);
     } else {
-      const B = T.camB, h = B.height * (1 + (c.fast * 0.24 + c.boost * 0.14) * T.cam.pull), ahead = B.ahead * (0.35 + c.fast) * (tall ? 1.25 : 1);
-      at.set(c.x + fx * ahead, c.y, c.z + fz * ahead); eye.set(at.x - fx * 0.02 + -fz * c.roll * -14, c.y + h + jy * 2.4, at.z - fz * 0.02 + fx * c.roll * -14); up.set(fx, 0, fz);
-      cam.fov = B.fov * (tall ? 1.2 : 1);
+      // your head: it follows the kart's own position exactly, but takes the edge off its bucking
+      const B = T.camB, sy = Math.sin(d.yaw), cy = Math.cos(d.yaw), p = c.pitch * 0.75, back = B.back * (tall ? 1.35 : 1), h = B.height + d.h * 0.8 + jy * 0.45 + (tall ? 0.08 : 0);
+      eye.set(d.x - sy * (back * Math.cos(p) + h * Math.sin(p)), d.y + h * Math.cos(p) - back * Math.sin(p), d.z - cy * (back * Math.cos(p) + h * Math.sin(p)));
+      eye.x += cy * -d.latAcc * 0.0035; eye.z += -sy * -d.latAcc * 0.0035;                    // pushed to the outside of a turn
+      const q = p * 0.9 - 0.2; at.set(eye.x + fx * Math.cos(q) * 4, eye.y + Math.sin(q) * 4 + jy * 0.4, eye.z + fz * Math.cos(q) * 4); up.set(0, 1, 0);
+      cam.fov = (B.fov + (c.fast * 5 + c.boost * 9) * T.cam.pull) * (tall ? 1.08 : 1);
     }
-    cam.up.copy(up); cam.position.copy(eye); cam.position.x += jx; cam.lookAt(at); if (c.mode === 'A') cam.rotateZ(-c.roll);
+    cam.up.copy(up); cam.position.copy(eye); cam.position.x += jx; cam.lookAt(at); cam.rotateZ(c.mode === 'A' ? -c.roll : -c.roll * 0.8 + d.roll * 0.55 - d.r * 0.5);
     if (c.blend < 1) { c.blend = Math.min(1, c.blend + dt * 2.2); const k = c.blend * c.blend * (3 - 2 * c.blend); cam.position.lerpVectors(eye0, cam.position, k); cam.quaternion.slerpQuaternions(q0, cam.quaternion.clone(), k); }
     cam.aspect = aspect; cam.updateProjectionMatrix();
-    // leaves in the way fade: over the kart from above, round the camera when chasing
-    canopyFade.uFade.value += ((c.mode === 'B' ? 1 : 0.8) - canopyFade.uFade.value) * ease(6, dt);
-    if (c.mode === 'B') canopyFade.uKart.value.set(d.x, d.y, d.z); else canopyFade.uKart.value.copy(cam.position);
+    // leaves right in front of the camera fade
+    canopyFade.uFade.value += (0.85 - canopyFade.uFade.value) * ease(6, dt);
+    canopyFade.uKart.value.copy(cam.position);
   }
   return {
     cam, c, update,

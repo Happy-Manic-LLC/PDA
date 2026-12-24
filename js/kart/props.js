@@ -15,6 +15,11 @@ const KINDS = {
   can: { m: 6, r: 0.27, half: 0, hy: 0.38, com: 0.36, pts: [...ring(0.25, -0.36, 9), ...ring(0.28, 0.36, 9)], i: [0.55, 0.35, 0.55], e: 0.38, snd: 'can' },
   picket: { m: 9, r: 0.06, half: 1.0, hy: 0.5, com: 0.5, pts: [[-1, -0.5, -0.03], [1, -0.5, 0.03], [-1, 0.5, 0.03], [1, 0.5, -0.03], [0, 0.5, 0.05], [0, 0, -0.05], [-1, 0, 0.05], [1, 0, -0.05]], i: [0.9, 3.0, 3.6], e: 0.15, snd: 'wood' },
   chair: { m: 3, r: 0.32, half: 0, hy: 0.4, com: 0.38, pts: [[-0.27, -0.38, -0.25], [0.27, -0.38, -0.25], [-0.27, -0.38, 0.28], [0.27, -0.38, 0.28], [-0.27, 0.45, -0.36], [0.27, 0.45, -0.36], [-0.28, 0.12, 0.2], [0.28, 0.12, 0.2]], i: [0.3, 0.28, 0.3], e: 0.3, snd: 'plastic' },
+  // the KEEP OUT gate: two chain-link panels that hold until you hit them fast enough, and the sign wired to them
+  gate: { m: 15, r: 0.07, half: 1.3, hy: 1.02, com: 1.02, hold: true, pts: [[-1.3, -1.02, 0], [1.3, -1.02, 0], [-1.3, 1.02, 0.04], [1.3, 1.02, -0.04], [0, 1.02, 0.05], [0, 0, -0.05], [-1.3, 0, 0.05], [1.3, 0, -0.05]], i: [4.8, 12, 9], e: 0.22, snd: 'gate' },
+  sign: { m: 2.6, r: 0.08, half: 0.6, hy: 0.24, com: 1.38, hold: true, pts: [[-0.7, -0.24, 0.02], [0.7, -0.24, -0.02], [-0.7, 0.24, -0.02], [0.7, 0.24, 0.02], [0, 0, 0.05], [0, 0, -0.05]], i: [0.09, 0.5, 0.45], e: 0.42, snd: 'sign' },
+  ladder: { m: 7, r: 0.2, half: 0, hy: 1.5, com: 1.5, pts: [[-0.25, -1.5, 0.03], [0.25, -1.5, -0.03], [-0.25, 1.5, 0.03], [0.25, 1.5, -0.03], [-0.25, 0, 0.05], [0.25, 0, -0.05]], i: [5.4, 0.5, 5.6], e: 0.2, snd: 'wood' },
+  stone: { m: 5, r: 0.17, half: 0, hy: 0.14, com: 0.12, pts: [[0.15, 0, 0], [-0.15, 0.02, 0], [0, 0.13, 0.03], [0, -0.12, 0], [0.02, 0, 0.16], [0, 0.02, -0.15], [0.1, 0.08, 0.09], [-0.1, -0.08, -0.09], [0.1, -0.08, -0.08], [-0.09, 0.08, 0.1]], i: [0.06, 0.06, 0.06], e: 0.42, snd: 'stone' },
   ball: { m: 0.45, r: 0.13, half: 0, hy: 0.13, com: 0.13, pts: [], ball: 0.13, i: [0.004, 0.004, 0.004], e: 0.62, snd: 'ball' },
 };
 
@@ -46,6 +51,15 @@ function shape(kind) {
     for (const [y, z] of [[0.35, 0.22], [0.3, -0.13], [0.84, -0.36], [0.02, 0.28], [0.02, -0.25]]) P.cyl(t, t, 0.52, A, at(0, y, z, 0, 0, Math.PI / 2), 6);
     for (let i = 0; i < 5; i++) { const x = -0.2 + i * 0.1, c = i % 2 ? '#f1ece0' : '#d1452f'; P.box(0.075, 0.008, 0.36, c, at(x, 0.33, 0.045, -0.14, 0, 0)); P.box(0.075, 0.56, 0.008, c, at(x, 0.58, -0.24, -0.42, 0, 0)); }
     for (let i = 0; i < 4; i++) { P.box(0.5, 0.01, 0.055, i % 2 ? '#e3823a' : '#d1452f', at(0, 0.335 - i * 0.012, 0.18 - i * 0.09, -0.14, 0, 0)); P.box(0.5, 0.055, 0.01, i % 2 ? '#e3823a' : '#d1452f', at(0, 0.41 + i * 0.12, -0.165 - i * 0.053, -0.42, 0, 0)); }
+  } else if (kind === 'gate') {
+    for (const x of [-1.29, 1.29]) P.cyl(0.03, 0.03, 2.04, '#b9bdc0', at(x, 1.02, 0), 7); for (const y of [0.03, 2.01]) P.cyl(0.028, 0.028, 2.58, '#b9bdc0', at(0, y, 0, 0, 0, Math.PI / 2), 7);
+    for (const s of [-1, 1]) for (let k = -13; k <= 13; k++) { const c = k * 0.17; let x0 = Math.max(-1.27, c - 0.99), x1 = Math.min(1.27, c + 0.99); if (x1 - x0 < 0.05) continue; const m = (x0 + x1) / 2, y = 1.02 + s * (m - c), l = (x1 - x0) * Math.SQRT2; P.box(l, 0.011, 0.011, '#c5cacd', at(m, y, s * 0.006, 0, 0, s * Math.PI / 4)); }
+  } else if (kind === 'sign') {
+    const g = new THREE.BoxGeometry(1.42, 0.5, 0.03); return g;
+  } else if (kind === 'ladder') {
+    for (const x of [-0.24, 0.24]) P.box(0.07, 3.0, 0.05, '#a88559', at(x, 1.5, 0)); for (let k = 0; k < 8; k++) P.box(0.46, 0.055, 0.045, '#8f6d47', at(0, 0.3 + k * 0.36, 0.02));
+  } else if (kind === 'stone') {
+    const g = new THREE.IcosahedronGeometry(0.155, 0), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) * 0.82); P.add(g, '#968e82', null);
   } else {
     P.ball(0.13, '#f3f1ec', at(0, 0.13, 0), 3); const ph = 1.618, d = new THREE.Vector3(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
     for (const [a, b] of [[1, ph], [1, -ph], [-1, ph], [-1, -ph]]) for (const p of [[0, a, b], [a, b, 0], [b, 0, a]]) { d.set(...p).normalize(); q.setFromUnitVectors(up, d); P.add(new THREE.CylinderGeometry(0.042, 0.048, 0.008, 5), '#1b1b1d', new THREE.Matrix4().compose(d.clone().multiplyScalar(0.128), q, new THREE.Vector3(1, 1, 1))); }
@@ -54,11 +68,12 @@ function shape(kind) {
 }
 
 export function buildProps(scene, on = {}) {
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), list = [], meshes = {}, M = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1);
+  const T = on.T, board = canvasTex(512, 180, (g, w, h) => { g.fillStyle = '#c3201c'; g.fillRect(0, 0, w, h); g.strokeStyle = '#f6efe2'; g.lineWidth = 9; g.strokeRect(14, 14, w - 28, h - 28); g.fillStyle = '#f6efe2'; g.font = '900 112px Impact, "Arial Black", sans-serif'; g.textAlign = 'center'; g.fillText('KEEP OUT', w / 2, 130, w - 60); g.fillStyle = 'rgba(90,50,20,.28)'; for (let i = 0; i < 30; i++) g.fillRect((i * 97) % w, (i * 53) % h, 3 + i % 7, 2 + i % 9); });
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), signMat = new THREE.MeshLambertMaterial({ map: board }), list = [], meshes = {}, M = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1);
   const V = () => new THREE.Vector3(), a = V(), b = V(), r = V(), t = V(), imp = V(), qi = new THREE.Quaternion(), dq = new THREE.Quaternion();
   for (const kind of Object.keys(KINDS)) {
     const mine = propSpots.filter((p) => p.type === kind); if (!mine.length) continue;
-    const im = new THREE.InstancedMesh(shape(kind), mat, mine.length); im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; scene.add(im); meshes[kind] = im;
+    const im = new THREE.InstancedMesh(shape(kind), kind === 'sign' ? signMat : mat, mine.length); im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; scene.add(im); meshes[kind] = im;
     mine.forEach((sp, i) => list.push({ kind, K: KINDS[kind], i, sp, p: V(), q: new THREE.Quaternion(), v: V(), w: V(), awake: false, still: 0, cool: 0 }));
   }
   const draw = (o) => { meshes[o.kind].setMatrixAt(o.i, M.compose(o.p, o.q, ONE)); meshes[o.kind].instanceMatrix.needsUpdate = true; };
@@ -99,6 +114,12 @@ export function buildProps(scene, on = {}) {
     const nx = ef * fx - er * fz, nz = ef * fz + er * fx;
     const kvx = k.vx - k.w * dz, kvz = k.vz + k.w * dx;            // (the kart's swing adds to the hit)
     const rel = (kvx - o.v.x) * nx + (kvz - o.v.z) * nz;
+    if (o.K.hold && !o.awake) {
+      if (rel < T.quarry.smash) { k.x -= nx * depth; k.z -= nz * depth; if (rel > 0) { k.vx -= nx * rel * 1.4; k.vz -= nz * rel * 1.4; if (rel > 0.7 && o.cool <= 0) { o.cool = 0.25; on.hit?.('chain', rel, px, pz, 12); } } return; }
+      // through it: both panels go, and the sign is flung off spinning
+      on.smash?.(rel, o.p.x, o.p.z);
+      for (const q of list) if (q.K.hold && !q.awake) { q.awake = true; q.still = 0; if (q.kind === 'sign') { q.v.set(k.vx * 0.55 + (Math.random() - 0.5) * 3, 5.5 + rel * 0.18, k.vz * 0.75); q.w.set((Math.random() - 0.5) * 9, 15, 9); } else { q.v.set(k.vx * 0.3, 0.7, k.vz * 0.35); q.w.set(nz * 2.2, (q.p.x < k.x ? 1 : -1) * 0.7, 0); } }
+    }
     o.p.x += nx * depth; o.p.z += nz * depth;
     if (rel > 0) {
       const J = 1.25 * rel * o.K.m, up = Math.min(0.5, 0.16 + rel * 0.02);
@@ -109,6 +130,8 @@ export function buildProps(scene, on = {}) {
       if (rel > 0.8 && o.cool <= 0) { o.cool = 0.15; on.hit?.(o.K.snd, rel, px, pz, o.K.m); }
     } else if (!o.awake) o.awake = true;
   }
+  // kinds with nothing near you are not drawn
+  let turnN = 0; function cull(k, far) { if (turnN++ % 20) return; const best = {}; for (const o of list) { const q = Math.hypot(o.p.x - k.x, o.p.z - k.z); if (!(best[o.kind] < q)) best[o.kind] = q; } for (const [kind, m] of Object.entries(meshes)) m.visible = best[kind] < far; }
   let acc = 0;
   function update(dt, k) {
     const fx = Math.sin(k.yaw), fz = Math.cos(k.yaw);
@@ -140,7 +163,7 @@ export function buildProps(scene, on = {}) {
 
   const laundry = buildLaundry(scene, on);
   restore();
-  return { update, restore, list, laundry, down: () => list.filter((o) => t.set(0, 1, 0).applyQuaternion(o.q).y < 0.7).length };
+  return { cull, update, restore, list, laundry, down: () => list.filter((o) => t.set(0, 1, 0).applyQuaternion(o.q).y < 0.7).length };
 }
 
 // ---------------------------------------------------------------- the laundry: five little cloths of springy points
