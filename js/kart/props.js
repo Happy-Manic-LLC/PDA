@@ -134,6 +134,7 @@ export function buildProps(scene, on = {}) {
     }
     o.p.x += nx * depth; o.p.z += nz * depth;
     if (rel > 0) {
+      on.struck?.(o, rel);
       const can = o.kind === 'can', turbo = (k.boost || 0) > 0.4, J = 1.25 * rel * o.K.m * (can && turbo ? 1.55 : 1), up = can && turbo ? 0.62 : Math.min(0.5, 0.16 + rel * 0.02);
       if (can) o.flung = turbo ? 1.25 : 1;
       if (o.kind === 'mailbox' && rel > 2.2 && !o.burst) { o.burst = true; trash.spill(o.p.x, heightAt(o.p.x, o.p.z), o.p.z, nx, nz, rel * 0.8 * on.T.trash.power * (turbo ? 1.2 : 1), Math.round((10 + rel * 0.95 + (turbo ? 6 : 0)) * on.T.trash.bits), POST, 0.45); on.mail?.(rel, o.p.x, o.p.z); }
@@ -292,7 +293,7 @@ function buildLaundry(scene, on) {
       acc -= h;
       for (const it of items) {
         const { p, q } = it;
-        if (it.state === 'line') { if (k.y < 0.7 && Math.abs(k.z + fz * 0.2 - zL) < 0.6 && Math.abs(k.x + fx * 0.2 - it.x) < 0.75 && k.speed > 1.2) { it.state = 'kart'; it.t = 0; it.anchor = caught % ANCHOR.length; it.len = 7 + Math.random() * 5; caught++; on.cloth?.(); } }
+        if (it.state === 'line') { if (k.y < 0.7 && Math.abs(k.z + fz * 0.2 - zL) < 0.6 && Math.abs(k.x + fx * 0.2 - it.x) < 0.75 && k.speed > 1.2) { it.state = 'kart'; it.t = 0; it.anchor = caught % ANCHOR.length; it.len = 7 + Math.random() * 5; caught++; on.cloth?.(it); } }
         else if (it.state === 'kart') { it.t += h; if (it.t > it.len) { it.state = 'loose'; it.t = 0; } }
         else if (it.t < 3) it.t += h; else continue;            // lying on the ground: nothing more to work out
         const A = ANCHOR[it.anchor], ax = k.x + fz * A[0] + fx * A[2], ay = k.y + k.h + A[1], az = k.z - fx * A[0] + fz * A[2];

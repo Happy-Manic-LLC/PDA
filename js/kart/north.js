@@ -37,6 +37,8 @@ const gateP = near(trail, 9.6, N.gateZ); export const gate = { x: gateP.x, z: N.
 const beside = (P, x, z, off, o) => { const p = pick(P, x, z); return { ...p, x: p.x - p.tz * off, z: p.z + p.tx * off, ...o }; };
 const KICK = { h: 0.55, len: 0.5, hw: 1.15, small: true };
 export const nJumps = [{ ...pick(trail, 2, -86.8), h: 0.92, len: 0.9, hw: 1.7, log: true },
+  // over the creek, coming down from the first straight
+  { x: -6, z: -50.6, tx: 0, tz: 1, h: 1.15, len: 0.75, hw: 1.5, small: true, creek: true },
   ...[[-43, -179.4, 2.3], [-4, -178, 2.0], [-28, -151.7, 2.1], [23, -152.6, 2.2]].map(([x, z, h]) => ({ ...pick(ring, x, z), h, len: 1.65, hw: RW / 2 })),
   beside(trail, -22, -63, -4.6, KICK), beside(trail, 20, -86.3, 4.5, KICK), beside(trail, 8, -106.6, -4.6, { ...KICK, h: 0.62 }), beside(trail, -20, -106.4, 4.7, { ...KICK, h: 0.62 }),
   ...[-47, -39.5, -32, -24, -16, -7].map((x, i) => ({ ...pick(line2, x, -173), h: [0.4, 0.46, 0.52, 0.56, 0.6, 0.66][i], len: 0.45, hw: LW / 2 - 0.2, small: true }))];
@@ -128,7 +130,7 @@ export const creekY = (x, z) => roll(x, z) - 0.2;
     }
     // the berms: packed dirt, wherever they are
     { const b = bermAt(x, z); if (b) { h += b.h; if (b.h > 0.03) s = z > N.gateZ && dCreek[k] < 1.75 ? s : TRAIL; } }
-    for (const J of nJumps) { const dx = x - J.x, dz = z - J.z; if (dx * dx + dz * dz > 150) continue; const u = (dx * J.tx + dz * J.tz) / J.len, v = Math.abs(-dx * J.tz + dz * J.tx); h += J.h * prof(u) * sst(J.hw + (J.small ? 0.7 : 1.6), J.hw - (J.small ? 0.15 : 0.4), v); if (J.small && z > N.gateZ && v < J.hw + 0.4 && u > -14 && u < 12) s = TRAIL; }
+    for (const J of nJumps) { const dx = x - J.x, dz = z - J.z; if (dx * dx + dz * dz > 150) continue; const u = (dx * J.tx + dz * J.tz) / J.len, v = Math.abs(-dx * J.tz + dz * J.tx); h += J.h * prof(u) * sst(J.hw + (J.small ? 0.7 : 1.6), J.hw - (J.small ? 0.15 : 0.4), v); if (J.small && z > N.gateZ && v < J.hw + 0.4 && u > -14 && u < 12 && s !== CREEK) s = TRAIL; }
     H[k] = h; SU[k] = s;
   }
 }());
@@ -136,7 +138,7 @@ export const creekY = (x, z) => roll(x, z) - 0.2;
 const bil = (g, x, z) => { let fx = (x - N.x0) / N.res, fz = (z - N.z0) / N.res; fx = clamp(fx, 0, nx - 1.001); fz = clamp(fz, 0, nz - 1.001); const i = fx | 0, j = fz | 0, a = fx - i, b = fz - j, k = j * nx + i; return (g[k] * (1 - a) + g[k + 1] * a) * (1 - b) + (g[k + nx] * (1 - a) + g[k + nx + 1] * a) * b; };
 export const trailDist = (x, z) => bil(dTrail, x, z), creekDist = (x, z) => bil(dCreek, x, z), ringDist = (x, z) => bil(dRing, x, z), lineDist = (x, z) => bil(dLine, x, z), groundN = (x, z) => bil(H, x, z);
 // room kept clear round the kickers: a run-up and somewhere to land
-const kickRoom = (x, z, w) => nJumps.some((J) => { if (!J.small || J.z < N.gateZ) return false; const dx = x - J.x, dz = z - J.z, u = dx * J.tx + dz * J.tz; return u > -8 && u < 14 && Math.abs(-dx * J.tz + dz * J.tx) < J.hw + w; });
+const kickRoom = (x, z, w) => nJumps.some((J) => { if (!J.small || J.z < N.gateZ) return false; const dx = x - J.x, dz = z - J.z, u = dx * J.tx + dz * J.tz; return u > (J.creek ? -14 : -8) && u < (J.creek ? 20 : 14) && Math.abs(-dx * J.tz + dz * J.tx) < J.hw + w; });
 const offBerm = (x, z, m = 0.9) => { for (const [a, b] of [[0, 0], [m, 0], [-m, 0], [0, m], [0, -m]]) { const q = bermAt(x + a, z + b); if (q && q.h > 0.02) return false; } return true; };
 let rootBump = 1; export const setRoots = (v) => { rootBump = v; };
 export function pileAt(x, z) { for (const p of piles) { const d = Math.hypot(x - p.x, z - p.z), r = p.r * (1 + (1 - p.a) * 0.45); if (d < r) return p; } return null; }
@@ -186,7 +188,7 @@ export function init({ circle, box, line, prop }) {
   }
   const rock = (x, z, s, solid = true) => { rocks.push({ x, z, s, a: R() * 6.28, sq: 0.6 + R() * 0.35, c: R() }); if (solid) circle(x, z, s * 0.86, 'rock'); take(x, z, s); };
   for (let i = 8; i < trail.length - 14; i += 12 + ((R() * 16) | 0)) { const p = trail[i], sd = R() < 0.5 ? -1 : 1, s = 0.3 + R() * 0.45, off = sd * (TW / 2 + 1.2 + s + R() * 0.8), x = p.x - p.tz * off, z = p.z + p.tx * off; if (clear(x, z, s + 0.2) && trailDist(x, z) > TW / 2 + s + 0.9 && clearAt(x, z) < 0.05 && !kickRoom(x, z, s + 0.8) && offBerm(x, z)) rock(x, z, s); }
-  for (let i = 0; i < creek.length; i += 2) for (const sd of [-1, 1]) if (R() < 0.62) { const p = creek[i], s = 0.22 + R() * 0.5, off = sd * (1.9 + R() * 0.7), x = p.x - p.tz * off, z = p.z + p.tx * off; if (trailDist(x, z) > TW / 2 + s + 1.1 && offBerm(x, z) && x > N.wx0 && x < N.wx1) rock(x, z, s, s > 0.36); }
+  for (let i = 0; i < creek.length; i += 2) for (const sd of [-1, 1]) if (R() < 0.62) { const p = creek[i], s = 0.22 + R() * 0.5, off = sd * (1.9 + R() * 0.7), x = p.x - p.tz * off, z = p.z + p.tx * off; if (trailDist(x, z) > TW / 2 + s + 1.1 && offBerm(x, z) && !kickRoom(x, z, 1.6 + s) && x > N.wx0 && x < N.wx1) rock(x, z, s, s > 0.36); }
   for (let k = 0; k < 90; k++) { const x = N.x0 + 6 + R() * 146, z = -141 - R() * 90, e = pit(x, z); if (ringDist(x, z) < RW / 2 + 1.5 || lineDist(x, z) < LW / 2 + 1.6 || !offBerm(x, z, 1.6) || climbs.some((c) => { const u = (x - c.x) * c.tx + (z - c.z) * c.tz; return u > -26 && u < c.l + 9 && Math.abs(-(x - c.x) * c.tz + (z - c.z) * c.tx) < 5.8; }) || Math.hypot((x - pond.x) / pond.rx, (z - pond.z) / pond.rz) < 1.1 || piles.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + 2) || Math.hypot(x + 39, z + 189.5) < 8 || (z < -186 && Math.abs(x + 2) < 14) || !clear(x, z, 1)) continue; if (Math.abs(groundN(x + 0.9, z) - groundN(x - 0.9, z)) + Math.abs(groundN(x, z + 0.9) - groundN(x, z - 0.9)) > 1.1) continue; if (e > -5 || R() < 0.2) rock(x, z, 0.4 + R() * (e > -2 ? 1.0 : 0.5)); }
   for (let a = 0; a < 6.28; a += 0.36) { const x = pond.x + Math.cos(a) * pond.rx * 1.18, z = pond.z + Math.sin(a) * pond.rz * 1.22; if (R() < 0.55 && ringDist(x, z) > RW / 2 + 0.6) rock(x, z, 0.25 + R() * 0.3, false); }
   for (let k = 0; k < 420 && bushes.length < 170; k++) { const x = N.wx0 + 2 + R() * (N.wx1 - N.wx0 - 4), z = -30 - R() * 103, s = 0.5 + R() * 0.45, d = trailDist(x, z); if (d < TW / 2 + 0.7 + s || clearAt(x, z) > 0.02 || kickRoom(x, z, s + 0.4) || !offBerm(x, z) || creekDist(x, z) < 2.4 || !clear(x, z, s * 0.7) || (Math.abs(x - gate.x) < 4 && z < -128)) continue; bushes.push({ x, z, s, a: R() * 6.28, c: R() }); take(x, z, s * 0.8); }
@@ -201,7 +203,7 @@ export function init({ circle, box, line, prop }) {
   box(N.wx0 - 0.5, -81, 0.8, 55, 0, 'bush'); box(N.wx1 + 0.5, -81, 0.8, 55, 0, 'bush');
   box(N.x0 + 1.5, -188, 0.6, 55, 0, 'rock'); box(N.x1 - 1.5, -188, 0.6, 55, 0, 'rock'); box(-16, N.z0 + 1.5, 82, 0.6, 0, 'rock');
   // the machines
-  box(TRUCK.x, TRUCK.z, 3.3, 1.45, TRUCK.a, 'machine'); for (const [u, r] of [[-6.6, 1.15], [-2.4, 0.3], [2.0, 0.3], [5.6, 0.3], [6.9, 1.25]]) circle(BELT.x + Math.cos(BELT.a) * u, BELT.z + Math.sin(BELT.a) * u, r, 'machine');
+  box(TRUCK.x, TRUCK.z, 3.3, 1.45, TRUCK.a, 'machine'); for (const [u, r, t] of [[-6.6, 1.15, 0.2], [-2.4, 0.3, 0.6], [2.0, 0.3, 2], [5.6, 0.3, 3], [6.9, 1.25, 4.6]]) circle(BELT.x + Math.cos(BELT.a) * u, BELT.z + Math.sin(BELT.a) * u, r, 'machine', t);
 }
 export const TRUCK = { x: -39.5, z: -189.6, a: 0.12 }, BELT = { x: -3, z: -191.5, a: -0.08 };
 export const areaOf = (z) => (z < N.gateZ - 0.5 ? 'quarry' : z < -26 ? 'woods' : 'yard');

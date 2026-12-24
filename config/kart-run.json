@@ -1,0 +1,51 @@
+{
+  "_help": [
+    "The go-kart run: the smash list's dares and what the cap writer says. Edit this file and refresh the page; adding a dare never needs a code change.",
+    "A dare: id (its own name), area (yard, street, woods, quarry or anywhere: each list comes from more than one), cap (what is printed in the cap, a slash is a line break: up to 3 lines of 9 characters prints big, up to 4 lines of 13 prints small), list (the short form on the checklist), on (what counts, see below), n (how many, 1 if left out).",
+    "how: count (the usual), most (one go has to reach n: a speed, a time in the air), add (seconds that add up to n), each (n different ones). turbo: true = only with the turbo on.",
+    "on: smash:gnome smash:flamingo smash:mailbox smash:can smash:picket smash:chair smash:ball smash:ladder smash:gate smash:sapling smash:stone, laundry (a thing off the line), swing, hit:pool hit:truck hit:conveyor, over:creek over:pond over:shed (in the air), jump:yard jump:log jump:quarry jump:small, berm (any), berm:big left, top (the top of a hill climb), pile (a gravel pile), in:creek in:pond, mud (how dirty the kart is, 0 to 1), air (seconds), speed (mph), speed:street, drift drift:street drift:clearing (seconds), cap, gold, combo (the multiplier), soda, blow (overheating the engine).",
+    "lines: what the cap writer says at certain moments. first = before the very first run, done = all three dares finished, missed = you did not make it home, gold = the first gold cap."
+  ],
+  "lines": {
+    "first": "YOU GOT / A KART. / I GOT / A STAPLER.",
+    "done": "YOU DID / WHAT I / SAID. / FINALLY.",
+    "missed": "YOU WERE / SO CLOSE. / TO THE / GARAGE.",
+    "gold": "GOLD. / DON'T TELL / MANAGEMENT."
+  },
+  "dares": [
+    { "id": "laundry", "area": "yard", "cap": "STEAL THE / LAUNDRY.", "list": "TAKE 2 THINGS OFF THE LINE", "on": "laundry", "n": 2 },
+    { "id": "chair", "area": "yard", "cap": "THAT CHAIR / LOOKED AT / ME.", "list": "HIT THE LAWN CHAIR", "on": "smash:chair" },
+    { "id": "ball", "area": "yard", "cap": "KICK THE / BALL. WITH / THE KART.", "list": "HIT THE SOCCER BALL", "on": "smash:ball" },
+    { "id": "shed", "area": "yard", "cap": "FLY OVER / THE SHED.", "list": "FLY OVER THE SHED", "on": "over:shed" },
+    { "id": "yardjumps", "area": "yard", "cap": "HIT BOTH / JUMPS IN / THE YARD.", "list": "BOTH YARD JUMPS", "on": "jump:yard", "how": "each", "n": 2 },
+    { "id": "filthy", "area": "yard", "cap": "GET FILTHY. / I'LL WAIT.", "list": "GET THE KART MUDDY", "on": "mud", "how": "most", "n": 0.45, "bar": true },
+    { "id": "pool", "area": "yard", "cap": "BUMP THE / KIDDIE / POOL.", "list": "BUMP THE KIDDIE POOL", "on": "hit:pool" },
+    { "id": "gnomes", "area": "street", "cap": "SMASH 5 / GNOMES.", "list": "SMASH 5 GNOMES", "on": "smash:gnome", "n": 5 },
+    { "id": "flamingos", "area": "street", "cap": "SMASH 4 / FLAMINGOS.", "list": "SMASH 4 FLAMINGOS", "on": "smash:flamingo", "n": 4 },
+    { "id": "turbocan", "area": "street", "cap": "TURBO A / TRASH CAN.", "list": "TURBO A TRASH CAN", "on": "smash:can", "turbo": true },
+    { "id": "cans", "area": "street", "cap": "TRASH DAY. / BURST 6 / CANS.", "list": "BURST 6 TRASH CANS", "on": "smash:can", "n": 6 },
+    { "id": "mail", "area": "street", "cap": "NO MAIL / TODAY. / SMASH 4.", "list": "SMASH 4 MAILBOXES", "on": "smash:mailbox", "n": 4 },
+    { "id": "streetdrift", "area": "street", "cap": "DRIFT ON / THE STREET. / 3 SECONDS.", "list": "DRIFT ON THE STREET", "on": "drift:street", "how": "add", "n": 3 },
+    { "id": "speeding", "area": "street", "cap": "40 IN A 25. / DO IT.", "list": "40 MPH ON THE STREET", "on": "speed:street", "how": "most", "n": 40 },
+    { "id": "picket", "area": "street", "cap": "I HATE / THAT FENCE. / THE WHITE / ONE.", "list": "FLATTEN 3 PICKET PANELS", "on": "smash:picket", "n": 3 },
+    { "id": "creek", "area": "woods", "cap": "JUMP THE / CREEK.", "list": "JUMP THE CREEK", "on": "over:creek" },
+    { "id": "saplings", "area": "woods", "cap": "SNAP 5 / SAPLINGS. / SORRY / TREES.", "list": "SNAP 5 SAPLINGS", "on": "smash:sapling", "n": 5 },
+    { "id": "bigberm", "area": "woods", "cap": "RIDE THE / BIG BERM.", "list": "RIDE THE BIG WOODS BERM", "on": "berm:big left" },
+    { "id": "berms", "area": "woods", "cap": "3 BERMS. / DIFFERENT / ONES. I'M / COUNTING.", "list": "RIDE 3 DIFFERENT BERMS", "on": "berm", "how": "each", "n": 3 },
+    { "id": "swing", "area": "woods", "cap": "HIT THE / TIRE SWING.", "list": "HIT THE TIRE SWING", "on": "swing" },
+    { "id": "ladder", "area": "woods", "cap": "NOBODY / LEAVES THE / TREE FORT.", "list": "KNOCK DOWN THE FORT LADDER", "on": "smash:ladder" },
+    { "id": "log", "area": "woods", "cap": "JUMP THE / DEAD LOG. / RESPECT- / FULLY.", "list": "JUMP THE FALLEN LOG", "on": "jump:log" },
+    { "id": "clearing", "area": "woods", "cap": "DO DONUTS / IN A / CLEARING.", "list": "DRIFT IN THE CLEARINGS", "on": "drift:clearing", "how": "add", "n": 6 },
+    { "id": "keepout", "area": "quarry", "cap": "IGNORE / THE SIGN.", "list": "SMASH THE KEEP OUT GATE", "on": "smash:gate" },
+    { "id": "climb", "area": "quarry", "cap": "CLIMB A / HILL. ALL / THE WAY. / I'LL KNOW.", "list": "REACH THE TOP OF A HILL CLIMB", "on": "top" },
+    { "id": "truck", "area": "quarry", "cap": "DENT THE / DUMP TRUCK.", "list": "HIT THE DUMP TRUCK", "on": "hit:truck" },
+    { "id": "piles", "area": "quarry", "cap": "PLOW 2 / GRAVEL / PILES.", "list": "PLOW 2 GRAVEL PILES", "on": "pile", "how": "each", "n": 2 },
+    { "id": "fall", "area": "quarry", "cap": "FALL FOR / 2 SECONDS. / ON PURPOSE.", "list": "2 SECONDS IN THE AIR", "on": "air", "how": "most", "n": 2 },
+    { "id": "bigjumps", "area": "quarry", "cap": "3 BIG / JUMPS. NOT / THE BABY / ONES.", "list": "3 BIG QUARRY JUMPS", "on": "jump:quarry", "how": "each", "n": 3 },
+    { "id": "pond", "area": "quarry", "cap": "DRIVE IN / THE POND. / WHY NOT.", "list": "DRIVE THROUGH THE POND", "on": "in:pond" },
+    { "id": "combo", "area": "anywhere", "cap": "GET AN X4 / COMBO.", "list": "REACH AN X4 COMBO", "on": "combo", "how": "most", "n": 4 },
+    { "id": "caps", "area": "anywhere", "cap": "BRING ME / 30 CAPS. / I NEED / THEM.", "list": "GRAB 30 CAPS", "on": "cap", "n": 30 },
+    { "id": "blow", "area": "anywhere", "cap": "BLOW THE / ENGINE. / BLAME ME.", "list": "OVERHEAT THE ENGINE", "on": "blow" },
+    { "id": "soda", "area": "anywhere", "cap": "WASTE A / SODA. ON / THE ENGINE.", "list": "POUR A SODA ON THE ENGINE", "on": "soda" }
+  ]
+}

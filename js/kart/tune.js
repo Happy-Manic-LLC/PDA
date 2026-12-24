@@ -67,6 +67,20 @@ export const DEFAULTS = {
   berm: { hold: 1.0, slide: 1.0, burst: 2.8 },          // how strongly a bank steers the kart round; how far the back end kicks out on it; the kick coming out (m/s)
   trash: { bits: 1.0, power: 1.0 },                     // how much trash is in a can, how hard it flies
   quarry: { hill: 1.25, smash: 7, spray: 1.0 },          // how hard the steep hills pull you back; speed needed to break the gate; how much gravel flies
+  run: {
+    time1: 240, time2: 180, time3: 120,     // seconds a run lasts on 1, 2 or 3 bottles (without the turbo or any jolts)
+    mult2: 1.5, mult3: 2,                   // what 2 and 3 bottles multiply the points by (1 bottle: 1)
+    turboFill: 1.35,      // how much faster you fill up on the turbo
+    jolt: 0.6,            // how much hard landings and crashes give the bladder
+    warn: 0.8,            // where it starts flashing, the kart gets wobbly and the arrow comes out
+    wobble: 1.0,
+    keep: 0.2,            // the share of the points you keep if you do not make it
+    comboTime: 2,         // seconds you have to do the next thing
+    maxCombo: 8,
+    capPoints: 100, goldPoints: 10000, listBonus: 15000,
+    laundry: 3.4,         // seconds of the clothesline
+  },
+  radio: { on: true, volume: 1.0, duck: 0.4 },      // the boombox: its volume (1 = as in the main game), how far it drops under the turbo
   sound: { volume: 0.8, engine: 1.0, burnout: 1.0, squeal: 0.5, turbo: 1.0, nature: 1.0, echo: 1.0, spray: 1.0, chain: 1.0, recorded: true },   // recorded: the placeholder recordings, where they are there
 };
 
@@ -105,7 +119,7 @@ export async function saveTuning() {
 }
 
 // the panel (lil-gui), hidden until Tab or the TUNE button
-export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onChange }) {
+export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onSkip, debug, onChange }) {
   const gui = new GUI({ title: 'DIRT DOG 212 tuning  (Tab)', width: 310 });
   gui.domElement.id = 'tunePanel';
   const info = { fps: '–', surface: '–', speed: '–', status: '' };
@@ -119,6 +133,29 @@ export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onCh
   e.add(T.engine, 'accel', 3, 30, 0.1).name('Acceleration');
   e.add(T.engine, 'brake', 4, 40, 0.1).name('Brakes');
   e.add(T.engine, 'reverse', 1, 10, 0.1).name('Reverse speed');
+  const ru = f('The run', true);
+  ru.add(T.run, 'time1', 30, 600, 5).name('1 bottle lasts (seconds)');
+  ru.add(T.run, 'time2', 30, 600, 5).name('2 bottles last');
+  ru.add(T.run, 'time3', 20, 600, 5).name('3 bottles last');
+  ru.add(T.run, 'mult2', 1, 5, 0.1).name('2 bottles: points x');
+  ru.add(T.run, 'mult3', 1, 5, 0.1).name('3 bottles: points x');
+  ru.add(T.run, 'turboFill', 1, 4, 0.05).name('Turbo fills you faster x');
+  ru.add(T.run, 'jolt', 0, 5, 0.05).name('Landings and crashes jolt');
+  ru.add(T.run, 'warn', 0.3, 0.98, 0.01).name('Warning at');
+  ru.add(T.run, 'wobble', 0, 3, 0.05).name('Wobble when desperate');
+  ru.add(T.run, 'keep', 0, 1, 0.01).name('Kept if you do not make it');
+  ru.add(T.run, 'comboTime', 0.5, 6, 0.1).name('Combo runs out after (s)');
+  ru.add(T.run, 'maxCombo', 2, 20, 1).name('Biggest combo multiplier');
+  ru.add(T.run, 'capPoints', 0, 1000, 10).name('Points for a cap');
+  ru.add(T.run, 'goldPoints', 0, 50000, 500).name('Points for a gold cap');
+  ru.add(T.run, 'listBonus', 0, 50000, 500).name('Smash list bonus');
+  const ra = f('Radio', true);
+  ra.add(T.radio, 'on').name('Radio on');
+  ra.add(T.radio, 'volume', 0, 1.6, 0.01).name('Radio volume');
+  ra.add(T.radio, 'duck', 0, 1, 0.01).name('Drops under the turbo');
+  ra.add({ skip: () => onSkip() }, 'skip').name('Next song  (N)');
+  const db = f('Debug the run', true);
+  for (const [k, n] of [['fill', 'Fill the bladder to the warning'], ['full', 'Fill it nearly to the top'], ['empty', 'Empty the bladder'], ['dare', 'Finish a dare'], ['gold', 'Put the gold caps in front of the kart'], ['goldBack', 'Put the gold caps back where they belong'], ['results', 'Skip to the results screen'], ['forget', 'Forget the best run and the gold caps']]) db.add(debug, k).name(n);
   const tu = f('Turbo and heat', true);
   tu.add(T.turbo, 'power', 0, 4, 0.01).name('Turbo power');
   tu.add(T.turbo, 'speed', 0, 1.5, 0.01).name('Extra top speed');

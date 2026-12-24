@@ -1,0 +1,85 @@
+// Go-kart run: the bottle caps to collect. Real caps from the main game (its metal crown and every brand's printed top),
+// floating and slowly turning along the good lines: on the berms, at the top of the jumps, round the clearings, up the
+// hill climbs, and in some awkward places. Three are gold and hidden; each of those is found once, for good.
+// One draw call for all of them: the ten tops are tiles of one picture.
+import * as THREE from 'three';
+import { rng } from './mesh.js';
+import * as W from './world.js';
+import * as N from './north.js';
+
+export const BRANDS = ['cola', 'mini', 'energy', 'decaf', 'golden', 'warm', 'rusty', 'twist', 'diet', 'dioko-kola'];
+export const BRAND_COLOR = { cola: '#d9342b', mini: '#ff4fa0', energy: '#8dde1f', decaf: '#8f7ad6', golden: '#ffc81e', warm: '#e58a3c', rusty: '#b0672f', twist: '#2fa8c9', diet: '#e9e4da', 'dioko-kola': '#c81f2d' };
+const SHEET = { top: { cx: 302 / 1671, cy: 240 / 941, r: 214 / 1671 }, liner: { cx: 298 / 1671, cy: 699 / 941, r: 166 / 1671 } };      // (where the metal top and the liner are on the cap sheet: js/cap.js)
+export const pic = (src) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
+
+// a cap's top, flat, as a picture (also for the flipping caps on the screens)
+export function drawTop(x, sheet, top, X, Y, S, gold = false) {
+  const t = SHEET.top, r = t.r * sheet.width; x.save(); x.beginPath(); x.arc(X + S / 2, Y + S / 2, S / 2 - 1, 0, 7); x.clip(); x.drawImage(sheet, t.cx * sheet.width - r, t.cy * sheet.height - r, r * 2, r * 2, X, Y, S, S);
+  if (gold) { x.globalCompositeOperation = 'multiply'; x.fillStyle = '#ffc52e'; x.fillRect(X, Y, S, S); x.globalCompositeOperation = 'source-over'; const g = x.createRadialGradient(X + S * 0.38, Y + S * 0.32, 0, X + S / 2, Y + S / 2, S * 0.5); g.addColorStop(0, 'rgba(255,250,205,.85)'); g.addColorStop(0.45, 'rgba(255,214,80,.35)'); g.addColorStop(1, 'rgba(190,110,0,.25)'); x.fillStyle = g; x.fillRect(X, Y, S, S); x.fillStyle = '#8a4b00'; x.font = `900 ${S * 0.3}px Impact, "Arial Black", sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('GOLD', X + S / 2, Y + S * 0.52); }
+  else if (top) { const q = S * 0.78; x.beginPath(); x.arc(X + S / 2, Y + S / 2, q / 2, 0, 7); x.clip(); x.drawImage(top, X + (S - q) / 2, Y + (S - q) / 2, q, q); }
+  x.restore();
+}
+
+function crown() {
+  const F = 21, seg = F * 2, prof = [[0, 0.62], [1.05, 0.61], [1.3, 0.52], [1.45, 0.26], [1.58, 0]], pos = [], uv = [], lin = [], idx = [];
+  prof.forEach(([r, y], j) => { for (let i = 0; i <= seg; i++) { const a = i / seg * Math.PI * 2, q = r + (r > 1.3 ? (i % 2 ? -0.07 : 0.07) : 0), x = Math.cos(a) * q, z = Math.sin(a) * q; pos.push(x, y - 0.31, z); uv.push(0.5 + x / 3.26, 0.5 - z / 3.26); lin.push(0); } });
+  for (let j = 0; j < prof.length - 1; j++) for (let i = 0; i < seg; i++) { const a = j * (seg + 1) + i, b = a + seg + 1; if (j) idx.push(a, a + 1, b); idx.push(a + 1, b + 1, b); }
+  const c = pos.length / 3; pos.push(0, 0.2, 0); uv.push(0.5, 0.5); lin.push(1); for (let i = 0; i <= 24; i++) { const a = i / 24 * Math.PI * 2; pos.push(Math.cos(a) * 1.4, 0.2, Math.sin(a) * 1.4); uv.push(0.5 + Math.cos(a) * 0.48, 0.5 - Math.sin(a) * 0.48); lin.push(1); if (i) idx.push(c, c + i, c + i + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aLin', new THREE.Float32BufferAttribute(lin, 1)); g.setIndex(idx); g.computeVertexNormals(); g.rotateX(Math.PI / 2); return g;
+}
+
+// ---------------------------------------------------------------- where they go
+export function placeCaps() {
+  const R = rng(4242), out = []; const add = (x, z, up = 0.65, o = {}) => out.push({ x, y: W.heightAt(x, z) + up, z, ...o }), at = (x, y, z, o = {}) => out.push({ x, y, z, ...o });
+  // on the banks of the berms, where you want to be
+  for (const b of N.berms) for (let i = 6; i < b.p.length - 6; i += 5) { const p = b.p[i], v = b.w - b.bin + 0.72 * (b.bin + b.bout); add(p.x - p.tz * b.side * v, p.z + p.tx * b.side * v, 0.7); }
+  // where a kart at a good speed is at the top of each jump (the big ones have a trail of three)
+  const jump = (J, v, len = 1, ground) => { const lip = J.h + ground, vy = v * J.h * 0.33 / len, t = vy / 15, u = 0.9 * len; for (const k of J.h > 1.5 ? [0.55, 1.05, 1.7] : [1]) { const q = t * k, s = u + v * q; at(J.x + J.tx * s, lip + vy * q - 7.5 * q * q + 0.55, J.z + J.tz * s); } };
+  for (const J of W.jumps) { if (J.name !== 'shed') jump(J, 11.5, 1, 0); } for (const J of N.nJumps) { const g = W.heightAt(J.x - J.tx * 5 * J.len, J.z - J.tz * 5 * J.len); jump(J, J.small ? 10 : 13, J.len, g); }
+  // rings in the clearings, lines up the hill climbs, and something waiting at the top
+  for (const c of N.clearings) for (let k = 0; k < 7; k++) { const a = k / 7 * 6.283; const x = c.x + Math.cos(a) * c.r * 0.55, z = c.z + Math.sin(a) * c.r * 0.55; if (N.trailDist(x, z) > 1) add(x, z); }
+  for (const c of N.climbs) { for (const u of [4, 7.5, 11, 14.5, 18]) add(c.x + c.tx * u, c.z + c.tz * u, 0.75); for (const v of [-1.6, 0, 1.6]) add(c.x + c.tx * (c.l + 4) - c.tz * v, c.z + c.tz * (c.l + 4) + c.tx * v); }
+  // along the trail's straights, round the yard's loop, the quarry's road, up the street, and over the front lawn
+  const along = (P, step, from, to, ok, off = 0) => { for (let i = from; i < to; i += step) { const p = P[i]; if (p && ok(p)) add(p.x - p.tz * off, p.z + p.tx * off); } }, plain = (p) => !N.bermAt(p.x, p.z) && N.nJumps.every((J) => Math.hypot(J.x - p.x, J.z - p.z) > 6);
+  along(N.trail, 8, 14, N.trail.length - 12, (p) => plain(p) && !N.berms.some((b) => b.p.includes(p)), 1.1); along(N.ring, 9, 2, N.ring.length, (p) => plain(p) && !N.berms.some((b) => b.p.includes(p)));
+  along(W.track, 9, 4, W.track.length, (p) => W.jumps.every((J) => Math.hypot(J.x - p.x, J.z - p.z) > 8)); along(W.spur, 7, 3, W.spur.length, () => true);
+  for (let x = -96; x <= 96; x += 13.5) add(x, 25.7 + Math.sin(x * 0.12) * 2.6); for (const [x, z] of [[-16, 15.6], [-9.6, 14.6], [-2, 15], [2.4, 16.8]]) add(x, z);
+  // awkward ones: between the trees well off the trail, in the creek, the pond, on a rock ledge, behind the shed
+  let n = 0; for (let k = 0; k < 400 && n < 11; k++) { const x = -50 + R() * 92, z = -34 - R() * 96, t = N.trailDist(x, z); if (t < 7.5 || N.clearAt(x, z) > 0 || N.trees.some((q) => Math.hypot(q.x - x, q.z - z) < 1.9) || N.rocks.some((q) => Math.hypot(q.x - x, q.z - z) < q.s + 1.3) || out.some((q) => Math.hypot(q.x - x, q.z - z) < 7)) continue; add(x, z, 0.65, { hard: true }); n++; }
+  for (const i of [30, 58, 92]) { const p = N.creek[i]; if (p) add(p.x, p.z, 0.75, { hard: true }); } add(N.pond.x + 3, N.pond.z, 1.3, { hard: true });
+  for (const [x, z] of [[-30, -202.5], [-10, -203], [-36, -211], [-6, -15.8], [32.2, -22.6], [-29.4, 7.4]]) add(x, z, 0.7, { hard: true }); for (const p of N.piles) add(p.x, p.z, 0.8);
+  out.forEach((c, i) => { c.brand = BRANDS[(i * 7 + (i / 5 | 0)) % BRANDS.length]; });
+  // the gold ones
+  const B = N.BELT, tx = B.x + Math.cos(B.a) * 7, tz = B.z + Math.sin(B.a) * 7;
+  const gold = [{ id: 'conveyor', letter: 'J', x: tx, z: tz - 1.6, y: W.heightAt(tx, tz) + 7.6, where: 'THE TOP OF THE CONVEYOR' }, { id: 'pond', letter: 'E', x: N.pond.x - 6.4, z: N.pond.z - 5.6, y: W.heightAt(N.pond.x - 6.4, N.pond.z - 5.6) + 0.75, where: 'BEHIND THE POND' }, { id: 'shed', letter: 'T', x: W.L.shed.x, z: -11.7, y: 3.75, where: 'THE SHED ROOF' }];
+  for (const g of gold) out.push({ ...g, gold: true, brand: 'golden' });
+  return out;
+}
+
+export async function buildCaps(scene, { phone }) {
+  const [sheet, ...tops] = await Promise.all([pic('assets/img/cap-sheet.png'), ...BRANDS.map((b) => pic(`assets/img/kits/${b}-cap.webp`))]);
+  const Q = 256, cv = document.createElement('canvas'); cv.width = 1024; cv.height = 768; const x = cv.getContext('2d'), cell = (i) => [(i % 4) * Q, (i / 4 | 0) * Q];
+  x.fillStyle = '#a89a86'; x.fillRect(0, 0, 1024, 768);
+  if (sheet) { BRANDS.forEach((b, i) => drawTop(x, sheet, tops[i], ...cell(i), Q)); drawTop(x, sheet, null, ...cell(10), Q, true); const l = SHEET.liner, r = l.r * sheet.width; x.drawImage(sheet, l.cx * sheet.width - r, l.cy * sheet.height - r, r * 2, r * 2, ...cell(11), Q, Q); }
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const list = placeCaps(), geo = crown(), MAX = Math.min(list.length, 90), tile = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 2), 2); tile.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('aTile', tile);
+  const mat = new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide });
+  mat.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aTile; attribute float aLin;').replace('#include <uv_vertex>', '#include <uv_vertex>\n{ vec2 t = aTile; vMapUv = vec2((t.x + (aLin > 0.5 ? 1.0 - uv.x : uv.x)) / 4.0, 1.0 - (t.y + 1.0 - uv.y) / 3.0); }'); sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * 0.34;\n#include <opaque_fragment>'); };
+  const im = new THREE.InstancedMesh(geo, mat, MAX); im.frustumCulled = false; im.castShadow = !phone; scene.add(im);
+  const M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(); let time = 0; const far = phone ? 55 : 80;
+  function reset(found = []) { for (const c of list) { c.got = c.gold && found.includes(c.id); c.pop = 0; } }
+  // draw the near ones; hand back any the kart has just driven through
+  function update(dt, d, cam, on) {
+    time += dt; let n = 0; const hit = [];
+    for (const [i, c] of list.entries()) {
+      if (c.got && !(c.pop > 0)) continue; const dx = c.x - cam.x, dz = c.z - cam.z; if (dx * dx + dz * dz > far * far) continue;
+      if (on && !c.got) { const ax = c.x - d.x, az = c.z - d.z, ay = c.y - (d.y + 0.55), r = c.gold ? 1.95 : 1.35; if (ax * ax + az * az < r * r && ay > -1.5 && ay < (c.gold ? 1.9 : 1.6)) { c.got = true; c.pop = 0.16; hit.push(c); } }
+      if (c.pop > 0) c.pop -= dt; if (n >= MAX) continue;
+      const k = c.pop > 0 ? 1 + (0.16 - c.pop) * 6 : 1, sc = (c.gold ? 0.44 : 0.27) * k; e.set(0.12 * Math.sin(time * 1.1 + i), time * (c.gold ? 1.5 : 1.15) + i * 0.7, 0); im.setMatrixAt(n, M.compose(p.set(c.x, c.y + Math.sin(time * 1.9 + i * 0.8) * 0.09, c.z), q.setFromEuler(e), s.setScalar(sc)));
+      const t = c.gold ? 10 : BRANDS.indexOf(c.brand); tile.setXY(n, t % 4, t / 4 | 0); n++;
+    }
+    im.count = n; im.visible = n > 0; im.instanceMatrix.needsUpdate = true; tile.needsUpdate = true; return hit;
+  }
+  reset();
+  return { list, update, reset, sheet, tops: Object.fromEntries(BRANDS.map((b, i) => [b, tops[i]])), mesh: im };
+}

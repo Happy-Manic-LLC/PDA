@@ -52,6 +52,9 @@ export function buildFx(scene, world) {
   const STONE = ['#a59c8d', '#8a8276', '#beb5a4', '#6f695f'], LEAF = ['#7da542', '#9cb84d', '#b9a83e', '#5f8d35'], DRY = ['#9a7434', '#7c5a2c', '#b48a3f', '#6b6a34']; let spray = 1;
   function leaf(x, y, z, vx, vy, vz, dry) { emit(x, y, z, vx, vy, vz, pick(dry ? DRY : LEAF), 0.05 + Math.random() * 0.05, dry ? 0.9 : 1.6, { f: dry ? 6 : 2.6 }); }
   function leaves(x, y, z, vx, vz, n) { for (let i = 0; i < n; i++) leaf(x + rnd(0.6), y + rnd(0.4), z + rnd(0.6), vx + rnd(1.6), 0.6 + Math.random() * 1.9, vz + rnd(1.6), Math.random() < 0.2); }
+  // a cap collected: a ring of glints in its colour. And a drip, for the laundry
+  function spark(x, y, z, n, color) { for (let i = 0; i < n; i++) { const a = i / n * 6.283 + Math.random() * 0.4, q = 1.5 + Math.random() * 1.9; emit(x, y, z, Math.cos(a) * q, 1 + Math.random() * 2.2, Math.sin(a) * q, i % 3 ? color : '#fff8e0', 0.045 + Math.random() * 0.05, 0.45 + Math.random() * 0.25, { f: 6 }); } emit(x, y, z, 0, 0, 0, '#fff6d0', 0.9, 0.16, { puff: 1, gr: 5, a: 0.75, f: 0 }); }
+  function drip(x, y, z) { emit(x, y, z, 0, 0, 0, '#cfe4ea', 0.035, 0.6, { f: 9.8, a: 0.95 }); }
   // a berm: a fan of dirt off the outside wheels and over the lip
   let roost_ = 0; function roost(x, y, z, ox, oz, vx, vz, k, dt) { roost_ = Math.min(14, roost_ + k * 190 * dt); while (roost_ >= 1) { roost_--; const q = 1.4 + Math.random() * 3.4; if (Math.random() < 0.3) emit(x, y + 0.15, z, vx * 0.2 + ox * q * 0.6, 0.9 + Math.random() * 1.2, vz * 0.2 + oz * q * 0.6, Math.random() < 0.5 ? '#c29a6c' : '#a98359', 0.6, 1 + Math.random() * 0.6, { puff: 1, gr: 2.1, a: 0.5, f: 0.4 }); else emit(x + rnd(0.3), y + 0.1, z + rnd(0.3), vx * 0.25 + ox * q + rnd(0.7), 1.8 + Math.random() * 3, vz * 0.25 + oz * q + rnd(0.7), pick(DIRTC), 0.03 + Math.random() * 0.06, 1.1); } }
   let owe = 0; function stones(x, y, z, vx, vz, n) { owe = Math.min(24, owe + n * spray); while (owe >= 1) { owe--; const a = Math.random() * 6.28, q = 1.2 + Math.random() * 3; emit(x + Math.cos(a) * 0.6, y, z + Math.sin(a) * 0.6, vx * 0.5 + Math.cos(a) * q, 1.4 + Math.random() * 2.8, vz * 0.5 + Math.sin(a) * q, pick(STONE), 0.035 + Math.random() * 0.085, 1.2); if (Math.random() < 0.12) emit(x, y + 0.3, z, vx * 0.3 + rnd(1), 0.8, vz * 0.3 + rnd(1), '#cbbfa9', 0.6, 1.2, { puff: 1, gr: 2, a: 0.4, f: -0.2 }); } }
@@ -122,5 +125,5 @@ export function buildFx(scene, world) {
     }
   }
   function clear() { tc.fill(0); tP.clearUpdateRanges(); tC.clearUpdateRanges(); tP.needsUpdate = tC.needsUpdate = true; life.fill(0); lastT.fill(null); dirtyFrom = -1; dirtyN = 0; }
-  return { leaves, stones, roost, setSpray(v) { spray = v; }, tyre, splash, burst, smoke, steam, bang, flame, fizz, track, update, clear, setScale: (px) => { mat.uniforms.uScale.value = px; }, after() { tP.clearUpdateRanges(); tC.clearUpdateRanges(); } };
+  return { spark, drip, leaves, stones, roost, setSpray(v) { spray = v; }, tyre, splash, burst, smoke, steam, bang, flame, fizz, track, update, clear, setScale: (px) => { mat.uniforms.uScale.value = px; }, after() { tP.clearUpdateRanges(); tC.clearUpdateRanges(); } };
 }

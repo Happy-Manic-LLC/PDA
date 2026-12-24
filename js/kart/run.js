@@ -1,0 +1,147 @@
+// Go-kart run: the rules. Chug, drive, fill up, get home. It watches the kart and keeps the bladder, the combo, the
+// points and the smash list; runview.js shows them. What the dares and the cap writer say is in config/kart-run.json.
+import * as W from './world.js';
+import * as N from './north.js';
+
+const SAVE = 'pda.kart', clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), r5 = (v) => Math.round(v / 5) * 5;
+// points for the first hit on each thing in a run, and what it is called when it goes
+const WORTH = { gnome: [60, 'SMASH'], flamingo: [60, 'SMASH'], mailbox: [120, 'MAIL BURST'], can: [150, 'TRASH BURST'], picket: [70, 'SMASH'], chair: [60, 'SMASH'], ball: [40, 'SMASH'], ladder: [120, 'SMASH'], gate: [400, 'SMASH'], stone: [10, 'SMASH'], sapling: [40, 'SNAP'] };
+export const LETTERS = 'FIGHTER JET';
+
+export function loadProgress() { let p = {}; try { p = JSON.parse(localStorage.getItem(SAVE) || '{}') || {}; } catch { /* private mode */ } return { gold: [], best: 0, runs: 0, home: 0, said: {}, ...p }; }
+
+export function createRun({ T, d, turbo, motor, view, sound, caps, cfg, ui, fx, box, hooks }) {
+  const save = loadProgress(), keep = () => { try { localStorage.setItem(SAVE, JSON.stringify(save)); } catch { /* private mode */ } };
+  const s = { mode: 'title', bottles: 1, bladder: 0, rate: 0, t: 0, dares: [], cats: null, combo: null, capsGot: 0, goldGot: 0, last: null, phase: 0, warned: false, hold: {}, airT: 0, stop: 0, over: {}, seen: new Set() };
+  const mult = () => [1, 1, T.run.mult2, T.run.mult3][s.bottles], running = () => s.mode === 'run';
+  // one steady rate for everybody; more bottles start you further along it, so three run out in half the time of one
+  const secs = (n) => [0, T.run.time1, T.run.time2, T.run.time3][n], plan = (n) => { const rate = 0.9 / Math.max(10, T.run.time1), start = clamp(1 - secs(n) * rate, 0.02, 0.92); return { start, rate: (1 - start) / Math.max(5, secs(n)) }; };
+
+  // ---------------------------------------------------------------- getting going
+  function title() { s.mode = 'title'; hooks.stage(); box.setOn(false); ui.title({ best: save.best, gold: save.gold, letters: letters() }); }
+  function free() { s.mode = 'free'; ui.clear(); hooks.start(); caps.reset(save.gold); box.setOn(true); }
+  function chug() { s.mode = 'chug'; hooks.stage(); box.setOn(true); sound.start(); hooks.plug(); ui.chug([1, 2, 3].map((n) => ({ n, mult: [0, 1, T.run.mult2, T.run.mult3][n], secs: secs(n) }))); }
+  function drink(n) {
+    if (s.mode !== 'chug') return; s.mode = 'drinking'; s.bottles = n; sound.chug(n); ui.drink(n, () => {
+      s.dares = pick(); const first = !save.said.first; s.mode = 'dares'; const lines = (t) => t.split('/').map((q) => q.trim());
+      if (first) { save.said.first = true; keep(); }
+      ui.dares(s.dares.map((q) => ({ lines: lines(q.cap), list: q.list })), first ? lines(cfg.lines.first) : null, begin);
+    });
+  }
+  // three dares, from two or three different places; with three bottles in you, only one of them is out in the quarry
+  function pick() {
+    const last = new Set((save.lastDares || [])), pool = cfg.dares.filter((q) => !last.has(q.id)), out = [];
+    for (let k = 0; k < 200 && out.length < 3; k++) { const q = pool[(Math.random() * pool.length) | 0]; if (!q || out.includes(q) || out.some((o) => o.area === q.area && (q.area !== 'anywhere')) && k < 150) continue; if (s.bottles === 3 && q.area === 'quarry' && out.some((o) => o.area === 'quarry')) continue; out.push(q); }
+    if (new Set(out.map((q) => q.area)).size < 2) return pick(); save.lastDares = out.map((q) => q.id); keep(); return out.map((q) => ({ ...q, have: 0, done: false, set: new Set() }));
+  }
+  function begin() {
+    if (s.mode !== 'dares') return; const p = plan(s.bottles);
+    Object.assign(s, { mode: 'run', bladder: p.start, rate: p.rate, t: 0, cats: { caps: 0, tricks: 0, smash: 0 }, combo: null, capsGot: 0, goldGot: 0, phase: 0, warned: false, hold: {}, airT: 0, stop: 0, over: {}, seen: new Set(), counts: {}, bestCombo: 0 });
+    ui.clear(); hooks.start(); turbo.s.sodas = turbo.s.max = s.bottles; caps.reset(save.gold); ui.list(s.dares); ui.runOn(true);
+  }
+
+  // ---------------------------------------------------------------- the combo
+  // points go in at the end times how many things you strung together: x2 at 3 things, x3 at 7, x4 at 12, x5 at 18, each step a little further off
+  const steps = (n) => { let m = 1; while (m < T.run.maxCombo && n >= m * (m + 5) / 2) m++; return m; };
+  function add(cat, pts, name, count = true, quiet = false) {
+    if (!running() || pts <= 0) return; const c = s.combo ||= { n: 0, caps: 0, tricks: 0, smash: 0, left: 0, mult: 1 }; c[cat] += pts; c.left = T.run.comboTime;
+    if (count) { c.n++; const m = steps(c.n); if (m > c.mult) { c.mult = m; ui.multUp(m); sound.stepUp(m); ev('combo', m, 'most'); } } if (name && !quiet) ui.trick(name, r5(pts));
+  }
+  function bank(why) {
+    const c = s.combo; if (!c) return; s.combo = null; const sum = r5((c.caps + c.tricks + c.smash) * c.mult); s.bestCombo = Math.max(s.bestCombo, sum); for (const k of ['caps', 'tricks', 'smash']) s.cats[k] += r5(c[k] * c.mult); ui.banked(sum, why); sound.bank(why, clamp(sum / 4000));
+  }
+  const total = () => (s.cats ? s.cats.caps + s.cats.tricks + s.cats.smash : 0);
+
+  // ---------------------------------------------------------------- things that happen
+  // everything goes through here: the smash list listens for its own words
+  function ev(on, v = 1, how = 'count', key = null) {
+    if (!running()) return;
+    for (const q of s.dares) {
+      if (q.done || (q.on !== on)) continue; if (q.turbo && turbo.s.boost < 0.35) continue; const n = q.n || 1;
+      if (q.how === 'most') q.have = Math.max(q.have, v); else if (q.how === 'add') q.have += v; else if (q.how === 'each') { q.set.add(key ?? q.set.size); q.have = q.set.size; } else q.have += how === 'count' ? 1 : 0;
+      if (q.have >= n) finish(q); else ui.tick(q);
+    }
+  }
+  function finish(q) { if (q.done) return; q.done = true; q.have = Math.max(q.have, q.n || 1); ui.tick(q, true); sound.stamp(); const left = s.dares.filter((o) => !o.done).length; add('tricks', 500, 'DARE DONE'); if (!left) { ui.shout('ALL THREE!', 'GET HOME FOR THE BONUS'); sound.allDone(); } }
+  const once = (key) => { if (s.seen.has(key)) return false; s.seen.add(key); return true; };
+  const on = {
+    struck(o, rel) { if (!running() || rel < 1.4) return; const k = o.kind; if (k === 'lid' || k === 'sign') return; const key = k === 'gate' ? 'gate' : `${k}${o.i}`; if (!once(key)) return; const w = WORTH[k]; if (!w) return; add('smash', w[0] * (turbo.s.boost > 0.35 ? 1.5 : 1), turbo.s.boost > 0.35 && k === 'can' ? 'TURBO TRASH BURST' : w[1], k !== 'stone', k === 'stone'); ev(`smash:${k}`); },
+    sapling(i) { if (running() && once(`sap${i}`)) { add('smash', WORTH.sapling[0], 'SNAP'); ev('smash:sapling'); } }, swing() { if (running()) { add('smash', 50, 'SWING', once('swing')); ev('swing'); } },
+    cloth() { if (running()) { add('smash', 60, 'LAUNDRY'); ev('laundry'); } }, blow() { ev('blow'); bank('stall'); }, soda() { ev('soda'); },
+    bumped(kind, v, x) { if (!running()) return; if (kind === 'pool') ev('hit:pool'); if (kind === 'machine') { const t = Math.abs(x - N.TRUCK.x) < 6; ev(t ? 'hit:truck' : 'hit:conveyor'); } if (v > 7 && kind !== 'bush') { s.bladder += 0.008 * T.run.jolt * Math.min(2, v / 8); ui.jolt(); bank('crash'); } },
+    landed(hit) { if (running() && hit > 6) { s.bladder += 0.004 * T.run.jolt * Math.min(3, hit / 6); ui.jolt(); } },
+  };
+
+  // something held for a while (a slide, a berm): it counts once it has lasted, and again every second after
+  function during(name, active, rate, dt, evs) {
+    const h = s.hold[name] ||= { t: 0, pts: 0, n: 0, gap: 0 };
+    if (active) { h.t += dt; h.gap = 0; h.pts += rate * dt; if (h.t > 0.4) { if (h.n < 1 + Math.floor((h.t - 0.4) / 1)) { h.n++; add('tricks', h.pts, null); h.pts = 0; } if (s.combo) s.combo.left = Math.max(s.combo.left, T.run.comboTime); ui.holding(name, r5(h.t * rate)); for (const e of evs || []) ev(e, dt, 'add'); } }
+    else if (h.t > 0) { h.gap += dt; if (h.gap > 0.28) { if (h.n) { add('tricks', h.pts, null, false); ui.trick(name, r5(h.t * rate)); } s.hold[name] = null; } }
+    return active && h.t > 0.4;
+  }
+
+  let was = { air: false }, sent = 0;
+  // before the driving each frame: what the player may do, and the wobble when you really need to go
+  function before(dt, inp) {
+    const block = ['title', 'chug', 'drinking', 'dares', 'results', 'laundry', 'burst', 'home'].includes(s.mode);
+    if (block) { Object.assign(inp, { steer: 0, gas: 0, turbo: false, hand: false, brake: s.mode === 'home' ? 1 : s.mode === 'burst' ? 0.25 : 0 }); return; }
+    if (running() && s.bladder > T.run.warn) { const k = clamp((s.bladder - T.run.warn) / (1 - T.run.warn)); inp.steer = clamp(inp.steer + (Math.sin(s.t * 6.1) * 0.6 + Math.sin(s.t * 9.7 + 1) * 0.4) * (0.12 + 0.2 * k) * T.run.wobble, -1, 1); view.c.sway = k * T.run.wobble; } else view.c.sway = 0;
+  }
+  function after(dt) {
+    const got = caps.update(dt, d, view.cam.position, running() || s.mode === 'free');
+    for (const c of got) collect(c);
+    if (!running()) { s.phase += dt; return; }
+    s.t += dt; const boost = turbo.s.boost;
+    // ---- the bladder
+    s.bladder += s.rate * (1 + (T.run.turboFill - 1) * boost) * dt; if (s.bladder > T.run.warn && !s.warned) { s.warned = true; sound.urgent(); ui.shout('GO HOME!', 'DRIVE INTO THE GARAGE'); }
+    if (s.bladder >= 1) return burst();
+    // ---- the tricks
+    const speed = d.speed, slide = d.driftTime > 0 && speed > 2.5 && d.berm < 0.3 && !d.air, clear = d.z < -28 && N.clearAt(d.x, d.z) > 0.3, street = d.z > 17.5 && d.z < 33;
+    let busy = during('DRIFT', slide, 40 + 60 * Math.min(1, Math.abs(d.beta) / 0.8), dt, ['drift', ...(clear ? ['drift:clearing'] : []), ...(street ? ['drift:street'] : [])]);
+    const onBerm = d.berm > 0.4 && speed > 6 && !d.air; busy = during('BERM', onBerm, 90, dt) || busy; if (onBerm) { const b = W.bermAt(d.x, d.z)?.b; if (b && (s.hold.BERM?.t || 0) > 0.6 && s.over.berm !== b.name) { s.over.berm = b.name; ev('berm', 1, 'count', b.name); ev(`berm:${b.name}`); } } else if (d.berm < 0.05) s.over.berm = null;
+    if (d.air) { s.airT += dt; busy = busy || s.airT > 0.3; over(); if (!was.air) s.jump = nearJump(); }
+    else if (s.airT > 0) { const a = s.airT; s.airT = 0; if (a > 0.45) { add('tricks', a * a * 200, a > 0.95 ? 'BIG AIR' : a > 0.7 ? 'AIR' : 'HOP'); ev('air', a, 'most'); if (s.jump) { ev(`jump:${s.jump.kind}`, 1, 'count', s.jump.key); } } s.over.air = null; }
+    was.air = d.air; if (busy && s.combo) s.combo.left = Math.max(s.combo.left, T.run.comboTime);
+    if (s.combo) { s.combo.left -= dt; s.stop = speed < 0.8 && !d.air ? s.stop + dt : 0; if (s.stop > 0.7) bank('stop'); else if (motor.state === 'stalled' || motor.state === 'off') bank('stall'); else if (s.combo.left <= 0) bank('time'); }
+    // ---- places and numbers the dares ask about
+    sent += dt; if (sent > 0.1) { sent = 0; const mph = speed * 2.237; ev('speed', mph, 'most'); if (street) ev('speed:street', mph, 'most'); ev('mud', d.mud, 'most'); if (!d.air && d.surf === 8 && speed > 1) ev('in:creek'); if (!d.air && d.z < -135 && d.surf === 5) ev('in:pond'); if (d.z < -190 && d.y > 12.9 && !d.air) { if (once('top')) add('tricks', 800, 'TOP OF THE HILL'); ev('top'); } if (d.z < -135) { const p = N.pileAt(d.x, d.z); if (p && p.a < 0.9) { const k = N.piles.indexOf(p); if (once(`pile${k}`)) add('smash', 80, 'PLOW'); ev('pile', 1, 'count', k); } } }
+    // ---- home
+    const B = W.L.bay; if (d.x > B.x0 && d.x < B.x1 && d.z > B.z0 && d.z < B.z1 && !d.air && s.t > 3) return home();
+    ui.hud({ bladder: s.bladder, warn: T.run.warn, points: total(), combo: s.combo && { pts: r5(s.combo.caps + s.combo.tricks + s.combo.smash), mult: s.combo.mult, left: clamp(s.combo.left / T.run.comboTime) }, home: way(), left: (1 - s.bladder) / s.rate });
+  }
+  function nearJump() { const f = (J) => Math.hypot(J.x - d.x, J.z - d.z) < 6.5; let i = W.jumps.findIndex(f); if (d.z > -28) return i < 0 ? null : W.jumps[i].name === 'shed' ? { kind: 'shed', key: i } : { kind: 'yard', key: i }; i = N.nJumps.findIndex(f); if (i < 0) return null; const J = N.nJumps[i]; return { kind: J.log ? 'log' : J.creek ? 'creek' : J.small ? 'small' : 'quarry', key: i }; }
+  function over() { const say = (k, name, pts) => { if (s.over.air === k) return; s.over.air = k; if (once(`over${k}`)) add('tricks', pts, name); ev(`over:${k}`); }; const h = d.y - W.heightAt(d.x, d.z); if (d.z < -28 && d.surf === 8 && s.airT > 0.12 && h > 0.1) say('creek', 'CREEK JUMP', 250); if (d.z < -135 && d.surf === 5 && s.airT > 0.15) say('pond', 'POND JUMP', 250); const S = W.L.shed; if (Math.abs(d.x - S.x) < S.w / 2 && Math.abs(d.z - S.z) < S.d / 2 && d.y > 2) say('shed', 'OVER THE SHED', 900); }
+  function collect(c) {
+    const seat = view.c.mode !== 'A', f = seat ? 3.4 : 0;          // (from the driver's seat it bursts out ahead, not in your eyes)
+    fx.spark(c.x + Math.sin(d.yaw) * f, c.y - (seat ? 0.35 : 0), c.z + Math.cos(d.yaw) * f, c.gold ? (seat ? 16 : 40) : seat ? 6 : 12, c.gold ? '#ffd23a' : c.color || '#fff'); sound.cap(c.gold, s.combo?.n || 0); if (c.gold) return gold(c); s.capsGot++; add('caps', T.run.capPoints, 'CAP'); ev('cap');
+  }
+  function gold(c) {
+    if (!save.gold.includes(c.id)) save.gold.push(c.id); const first = !save.said.gold; save.said.gold = true; keep(); s.goldGot++; ui.gold(c, letters(), first ? cfg.lines.gold.split('/').map((q) => q.trim()) : null);
+    if (running()) { add('caps', T.run.goldPoints, 'GOLD CAP'); ev('gold'); }
+  }
+  // (the letters of JET: the last J, E and T of the two words)
+  const letters = () => { const have = caps.list.filter((c) => c.gold && save.gold.includes(c.id)).map((c) => LETTERS.lastIndexOf(c.letter)); return [...LETTERS].map((l, i) => ({ l, on: have.includes(i) })); };
+
+  // the way home, corner by corner: the quarry's gate, back through the woods to the gap, the side gate, the garage
+  const G = [(W.L.bay.x0 + W.L.bay.x1) / 2, 8];
+  function way() { let p; if (d.z < N.N.gateZ + 1) p = [N.gate.x, N.N.gateZ + 4]; else if (d.z < -23) p = [18.3, -22]; else if (d.z < 9 && d.x > -31 && d.x < 34 && !(d.x > 5 && d.x < 16.4 && d.z > 3)) p = [24.1, 11.5]; else if (d.z < 13 && d.x > 17) p = [18.5, 14.5]; else p = G; return { x: p[0], z: p[1], far: Math.hypot(G[0] - d.x, G[1] - d.z), show: s.bladder > T.run.warn }; }
+
+  // ---------------------------------------------------------------- the end of it
+  function home() { bank('home'); s.mode = 'home'; s.phase = 0; ui.runOn(false); ui.away('SLAM!'); sound.clip('door', 0.9); view.c.sway = 0; setTimeout(() => ui.away('AHHHH…'), 650); setTimeout(() => sound.clip('pee', 0.6, 1, 1.5), 620); setTimeout(() => { ui.away(''); sound.clip('flush', 0.9, 1, 4); }, 2150); setTimeout(() => results(true), 2700); }
+  function burst() { bank('crash'); s.bladder = 1; s.mode = 'burst'; s.phase = 0; hooks.kill(); ui.runOn(false); view.c.sway = 0; ui.away('CAN’T HOLD IT!', true); sound.clip('run', 0.5); setTimeout(() => { if (s.mode === 'burst') laundry(); }, 1700); }
+  // the joke: a slow look at the clothesline, and whose jeans are on it
+  function laundry() { s.mode = 'laundry'; hooks.laundry(); ui.away(null); ui.laundry(); setTimeout(() => { if (s.mode === 'laundry') results(false); }, T.run.laundry * 1000); }
+  function results(ok) {
+    const c = s.cats, list = s.dares.filter((q) => q.done).length, all = list === 3, listPts = ok ? (all ? T.run.listBonus : 0) : 0, base = c.caps + c.tricks + c.smash + listPts, m = mult(), full = r5(base * m), tot = ok ? full : r5(full * T.run.keep), best = tot > save.best, was = save.best;
+    save.runs++; if (ok) save.home++; if (best) save.best = tot; keep(); s.last = { ok, tot }; s.mode = 'results'; ui.away(null); hooks.stage(); view.c.fixed = null;
+    ui.results({ ok, bottles: s.bottles, secs: s.t, rows: [['BOTTLE CAPS', `${s.capsGot}${s.goldGot ? ` + ${s.goldGot} GOLD` : ''}`, c.caps], ['TRICKS', '', c.tricks], ['SMASHING', '', c.smash], ['THE SMASH LIST', `${list} OF 3`, listPts], ['BOTTLES', `x${m}`, r5(base * m) - base], ...(ok ? [] : [['LAUNDRY BILL*', '', tot - full]])], total: tot, best: save.best, was, record: best && tot > 0, dares: s.dares, line: (ok ? (all ? cfg.lines.done : null) : cfg.lines.missed)?.split('/').map((q) => q.trim()) || null, letters: letters(), keep: Math.round(T.run.keep * 100) });
+  }
+
+  // for the panel's buttons
+  const debug = {
+    fill() { if (running()) s.bladder = Math.max(s.bladder, T.run.warn + 0.01); }, full() { if (running()) s.bladder = 0.985; }, empty() { if (running()) { s.bladder = 0.02; s.warned = false; } }, dare() { const q = s.dares.find((o) => !o.done); if (running() && q) finish(q); },
+    gold() { save.gold = []; save.said.gold = false; keep(); let k = 0; for (const c of caps.list) if (c.gold) { c.home ||= [c.x, c.y, c.z]; const a = d.yaw, f = 7 + k * 5; c.x = d.x + Math.sin(a) * f; c.z = d.z + Math.cos(a) * f; c.y = W.heightAt(c.x, c.z) + 0.8; c.got = false; k++; } }, goldBack() { for (const c of caps.list) if (c.home) [c.x, c.y, c.z] = c.home; },
+    results() { if (!s.cats) { s.cats = { caps: 3200, tricks: 5400, smash: 2150 }; s.dares = pick(); s.capsGot = 22; } if (running()) bank('home'); ui.runOn(false); results(true); }, fail() { if (running()) { s.bladder = 1; } }, forget() { Object.assign(save, { gold: [], best: 0, runs: 0, home: 0, said: {}, lastDares: [] }); keep(); caps.reset([]); },
+  };
+  return { s, save, title, chug, drink, free, begin, before, after, on, debug, running, plan, way, get inRun() { return running(); }, get blocked() { return !['run', 'free'].includes(s.mode); } };
+}

@@ -12,6 +12,10 @@ import { buildInput } from './input.js';
 import { createTurbo } from './turbo.js';
 import { buildNorth, shadeAt } from './northview.js';
 import { buildFlag } from './flag.js';
+import { buildCaps, BRAND_COLOR } from './caps.js';
+import { buildBoombox } from './boombox.js';
+import { createRun } from './run.js';
+import { buildView } from './runview.js';
 import { creekDist, setRoots, N as NORTH } from './north.js';
 
 const $ = (id) => document.getElementById(id);
@@ -38,8 +42,10 @@ async function boot() {
   const world = W.buildWorld(scene, { lowEnd: phone }), kart = buildKart(); scene.add(kart.group);
   const fx = buildFx(scene, W), view = buildCam(T, world.canopyFade);
   // the land behind the fence: the woods and the quarry, drawn in pieces as you get near
-  const north = buildNorth(scene, { phone, leafMat: world.leafMat, mat: world.mat, on: { rustle: (v) => sound.rustle(v), snap(v) { sound.snap(v); view.kick(2.4 + v); }, knock: (k, v) => sound.knock(k, v), stones: (v) => sound.stones(v) } });
+  const north = buildNorth(scene, { phone, leafMat: world.leafMat, mat: world.mat, on: { rustle: (v) => sound.rustle(v), snap(v, i) { sound.snap(v); view.kick(2.4 + v); run.on.sapling(i); }, swing: () => run.on.swing(), knock: (k, v) => sound.knock(k, v), stones: (v) => sound.stones(v) } });
   const flag = buildFlag(scene, kart);
+  const caps = await buildCaps(scene, { phone }); for (const c of caps.list) c.color = BRAND_COLOR[c.brand];
+  const cfg = await fetch('config/kart-run.json', { cache: 'no-store' }).then((r) => r.json());
   // the light and the haze of each place, blended as you go from one to the next
   const AIR = { yard: { near: 45, far: 210, fog: '#f2cf9c', sun: 3.7, sky: 1.45, top: '#dbe3ea', exp: 1.12 }, woods: { near: 16, far: phone ? 78 : 96, fog: '#a9b98c', sun: 2.5, sky: 1.5, top: '#c6dbd6', exp: 1.04 }, quarry: { near: 50, far: phone ? 150 : 190, fog: '#ecd3a8', sun: 4.0, sky: 1.4, top: '#dde4ea', exp: 1.1 } };
   const air = { near: 45, far: 210, sun: 3.7, sky: 1.45, exp: 1.12 }, cTo = new THREE.Color(), RANGE = phone ? 115 : 170;
@@ -53,16 +59,16 @@ async function boot() {
   }
   let lastSplash = 0, time = 0;
   const drive = createDrive(T, W, {
-    land(hit, air) { sound.land(hit); view.kick(hit); fx.burst(d.x, d.y, d.z, d.rearSurf, hit); if (hit > 5.5) rumble(0.8, 160); if (hit > 7.5) props.laundry.drop(); if ((d.rearSurf === 9 || d.rearSurf === 10) && hit > 3) sound.stones(Math.min(1, hit / 9)); },
+    land(hit, air) { box.jolt(hit); run.on.landed(hit); sound.land(hit); view.kick(hit); fx.burst(d.x, d.y, d.z, d.rearSurf, hit); if (hit > 5.5) rumble(0.8, 160); if (hit > 7.5) props.laundry.drop(); if ((d.rearSurf === 9 || d.rearSurf === 10) && hit > 3) sound.stones(Math.min(1, hit / 9)); },
     launch() {}, burst(k) { sound.burst(k); view.kick(2.3 + k * 0.5); rumble(0.4 * k, 180); }, bump(s) { sound.bump(s); view.kick(2.6 + s * 0.06); },
-    hit(kind, v, x, z) { sound.knock(kind, v / 9); view.kick(2.2 + v * 0.7); if (v > 3) fx.burst(x, d.y + 0.2, z, kind === 'bush' ? 0 : 3, v * 0.5); if (kind === 'pool') fx.splash(x, 0.4, z, d.vx * 0.3, d.vz * 0.3, v); rumble(Math.min(1, v / 9), 120); },
+    hit(kind, v, x, z) { run.on.bumped(kind, v, x, z); sound.knock(kind, v / 9); view.kick(2.2 + v * 0.7); if (v > 3) fx.burst(x, d.y + 0.2, z, kind === 'bush' ? 0 : 3, v * 0.5); if (kind === 'pool') fx.splash(x, 0.4, z, d.vx * 0.3, d.vz * 0.3, v); rumble(Math.min(1, v / 9), 120); },
   });
   const d = drive.s;
   const props = buildProps(scene, {
-    T, phone, mail(v) { sound.mail(Math.min(1, v / 14)); view.kick(2.4 + v * 0.07); }, bin(v, x, z) { sound.bin(Math.min(1, v / 14)); view.kick(2.6 + v * 0.09); rumble(Math.min(1, 0.4 + v / 20), 120); }, smash(v, x, z) { sound.smash(); view.kick(7.5); rumble(1, 300); fx.burst(x, d.y + 0.3, z, 3, 6); },
+    T, phone, struck: (o, rel) => run.on.struck(o, rel), mail(v) { sound.mail(Math.min(1, v / 14)); view.kick(2.4 + v * 0.07); }, bin(v, x, z) { sound.bin(Math.min(1, v / 14)); view.kick(2.6 + v * 0.09); rumble(Math.min(1, 0.4 + v / 20), 120); }, smash(v, x, z) { sound.smash(); view.kick(7.5); rumble(1, 300); fx.burst(x, d.y + 0.3, z, 3, 6); },
     hit(kind, v, x, z, m) { sound.knock(kind, 0.25 + v / 11); view.kick(2.2 + v * 0.05 * Math.min(6, m) * 0.5); rumble(Math.min(0.7, 0.2 + v * m / 120), 70); },
     sound(kind, v, x, z) { const far = Math.hypot(x - d.x, z - d.z); if (far < 25) sound.knock(kind, v * 0.7 * (1 - far / 25)); },
-    cloth() { sound.cloth(); }, over() {},
+    cloth() { sound.cloth(); run.on.cloth(); }, over() {},
   });
   function rumble(v, ms) { try { const p = [...(navigator.getGamepads?.() || [])].find(Boolean); p?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: v, weakMagnitude: v * 0.6 }); } catch { /* no rumble */ } }
 
@@ -70,10 +76,10 @@ async function boot() {
   const V = new THREE.Vector3(), V2 = new THREE.Vector3();
   const turbo = createTurbo(T, {
     release(b) { sound.release(b); },
-    blow() { motor.state = 'stalled'; motor.t = T.turbo.stall; sound.blow(); const p = kart.point('engine', V); fx.bang(p.x, p.y, p.z, d.vx, d.vz); fx.steam(p.x, p.y, p.z, d.vx, d.vz, 34, 1.25); view.kick(8); rumble(1, 260); d.hv += 0.5; },
-    soda(was) { sound.soda(was); const p = kart.point('engine', V); fx.steam(p.x, p.y, p.z, d.vx, d.vz, 4 + Math.round(was * 22), 0.55 + was * 0.4); if (motor.state === 'stalled') motor.t = Math.min(motor.t, 0.7); },
+    blow() { run.on.blow(); motor.state = 'stalled'; motor.t = T.turbo.stall; sound.blow(); const p = kart.point('engine', V); fx.bang(p.x, p.y, p.z, d.vx, d.vz); fx.steam(p.x, p.y, p.z, d.vx, d.vz, 34, 1.25); view.kick(8); rumble(1, 260); d.hv += 0.5; },
+    soda(was) { run.on.soda(); sound.soda(was); const p = kart.point('engine', V); fx.steam(p.x, p.y, p.z, d.vx, d.vz, 4 + Math.round(was * 22), 0.55 + was * 0.4); if (motor.state === 'stalled') motor.t = Math.min(motor.t, 0.7); },
   });
-  const reset = (p = W.startOf(d.z)) => { if (motor.state === 'stalled') { motor.state = 'off'; crank(); } turbo.reset(); drive.reset(p); view.snap(d); flag.reset(); fx.track(0, 0, 0, 0, 0, 0); fx.track(1, 0, 0, 0, 0, 0); };
+  const reset = (p = W.startOf(d.z)) => { if (motor.state === 'stalled') { motor.state = 'off'; crank(); } const kept = run?.inRun ? { sodas: turbo.s.sodas, heat: turbo.s.heat, max: turbo.s.max } : null; if (kept) run.s.over.air = null; turbo.reset(); if (kept) Object.assign(turbo.s, kept); drive.reset(p); view.snap(d); flag.reset(); fx.track(0, 0, 0, 0, 0, 0); fx.track(1, 0, 0, 0, 0, 0); };
   const stand = () => { props.restore(); north.restore(); fx.clear(); };
   const camera = () => { const m = view.toggle(); $('bCam').textContent = `CAMERA ${m}`; };
   let tuneInfoAt = 0;
@@ -82,10 +88,23 @@ async function boot() {
   const motor = { state: 'off', t: 0, gas: 0, begun: false };
   const crank = () => { if (motor.state !== 'off') return; motor.state = 'pulling'; motor.t = sound.pull(); };
   const cut = () => { if (motor.state !== 'on' && motor.state !== 'pulling') return; motor.state = 'off'; sound.cut(); };
-  const panel = buildPanel({ onReset: () => reset(), onCamera: camera, onStand: stand, onEngine: () => (motor.state === 'off' ? crank() : cut()), onSodas: () => { turbo.s.sodas = Math.round(T.turbo.sodas); } });
+  // ---------------------------------------------------------------- the run (run.js), its screens and its radio
+  let run = null; const box = buildBoombox(T, kart, { phone, muted: () => sound.muted, onSong: (n, k) => ui.song(n, k) });
+  const ui = buildView({ caps, sound, act: { title: () => run.title(), chug: () => run.chug(), free: () => run.free(), drink: (n) => run.drink(n) } });
+  const hooks = {
+    plug() { box.start(sound.context, sound.noise, sound.tap); },
+    // the kart back on the driveway, engine off, everything standing, behind whatever screen is up
+    stage() { view.c.fixed = null; if (motor.state !== 'off') { motor.state = 'off'; } motor.begun = false; reset(W.L.start); if (view.c.mode !== 'A') camera(); },
+    start() { sound.start(); hooks.plug(); view.c.fixed = null; stand(); reset(W.L.start); motor.state = 'off'; motor.begun = true; crank(); document.body.classList.add('going'); },
+    kill() { if (motor.state === 'on') cut(); else motor.state = 'off'; motor.begun = false; },
+    laundry() { reset(W.L.start); props.laundry.restore(); view.c.fixed = { eye: [-7.6, 1.5, -1.5], move: [0.32, -0.03, -0.12], at: [-6.25, 1.08, -4.8], fov: 44 }; },
+  };
+  run = createRun({ T, d, turbo, motor, view, sound, caps, cfg, ui, fx, box, hooks });
+  const arrow = homeArrow(scene, view.cam);
+  const panel = buildPanel({ onSkip: () => box.skip(), debug: run.debug, onReset: () => reset(), onCamera: camera, onStand: stand, onEngine: () => (motor.state === 'off' ? crank() : cut()), onSodas: () => { turbo.s.sodas = Math.round(T.turbo.sodas); } });
   const tune = () => { panel.toggle(); document.body.classList.toggle('tuning', panel.open); };
-  const input = buildInput({ onCamera: camera, onReset: () => reset(), onPanel: () => tune(), onMute: () => sound.toggle(), onStand: stand, onEngine: () => (motor.state === 'off' ? crank() : cut()), onSoda: () => turbo.soda(), onFirst: () => { sound.start(); if (!motor.begun) { motor.begun = true; crank(); } document.body.classList.add('going'); } });
-  for (const [id, fn] of [['bCam', camera], ['bReset', () => reset()], ['bTune', () => tune()], ['bSoda', () => turbo.soda()]]) $(id).addEventListener('click', (e) => { fn(); e.currentTarget.blur(); });
+  const input = buildInput({ onCamera: () => { if (!run.blocked) camera(); }, onReset: () => { if (!run.blocked) reset(); }, onPanel: () => tune(), onMute: () => sound.toggle(), onStand: () => { if (run.s.mode === 'free') stand(); }, onEngine: () => { if (!run.blocked) motor.state === 'off' ? crank() : cut(); }, onSoda: () => { if (!run.blocked) turbo.soda(); }, onSkip: () => box.skip(), onFirst: () => { sound.start(); hooks.plug(); } });
+  for (const [id, fn] of [['bCam', camera], ['bReset', () => reset()], ['bTune', () => tune()], ['bSoda', () => { if (!run.blocked) turbo.soda(); }], ['bRadio', () => box.skip()]]) $(id).addEventListener('click', (e) => { fn(); e.currentTarget.blur(); });
 
   // ---------------------------------------------------------------- size, and staying smooth
   // The picture is drawn at the screen's own sharpness up to a cap; if frames run long for a while it drops a step.
@@ -95,14 +114,14 @@ async function boot() {
 
   const stats = { fps: 0, ms: 0, worst: 0, frames: 0, t0: performance.now(), work: 0, long: 0 }, texel = HALF * 2 / SH, snap = new THREE.Vector3(), sq = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), SUN), sqi = sq.clone().invert();
   function tick(dt) {
-    time += dt; const inp = input.read();
-    if (inp.script && motor.state === 'off') motor.state = 'on'; else if (motor.state === 'stalled' && (motor.t -= dt) <= 0) { motor.state = 'off'; crank(); } else if (motor.state === 'pulling' && (motor.t -= dt) <= 0) motor.state = 'on'; else if (motor.state === 'off' && motor.begun && inp.gas > 0.5 && motor.gas <= 0.5) crank();       // (press the gas again to pull the cord again)
+    time += dt; const inp = input.read(); run.before(dt, inp);
+    if (inp.script && motor.state === 'off' && !run.blocked) motor.state = 'on'; else if (motor.state === 'stalled' && (motor.t -= dt) <= 0) { motor.state = 'off'; crank(); } else if (motor.state === 'pulling' && (motor.t -= dt) <= 0) motor.state = 'on'; else if (motor.state === 'off' && motor.begun && inp.gas > 0.5 && motor.gas <= 0.5) crank();       // (press the gas again to pull the cord again)
     motor.gas = inp.gas; inp.dead = motor.state !== 'on'; inp.seized = motor.state === 'stalled';
     turbo.step(dt, inp.turbo, !inp.dead, d); inp.boost = turbo.s.boost; if (inp.turbo) inp.gas = 1;
     const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n;
     for (let i = 0; i < n; i++) drive.step(h, inp);
     d.boost = turbo.s.boost; props.update(dt, d);
-    kart.update(d, W, dt, turbo.s, T.turbo.shudder);
+    box.update(dt, d, turbo.s.boost); kart.update(d, W, dt, turbo.s, T.turbo.shudder);
     { const tb = turbo.s; kart.group.updateMatrixWorld(true);
       if (tb.boost > 0.35) { const p = kart.point('exhaust', V); fx.flame(p.x, p.y, p.z, d.vx * 0.12 - Math.sin(d.yaw), d.vz * 0.12 - Math.cos(d.yaw), tb.boost, dt); }
       if (tb.near > 0.02 || motor.state === 'stalled') { const p = kart.point('engine', V); fx.smoke(p.x, p.y, p.z, d.vx, d.vz, motor.state === 'stalled' ? 0.55 : tb.near, dt); }
@@ -122,7 +141,8 @@ async function boot() {
     });
     if (d.berm > 0.25 && !d.air && d.speed > 5) { const b = W.bermAt(d.x, d.z); if (b) { const wx = d.x + b.nx * 0.6, wz = d.z + b.nz * 0.6; fx.roost(wx, W.heightAt(wx, wz), wz, b.nx, b.nz, d.vx, d.vz, d.berm * Math.min(1, d.speed / 12) * (0.35 + 0.65 * Math.min(1, b.t)), dt); } }
     fx.update(dt); sound.update(d, dt, motor.state === 'on', turbo.s, { area, brush: north.brush, creek: d.z < -28 && d.z > -135 ? creekDist(d.x, d.z) : 99 }); view.update(d, dt, aspect, turbo.s);
-    surroundings(dt); flag.update(dt, d); dash(dt);
+    surroundings(dt); flag.update(dt, d); dash(dt); run.after(dt); arrow(run.inRun ? run.way() : null, d, time, dt);
+    if (run.s.mode === 'laundry' && Math.random() < dt * 15) { const x = -6.45 + Math.random() * 0.45; fx.drip(x, 0.72, -4.8); if (Math.random() < 0.4) sound.drip(); }
     // the sun's shadow box follows the kart, a whole shadow pixel at a time so edges do not crawl
     const ahead = view.c.mode === 'A' ? 9 : 4; snap.set(d.x + Math.sin(view.c.yaw) * ahead, 0, d.z + Math.cos(view.c.yaw) * ahead).applyQuaternion(sqi); snap.x = Math.round(snap.x / texel) * texel; snap.y = Math.round(snap.y / texel) * texel; snap.applyQuaternion(sq);
     sun.target.position.copy(snap); sun.position.copy(snap).addScaledVector(SUN, 45); scene.userData.sky.position.set(view.cam.position.x, 0, view.cam.position.z);
@@ -134,7 +154,7 @@ async function boot() {
   function dash(dt) {
     const tb = turbo.s; shown += (tb.heat - shown) * Math.min(1, dt * 12);
     needle.setAttribute('transform', `rotate(${(-118 + 236 * shown + (tb.near > 0 ? Math.sin(time * 70) * 3.2 * tb.near : 0)).toFixed(1)} 50 50)`); lamp.style.opacity = motor.state === 'stalled' ? (Math.sin(time * 14) > 0 ? 1 : 0.15) : tb.near;
-    if (had !== tb.sodas) { had = tb.sodas; crate.querySelector('.row').innerHTML = Array.from({ length: Math.min(12, Math.max(had, Math.round(T.turbo.sodas))) }, (_, i) => `<svg viewBox="0 0 14 34" class="${i < had ? '' : 'gone'}"><path d="M5 1h4v7c0 3 4 4 4 9v14q0 2-2 2H3q-2 0-2-2V17c0-5 4-6 4-9z"/><rect x="1" y="19" width="12" height="7"/></svg>`).join(''); }
+    if (had !== tb.sodas) { had = tb.sodas; crate.querySelector('.row').innerHTML = Array.from({ length: Math.min(12, Math.max(had, tb.max ?? Math.round(T.turbo.sodas))) }, (_, i) => `<svg viewBox="0 0 14 34" class="${i < had ? '' : 'gone'}"><path d="M5 1h4v7c0 3 4 4 4 9v14q0 2-2 2H3q-2 0-2-2V17c0-5 4-6 4-9z"/><rect x="1" y="19" width="12" height="7"/></svg>`).join(''); }
   }
   let last = performance.now();
   function frame(now) {
@@ -150,12 +170,26 @@ async function boot() {
   }
 
   // for tests and for poking at it from the console
-  const api = window.KART = { d, T, W, drive, props, view, input: input.inp, renderer, stats, sound, north, flag, NORTH, motor, turbo, fx, kart, reset, stand, held: false,
+  const api = window.KART = { game: run, caps, box, ui, cfg, hooks, d, T, W, drive, props, view, input: input.inp, renderer, stats, sound, north, flag, NORTH, motor, turbo, fx, kart, reset, stand, held: false,
     get area() { return area; }, get ratio() { return ratio; },
     // run it by hand, frame by frame: hold(), then run(seconds, { steer, gas, brake, hand } or a function of time)
     hold() { api.held = true; }, run(secs, script, fps = 60) { const n = Math.round(secs * fps); for (let i = 0; i < n; i++) { input.inp.script = typeof script === 'function' ? script(i / fps, d) : script; tick(1 / fps); } renderer.render(scene, view.cam); return { x: d.x, z: d.z, speed: d.speed, beta: d.beta, air: d.air, surf: d.surf, mud: d.mud }; },
     go() { api.held = false; input.inp.script = null; last = performance.now(); requestAnimationFrame(frame); } };
-  reset(W.L.start); north.preload(4, -20, phone ? 60 : 84); surroundings(9); surroundings(9); await renderer.compileAsync(scene, view.cam); document.body.classList.add('ready');
+  reset(W.L.start); north.preload(4, -20, phone ? 60 : 84); surroundings(9); surroundings(9); await renderer.compileAsync(scene, view.cam); document.body.classList.add('ready'); if (/[?&]drive/.test(location.search)) run.free(); else run.title();
   requestAnimationFrame((t) => { last = t; frame(t); });
+}
+// the big arrow: fixed to the view near the top, tipped towards you, turning to point the way home once you need to go
+function homeArrow(scene, cam) {
+  const s = new THREE.Shape(); s.moveTo(0, 1); s.lineTo(0.8, 0.1); s.lineTo(0.34, 0.1); s.lineTo(0.34, -0.85); s.lineTo(-0.34, -0.85); s.lineTo(-0.34, 0.1); s.lineTo(-0.8, 0.1); s.closePath();
+  const make = (depth, grow, color) => { const g = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelSize: grow, bevelThickness: grow, bevelSegments: 2 }); g.translate(0, 0, -depth / 2); g.rotateX(Math.PI / 2); return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, depthTest: false, depthWrite: false, transparent: true, fog: false, toneMapped: false })); };
+  const back = make(0.26, 0.15, '#17130c'), under = make(0.2, 0.05, '#c77a08'), top = make(0.02, 0.03, '#ffd02a'); top.position.y = 0.13; back.renderOrder = 90; under.renderOrder = 91; top.renderOrder = 92;
+  const a = new THREE.Group(); a.add(back, under, top); a.visible = false; cam.add(a); scene.add(cam); let yaw = null; const f = new THREE.Vector3(), chip = document.getElementById('homeward');
+  return (w, d, t, dt) => {
+    a.visible = !!w?.show; document.body.classList.toggle('homing', a.visible); if (!a.visible) { yaw = null; return; }
+    cam.getWorldDirection(f); const n = Math.hypot(f.x, f.z) || 1, fx = f.x / n, fz = f.z / n, dx = w.x - d.x, dz = w.z - d.z, want = Math.atan2(-dx * fz + dz * fx, -(dx * fx + dz * fz)); if (yaw === null) yaw = want; let q = want - yaw; while (q > Math.PI) q -= Math.PI * 2; while (q < -Math.PI) q += Math.PI * 2; yaw += q * Math.min(1, dt * 9);
+    // where it sits: [across, down, size] as parts of the screen; wide, a phone on its side, a phone upright
+    const W = innerWidth, H = innerHeight, [ax, ay, as] = W < 560 ? [0.27, 0.222, 0.052] : H < 460 ? [0.685, 0.255, 0.088] : [0.5, 0.155, 0.062], z = 4, k = Math.tan(cam.fov * Math.PI / 360) * z;
+    a.position.set((ax * 2 - 1) * k * cam.aspect, (1 - ay * 2) * k, -z); a.scale.setScalar(as * 2 * k * (1 + 0.06 * Math.sin(t * 11))); a.rotation.set(0.98, yaw, 0, 'XYZ'); chip.style.left = `${ax * 100}%`; chip.style.top = `${(ay + as * 0.98) * 100}%`;
+  };
 }
 boot().catch((e) => { console.error(e); const l = $('loading'); l.textContent = `It did not start: ${e.message}`; });

@@ -8,7 +8,7 @@ const turn = (a, b, t) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d 
 
 export function buildCam(T, canopyFade) {
   const cam = new THREE.PerspectiveCamera(60, 1, 0.06, 340);
-  const c = { mode: 'A', yaw: 0, pitch: 0, x: 0, y: 0, z: 0, roll: 0, bank: 0, fast: 0, jolt: 0, joltV: 0, shake: 0, boost: 0, blend: 1 };
+  const c = { mode: 'A', yaw: 0, pitch: 0, x: 0, y: 0, z: 0, fixed: null, sway: 0, roll: 0, bank: 0, fast: 0, jolt: 0, joltV: 0, shake: 0, boost: 0, blend: 1 };
   const eye = new THREE.Vector3(), at = new THREE.Vector3(), up = new THREE.Vector3(), eye0 = new THREE.Vector3(), q0 = new THREE.Quaternion(), hits = [];
   let near = 1, time = 0;
   function update(d, dt, aspect, tb = null) {
@@ -43,6 +43,9 @@ export function buildCam(T, canopyFade) {
     }
     cam.up.copy(up); cam.position.copy(eye); cam.position.x += jx; cam.lookAt(at); c.bank += ((d.air ? 0 : d.roll * d.berm) - c.bank) * ease(6, dt); cam.rotateZ(c.mode === 'A' ? -c.roll + c.bank * 0.42 * T.cam.lean : -c.roll * 0.8 + d.roll * 0.55 - d.r * 0.5);
     if (c.blend < 1) { c.blend = Math.min(1, c.blend + dt * 2.2); const k = c.blend * c.blend * (3 - 2 * c.blend); cam.position.lerpVectors(eye0, cam.position, k); cam.quaternion.slerpQuaternions(q0, cam.quaternion.clone(), k); }
+    // you really need to go: the whole view squirms. And a fixed shot, for the clothesline
+    if (c.sway > 0) cam.rotateZ(Math.sin(time * 4.3) * 0.02 * (0.4 + c.sway));
+    if (c.fixed) { const f = c.fixed; f.t = (f.t || 0) + dt; cam.position.set(f.eye[0] + f.t * f.move[0], f.eye[1] + f.t * f.move[1], f.eye[2] + f.t * f.move[2]); cam.up.set(0, 1, 0); cam.lookAt(...f.at); cam.fov = f.fov * (tall ? 1.45 : 1); }
     cam.aspect = aspect; cam.updateProjectionMatrix();
     // leaves right in front of the camera fade
     canopyFade.uFade.value += (0.85 - canopyFade.uFade.value) * ease(6, dt);

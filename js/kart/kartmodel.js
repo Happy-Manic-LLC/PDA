@@ -180,7 +180,7 @@ export function buildKart() {
     group, ...s, setMud(v) { uMud.value = v; }, setShade(k) { bodyMat.color.setScalar(k); wheelMat.color.setScalar(k); hot.color.setScalar(k); st.color.setScalar(k); },
     // place it from the driving numbers: `d` is drive.js's state, world.heightAt lets each wheel ride its own ground
     // where things come out of, in the world: the engine's top, the turbo's exhaust, the bottle's mouth
-    point(name, v) { const p = { engine: [ex, 0.62, ez], exhaust: [hx + 0.02, hy, hz - 0.3], mouth: [ex + 0.1, 0.86, ez], flag: [0.3, 0.2, -0.84], flagUp: [0.3, 1.2, -0.88] }[name]; return body.localToWorld(v.set(p[0], p[1], p[2])); },
+    point(name, v) { const p = { engine: [ex + 0.2, 0.6, ez - 0.02], exhaust: [hx + 0.02, hy, hz - 0.3], mouth: [ex + 0.24, 0.8, ez - 0.02], flag: [0.3, 0.2, -0.84], flagUp: [0.3, 1.2, -0.88] }[name]; return body.localToWorld(v.set(p[0], p[1], p[2])); },
     update(d, world, dt, tb = null, shudder = 1) {
       group.position.set(d.x, d.y, d.z); group.rotation.set(-d.pitch, d.yaw, d.roll, 'YXZ');
       body.position.y = d.h; body.rotation.set(-d.p, 0, -d.r);
@@ -198,7 +198,7 @@ export function buildKart() {
       // it shivers when it idles and buzzes as it revs, like a mower
       if (tb) {
         hot.emissiveIntensity = Math.pow(Math.max(0, tb.heat - 0.3) / 0.7, 1.6) * 2.2;
-        soda.visible = tb.pour > 0; if (soda.visible) { const k = 1 - tb.pour / 1.1, tip = Math.min(1, k * 4) * Math.min(1, (1 - k) * 5); soda.position.set(ex + 0.28 - 0.05 * tip, 0.94 + (1 - tip) * 0.14, ez); soda.rotation.z = 0.2 + tip * 2.0; }
+        soda.visible = tb.pour > 0; if (soda.visible) { const k = 1 - tb.pour / 1.1, tip = Math.min(1, k * 4) * Math.min(1, (1 - k) * 5); soda.position.set(ex + 0.42 - 0.05 * tip, 0.9 + (1 - tip) * 0.14, ez - 0.02); soda.rotation.z = 0.2 + tip * 2.0; }
         // near the red it shudders
         const q = tb.near * shudder, n = performance.now() / 1000; body.position.y += (Math.sin(n * 118) + Math.sin(n * 83)) * 0.0055 * q; body.rotation.z += Math.sin(n * 97) * 0.016 * q; body.rotation.x += Math.sin(n * 109) * 0.011 * q;
       }
