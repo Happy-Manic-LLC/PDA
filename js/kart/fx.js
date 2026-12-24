@@ -2,7 +2,7 @@
 // hard points), and the tracks they leave (one draw call of short strips, the oldest reused first).
 import * as THREE from 'three';
 
-const N = 1100, TR = 2600;
+const N = 1500, TR = 2600;
 export function buildFx(scene, world) {
   // ---------------------------------------------------------------- bits in the air
   const pos = new Float32Array(N * 3), col = new Float32Array(N * 4), size = new Float32Array(N), soft = new Float32Array(N);
@@ -60,6 +60,18 @@ export function buildFx(scene, world) {
     if (surf === 1 || surf === 0) for (let i = 0; i < 8; i++) { const a = i * 0.785; emit(x + Math.cos(a) * 0.5, y + 0.15, z + Math.sin(a) * 0.5, Math.cos(a) * 2, 0.5, Math.sin(a) * 2, '#b98d5e', 0.6, 0.8, { puff: 1, gr: 1.8, a: 0.36, f: -0.2 }); }
   }
 
+  // ---------------------------------------------------------------- the engine: smoke, steam, flames, fizz
+  // white smoke off a hot engine (k = 0..1), in the kart's wake
+  let puffs = 0;
+  function smoke(x, y, z, vx, vz, k, dt) { puffs = Math.min(6, puffs + (10 + 85 * k) * dt); while (puffs >= 1) { puffs--; emit(x + rnd(0.1), y + rnd(0.05), z + rnd(0.1), vx * 0.35 + rnd(0.5), 0.9 + Math.random() * 1.1, vz * 0.35 + rnd(0.5), Math.random() < 0.8 ? '#f4f2ee' : '#cfccc8', 0.28 + 0.2 * k, 0.8 + Math.random() * 0.9, { puff: 1, gr: 1.7 + 1.5 * k, a: 0.28 + 0.5 * k, f: -0.7 }); } }
+  function steam(x, y, z, vx, vz, n, big = 1) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, q = (0.6 + Math.random() * 2.4) * big; emit(x, y, z, vx * 0.4 + Math.cos(a) * q, (0.8 + Math.random() * 2.8) * big, vz * 0.4 + Math.sin(a) * q, i % 5 ? '#fbfaf7' : '#d9dcdc', 0.35 * big, 0.9 + Math.random() * 1.3, { puff: 1, gr: 2.4 * big, a: 0.6, f: -0.8 }); } }
+  // bits thrown by the bang, and the flash
+  function bang(x, y, z, vx, vz) { for (let i = 0; i < 12; i++) emit(x + rnd(0.1), y, z + rnd(0.1), vx * 0.6 + rnd(2), 1 + Math.random() * 2, vz * 0.6 + rnd(2), i % 2 ? '#ffd65a' : '#ff8a1e', 0.3, 0.16 + Math.random() * 0.12, { puff: 1, gr: 3, a: 0.95, f: 0 }); for (let i = 0; i < 26; i++) emit(x, y, z, vx * 0.6 + rnd(4), 1.5 + Math.random() * 4, vz * 0.6 + rnd(4), i % 3 ? '#2a2623' : '#ffb03a', 0.025 + Math.random() * 0.045, 1.1); for (let i = 0; i < 8; i++) emit(x, y, z, vx * 0.4 + rnd(1.4), 1 + Math.random(), vz * 0.4 + rnd(1.4), '#4a4643', 0.5, 1.4, { puff: 1, gr: 1.9, a: 0.5, f: -0.6 }); }
+  let licks = 0;
+  function flame(x, y, z, dx, dz, k, dt) { licks = Math.min(3, licks + 130 * k * dt); while (licks >= 1) { licks--; const q = 2.2 + Math.random() * 2.2; emit(x, y, z, dx * q + rnd(0.3), rnd(0.3) + 0.2, dz * q + rnd(0.3), ['#6fb6ff', '#ffc24a', '#ff7a1c'][(Math.random() * 3) | 0], 0.22 + Math.random() * 0.15, 0.08 + Math.random() * 0.1, { puff: 1, gr: -0.8, a: 1, f: 0 }); } }
+  // soda: a brown stream onto the engine, fizz jumping off it
+  function fizz(x, y, z, tx, ty, tz, vx, vz) { for (let i = 0; i < 2; i++) emit(x + rnd(0.02), y, z + rnd(0.02), vx + (tx - x) * 3.2, -1.0, vz + (tz - z) * 3.2, i ? '#5b2a14' : '#8a4a25', 0.035 + Math.random() * 0.025, 0.2); for (let i = 0; i < 3; i++) emit(tx + rnd(0.15), ty, tz + rnd(0.15), vx + rnd(1.1), 0.9 + Math.random() * 1.8, vz + rnd(1.1), i ? '#fff6e6' : '#c08a5e', 0.018 + Math.random() * 0.03, 0.4 + Math.random() * 0.2); }
+
   // ---------------------------------------------------------------- tracks on the ground
   const tp = new Float32Array(TR * 12), tc = new Float32Array(TR * 16), idx = new Uint16Array(TR * 6);
   for (let i = 0; i < TR; i++) idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3], i * 6);
@@ -99,5 +111,5 @@ export function buildFx(scene, world) {
     }
   }
   function clear() { tc.fill(0); tP.clearUpdateRanges(); tC.clearUpdateRanges(); tP.needsUpdate = tC.needsUpdate = true; life.fill(0); lastT.fill(null); dirtyFrom = -1; dirtyN = 0; }
-  return { tyre, splash, burst, track, update, clear, setScale: (px) => { mat.uniforms.uScale.value = px; }, after() { tP.clearUpdateRanges(); tC.clearUpdateRanges(); } };
+  return { tyre, splash, burst, smoke, steam, bang, flame, fizz, track, update, clear, setScale: (px) => { mat.uniforms.uScale.value = px; }, after() { tP.clearUpdateRanges(); tC.clearUpdateRanges(); } };
 }

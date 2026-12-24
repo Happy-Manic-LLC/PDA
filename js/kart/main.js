@@ -9,6 +9,7 @@ import { buildProps } from './props.js';
 import { buildSound } from './sound.js';
 import { buildCam } from './cam.js';
 import { buildInput } from './input.js';
+import { createTurbo } from './turbo.js';
 
 const $ = (id) => document.getElementById(id);
 const phone = matchMedia('(hover: none) and (pointer: coarse)').matches || /[?&]phone/.test(location.search);
@@ -47,18 +48,26 @@ async function boot() {
   });
   function rumble(v, ms) { try { const p = [...(navigator.getGamepads?.() || [])].find(Boolean); p?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: v, weakMagnitude: v * 0.6 }); } catch { /* no rumble */ } }
 
-  const reset = (p = W.L.start) => { drive.reset(p); view.snap(d); fx.track(0, 0, 0, 0, 0, 0); fx.track(1, 0, 0, 0, 0, 0); };
+  // the turbo: heat, the blow-up, the sodas (turbo.js has the numbers; the engine's state is `motor` below)
+  const V = new THREE.Vector3(), V2 = new THREE.Vector3();
+  const turbo = createTurbo(T, {
+    release(b) { sound.release(b); },
+    blow() { motor.state = 'stalled'; motor.t = T.turbo.stall; sound.blow(); const p = kart.point('engine', V); fx.bang(p.x, p.y, p.z, d.vx, d.vz); fx.steam(p.x, p.y, p.z, d.vx, d.vz, 34, 1.25); view.kick(8); rumble(1, 260); d.hv += 0.5; },
+    soda(was) { sound.soda(was); const p = kart.point('engine', V); fx.steam(p.x, p.y, p.z, d.vx, d.vz, 4 + Math.round(was * 22), 0.55 + was * 0.4); if (motor.state === 'stalled') motor.t = Math.min(motor.t, 0.7); },
+  });
+  const reset = (p = W.L.start) => { if (motor.state === 'stalled') { motor.state = 'off'; crank(); } turbo.reset(); drive.reset(p); view.snap(d); fx.track(0, 0, 0, 0, 0, 0); fx.track(1, 0, 0, 0, 0, 0); };
   const stand = () => { props.restore(); fx.clear(); };
   const camera = () => { const m = view.toggle(); $('bCam').textContent = `CAMERA ${m}`; };
   let tuneInfoAt = 0;
-  const panel = buildPanel({ onReset: () => reset(), onCamera: camera, onStand: stand, onEngine: () => (motor.state === 'off' ? crank() : cut()) });
-  const tune = () => { panel.toggle(); document.body.classList.toggle('tuning', panel.open); };
   // the engine: off until your first key or tap, when the cord is pulled; the gas does nothing until it fires. E cuts it.
+  // stalled = it overheated: dead for a while, then the cord is pulled by itself.
   const motor = { state: 'off', t: 0, gas: 0, begun: false };
   const crank = () => { if (motor.state !== 'off') return; motor.state = 'pulling'; motor.t = sound.pull(); };
-  const cut = () => { if (motor.state === 'off') return; motor.state = 'off'; sound.cut(); };
-  const input = buildInput({ onCamera: camera, onReset: () => reset(), onPanel: () => tune(), onMute: () => sound.toggle(), onStand: stand, onEngine: () => (motor.state === 'off' ? crank() : cut()), onFirst: () => { sound.start(); if (!motor.begun) { motor.begun = true; crank(); } document.body.classList.add('going'); } });
-  for (const [id, fn] of [['bCam', camera], ['bReset', () => reset()], ['bTune', () => tune()]]) $(id).addEventListener('click', (e) => { fn(); e.currentTarget.blur(); });
+  const cut = () => { if (motor.state !== 'on' && motor.state !== 'pulling') return; motor.state = 'off'; sound.cut(); };
+  const panel = buildPanel({ onReset: () => reset(), onCamera: camera, onStand: stand, onEngine: () => (motor.state === 'off' ? crank() : cut()), onSodas: () => { turbo.s.sodas = Math.round(T.turbo.sodas); } });
+  const tune = () => { panel.toggle(); document.body.classList.toggle('tuning', panel.open); };
+  const input = buildInput({ onCamera: camera, onReset: () => reset(), onPanel: () => tune(), onMute: () => sound.toggle(), onStand: stand, onEngine: () => (motor.state === 'off' ? crank() : cut()), onSoda: () => turbo.soda(), onFirst: () => { sound.start(); if (!motor.begun) { motor.begun = true; crank(); } document.body.classList.add('going'); } });
+  for (const [id, fn] of [['bCam', camera], ['bReset', () => reset()], ['bTune', () => tune()], ['bSoda', () => turbo.soda()]]) $(id).addEventListener('click', (e) => { fn(); e.currentTarget.blur(); });
 
   // ---------------------------------------------------------------- size, and staying smooth
   // The picture is drawn at the screen's own sharpness up to a cap; if frames run long for a while it drops a step.
@@ -69,12 +78,17 @@ async function boot() {
   const stats = { fps: 0, ms: 0, worst: 0, frames: 0, t0: performance.now(), work: 0, long: 0 }, texel = HALF * 2 / SH, snap = new THREE.Vector3(), sq = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), SUN), sqi = sq.clone().invert();
   function tick(dt) {
     time += dt; const inp = input.read();
-    if (inp.script) motor.state = 'on'; else if (motor.state === 'pulling' && (motor.t -= dt) <= 0) motor.state = 'on'; else if (motor.state === 'off' && motor.begun && inp.gas > 0.5 && motor.gas <= 0.5) crank();       // (press the gas again to pull the cord again)
-    motor.gas = inp.gas; inp.dead = motor.state !== 'on';
+    if (inp.script && motor.state === 'off') motor.state = 'on'; else if (motor.state === 'stalled' && (motor.t -= dt) <= 0) { motor.state = 'off'; crank(); } else if (motor.state === 'pulling' && (motor.t -= dt) <= 0) motor.state = 'on'; else if (motor.state === 'off' && motor.begun && inp.gas > 0.5 && motor.gas <= 0.5) crank();       // (press the gas again to pull the cord again)
+    motor.gas = inp.gas; inp.dead = motor.state !== 'on'; inp.seized = motor.state === 'stalled';
+    turbo.step(dt, inp.turbo, !inp.dead, d); inp.boost = turbo.s.boost; if (inp.turbo) inp.gas = 1;
     const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n;
     for (let i = 0; i < n; i++) drive.step(h, inp);
     props.update(dt, d);
-    kart.update(d, W, dt);
+    kart.update(d, W, dt, turbo.s, T.turbo.shudder);
+    { const tb = turbo.s; kart.group.updateMatrixWorld(true);
+      if (tb.boost > 0.35) { const p = kart.point('exhaust', V); fx.flame(p.x, p.y, p.z, d.vx * 0.12 - Math.sin(d.yaw), d.vz * 0.12 - Math.cos(d.yaw), tb.boost, dt); }
+      if (tb.near > 0.02 || motor.state === 'stalled') { const p = kart.point('engine', V); fx.smoke(p.x, p.y, p.z, d.vx, d.vz, motor.state === 'stalled' ? 0.55 : tb.near, dt); }
+      if (tb.pour > 0.2 && tb.pour < 0.95) { const p = kart.point('mouth', V), q = kart.point('engine', V2); fx.fizz(p.x, p.y, p.z, q.x, q.y, q.z, d.vx, d.vz); } }
     // what the back tyres (and the front ones in the wet) are doing to the ground
     const sf = Math.sin(d.yaw), cf = Math.cos(d.yaw);
     [[0.54, REAR, 0.2], [-0.54, REAR, 0.2], [0.5, 0.55, 0.13], [-0.5, 0.55, 0.13]].forEach(([x, z, w], k) => {
@@ -88,12 +102,20 @@ async function boot() {
         if (surf === 5 && k >= 2 && d.speed > 2.2 && time - lastSplash > 0.55) { lastSplash = time; fx.splash(d.x + sf * 0.4, W.heightAt(wx, wz) + 0.05, d.z + cf * 0.4, d.vx, d.vz, d.speed); sound.splash(d.speed); d.mud = Math.min(1, d.mud + 0.07); }
       }
     });
-    fx.update(dt); sound.update(d, dt, motor.state === 'on'); view.update(d, dt, aspect);
+    fx.update(dt); sound.update(d, dt, motor.state === 'on', turbo.s); view.update(d, dt, aspect, turbo.s);
+    dash(dt);
     // the sun's shadow box follows the kart, a whole shadow pixel at a time so edges do not crawl
     const ahead = view.c.mode === 'A' ? 9 : 4; snap.set(d.x + Math.sin(view.c.yaw) * ahead, 0, d.z + Math.cos(view.c.yaw) * ahead).applyQuaternion(sqi); snap.x = Math.round(snap.x / texel) * texel; snap.y = Math.round(snap.y / texel) * texel; snap.applyQuaternion(sq);
     sun.target.position.copy(snap); sun.position.copy(snap).addScaledVector(SUN, 45); scene.userData.sky.position.set(view.cam.position.x, 0, view.cam.position.z);
     // the little readout
-    if (time - tuneInfoAt > 0.12) { tuneInfoAt = time; $('mph').textContent = Math.round(d.speed * 2.237); $('surf').textContent = motor.state === 'pulling' ? 'PULL THE CORD' : motor.state === 'off' && motor.begun ? 'ENGINE OFF' : d.air ? 'IN THE AIR' : d.driftTime > 0.15 ? 'DRIFTING' : W.SURF_NAMES[d.surf].toUpperCase(); $('fps').textContent = `${Math.round(stats.fps)} FPS`; if (panel.open) Object.assign(panel.info, { fps: `${Math.round(stats.fps)} fps, ${stats.ms.toFixed(1)} ms of work a frame`, surface: W.SURF_NAMES[d.surf], speed: `${d.speed.toFixed(1)} m/s (${Math.round(d.speed * 2.237)} mph)` }); }
+    if (time - tuneInfoAt > 0.12) { tuneInfoAt = time; $('mph').textContent = Math.round(d.speed * 2.237); $('surf').textContent = motor.state === 'stalled' ? 'OVERHEATED' : motor.state === 'pulling' ? 'PULL THE CORD' : motor.state === 'off' && motor.begun ? 'ENGINE OFF' : d.air ? 'IN THE AIR' : d.driftTime > 0.15 ? 'DRIFTING' : W.SURF_NAMES[d.surf].toUpperCase(); $('fps').textContent = `${Math.round(stats.fps)} FPS`; if (panel.open) Object.assign(panel.info, { fps: `${Math.round(stats.fps)} fps, ${stats.ms.toFixed(1)} ms of work a frame`, surface: W.SURF_NAMES[d.surf], speed: `${d.speed.toFixed(1)} m/s (${Math.round(d.speed * 2.237)} mph)` }); }
+  }
+  // the heat gauge's needle (it lags a little and trembles in the red), and the sodas left in the crate
+  const needle = $('needle'), lamp = $('lamp'), crate = $('bSoda'); let shown = 0, had = -1;
+  function dash(dt) {
+    const tb = turbo.s; shown += (tb.heat - shown) * Math.min(1, dt * 12);
+    needle.setAttribute('transform', `rotate(${(-118 + 236 * shown + (tb.near > 0 ? Math.sin(time * 70) * 3.2 * tb.near : 0)).toFixed(1)} 50 50)`); lamp.style.opacity = motor.state === 'stalled' ? (Math.sin(time * 14) > 0 ? 1 : 0.15) : tb.near;
+    if (had !== tb.sodas) { had = tb.sodas; crate.querySelector('.row').innerHTML = Array.from({ length: Math.min(12, Math.max(had, Math.round(T.turbo.sodas))) }, (_, i) => `<svg viewBox="0 0 14 34" class="${i < had ? '' : 'gone'}"><path d="M5 1h4v7c0 3 4 4 4 9v14q0 2-2 2H3q-2 0-2-2V17c0-5 4-6 4-9z"/><rect x="1" y="19" width="12" height="7"/></svg>`).join(''); }
   }
   let last = performance.now();
   function frame(now) {
@@ -109,7 +131,7 @@ async function boot() {
   }
 
   // for tests and for poking at it from the console
-  const api = window.KART = { d, T, W, drive, props, view, input: input.inp, renderer, stats, sound, motor, fx, kart, reset, stand, held: false,
+  const api = window.KART = { d, T, W, drive, props, view, input: input.inp, renderer, stats, sound, motor, turbo, fx, kart, reset, stand, held: false,
     get ratio() { return ratio; },
     // run it by hand, frame by frame: hold(), then run(seconds, { steer, gas, brake, hand } or a function of time)
     hold() { api.held = true; }, run(secs, script, fps = 60) { const n = Math.round(secs * fps); for (let i = 0; i < n; i++) { input.inp.script = typeof script === 'function' ? script(i / fps, d) : script; tick(1 / fps); } renderer.render(scene, view.cam); return { x: d.x, z: d.z, speed: d.speed, beta: d.beta, air: d.air, surf: d.surf, mud: d.mud }; },

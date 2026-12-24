@@ -118,6 +118,15 @@ export function buildKart() {
   for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2; P.box(0.01, 0.018, 0.012, '#8f8a82', place(cx, B[0] + Math.cos(a) * (rb + 0.006), B[1] + Math.sin(a) * (rb + 0.006), a, 0, 0)); }
   body.add(P.mesh(bodyMat));
 
+  // the turbo, bolted on the left of the engine: a snail of a housing, its pipes, and a stubby exhaust. It glows as it heats.
+  const hot = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.55, emissive: '#ff3a08', emissiveIntensity: 0 }), H = new Parts(), hx = ex + 0.29, hy = 0.4, hz = ez + 0.06;
+  H.add(new THREE.TorusGeometry(0.052, 0.034, 9, 18), '#b9bcbf', place(hx, hy, hz, 0, Math.PI / 2, 0)); H.cyl(0.036, 0.046, 0.07, '#d3d6d8', [hx + 0.045, hy, hz, 0, 0, Math.PI / 2], 14); H.cyl(0.028, 0.028, 0.075, '#2b2d30', [hx + 0.048, hy, hz, 0, 0, Math.PI / 2], 12); H.cyl(0.05, 0.05, 0.03, '#96999c', [hx - 0.045, hy, hz, 0, 0, Math.PI / 2], 14);
+  H.tube([[hx - 0.02, hy - 0.05, hz], [hx - 0.05, hy - 0.1, hz - 0.05], [ex + 0.12, 0.31, ez - 0.02]], 0.018, '#a8733f'); H.tube([[hx, hy + 0.075, hz], [hx - 0.01, hy + 0.12, hz - 0.03], [hx - 0.04, 0.53, hz - 0.06]], 0.02, '#c9ccce');
+  H.tube([[hx, hy - 0.03, hz - 0.05], [hx + 0.01, hy - 0.04, hz - 0.14], [hx + 0.02, hy + 0.0, hz - 0.27]], 0.023, '#8b7a6c'); body.add(H.mesh(hot));
+
+  // the soda you pour on it: only there while it is being poured
+  const soda = new THREE.Group(); { const L = new Parts(), prof = [[0, 0], [0.036, 0.002], [0.038, 0.09], [0.03, 0.13], [0.014, 0.17], [0.013, 0.2]].map(([x, y]) => new THREE.Vector2(x, y)), g = new THREE.LatheGeometry(prof, 14); g.deleteAttribute('uv'); L.add(g, '#4a1f10', null); L.cyl(0.0392, 0.0392, 0.05, '#d3302a', [0, 0.06, 0], 14); L.cyl(0.0396, 0.0396, 0.012, '#f6efdc', [0, 0.06, 0], 14); const m = L.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.15 })); m.position.y = -0.1; soda.add(m); soda.scale.setScalar(1.7); soda.visible = false; body.add(soda); }
+
   // the chain: a loop round the two sprockets, its links sliding along as the back wheels turn
   const loop = [], ang = Math.atan2(B[0] - A[0], B[1] - A[1]), n0 = ang + Math.PI / 2;
   for (let i = 0; i <= 8; i++) { const a = n0 + Math.PI * i / 8; loop.push(new THREE.Vector3(cx, A[0] + Math.sin(a) * ra, A[1] + Math.cos(a) * ra)); }
@@ -169,7 +178,9 @@ export function buildKart() {
   return {
     group, ...s, setMud(v) { uMud.value = v; },
     // place it from the driving numbers: `d` is drive.js's state, world.heightAt lets each wheel ride its own ground
-    update(d, world, dt) {
+    // where things come out of, in the world: the engine's top, the turbo's exhaust, the bottle's mouth
+    point(name, v) { const p = { engine: [ex, 0.62, ez], exhaust: [hx + 0.02, hy, hz - 0.3], mouth: [ex + 0.1, 0.86, ez] }[name]; return body.localToWorld(v.set(p[0], p[1], p[2])); },
+    update(d, world, dt, tb = null, shudder = 1) {
       group.position.set(d.x, d.y, d.z); group.rotation.set(-d.pitch, d.yaw, d.roll, 'YXZ');
       body.position.y = d.h; body.rotation.set(-d.p, 0, -d.r);
       const c = Math.cos(d.yaw), sn = Math.sin(d.yaw);
@@ -184,6 +195,12 @@ export function buildKart() {
       chain.offset.x -= d.rearSpeed * dt * 0.1 / R_REAR / 0.04;
       uMud.value += (d.mud - uMud.value) * Math.min(1, dt * 3);
       // it shivers when it idles and buzzes as it revs, like a mower
+      if (tb) {
+        hot.emissiveIntensity = Math.pow(Math.max(0, tb.heat - 0.3) / 0.7, 1.6) * 2.2;
+        soda.visible = tb.pour > 0; if (soda.visible) { const k = 1 - tb.pour / 1.1, tip = Math.min(1, k * 4) * Math.min(1, (1 - k) * 5); soda.position.set(ex + 0.28 - 0.05 * tip, 0.94 + (1 - tip) * 0.14, ez); soda.rotation.z = 0.2 + tip * 2.0; }
+        // near the red it shudders
+        const q = tb.near * shudder, n = performance.now() / 1000; body.position.y += (Math.sin(n * 118) + Math.sin(n * 83)) * 0.0055 * q; body.rotation.z += Math.sin(n * 97) * 0.016 * q; body.rotation.x += Math.sin(n * 109) * 0.011 * q;
+      }
       const buzz = d.on === false ? 0 : 0.0016 + d.revs * 0.0014, tt = performance.now() / 1000;
       body.position.y += Math.sin(tt * 71) * buzz; body.rotation.z += Math.sin(tt * 57) * buzz * 0.8;
     },

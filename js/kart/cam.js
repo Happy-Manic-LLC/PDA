@@ -8,11 +8,11 @@ const turn = (a, b, t) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d 
 
 export function buildCam(T, canopyFade) {
   const cam = new THREE.PerspectiveCamera(60, 1, 0.1, 340);
-  const c = { mode: 'A', yaw: 0, x: 0, y: 0, z: 0, roll: 0, fast: 0, jolt: 0, joltV: 0, shake: 0, blend: 1 };
+  const c = { mode: 'A', yaw: 0, x: 0, y: 0, z: 0, roll: 0, fast: 0, jolt: 0, joltV: 0, shake: 0, boost: 0, blend: 1 };
   const eye = new THREE.Vector3(), at = new THREE.Vector3(), up = new THREE.Vector3(), eye0 = new THREE.Vector3(), q0 = new THREE.Quaternion(), hits = [];
   let near = 1, time = 0;
-  function update(d, dt, aspect) {
-    time += dt;
+  function update(d, dt, aspect, tb = null) {
+    time += dt; if (tb) { c.boost += (tb.boost - c.boost) * ease(tb.boost > c.boost ? 5 : 2.5, dt); c.shake = Math.max(c.shake, tb.near * 0.28 * T.turbo.shudder * T.cam.shake); }
     const top = T.engine.topSpeed, sp = clamp(d.speed / top, 0, 1.2), tall = aspect < 0.8;
     c.fast += (sp - c.fast) * ease(2.2, dt);
     // it looks where the kart is going more than where its nose points, so a slide shows
@@ -26,15 +26,15 @@ export function buildCam(T, canopyFade) {
     const jx = Math.sin(time * 61) * c.shake * 0.05, jy = c.jolt + Math.sin(time * 73) * c.shake * 0.05;
     const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
     if (c.mode === 'A') {
-      const A = T.camA, pull = 1 + c.fast * 0.26 * T.cam.pull, dist = A.distance * pull * (tall ? 1.12 : 1), h = A.height * (1 + c.fast * 0.1 * T.cam.pull);
+      const A = T.camA, pull = 1 + (c.fast * 0.26 + c.boost * 0.1) * T.cam.pull, dist = A.distance * pull * (tall ? 1.12 : 1), h = A.height * (1 + c.fast * 0.1 * T.cam.pull);
       // not through the walls: come in closer when a house is in the way
       let free = 1; for (let k = 1; k <= 5; k++) { const f = k / 5; if (collide(c.x - fx * dist * f, c.z - fz * dist * f, 0.25, hits).some((q) => q.kind === 'wall')) { free = Math.max(0.3, (k - 1) / 5); break; } }
       near += (free - near) * ease(free < near ? 14 : 3, dt);
       eye.set(c.x - fx * dist * near, c.y + h * (1 + (1 - near) * 0.35) + jy, c.z - fz * dist * near);
       const look = 1.5 + c.fast * 1.2; at.set(c.x + fx * look, c.y + 0.42 + jy * 0.6, c.z + fz * look); up.set(0, 1, 0);
-      cam.fov = (A.fov + c.fast * 7 * T.cam.pull) * (tall ? 1.14 : 1);
+      cam.fov = (A.fov + (c.fast * 7 + c.boost * 11) * T.cam.pull) * (tall ? 1.14 : 1);
     } else {
-      const B = T.camB, h = B.height * (1 + c.fast * 0.24 * T.cam.pull), ahead = B.ahead * (0.35 + c.fast) * (tall ? 1.25 : 1);
+      const B = T.camB, h = B.height * (1 + (c.fast * 0.24 + c.boost * 0.14) * T.cam.pull), ahead = B.ahead * (0.35 + c.fast) * (tall ? 1.25 : 1);
       at.set(c.x + fx * ahead, c.y, c.z + fz * ahead); eye.set(at.x - fx * 0.02 + -fz * c.roll * -14, c.y + h + jy * 2.4, at.z - fz * 0.02 + fx * c.roll * -14); up.set(fx, 0, fz);
       cam.fov = B.fov * (tall ? 1.2 : 1);
     }

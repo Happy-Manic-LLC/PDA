@@ -1,7 +1,7 @@
 // Go-kart test: keyboard (arrows or WASD, Space = handbrake), a game controller, and thumbs: the left thumb steers from
 // wherever it lands, the right side has gas, brake and handbrake. Whatever is pushing hardest wins.
-export function buildInput({ onCamera, onReset, onPanel, onMute, onStand, onEngine, onFirst }) {
-  const inp = { steer: 0, gas: 0, brake: 0, hand: false, pad: false, touch: false, script: null };
+export function buildInput({ onCamera, onReset, onPanel, onMute, onStand, onEngine, onSoda, onFirst }) {
+  const inp = { steer: 0, gas: 0, brake: 0, hand: false, turbo: false, pad: false, touch: false, script: null };
   const keys = new Set(), first = () => { onFirst?.(); };
   const USED = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'];
   addEventListener('keydown', (e) => {
@@ -11,7 +11,7 @@ export function buildInput({ onCamera, onReset, onPanel, onMute, onStand, onEngi
     if (USED.includes(e.code)) e.preventDefault();
     document.documentElement.classList.remove('touch'); inp.touch = false;           // a keyboard is in use: put the thumb controls away (a touch brings them back)
     first(); keys.add(e.code); if (e.repeat) return;
-    if (e.code === 'KeyC') onCamera(); else if (e.code === 'KeyR') onReset(); else if (e.code === 'KeyM') onMute(); else if (e.code === 'KeyT') onStand(); else if (e.code === 'KeyE') onEngine();
+    if (e.code === 'KeyC') onCamera(); else if (e.code === 'KeyR') onReset(); else if (e.code === 'KeyM') onMute(); else if (e.code === 'KeyT') onStand(); else if (e.code === 'KeyE') onEngine(); else if (e.code === 'KeyQ') onSoda();
   });
   addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
   addEventListener('pointerdown', first);
@@ -42,19 +42,20 @@ export function buildInput({ onCamera, onReset, onPanel, onMute, onStand, onEngi
   const was = {};
   const dead = (v, d = 0.12) => (Math.abs(v) < d ? 0 : Math.sign(v) * (Math.abs(v) - d) / (1 - d));
   function read() {
-    if (inp.script) { Object.assign(inp, { steer: 0, gas: 0, brake: 0, hand: false }, inp.script); return inp; }       // (a scripted run, for testing)
+    if (inp.script) { Object.assign(inp, { steer: 0, gas: 0, brake: 0, hand: false, turbo: false }, inp.script); return inp; }       // (a scripted run, for testing)
     const k = (...c) => c.some((x) => keys.has(x));
-    let steer = (k('ArrowRight', 'KeyD') ? 1 : 0) - (k('ArrowLeft', 'KeyA') ? 1 : 0), gas = k('ArrowUp', 'KeyW') ? 1 : 0, brake = k('ArrowDown', 'KeyS') ? 1 : 0, hand = k('Space');
+    let steer = (k('ArrowRight', 'KeyD') ? 1 : 0) - (k('ArrowLeft', 'KeyA') ? 1 : 0), gas = k('ArrowUp', 'KeyW') ? 1 : 0, brake = k('ArrowDown', 'KeyS') ? 1 : 0, hand = k('Space'), turbo = k('ShiftLeft', 'ShiftRight') || held('turbo');
     if (Math.abs(tSteer) > Math.abs(steer)) steer = tSteer;
     gas = Math.max(gas, held('gas') ? 1 : 0); brake = Math.max(brake, held('brake') ? 1 : 0); hand = hand || held('hand');
     const pad = navigator.getGamepads ? [...navigator.getGamepads()].find((p) => p && p.connected && p.mapping === 'standard') || [...navigator.getGamepads()].find(Boolean) : null;
     inp.pad = !!pad;
     if (pad) {
       const b = (i) => pad.buttons[i]?.value || 0, x = dead(pad.axes[0] || 0) + b(15) - b(14); if (Math.abs(x) > Math.abs(steer)) steer = Math.max(-1, Math.min(1, x));
-      gas = Math.max(gas, b(7), b(0) > 0.5 ? 1 : 0); brake = Math.max(brake, b(6), b(2) > 0.5 ? 1 : 0); hand = hand || b(1) > 0.5 || b(5) > 0.5; if (gas > 0.2 || Math.abs(x) > 0.4) first();
-      const edge = (i, fn) => { const on = b(i) > 0.5; if (on && !was[i]) { first(); fn(); } was[i] = on; }; edge(3, onCamera); edge(9, onReset); edge(8, onPanel); edge(13, onEngine);
+      gas = Math.max(gas, b(7), b(0) > 0.5 ? 1 : 0); brake = Math.max(brake, b(6)); turbo = turbo || b(4) > 0.5; hand = hand || b(1) > 0.5 || b(5) > 0.5; if (gas > 0.2 || Math.abs(x) > 0.4) first();
+      const edge = (i, fn) => { const on = b(i) > 0.5; if (on && !was[i]) { first(); fn(); } was[i] = on; }; edge(3, onCamera); edge(9, onReset); edge(8, onPanel); edge(13, onEngine); edge(2, onSoda);
     }
-    Object.assign(inp, { steer, gas, brake, hand }); return inp;
+    if (turbo) gas = 1;                                     // (the turbo is flat out by itself: one thumb is enough)
+    Object.assign(inp, { steer, gas, brake, hand, turbo }); return inp;
   }
   return { inp, read };
 }

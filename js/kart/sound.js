@@ -2,20 +2,22 @@
 // The engine is five recordings when they are there (assets/audio/kart/, copied from ../audio/kart/: PLACEHOLDERS, cut
 // from somebody's video, see SOURCES.txt; every one must be replaced before anything is released). An idle loop and a
 // full-throttle loop play together; as it revs they crossfade and both speed up, so they meet at the same engine speed.
-// Over that go a burnout loop (drifting, spinning the wheels), the pull-start and a rev-up when you floor it from a stop.
+// Over that go a burnout loop (drifting, spinning the wheels; it has no squeal in it), the pull-start and a rev-up when you floor it from a stop.
 // Without the files the engine is made in code instead. Everything else is always made in code: the engine cutting out,
-// the chain, gravel and mud off the tyres, splashes, landings, and a knock for each kind of thing.
+// the chain, gravel and mud off the tyres, splashes, landings, the tyre squeal (hard drifts on concrete and the street only), the turbo's whine, the bang, sputter
+// and steam when it overheats, the soda, and a knock for each kind of thing.
 const DIR = 'assets/audio/kart/', FILES = { idle: 'kart_engine_idle_loop.wav', full: 'kart_engine_full_loop.wav', burn: 'kart_burnout_loop.wav', pull: 'kart_pull_start.wav', rev: 'kart_rev_up.wav' };
 const IDLE_HZ = 22, FULL_HZ = 37;                       // firings a second in the two loops, and so the engine's range
 const CATCH = 1.42;                                    // seconds into the pull-start that the engine fires
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), sstep = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 
 export function buildSound(T) {
-  let ac = null, out, engine, skid, dirt, noise, muted = false, raw = null, rec = null, decoding = null, code = null;
+  let ac = null, out, engine, squeal, scrub, dirt, whine, noise, muted = false, raw = null, rec = null, decoding = null, code = null, drawn = null;
   const now = () => ac.currentTime;
 
   // fetch the recordings while the page loads; any missing one means the engine made in code
   async function load() {
+    drawn = madeUp();                                    // (drawn now, behind the loading screen, so the first tap does not hitch)
     try {
       const got = await Promise.all(Object.entries(FILES).map(async ([k, f]) => { const r = await fetch(DIR + f); if (!r.ok) throw new Error(f); return [k, await r.arrayBuffer()]; }));
       raw = Object.fromEntries(got);
@@ -44,10 +46,14 @@ export function buildSound(T) {
     src.connect(drive).connect(body).connect(rasp).connect(lp).connect(eg).connect(out); src.start(); engine = { src, lp, g: eg, rate: ac.sampleRate / per };
     const loop = (buffer, dest = out) => { const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = buffer; src.loop = true; g.gain.value = 0; src.connect(g).connect(dest); src.start(0, Math.random() * buffer.duration); return { src, g: g.gain, rate: src.playbackRate }; };
     const bed = (type, f, q) => { const s = ac.createBufferSource(); s.buffer = noise; s.loop = true; const fl = ac.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = ac.createGain(); g.gain.value = 0; s.connect(fl).connect(g).connect(out); s.start(0, Math.random()); return { f: fl, g }; };
-    skid = bed('bandpass', 1250, 5); dirt = bed('bandpass', 520, 0.6);
-    // the squeal under the skid's hiss
-    const sq = ac.createOscillator(); sq.type = 'triangle'; sq.frequency.value = 840; const sg = ac.createGain(); sg.gain.value = 0; sq.connect(sg).connect(out); sq.start(); skid.o = sq; skid.og = sg;
-    code = madeUp(); code.chainLoop = loop(code.chain); code.gravelLoop = loop(code.gravel); code.mudLoop = loop(code.mud);
+    scrub = bed('bandpass', 620, 0.8); dirt = bed('bandpass', 520, 0.6);
+    // the tyre squeal: rubber grabbing and letting go. Two rough tones a hair apart, wandering, through a narrow filter,
+    // with a little breath in it. Low for a squeal (about 700 to 950 Hz) and quiet.
+    { const f = ac.createBiquadFilter(), g = ac.createGain(), am = ac.createGain(), o = [0, 1].map((i) => { const q = ac.createOscillator(); q.type = 'sawtooth'; const v = ac.createGain(); v.gain.value = i ? 0.35 : 0.5; q.connect(v).connect(am); q.start(); return q; });
+      f.type = 'bandpass'; f.Q.value = 3.2; f.frequency.value = 900; g.gain.value = 0; am.connect(f).connect(g).connect(out); squeal = { f, g, am, o, at: 0, to: 0 }; const b = ac.createBufferSource(), bf = ac.createBiquadFilter(), bg = ac.createGain(); b.buffer = noise; b.loop = true; bf.type = 'bandpass'; bf.frequency.value = 850; bf.Q.value = 2.5; bg.gain.value = 0.55; b.connect(bf).connect(bg).connect(f); b.start(); }
+    // the turbo: a clean whistle and its overtone, air rushing through it, and a sour edge that only comes near the red
+    { const tone = (type) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; g.gain.value = 0; o.connect(g).connect(out); o.start(); return { f: o.frequency, g: g.gain }; }; whine = { a: tone('sine'), b: tone('sine'), c: tone('sawtooth'), air: bed('bandpass', 3000, 5), spool: 0 }; }
+    code = Object.fromEntries(Object.entries(drawn || madeUp()).map(([k, d]) => { const b = ac.createBuffer(1, d.length, 44100); b.copyToChannel(d, 0); return [k, b]; })); code.chainLoop = loop(code.chain); code.gravelLoop = loop(code.gravel); code.mudLoop = loop(code.mud);
     if (raw) decoding = Promise.all(Object.entries(raw).map(async ([k, b]) => [k, await ac.decodeAudioData(b)])).then((l) => {
       const B = Object.fromEntries(l), soft = ac.createBiquadFilter(), tyre = ac.createBiquadFilter(); raw = {};
       soft.type = tyre.type = 'lowpass'; soft.frequency.value = tyre.frequency.value = 9000; soft.connect(out); tyre.connect(out);
@@ -58,8 +64,8 @@ export function buildSound(T) {
 
   // ---------------------------------------------------------------- loops and one-shots drawn sample by sample
   function madeUp() {
-    const sr = ac.sampleRate, R = Math.random;
-    const buf = (secs, fn) => { const b = ac.createBuffer(1, Math.round(secs * sr), sr), d = b.getChannelData(0); fn(d, d.length); let m = 0; for (const v of d) m = Math.max(m, Math.abs(v)); if (m) for (let i = 0; i < d.length; i++) d[i] *= 0.9 / m; return b; };
+    const sr = 44100, R = Math.random;
+    const buf = (secs, fn) => { const d = new Float32Array(Math.round(secs * sr)); fn(d, d.length); let m = 0; for (const v of d) m = Math.max(m, Math.abs(v)); if (m) for (let i = 0; i < d.length; i++) d[i] *= 0.9 / m; return d; };
     // add a little sound to d at sample a (it wraps round, so loops have no seam)
     const put = (d, a, secs, fn) => { const n = Math.round(secs * sr); for (let i = 0; i < n; i++) d[(a + i) % d.length] += fn(i / sr, i / n); };
     const ring = (fs, tau) => { const p = fs.map(() => R() * 6.28); return (t) => { let v = 0; fs.forEach((f, i) => { v += Math.sin(6.2832 * f * t + p[i]) / (1 + i * 0.4); }); return v * Math.exp(-t / tau); }; };
@@ -88,6 +94,26 @@ export function buildSound(T) {
         let lp = 0; put(d, 0, 0.13, (t) => { lp += ((R() * 2 - 1) - lp) * 0.12; return lp * Math.exp(-t * 32) * 2.4; });
         const r = ring([236, 372, 561, 912, 1480], 0.055); put(d, (0.008 * sr) | 0, 0.4, (t) => r(t) * 0.17); const r2 = ring([410, 690, 1240], 0.03); put(d, (0.085 * sr) | 0, 0.2, (t) => r2(t) * 0.1);
       }),
+      // it blows: a crack, a boom, the housing ringing, bits of it landing
+      bang: buf(1.3, (d) => {
+        put(d, 0, 0.12, (t) => (R() * 2 - 1) * Math.exp(-t * 48) * 1.6); let ph = 0; put(d, 0, 0.5, (t) => { ph += 6.2832 * (34 + 110 * Math.exp(-t * 20)) / sr; return Math.sin(ph) * Math.exp(-t * 8) * 1.3; });
+        let lp = 0; put(d, 0, 0.55, (t) => { lp += ((R() * 2 - 1) - lp) * 0.16; return lp * Math.exp(-t * 9) * 2.2; }); const r = ring([318, 507, 823, 1390, 2210], 0.13); put(d, 0, 0.7, (t) => r(t) * 0.22);
+        for (let k = 0; k < 7; k++) { const q = ring([900 + R() * 1500, 2600 + R() * 1500], 0.018); put(d, ((0.25 + R() * 0.8) * sr) | 0, 0.12, (t) => q(t) * (0.05 + R() * 0.02)); }
+      }),
+      // and sputters out: coughs that come in ragged bunches, slower and weaker, a backfire, then a long wheeze
+      sputter: buf(2.6, (d) => {
+        for (const [at, v, f] of [[0, 0.9, 92], [0.055, 0.6, 88], [0.13, 0.95, 90], [0.17, 0.4, 84], [0.29, 0.85, 80], [0.34, 0.7, 84], [0.5, 0.75, 74], [0.56, 0.35, 78], [0.78, 0.7, 68], [0.86, 0.45, 70], [1.13, 0.6, 60], [1.52, 0.42, 52]]) { let lp = 0; put(d, (at * sr) | 0, 0.17, (t) => { lp += ((R() * 2 - 1) - lp) * 0.2; return v * (Math.sin(6.2832 * f * t + 2 * Math.exp(-t * 50)) * Math.exp(-t * 24) + lp * Math.exp(-t * 26) * 1.2); }); }
+        put(d, (0.93 * sr) | 0, 0.1, (t) => (R() * 2 - 1) * Math.exp(-t * 60) * 0.9);
+        let a = 0, b = 0; put(d, (1.2 * sr) | 0, 1.1, (t, q) => { a += ((R() * 2 - 1) - a) * 0.16; b += (a - b) * 0.03; return (a - b) * Math.sin(Math.PI * Math.sqrt(q)) * (0.35 + 0.12 * Math.sin(t * 60)); });
+      }),
+      // steam out of a hot engine
+      steam: buf(3, (d) => { let a = 0; put(d, 0, 3, (t, q) => { const w = R() * 2 - 1; a += (w - a) * 0.35; return (w - a) * Math.min(1, t * 30) * (Math.exp(-t * 1.5) * 0.8 + 0.12 * (1 - q)); }); }),
+      // soda on hot metal: two glugs, a rush of fizz, and hundreds of bubbles bursting
+      fizz: buf(1.9, (d) => {
+        for (const at of [0.02, 0.16, 0.3]) { let ph = 0; put(d, (at * sr) | 0, 0.1, (t) => { ph += 6.2832 * (210 + 900 * t) / sr; return Math.sin(ph) * Math.exp(-t * 26) * 0.6; }); }
+        let a = 0; put(d, (0.08 * sr) | 0, 1.7, (t, q) => { const w = R() * 2 - 1; a += (w - a) * 0.5; return (w - a) * Math.min(1, t * 14) * (1 - q) ** 1.7 * 0.55; });
+        for (let k = 0; k < 420; k++) { const f = 2600 + R() * 5200, v = 0.08 + R() * 0.3; put(d, ((0.1 + R() * R() * 1.65) * sr) | 0, 0.005, (t) => v * Math.sin(6.2832 * f * t) * Math.exp(-t * 900)); }
+      }),
       // switched off: the last few firings, further and further apart, a wheeze, a clunk, then the hot metal ticking
       cut: buf(4.2, (d) => {
         let at = 0.0, gap = 1 / 24;
@@ -102,14 +128,16 @@ export function buildSound(T) {
   const fade = (o, secs) => { if (!o) return; o.g.cancelScheduledValues(now()); o.g.setTargetAtTime(0, now(), secs / 3); try { o.src.stop(now() + secs * 2); } catch { /* it ended by itself */ } };
 
   // ---------------------------------------------------------------- every frame: engine, tyres, chain
-  let burnt = 0, wasGas = 0, wasOn = false, load01 = 0, jolt = 0, tail = 0;
+  let burnt = 0, wasGas = 0, wasOn = false, load01 = 0, jolt = 0, tail = 0, boost = 0;
   const using = () => rec && T.sound.recorded;
-  function update(d, dt, on) {
+  function update(d, dt, on, tb = null) {
     if (!ac) return; const t = now(), k = 0.03, S = T.sound, E = S.engine;
     out.gain.setTargetAtTime(muted ? 0 : S.volume, t, 0.05);
     load01 += (d.gas - load01) * clamp(dt * 9);
     // one engine speed for everything, in firings a second: 22 at idle, 37 flat out (a touch over with the wheels in the air)
-    const hz = IDLE_HZ + (FULL_HZ - IDLE_HZ) * clamp(d.revs, 0, 1.12), slip = d.air ? 0 : Math.abs(d.vl);
+    // and up to a quarter higher again, and louder, on the turbo
+    boost += ((tb && on ? tb.boost : 0) - boost) * clamp(dt * 10);
+    const hz = (IDLE_HZ + (FULL_HZ - IDLE_HZ) * clamp(d.revs, 0, 1.12)) * (1 + 0.24 * boost), loud = 1 + 0.42 * boost, slip = d.air ? 0 : Math.abs(d.vl);
     // drifting, or spinning the wheels
     const sideways = !d.air && d.speed > 3 ? sstep(0.2, 0.5, Math.abs(d.beta)) : 0, spin = !d.air && d.gas > 0.5 && !d.hand ? clamp((d.rearSpeed - d.vf - 2) / 4) : 0;
     const wantBurn = on ? Math.max(sideways, spin) : 0; burnt += (wantBurn - burnt) * clamp(dt * (wantBurn > burnt ? 14 : 4.5));
@@ -120,28 +148,37 @@ export function buildSound(T) {
       if (live && d.gas > 0.9 && (wasGas < 0.5 || !wasOn) && d.speed < 1.2) { fade(rec.rev, 0.08); const o = { src: ac.createBufferSource(), pos: 0.45 }; const g = ac.createGain(); o.src.buffer = rec.B.rev; g.gain.value = 0; o.src.connect(g).connect(rec.soft); o.src.start(0, o.pos); o.g = g.gain; o.rate = o.src.playbackRate; rec.rev = o; tail = 0; }
       let rv = 0;
       if (rec.rev) {
-        const o = rec.rev, there = 17.5 + (35 - 17.5) * clamp((o.pos - 0.6) / 2.1), r = clamp(hz / there, 0.85, 1.55); o.pos += r * dt; o.rate.setTargetAtTime(r, t, 0.05);
-        if (!live || d.gas < 0.5 || o.pos > 2.75) { fade(o, 0.3); rec.rev = null; } else { rv = 1; o.g.setTargetAtTime(0.78 * E, t, 0.025); }
+        const o = rec.rev, there = 17.5 + (35 - 17.5) * clamp((o.pos - 0.6) / 2.1), r = clamp(hz / there, 0.85, 1.75); o.pos += r * dt; o.rate.setTargetAtTime(r, t, 0.05);
+        if (!live || d.gas < 0.5 || o.pos > 2.75) { fade(o, 0.3); rec.rev = null; } else { rv = 1; o.g.setTargetAtTime(0.78 * E * loud, t, 0.025); }
       }
       tail += (rv - tail) * clamp(dt * (rv > tail ? 18 : 7));
       // the pull-start's own idling carries on until you touch the gas or it runs out, then the loops take over
       let pulling = 0; if (rec.shot) { rec.shot.t += dt; const over = rec.shot.t > 3.35 || (rec.shot.t > CATCH && (d.gas > 0.05 || d.speed > 1)) || (!on && rec.shot.t > CATCH + 0.3); if (over) { fade(rec.shot, 0.25); rec.shot = null; } else pulling = 1; }
       // the two loops: an even-power crossfade, a bit less of the full one when you are off the gas
-      const x = sstep(0.06, 0.82, d.revs) * (0.62 + 0.38 * load01), room = live && !pulling ? (1 - 0.85 * tail) * (1 - 0.6 * burnt) : 0, v = (0.72 + 0.08 * d.revs + 0.12 * load01) * E * room;
+      const x = sstep(0.06, 0.82, d.revs) * (0.62 + 0.38 * load01), room = live && !pulling ? (1 - 0.85 * tail) * (1 - 0.6 * burnt) : 0, v = (0.72 + 0.08 * d.revs + 0.12 * load01) * E * room * loud;
       rec.idle.rate.setTargetAtTime(hz / IDLE_HZ, t, k); rec.full.rate.setTargetAtTime(hz / FULL_HZ, t, k);
       const q = live ? 0.04 : 0.02; rec.idle.g.setTargetAtTime(Math.cos(x * Math.PI / 2) * v, t, q); rec.full.g.setTargetAtTime(Math.sin(x * Math.PI / 2) * v, t, q);
       rec.soft.frequency.setTargetAtTime(6500 + load01 * 9000 + d.revs * 1500, t, 0.05);
-      rec.burn.rate.setTargetAtTime(clamp(hz / FULL_HZ, 0.72, 1.1), t, k); rec.burn.g.setTargetAtTime(live ? burnt * (loose ? 0.62 : 0.85) * (1 - 0.55 * tail) * S.burnout : 0, t, 0.03);
-      rec.tyre.frequency.setTargetAtTime(loose ? 4200 : 12000, t, 0.08);           // the squeal is duller on dirt than on concrete
+      rec.burn.rate.setTargetAtTime(clamp(hz / FULL_HZ, 0.72, 1.3), t, k); rec.burn.g.setTargetAtTime(live ? burnt * (loose ? 0.62 : 0.8) * (1 - 0.55 * tail) * S.burnout * loud : 0, t, 0.03);
+      rec.tyre.frequency.setTargetAtTime(loose ? 6000 : 14000, t, 0.08);
     }
     wasGas = d.gas; wasOn = on;
     // the engine made in code (no recordings, or switched off in the panel)
-    const made = on && !using(), hz2 = 26 + 118 * Math.pow(d.revs, 1.05) + Math.sin(t * 13) * 0.8;
+    const made = on && !using(), hz2 = (26 + 118 * Math.pow(d.revs, 1.05) + Math.sin(t * 13) * 0.8) * (1 + 0.24 * boost);
     engine.src.playbackRate.setTargetAtTime(hz2 / engine.rate, t, k); engine.lp.frequency.setTargetAtTime(700 + d.revs * 2600 + d.gas * 900, t, k);
-    engine.g.gain.setTargetAtTime(made ? (0.15 + d.revs * 0.1 + d.gas * 0.1) * E : 0, t, k);
-    // tyres on something hard (the burnout loop has its own squeal, so less of this one with it)
-    const hard = !d.air && !loose, sk = hard ? clamp((slip + (d.hand && d.speed > 2 ? 3 : 0) + (d.braking > 0.5 && d.speed > 8 ? 2 : 0) - 2) / 5) * (live ? 1 - 0.7 * burnt : 1) : 0;
-    skid.g.gain.setTargetAtTime(sk * 0.34, t, 0.04); skid.f.frequency.setTargetAtTime(1000 + d.speed * 40, t, 0.05); skid.og.gain.setTargetAtTime(sk * 0.05, t, 0.04); skid.o.frequency.setTargetAtTime(760 + d.speed * 16 + Math.sin(t * 40) * 25, t, 0.03);
+    engine.g.gain.setTargetAtTime(made ? (0.15 + d.revs * 0.1 + d.gas * 0.1) * E * loud : 0, t, k);
+    // tyres on something hard: a dull scrub whenever they slip or lock, and the squeal only in a hard drift
+    const hard = !d.air && !loose, sc = hard ? clamp((slip + (d.hand && d.speed > 2 ? 3 : 0) + (d.braking > 0.5 && d.speed > 8 ? 2 : 0) - 1.5) / 5) : 0;
+    scrub.g.gain.setTargetAtTime(sc * 0.2, t, 0.04); scrub.f.frequency.setTargetAtTime(480 + d.speed * 18, t, 0.05);
+    const sq = hard && d.speed > 4.5 ? sstep(0.34, 0.62, Math.abs(d.beta)) * clamp(slip / 5) : 0;
+    if (t > squeal.at) { squeal.at = t + 0.05 + Math.random() * 0.09; squeal.to = Math.random() * 2 - 1; squeal.am.gain.setTargetAtTime(0.7 + Math.random() * 0.3, t, 0.02); }
+    const sf = 690 + clamp(d.speed / 16) * 190 + squeal.to * 26; squeal.o[0].frequency.setTargetAtTime(sf, t, 0.03); squeal.o[1].frequency.setTargetAtTime(sf * 1.017 + 5, t, 0.03); squeal.f.frequency.setTargetAtTime(sf * 1.15, t, 0.03);
+    squeal.g.gain.setTargetAtTime(sq * 0.2 * S.squeal, t, sq ? 0.07 : 0.05);
+    // the turbo spools up and down behind the button, climbs as it heats, and turns shrill in the red
+    const W = whine, heat = tb ? tb.heat : 0, near = tb && on ? tb.near : 0; W.spool += (boost - W.spool) * clamp(dt * (boost > W.spool ? 3.2 : 1.7));
+    const wf = 900 + 1700 * W.spool + 1500 * heat * W.spool + near * 500 * W.spool + Math.sin(t * 38) * 45 * near, wg = W.spool * W.spool * S.turbo;
+    W.a.f.setTargetAtTime(wf, t, 0.03); W.a.g.setTargetAtTime(wg * (0.05 + 0.04 * heat), t, 0.04); W.b.f.setTargetAtTime(wf * 1.5, t, 0.03); W.b.g.setTargetAtTime(wg * (0.012 + 0.03 * heat), t, 0.04);
+    W.c.f.setTargetAtTime(wf * 1.007, t, 0.02); W.c.g.setTargetAtTime(wg * near * 0.034, t, 0.04); W.air.f.frequency.setTargetAtTime(wf * 1.2, t, 0.04); W.air.g.gain.setTargetAtTime(wg * 0.16, t, 0.05);
     // rolling over the ground, stones off the tyres, mud off the tyres
     const G = S.spray, wet = d.rearSurf === 2 || d.rearSurf === 5, fling = d.air ? 0 : clamp(d.slide / 7), go = clamp(d.speed / 11);
     dirt.g.gain.setTargetAtTime(d.air ? 0 : hard ? go * 0.05 : (go * 0.13 + fling * 0.07) * G, t, 0.05); dirt.f.frequency.setTargetAtTime(wet ? 300 : d.rearSurf === 0 ? 900 : 520, t, 0.08);
@@ -155,7 +192,7 @@ export function buildSound(T) {
   const tone = (f0, f1, vol, secs, type = 'sine', at = 0) => { const t = now() + at, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + secs); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0008, t + secs); o.connect(g).connect(out); o.start(t); o.stop(t + secs + 0.02); };
   const ok = () => ac && ac.state === 'running' && !muted, j = () => 0.9 + Math.random() * 0.2;
   const api = {
-    load, start, update, tap: null, get recorded() { return !!using(); }, get context() { return ac; }, get levels() { return rec ? Object.fromEntries(['idle', 'full', 'burn'].map((k) => [k, +rec[k].g.value.toFixed(2)]).concat([['rev', rec.rev ? +rec.rev.g.value.toFixed(2) : 0], ['pull', rec.shot ? 1 : 0], ['gravel', +code.gravelLoop.g.value.toFixed(2)], ['mud', +code.mudLoop.g.value.toFixed(2)], ['chain', +code.chainLoop.g.value.toFixed(2)]])) : null; }, toggle() { muted = !muted; return muted; },
+    load, start, update, tap: null, get recorded() { return !!using(); }, get context() { return ac; }, get levels() { return rec ? Object.fromEntries(['idle', 'full', 'burn'].map((k) => [k, +rec[k].g.value.toFixed(2)]).concat([['rev', rec.rev ? +rec.rev.g.value.toFixed(2) : 0], ['pull', rec.shot ? 1 : 0], ['gravel', +code.gravelLoop.g.value.toFixed(2)], ['mud', +code.mudLoop.g.value.toFixed(2)], ['chain', +code.chainLoop.g.value.toFixed(2)], ['squeal', +squeal.g.gain.value.toFixed(3)], ['whine', +whine.a.g.value.toFixed(3)], ['whineHz', Math.round(whine.a.f.value)], ['shrill', +whine.c.g.value.toFixed(3)]])) : null; }, toggle() { muted = !muted; return muted; },
     // the cord: plays the start and says how long until the engine fires
     pull() {
       if (!T.sound.recorded || !raw) { if (ok()) { hiss(900, 2600, 1.2, 0.3, 0.3); hiss(500, 1500, 1, 0.22, 0.25, 'bandpass', 0.32); for (let i = 0; i < 4; i++) tone(120, 60, 0.35, 0.07, 'triangle', 0.42 + i * 0.075); } return 0.75; }
@@ -163,6 +200,10 @@ export function buildSound(T) {
       if (rec) go(); else decoding?.then(go); return CATCH;
     },
     cut() { if (rec) { fade(rec.shot, 0.06); rec.shot = null; } if (ok()) shot(code.cut, 0.8 * T.sound.engine); },
+    // letting go of the turbo dumps its air: a quick fluttering sneeze
+    release(b) { if (!ok() || b < 0.3) return; const v = b * T.sound.turbo; for (let i = 0; i < 5; i++) hiss(3400 - i * 380, 1500 - i * 130, 1.1, 0.2 * v * (1 - i * 0.15), 0.055, 'bandpass', i * 0.047); hiss(2600, 700, 0.7, 0.12 * v, 0.3, 'bandpass', 0.02); },
+    blow() { if (rec) { fade(rec.shot, 0.05); rec.shot = null; } if (!ok()) return; shot(code.bang, 1.15); const E = 0.3 + 0.7 * T.sound.engine, s = shot(code.sputter, 0); s.g.setValueAtTime(0, now()); s.g.setTargetAtTime(1.15 * E, now() + 0.1, 0.03); shot(code.steam, 0.5); },
+    soda(heat) { if (!ok()) return; shot(code.fizz, 0.6); if (heat > 0.15) shot(code.steam, 0.12 + 0.4 * heat, 1.15); },
     splash(p) { if (ok()) shot(code.splash, 0.35 + 0.75 * clamp(p / 9), 0.9 + Math.random() * 0.25); },
     land(p) { if (!ok()) return; const v = clamp(p / 7); shot(code.thud, 0.2 + v * 0.95, 1.12 - v * 0.16 + Math.random() * 0.06); if (p > 2) { const c = ac.createBufferSource(), g = ac.createGain(); c.buffer = code.chain; c.playbackRate.value = 1.15; g.gain.setValueAtTime(0.4 * v * T.sound.chain, now() + 0.02); g.gain.exponentialRampToValueAtTime(0.001, now() + 0.32); c.connect(g).connect(out); c.start(now() + 0.02, Math.random()); c.stop(now() + 0.36); } },
     bump(s) { if (!ok()) return; const v = clamp(s / 12); shot(code.thud, 0.15 + v * 0.4, 1.45 + Math.random() * 0.15); },

@@ -45,7 +45,7 @@ export function createDrive(T, world, on = {}) {
   function step(dt, inp) {
     let fx = Math.sin(s.yaw), fz = Math.cos(s.yaw), rx = -fz, rz = fx;
     let vf = s.vx * fx + s.vz * fz, vl = s.vx * rx + s.vz * rz;
-    const speed = Math.hypot(s.vx, s.vz), top = T.engine.topSpeed;
+    const boost = inp.dead ? 0 : inp.boost || 0, speed = Math.hypot(s.vx, s.vz), base = T.engine.topSpeed, top = base * (1 + T.turbo.speed * boost), pull = T.engine.accel * (1 + T.turbo.power * boost);
     s.surf = world.surfAt(s.x, s.z); s.rearSurf = world.surfAt(s.x + fx * REAR, s.z + fz * REAR);
     const S = SURF[s.rearSurf], grip = T.grip[GRIP[s.rearSurf]], gripF = T.grip[GRIP[s.surf]];
     const gas = inp.dead ? 0 : inp.gas;                      // (dead: the engine is not running)
@@ -62,12 +62,13 @@ export function createDrive(T, world, on = {}) {
       const topS = top * S.top;
       s.braking = 0;
       let a = 0;
-      if (gas > 0) a += vf < -0.3 ? T.engine.brake * gas : gas * T.engine.accel * S.power * clamp(1 - (vf / topS) ** 2, 0, 1);
+      if (gas > 0) a += vf < -0.3 ? T.engine.brake * gas : gas * pull * S.power * clamp(1 - (vf / topS) ** 2, 0, 1);
       if (inp.brake > 0) {
         if (vf > 0.4) { a -= T.engine.brake * inp.brake * (0.55 + 0.45 * clamp(grip / 9, 0, 1)); s.braking = inp.brake; }
         else if (!inp.dead) a -= inp.brake * T.engine.accel * 0.6 * clamp(1 - vf / -T.engine.reverse, 0, 1);
       }
-      if (vf > topS) a -= (vf - topS) * 2.2;                // mud and puddles haul you down
+      if (vf > topS) a -= (vf - topS) * (S.drag > 1 ? 2.2 : 0.9);                // mud and puddles haul you down; off the turbo it eases back
+      if (inp.seized) a -= Math.sign(vf) * Math.min(Math.abs(vf) * 1.5, 1.6 + Math.abs(vf) * 0.42);        // blown up: the engine drags the kart to a stop
       vf += a * dt;
       let rub = (0.5 + Math.abs(vf) * S.drag * (gas > 0 ? 0.25 : 1) + (inp.hand ? 4.5 + grip * 0.25 : 0)) * dt;
       if (Math.abs(vf) <= rub && !(gas > 0 || inp.brake > 0)) vf = 0; else if (Math.abs(vf) > rub) vf -= Math.sign(vf) * rub;
@@ -182,7 +183,7 @@ export function createDrive(T, world, on = {}) {
     s.vf = s.vx * fx + s.vz * fz; s.vl = s.vx * -fz + s.vz * fx; s.speed = Math.hypot(s.vx, s.vz);
     if (!s.air && s.speed > 0.8) { if (s.surf === 2) s.mud = Math.min(1, s.mud + dt * 0.075 * clamp(s.speed / 6, 0.2, 1.3)); else if (s.surf === 5) s.mud = Math.min(1, s.mud + dt * 0.12); }
     // the engine: revs follow the back wheels, and it revs up on its own when you blip the gas
-    const revT = clamp(Math.abs(s.rearSpeed) / top, 0, 1.2) * 0.86 + gas * 0.14;
+    const revT = clamp(Math.abs(s.rearSpeed) / base, 0, 1.2) * 0.86 + gas * 0.14;
     s.revs += (revT - s.revs) * ease(revT > s.revs ? 9 : 5, dt);
   }
   return { s, step, reset };

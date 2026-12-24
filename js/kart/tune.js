@@ -44,7 +44,18 @@ export const DEFAULTS = {
   camA: { height: 2.75, distance: 4.7, fov: 62 },         // the chase camera
   camB: { height: 15, ahead: 3.5, fov: 50 },            // the top-down camera
   cam: { lean: 1.0, pull: 1.0, shake: 1.0 },             // both: lean into turns, pull back at speed, shake on hard landings
-  sound: { volume: 0.8, engine: 1.0, burnout: 1.0, spray: 1.0, chain: 1.0, recorded: true },   // recorded: the placeholder recordings, where they are there
+  turbo: {
+    power: 1.1,           // extra pull while it is on (1 = twice the acceleration)
+    speed: 0.42,          // extra top speed (0.42 = 42% more)
+    heat: 21,             // heat it builds, % a second (21 = about 5 seconds from cool to blowing up)
+    cool: 8,              // heat it loses with the turbo off, % a second
+    coolStill: 2.2,       // times faster standing still
+    coolWet: 3,           // times faster through water or mud
+    stall: 3,             // seconds dead after it overheats, before the cord is pulled
+    sodas: 3,             // sodas for each run (a reset starts a new run)
+    shudder: 1.0,         // how much the kart shakes near the red
+  },
+  sound: { volume: 0.8, engine: 1.0, burnout: 1.0, squeal: 0.5, turbo: 1.0, spray: 1.0, chain: 1.0, recorded: true },   // recorded: the placeholder recordings, where they are there
 };
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -82,7 +93,7 @@ export async function saveTuning() {
 }
 
 // the panel (lil-gui), hidden until Tab or the TUNE button
-export function buildPanel({ onReset, onCamera, onStand, onEngine, onChange }) {
+export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onChange }) {
   const gui = new GUI({ title: 'DIRT DOG 212 tuning  (Tab)', width: 310 });
   gui.domElement.id = 'tunePanel';
   const info = { fps: '–', surface: '–', speed: '–', status: '' };
@@ -96,6 +107,16 @@ export function buildPanel({ onReset, onCamera, onStand, onEngine, onChange }) {
   e.add(T.engine, 'accel', 3, 30, 0.1).name('Acceleration');
   e.add(T.engine, 'brake', 4, 40, 0.1).name('Brakes');
   e.add(T.engine, 'reverse', 1, 10, 0.1).name('Reverse speed');
+  const tu = f('Turbo and heat', true);
+  tu.add(T.turbo, 'power', 0, 4, 0.01).name('Turbo power');
+  tu.add(T.turbo, 'speed', 0, 1.5, 0.01).name('Extra top speed');
+  tu.add(T.turbo, 'heat', 2, 80, 0.5).name('Heat build (% a second)');
+  tu.add(T.turbo, 'cool', 0, 50, 0.5).name('Cooling (% a second)');
+  tu.add(T.turbo, 'coolStill', 1, 8, 0.1).name('Cooling, standing still x');
+  tu.add(T.turbo, 'coolWet', 1, 10, 0.1).name('Cooling, water and mud x');
+  tu.add(T.turbo, 'stall', 0, 10, 0.1).name('Stall time (seconds)');
+  tu.add(T.turbo, 'sodas', 0, 12, 1).name('Sodas a run').onFinishChange(() => onSodas?.());
+  tu.add(T.turbo, 'shudder', 0, 3, 0.01).name('Shudder near the red');
   const g = f('Grip on each surface', true);
   for (const k of Object.keys(T.grip)) g.add(T.grip, k, 0.2, 20, 0.05).name(k[0].toUpperCase() + k.slice(1));
   const d = f('Drift', true);
@@ -131,7 +152,9 @@ export function buildPanel({ onReset, onCamera, onStand, onEngine, onChange }) {
   const so = f('Sound');
   so.add(T.sound, 'volume', 0, 1, 0.01).name('Volume');
   so.add(T.sound, 'engine', 0, 2, 0.01).name('Engine');
-  so.add(T.sound, 'burnout', 0, 2, 0.01).name('Burnout squeal');
+  so.add(T.sound, 'burnout', 0, 2, 0.01).name('Burnout');
+  so.add(T.sound, 'squeal', 0, 2, 0.01).name('Tyre squeal');
+  so.add(T.sound, 'turbo', 0, 2, 0.01).name('Turbo whine');
   so.add(T.sound, 'spray', 0, 2, 0.01).name('Gravel and mud');
   so.add(T.sound, 'chain', 0, 3, 0.01).name('Chain rattle');
   so.add(T.sound, 'recorded').name('Use the recordings');
