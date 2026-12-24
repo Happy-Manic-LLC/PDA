@@ -100,6 +100,25 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  // The go-kart test's Save button (go-kart-test.html) writes config/go-kart.json (the old one is kept as go-kart.backup.json).
+  if (req.method === 'POST' && url.pathname === '/api/save-kart') {
+    let body = '';
+    req.on('data', (c) => { body += c; if (body.length > 1e5) req.destroy(); });
+    req.on('end', () => {
+      try {
+        const data = JSON.parse(body), file = path.join(ROOT, 'config', 'go-kart.json');
+        if (!data || typeof data.engine !== 'object') throw new Error('not go-kart settings');
+        if (fs.existsSync(file)) fs.copyFileSync(file, file.replace(/\.json$/, '.backup.json'));
+        fs.writeFileSync(file, JSON.stringify(data, null, 2) + '\n');
+        console.log('Saved the go-kart settings to config/go-kart.json');
+        send(res, 200, '{"ok":true}', MIME['.json']);
+      } catch (e) {
+        send(res, 400, String(e));
+      }
+    });
+    return;
+  }
+
   // Art import (tools/import-art.html): read the source art from the folder above this one...
   if (req.method === 'GET' && url.pathname.startsWith('/_src/')) {
     const src = path.normalize(path.join(SRC, decodeURIComponent(url.pathname.slice(6))));

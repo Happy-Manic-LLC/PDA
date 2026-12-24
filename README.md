@@ -718,6 +718,16 @@ Press **Tab** (or `` ` ``) for the tuning panel. Every change is live.
 
 Click **💾 Save as defaults** to write your settings to `config/tuning.json`. The previous file is kept as `config/tuning.backup.json`. **↺ Revert** reloads the saved defaults.
 
+## Go-kart driving test
+
+A separate page for the next part of the game: only how it feels to drive the DIRT DOG 212 round the house, the street and the dirt track. Nothing in the main game uses it. Start the server (`npm start`) and open **http://localhost:5173/go-kart-test.html**; on a phone, `npm run phone` and the address it prints with `/go-kart-test.html` on the end.
+
+- **Drive:** arrows or WASD, Space for the handbrake. A controller: left stick, right trigger gas, left trigger brake, B or the right bumper handbrake, Y camera, Start reset. On a phone the left thumb steers from wherever it lands and the right side has gas, brake and handbrake (slide from the gas onto the handbrake and the gas stays on).
+- **C** switches the camera (A chases, B looks straight down), **R** puts the kart back on the driveway, clean, **T** stands everything you knocked over back up and rehangs the laundry, **M** mutes, **Tab** (or TUNE) opens the tuning panel.
+- **Tuning:** every slider works while you drive. **SAVE** writes `config/go-kart.json`, which the page reads when it loads (the one before is kept as `go-kart.backup.json`). A server started before this was added has to be restarted first; where nothing can save, the file is downloaded instead.
+- **The code** is in `js/kart/`: `drive.js` (the driving, no graphics), `world.js` (the layout, surfaces, ground heights, solid things), `kartmodel.js`, `props.js` (things to knock over, the laundry), `fx.js` (dirt, splashes, tracks), `sound.js`, `cam.js`, `input.js`, `tune.js` (the numbers and the panel). What each surface does besides its grip slider is the `SURF` table at the top of `drive.js`.
+- If frames run long for a couple of seconds the picture is drawn a little less sharp until it keeps up.
+
 ## Where things live
 
 | What | File |

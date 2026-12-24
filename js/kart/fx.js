@@ -1,0 +1,103 @@
+// Go-kart test: what the tyres do to the place. Dirt, mud, grass, dust and water thrown up (one draw call of soft and
+// hard points), and the tracks they leave (one draw call of short strips, the oldest reused first).
+import * as THREE from 'three';
+
+const N = 1100, TR = 2600;
+export function buildFx(scene, world) {
+  // ---------------------------------------------------------------- bits in the air
+  const pos = new Float32Array(N * 3), col = new Float32Array(N * 4), size = new Float32Array(N), soft = new Float32Array(N);
+  const v = new Float32Array(N * 3), life = new Float32Array(N), full = new Float32Array(N), grow = new Float32Array(N), fall = new Float32Array(N), alpha = new Float32Array(N);
+  const g = new THREE.BufferGeometry();
+  const attr = (n, a, k) => { const b = new THREE.BufferAttribute(a, k); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, b); return b; };
+  const aP = attr('position', pos, 3), aC = attr('aCol', col, 4), aS = attr('aSize', size, 1), aF = attr('aSoft', soft, 1);
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, uniforms: { uScale: { value: 500 } },
+    vertexShader: `attribute vec4 aCol; attribute float aSize; attribute float aSoft; varying vec4 vC; varying float vS; uniform float uScale;
+      void main() { vC = aCol; vS = aSoft; vec4 m = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * m; gl_PointSize = min(160.0, aSize * uScale / max(0.3, -m.z)); }`,
+    fragmentShader: `varying vec4 vC; varying float vS;
+      void main() { float d = length(gl_PointCoord - 0.5) * 2.0; float a = mix(smoothstep(1.0, 0.82, d), (1.0 - d) * (1.0 - d * 0.5), vS); if (a < 0.02) discard; gl_FragColor = vec4(vC.rgb, vC.a * a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+  const points = new THREE.Points(g, mat); points.frustumCulled = false; points.renderOrder = 5; scene.add(points);
+  let head = 0; const c = new THREE.Color();
+  function emit(x, y, z, vx, vy, vz, color, s, secs, { puff = 0, gr = 0, a = 1, f = 9.8 } = {}) {
+    const i = head; head = (head + 1) % N;
+    pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z; v[i * 3] = vx; v[i * 3 + 1] = vy; v[i * 3 + 2] = vz;
+    c.set(color); col[i * 4] = c.r; col[i * 4 + 1] = c.g; col[i * 4 + 2] = c.b; alpha[i] = a; size[i] = s; soft[i] = puff; life[i] = full[i] = secs; grow[i] = gr; fall[i] = f;
+  }
+  const rnd = (a = 1) => (Math.random() - 0.5) * 2 * a, pick = (l) => l[(Math.random() * l.length) | 0];
+  const DIRTC = ['#83633f', '#66492e', '#9c7a52'], MUDC = ['#3a2a1b', '#4f3a26', '#2b1e13'], GRASSC = ['#5d8a2c', '#46701f', '#6b4a26'], WATER = ['#f4fafb', '#cfdee2', '#a99a84', '#8d7559'];
+
+  // what comes off one back tyre: `amount` is how hard it is sliding or spinning, dx/dz is where it is thrown
+  const owed = [0, 0];
+  function tyre(k, surf, x, y, z, dx, dz, amount, speed, dt) {
+    const rate = surf === 2 ? amount * 9 + speed * 2.4 : surf === 1 ? amount * 9 + speed * 0.7 : surf === 0 ? amount * 4.5 : surf === 5 ? speed * 9 : amount > 4 ? amount * 1.3 : 0;
+    owed[k] = Math.min(6, owed[k] + rate * dt);
+    while (owed[k] >= 1) {
+      owed[k]--;
+      const p = 0.25 + Math.random() * 0.4, jx = rnd(0.8), jz = rnd(0.8);
+      if (surf === 1) { if (Math.random() < 0.6) emit(x, y + 0.1, z, dx * p + jx * 0.4, 0.6 + Math.random() * 0.7, dz * p + jz * 0.4, Math.random() < 0.5 ? '#c29a6c' : '#a98359', 0.55, 0.9 + Math.random() * 0.6, { puff: 1, gr: 1.9, a: 0.5, f: -0.3 }); else emit(x, y + 0.05, z, dx * p + jx, 1.4 + Math.random() * 2.2, dz * p + jz, pick(DIRTC), 0.035 + Math.random() * 0.05, 0.8); }
+      else if (surf === 2) emit(x, y + 0.08, z, dx * p * 1.1 + jx, 1.6 + Math.random() * 2.8, dz * p * 1.1 + jz, pick(MUDC), 0.045 + Math.random() * 0.085, 1.0);
+      else if (surf === 0) emit(x, y + 0.05, z, dx * p + jx, 1.2 + Math.random() * 1.8, dz * p + jz, pick(GRASSC), 0.03 + Math.random() * 0.035, 0.7);
+      else if (surf === 5) emit(x + jx * 0.3, y + 0.1, z + jz * 0.3, dx * p * 0.7 + jx * 2.2, 1.8 + Math.random() * 2.6, dz * p * 0.7 + jz * 2.2, pick(WATER), 0.04 + Math.random() * 0.07, 0.8, { a: 0.85 });
+      else emit(x, y + 0.1, z, dx * 0.12 + jx * 0.3, 0.4, dz * 0.12 + jz * 0.3, '#d8d2ca', 0.4, 0.7, { puff: 1, gr: 1.6, a: 0.3, f: -0.4 });
+    }
+  }
+  // driving into a puddle: two sheets of water out to the sides and a spray over the nose
+  function splash(x, y, z, vx, vz, power) {
+    const sp = Math.hypot(vx, vz) || 1, fx = vx / sp, fz = vz / sp, n = Math.round(90 + power * 22);
+    for (let i = 0; i < n; i++) {
+      const side = i % 2 ? 1 : -1, r0 = Math.random(), out = (0.7 + r0 * 3.4) * Math.min(1.35, power / 5), up = (1.6 + (1 - r0 * 0.55) * Math.random() * 4.6) * Math.min(1.25, power / 6);
+      emit(x + fx * rnd(0.5) - fz * side * 0.45, y + 0.08, z + fz * rnd(0.5) + fx * side * 0.45, vx * 0.45 - fz * side * out + rnd(0.5), up, vz * 0.45 + fx * side * out + rnd(0.5), i % 4 === 3 ? '#6b5238' : pick(WATER), 0.022 + Math.random() ** 2 * 0.085, 0.9 + Math.random() * 0.3, { a: 0.9 });
+    }
+    for (let i = 0; i < 16; i++) { const side = i % 2 ? 1 : -1, q = 0.6 + Math.random() * 1.8; emit(x - fz * side * 0.6, y + 0.2, z + fx * side * 0.6, vx * 0.4 - fz * side * q, 1.6 + Math.random() * 1.8, vz * 0.4 + fx * side * q, i % 3 ? '#eef3f1' : '#b7a58c', 0.4, 0.6, { puff: 1, gr: 2.2, a: 0.42, f: 4 }); }
+  }
+  function burst(x, y, z, surf, power) {                // a landing, or a crash
+    const n = Math.round(6 + power * 3), cols = surf === 0 ? GRASSC : surf === 2 || surf === 5 ? MUDC : surf === 1 ? DIRTC : ['#cfc6b8', '#a69c8e'];
+    for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, q = 1 + Math.random() * 2.4; emit(x + Math.cos(a) * 0.5, y + 0.08, z + Math.sin(a) * 0.6, Math.cos(a) * q, 0.8 + Math.random() * 1.8, Math.sin(a) * q, pick(cols), 0.03 + Math.random() * 0.05, 0.7); }
+    if (surf === 1 || surf === 0) for (let i = 0; i < 8; i++) { const a = i * 0.785; emit(x + Math.cos(a) * 0.5, y + 0.15, z + Math.sin(a) * 0.5, Math.cos(a) * 2, 0.5, Math.sin(a) * 2, '#b98d5e', 0.6, 0.8, { puff: 1, gr: 1.8, a: 0.36, f: -0.2 }); }
+  }
+
+  // ---------------------------------------------------------------- tracks on the ground
+  const tp = new Float32Array(TR * 12), tc = new Float32Array(TR * 16), idx = new Uint16Array(TR * 6);
+  for (let i = 0; i < TR; i++) idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3], i * 6);
+  const tg = new THREE.BufferGeometry(), tP = new THREE.BufferAttribute(tp, 3), tC = new THREE.BufferAttribute(tc, 4);
+  tP.setUsage(THREE.DynamicDrawUsage); tC.setUsage(THREE.DynamicDrawUsage); tg.setAttribute('position', tP); tg.setAttribute('color', tC); tg.setIndex(new THREE.BufferAttribute(idx, 1));
+  const tm = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+  tm.frustumCulled = false; tm.renderOrder = 1; scene.add(tm);
+  let th = 0, dirtyFrom = -1, dirtyN = 0;
+  const lastT = [null, null, null, null];
+  const INK = [['#3f5a1e', 0.42], ['#4b2d16', 0.5], ['#22130a', 0.72], ['#1c1a19', 0.6], ['#121111', 0.62], ['#22130a', 0]].map(([h, a]) => { const q = new THREE.Color(h); return [q.r, q.g, q.b, a]; });
+  // tyre k is at x, z: lay a strip from where it was. strength 0 lifts the pen.
+  function track(k, x, z, w, surf, strength) {
+    const p = lastT[k];
+    if (strength < 0.03) { lastT[k] = null; return; }
+    if (!p) { lastT[k] = { x, z, e: null, a: 0 }; return; }
+    const dx = x - p.x, dz = z - p.z, l = Math.hypot(dx, dz);
+    if (l < 0.2) return; if (l > 2.5) { lastT[k] = { x, z, e: null, a: 0 }; return; }
+    const nx = -dz / l * w / 2, nz = dx / l * w / 2, e = [x + nx, z + nz, x - nx, z - nz], s = p.e || [p.x + nx, p.z + nz, p.x - nx, p.z - nz], ink = INK[surf], a = ink[3] * Math.min(1, strength), i = th;
+    const lift = surf === 3 ? 0.03 : 0.018;
+    const put = (j, px, pz, al) => { const o = (i * 4 + j); tp[o * 3] = px; tp[o * 3 + 1] = world.heightAt(px, pz) + lift; tp[o * 3 + 2] = pz; tc[o * 4] = ink[0]; tc[o * 4 + 1] = ink[1]; tc[o * 4 + 2] = ink[2]; tc[o * 4 + 3] = al; };
+    put(0, s[0], s[1], p.a); put(1, s[2], s[3], p.a); put(2, e[0], e[1], a); put(3, e[2], e[3], a);
+    if (dirtyFrom < 0) dirtyFrom = i; dirtyN++; th = (th + 1) % TR; lastT[k] = { x, z, e, a };
+  }
+
+  function update(dt) {
+    for (let i = 0; i < N; i++) {
+      if (life[i] <= 0) { if (size[i]) size[i] = 0; continue; }
+      life[i] -= dt; const o = i * 3; v[o + 1] -= fall[i] * dt; const dr = soft[i] ? Math.exp(-2.2 * dt) : 1; v[o] *= dr; v[o + 2] *= dr;
+      pos[o] += v[o] * dt; pos[o + 1] += v[o + 1] * dt; pos[o + 2] += v[o + 2] * dt; size[i] += grow[i] * dt;
+      if (!soft[i] && v[o + 1] < 0 && pos[o + 1] < 0.03 && pos[o + 1] < world.heightAt(pos[o], pos[o + 2]) + 0.02) { v[o] = v[o + 1] = v[o + 2] = 0; fall[i] = 0; life[i] = Math.min(life[i], 0.25); }
+      const k = Math.max(0, life[i] / full[i]); col[i * 4 + 3] = alpha[i] * (soft[i] ? k * Math.min(1, (1 - k) * 6) : Math.min(1, k * 4));
+    }
+    aP.needsUpdate = aC.needsUpdate = aS.needsUpdate = aF.needsUpdate = true;
+    if (dirtyN) {
+      if (dirtyFrom + dirtyN <= TR) { tP.addUpdateRange(dirtyFrom * 12, dirtyN * 12); tC.addUpdateRange(dirtyFrom * 16, dirtyN * 16); }
+      tP.needsUpdate = tC.needsUpdate = true; dirtyFrom = -1; dirtyN = 0;
+    }
+  }
+  function clear() { tc.fill(0); tP.clearUpdateRanges(); tC.clearUpdateRanges(); tP.needsUpdate = tC.needsUpdate = true; life.fill(0); lastT.fill(null); dirtyFrom = -1; dirtyN = 0; }
+  return { tyre, splash, burst, track, update, clear, setScale: (px) => { mat.uniforms.uScale.value = px; }, after() { tP.clearUpdateRanges(); tC.clearUpdateRanges(); } };
+}

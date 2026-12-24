@@ -4,4 +4,5 @@ node_modules/
 Thumbs.db
 config/room.backup.json
 config/bottles.backup.json
+config/go-kart.backup.json
 captures/

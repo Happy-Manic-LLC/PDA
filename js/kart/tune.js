@@ -1,0 +1,151 @@
+// Go-kart test: every number that shapes how the kart drives, and the tuning panel (Tab) that changes them live.
+// The panel's Save button writes them to config/go-kart.json (through serve.js); the page reads that file when it loads.
+import GUI from 'lil-gui';
+
+export const DEFAULTS = {
+  engine: {
+    topSpeed: 15.5,       // metres a second flat out on concrete (about 35 mph)
+    accel: 13,            // how hard it pulls from a standstill (m/s²): quick to spin up
+    brake: 16,            // braking (m/s²)
+    reverse: 4.5,         // top speed backwards
+  },
+  steer: {
+    max: 0.52,            // front wheel angle at full lock (radians)
+    speed: 7,             // how fast the wheel turns toward where you push it
+    highSpeed: 0.4,       // how much less lock at top speed (0 = full lock always)
+    response: 9,          // how quickly the kart's turning catches up with the wheels
+  },
+  grip: {                 // sideways grip on each surface: high holds the line, low slides
+    concrete: 9,
+    street: 10,
+    grass: 2.6,
+    dirt: 3.4,
+    mud: 1.2,
+  },
+  drift: {
+    amount: 1.0,          // how far the back end swings out when it lets go
+    letGo: 0.45,          // how much grip the back loses in a drift (0 to 1)
+    trigger: 0.62,        // how hard you have to steer (0 to 1) at speed to start one
+    hold: 1.2,            // how much a held drift wants to stay a drift (vs. snapping straight)
+    catch: 1.6,           // how much the kart pulls itself back before it spins (lower = spins more)
+    handbrake: 0.3,       // grip left at the back with the handbrake on
+  },
+  susp: {
+    stiffness: 150,       // the springs: higher is a harder ride
+    damping: 9,           // how quickly bounces die away
+    lean: 1.0,            // how much the body leans in turns and squats under power
+    bump: 1.0,            // how much bumps and curbs kick the body
+  },
+  jump: {
+    height: 1.0,          // launch strength off the jumps (1 = the ramps as they are)
+    noseDip: 0.5,         // how fast the nose drops in the air
+    gravity: 15,          // a little more than real, so jumps feel snappy
+  },
+  camA: { height: 2.75, distance: 4.7, fov: 62 },         // the chase camera
+  camB: { height: 15, ahead: 3.5, fov: 50 },            // the top-down camera
+  cam: { lean: 1.0, pull: 1.0, shake: 1.0 },             // both: lean into turns, pull back at speed, shake on hard landings
+  sound: { volume: 0.8, engine: 1.0 },
+};
+
+const clone = (o) => JSON.parse(JSON.stringify(o));
+function mergeInto(dst, src) {
+  for (const k of Object.keys(src || {})) {
+    if (dst[k] && typeof dst[k] === 'object' && typeof src[k] === 'object') mergeInto(dst[k], src[k]);
+    else if (k in dst && typeof src[k] === typeof dst[k]) dst[k] = src[k];
+  }
+  return dst;
+}
+
+export const T = clone(DEFAULTS);
+
+export async function loadTuning() {
+  try {
+    const r = await fetch('config/go-kart.json', { cache: 'no-store' });
+    if (r.ok) mergeInto(T, await r.json());
+  } catch { /* no file yet: the defaults */ }
+  return T;
+}
+
+// Save: to config/go-kart.json through the local server; with no server that can (GitHub Pages, an older serve.js)
+// the same file is offered as a download instead.
+export async function saveTuning() {
+  const body = JSON.stringify(T, null, 2) + '\n';
+  try {
+    const r = await fetch('api/save-kart', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
+    if (r.ok) return 'Saved to config/go-kart.json';
+  } catch { /* fall through */ }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([body], { type: 'application/json' }));
+  a.download = 'go-kart.json'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  return 'The server could not save it: downloaded go-kart.json instead (put it in config/)';
+}
+
+// the panel (lil-gui), hidden until Tab or the TUNE button
+export function buildPanel({ onReset, onCamera, onStand, onChange }) {
+  const gui = new GUI({ title: 'DIRT DOG 212 tuning  (Tab)', width: 310 });
+  gui.domElement.id = 'tunePanel';
+  const info = { fps: '–', surface: '–', speed: '–', status: '' };
+  gui.add(info, 'fps').name('Frame rate').disable().listen();
+  gui.add(info, 'surface').name('Under the kart').disable().listen();
+  gui.add(info, 'speed').name('Speed').disable().listen();
+
+  const f = (name, open = false) => { const g = gui.addFolder(name); if (!open) g.close(); return g; };
+  const e = f('Engine', true);
+  e.add(T.engine, 'topSpeed', 6, 30, 0.1).name('Top speed (m/s)');
+  e.add(T.engine, 'accel', 3, 30, 0.1).name('Acceleration');
+  e.add(T.engine, 'brake', 4, 40, 0.1).name('Brakes');
+  e.add(T.engine, 'reverse', 1, 10, 0.1).name('Reverse speed');
+  const g = f('Grip on each surface', true);
+  for (const k of Object.keys(T.grip)) g.add(T.grip, k, 0.2, 20, 0.05).name(k[0].toUpperCase() + k.slice(1));
+  const d = f('Drift', true);
+  d.add(T.drift, 'amount', 0, 3, 0.01).name('Back end swings out');
+  d.add(T.drift, 'letGo', 0, 0.95, 0.01).name('Grip lost in a drift');
+  d.add(T.drift, 'trigger', 0.2, 1, 0.01).name('Steer needed to start');
+  d.add(T.drift, 'hold', 0, 3, 0.01).name('Drift holds');
+  d.add(T.drift, 'catch', 0, 5, 0.01).name('Catches before a spin');
+  d.add(T.drift, 'handbrake', 0, 1, 0.01).name('Grip with handbrake');
+  const s = f('Steering');
+  s.add(T.steer, 'max', 0.2, 0.9, 0.01).name('Full lock');
+  s.add(T.steer, 'speed', 1, 20, 0.1).name('Wheel speed');
+  s.add(T.steer, 'highSpeed', 0, 0.9, 0.01).name('Less lock at speed');
+  s.add(T.steer, 'response', 1, 25, 0.1).name('Turn response');
+  const su = f('Suspension', true);
+  su.add(T.susp, 'stiffness', 30, 400, 1).name('Stiffness');
+  su.add(T.susp, 'damping', 1, 30, 0.1).name('Damping');
+  su.add(T.susp, 'lean', 0, 3, 0.01).name('Body lean');
+  su.add(T.susp, 'bump', 0, 3, 0.01).name('Bump kick');
+  const j = f('Jumps', true);
+  j.add(T.jump, 'height', 0, 2.5, 0.01).name('Jump height');
+  j.add(T.jump, 'noseDip', 0, 2, 0.01).name('Nose dip in the air');
+  j.add(T.jump, 'gravity', 6, 30, 0.1).name('Gravity');
+  const c = f('Camera', true);
+  c.add(T.camA, 'height', 1, 10, 0.05).name('A: chase height');
+  c.add(T.camA, 'distance', 2, 15, 0.05).name('A: chase distance');
+  c.add(T.camA, 'fov', 40, 90, 1).name('A: field of view');
+  c.add(T.camB, 'height', 6, 40, 0.1).name('B: top-down height');
+  c.add(T.camB, 'ahead', 0, 10, 0.1).name('B: look ahead');
+  c.add(T.cam, 'lean', 0, 3, 0.01).name('Lean into turns');
+  c.add(T.cam, 'pull', 0, 3, 0.01).name('Pull back at speed');
+  c.add(T.cam, 'shake', 0, 3, 0.01).name('Landing jolt');
+  const so = f('Sound');
+  so.add(T.sound, 'volume', 0, 1, 0.01).name('Volume');
+  so.add(T.sound, 'engine', 0, 2, 0.01).name('Engine loudness');
+
+  const acts = {
+    save: async () => { info.status = 'Saving…'; info.status = await saveTuning(); stat.updateDisplay(); },
+    reset: () => onReset(),
+    camera: () => onCamera(),
+    stand: () => onStand(),
+    defaults: () => { mergeInto(T, clone(DEFAULTS)); gui.controllersRecursive().forEach((x) => x.updateDisplay()); onChange?.(); },
+  };
+  gui.add(acts, 'save').name('SAVE these settings to config/go-kart.json');
+  const stat = gui.add(info, 'status').name('').disable();
+  gui.add(acts, 'reset').name('Reset the kart to the driveway  (R)');
+  gui.add(acts, 'stand').name('Stand everything back up  (T)');
+  gui.add(acts, 'camera').name('Switch camera  (C)');
+  gui.add(acts, 'defaults').name('Back to the built-in numbers');
+  gui.onChange(() => onChange?.());
+  gui.hide();
+  return { gui, info, toggle: () => (gui._hidden ? gui.show() : gui.hide()), get open() { return !gui._hidden; } };
+}

@@ -1,0 +1,54 @@
+// Go-kart test: the two cameras. A chases from behind and above; B looks straight down from above, turned so the way
+// the kart is heading is up. Both lean a little into turns, pull back with speed, and jolt on hard landings.
+import * as THREE from 'three';
+import { collide } from './world.js';
+
+const ease = (rate, dt) => 1 - Math.exp(-rate * dt), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const turn = (a, b, t) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return a + d * t; };
+
+export function buildCam(T, canopyFade) {
+  const cam = new THREE.PerspectiveCamera(60, 1, 0.1, 340);
+  const c = { mode: 'A', yaw: 0, x: 0, y: 0, z: 0, roll: 0, fast: 0, jolt: 0, joltV: 0, shake: 0, blend: 1 };
+  const eye = new THREE.Vector3(), at = new THREE.Vector3(), up = new THREE.Vector3(), eye0 = new THREE.Vector3(), q0 = new THREE.Quaternion(), hits = [];
+  let near = 1, time = 0;
+  function update(d, dt, aspect) {
+    time += dt;
+    const top = T.engine.topSpeed, sp = clamp(d.speed / top, 0, 1.2), tall = aspect < 0.8;
+    c.fast += (sp - c.fast) * ease(2.2, dt);
+    // it looks where the kart is going more than where its nose points, so a slide shows
+    const go = d.speed > 1.5 && d.vf > 0 ? Math.atan2(d.vx, d.vz) : d.yaw;
+    const aim = c.mode === 'A' ? turn(d.yaw, go, 0.5) : turn(d.yaw, go, 0.35);
+    c.yaw = turn(c.yaw, aim, ease(c.mode === 'A' ? 5.2 : 4.2, dt));
+    c.x += (d.x - c.x) * ease(22, dt); c.z += (d.z - c.z) * ease(22, dt); c.y += (d.y - c.y) * ease(d.air ? 5 : 9, dt);
+    c.roll += (clamp(d.latAcc * 0.0036, -0.075, 0.075) * T.cam.lean - c.roll) * ease(4, dt);
+    // the jolt: a stiff spring kicked by a landing
+    c.joltV += (-260 * c.jolt - 15 * c.joltV) * dt; c.jolt += c.joltV * dt; c.shake *= Math.exp(-6 * dt);
+    const jx = Math.sin(time * 61) * c.shake * 0.05, jy = c.jolt + Math.sin(time * 73) * c.shake * 0.05;
+    const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
+    if (c.mode === 'A') {
+      const A = T.camA, pull = 1 + c.fast * 0.26 * T.cam.pull, dist = A.distance * pull * (tall ? 1.12 : 1), h = A.height * (1 + c.fast * 0.1 * T.cam.pull);
+      // not through the walls: come in closer when a house is in the way
+      let free = 1; for (let k = 1; k <= 5; k++) { const f = k / 5; if (collide(c.x - fx * dist * f, c.z - fz * dist * f, 0.25, hits).some((q) => q.kind === 'wall')) { free = Math.max(0.3, (k - 1) / 5); break; } }
+      near += (free - near) * ease(free < near ? 14 : 3, dt);
+      eye.set(c.x - fx * dist * near, c.y + h * (1 + (1 - near) * 0.35) + jy, c.z - fz * dist * near);
+      const look = 1.5 + c.fast * 1.2; at.set(c.x + fx * look, c.y + 0.42 + jy * 0.6, c.z + fz * look); up.set(0, 1, 0);
+      cam.fov = (A.fov + c.fast * 7 * T.cam.pull) * (tall ? 1.14 : 1);
+    } else {
+      const B = T.camB, h = B.height * (1 + c.fast * 0.24 * T.cam.pull), ahead = B.ahead * (0.35 + c.fast) * (tall ? 1.25 : 1);
+      at.set(c.x + fx * ahead, c.y, c.z + fz * ahead); eye.set(at.x - fx * 0.02 + -fz * c.roll * -14, c.y + h + jy * 2.4, at.z - fz * 0.02 + fx * c.roll * -14); up.set(fx, 0, fz);
+      cam.fov = B.fov * (tall ? 1.2 : 1);
+    }
+    cam.up.copy(up); cam.position.copy(eye); cam.position.x += jx; cam.lookAt(at); if (c.mode === 'A') cam.rotateZ(-c.roll);
+    if (c.blend < 1) { c.blend = Math.min(1, c.blend + dt * 2.2); const k = c.blend * c.blend * (3 - 2 * c.blend); cam.position.lerpVectors(eye0, cam.position, k); cam.quaternion.slerpQuaternions(q0, cam.quaternion.clone(), k); }
+    cam.aspect = aspect; cam.updateProjectionMatrix();
+    // leaves in the way fade: over the kart from above, round the camera when chasing
+    canopyFade.uFade.value += ((c.mode === 'B' ? 1 : 0.8) - canopyFade.uFade.value) * ease(6, dt);
+    if (c.mode === 'B') canopyFade.uKart.value.set(d.x, d.y, d.z); else canopyFade.uKart.value.copy(cam.position);
+  }
+  return {
+    cam, c, update,
+    snap(d) { c.yaw = d.yaw; c.x = d.x; c.y = d.y; c.z = d.z; c.roll = c.jolt = c.joltV = c.shake = c.fast = 0; c.blend = 1; near = 1; },
+    toggle() { eye0.copy(cam.position); q0.copy(cam.quaternion); c.blend = 0; c.mode = c.mode === 'A' ? 'B' : 'A'; return c.mode; },
+    kick(p) { const v = Math.max(0, p - 2.2) * T.cam.shake; c.joltV -= Math.min(5, v * 0.75); c.shake = Math.min(2.2, c.shake + v * 0.24); },
+  };
+}

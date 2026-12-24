@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DIRT DOG 212: driving test</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#2a1a0e">
+<link rel="icon" href="data:,">
+<!-- A separate test page for the go-kart: only how driving feels. Not part of the main game. Its code is in js/kart/,
+     its numbers in config/go-kart.json (Tab opens the tuning panel). See "Go-kart driving test" in README.md. -->
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #2a1a0e; overscroll-behavior: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; font-family: Impact, 'Haettenschweiler', 'Arial Narrow Bold', 'Arial Black', sans-serif; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #loading { position: fixed; inset: 0; display: grid; place-items: center; background: #2a1a0e; color: #ffcf3a; font-size: 26px; letter-spacing: .04em; transition: opacity .5s; padding: 20px; text-align: center; }
+  .ready #loading { opacity: 0; pointer-events: none; }
+  .safe { position: fixed; z-index: 3; }
+  /* the speed plate: a yellow number plate, like the ones on a race kart */
+  #plate { left: calc(12px + env(safe-area-inset-left)); top: calc(12px + env(safe-area-inset-top)); display: flex; align-items: center; gap: 10px; padding: 5px 14px 5px 12px; background: #ffc81e; color: #17130c; border: 3px solid #17130c; border-radius: 9px; transform: rotate(-1.5deg); box-shadow: 0 3px 8px rgba(0,0,0,.35); pointer-events: none; }
+  #plate b { font-weight: 400; font-size: 34px; line-height: 1; min-width: 1.2em; text-align: right; } #plate i { font-style: normal; font-size: 13px; line-height: 1.15; } #plate i span { display: block; } #surf { color: #b3231a; min-width: 6.2em; } #fps { opacity: .62; font-size: 11px; }
+  #btns { right: calc(12px + env(safe-area-inset-right)); top: calc(12px + env(safe-area-inset-top)); display: flex; gap: 7px; }
+  #btns button { font: inherit; font-size: 15px; letter-spacing: .02em; color: #f7ecd2; background: #b81c1c; border: 3px solid #17130c; border-radius: 8px; padding: 8px 12px; min-height: 40px; cursor: pointer; box-shadow: 0 3px 0 #17130c; touch-action: manipulation; }
+  #btns button:active { transform: translateY(2px); box-shadow: 0 1px 0 #17130c; }
+  #keys { left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: rgba(23,19,12,.82); color: #f7ecd2; border-radius: 9px; padding: 9px 16px; font-size: 15px; letter-spacing: .02em; text-align: center; transition: opacity 1s 6s; pointer-events: none; line-height: 1.5; max-width: 94vw; }
+  #keys em { font-style: normal; color: #ffc81e; } .going #keys { opacity: 0; } .touch #keys { display: none; }
+  /* thumbs: the left half steers, the right corner has the pedals */
+  #touch { display: none; } .touch #touch { display: block; }
+  #steerZone { position: fixed; left: 0; top: 74px; bottom: 0; width: 50%; z-index: 2; touch-action: none; }
+  #stick { position: fixed; z-index: 2; left: calc(92px + env(safe-area-inset-left)); top: calc(100% - 92px - env(safe-area-inset-bottom)); width: 0; height: 0; pointer-events: none; opacity: .72; transition: opacity .2s; } #stick.on { opacity: 1; }
+  #stick::before { content: ''; position: absolute; left: -76px; top: -13px; width: 152px; height: 26px; border-radius: 13px; background: rgba(23,19,12,.42); border: 2px solid rgba(247,236,210,.5); }
+  /* the knob is a little foam-gripped steering wheel */
+  #knob { position: absolute; left: -33px; top: -33px; width: 66px; height: 66px; border-radius: 50%; border: 10px solid #1b1c1e; box-shadow: 0 3px 8px rgba(0,0,0,.5), inset 0 0 0 2px #45484c; background: linear-gradient(#aeb1b3, #aeb1b3) 50% 0/7px 55% no-repeat, linear-gradient(28deg, transparent 46%, #aeb1b3 46% 56%, transparent 56%) 0 0/50% 100% no-repeat, linear-gradient(-28deg, transparent 46%, #aeb1b3 46% 56%, transparent 56%) 100% 0/50% 100% no-repeat, rgba(23,19,12,.25); }
+  #pedals { position: fixed; z-index: 2; right: calc(12px + env(safe-area-inset-right)); bottom: calc(14px + env(safe-area-inset-bottom)); width: 196px; height: 204px; touch-action: none; }
+  #pedals div { position: absolute; display: grid; place-items: center; color: #17130c; border: 3px solid #17130c; border-radius: 13px; text-align: center; line-height: 1; box-shadow: 0 5px 0 rgba(23,19,12,.85); opacity: .88; }
+  #pedals div::before { content: ''; position: absolute; inset: 7px; border-radius: 7px; background: repeating-linear-gradient(0deg, rgba(0,0,0,.2) 0 3px, transparent 3px 11px); }
+  #pedals span { position: relative; } #pedals .on { transform: translateY(4px); box-shadow: 0 1px 0 rgba(23,19,12,.85); filter: brightness(1.12); opacity: 1; }
+  #pedals [data-pedal=gas] { right: 0; bottom: 0; width: 94px; height: 128px; background: #ffc81e; font-size: 27px; }
+  #pedals [data-pedal=brake] { left: 0; bottom: 0; width: 90px; height: 92px; background: #e9dfc8; font-size: 20px; }
+  #pedals [data-pedal=hand] { right: 0; top: 0; width: 134px; height: 64px; background: #d8342a; color: #fff3d8; font-size: 18px; }
+  @media (max-width: 560px) { #btns { flex-direction: column; align-items: stretch; } #btns button { padding: 7px 10px; } }
+  @media (max-height: 420px) { #pedals { transform: scale(.94); transform-origin: 100% 100%; } }
+  #tunePanel { z-index: 6; max-height: 96vh; touch-action: auto; --font-size: 12px; } .tuning #btns { right: 332px; }
+  .touch #tunePanel { left: 0; right: auto; width: min(310px, calc(100vw - 112px)) !important; } .touch .tuning #btns { right: calc(12px + env(safe-area-inset-right)); } .touch .tuning #plate { display: none; }
+</style>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js", "lil-gui": "./vendor/lil-gui.esm.min.js" } }</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="plate" class="safe"><b id="mph">0</b><i><span>MPH</span><span id="surf">CONCRETE</span><span id="fps"></span></i></div>
+<div id="btns" class="safe"><button id="bCam">CAMERA A</button><button id="bReset">RESET</button><button id="bTune">TUNE</button></div>
+<div id="keys" class="safe"><em>ARROWS</em> or <em>WASD</em> drive &nbsp; <em>SPACE</em> handbrake &nbsp; <em>C</em> camera &nbsp; <em>R</em> reset &nbsp; <em>T</em> stand it all back up &nbsp; <em>TAB</em> tuning &nbsp; <em>M</em> mute</div>
+<div id="touch"><div id="steerZone"></div><div id="stick"><div id="knob"></div></div>
+  <div id="pedals"><div data-pedal="hand"><span>HANDBRAKE</span></div><div data-pedal="brake"><span>BRAKE</span></div><div data-pedal="gas"><span>GAS</span></div></div></div>
+<div id="loading">ROLLING IT OUT OF THE GARAGE…</div>
+<script type="module" src="js/kart/main.js"></script>
+</body>
+</html>

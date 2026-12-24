@@ -1,0 +1,587 @@
+// Go-kart test: the place. The house and garage, the driveway, the street with its curbs and the neighbours, and the
+// backyard with the dirt loop, two jumps, the mud and puddles, the shed, the big tree, the swing set, the clothesline
+// and the kiddie pool. Laid out from ../reference/go-kart/yard-map.png (1 map pixel = 5 cm; the map's middle is 0, 0;
+// x runs right, z runs toward the street), with an open gate in the fence right of the garage, the street running
+// far past both ends, and more mailboxes and trash cans along it.
+//
+// It also answers the driving questions: what surface is under a point (surfAt), how high the ground is (heightAt),
+// and what solid things a circle touches (collide).
+import * as THREE from 'three';
+import { Parts, place, hipRoof, gableRoof, canvasTex, rng } from './mesh.js';
+
+export const GRASS = 0, DIRT = 1, MUD = 2, CONCRETE = 3, STREET = 4, PUDDLE = 5;
+export const SURF_NAMES = ['grass', 'dirt', 'mud', 'concrete', 'street', 'puddle'];
+
+const PX = (px, py) => [(px - 768) / 20, (py - 512) / 20];
+
+// ---------------------------------------------------------------- the layout
+export const L = {
+  start: { x: 11.4, z: 15.6, yaw: 2.0 },                  // on the driveway, nose toward the gate
+  house: { x0: -24.15, x1: 5.1, z0: 3.0, z1: 11.0 },
+  garage: { x0: 5.1, x1: 16.35, z0: 3.0, z1: 10.0 },
+  driveway: { x0: 6.35, x1: 16.1, z0: 10.0, z1: 21.4 },
+  walk: { x0: -8.65, x1: -7.15, z0: 11.0, z1: 18.15 },
+  sidewalk: { z0: 18.15, z1: 19.65 },
+  curbN: 21.4, curbF: 30.0,                             // the street runs between the two curbs
+  sidewalkF: { z0: 31.0, z1: 32.5 },
+  streetX: 158,                                         // the street ends (barriers) at ±158
+  fence: { left: -31, right: 34, back: -25, side: 9.5, gate0: 21.9, gate1: 26.3 },
+  trackW: 4.6, spurW: 3.4,
+  shed: { x: -4.9, z: -12.1, w: 3.6, d: 3.2 },
+  tree: { x: 7.1, z: -13.85 },
+  swing: { x: -18.4, z: -9.6 },
+  line: { x0: -11.65, x1: -0.9, z: -5.1, h: 1.45 },
+  pool: { x: 15.6, z: -7.1, r: 1.8 },
+};
+const nearHouses = [-46, -82, -118, 50, 86, 122];      // the neighbours on our side of the street (centre x)
+const farHouses = [-110, -70, -30, 10, 50, 90, 130];   // and across it
+
+// the dirt loop, traced off the map (clockwise from the left side), and the spur out through the gate to the driveway
+const TRACK_PX = [[225, 250], [255, 160], [330, 118], [430, 112], [540, 118], [680, 108], [840, 100], [1000, 95], [1140, 100], [1250, 120],
+  [1320, 165], [1355, 240], [1365, 330], [1340, 410], [1280, 460], [1180, 488], [1050, 500], [880, 505], [700, 505], [520, 495], [390, 470], [290, 420], [235, 350]];
+const SPUR_PX = [[1312, 440], [1288, 540], [1262, 630], [1250, 705], [1232, 770], [1175, 818], [1085, 836]];
+
+function curvePoints(px, closed, step) {
+  const c = new THREE.CatmullRomCurve3(px.map(([a, b]) => { const [x, z] = PX(a, b); return new THREE.Vector3(x, 0, z); }), closed, 'centripetal');
+  const n = Math.round(c.getLength() / step);
+  const pts = c.getSpacedPoints(n).map((v) => ({ x: v.x, z: v.z }));
+  if (closed) pts.pop();
+  let s = 0;
+  pts.forEach((p, i) => {
+    const q = pts[(i + 1) % pts.length], r = pts[(i - 1 + pts.length) % pts.length];
+    const a = closed || i < pts.length - 1 ? q : p, b = closed || i > 0 ? r : p;
+    const tx = a.x - b.x, tz = a.z - b.z, l = Math.hypot(tx, tz) || 1;
+    p.tx = tx / l; p.tz = tz / l; p.s = s;
+    if (i < pts.length - 1 || closed) s += Math.hypot(q.x - p.x, q.z - p.z);
+  });
+  return pts;
+}
+export const track = curvePoints(TRACK_PX, true, 0.8);
+export const spur = curvePoints(SPUR_PX, false, 0.8);
+const trackLen = track.length * 0.8;
+
+// nearest track sample to a map point (used to pin things to the track)
+function nearestOn(pts, x, z) {
+  let best = 0, bd = 1e9;
+  pts.forEach((p, i) => { const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < bd) { bd = d; best = i; } });
+  return pts[best];
+}
+
+// the two jumps: humps across the track, the lip facing the way round (clockwise)
+export const jumps = [PX(430, 114), PX(1180, 488)].map(([x, z], i) => {
+  const p = nearestOn(track, x, z);
+  return { x: p.x, z: p.z, tx: p.tx, tz: p.tz, h: i === 0 ? 1.05 : 0.95 };
+});
+// the mud: the stretch of the loop top right, wider than the track, with three puddles in it
+const mudA = nearestOn(track, ...PX(1120, 98)).s, mudB = nearestOn(track, ...PX(1362, 285)).s;
+export const puddles = [[0.25, -0.9, 1.75], [0.55, 0.7, 1.15], [0.8, -0.4, 1.3]].map(([f, off, r]) => {
+  const s = mudA + (mudB - mudA) * f, p = track.reduce((a, q) => (Math.abs(q.s - s) < Math.abs(a.s - s) ? q : a));
+  return { x: p.x - p.tz * off, z: p.z + p.tx * off, r };
+});
+
+// ---------------------------------------------------------------- surfaces and heights
+// A grid over the backyard (0.25 m cells) says what is underfoot there and how "dirty" it is (0..255, for the bumps
+// and the mud dip); everything else (street, sidewalks, driveways, lawn) is worked out from the layout.
+const G = { x0: -40, z0: -28, w: 80, d: 49.4, res: 0.25 };
+G.nx = Math.ceil(G.w / G.res); G.nz = Math.ceil(G.d / G.res);
+const gSurf = new Uint8Array(G.nx * G.nz), gDirt = new Uint8Array(G.nx * G.nz), gMud = new Uint8Array(G.nx * G.nz);
+const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+function segDist(pts, closed, x, z) {
+  let bd = 1e9, bs = 0;
+  const n = closed ? pts.length : pts.length - 1;
+  for (let i = 0; i < n; i++) {
+    const a = pts[i], b = pts[(i + 1) % pts.length];
+    const dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1;
+    let t = ((x - a.x) * dx + (z - a.z) * dz) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const ex = a.x + dx * t - x, ez = a.z + dz * t - z, d = ex * ex + ez * ez;
+    if (d < bd) { bd = d; bs = a.s + Math.sqrt(l2) * t; }
+  }
+  return [Math.sqrt(bd), bs];
+}
+(function buildGrid() {
+  const hw = L.trackW / 2, sw = L.spurW / 2;
+  for (let j = 0; j < G.nz; j++) for (let i = 0; i < G.nx; i++) {
+    const x = G.x0 + (i + 0.5) * G.res, z = G.z0 + (j + 0.5) * G.res, k = j * G.nx + i;
+    // a quick reject: the loop's box
+    let surf = GRASS, dirt = 0, mud = 0;
+    if (x > -30 && x < 33 && z > -24 && z < 3) {
+      const [d, s] = segDist(track, true, x, z);
+      if (d < hw + 2) {
+        dirt = sstep(hw + 0.5, hw - 0.7, d);
+        const inMud = s > mudA - 3 && s < mudB + 3 ? sstep(mudA - 3, mudA + 1, s) * (1 - sstep(mudB - 1, mudB + 3, s)) : 0;
+        mud = inMud * sstep(hw + 1.4, hw - 0.2, d);
+        if (d < hw) surf = DIRT;
+        if (mud > 0.45) surf = MUD;
+      }
+    }
+    if (surf === GRASS && x > 14 && x < 33 && z > -2 && z < 18.5) {
+      const [d] = segDist(spur, false, x, z);
+      if (d < sw + 1) { dirt = Math.max(dirt, sstep(sw + 0.5, sw - 0.7, d)); if (d < sw) surf = DIRT; }
+    }
+    // the bare patches under the swings
+    for (const dx of [-0.9, 0.9]) { const e = Math.hypot((x - (L.swing.x + dx)) / 0.9, (z - (L.swing.z + 0.6)) / 0.55); if (e < 1) { surf = DIRT; dirt = Math.max(dirt, 0.5); } }
+    for (const p of puddles) if (Math.hypot(x - p.x, z - p.z) < p.r) surf = PUDDLE;
+    if (z > L.driveway.z0 - 0.3 && x < L.driveway.x1 + 0.5) dirt = 0;           // (the spur runs out flat onto the driveway)
+    gSurf[k] = surf; gDirt[k] = Math.round(dirt * 255); gMud[k] = Math.round(mud * 255);
+  }
+}());
+
+const inRect = (r, x, z) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1;
+const drives = [];          // every driveway (ours and the neighbours'), for the surface and the curb cuts
+drives.push(L.driveway);
+for (const cx of nearHouses) drives.push({ x0: cx + 2.2, x1: cx + 6.2, z0: 8.0, z1: L.curbN });
+for (const cx of farHouses) drives.push({ x0: cx + 2.2, x1: cx + 6.2, z0: L.curbF, z1: 44 });
+
+export function surfAt(x, z) {
+  if (z > L.curbN && z < L.curbF) return Math.abs(x) < L.streetX + 1 ? STREET : GRASS;
+  if (z >= L.curbN - 0.25 && z <= L.curbN) return CONCRETE;
+  if (z >= L.curbF && z <= L.curbF + 0.15) return CONCRETE;
+  if ((z >= L.sidewalk.z0 && z <= L.sidewalk.z1) || (z >= L.sidewalkF.z0 && z <= L.sidewalkF.z1)) return CONCRETE;
+  for (const r of drives) if (inRect(r, x, z)) return CONCRETE;
+  if (inRect(L.walk, x, z)) return CONCRETE;
+  const i = Math.floor((x - G.x0) / G.res), j = Math.floor((z - G.z0) / G.res);
+  if (i >= 0 && j >= 0 && i < G.nx && j < G.nz) return gSurf[j * G.nx + i];
+  return GRASS;
+}
+function gridVal(arr, x, z) {
+  const i = Math.floor((x - G.x0) / G.res), j = Math.floor((z - G.z0) / G.res);
+  return i >= 0 && j >= 0 && i < G.nx && j < G.nz ? arr[j * G.nx + i] / 255 : 0;
+}
+
+// the jump's height profile along the track (u, metres from its middle) and across it (v)
+function jumpProfile(u) {
+  if (u < -4.2 || u > 2.3) return 0;
+  if (u < 0.9) { const t = (u + 4.2) / 5.1; return Math.pow(t, 1.6) * (1 - 0.15 * (1 - t)); }         // the run-up: a curve that gets steeper toward the lip
+  const t = (u - 0.9) / 1.4; return 1 - t * t * (3 - 2 * t);                                       // a short steep back side
+}
+export function heightAt(x, z) {
+  let h = 0;
+  if (z > L.curbN && z < L.curbF) {
+    h = -0.12;
+    for (const r of drives) if (x >= r.x0 - 0.3 && x <= r.x1 + 0.3) {           // a curb cut: a short ramp down off the driveway
+      if (r.z1 === L.curbN && z < L.curbN + 0.7) h = -0.12 * (z - L.curbN) / 0.7;
+      else if (r.z0 === L.curbF && z > L.curbF - 0.7) h = -0.12 * (L.curbF - z) / 0.7;
+    }
+    return h;
+  }
+  if (z > -26 && z < 18 && x > -32 && x < 35) {
+    for (const J of jumps) {
+      const dx = x - J.x, dz = z - J.z, u = dx * J.tx + dz * J.tz, v = -dx * J.tz + dz * J.tx;
+      if (u > -4.3 && u < 2.4 && Math.abs(v) < L.trackW / 2 + 1.2) h += J.h * jumpProfile(u) * sstep(L.trackW / 2 + 1.2, L.trackW / 2 - 0.4, Math.abs(v));
+    }
+    const dirt = gridVal(gDirt, x, z);
+    if (dirt > 0) h += dirt * 0.045 * Math.sin(x * 1.55 + z * 0.45) * Math.sin(z * 1.25 - x * 0.62) + dirt * 0.008 * Math.sin(x * 4.1 - z * 3.3);
+    const mud = gridVal(gMud, x, z);
+    if (mud > 0) h -= mud * 0.06;
+    for (const p of puddles) { const d = Math.hypot(x - p.x, z - p.z); if (d < p.r + 0.3) h -= 0.09 * sstep(p.r + 0.3, p.r - 0.5, d); }
+  }
+  return h;
+}
+
+// ---------------------------------------------------------------- colliders
+// boxes (centre, half sizes, turned by a) and circles; a spatial hash finds the ones near a point
+const colliders = [], hash = new Map(), CELL = 6;
+const key = (i, j) => i * 10007 + j;
+function addCollider(c) {
+  colliders.push(c);
+  const R = c.type === 'circle' ? c.r : Math.hypot(c.hx, c.hz);
+  for (let i = Math.floor((c.x - R) / CELL); i <= Math.floor((c.x + R) / CELL); i++)
+    for (let j = Math.floor((c.z - R) / CELL); j <= Math.floor((c.z + R) / CELL); j++) {
+      const k = key(i, j); if (!hash.has(k)) hash.set(k, []); hash.get(k).push(c);
+    }
+}
+export function boxCollider(x, z, hx, hz, a = 0, kind = 'wall') { addCollider({ type: 'box', x, z, hx, hz, c: Math.cos(a), s: Math.sin(a), kind, top: 3 }); }
+export function circleCollider(x, z, r, kind = 'wall', top = 3) { addCollider({ type: 'circle', x, z, r, kind, top }); }
+// a wall along a line from a to b, t thick
+function lineCollider(ax, az, bx, bz, t, kind) {
+  const dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz);
+  boxCollider((ax + bx) / 2, (az + bz) / 2, l / 2, t / 2, Math.atan2(dz, dx), kind);
+}
+// what a circle at x, z with radius r runs into: [{ nx, nz, depth, kind }] (n points away from the thing)
+const _seen = new Set();
+export function collide(x, z, r, out = []) {
+  out.length = 0; _seen.clear();
+  for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++)
+    for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++) {
+      const list = hash.get(key(i, j)); if (!list) continue;
+      for (const c of list) {
+        if (_seen.has(c)) continue; _seen.add(c);
+        if (c.type === 'circle') {
+          const dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz);
+          if (d < r + c.r) out.push({ nx: d ? dx / d : 1, nz: d ? dz / d : 0, depth: r + c.r - d, kind: c.kind, c });
+        } else {
+          // into the box's own frame
+          const dx = x - c.x, dz = z - c.z, lx = dx * c.c + dz * c.s, lz = -dx * c.s + dz * c.c;
+          const qx = Math.max(-c.hx, Math.min(c.hx, lx)), qz = Math.max(-c.hz, Math.min(c.hz, lz));
+          let ex = lx - qx, ez = lz - qz, d = Math.hypot(ex, ez), nlx, nlz, depth;
+          if (d > 1e-6) { if (d >= r) continue; nlx = ex / d; nlz = ez / d; depth = r - d; }
+          else {           // the centre is inside: out the nearest side
+            const px = c.hx - Math.abs(lx), pz = c.hz - Math.abs(lz);
+            if (px < pz) { nlx = Math.sign(lx) || 1; nlz = 0; depth = px + r; } else { nlx = 0; nlz = Math.sign(lz) || 1; depth = pz + r; }
+          }
+          out.push({ nx: nlx * c.c - nlz * c.s, nz: nlx * c.s + nlz * c.c, depth, kind: c.kind, c });
+        }
+      }
+    }
+  return out;
+}
+
+// ---------------------------------------------------------------- things to knock over (props.js builds them)
+export const propSpots = [];
+const prop = (type, x, z, yaw = 0, extra = {}) => propSpots.push({ type, x, z, yaw, ...extra });
+
+// ---------------------------------------------------------------- building it
+export function buildWorld(scene, { lowEnd = false } = {}) {
+  const R = rng(212);
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const out = { canopyMats: [], water: [], updatables: [] };
+
+  // the backyard ground: one bumpy mesh with the lawn, the dirt and the mud painted on it
+  const PPM = lowEnd ? 10 : 16;
+  const groundTex = canvasTex(Math.round(G.w * PPM), Math.round(G.d * PPM), (g, W, H) => paintGround(g, W, H, PPM, R));
+  const gg = new THREE.PlaneGeometry(G.w, G.d, Math.round(G.w * 2), Math.round(G.d * 2));
+  gg.rotateX(-Math.PI / 2); gg.translate(G.x0 + G.w / 2, 0, G.z0 + G.d / 2);
+  const gp = gg.attributes.position;
+  for (let i = 0; i < gp.count; i++) gp.setY(i, heightAt(gp.getX(i), gp.getZ(i)));
+  gg.computeVertexNormals();
+  const ground = new THREE.Mesh(gg, new THREE.MeshLambertMaterial({ map: groundTex }));
+  ground.receiveShadow = true; scene.add(ground);
+
+  // the rest of the world's lawn, everywhere but the backyard and the street (which sit lower in places)
+  const lawnTex = canvasTex(256, 256, (g, W, H) => { g.fillStyle = GREEN; g.fillRect(0, 0, W, H); specks(g, W, H, R, 7000, GREENS, 2.2); }, { repeat: [1, 1] });
+
+  // the street, the sidewalks and every driveway: flat slabs with their own textures
+  const asphalt = canvasTex(512, 512, (g, W, H) => {
+    g.fillStyle = '#4c4f57'; g.fillRect(0, 0, W, H); specks(g, W, H, R, 9000, ['#41444b', '#585b63', '#62656c', '#3b3e45'], 2);
+    g.strokeStyle = 'rgba(25,22,22,.55)'; g.lineWidth = 2;
+    for (let i = 0; i < 4; i++) { g.beginPath(); let x = R() * W, y = R() * H; g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += (R() - 0.5) * 80; y += (R() - 0.5) * 80; g.lineTo(x, y); } g.stroke(); }
+  }, { repeat: [1, 1] });
+  const concrete = canvasTex(256, 256, (g, W, H) => {
+    g.fillStyle = '#c9bfae'; g.fillRect(0, 0, W, H); specks(g, W, H, R, 3000, ['#bdb3a2', '#d3cab9', '#b7ad9c'], 2);
+    g.fillStyle = 'rgba(90,80,70,.45)'; g.fillRect(0, 0, W, 3); g.fillRect(0, 0, 3, H);
+  });
+  concrete.wrapS = concrete.wrapT = asphalt.wrapS = asphalt.wrapT = THREE.RepeatWrapping;
+  const slab = (rects, y, tex, scale) => {
+    const pos = [], uv = [];
+    for (const r of rects) {
+      const q = [[r.x0, r.z0], [r.x1, r.z0], [r.x1, r.z1], [r.x0, r.z0], [r.x1, r.z1], [r.x0, r.z1]];
+      for (const [x, z] of [q[0], q[2], q[1], q[3], q[5], q[4]]) { pos.push(x, y, z); uv.push(x / scale, -z / scale); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.computeVertexNormals();
+    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: tex })); m.receiveShadow = true; scene.add(m); return m;
+  };
+  const SX = L.streetX + 2, FAR = 200, gx1 = G.x0 + G.w, gz1 = G.z0 + G.d;
+  slab([{ x0: -FAR, x1: FAR, z0: -70, z1: G.z0 }, { x0: -FAR, x1: G.x0, z0: G.z0, z1: gz1 }, { x0: gx1, x1: FAR, z0: G.z0, z1: gz1 }, { x0: -FAR, x1: FAR, z0: L.curbF, z1: 110 },
+    { x0: -FAR, x1: -SX, z0: gz1, z1: L.curbF }, { x0: SX, x1: FAR, z0: gz1, z1: L.curbF }], 0, lawnTex, 9);
+  slab([{ x0: -SX, x1: SX, z0: L.curbN, z1: L.curbF }], -0.12, asphalt, 6);
+  slab([{ x0: -SX, x1: SX, ...L.sidewalk }, { x0: -SX, x1: SX, ...L.sidewalkF }, ...drives.map((r) => ({ ...r, z0: r.z0, z1: r.z1 })), L.walk,
+    { x0: -8.9, x1: -6.9, z0: 10.9, z1: 11.6 }], 0.012, concrete, 1.5);
+
+  const near = new Parts(), far = new Parts(), yard = new Parts(), canopy = new Parts(), canopyFar = new Parts();
+
+  // curbs: a long concrete edge each side, cut down at every driveway
+  for (const [zc, dir] of [[L.curbN - 0.12, 1], [L.curbF + 0.08, -1]]) {
+    const cuts = drives.filter((r) => (dir > 0 ? r.z1 >= L.curbN - 0.5 && r.z0 < L.curbN : r.z0 <= L.curbF + 0.5 && r.z1 > L.curbF)).map((r) => [r.x0 - 0.3, r.x1 + 0.3]).sort((a, b) => a[0] - b[0]);
+    let x = -SX;
+    for (const [a, b] of [...cuts, [SX, SX]]) {
+      if (a > x) near.box(a - x, 0.16, 0.22, '#d6cdbd', [(a + x) / 2, -0.05, zc]);
+      x = b;
+    }
+  }
+  // the street's two ends: a row of striped barriers
+  for (const sx of [-L.streetX, L.streetX]) {
+    for (let z = L.curbN + 0.8; z < L.curbF; z += 2.1) {
+      near.box(0.12, 0.9, 1.6, '#f2f0ea', [sx, 0.45, z]);
+      for (let k = 0; k < 3; k++) near.box(0.13, 0.12, 1.62, k % 2 ? '#f2f0ea' : '#e8642a', [sx, 0.25 + k * 0.22, z]);
+    }
+    boxCollider(sx + Math.sign(sx) * 0.5, (L.curbN + L.curbF) / 2 + 10, 0.6, 30, 0, 'wood');
+  }
+  boxCollider(0, 47.5, 170, 0.6, 0, 'wall');           // the far edge of the world, behind the houses across the street
+
+  // our house, its garage, the front door, the windows, the bushes and the flower beds
+  house(yard, { ...L.house, brick: true, H: 2.9, roof: '#75513f', side: 1, door: -7.9, windows: [-20.5, -15.6, -11.7, -4.2, 0.6] });
+  garage(yard, L.garage, '#95574a');
+  for (const x of [-21, -16.5, -4, 1.2, 9.5]) { yard.box(1.35, 1.1, 0.08, '#f4f1ea', [x, 1.65, L.house.z0 - 0.03]); yard.box(1.15, 0.9, 0.1, '#3a5168', [x, 1.65, L.house.z0 - 0.05]); yard.box(0.05, 0.9, 0.12, '#f4f1ea', [x, 1.65, L.house.z0 - 0.06]); }
+  yard.box(2.2, 2.15, 0.08, '#f4f1ea', [-10.4, 1.08, L.house.z0 - 0.03]); for (const s of [-0.5, 0.5]) yard.box(0.9, 1.95, 0.1, '#3a5168', [-10.4 + s, 1.05, L.house.z0 - 0.05]);
+  boxCollider((L.house.x0 + L.garage.x1) / 2, (L.house.z0 + L.house.z1) / 2, (L.garage.x1 - L.house.x0) / 2, (L.house.z1 - L.house.z0) / 2, 0, 'wall');
+  for (let x = -23.2; x < 4.5; x += 1.25) {
+    if (Math.abs(x + 7.9) < 1.2) continue;
+    const pink = R() < 0.3;
+    bush(yard, x, 11.55 + R() * 0.2, 0.45 + R() * 0.2, pink, R);
+  }
+  yard.box(L.house.x1 - L.house.x0, 0.05, 1.1, '#5b3a26', [(L.house.x0 + L.house.x1) / 2, 0.02, 11.55]);          // the mulch bed
+  boxCollider((L.house.x0 + L.house.x1) / 2, 11.5, (L.house.x1 - L.house.x0) / 2, 0.45, 0, 'bush');
+  yard.box(1.6, 0.18, 0.6, '#bdb3a3', [-7.9, 0.09, 11.25]); yard.box(1.6, 0.18, 0.4, '#bdb3a3', [-7.9, 0.3, 11.1]);    // the front step
+  // the garden hose reel by the garage
+  yard.cyl(0.32, 0.32, 0.16, '#2f6b33', [4.4, 0.45, 11.25, Math.PI / 2, 0, 0], 16); yard.box(0.08, 0.9, 0.08, '#56575a', [4.4, 0.45, 11.25]);
+
+  // the fences: wooden ones round the backyard (with the open gate right of the garage), and between the neighbours
+  const F = L.fence;
+  fence(yard, F.left, F.back, F.right, F.back, R);
+  fence(yard, F.left, F.back, F.left, F.side, R);
+  fence(yard, F.right, F.back, F.right, F.side, R);
+  fence(yard, F.left, F.side, L.house.x0, F.side, R);
+  fence(yard, L.garage.x1, F.side, F.gate0, F.side, R);
+  fence(yard, F.gate1, F.side, F.right, F.side, R);
+  // the gate, swung open into the yard
+  const gw = F.gate1 - F.gate0 - 0.25;
+  { const a = -1.75, cx = F.gate0 + Math.cos(a) * gw / 2, cz = F.side + Math.sin(a) * gw / 2;
+    for (let k = 0; k < 9; k++) { const t = (k + 0.5) / 9 - 0.5, x = cx + Math.cos(a) * t * gw, z = cz + Math.sin(a) * t * gw; yard.box(0.17, 1.65, 0.05, '#9b7350', [x, 0.92, z, 0, -a, 0], 0.08); }
+    for (const y of [0.45, 1.45]) yard.box(gw, 0.12, 0.06, '#8a6545', [cx, y, cz, 0, -a, 0]);
+    yard.box(gw * 1.1, 0.1, 0.05, '#8a6545', [cx, 0.95, cz, 0, -a, Math.atan2(1, gw) * (1)]);
+    lineCollider(F.gate0, F.side, F.gate0 + Math.cos(a) * gw, F.side + Math.sin(a) * gw, 0.16, 'wood'); }
+  for (const x of [F.gate0, F.gate1]) yard.box(0.16, 2.0, 0.16, '#6e5038', [x, 1.0, F.side]);
+  // the neighbours' fences: from house to house behind the front yards, and the white picket ones by the street
+  const nearSorted = [...nearHouses].sort((a, b) => a - b);
+  const runs = [[-SX, nearSorted[0] - 6.5]];
+  for (let i = 0; i < nearSorted.length - 1; i++) runs.push([nearSorted[i] + 6.5, nearSorted[i + 1] - 6.5]);
+  runs.push([nearSorted[nearSorted.length - 1] + 6.5, SX]);
+  for (const [a, b] of runs) {
+    const segs = [[a, b]];
+    for (const [x0, x1] of [[F.left, F.right]]) if (a < x1 && b > x0) { segs.length = 0; if (a < x0) segs.push([a, x0]); if (b > x1) segs.push([x1, b]); }
+    for (const [x0, x1] of segs) if (x1 - x0 > 0.5) fence(near, x0, 4.5, x1, 4.5, R);
+  }
+  for (let i = 0; i < 4; i++) prop('picket', F.left - 0.05, F.side + 1.1 + i * 2.15, Math.PI / 2);      // our side of the left neighbour's front fence: knock it down
+  for (const z of [F.side + 0.05, 18.05]) near.box(0.12, 1.1, 0.12, '#f1efe8', [F.left - 0.05, 0.55, z]);
+
+  // the neighbours: houses down our side and across the street, each with its driveway, mailbox and trash cans
+  const colours = [['#e8e1d0', '#5a5f66'], ['#c9d6dc', '#59504a'], ['#efe3b8', '#6a4b3a'], ['#d8c3a5', '#4e555d'], ['#bcd0b5', '#5d4b44'], ['#e6d2d2', '#555a61'], ['#d7d7cf', '#6b4a36']];
+  nearHouses.forEach((cx, i) => {
+    const [wall, roof] = colours[i % colours.length];
+    house(near, { x0: cx - 6.5, x1: cx + 6.5, z0: -1, z1: 8.0, wall, H: 2.8, roof, side: 1, door: cx - 2, windows: [cx - 4.6, cx + 0.4], garage: cx + 4.2 });
+    boxCollider(cx, 3.5, 6.5, 4.5, 0, 'wall');
+    prop('mailbox', cx + 1.6, 20.55, 0); prop('can', cx + 6.9, 20.6, R() * 6); prop('can', cx + 7.75, 20.62, R() * 6);
+    if (i % 2 === 0) { prop('gnome', cx - 3.5, 13.5 + R() * 2, R() * 6); prop('flamingo', cx - 1, 15 + R(), R() * 6); prop('flamingo', cx - 0.3, 15.6 + R(), R() * 6); }
+    else { prop('gnome', cx - 4.4, 14 + R() * 2, R() * 6); prop('gnome', cx + 0.5, 13 + R() * 2, R() * 6); }
+    bush(near, cx - 5.5, 8.7, 0.6, false, R); bush(near, cx - 3.2, 8.7, 0.55, true, R); bush(near, cx + 1.2, 8.7, 0.6, false, R);
+    circleCollider(cx - 5.5, 8.7, 0.5, 'bush'); circleCollider(cx - 3.2, 8.7, 0.45, 'bush'); circleCollider(cx + 1.2, 8.7, 0.5, 'bush');
+  });
+  farHouses.forEach((cx, i) => {
+    const [wall, roof] = colours[(i + 3) % colours.length];
+    house(far, { x0: cx - 6.5, x1: cx + 6.5, z0: 44, z1: 53, wall, H: 2.8, roof, side: -1, door: cx - 1.5, windows: [cx - 4.6, cx + 0.8], garage: cx + 4.2 });
+    prop('mailbox', cx + 1.4, 30.6, Math.PI); prop('can', cx + 6.9, 30.65, R() * 6); prop('can', cx + 7.7, 30.6, R() * 6);
+    if (i % 3 === 0) prop('gnome', cx - 3, 38 + R() * 3, R() * 6); else if (i % 3 === 1) { prop('flamingo', cx - 2, 37, R() * 6); prop('flamingo', cx - 1.4, 37.7, R() * 6); }
+    // a hedge to the next house
+    if (i < farHouses.length - 1) { const a = cx + 6.5, b = farHouses[i + 1] - 6.5; far.box(b - a, 1.2, 0.9, '#4f7a30', [(a + b) / 2, 0.6, 45.2], 0.05); }
+  });
+  far.box(farHouses[0] - 6.5 + SX, 1.2, 0.9, '#4f7a30', [(-SX + farHouses[0] - 6.5) / 2, 0.6, 45.2]);
+  far.box(SX - farHouses[farHouses.length - 1] - 6.5, 1.2, 0.9, '#4f7a30', [(SX + farHouses[farHouses.length - 1] + 6.5) / 2, 0.6, 45.2]);
+  boxCollider(0, 44.55, SX, 0.55, 0, 'bush');
+
+  // our mailbox, our trash cans (by the garage and out at the curb), and the lawn ornaments out front
+  prop('mailbox', 4.6, 20.5, 0); prop('mailbox', 18.6, 20.55, 0); prop('mailbox', -26, 20.55, 0);
+  prop('can', 14.35, 10.55, 0.3); prop('can', 15.2, 10.6, 1.2); prop('can', 6.9, 20.62, 2); prop('can', 7.75, 20.6, 0.4);
+  for (const [x, z] of [[-18, 14.5], [-14, 16.8], [-3, 13.6], [1.5, 15.8], [-10.5, 12.8], [-6.2, 15.2], [-22.5, 13.2]]) prop('gnome', x, z, R() * 6.28);
+  for (const [x, z] of [[-20, 16.5], [-19.2, 17.25], [-12, 14.2], [-11.25, 15.0], [2.8, 13.4], [3.55, 14.05], [-25.5, 16.8], [-1.2, 17.1]]) prop('flamingo', x, z, R() * 6.28);
+  prop('chair', 20.35, -9.1, -2.4); prop('ball', 22.35, -7.35, 0);
+
+  // street trees on the grass strips, the neighbours' trees, and a wall of trees behind the back fence
+  const treeAt = (P, C, x, z, s) => { tree(P, C, x, z, s, R); circleCollider(x, z, 0.32 * s, 'tree'); };
+  for (let x = -150; x <= 150; x += 19) {
+    if (!drives.some((r) => r.z1 >= L.curbN - 1 && x > r.x0 - 2 && x < r.x1 + 2) && Math.abs(x - 4.6) > 3) treeAt(near, canopy, x, 20.45, 0.85 + R() * 0.3);
+    if (!drives.some((r) => r.z0 <= L.curbF + 1 && x + 9 > r.x0 - 2 && x + 9 < r.x1 + 2)) treeAt(far, canopyFar, x + 9, 31.0 - 0.5, 0.85 + R() * 0.3);
+  }
+  for (let x = -60; x <= 64; x += 7 + R() * 3) tree(near, canopyFar, x, -28.5 - R() * 3, 1.1 + R() * 0.5, R);
+  for (let z = -22; z <= 2; z += 8) { tree(near, canopyFar, F.left - 4 - R() * 3, z, 1 + R() * 0.4, R); tree(near, canopyFar, F.right + 4 + R() * 3, z, 1 + R() * 0.4, R); }
+  treeAt(yard, canopy, 29.6, 6.6, 0.75);                     // the round tree in the right front of the backyard (map: bottom right)
+  bush(yard, -29.2, 1.5, 1.0, false, R); circleCollider(-29.2, 1.5, 0.9, 'bush');
+  bush(yard, -9.9, -14.6, 1.0, false, R); circleCollider(-9.9, -14.6, 0.9, 'bush');
+  bush(yard, 32.4, -1.2, 0.9, false, R); circleCollider(32.4, -1.2, 0.8, 'bush');
+
+  // the big tree in the middle of the loop
+  { const T0 = L.tree;
+    yard.cyl(0.55, 0.85, 4.2, '#5b4130', [T0.x, 2.1, T0.z], 10);
+    for (const [a, l] of [[0.4, 2.4], [2.3, 2.1], [4.2, 2.6]]) yard.cyl(0.16, 0.32, l, '#5b4130', [T0.x + Math.cos(a) * 0.9, 3.9, T0.z + Math.sin(a) * 0.9, Math.sin(a) * 0.7, 0, -Math.cos(a) * 0.7], 7);
+    for (let k = 0; k < 11; k++) { const a = k * 2.4, r = k ? 2.2 + R() * 2.3 : 0; canopy.ball(2.4 + R() * 1.4, ['#55822f', '#6b9536', '#7da33d', '#8fb045'][k % 4], [T0.x + Math.cos(a) * r, 5.6 + R() * 2.2, T0.z + Math.sin(a) * r], 1, 0.06); }
+    for (const [a, r] of [[0.5, 1.2], [2.6, 1.0], [4.5, 1.1]]) yard.cyl(0.08, 0.22, 1.4, '#5b4130', [T0.x + Math.cos(a) * r, 0.2, T0.z + Math.sin(a) * r, 0, 0, Math.PI / 2 - 0.15], 6);
+    circleCollider(T0.x, T0.z, 0.85, 'tree'); }
+
+  // the shed, with boards leaning on its side and a bucket by the door
+  { const S = L.shed;
+    yard.box(S.w, 2.2, S.d, '#a57c52', [S.x, 1.1, S.z], 0.04);
+    for (let k = 0; k < 14; k++) yard.box(0.02, 2.1, S.d + 0.02, '#8d6844', [S.x - S.w / 2 + 0.25 * (k + 1), 1.08, S.z]);
+    yard.add(gableRoof(S.w, S.d, 1.0, 0.3), '#5e5550', place(S.x, 2.2, S.z, 0, Math.PI / 2, 0));
+    for (const dx of [-0.48, 0.48]) {
+      yard.box(0.92, 1.85, 0.05, '#946e48', [S.x + dx, 0.95, S.z + S.d / 2 + 0.03]);
+      yard.box(1.1, 0.07, 0.03, '#7a5838', [S.x + dx, 0.95, S.z + S.d / 2 + 0.07, 0, 0, Math.sign(dx) * 1.1]);
+    }
+    for (let k = 0; k < 3; k++) yard.box(0.22, 2.0, 0.04, '#a88a64', [S.x + S.w / 2 + 0.25 + k * 0.08, 0.95, S.z + 0.6 + k * 0.28, -0.0, 0, -0.18 - k * 0.04]);
+    yard.cyl(0.18, 0.14, 0.34, '#9aa0a4', [S.x + 1.2, 0.17, S.z + S.d / 2 + 0.45], 10);
+    // the little red wagon beside it
+    yard.box(0.9, 0.22, 0.5, '#c0322a', [S.x - 3.0, 0.32, S.z + 2.0, 0, 0.5, 0]);
+    for (const [ox, oz] of [[-0.32, -0.22], [0.32, -0.22], [-0.32, 0.22], [0.32, 0.22]]) yard.cyl(0.1, 0.1, 0.06, '#222', place(S.x - 3.0 + ox * Math.cos(0.5) + oz * Math.sin(0.5), 0.1, S.z + 2.0 - ox * Math.sin(0.5) + oz * Math.cos(0.5), 0, 0.5, Math.PI / 2), 10);
+    yard.box(0.6, 0.03, 0.03, '#333', [S.x - 3.55, 0.32, S.z + 2.35, 0, 0.5 + 0.6, -0.4]);
+    boxCollider(S.x, S.z, S.w / 2 + 0.1, S.d / 2 + 0.1, 0, 'wood');
+    boxCollider(S.x - 3.0, S.z + 2.0, 0.5, 0.3, -0.5, 'metal'); }
+
+  // the swing set: an A-frame each end, the top bar, two swings
+  { const W0 = L.swing, half = 2.3, top = 2.25;
+    for (const sx of [-half, half]) for (const sz of [-0.95, 0.95]) {
+      const fx = W0.x + sx * 1.08, fz = W0.z + sz;
+      const from = new THREE.Vector3(fx, 0, fz), to = new THREE.Vector3(W0.x + sx, top, W0.z), mid = from.clone().add(to).multiplyScalar(0.5), dir = to.clone().sub(from);
+      const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+      yard.add(new THREE.CylinderGeometry(0.045, 0.05, dir.length(), 8), '#c3c7cb', new THREE.Matrix4().compose(mid, q, new THREE.Vector3(1, 1, 1)));
+      circleCollider(fx, fz, 0.12, 'metal');
+    }
+    yard.cyl(0.055, 0.055, half * 2 + 0.3, '#c3c7cb', [W0.x, top, W0.z, 0, 0, Math.PI / 2], 10);
+    for (const sx of [-half - 0.15, half + 0.15]) yard.box(0.16, 0.16, 0.16, '#c8302a', [W0.x + sx, top, W0.z]);
+    for (const dx of [-0.9, 0.9]) {
+      for (const dz of [-0.2, 0.2]) yard.cyl(0.008, 0.008, 1.7, '#444', [W0.x + dx, top - 0.85, W0.z + dz], 4);
+      yard.box(0.5, 0.05, 0.45, '#2f63b8', [W0.x + dx, top - 1.72, W0.z]);
+    } }
+
+  // the clothesline posts and the line (the laundry is props.js's: you can drive through it)
+  { const C = L.line;
+    for (const x of [C.x0, C.x1]) { yard.cyl(0.06, 0.07, C.h + 0.2, '#7b5a3e', [x, (C.h + 0.2) / 2, C.z], 8); yard.box(0.08, 0.08, 0.9, '#7b5a3e', [x, C.h + 0.1, C.z]); circleCollider(x, C.z, 0.12, 'wood'); }
+    for (const dz of [-0.3, 0.3]) yard.cyl(0.006, 0.006, C.x1 - C.x0, '#e8e4da', [(C.x0 + C.x1) / 2, C.h + 0.05, C.z + dz, 0, 0, Math.PI / 2], 3); }
+
+  // the kiddie pool: a blue inflatable ring with yellow flowers, and water in it
+  { const P0 = L.pool;
+    yard.add(new THREE.CylinderGeometry(P0.r, P0.r, 0.42, 28, 1, true), '#3c8fd6', place(P0.x, 0.21, P0.z));
+    yard.add(new THREE.TorusGeometry(P0.r, 0.09, 6, 28), '#6fb8f0', place(P0.x, 0.42, P0.z, Math.PI / 2, 0, 0));
+    yard.add(new THREE.CircleGeometry(P0.r, 28), '#2f78bd', place(P0.x, 0.01, P0.z, -Math.PI / 2, 0, 0));
+    for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; yard.ball(0.09, '#f2cf32', [P0.x + Math.cos(a) * (P0.r + 0.01), 0.22, P0.z + Math.sin(a) * (P0.r + 0.01)], 0); }
+    const water = new THREE.Mesh(new THREE.CircleGeometry(P0.r - 0.05, 28), new THREE.MeshLambertMaterial({ color: '#7fd0ee', transparent: true, opacity: 0.82, emissive: '#1d4d66' }));
+    water.rotation.x = -Math.PI / 2; water.position.set(P0.x, 0.33, P0.z); scene.add(water); out.poolWater = water;
+    circleCollider(P0.x, P0.z, P0.r + 0.08, 'pool'); }
+
+  // the puddles' water: brown at the edges, sky in the middle, with a few glints of low sun
+  const wet = canvasTex(256, 256, (g) => {
+    const blob = (r) => { g.beginPath(); for (let a = 0; a < 6.29; a += 0.1) { const q = r * (1 + 0.09 * Math.sin(a * 3 + 1) + 0.06 * Math.sin(a * 5 + 2)); g.lineTo(128 + Math.cos(a) * q, 128 + Math.sin(a) * q); } g.closePath(); };
+    for (const [r, c] of [[110, 'rgba(58,43,30,.5)'], [102, 'rgba(82,66,50,.75)'], [94, '#6f665a'], [84, '#7f8683']]) { blob(r); g.fillStyle = c; g.fill(); }
+    blob(76); g.save(); g.clip(); const s = g.createLinearGradient(40, 40, 210, 220); s.addColorStop(0, '#dfe3d8'); s.addColorStop(0.45, '#9fb8c1'); s.addColorStop(1, '#6d8790'); g.fillStyle = s; g.fillRect(0, 0, 256, 256);
+    g.lineCap = 'round'; for (let i = 0; i < 12; i++) { g.strokeStyle = i % 3 ? 'rgba(255,246,220,.5)' : 'rgba(70,60,50,.3)'; g.lineWidth = 1.5 + R() * 3; const x = 60 + R() * 110, y = 60 + R() * 130; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 18, y - 5, x + 30 + R() * 25, y); g.stroke(); } g.restore();
+  });
+  const pmat = new THREE.MeshBasicMaterial({ map: wet, transparent: true });
+  for (const p of puddles) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(p.r * 2.35, p.r * 2.2), pmat);
+    m.rotation.x = -Math.PI / 2; m.renderOrder = 2; m.rotation.z = R() * 3; m.position.set(p.x, heightAt(p.x, p.z) + 0.075, p.z); scene.add(m);
+  }
+
+  // a line of far-off trees all the way round, so the world does not just stop
+  { const far = canvasTex(1024, 128, (g) => { for (const [y, c, r] of [[62, '#b3b27c', 26], [84, '#98a062', 24]]) { g.fillStyle = c; g.fillRect(0, y + 8, 1024, 128); for (let x = 0; x < 1024 + r; x += 13) { g.beginPath(); g.arc(x % 1024, y + Math.sin(x * 0.7) * 9 + R() * 12, r * (0.5 + R() * 0.6), 0, 7); g.fill(); } } }, { repeat: [5, 1] });
+    far.wrapT = THREE.ClampToEdgeWrapping;
+    const fm = new THREE.MeshBasicMaterial({ map: far, alphaTest: 0.5, fog: false, side: THREE.DoubleSide });
+    for (const [x, z, w, ry] of [[0, -66, 420, 0], [0, 104, 420, 0], [-196, 18, 190, Math.PI / 2], [196, 18, 190, Math.PI / 2]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 15), fm); m.position.set(x, 6.5, z); m.rotation.y = ry; scene.add(m); } }
+
+  // the canopies fade around the kart when the camera looks straight down, so you can see it under a tree
+  const cmat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const fade = { uKart: { value: new THREE.Vector3() }, uFade: { value: 0 } };
+  cmat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, fade);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <fog_vertex>', '#include <fog_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; uniform vec3 uKart; uniform float uFade; float leaf = 1.0;\nfloat lh(vec3 p) { p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }\nfloat ln(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(lh(i), lh(i + vec3(1,0,0)), f.x), mix(lh(i + vec3(0,1,0)), lh(i + vec3(1,1,0)), f.x), f.y), mix(mix(lh(i + vec3(0,0,1)), lh(i + vec3(1,0,1)), f.x), mix(lh(i + vec3(0,1,1)), lh(i + vec3(1,1,1)), f.x), f.y), f.z); }')
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+      leaf = 0.8 + 0.2 * smoothstep(0.25, 0.7, ln(vWp * 6.5)) + 0.22 * ln(vWp * 1.7);
+      if (uFade > 0.0) { float d = distance(vWp.xz, uKart.xz); float k = uFade * (1.0 - smoothstep(4.0, 7.5, d));
+        vec2 c = floor(gl_FragCoord.xy); if (fract((c.x + c.y * 2.0) / 4.0) < k * 1.0 || (k > 0.6 && mod(c.x + c.y, 2.0) < 1.0)) discard; }`)
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vec3(leaf * 1.06, leaf, leaf * 0.85);');
+  };
+  out.canopyFade = fade;
+  for (const [P, m] of [[near, mat], [far, mat], [yard, mat]]) scene.add(P.blocks(m));
+  scene.add(canopy.blocks(cmat), canopyFar.blocks(cmat));
+  return out;
+}
+
+// ---------------------------------------------------------------- the painted backyard
+const GREEN = '#7d9440', GREENS = ['#71883a', '#889f4a', '#768d3c', '#8fa450', '#6c8237', '#9aab58', '#a3a758'];      // a lawn at the end of a dry summer day
+function specks(g, W, H, R, n, cols, s) {
+  for (let i = 0; i < n; i++) { g.fillStyle = cols[i % cols.length]; g.fillRect(R() * W, R() * H, s * (0.5 + R()), s * (0.5 + R())); }
+}
+function paintGround(g, W, H, ppm, R) {
+  const X = (x) => (x - G.x0) * ppm, Z = (z) => (z - G.z0) * ppm;
+  g.fillStyle = GREEN; g.fillRect(0, 0, W, H);
+  // mowing stripes
+  for (let i = 0; i < 40; i++) { g.fillStyle = i % 2 ? 'rgba(255,255,190,.035)' : 'rgba(20,50,0,.04)'; g.fillRect(i * W / 40, 0, W / 40, H); }
+  specks(g, W, H, R, Math.round(W * H / 6), GREENS, ppm / 9);
+  const path = (pts, closed) => { g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(X(p.x), Z(p.z)) : g.moveTo(X(p.x), Z(p.z)))); if (closed) g.closePath(); };
+  const offsetPath = (pts, closed, off) => { g.beginPath(); pts.forEach((p, i) => { const x = X(p.x - p.tz * off), y = Z(p.z + p.tx * off); i ? g.lineTo(x, y) : g.moveTo(x, y); }); if (closed) g.closePath(); };
+  g.lineJoin = g.lineCap = 'round';
+  for (const [pts, closed, w] of [[track, true, L.trackW], [spur, false, L.spurW]]) {
+    path(pts, closed); g.strokeStyle = 'rgba(110,86,46,.55)'; g.lineWidth = (w + 1.1) * ppm; g.stroke();
+    path(pts, closed); g.strokeStyle = '#8f7352'; g.lineWidth = w * ppm; g.stroke();
+  }
+  // the bare patches under the swings
+  g.fillStyle = '#8f7352';
+  for (const dx of [-0.9, 0.9]) { g.beginPath(); g.ellipse(X(L.swing.x + dx), Z(L.swing.z + 0.6), 0.9 * ppm, 0.55 * ppm, 0, 0, 7); g.fill(); }
+  // dirt grain, clipped to the dirt
+  g.save();
+  path(track, true); g.lineWidth = L.trackW * ppm; g.strokeStyle = '#000';
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const m = cv.getContext('2d');
+  m.lineJoin = m.lineCap = 'round'; m.strokeStyle = '#fff';
+  for (const [pts, closed, w] of [[track, true, L.trackW], [spur, false, L.spurW]]) { m.beginPath(); pts.forEach((p, i) => (i ? m.lineTo(X(p.x), Z(p.z)) : m.moveTo(X(p.x), Z(p.z)))); if (closed) m.closePath(); m.lineWidth = w * ppm; m.stroke(); }
+  m.globalCompositeOperation = 'source-atop';
+  m.fillStyle = '#8f7352'; m.fillRect(0, 0, W, H);
+  for (let i = 0; i < 500; i++) { m.fillStyle = i % 2 ? 'rgba(180,142,96,.13)' : 'rgba(80,54,30,.12)'; m.beginPath(); m.ellipse(R() * W, R() * H, ppm * (0.4 + R() * 1.6), ppm * (0.3 + R() * 0.7), R() * 3, 0, 7); m.fill(); }
+  specks(m, W, H, R, Math.round(W * H / 9), ['#7e6243', '#a08463', '#705638', '#ab8f6d', '#876b4a'], ppm / 9);
+  // old wheel ruts along the loop
+  m.lineWidth = ppm * 0.22;
+  for (const off of [-1.3, -0.7, 0.6, 1.25]) { offsetPath(track, true, off + (R() - 0.5) * 0.2); m.strokeStyle = 'rgba(85,55,30,.5)'; m.beginPath(); track.forEach((p, i) => { const x = X(p.x - p.tz * off), y = Z(p.z + p.tx * off); i ? m.lineTo(x, y) : m.moveTo(x, y); }); m.closePath(); m.stroke(); }
+  g.drawImage(cv, 0, 0);
+  g.restore();
+  // the mud: darker and wetter, a little wider than the track
+  const mudPts = track.filter((p) => p.s > mudA - 2 && p.s < mudB + 2);
+  path(mudPts, false); g.strokeStyle = 'rgba(70,46,28,.55)'; g.lineWidth = (L.trackW + 2.2) * ppm; g.stroke();
+  path(mudPts, false); g.strokeStyle = '#4b3826'; g.lineWidth = (L.trackW + 0.6) * ppm; g.stroke();
+  for (let i = 0; i < 260; i++) {
+    const p = mudPts[Math.floor(R() * mudPts.length)], off = (R() - 0.5) * (L.trackW + 1);
+    g.fillStyle = ['#3f2f20', '#5d4730', '#35271a', '#69523a'][i % 4];
+    g.beginPath(); g.ellipse(X(p.x - p.tz * off), Z(p.z + p.tx * off), ppm * (0.15 + R() * 0.5), ppm * (0.1 + R() * 0.3), R() * 3, 0, 7); g.fill();
+  }
+  for (const p of puddles) { g.fillStyle = '#33271b'; g.beginPath(); g.ellipse(X(p.x), Z(p.z), (p.r + 0.35) * ppm, (p.r + 0.2) * ppm, 0, 0, 7); g.fill(); }
+  // worn grass where karts have cut the corners before (as in the map)
+  g.strokeStyle = 'rgba(120,98,52,.35)'; g.lineWidth = ppm * 0.25;
+  for (let k = 0; k < 3; k++) { g.beginPath(); g.ellipse(X(21 + k * 0.6), Z(-6.5), (7.5 + k * 0.5) * ppm, (5.2 + k * 0.4) * ppm, 0.1, 0, Math.PI * 2); g.stroke(); }
+}
+
+// ---------------------------------------------------------------- shapes for the buildings, fences and trees
+function house(P, o) {
+  const w = o.x1 - o.x0, d = o.z1 - o.z0, cx = (o.x0 + o.x1) / 2, cz = (o.z0 + o.z1) / 2, H = o.H, f = o.side > 0 ? o.z1 : o.z0, s = o.side;
+  P.box(w, H, d, o.brick ? '#95574a' : o.wall, [cx, H / 2, cz]);
+  if (o.brick) for (let y = 0.15; y < H; y += 0.16) P.box(w + 0.01, 0.012, d + 0.01, '#7f493c', [cx, y, cz]);       // the mortar lines
+  P.box(w + 0.05, 0.25, d + 0.05, '#8f8a84', [cx, 0.12, cz]);                                                       // the foundation
+  P.box(w + 0.7, 0.14, d + 0.7, '#f1eee6', [cx, H + 0.02, cz]);                                                     // the eaves
+  P.add(hipRoof(w, d, Math.min(3, d * 0.38)), o.roof, place(cx, H + 0.08, cz));
+  P.box(0.9, 1.3, 0.9, o.brick ? '#9c4634' : '#8b7f76', [cx - w * 0.2, H + 2.6, cz - d * 0.1]);                     // the chimney
+  for (const x of o.windows) {
+    P.box(1.35, 1.15, 0.08, '#f4f1ea', [x, H * 0.55, f + s * 0.03]);
+    P.box(1.15, 0.95, 0.1, '#3a5168', [x, H * 0.55, f + s * 0.05]);
+    P.box(0.05, 0.95, 0.12, '#f4f1ea', [x, H * 0.55, f + s * 0.06]);
+    for (const sx of [-0.85, 0.85]) P.box(0.34, 1.2, 0.08, '#2b3a5c', [x + sx, H * 0.55, f + s * 0.05]);
+  }
+  P.box(1.0, 2.1, 0.1, '#f6f3ec', [o.door, 1.05, f + s * 0.04]); P.box(0.4, 0.5, 0.12, '#3a5168', [o.door, 1.55, f + s * 0.05]);
+  if (o.garage) { P.box(3.0, 2.2, 0.1, '#f3f1ea', [o.garage, 1.1, f + s * 0.05]); for (let y = 0.5; y < 2.2; y += 0.5) P.box(3.0, 0.03, 0.12, '#cfcbc0', [o.garage, y, f + s * 0.06]); }
+}
+function garage(P, g, wall) {
+  const w = g.x1 - g.x0, d = g.z1 - g.z0, cx = (g.x0 + g.x1) / 2, cz = (g.z0 + g.z1) / 2, H = 2.75;
+  P.box(w, H, d, wall, [cx, H / 2, cz]);
+  for (let y = 0.15; y < H; y += 0.16) P.box(w + 0.01, 0.012, d + 0.01, '#7f493c', [cx, y, cz]);
+  P.box(w + 0.05, 0.25, d + 0.05, '#8f8a84', [cx, 0.12, cz]);
+  P.box(w + 0.7, 0.14, d + 0.7, '#f1eee6', [cx, H + 0.02, cz]);
+  P.add(hipRoof(w, d, 2.1), '#75513f', place(cx, H + 0.08, cz));
+  const dw = w - 2.2;
+  P.box(dw + 0.3, 2.35, 0.08, '#e9e6de', [cx, 1.18, g.z1 + 0.03]);
+  P.box(dw, 2.2, 0.1, '#f6f4ee', [cx, 1.1, g.z1 + 0.05]);
+  for (let y = 0.55; y < 2.2; y += 0.55) P.box(dw, 0.035, 0.12, '#d6d2c8', [cx, y, g.z1 + 0.06]);
+  for (let k = 0; k < 4; k++) P.box(dw / 4 - 0.25, 0.3, 0.12, '#405870', [cx - dw / 2 + (k + 0.5) * dw / 4, 1.85, g.z1 + 0.065]);
+}
+function fence(P, ax, az, bx, bz, R) {
+  const dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz), a = Math.atan2(dz, dx), H = 1.75;
+  const ux = dx / l, uz = dz / l;
+  const n = Math.max(1, Math.round(l / 0.17));
+  for (let k = 0; k < n; k++) { const t = (k + 0.5) / n * l; P.box(0.155, H - R() * 0.04, 0.035, '#947a5e', [ax + ux * t, H / 2, az + uz * t, 0, -a, 0], 0.1); }
+  for (const y of [0.35, 1.45]) P.box(l, 0.09, 0.05, '#7b6249', [ax + dx / 2 - uz * 0.04, y, az + dz / 2 + ux * 0.04, 0, -a, 0]);
+  for (let t = 0; t <= l + 0.01; t += 2.4) P.box(0.11, H + 0.08, 0.11, '#6f573f', [ax + ux * Math.min(t, l), (H + 0.08) / 2, az + uz * Math.min(t, l), 0, -a, 0]);
+  lineCollider(ax, az, bx, bz, 0.16, 'wood');
+}
+function tree(P, C, x, z, s, R) {
+  P.cyl(0.2 * s, 0.32 * s, 3 * s, '#5d4331', [x, 1.5 * s, z], 7);
+  for (let k = 0; k < 6; k++) { const a = k * 2.1 + R(), r = k ? (0.9 + R() * 0.8) * s : 0; C.ball((1.3 + R() * 0.7) * s, ['#5f8c33', '#77a03b', '#8bb043', '#6b9637'][k % 4], [x + Math.cos(a) * r, (3.6 + R() * 1.2) * s, z + Math.sin(a) * r], 1, 0.08); }
+}
+function bush(P, x, z, r, pink, R) {
+  for (let k = 0; k < 3; k++) P.ball(r * (0.8 + R() * 0.35), k % 2 ? '#4f7f2e' : '#5d8f35', [x + (R() - 0.5) * r, r * 0.65, z + (R() - 0.5) * r * 0.6], 1, 0.08);
+  if (pink) for (let k = 0; k < 6; k++) P.ball(r * 0.14, '#ef8fb0', [x + (R() - 0.5) * r * 1.3, r * (0.7 + R() * 0.6), z + (R() - 0.2) * r * 0.8], 0);
+}
