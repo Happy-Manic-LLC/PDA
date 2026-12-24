@@ -81,6 +81,8 @@ export const roots = []; export const rootSpots = [14, 78, 116, 160, 236, 262, 3
 const Q = { x: -16, z: -170, a: 60, b: 27 }; export const TOP = 13.5;
 // how far outside the pit's floor a point is, along the line from its middle (negative = on the floor)
 export const pit = (x, z) => { const dx = x - Q.x, dz = z - Q.z, r = Math.hypot(dx / Q.a, dz / Q.b); return r < 1e-3 ? -26 : (r - 1) * Math.hypot(dx, dz) / r; };
+// on one of the two hill climbs (only there does a slope beat the engine)
+export const climbing = (x, z) => climbs.some((c) => { const u = (x - c.x) * c.tx + (z - c.z) * c.tz; return u > -3 && u < c.l + 1 && Math.abs(-(x - c.x) * c.tz + (z - c.z) * c.tx) < c.hw + 1.4; });
 export const pond = { x: -7.6, z: -162.5, rx: 10, rz: 5, y: -3.0 };
 export const climbs = [[-61, -187.4, -58.5, -207.2], [29, -187.2, 35, -206.2]].map(([x, z, x1, z1]) => { const l = Math.hypot(x1 - x, z1 - z); return { x, z, tx: (x1 - x) / l, tz: (z1 - z) / l, l, hw: 3.3 }; });
 export const piles = [{ x: -24, z: -190, r: 4.2, h: 2.3, a: 1 }, { x: 13.5, z: -187.5, r: 4.4, h: 2.5, a: 1 }, { x: 28.6, z: -164.6, r: 2.8, h: 1.5, a: 1 }, { x: -48, z: -165.5, r: 3, h: 1.5, a: 1 }];

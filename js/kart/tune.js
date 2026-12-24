@@ -43,6 +43,8 @@ export const DEFAULTS = {
     bump: 1.0,            // how much bumps and curbs kick the body
   },
   jump: {
+    grab: 0.35,           // how much a landing bites: 0 lets it slide on, 1 grips at once
+    air: 1.0,             // how much you can turn it in the air
     height: 1.0,          // launch strength off the jumps (1 = the ramps as they are)
     noseDip: 0.5,         // how fast the nose drops in the air
     gravity: 15,          // a little more than real, so jumps feel snappy
@@ -62,7 +64,7 @@ export const DEFAULTS = {
     shudder: 1.0,         // how much the kart shakes near the red
   },
   woods: { roots: 1.0, creek: 1.0 },                     // how big the roots are, how hard the creek drags
-  berm: { hold: 1.0, burst: 3.2 },                      // how strongly a bank holds the kart to its line; the kick coming out (m/s)
+  berm: { hold: 1.0, slide: 1.0, burst: 2.8 },          // how strongly a bank steers the kart round; how far the back end kicks out on it; the kick coming out (m/s)
   trash: { bits: 1.0, power: 1.0 },                     // how much trash is in a can, how hard it flies
   quarry: { hill: 1.25, smash: 7, spray: 1.0 },          // how hard the steep hills pull you back; speed needed to break the gate; how much gravel flies
   sound: { volume: 0.8, engine: 1.0, burnout: 1.0, squeal: 0.5, turbo: 1.0, nature: 1.0, echo: 1.0, spray: 1.0, chain: 1.0, recorded: true },   // recorded: the placeholder recordings, where they are there
@@ -133,6 +135,7 @@ export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onCh
   wo.add(T.woods, 'roots', 0, 2.5, 0.01).name('Roots: how big');
   wo.add(T.woods, 'creek', 0, 4, 0.01).name('Creek: how hard it drags');
   wo.add(T.berm, 'hold', 0, 2.5, 0.01).name('Berms: how hard they hold');
+  wo.add(T.berm, 'slide', 0, 2.5, 0.01).name('Berms: back end kicks out');
   wo.add(T.berm, 'burst', 0, 10, 0.1).name('Berms: kick coming out');
   wo.add(T.quarry, 'hill', 0.4, 2, 0.01).name('Steep hills pull back');
   wo.add(T.quarry, 'smash', 0, 16, 0.1).name('Speed to smash the gate');
@@ -156,6 +159,8 @@ export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onCh
   su.add(T.susp, 'bump', 0, 3, 0.01).name('Bump kick');
   const j = f('Jumps', true);
   j.add(T.jump, 'height', 0, 2.5, 0.01).name('Jump height');
+  j.add(T.jump, 'grab', 0, 1, 0.01).name('Landing grip');
+  j.add(T.jump, 'air', 0, 3, 0.01).name('Turning in the air');
   j.add(T.jump, 'noseDip', 0, 2, 0.01).name('Nose dip in the air');
   j.add(T.jump, 'gravity', 6, 30, 0.1).name('Gravity');
   const c = f('Camera', true);

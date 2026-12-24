@@ -136,6 +136,7 @@ export function buildProps(scene, on = {}) {
     if (rel > 0) {
       const can = o.kind === 'can', turbo = (k.boost || 0) > 0.4, J = 1.25 * rel * o.K.m * (can && turbo ? 1.55 : 1), up = can && turbo ? 0.62 : Math.min(0.5, 0.16 + rel * 0.02);
       if (can) o.flung = turbo ? 1.25 : 1;
+      if (o.kind === 'mailbox' && rel > 2.2 && !o.burst) { o.burst = true; trash.spill(o.p.x, heightAt(o.p.x, o.p.z), o.p.z, nx, nz, rel * 0.8 * on.T.trash.power * (turbo ? 1.2 : 1), Math.round((10 + rel * 0.95 + (turbo ? 6 : 0)) * on.T.trash.bits), POST, 0.45); on.mail?.(rel, o.p.x, o.p.z); }
       if (can && rel > 2.2) burst(o, nx, nz, rel, turbo);
       r.set(px - nx * o.K.r - o.p.x, Math.max(-o.K.hy, Math.min(o.K.hy, k.y + 0.27 - o.p.y)), pz - nz * o.K.r - o.p.z);
       r.x += (Math.random() - 0.5) * 0.08; r.z += (Math.random() - 0.5) * 0.08;
@@ -195,12 +196,22 @@ const BITS = {
   bottle: { n: 15, m: 0.35, r: 0.06, hy: 0.14, pts: [...ring(0.045, -0.12, 4), [0.018, 0.16, 0], [-0.018, 0.16, 0], [0, 0.03, 0.045], [0, 0.03, -0.045]], i: [0.0035, 0.0006, 0.0035], e: 0.38, air: 0.15, snd: 'glass' },
   peel: { n: 8, m: 0.08, r: 0.09, hy: 0.04, pts: [[0.12, -0.03, 0], [-0.06, -0.03, 0.1], [-0.06, -0.03, -0.1], [0, 0.05, 0]], i: [0.0005, 0.0008, 0.0005], e: 0.08, air: 0.5, snd: 'paper' },
   pizza: { n: 9, m: 0.25, r: 0.2, hy: 0.03, pts: T4(0.2, 0.025, 0.2), i: [0.004, 0.008, 0.004], e: 0.15, air: 0.7, snd: 'paper' },
+  letter: { n: 34, m: 0.03, r: 0.12, hy: 0.02, pts: T4(0.11, 0.004, 0.065), i: [0.0002, 0.0004, 0.0002], e: 0.05, air: 2.6, flat: true, snd: 'paper' },
+  flyer: { n: 18, m: 0.03, r: 0.13, hy: 0.02, pts: T4(0.1, 0.006, 0.13), i: [0.0002, 0.0004, 0.0002], e: 0.05, air: 2.9, flat: true, snd: 'paper' },
+  magazine: { n: 6, m: 0.2, r: 0.13, hy: 0.02, pts: T4(0.1, 0.012, 0.135), i: [0.001, 0.002, 0.001], e: 0.08, air: 1.1, flat: true, snd: 'paper' },
+  parcel: { n: 5, m: 0.5, r: 0.12, hy: 0.07, pts: [...T4(0.12, 0.065, 0.09), ...T4(-0.12, 0.065, 0.09).map(([x, y, z]) => [x, -y, z])], i: [0.003, 0.004, 0.003], e: 0.2, air: 0.2, snd: 'paper' },
   shoe: { n: 8, m: 0.4, r: 0.11, hy: 0.06, pts: [[0.045, -0.05, 0.14], [-0.045, -0.05, 0.14], [0.04, -0.05, -0.13], [-0.04, -0.05, -0.13], [0, 0.08, -0.1], [0, 0.02, 0.1]], i: [0.004, 0.004, 0.002], e: 0.2, air: 0.15, snd: 'paper' },
 };
+// the mail: envelopes, flyers in loud colours, a magazine or two, now and then a small parcel. Paper planes about on the way down
+const POST = [...'eeeeeeeeeeee'].map(() => 'letter').concat([...'ffffff'].map(() => 'flyer'), ['magazine', 'magazine', 'parcel']);
 const MIX = [...'pppppppppp'].map(() => 'paper').concat(['bag', 'bag', 'bag', 'tin', 'tin', 'tin', 'tin', 'tin', 'tin', 'bottle', 'bottle', 'bottle', 'bottle', 'peel', 'peel', 'pizza', 'pizza', 'shoe', 'shoe']);
 function bitShape(kind) {
   const P = new Parts(), lumpy = (r, det, col, k, sy = 1) => { const g = new THREE.IcosahedronGeometry(r, det), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const h = Math.sin(p.getX(i) * 91 + p.getY(i) * 57 + p.getZ(i) * 73) * 43758.5, q = 1 - k * (h - Math.floor(h)); p.setXYZ(i, p.getX(i) * q, p.getY(i) * q * sy, p.getZ(i) * q); } g.computeVertexNormals(); P.add(g, col, null); };
-  if (kind === 'paper') lumpy(0.078, 0, '#f3efe2', 0.42); else if (kind === 'bag') { lumpy(0.2, 1, '#26282b', 0.24, 0.85); P.add(new THREE.ConeGeometry(0.05, 0.1, 5), '#1b1c1f', place(0.02, 0.17, 0.02, Math.PI, 0, 0)); }
+  if (kind === 'letter') { P.box(0.22, 0.006, 0.13, '#f6f1e4', [0, 0, 0]); for (const s of [-1, 1]) { P.box(0.028, 0.0015, 0.032, '#c93a2c', [0.09, s * 0.004, -0.042]); for (let k = 0; k < 3; k++) P.box(0.08 - k * 0.014, 0.0015, 0.007, '#4a4d57', [-0.005, s * 0.004, 0.0 + k * 0.018]); P.box(0.05, 0.0015, 0.006, '#7d808a', [-0.075, s * 0.004, -0.05]); } }
+  else if (kind === 'flyer') { P.box(0.2, 0.004, 0.27, '#ffffff', [0, 0, 0]); for (const s of [-1, 1]) { P.box(0.17, 0.001, 0.055, '#2a1c14', [0, s * 0.003, -0.085]); P.box(0.15, 0.001, 0.09, '#fff6d8', [0, s * 0.003, 0.0]); P.box(0.17, 0.001, 0.02, '#2a1c14', [0, s * 0.003, 0.095]); } }
+  else if (kind === 'magazine') { P.box(0.2, 0.022, 0.27, '#f3efe6', [0, 0, 0]); P.box(0.204, 0.003, 0.274, '#2f63b8', [0, 0.012, 0]); P.box(0.204, 0.003, 0.274, '#c23b56', [0, -0.012, 0]); P.box(0.17, 0.001, 0.05, '#ffd23a', [0, 0.0145, -0.095]); P.box(0.12, 0.001, 0.12, '#f0c9a4', [0.01, 0.0145, 0.03]); }
+  else if (kind === 'parcel') { P.box(0.24, 0.13, 0.18, '#b98d5b', [0, 0, 0]); P.box(0.245, 0.133, 0.028, '#dcc08e', [0, 0, 0]); P.box(0.08, 0.002, 0.05, '#f6f1e4', [0.06, 0.0665, 0.045]); }
+  else if (kind === 'paper') lumpy(0.078, 0, '#f3efe2', 0.42); else if (kind === 'bag') { lumpy(0.2, 1, '#26282b', 0.24, 0.85); P.add(new THREE.ConeGeometry(0.05, 0.1, 5), '#1b1c1f', place(0.02, 0.17, 0.02, Math.PI, 0, 0)); }
   else if (kind === 'tin') { P.cyl(0.035, 0.035, 0.125, '#ffffff', [0, 0, 0], 8); for (const s of [-1, 1]) P.cyl(s > 0 ? 0.026 : 0.035, s > 0 ? 0.035 : 0.026, 0.012, '#c9cdd0', [0, s * 0.068, 0], 8); }
   else if (kind === 'bottle') { P.cyl(0.043, 0.043, 0.16, '#5c2e18', [0, -0.045, 0], 8); P.cyl(0.016, 0.042, 0.075, '#5c2e18', [0, 0.072, 0], 8); P.cyl(0.017, 0.016, 0.055, '#6d3a20', [0, 0.135, 0], 8); P.cyl(0.0445, 0.0445, 0.065, '#d3302a', [0, -0.05, 0], 8); P.cyl(0.0448, 0.0448, 0.014, '#f3ead6', [0, -0.05, 0], 8); }
   else if (kind === 'peel') { for (let k = 0; k < 4; k++) { const a = k * 1.571; P.tube([[0, 0.045, 0], [Math.cos(a) * 0.055, 0.035, Math.sin(a) * 0.055], [Math.cos(a) * 0.115, -0.024, Math.sin(a) * 0.115]], 0.017, k % 2 ? '#e9c437' : '#f0d560', false, 4, 4); } P.cyl(0.008, 0.012, 0.04, '#7a5f22', [0, 0.07, 0], 5); }
@@ -210,16 +221,16 @@ function bitShape(kind) {
 }
 function buildTrash(scene, on, { push, ground }) {
   const share = on.phone ? 0.55 : 1, mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), M = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1), NONE = new THREE.Matrix4().makeScale(0, 0, 0), C = new THREE.Color(), t = new THREE.Vector3(), dq = new THREE.Quaternion(), r = new THREE.Vector3(), hits = [], all = [], meshes = {}, next = {};
-  for (const [kind, K] of Object.entries(BITS)) { const n = Math.max(3, Math.round(K.n * share)), im = new THREE.InstancedMesh(bitShape(kind), mat, n); im.castShadow = !on.phone; im.frustumCulled = false; im.visible = false; scene.add(im); meshes[kind] = im; next[kind] = 0; for (let i = 0; i < n; i++) { im.setMatrixAt(i, NONE); if (kind === 'tin') im.setColorAt(i, C.set(['#d3302a', '#7ec322', '#e8a11c', '#3a6fc0'][i % 4])); if (kind === 'paper') im.setColorAt(i, C.set(['#ffffff', '#f2e9cf', '#e4e6e8', '#f7d9a0'][i % 4])); all.push({ kind, K, i, p: new THREE.Vector3(), q: new THREE.Quaternion(), v: new THREE.Vector3(), w: new THREE.Vector3(), live: false, awake: false, still: 0, cool: 0 }); } }
+  for (const [kind, K] of Object.entries(BITS)) { const n = Math.max(3, Math.round(K.n * share)), im = new THREE.InstancedMesh(bitShape(kind), mat, n); im.castShadow = !on.phone; im.frustumCulled = false; im.visible = false; scene.add(im); meshes[kind] = im; next[kind] = 0; for (let i = 0; i < n; i++) { im.setMatrixAt(i, NONE); if (kind === 'tin') im.setColorAt(i, C.set(['#d3302a', '#7ec322', '#e8a11c', '#3a6fc0'][i % 4])); if (kind === 'flyer') im.setColorAt(i, C.set(['#ffd23a', '#ff8f3f', '#7fd0ee', '#f58fb4', '#b6e06a'][i % 5])); if (kind === 'paper') im.setColorAt(i, C.set(['#ffffff', '#f2e9cf', '#e4e6e8', '#f7d9a0'][i % 4])); all.push({ kind, K, i, p: new THREE.Vector3(), q: new THREE.Quaternion(), v: new THREE.Vector3(), w: new THREE.Vector3(), live: false, awake: false, still: 0, cool: 0 }); } }
   const of = {}; for (const b of all) (of[b.kind] ||= []).push(b);
   const draw = (b) => { meshes[b.kind].setMatrixAt(b.i, M.compose(b.p, b.q, ONE)); meshes[b.kind].instanceMatrix.needsUpdate = true; };
-  function spill(x, y, z, dx, dz, v, n) {
+  function spill(x, y, z, dx, dz, v, n, mix = MIX, up = 0) {
     n = Math.min(Math.round(26 * share), Math.round(n * (on.phone ? 0.7 : 1)));
     for (let k = 0; k < n; k++) {
-      const kind = MIX[(Math.random() * MIX.length) | 0], l = of[kind], b = l[next[kind]]; next[kind] = (next[kind] + 1) % l.length; meshes[kind].visible = true;
+      const kind = mix[(Math.random() * mix.length) | 0], l = of[kind], b = l[next[kind]]; next[kind] = (next[kind] + 1) % l.length; meshes[kind].visible = true;
       const a = (Math.random() - 0.5) * 2.1, c = Math.cos(a), s = Math.sin(a), q = v * (0.25 + Math.random() * 0.75) * (b.K.m > 0.5 ? 0.75 : 1); b.live = b.awake = true; b.still = 0; b.cool = 0.15 + Math.random() * 0.3;
-      b.p.set(x + (Math.random() - 0.5) * 0.34, y + 0.3 + Math.random() * 0.5, z + (Math.random() - 0.5) * 0.34); b.q.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
-      b.v.set((dx * c - dz * s) * q, 1.6 + Math.random() * 3 + v * 0.24 * Math.random(), (dx * s + dz * c) * q); b.w.set((Math.random() - 0.5) * 24, (Math.random() - 0.5) * 24, (Math.random() - 0.5) * 24);
+      b.p.set(x + (Math.random() - 0.5) * 0.34, y + 0.3 + up + Math.random() * 0.5, z + (Math.random() - 0.5) * 0.34); b.q.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
+      b.v.set((dx * c - dz * s) * q, 1.6 + Math.random() * 3 + v * 0.24 * Math.random() + (b.K.flat ? 1.2 + Math.random() * 3.4 : 0), (dx * s + dz * c) * q); b.w.set((Math.random() - 0.5) * 24, (Math.random() - 0.5) * 24, (Math.random() - 0.5) * 24);
     }
   }
   function clear() { for (const b of all) { b.live = b.awake = false; meshes[b.kind].setMatrixAt(b.i, NONE); } for (const m of Object.values(meshes)) { m.instanceMatrix.needsUpdate = true; m.visible = false; } }
@@ -229,7 +240,10 @@ function buildTrash(scene, on, { push, ground }) {
     // the kart ploughs through what is lying about
     if (k.speed > 1) for (const b of all) { if (!b.live) continue; const x = b.p.x - k.x, z = b.p.z - k.z; if (x > 1.4 || x < -1.4 || z > 1.4 || z < -1.4 || b.p.y > k.y + 0.9 || b.p.y < k.y - 0.4) continue; const f = x * fx + z * fz, s = -x * fz + z * fx; if (Math.abs(f) > 0.9 + b.K.r || Math.abs(s) > 0.64 + b.K.r) continue; const rel = (k.vx - b.v.x) * fx + (k.vz - b.v.z) * fz; if (rel < 0.8) continue; const side = (s < 0 ? -1 : 1) * (0.25 + Math.random() * 0.4); b.awake = true; b.still = 0; b.v.set(b.v.x + (fx + -fz * side) * rel * (0.55 + Math.random() * 0.5), 0.7 + Math.random() * rel * 0.24, b.v.z + (fz + fx * side) * rel * (0.55 + Math.random() * 0.5)); b.w.set((Math.random() - 0.5) * 20, (Math.random() - 0.5) * 20, (Math.random() - 0.5) * 20); if (quiet <= 0) { quiet = 0.07; on.sound?.(b.K.snd, Math.min(1, 0.4 + rel / 14), b.p.x, b.p.z); } }
     while (acc >= h) { acc -= h; for (const b of all) {
-      if (!b.awake) continue; b.cool -= h; b.v.y -= 12 * h; const g = Math.exp(-b.K.air * h); b.v.multiplyScalar(g); b.p.addScaledVector(b.v, h); const w = b.w.length(); if (w > 1e-3) { dq.setFromAxisAngle(t.copy(b.w).multiplyScalar(1 / w), w * h); b.q.premultiply(dq).normalize(); } b.w.multiplyScalar(Math.exp(-1.1 * h));
+      if (!b.awake) continue; b.cool -= h; b.v.y -= 12 * h; const g = Math.exp(-b.K.air * h);
+      // a flat sheet falls the way paper does: slowly, sliding about on the air, turning over
+      if (b.K.flat && b.v.y < 0.5) { t.set(0, 1, 0).applyQuaternion(b.q); const face = Math.abs(t.y), hold = Math.exp(-(1.5 + 5.5 * face) * (b.K.m > 0.1 ? 0.35 : 1) * h); b.v.y *= hold; b.v.x += t.x * t.y * 9 * h; b.v.z += t.z * t.y * 9 * h; b.w.x += (Math.random() - 0.5) * 26 * h; b.w.z += (Math.random() - 0.5) * 26 * h; }
+      b.v.multiplyScalar(g); b.p.addScaledVector(b.v, h); const w = b.w.length(); if (w > 1e-3) { dq.setFromAxisAngle(t.copy(b.w).multiplyScalar(1 / w), w * h); b.q.premultiply(dq).normalize(); } b.w.multiplyScalar(Math.exp(-1.1 * h));
       if (b.p.y < heightAt(b.p.x, b.p.z) + 0.32) { const s = Math.exp(-(b.v.y * b.v.y < 1 ? 5.5 : 1) * h); b.w.multiplyScalar(s); b.v.x *= Math.sqrt(s); b.v.z *= Math.sqrt(s); for (const c of b.K.pts) ground(b, r.set(c[0], c[1], c[2]).applyQuaternion(b.q), h); if (Math.abs(b.v.x) + Math.abs(b.v.z) > 1) for (const c of collide(b.p.x, b.p.z, 0.08, hits)) { b.p.x += c.nx * c.depth; b.p.z += c.nz * c.depth; const n = b.v.x * c.nx + b.v.z * c.nz; if (n < 0) { b.v.x -= 1.4 * n * c.nx; b.v.z -= 1.4 * n * c.nz; } } }
       if (b.v.lengthSq() < 0.12 && b.w.lengthSq() < 5) { b.still += h; if (b.still > 0.35) { b.awake = false; b.v.set(0, 0, 0); b.w.set(0, 0, 0); } } else { b.still = Math.max(0, b.still - h * 0.5); }
       // (near the ground and slow: it has landed, whatever its corners say)

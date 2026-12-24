@@ -8,7 +8,7 @@
 // and what solid things a circle touches (collide).
 import * as THREE from 'three';
 import { Parts, place, hipRoof, gableRoof, canvasTex, rng } from './mesh.js';
-import { bermAt as northBerm, init as northInit, heightN, surfN, cliff, trail, TW, N as NORTH, areaOf, starts } from './north.js';
+import { climbing, bermAt as northBerm, init as northInit, heightN, surfN, cliff, trail, TW, N as NORTH, areaOf, starts } from './north.js';
 
 export const GRASS = 0, DIRT = 1, MUD = 2, CONCRETE = 3, STREET = 4, PUDDLE = 5;
 export const SURF_NAMES = ['grass', 'dirt', 'mud', 'concrete', 'street', 'puddle', 'trail', 'leaves', 'creek', 'gravel', 'rock', 'roots'];
@@ -207,6 +207,7 @@ function lineCollider(ax, az, bx, bz, t, kind) {
   boxCollider((ax + bx) / 2, (az + bz) / 2, l / 2, t / 2, Math.atan2(dz, dx), kind);
 }
 // the berm under a point, if there is one (north.js)
+export const onClimb = (x, z) => z < NORTH.gateZ && climbing(x, z);
 export const bermAt = (x, z) => (z < NORTH.z1 ? northBerm(x, z) : null);
 // what a circle at x, z with radius r runs into: [{ nx, nz, depth, kind }] (n points away from the thing)
 const _seen = new Set();
