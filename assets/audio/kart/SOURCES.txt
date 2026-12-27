@@ -23,4 +23,9 @@ rises, crossfade from idle to full and raise the playback rate of both
 at the same engine speed.
 
 Not in the video, so still needed: engine shut-off, chain rattle, gravel
-spray, landing thuds, mud splashes.
+spray, landing thuds.
+
+The sfx folder (crashes, splashes, animals, impacts) is not from that video.
+It is cut by tools/kart-sfx.mjs from the project's own sfx folder, whose file
+names look like Pixabay downloads. The original file of each cut, with its
+maker and number, is in the list at the top of that tool.
