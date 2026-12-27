@@ -1,11 +1,13 @@
 {
+  "radio": false,
   "_help": [
     "The go-kart run: the smash list's dares and what the cap writer says. Edit this file and refresh the page; adding a dare never needs a code change.",
     "A dare: id (its own name), area (yard, street, woods, quarry or anywhere: each list comes from more than one), cap (what is printed in the cap, a slash is a line break: up to 3 lines of 9 characters prints big, up to 4 lines of 13 prints small), list (the short form on the checklist), on (what counts, see below), n (how many, 1 if left out).",
     "how: count (the usual), most (one go has to reach n: a speed, a time in the air), add (seconds that add up to n), each (n different ones). turbo: true = only with the turbo on.",
-    "on: smash:gnome smash:flamingo smash:mailbox smash:can smash:picket smash:chair smash:ball smash:ladder smash:gate smash:sapling smash:stone, laundry (a thing off the line), swing, hit:pool hit:truck hit:conveyor, over:creek over:pond over:shed (in the air), jump:yard jump:log jump:quarry jump:small, berm (any), berm:big left, top (the top of a hill climb), pile (a gravel pile), in:creek in:pond, mud (how dirty the kart is, 0 to 1), air (seconds), speed (mph), speed:street, drift drift:street drift:clearing (seconds), cap, gold, combo (the multiplier), soda, blow (overheating the engine).",
-    "lines: what the cap writer says at certain moments. first = before the very first run, done = all three dares finished, missed = you did not make it home, gold = the first gold cap."
+    "on: smash:gnome smash:flamingo smash:mailbox smash:can smash:picket smash:chair smash:ball smash:ladder smash:gate smash:sapling smash:stone smash:fence (wooden) smash:link (the quarry's), deer (hitting one), bear (outrunning it), bear:bowled, squirrel (a near miss), laundry (a thing off the line), swing, hit:pool hit:truck hit:conveyor, over:creek over:pond over:shed (in the air), jump:yard jump:log jump:quarry jump:small, berm (any), berm:big left, top (the top of a hill climb), pile (a gravel pile), in:creek in:pond, mud (how dirty the kart is, 0 to 1), air (seconds), speed (mph), speed:street, drift drift:street drift:clearing (seconds), cap, gold, combo (the multiplier), soda, blow (overheating the engine).",
+    "lines: what the cap writer says at certain moments. first = before the very first run, done = all three dares finished, missed = you did not make it home, gold = the first gold cap. bear: what is shouted when it turns up (under BEAR!) and when it catches you (big line, small line)."
   ],
+  "bear": { "seen": "DRIVE.", "caught": ["MAULED", "A LITTLE"] },
   "lines": {
     "first": "YOU GOT / A KART. / I GOT / A STAPLER.",
     "done": "YOU DID / WHAT I / SAID. / FINALLY.",
@@ -46,6 +48,8 @@
     { "id": "combo", "area": "anywhere", "cap": "GET AN X4 / COMBO.", "list": "REACH AN X4 COMBO", "on": "combo", "how": "most", "n": 4 },
     { "id": "caps", "area": "anywhere", "cap": "BRING ME / 30 CAPS. / I NEED / THEM.", "list": "GRAB 30 CAPS", "on": "cap", "n": 30 },
     { "id": "blow", "area": "anywhere", "cap": "BLOW THE / ENGINE. / BLAME ME.", "list": "OVERHEAT THE ENGINE", "on": "blow" },
-    { "id": "soda", "area": "anywhere", "cap": "WASTE A / SODA. ON / THE ENGINE.", "list": "POUR A SODA ON THE ENGINE", "on": "soda" }
+    { "id": "soda", "area": "anywhere", "cap": "WASTE A / SODA. ON / THE ENGINE.", "list": "POUR A SODA ON THE ENGINE", "on": "soda" },
+    { "id": "bear", "area": "woods", "cap": "THERE IS / A BEAR. / BE FASTER.", "list": "OUTRUN THE BEAR", "on": "bear" },
+    { "id": "fence", "area": "yard", "cap": "YOU CAN'T / OPEN GATES. / SORRY. USE / THE FENCE.", "list": "BREAK 6 FENCE PANELS", "on": "smash:fence", "n": 6 }
   ]
 }

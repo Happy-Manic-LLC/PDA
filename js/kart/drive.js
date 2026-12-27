@@ -1,7 +1,8 @@
 // Go-kart test: how the kart drives. Numbers only, no graphics, so it can be tested on its own.
 // It runs in small fixed steps. The kart is a heading and a velocity that need not agree: the angle between them is
 // the slide. Grip pulls the velocity round to the heading (fast on concrete, slowly on dirt), and in a drift the
-// steering sets how far the nose points into the turn, so a slide can be held, deepened or caught.
+// steering sets how far the nose points into the turn, so a slide can be held, deepened or caught. It never slides by
+// itself: the handbrake starts one, and it lasts while you keep steering into it on the gas. Straighten up and it grips.
 //
 // Directions: heading `yaw` 0 faces +z; w (turn rate) and beta (slide angle) are positive to the driver's RIGHT.
 
@@ -63,7 +64,7 @@ export function createDrive(T, world, on = {}) {
     s.burst = Math.max(0, s.burst - dt * 1.7);
     const S = SURF[s.rearSurf], grip = T.grip[GRIP[s.rearSurf]], gripF = T.grip[GRIP[s.surf]];
     const gas = inp.dead ? 0 : inp.gas;                      // (dead: the engine is not running)
-    s.gas = gas; s.hand = inp.hand; s.on = !inp.dead;
+    s.gas = gas; s.pGas = inp.gas; s.pBrake = Math.max(inp.brake || 0, 0); s.hand = inp.hand; s.on = !inp.dead;
 
     // the wheel turns toward where you push it, with less lock at speed
     const lock = T.steer.max * (1 - T.steer.highSpeed * clamp(speed / top, 0, 1));
@@ -94,19 +95,20 @@ export function createDrive(T, world, on = {}) {
 
       // ---- letting go: hard steering at speed on something loose, or the handbrake anywhere
       const beta = speed > 0.6 && vf > -1 ? Math.atan2(-vl, Math.abs(vf)) : 0;
-      const start = (inp.hand || bk < 0.35) && ((inp.hand && speed > 3.5 && Math.abs(push) > 0.15) || (S.loose > 0.5 && Math.abs(push) > T.drift.trigger && speed > 5 && vf > 0));
+      const start = (inp.hand || bk < 0.35) && ((inp.hand && speed > 3.5 && Math.abs(push) > 0.15) || (T.drift.trigger < 1 && S.loose > 0.5 && Math.abs(push) > T.drift.trigger && speed > 5 && vf > 0));
       if (bk > 0.35 && !inp.hand) s.drift += (clamp(0.5 * T.berm.slide, 0, 0.85) - s.drift) * ease(5, dt);
       if (start) s.drift = Math.min(1, s.drift + dt * (inp.hand ? 6 : 3.6));
-      else if (Math.abs(beta) < 0.16 || S.loose < 0.5 || speed < 3) s.drift = Math.max(0, s.drift - dt * (S.loose < 0.5 ? 4 : 2.6));
-      else s.drift = Math.max(0, s.drift - dt * 0.35);     // still sideways: the slide carries on
+      else if (s.drift > 0.3 && gas > 0.3 && speed > 3.5 && push * beta > 0 && Math.abs(push) > 0.4 && Math.abs(beta) > 0.12) s.drift = Math.max(0, s.drift - dt * (S.loose < 0.5 ? 0.3 : 0.1));     // steering into it on the gas: the slide carries on
+      else s.drift = Math.max(0, s.drift - dt * 4.5);      // anything else and the tyres bite again
       s.driftTime = s.drift > 0.5 && Math.abs(beta) > 0.2 ? s.driftTime + dt : 0;
 
       // ---- turning
       const loft = lerp(1, sst(0, 0.55, s.landed), 1 - T.jump.grab);                    // just down from a jump: the tyres take a moment to bite
       let g = (grip + 1.2 * bk * T.berm.hold) * lerp(0.25, 1, loft) * (1 - T.drift.letGo * s.drift * (0.35 + 0.65 * S.loose));
       g *= 1 - clamp(0.6 * T.berm.slide, 0, 0.8) * bk;                       // on a bank it is the dirt wall that turns the kart, not the tyres: they let go
+      g *= lerp(T.drift.plant, 1, clamp(s.drift * 2, 0, 1));                 // not sliding: it goes where it points
       if (inp.hand) g *= lerp(1, T.drift.handbrake, clamp(speed / 5, 0, 1)) * 1.6;
-      const bite = 5 + 1.3 * gripF + 10 * bk * T.berm.hold;                          // the most the front wheels can pull sideways (m/s²)
+      const bite = (4 + 0.9 * gripF) * T.steer.bite + 10 * bk * T.berm.hold;                          // the most the front wheels can pull sideways (m/s²)
       const roll = vf * Math.tan(s.steer) / WHEELBASE;       // where the front wheels point it...
       const wGrip = Math.sign(roll) * Math.min(Math.abs(roll), bite / Math.max(1, Math.abs(vf)));      // ...as far as they can hold
       const most = 0.85 * T.drift.amount * (inp.hand ? 1.4 : 1);                                    // the slide you are asking for

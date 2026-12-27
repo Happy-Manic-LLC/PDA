@@ -10,30 +10,32 @@ export const DEFAULTS = {
     reverse: 4.5,         // top speed backwards
   },
   steer: {
-    max: 0.52,            // front wheel angle at full lock (radians)
-    speed: 7,             // how fast the wheel turns toward where you push it
-    highSpeed: 0.4,       // how much less lock at top speed (0 = full lock always)
-    response: 9,          // how quickly the kart's turning catches up with the wheels
+    bite: 1.1,            // how sharply it can turn at speed
+    max: 0.4,             // front wheel angle at full lock (radians)
+    speed: 10,            // how fast the wheel turns toward where you push it
+    highSpeed: 0.73,      // how much less lock at top speed (0 = full lock always)
+    response: 12,         // how quickly the kart's turning catches up with the wheels
   },
   grip: {                 // sideways grip on each surface: high holds the line, low slides
-    concrete: 9,
-    street: 10,
-    grass: 2.6,
-    dirt: 3.4,
-    mud: 1.2,
-    trail: 4.0,           // the woods: packed trail dirt
-    roots: 2.6,
-    leaves: 2.2,          // off the trail
-    creek: 1.7,
-    gravel: 2.4,          // the quarry's loose stones
-    rock: 6.5,
+    concrete: 12,
+    street: 13,
+    grass: 8,
+    dirt: 8.5,
+    mud: 4,
+    trail: 9.5,           // the woods: packed trail dirt
+    roots: 7.5,
+    leaves: 6.5,          // off the trail
+    creek: 5.5,
+    gravel: 7.5,          // the quarry's loose stones
+    rock: 10,
   },
   drift: {
-    amount: 1.0,          // how far the back end swings out when it lets go
+    plant: 2.0,           // extra grip whenever it is not in a slide: higher goes exactly where it points
+    amount: 0.75,         // how far the back end swings out when it lets go
     letGo: 0.45,          // how much grip the back loses in a drift (0 to 1)
-    trigger: 0.62,        // how hard you have to steer (0 to 1) at speed to start one
-    hold: 1.2,            // how much a held drift wants to stay a drift (vs. snapping straight)
-    catch: 1.6,           // how much the kart pulls itself back before it spins (lower = spins more)
+    trigger: 1,           // how hard you have to steer at speed for the back to let go by itself on loose ground (1 = never: only the handbrake starts a slide)
+    hold: 0.6,            // how much a held drift wants to stay a drift (vs. snapping straight)
+    catch: 2.6,           // how much the kart pulls itself back before it spins (lower = spins more)
     handbrake: 0.3,       // grip left at the back with the handbrake on
   },
   susp: {
@@ -43,7 +45,7 @@ export const DEFAULTS = {
     bump: 1.0,            // how much bumps and curbs kick the body
   },
   jump: {
-    grab: 0.35,           // how much a landing bites: 0 lets it slide on, 1 grips at once
+    grab: 0.8,           // how much a landing bites: 0 lets it slide on, 1 grips at once
     air: 1.0,             // how much you can turn it in the air
     height: 1.0,          // launch strength off the jumps (1 = the ramps as they are)
     noseDip: 0.5,         // how fast the nose drops in the air
@@ -64,8 +66,8 @@ export const DEFAULTS = {
     shudder: 1.0,         // how much the kart shakes near the red
   },
   woods: { roots: 1.0, creek: 1.0 },                     // how big the roots are, how hard the creek drags
-  berm: { hold: 1.0, slide: 1.0, burst: 2.8 },          // how strongly a bank steers the kart round; how far the back end kicks out on it; the kick coming out (m/s)
-  trash: { bits: 1.0, power: 1.0 },                     // how much trash is in a can, how hard it flies
+  berm: { hold: 1.0, slide: 0.35, burst: 2.4 },          // how strongly a bank steers the kart round; how far the back end kicks out on it; the kick coming out (m/s)
+  trash: { bits: 1.0, power: 1.0, fence: 3.6 },                     // how much trash is in a can, how hard it flies
   quarry: { hill: 1.25, smash: 7, spray: 1.0 },          // how hard the steep hills pull you back; speed needed to break the gate; how much gravel flies
   run: {
     time1: 240, time2: 180, time3: 120,     // seconds a run lasts on 1, 2 or 3 bottles (without the turbo or any jolts)
@@ -73,7 +75,7 @@ export const DEFAULTS = {
     turboFill: 1.35,      // how much faster you fill up on the turbo
     jolt: 0.6,            // how much hard landings and crashes give the bladder
     warn: 0.8,            // where it starts flashing, the kart gets wobbly and the arrow comes out
-    wobble: 1.0,
+    wobble: 0.6,
     keep: 0.2,            // the share of the points you keep if you do not make it
     comboTime: 2,         // seconds you have to do the next thing
     maxCombo: 8,
@@ -81,7 +83,8 @@ export const DEFAULTS = {
     laundry: 3.4,         // seconds of the clothesline
   },
   radio: { on: true, volume: 1.0, duck: 0.4 },      // the boombox: its volume (1 = as in the main game), how far it drops under the turbo
-  sound: { volume: 0.8, engine: 1.0, burnout: 1.0, squeal: 0.5, turbo: 1.0, nature: 1.0, echo: 1.0, spray: 1.0, chain: 1.0, recorded: true },   // recorded: the placeholder recordings, where they are there
+  life: { deer: true, squirrels: true, birds: true, bear: true, bearEvery: 90, bearSpeed: 9.2, bearRun: 14 },      // bearEvery = seconds between bears, about (sooner in the woods, none in the quarry); bearRun = how long it keeps after you
+  sound: { volume: 0.8, engine: 1.0, squeal: 0.4, turbo: 1.0, nature: 1.0, echo: 1.0, spray: 0.6, chain: 0.5, recorded: true },   // recorded: the placeholder recordings, where they are there
 };
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -149,13 +152,15 @@ export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onSk
   ru.add(T.run, 'capPoints', 0, 1000, 10).name('Points for a cap');
   ru.add(T.run, 'goldPoints', 0, 50000, 500).name('Points for a gold cap');
   ru.add(T.run, 'listBonus', 0, 50000, 500).name('Smash list bonus');
+  if (onSkip) {
   const ra = f('Radio', true);
   ra.add(T.radio, 'on').name('Radio on');
   ra.add(T.radio, 'volume', 0, 1.6, 0.01).name('Radio volume');
   ra.add(T.radio, 'duck', 0, 1, 0.01).name('Drops under the turbo');
   ra.add({ skip: () => onSkip() }, 'skip').name('Next song  (N)');
+  }
   const db = f('Debug the run', true);
-  for (const [k, n] of [['fill', 'Fill the bladder to the warning'], ['full', 'Fill it nearly to the top'], ['empty', 'Empty the bladder'], ['dare', 'Finish a dare'], ['gold', 'Put the gold caps in front of the kart'], ['goldBack', 'Put the gold caps back where they belong'], ['results', 'Skip to the results screen'], ['forget', 'Forget the best run and the gold caps']]) db.add(debug, k).name(n);
+  for (const [k, n] of [['fill', 'Fill the bladder to the warning'], ['full', 'Fill it nearly to the top'], ['empty', 'Empty the bladder'], ['dare', 'Finish a dare'], ['gold', 'Put the gold caps in front of the kart'], ['bear', 'Send the bear'], ['goldBack', 'Put the gold caps back where they belong'], ['results', 'Skip to the results screen'], ['forget', 'Forget the best run and the gold caps']]) db.add(debug, k).name(n);
   const tu = f('Turbo and heat', true);
   tu.add(T.turbo, 'power', 0, 4, 0.01).name('Turbo power');
   tu.add(T.turbo, 'speed', 0, 1.5, 0.01).name('Extra top speed');
@@ -178,13 +183,15 @@ export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onSk
   wo.add(T.quarry, 'smash', 0, 16, 0.1).name('Speed to smash the gate');
   wo.add(T.quarry, 'spray', 0, 3, 0.01).name('Gravel thrown');
   const d = f('Drift', true);
+  d.add(T.drift, 'plant', 0.5, 4, 0.01).name('Planted when not sliding');
   d.add(T.drift, 'amount', 0, 3, 0.01).name('Back end swings out');
   d.add(T.drift, 'letGo', 0, 0.95, 0.01).name('Grip lost in a drift');
-  d.add(T.drift, 'trigger', 0.2, 1, 0.01).name('Steer needed to start');
+  d.add(T.drift, 'trigger', 0.2, 1, 0.01).name('Slides by itself (1 = never)');
   d.add(T.drift, 'hold', 0, 3, 0.01).name('Drift holds');
   d.add(T.drift, 'catch', 0, 5, 0.01).name('Catches before a spin');
   d.add(T.drift, 'handbrake', 0, 1, 0.01).name('Grip with handbrake');
-  const s = f('Steering');
+  const s = f('Steering', true);
+  s.add(T.steer, 'bite', 0.3, 2, 0.01).name('Turns sharply at speed');
   s.add(T.steer, 'max', 0.2, 0.9, 0.01).name('Full lock');
   s.add(T.steer, 'speed', 1, 20, 0.1).name('Wheel speed');
   s.add(T.steer, 'highSpeed', 0, 0.9, 0.01).name('Less lock at speed');
@@ -210,13 +217,21 @@ export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onSk
   c.add(T.cam, 'lean', 0, 3, 0.01).name('Lean into turns');
   c.add(T.cam, 'pull', 0, 3, 0.01).name('Pull back at speed');
   c.add(T.cam, 'shake', 0, 3, 0.01).name('Landing jolt');
-  const tr = f('Trash cans');
+  const an = f('Animals');
+  an.add(T.life, 'deer').name('Deer');
+  an.add(T.life, 'squirrels').name('Squirrels');
+  an.add(T.life, 'birds').name('Birds');
+  an.add(T.life, 'bear').name('Bear');
+  an.add(T.life, 'bearEvery', 10, 300, 5).name('A bear about every (s)');
+  an.add(T.life, 'bearSpeed', 3, 20, 0.1).name('Bear speed (m/s)');
+  an.add(T.life, 'bearRun', 3, 40, 1).name('Bear gives up after (s)');
+  const tr = f('Trash cans and fences');
   tr.add(T.trash, 'bits', 0, 2, 0.01).name('Trash in each can');
+  tr.add(T.trash, 'fence', 0, 14, 0.1).name('Speed to break a fence');
   tr.add(T.trash, 'power', 0, 3, 0.01).name('How hard it bursts');
   const so = f('Sound');
   so.add(T.sound, 'volume', 0, 1, 0.01).name('Volume');
   so.add(T.sound, 'engine', 0, 2, 0.01).name('Engine');
-  so.add(T.sound, 'burnout', 0, 2, 0.01).name('Burnout');
   so.add(T.sound, 'squeal', 0, 2, 0.01).name('Tyre squeal');
   so.add(T.sound, 'turbo', 0, 2, 0.01).name('Turbo whine');
   so.add(T.sound, 'nature', 0, 2, 0.01).name('Birds, creek, leaves');

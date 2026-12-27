@@ -1,18 +1,20 @@
 // Go-kart test: the sounds.
-// The engine is five recordings when they are there (assets/audio/kart/, copied from ../audio/kart/: PLACEHOLDERS, cut
-// from somebody's video, see SOURCES.txt; every one must be replaced before anything is released). An idle loop and a
-// full-throttle loop play together; as it revs they crossfade and both speed up, so they meet at the same engine speed.
-// Over that go a burnout loop (drifting, spinning the wheels; it has no squeal in it), the pull-start and a rev-up when you floor it from a stop.
+// The engine is ONE recording that is always the same engine: kart_engine_clean.wav, made by tools/kart-engine.mjs from the
+// idle and full-throttle recordings (assets/audio/kart/: PLACEHOLDERS, cut from somebody's video, see SOURCES.txt; to be
+// replaced before anything is released). Idle is its left side and full throttle its right, firing for firing in step, so
+// it fades between them without ever sounding like two. Only the pull-start is played as it was recorded.
+// Nothing squeezes the engine: no compressor, no limiter, no echo. It goes straight to the speakers.
 // Without the files the engine is made in code instead. Everything else is always made in code: the engine cutting out,
 // the chain, gravel and mud off the tyres, splashes, landings, the tyre squeal (hard drifts on concrete and the street only), the turbo's whine, the bang, sputter
 // and steam when it overheats, the soda, and a knock for each kind of thing.
-const DIR = 'assets/audio/kart/', FILES = { idle: 'kart_engine_idle_loop.wav', full: 'kart_engine_full_loop.wav', burn: 'kart_burnout_loop.wav', pull: 'kart_pull_start.wav', rev: 'kart_rev_up.wav' };
+const DIR = 'assets/audio/kart/', FILES = { engine: 'kart_engine_clean.wav', pull: 'kart_pull_start.wav' };
+const PER = 2048;                                       // samples in one firing of the clean engine
 const IDLE_HZ = 22, FULL_HZ = 37;                       // firings a second in the two loops, and so the engine's range
 const CATCH = 1.42;                                    // seconds into the pull-start that the engine fires
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), sstep = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 
 export function buildSound(T) {
-  let dyn = null, motor, hzNow = IDLE_HZ, burning = false, birdAt = 0, scrape, echo = {}; let ac = null, out, engine, squeal, scrub, dirt, whine, noise, muted = false, raw = null, rec = null, decoding = null, code = null, drawn = null;
+  let roll = null, motor, hzNow = IDLE_HZ, birdAt = 0, scrape, echo = {}; let ac = null, out, engine, squeal, scrub, dirt, whine, noise, muted = false, raw = null, rec = null, decoding = null, code = null, drawn = null;
   const now = () => ac.currentTime;
 
   // fetch the recordings while the page loads; any missing one means the engine made in code
@@ -28,13 +30,12 @@ export function buildSound(T) {
   function start() {
     if (ac) { if (ac.state !== 'running' && !document.hidden) ac.resume(); return; }
     const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
-    try { ac = new A({ sampleRate: 44100, latencyHint: 0.045 }); } catch { ac = new A(); }           // (the recordings' own rate, so the loops stay seamless; a buffer big enough that a busy laptop does not break the sound up)
-    out = ac.createGain(); out.gain.value = 0; const comp = dyn = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 3; comp.attack.value = 0.012; comp.release.value = 0.2; comp.knee.value = 12;
-    // the engine has its own way out, past the compressor: squeezing something that thumps thirty times a second smears it
-    motor = ac.createGain(); motor.gain.value = 0;
-    // the last stop: straight through until it gets loud, then rounded off, so a landing in the middle of a burnout never crackles
-    const lid = ac.createWaveShaper(), lc = new Float32Array(2049); for (let i = 0; i < 2049; i++) { const x = (i / 1024 - 1) * 2, a = Math.abs(x); lc[i] = Math.sign(x) * (a < 0.6 ? a : 0.6 + 0.35 * Math.tanh((a - 0.6) / 0.35)); } lid.curve = lc; lid.oversample = '4x';
-    const half = ac.createGain(); half.gain.value = 0.5; out.connect(comp).connect(half).connect(lid).connect(ac.destination); motor.connect(half); api.tap = lid; api.engineTap = motor;
+    try { ac = new A({ sampleRate: 44100, latencyHint: 0.06 }); } catch { ac = new A(); }           // (the recordings' own rate, so the loops stay seamless; a buffer big enough that a busy laptop does not break the sound up)
+    // two ways out that never touch. The engine goes straight through. Everything else (stones, bangs, whine) has a soft lid
+    // of its own at 0.5, so however much happens at once the two together still fit and nothing is ever squeezed or clipped
+    out = ac.createGain(); out.gain.value = 0; motor = ac.createGain(); motor.gain.value = 0; const master = ac.createGain(); master.connect(ac.destination);
+    const lid = ac.createWaveShaper(), lc = new Float32Array(4097); for (let i = 0; i < 4097; i++) { const x = (i / 2048 - 1) * 4, a = Math.abs(x); lc[i] = Math.sign(x) * (a < 0.34 ? a : 0.34 + 0.16 * Math.tanh((a - 0.34) / 0.16)); } lid.curve = lc;
+    const half = ac.createGain(); half.gain.value = 0.5 / 4; out.connect(half).connect(lid).connect(master); motor.connect(master); api.tap = master; api.engineTap = motor; const wet = half;
     noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); { const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
     // eight firings of the engine in one loop, each a little different (that is the "putt-putt"); playback speed = revs
     const N = 8, per = 1024, buf = ac.createBuffer(1, N * per, ac.sampleRate), d = buf.getChannelData(0);
@@ -49,10 +50,9 @@ export function buildSound(T) {
     const loop = (buffer, dest = out) => { const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = buffer; src.loop = true; g.gain.value = 0; src.connect(g).connect(dest); src.start(0, Math.random() * buffer.duration); return { src, g: g.gain, rate: src.playbackRate }; };
     const bed = (type, f, q) => { const s = ac.createBufferSource(); s.buffer = noise; s.loop = true; const fl = ac.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = ac.createGain(); g.gain.value = 0; s.connect(fl).connect(g).connect(out); s.start(0, Math.random()); return { f: fl, g }; };
     scrape = bed('bandpass', 2300, 1.6); scrub = bed('bandpass', 620, 0.8); dirt = bed('bandpass', 520, 0.6);
-    { const mk = (taps, fb, cut, v) => { const g = ac.createGain(), back = ac.createGain(), f = ac.createBiquadFilter(); g.gain.value = 0; back.gain.value = fb; f.type = 'lowpass'; f.frequency.value = cut; g.connect(f); for (const [secs, a, pan] of taps) { const dl = ac.createDelay(1.2), q = ac.createGain(); dl.delayTime.value = secs; q.gain.value = a; f.connect(dl); dl.connect(q); if (ac.createStereoPanner) { const s = ac.createStereoPanner(); s.pan.value = pan; q.connect(s).connect(comp); } else q.connect(comp); if (secs === taps[taps.length - 1][0]) dl.connect(back).connect(f); } out.connect(g); return { g, v }; };
+    { const mk = (taps, fb, cut, v) => { const g = ac.createGain(), back = ac.createGain(), f = ac.createBiquadFilter(); g.gain.value = 0; back.gain.value = fb; f.type = 'lowpass'; f.frequency.value = cut; g.connect(f); for (const [secs, a, pan] of taps) { const dl = ac.createDelay(1.2), q = ac.createGain(); dl.delayTime.value = secs; q.gain.value = a; f.connect(dl); dl.connect(q); if (ac.createStereoPanner) { const s = ac.createStereoPanner(); s.pan.value = pan; q.connect(s).connect(wet); } else q.connect(wet); if (secs === taps[taps.length - 1][0]) dl.connect(back).connect(f); } out.connect(g); return { g, v }; };
       const near = ac.createConvolver(), ir = ac.createBuffer(2, Math.round(ac.sampleRate * 0.7), ac.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let lp = 0; for (let i = 0; i < d.length; i++) { const t = i / ac.sampleRate; lp += ((Math.random() * 2 - 1) - lp) * (0.34 * Math.exp(-t * 3) + 0.05); d[i] = t < 0.012 ? 0 : lp * Math.exp(-t * 7.5); } }
-      near.buffer = ir; const nIn = ac.createGain(); nIn.gain.value = 0; nIn.connect(near).connect(comp); out.connect(nIn); echo = { woods: { g: nIn, v: 0.55, e: 0.3 }, quarry: { ...mk([[0.27, 0.5, -0.7], [0.43, 0.4, 0.7], [0.66, 0.34, 0]], 0.3, 1700, 0.5), e: 0.22 } };
-      for (const e of Object.values(echo)) { const q = ac.createGain(); q.gain.value = e.e; motor.connect(q).connect(e.g); } }
+      near.buffer = ir; const nIn = ac.createGain(); nIn.gain.value = 0; nIn.connect(near).connect(wet); out.connect(nIn); echo = { woods: { g: nIn, v: 0.4 }, quarry: mk([[0.27, 0.5, -0.7], [0.43, 0.4, 0.7], [0.66, 0.34, 0]], 0.3, 1700, 0.45) }; }        // (the engine has no echo: thirty thumps a second on top of their own echo is mush)
     // the tyre squeal: rubber grabbing and letting go. Two rough tones a hair apart, wandering, through a narrow filter,
     // with a little breath in it. Low for a squeal (about 700 to 950 Hz) and quiet.
     { const f = ac.createBiquadFilter(), g = ac.createGain(), am = ac.createGain(), o = [0, 1].map((i) => { const q = ac.createOscillator(); q.type = 'sawtooth'; const v = ac.createGain(); v.gain.value = i ? 0.35 : 0.5; q.connect(v).connect(am); q.start(); return q; });
@@ -61,12 +61,9 @@ export function buildSound(T) {
     { const tone = (type) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; g.gain.value = 0; o.connect(g).connect(out); o.start(); return { f: o.frequency, g: g.gain }; }; whine = { a: tone('sine'), b: tone('sine'), c: tone('sawtooth'), air: bed('bandpass', 3000, 5), spool: 0 }; }
     code = Object.fromEntries(Object.entries(drawn || madeUp()).map(([k, d]) => { const b = ac.createBuffer(1, d.length, 44100); b.copyToChannel(d, 0); return [k, b]; })); code.chainLoop = loop(code.chain); code.gravelLoop = loop(code.gravel); code.mudLoop = loop(code.mud); code.crunchLoop = loop(code.crunch); code.brookLoop = loop(code.brook);
     if (raw) decoding = Promise.all(Object.entries(raw).map(async ([k, b]) => [k, await ac.decodeAudioData(b)])).then((l) => {
-      const B = Object.fromEntries(l), soft = ac.createBiquadFilter(), tyre = ac.createBiquadFilter(); raw = {};
-      soft.type = tyre.type = 'lowpass'; soft.frequency.value = tyre.frequency.value = 9000; soft.connect(motor);
-      // the burnout recording has a hump at 2 kHz and nothing above 6 (where its squeal was taken out): flattened, so it does not
-      // jump out as a different, tinnier engine every time a slide brings it in
-      const dip = ac.createBiquadFilter(), low = ac.createBiquadFilter(); dip.type = 'peaking'; dip.frequency.value = 2100; dip.Q.value = 0.8; dip.gain.value = -9; low.type = 'lowshelf'; low.frequency.value = 180; low.gain.value = 3; tyre.connect(dip).connect(low).connect(motor);
-      rec = { B, soft, tyre, idle: loop(B.idle, soft), full: loop(B.full, soft), burn: loop(B.burn, tyre), shot: null, rev: null };
+      const B = Object.fromEntries(l), src = ac.createBufferSource(), split = ac.createChannelSplitter(2), idle = ac.createGain(), full = ac.createGain(), soft = ac.createBiquadFilter(), g = ac.createGain(); raw = {};
+      soft.type = 'lowpass'; soft.frequency.value = 3000; soft.Q.value = 0.5; g.gain.value = idle.gain.value = full.gain.value = 0; src.buffer = B.engine; src.loop = true; src.connect(split); split.connect(idle, 0); split.connect(full, 1); idle.connect(soft); full.connect(soft); soft.connect(g).connect(motor); src.start();
+      rec = { B, soft, rate: src.playbackRate, idle: { g: idle.gain }, full: { g: full.gain }, g: g.gain, shot: null };
     }).catch(() => { rec = null; raw = null; });
     document.addEventListener('visibilitychange', () => { if (document.hidden) ac.suspend(); else ac.resume(); });
   }
@@ -155,7 +152,7 @@ export function buildSound(T) {
   const fade = (o, secs) => { if (!o) return; o.g.cancelScheduledValues(now()); o.g.setTargetAtTime(0, now(), secs / 3); try { o.src.stop(now() + secs * 2); } catch { /* it ended by itself */ } };
 
   // ---------------------------------------------------------------- every frame: engine, tyres, chain
-  let burnt = 0, wasGas = 0, wasOn = false, load01 = 0, jolt = 0, tail = 0, boost = 0;
+  let load01 = 0, jolt = 0, boost = 0;
   const using = () => rec && T.sound.recorded;
   const set = (p, v, t, k) => { const w = p._v; if (w !== undefined && Math.abs(v - w) <= Math.max(2e-4, Math.abs(w) * 0.004)) return; p._v = v; p.setTargetAtTime(v, t, k); };
   function update(d, dt, on, tb = null, env = null) {
@@ -166,34 +163,17 @@ export function buildSound(T) {
     // and up to a quarter higher again, and louder, on the turbo
     boost += ((tb && on ? tb.boost : 0) - boost) * clamp(dt * 10);
     const hzTo = (IDLE_HZ + (FULL_HZ - IDLE_HZ) * clamp(d.revs, 0, 1.12)) * (1 + 0.24 * boost); hzNow += (hzTo - hzNow) * clamp(dt * 11);           // (eased, so bumps do not make it warble)
-    const hz = hzNow, loud = 1 + 0.42 * boost, slip = d.air ? 0 : Math.abs(d.vl);
-    // drifting, or spinning the wheels
-    const sideways = !d.air && d.speed > 3 ? sstep(0.2, 0.5, Math.abs(d.beta)) * (d.berm > 0.25 ? 0 : 1) : 0, spin = !d.air && d.gas > 0.5 && !d.hand ? clamp((d.rearSpeed - d.vf - 2) / 4) : 0;
-    // one engine at a time: two or three recordings of it on top of each other turn to mush, so each change is a quick,
-    // full swap (a slide has to mean it to bring the burnout loop in, and be nearly over to let it go)
-    const wantBurn = on ? Math.max(sideways, spin) : 0; if (wantBurn > 0.6) burning = true; else if (wantBurn < 0.22) burning = false; burnt += ((burning && on ? 1 : 0) - burnt) * clamp(dt * (burning ? 11 : 7));
+    const hz = hzNow, loud = 1 + 0.25 * boost, slip = d.air ? 0 : Math.abs(d.vl);
     const loose = d.rearSurf !== 3 && d.rearSurf !== 4 && d.rearSurf !== 10;
     const live = on && using();
     if (rec) {
-      // flooring it from a stop: the recorded rev-up, its speed steered so it climbs with the kart
-      if (live && d.gas > 0.9 && (wasGas < 0.5 || !wasOn) && d.speed < 1.2) { fade(rec.rev, 0.08); const o = { src: ac.createBufferSource(), pos: 0.45 }; const g = ac.createGain(); o.src.buffer = rec.B.rev; g.gain.value = 0; o.src.connect(g).connect(rec.soft); o.src.start(0, o.pos); o.g = g.gain; o.rate = o.src.playbackRate; rec.rev = o; tail = 0; }
-      let rv = 0;
-      if (rec.rev) {
-        const o = rec.rev, there = 17.5 + (35 - 17.5) * clamp((o.pos - 0.6) / 2.1), r = clamp(hz / there, 0.85, 1.75); o.pos += r * dt; set(o.rate, r, t, 0.05);
-        if (!live || d.gas < 0.5 || o.pos > 2.75) { fade(o, 0.3); rec.rev = null; } else { rv = 1; set(o.g, 0.78 * E * loud, t, 0.025); }
-      }
-      tail += (rv - tail) * clamp(dt * (rv > tail ? 18 : 7));
       // the pull-start's own idling carries on until you touch the gas or it runs out, then the loops take over
       let pulling = 0; if (rec.shot) { rec.shot.t += dt; const over = rec.shot.t > 3.35 || (rec.shot.t > CATCH && (d.gas > 0.05 || d.speed > 1)) || (!on && rec.shot.t > CATCH + 0.3); if (over) { fade(rec.shot, 0.25); rec.shot = null; } else pulling = 1; }
-      // the two loops: an even-power crossfade, a bit less of the full one when you are off the gas
-      const swap = burnt * clamp(S.burnout), x = sstep(0.3, 0.52, d.revs), room = live && !pulling ? (1 - tail) * Math.cos(swap * Math.PI / 2) : 0, v = (0.7 + 0.08 * d.revs + 0.16 * load01) * E * room * loud;
-      set(rec.idle.rate, hz / IDLE_HZ, t, k); set(rec.full.rate, hz / FULL_HZ, t, k);
-      const q = live ? 0.04 : 0.02; set(rec.idle.g, Math.cos(x * Math.PI / 2) * v, t, q); set(rec.full.g, Math.sin(x * Math.PI / 2) * v, t, q);
-      set(rec.soft.frequency, 5200 + load01 * 5000, t, 0.12);           // (the top end is where a YouTube recording sounds worst)
-      set(rec.burn.rate, clamp(hz / FULL_HZ, 0.72, 1.3), t, k); set(rec.burn.g, live ? Math.sin(swap * Math.PI / 2) * (loose ? 0.72 : 0.82) * (1 - tail) * Math.max(1, S.burnout) * loud : 0, t, 0.03);
-      set(rec.tyre.frequency, loose ? 5500 : 9500, t, 0.08);
+      // from idle to full throttle: revs and the gas both open it up. In step, so a plain fade keeps it level
+      const x = clamp(sstep(0.12, 0.8, d.revs) * 0.72 + load01 * 0.28), v = live && !pulling ? (0.62 + 0.14 * d.revs + 0.24 * load01) * E * loud : 0;
+      set(rec.rate, hz * PER / ac.sampleRate, t, k); set(rec.idle.g, 1 - x, t, 0.04); set(rec.full.g, x, t, 0.04); set(rec.g, v, t, live ? 0.04 : 0.02);
+      set(rec.soft.frequency, 2300 + load01 * 1700 + d.revs * 1500, t, 0.1);
     }
-    wasGas = d.gas; wasOn = on;
     // the engine made in code (no recordings, or switched off in the panel)
     const made = on && !using(), hz2 = (26 + 118 * Math.pow(d.revs, 1.05) + Math.sin(t * 13) * 0.8) * (1 + 0.24 * boost);
     set(engine.src.playbackRate, hz2 / engine.rate, t, k); set(engine.lp.frequency, 700 + d.revs * 2600 + d.gas * 900, t, k);
@@ -243,7 +223,7 @@ export function buildSound(T) {
   // the main game's recordings used on the run's screens
   const CLIPS = { glug: ['glug_01.wav'], burp: ['burp_01.mp3', 'burp_03.mp3', 'burp_05.mp3', 'burp_07.mp3'], pop: ['pop_01.wav', 'pop_02.wav', 'pop_03.wav'], door: ['door_01.mp3'], flush: ['flush_01.mp3', 'flush_02.mp3'], pee: ['pee_01.mp3'], run: ['run_01.mp3'] }, clips = {};
   const api = {
-    load, start, update, tap: null, get recorded() { return !!using(); }, get noise() { return noise; }, get muted() { return muted; }, engineTap: null, get context() { return ac; }, get reduction() { return dyn ? dyn.reduction : 0; }, get levels() { return rec ? Object.fromEntries(['idle', 'full', 'burn'].map((k) => [k, +rec[k].g.value.toFixed(2)]).concat([['rev', rec.rev ? +rec.rev.g.value.toFixed(2) : 0], ['pull', rec.shot ? 1 : 0], ['gravel', +code.gravelLoop.g.value.toFixed(2)], ['mud', +code.mudLoop.g.value.toFixed(2)], ['chain', +code.chainLoop.g.value.toFixed(2)], ['squeal', +squeal.g.gain.value.toFixed(3)], ['whine', +whine.a.g.value.toFixed(3)], ['whineHz', Math.round(whine.a.f.value)], ['shrill', +whine.c.g.value.toFixed(3)], ['crunch', +code.crunchLoop.g.value.toFixed(2)], ['brook', +code.brookLoop.g.value.toFixed(2)], ['scrape', +scrape.g.gain.value.toFixed(2)], ['echoWoods', +echo.woods.g.gain.value.toFixed(2)], ['echoQuarry', +echo.quarry.g.gain.value.toFixed(2)]])) : null; }, toggle() { muted = !muted; return muted; },
+    load, start, update, tap: null, get recorded() { return !!using(); }, get noise() { return noise; }, get muted() { return muted; }, engineTap: null, get context() { return ac; }, get levels() { return rec ? Object.fromEntries(['idle', 'full'].map((k) => [k, +rec[k].g.value.toFixed(2)]).concat([['engine', +rec.g.value.toFixed(2)], ['pull', rec.shot ? 1 : 0], ['gravel', +code.gravelLoop.g.value.toFixed(2)], ['mud', +code.mudLoop.g.value.toFixed(2)], ['chain', +code.chainLoop.g.value.toFixed(2)], ['squeal', +squeal.g.gain.value.toFixed(3)], ['whine', +whine.a.g.value.toFixed(3)], ['whineHz', Math.round(whine.a.f.value)], ['shrill', +whine.c.g.value.toFixed(3)], ['crunch', +code.crunchLoop.g.value.toFixed(2)], ['brook', +code.brookLoop.g.value.toFixed(2)], ['scrape', +scrape.g.gain.value.toFixed(2)], ['echoWoods', +echo.woods.g.gain.value.toFixed(2)], ['echoQuarry', +echo.quarry.g.gain.value.toFixed(2)]])) : null; }, toggle() { muted = !muted; return muted; },
     // the cord: plays the start and says how long until the engine fires
     pull() {
       if (!T.sound.recorded || !raw) { if (ok()) { hiss(900, 2600, 1.2, 0.3, 0.3); hiss(500, 1500, 1, 0.22, 0.25, 'bandpass', 0.32); for (let i = 0; i < 4; i++) tone(120, 60, 0.35, 0.07, 'triangle', 0.42 + i * 0.075); } return 0.75; }
@@ -253,6 +233,24 @@ export function buildSound(T) {
     cut() { if (rec) { fade(rec.shot, 0.06); rec.shot = null; } if (ok()) shot(code.cut, 0.8 * T.sound.engine, 1, motor); },
     // the shove out of a berm: a rush of air and dirt
     burst(k) { if (!ok()) return; hiss(500, 1900, 0.8, 0.4 * k, 0.4); hiss(260, 120, 0.7, 0.5 * k, 0.28, 'lowpass'); },
+    // ---- the garage: a drum roll that builds for `secs`, the door going up, and the ta-da
+    drumroll(secs) {
+      if (!ok()) return; const sr = ac.sampleRate, b = ac.createBuffer(1, Math.ceil(sr * secs), sr), x = b.getChannelData(0); let at = 0, k = 0;
+      while (at < secs) { const u = at / secs, a = (0.22 + 0.78 * u * u) * (k % 2 ? 0.82 : 1) * (0.88 + Math.random() * 0.24), i0 = Math.floor(at * sr), n = Math.min(x.length - i0, Math.floor(sr * 0.13)); let lp = 0; for (let i = 0; i < n; i++) { const t = i / sr, w = Math.random() * 2 - 1; lp += (w - lp) * 0.55; x[i0 + i] += a * (lp * 0.3 * Math.exp(-t * 30) + 0.3 * Math.sin(6.283 * (178 * t - 90 * t * t)) * Math.exp(-t * 34)); } at += 0.052 - 0.012 * u; k++; }
+      roll = shot(b, 0.75, 1);
+    }, hush() { if (roll) { roll.g.setTargetAtTime(0, now(), 0.015); roll = null; } },
+    doorroll(secs) { if (!ok()) return; const t = now(), s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise; s.loop = true; f.type = 'lowpass'; f.frequency.setValueAtTime(260, t); f.frequency.linearRampToValueAtTime(620, t + secs); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.5, t + 0.2); g.gain.setValueAtTime(0.5, t + secs - 0.2); g.gain.exponentialRampToValueAtTime(0.001, t + secs); s.connect(f).connect(g).connect(out); s.start(t); s.stop(t + secs + 0.05); for (let i = 0; i < 13; i++) tone(150 + (i % 3) * 22, 80, 0.2, 0.06, 'triangle', 0.12 + i / 13 * (secs - 0.3)); tone(120, 44, 0.7, 0.2, 'sine', secs - 0.08); },
+    fanfare() { if (!ok()) return; const brass = (f, at, secs, v) => { const t = now() + at, q = ac.createBiquadFilter(), g = ac.createGain(); q.type = 'lowpass'; q.Q.value = 0.8; q.frequency.setValueAtTime(500, t); q.frequency.linearRampToValueAtTime(3300, t + 0.06); q.frequency.exponentialRampToValueAtTime(900, t + secs); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + 0.03); g.gain.setValueAtTime(v, t + secs * 0.6); g.gain.exponentialRampToValueAtTime(0.0008, t + secs); q.connect(g).connect(out); for (const c of [-6, 6]) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = c; o.connect(q); o.start(t); o.stop(t + secs + 0.05); } }; for (const f of [196, 246.9, 293.7, 392]) brass(f, 0, 0.17, 0.075); for (const f of [130.8, 261.6, 329.6, 392, 523.3]) brass(f, 0.21, 1.9, 0.08); tone(105, 40, 0.9, 0.4); hiss(6500, 3600, 0.4, 0.42, 1.7); tone(98, 42, 0.8, 0.3, 'sine', 0.21); hiss(7600, 4000, 0.4, 0.3, 1.6, 'bandpass', 0.21); },
+    // ---- the animals
+    // a roar: a rough, falling growl with breath in it. v = how loud, up = pitch
+    roar(v, up = 1) { if (!ok()) return; const t = now(), secs = 0.7 + 0.75 * v, g = ac.createGain(), f = ac.createBiquadFilter(), f2 = ac.createBiquadFilter(), am = ac.createOscillator(), ag = ac.createGain(), mix = ac.createGain(); f.type = 'bandpass'; f.Q.value = 1.1; f.frequency.setValueAtTime(330 * up, t); f.frequency.linearRampToValueAtTime(760 * up, t + secs * 0.3); f.frequency.exponentialRampToValueAtTime(240 * up, t + secs); f2.type = 'lowpass'; f2.frequency.value = 2300; am.type = 'sawtooth'; am.frequency.setValueAtTime(31, t); am.frequency.linearRampToValueAtTime(23, t + secs); ag.gain.value = 0.45; mix.gain.value = 0.55; am.connect(ag).connect(mix.gain);
+      for (const [m, a] of [[1, 0.5], [1.52, 0.36], [0.5, 0.5]]) { const o = ac.createOscillator(), q = ac.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(82 * m * up, t); o.frequency.linearRampToValueAtTime(128 * m * up, t + secs * 0.28); o.frequency.exponentialRampToValueAtTime(58 * m * up, t + secs); q.gain.value = a; o.connect(q).connect(mix); o.start(t); o.stop(t + secs + 0.05); }
+      const n = ac.createBufferSource(), ng = ac.createGain(); n.buffer = noise; n.loop = true; ng.gain.value = 0.8; n.connect(ng).connect(mix); n.start(t); n.stop(t + secs + 0.05); am.start(t); am.stop(t + secs + 0.05); mix.connect(f).connect(f2).connect(g).connect(out); mix.connect(f2); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(1.15 * v * T.sound.nature, t + 0.09); g.gain.setValueAtTime(1.15 * v * T.sound.nature, t + secs * 0.5); g.gain.exponentialRampToValueAtTime(0.001, t + secs); },
+    paw(v) { if (ok()) { tone(92, 46, 0.42 * v * T.sound.nature, 0.1); hiss(520, 240, 0.8, 0.2 * v * T.sound.nature, 0.07, 'lowpass'); } }, hoof(v) { if (ok()) for (let i = 0; i < 9; i++) { const q = (1 - i / 11) * v * T.sound.nature; tone(190, 92, 0.3 * q, 0.05, 'triangle', i * 0.115); hiss(1500, 700, 1, 0.12 * q, 0.03, 'bandpass', i * 0.115); } },
+    bonk(v) { if (ok()) { tone(210, 74, 0.85 * v, 0.2); tone(470, 240, 0.28 * v, 0.1, 'triangle'); hiss(900, 300, 0.7, 0.5 * v, 0.12); } }, bleat() { if (!ok()) return; const t = now() + 0.05, o = ac.createOscillator(), v = ac.createOscillator(), vg = ac.createGain(), f = ac.createBiquadFilter(), g = ac.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(430, t); o.frequency.linearRampToValueAtTime(610, t + 0.12); o.frequency.exponentialRampToValueAtTime(330, t + 0.6); v.frequency.value = 19; vg.gain.value = 34; v.connect(vg).connect(o.frequency); f.type = 'bandpass'; f.frequency.value = 1150; f.Q.value = 1.3; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.5 * T.sound.nature, t + 0.05); g.gain.exponentialRampToValueAtTime(0.001, t + 0.62); o.connect(f).connect(g).connect(out); o.start(t); v.start(t); o.stop(t + 0.65); v.stop(t + 0.65); }, snort() { if (ok()) { hiss(1300, 420, 0.9, 0.4 * T.sound.nature, 0.16); hiss(1100, 380, 0.9, 0.3 * T.sound.nature, 0.2, 'bandpass', 0.2); } },
+    chitter(v) { if (ok()) for (let i = 0; i < 7; i++) tone(2500 + Math.random() * 700, 1700, 0.085 * v * T.sound.nature, 0.035, 'square', i * 0.062 + Math.random() * 0.015); }, squeak() { if (ok()) { tone(1500, 3300, 0.2 * T.sound.nature, 0.09, 'triangle'); tone(3000, 2100, 0.14 * T.sound.nature, 0.1, 'triangle', 0.1); } }, flutter(v) { if (ok()) { for (let i = 0; i < 22; i++) hiss(700 + Math.random() * 900, 420, 0.8, 0.24 * v * (1 - i / 26) * T.sound.nature, 0.035, 'bandpass', i * 0.048 + Math.random() * 0.03); for (let i = 0; i < 4; i++) tone(2700 + Math.random() * 900, 3400, 0.06 * v * T.sound.nature, 0.07, 'sine', i * 0.13 + 0.04); } },
+    // a fence: the crack, boards splitting, then the bits landing
+    fence(v) { if (!ok()) return; shot(code.crack, 0.7 + 0.5 * v, 0.62 + Math.random() * 0.12); shot(code.crack, 0.5 * v, 0.95 + Math.random() * 0.2); tone(150, 62, 0.7 * v, 0.13); hiss(1200, 400, 0.8, 0.5 * v, 0.12); for (let i = 0; i < 5; i++) { const f = 210 + Math.random() * 190; tone(f, f * 0.7, 0.24 * v, 0.06, 'triangle', 0.3 + Math.random() * 0.6); } },
     // a mailbox going: the tin box popping open, then a great flutter of paper coming down
     mail(v) { if (!ok()) return; shot(code.bin, 0.3 + 0.3 * v, 1.75 + Math.random() * 0.2); tone(230, 120, 0.4 * v, 0.1, 'triangle'); shot(code.paper, 0.55 + 0.35 * v, 1.15); for (let i = 0; i < 9; i++) hiss(2600 + Math.random() * 1500, 1500, 0.8, (0.13 - i * 0.011) * (0.6 + 0.4 * v), 0.07 + Math.random() * 0.05, 'bandpass', 0.18 + i * 0.13 + Math.random() * 0.08); },
     // ---- the run. Real sounds from the main game (assets/audio), fetched once the page has its sound

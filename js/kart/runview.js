@@ -34,6 +34,10 @@ export function buildView({ caps, sound, act }) {
 
   return {
     clear, press,
+    // the first screen of a visit (reveal.js does the garage behind it)
+    won() { show('<div class="won"><h1>YOU <br>WON!</h1><p>IT IS IN THE GARAGE.</p></div><div class="btns"><button data-act="ok">OPEN THE DOOR</button></div>', 'prize', { ok: () => { root.classList.add('off'); keys = { ok: act.skip, back: act.skip }; later(() => { root.onclick = () => { root.onclick = null; act.skip(); }; }, 400); act.open(); } }); },
+    flash() { const f = document.createElement('div'); f.className = 'flash'; document.body.append(f); setTimeout(() => f.remove(), 900); },
+    prize() { root.onclick = null; show('<div class="won name"><p>YOUR VERY OWN</p><h1>DIRT <br>DOG <em>212</em></h1><p>NO DOORS. NO ROOF. NO REFUNDS.</p></div><div class="btns"><button data-act="ok">START A RUN</button><button data-act="free" class="dull">JUST DRIVE</button></div>', 'prize', { ok: act.chug, free: act.free }); keys = null; later(() => { keys = { ok: act.chug, free: act.free }; }, 700); },
     title({ best, gold, letters }) {
       show(`<div class="sheet title"><h1>DIRT DOG <em>212</em></h1><p class="sub">BLADDER RUN</p>${strip(letters)}<p class="small">${gold.length} OF 3 GOLD CAPS FOUND ${best ? `&nbsp; BEST RUN <em>${fmt(best)}</em>` : ''}</p><div class="btns"><button data-act="ok">START A RUN</button><button data-act="free" class="dull">JUST DRIVE</button></div><p class="small dim">CHUG. DRIVE. COLLECT CAPS. BREAK THINGS. GET HOME BEFORE YOU BURST.</p></div>`, 'title', { ok: act.chug, free: act.free });
     },

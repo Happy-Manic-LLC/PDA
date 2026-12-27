@@ -14,6 +14,8 @@ import { buildNorth, shadeAt } from './northview.js';
 import { buildFlag } from './flag.js';
 import { buildCaps, BRAND_COLOR } from './caps.js';
 import { buildBoombox } from './boombox.js';
+import { buildLife } from './life.js';
+import { buildReveal } from './reveal.js';
 import { createRun } from './run.js';
 import { buildView } from './runview.js';
 import { creekDist, setRoots, N as NORTH } from './north.js';
@@ -68,6 +70,7 @@ async function boot() {
     T, phone, struck: (o, rel) => run.on.struck(o, rel), mail(v) { sound.mail(Math.min(1, v / 14)); view.kick(2.4 + v * 0.07); }, bin(v, x, z) { sound.bin(Math.min(1, v / 14)); view.kick(2.6 + v * 0.09); rumble(Math.min(1, 0.4 + v / 20), 120); }, smash(v, x, z) { sound.smash(); view.kick(7.5); rumble(1, 300); fx.burst(x, d.y + 0.3, z, 3, 6); },
     hit(kind, v, x, z, m) { sound.knock(kind, 0.25 + v / 11); view.kick(2.2 + v * 0.05 * Math.min(6, m) * 0.5); rumble(Math.min(0.7, 0.2 + v * m / 120), 70); },
     sound(kind, v, x, z) { const far = Math.hypot(x - d.x, z - d.z); if (far < 25) sound.knock(kind, v * 0.7 * (1 - far / 25)); },
+    fence(v, x, z) { sound.fence(Math.min(1, v / 13)); view.kick(3.2 + v * 0.1); rumble(Math.min(1, 0.4 + v / 18), 140); fx.burst(x, d.y + 0.3, z, 1, 3); }, link(v) { sound.knock('gate', 0.8 + v / 14); view.kick(3.4 + v * 0.1); rumble(0.8, 160); },
     cloth() { sound.cloth(); run.on.cloth(); }, over() {},
   });
   function rumble(v, ms) { try { const p = [...(navigator.getGamepads?.() || [])].find(Boolean); p?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: v, weakMagnitude: v * 0.6 }); } catch { /* no rumble */ } }
@@ -80,7 +83,7 @@ async function boot() {
     soda(was) { run.on.soda(); sound.soda(was); const p = kart.point('engine', V); fx.steam(p.x, p.y, p.z, d.vx, d.vz, 4 + Math.round(was * 22), 0.55 + was * 0.4); if (motor.state === 'stalled') motor.t = Math.min(motor.t, 0.7); },
   });
   const reset = (p = W.startOf(d.z)) => { if (motor.state === 'stalled') { motor.state = 'off'; crank(); } const kept = run?.inRun ? { sodas: turbo.s.sodas, heat: turbo.s.heat, max: turbo.s.max } : null; if (kept) run.s.over.air = null; turbo.reset(); if (kept) Object.assign(turbo.s, kept); drive.reset(p); view.snap(d); flag.reset(); fx.track(0, 0, 0, 0, 0, 0); fx.track(1, 0, 0, 0, 0, 0); };
-  const stand = () => { props.restore(); north.restore(); fx.clear(); };
+  const stand = () => { life.reset(); props.restore(); north.restore(); fx.clear(); };
   const camera = () => { const m = view.toggle(); $('bCam').textContent = `CAMERA ${m}`; };
   let tuneInfoAt = 0;
   // the engine: off until your first key or tap, when the cord is pulled; the gas does nothing until it fires. E cuts it.
@@ -89,19 +92,32 @@ async function boot() {
   const crank = () => { if (motor.state !== 'off') return; motor.state = 'pulling'; motor.t = sound.pull(); };
   const cut = () => { if (motor.state !== 'on' && motor.state !== 'pulling') return; motor.state = 'off'; sound.cut(); };
   // ---------------------------------------------------------------- the run (run.js), its screens and its radio
-  let run = null; const box = buildBoombox(T, kart, { phone, muted: () => sound.muted, onSong: (n, k) => ui.song(n, k) });
-  const ui = buildView({ caps, sound, act: { title: () => run.title(), chug: () => run.chug(), free: () => run.free(), drink: (n) => run.drink(n) } });
-  const hooks = {
+  // (the radio is parked: "radio": true in config/kart-run.json brings back the boombox, its button, its key and its sliders)
+  const RADIO = !!cfg.radio; $('bRadio').hidden = !RADIO; for (const e of document.querySelectorAll('.radio')) e.hidden = !RADIO;
+  let run = null; const box = !RADIO ? { start() {}, update() {}, skip() {}, jolt() {}, setOn() {} } : buildBoombox(T, kart, { phone, muted: () => sound.muted, onSong: (n, k) => ui.song(n, k) });
+  const ui = buildView({ caps, sound, act: { title: () => run.title(), chug: () => run.chug(), free: () => run.free(), drink: (n) => run.drink(n), open: () => reveal.open(), skip: () => reveal.skip() } });
+  let reveal = null; const hooks = {
+    won: () => reveal && !reveal.s.seen && !/[?&]title/.test(location.search) && (hooks.stage(), reveal.shut(), true),
     plug() { box.start(sound.context, sound.noise, sound.tap); },
     // the kart back on the driveway, engine off, everything standing, behind whatever screen is up
-    stage() { view.c.fixed = null; if (motor.state !== 'off') { motor.state = 'off'; } motor.begun = false; reset(W.L.start); if (view.c.mode !== 'A') camera(); },
-    start() { sound.start(); hooks.plug(); view.c.fixed = null; stand(); reset(W.L.start); motor.state = 'off'; motor.begun = true; crank(); document.body.classList.add('going'); },
+    stage() { reveal?.end(); view.c.fixed = null; if (motor.state !== 'off') { motor.state = 'off'; } motor.begun = false; reset(W.L.start); if (view.c.mode !== 'A') camera(); },
+    start() { reveal?.end(); sound.start(); hooks.plug(); view.c.fixed = null; stand(); reset(W.L.start); motor.state = 'off'; motor.begun = true; crank(); document.body.classList.add('going'); },
     kill() { if (motor.state === 'on') cut(); else motor.state = 'off'; motor.begun = false; },
     laundry() { reset(W.L.start); props.laundry.restore(); view.c.fixed = { eye: [-7.6, 1.5, -1.5], move: [0.32, -0.03, -0.12], at: [-6.25, 1.08, -4.8], fov: 44 }; },
   };
   run = createRun({ T, d, turbo, motor, view, sound, caps, cfg, ui, fx, box, hooks });
+  const life = buildLife(scene, { T, d, sound, fx, phone, on: { deer: (v) => { run.on.deer(v); view.kick(5); rumble(1, 200); }, bear: (what) => { run.on.bear(what); if (what !== 'lost') { view.kick(what === 'seen' ? 3 : 8); rumble(1, 320); } }, squirrel: () => run.on.squirrel(), birds() {} } });
+  reveal = buildReveal(scene, { d, view, fx, sound, kart, ui, phone });
+  // a rear-view mirror that drops in while there is something behind you worth seeing (drawn small, every other frame)
+  const mir = { el: $('mirror'), sky: new THREE.Color(), cam: new THREE.PerspectiveCamera(27, 2.7, 0.3, 70), rt: new THREE.WebGLRenderTarget(phone ? 288 : 432, phone ? 108 : 162, { type: THREE.HalfFloatType }), scene: new THREE.Scene(), flat: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), on: 0, n: 0 };
+  { const g = new THREE.PlaneGeometry(2, 2), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i)); mir.scene.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: mir.rt.texture, depthTest: false }))); }
+  function draw() {
+    const back = life.behind && !view.c.fixed; if (back !== mir.show) { mir.show = back; mir.el.classList.toggle('on', back); } renderer.render(scene, view.cam); mir.on = back ? mir.on + 1 : 0; if (mir.on < 3) return;
+    const auto = renderer.shadowMap.autoUpdate; if (mir.n++ % 2 === 0 || mir.on === 3) { const c = mir.cam, s = Math.sin(d.yaw), k = Math.cos(d.yaw); c.position.set(d.x - s * 0.95, d.y + 1.05, d.z - k * 0.95); c.lookAt(d.x - s * 9, d.y + 0.75, d.z - k * 9); renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(mir.rt); renderer.setClearColor(mir.sky.copy(scene.fog.color), 1); renderer.render(scene, c); renderer.setRenderTarget(null); }
+    const r = mir.el.getBoundingClientRect(), q = 5; renderer.autoClear = false; renderer.setScissorTest(true); renderer.setViewport(r.left + q, innerHeight - r.bottom + q, r.width - q * 2, r.height - q * 2); renderer.setScissor(r.left + q, innerHeight - r.bottom + q, r.width - q * 2, r.height - q * 2); renderer.render(mir.scene, mir.flat); renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight); renderer.autoClear = true; renderer.shadowMap.autoUpdate = auto;
+  }
   const arrow = homeArrow(scene, view.cam);
-  const panel = buildPanel({ onSkip: () => box.skip(), debug: run.debug, onReset: () => reset(), onCamera: camera, onStand: stand, onEngine: () => (motor.state === 'off' ? crank() : cut()), onSodas: () => { turbo.s.sodas = Math.round(T.turbo.sodas); } });
+  const panel = buildPanel({ onSkip: RADIO ? () => box.skip() : null, debug: { ...run.debug, bear: () => life.send() }, onReset: () => reset(), onCamera: camera, onStand: stand, onEngine: () => (motor.state === 'off' ? crank() : cut()), onSodas: () => { turbo.s.sodas = Math.round(T.turbo.sodas); } });
   const tune = () => { panel.toggle(); document.body.classList.toggle('tuning', panel.open); };
   const input = buildInput({ onCamera: () => { if (!run.blocked) camera(); }, onReset: () => { if (!run.blocked) reset(); }, onPanel: () => tune(), onMute: () => sound.toggle(), onStand: () => { if (run.s.mode === 'free') stand(); }, onEngine: () => { if (!run.blocked) motor.state === 'off' ? crank() : cut(); }, onSoda: () => { if (!run.blocked) turbo.soda(); }, onSkip: () => box.skip(), onFirst: () => { sound.start(); hooks.plug(); } });
   for (const [id, fn] of [['bCam', camera], ['bReset', () => reset()], ['bTune', () => tune()], ['bSoda', () => { if (!run.blocked) turbo.soda(); }], ['bRadio', () => box.skip()]]) $(id).addEventListener('click', (e) => { fn(); e.currentTarget.blur(); });
@@ -114,7 +130,7 @@ async function boot() {
 
   const stats = { fps: 0, ms: 0, worst: 0, frames: 0, t0: performance.now(), work: 0, long: 0 }, texel = HALF * 2 / SH, snap = new THREE.Vector3(), sq = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), SUN), sqi = sq.clone().invert();
   function tick(dt) {
-    time += dt; const inp = input.read(); run.before(dt, inp);
+    time += dt; const inp = input.read(dt); run.before(dt, inp);
     if (inp.script && motor.state === 'off' && !run.blocked) motor.state = 'on'; else if (motor.state === 'stalled' && (motor.t -= dt) <= 0) { motor.state = 'off'; crank(); } else if (motor.state === 'pulling' && (motor.t -= dt) <= 0) motor.state = 'on'; else if (motor.state === 'off' && motor.begun && inp.gas > 0.5 && motor.gas <= 0.5) crank();       // (press the gas again to pull the cord again)
     motor.gas = inp.gas; inp.dead = motor.state !== 'on'; inp.seized = motor.state === 'stalled';
     turbo.step(dt, inp.turbo, !inp.dead, d); inp.boost = turbo.s.boost; if (inp.turbo) inp.gas = 1;
@@ -141,7 +157,7 @@ async function boot() {
     });
     if (d.berm > 0.25 && !d.air && d.speed > 5) { const b = W.bermAt(d.x, d.z); if (b) { const wx = d.x + b.nx * 0.6, wz = d.z + b.nz * 0.6; fx.roost(wx, W.heightAt(wx, wz), wz, b.nx, b.nz, d.vx, d.vz, d.berm * Math.min(1, d.speed / 12) * (0.35 + 0.65 * Math.min(1, b.t)), dt); } }
     fx.update(dt); sound.update(d, dt, motor.state === 'on', turbo.s, { area, brush: north.brush, creek: d.z < -28 && d.z > -135 ? creekDist(d.x, d.z) : 99 }); view.update(d, dt, aspect, turbo.s);
-    surroundings(dt); flag.update(dt, d); dash(dt); run.after(dt); arrow(run.inRun ? run.way() : null, d, time, dt);
+    reveal.update(dt); surroundings(dt); if (reveal.s.dim !== 1) renderer.toneMappingExposure *= reveal.s.dim; life.update(dt, area, run.inRun || run.s.mode === 'free'); flag.update(dt, d); dash(dt); run.after(dt); arrow(run.inRun ? run.way() : null, d, time, dt);
     if (run.s.mode === 'laundry' && Math.random() < dt * 15) { const x = -6.45 + Math.random() * 0.45; fx.drip(x, 0.72, -4.8); if (Math.random() < 0.4) sound.drip(); }
     // the sun's shadow box follows the kart, a whole shadow pixel at a time so edges do not crawl
     const ahead = view.c.mode === 'A' ? 9 : 4; snap.set(d.x + Math.sin(view.c.yaw) * ahead, 0, d.z + Math.cos(view.c.yaw) * ahead).applyQuaternion(sqi); snap.x = Math.round(snap.x / texel) * texel; snap.y = Math.round(snap.y / texel) * texel; snap.applyQuaternion(sq);
@@ -160,7 +176,7 @@ async function boot() {
   function frame(now) {
     if (api.held) return; requestAnimationFrame(frame);
     const raw = (now - last) / 1000; last = now; if (document.hidden) return;
-    const w0 = performance.now(); tick(Math.min(0.05, Math.max(0.0005, raw))); renderer.render(scene, view.cam);
+    const w0 = performance.now(); tick(Math.min(0.05, Math.max(0.0005, raw))); draw();
     stats.work += performance.now() - w0; stats.frames++; stats.long = Math.max(stats.long, raw * 1000);
     if (now - stats.t0 > 500) {
       stats.fps = stats.frames * 1000 / (now - stats.t0); stats.ms = stats.work / stats.frames; stats.worst = stats.long; stats.t0 = now; stats.frames = stats.work = stats.long = 0;
@@ -170,10 +186,10 @@ async function boot() {
   }
 
   // for tests and for poking at it from the console
-  const api = window.KART = { game: run, caps, box, ui, cfg, hooks, d, T, W, drive, props, view, input: input.inp, renderer, stats, sound, north, flag, NORTH, motor, turbo, fx, kart, reset, stand, held: false,
+  const api = window.KART = { game: run, life, reveal, caps, box, ui, cfg, hooks, d, T, W, drive, props, view, input: input.inp, renderer, stats, sound, north, flag, NORTH, motor, turbo, fx, kart, reset, stand, held: false,
     get area() { return area; }, get ratio() { return ratio; },
     // run it by hand, frame by frame: hold(), then run(seconds, { steer, gas, brake, hand } or a function of time)
-    hold() { api.held = true; }, run(secs, script, fps = 60) { const n = Math.round(secs * fps); for (let i = 0; i < n; i++) { input.inp.script = typeof script === 'function' ? script(i / fps, d) : script; tick(1 / fps); } renderer.render(scene, view.cam); return { x: d.x, z: d.z, speed: d.speed, beta: d.beta, air: d.air, surf: d.surf, mud: d.mud }; },
+    hold() { api.held = true; }, run(secs, script, fps = 60) { const n = Math.round(secs * fps); for (let i = 0; i < n; i++) { input.inp.script = typeof script === 'function' ? script(i / fps, d) : script; tick(1 / fps); } draw(); return { x: d.x, z: d.z, speed: d.speed, beta: d.beta, air: d.air, surf: d.surf, mud: d.mud }; },
     go() { api.held = false; input.inp.script = null; last = performance.now(); requestAnimationFrame(frame); } };
   reset(W.L.start); north.preload(4, -20, phone ? 60 : 84); surroundings(9); surroundings(9); await renderer.compileAsync(scene, view.cam); document.body.classList.add('ready'); if (/[?&]drive/.test(location.search)) run.free(); else run.title();
   requestAnimationFrame((t) => { last = t; frame(t); });

@@ -199,7 +199,10 @@ export function init({ circle, box, line, prop }) {
   for (let k = 0, n = 0; k < 200 && n < 34; k++) { const a = R() * 6.28, q = Math.sqrt(R()) * 0.93, x = Q.x + Math.cos(a) * Q.a * q, z = Q.z + Math.sin(a) * Q.b * q; if (Math.hypot((x - pond.x) / pond.rx, (z - pond.z) / pond.rz) < 1.3 || piles.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + 0.6) || climbs.some((c) => { const u = (x - c.x) * c.tx + (z - c.z) * c.tz; return u > -24 && u < 5 && Math.abs(-(x - c.x) * c.tz + (z - c.z) * c.tx) < 3; }) || lineDist(x, z) < LW / 2 + 0.7 || ringDist(x, z) < 2 || !offBerm(x, z) || !clear(x, z, 0.4)) continue; prop('stone', x, z, R() * 6); n++; }
   // the gate and its sign, the chain-link fence, the edges of the world
   for (const s of [-1, 1]) prop('gate', gate.x + s * 1.34, gate.z, 0); prop('sign', gate.x - 0.2, gate.z + 0.12, 0);
-  line(N.x0 + 2, gate.z, gate.x - gate.w / 2, gate.z, 0.14, 'chain'); line(gate.x + gate.w / 2, gate.z, N.x1 - 2, gate.z, 0.14, 'chain'); circle(gate.x - gate.w / 2, gate.z, 0.1, 'chain'); circle(gate.x + gate.w / 2, gate.z, 0.1, 'chain');
+for (const [a, b] of [[N.x0 + 2, gate.x - gate.w / 2], [gate.x + gate.w / 2, N.x1 - 2]]) for (let n = Math.round((b - a) / 3), k = 0; k < n; k++) prop('link', a + (b - a) * (k + 0.5) / n, gate.z, 0, { sx: (b - a) / n / 3 });
+  // outside the woods there is only a thicket behind the wire
+  for (const [a, b] of [[N.x0 + 1, N.wx0], [N.wx1, N.x1 - 1]]) { box((a + b) / 2, gate.z + 1.9, (b - a) / 2, 0.9, 0, 'bush'); for (let x = a; x < b; x += 1.7) bushes.push({ x, z: gate.z + 1.9 + (R() - 0.5) * 0.5, s: 1.4 + R() * 0.6, a: R() * 6.28, c: R() * 0.6, wall: true }); }
+  circle(gate.x - gate.w / 2, gate.z, 0.1, 'chain'); circle(gate.x + gate.w / 2, gate.z, 0.1, 'chain');
   box(N.wx0 - 0.5, -81, 0.8, 55, 0, 'bush'); box(N.wx1 + 0.5, -81, 0.8, 55, 0, 'bush');
   box(N.x0 + 1.5, -188, 0.6, 55, 0, 'rock'); box(N.x1 - 1.5, -188, 0.6, 55, 0, 'rock'); box(-16, N.z0 + 1.5, 82, 0.6, 0, 'rock');
   // the machines

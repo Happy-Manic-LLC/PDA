@@ -37,6 +37,7 @@ export function buildCam(T, canopyFade) {
       // your head: it follows the kart's own position exactly, but takes the edge off its bucking
       const B = T.camB, sy = Math.sin(d.yaw), cy = Math.cos(d.yaw), p = c.pitch * 0.75, back = B.back * (tall ? 1.35 : 1), h = B.height + d.h * 0.8 + jy * 0.45 + (tall ? 0.08 : 0);
       eye.set(d.x - sy * (back * Math.cos(p) + h * Math.sin(p)), d.y + h * Math.cos(p) - back * Math.sin(p), d.z - cy * (back * Math.cos(p) + h * Math.sin(p)));
+      eye.x += sy * h * -d.p; eye.z += cy * h * -d.p;               // (you rock with the seat, or braking puts its back in your face)
       eye.x += cy * -d.latAcc * 0.0035; eye.z += -sy * -d.latAcc * 0.0035;                    // pushed to the outside of a turn
       const q = p * 0.9 - 0.2; at.set(eye.x + fx * Math.cos(q) * 4, eye.y + Math.sin(q) * 4 + jy * 0.4, eye.z + fz * Math.cos(q) * 4); up.set(0, 1, 0);
       cam.fov = (B.fov + (c.fast * 5 + c.boost * 9) * T.cam.pull) * (tall ? 1.08 : 1);

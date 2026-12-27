@@ -5,7 +5,7 @@ import * as N from './north.js';
 
 const SAVE = 'pda.kart', clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), r5 = (v) => Math.round(v / 5) * 5;
 // points for the first hit on each thing in a run, and what it is called when it goes
-const WORTH = { gnome: [60, 'SMASH'], flamingo: [60, 'SMASH'], mailbox: [120, 'MAIL BURST'], can: [150, 'TRASH BURST'], picket: [70, 'SMASH'], chair: [60, 'SMASH'], ball: [40, 'SMASH'], ladder: [120, 'SMASH'], gate: [400, 'SMASH'], stone: [10, 'SMASH'], sapling: [40, 'SNAP'] };
+const WORTH = { gnome: [60, 'SMASH'], flamingo: [60, 'SMASH'], mailbox: [120, 'MAIL BURST'], can: [150, 'TRASH BURST'], picket: [70, 'SMASH'], chair: [60, 'SMASH'], ball: [40, 'SMASH'], ladder: [120, 'SMASH'], gate: [400, 'SMASH'], fence: [50, 'FENCE'], link: [80, 'FENCE'], stone: [10, 'SMASH'], sapling: [40, 'SNAP'] };
 export const LETTERS = 'FIGHTER JET';
 
 export function loadProgress() { let p = {}; try { p = JSON.parse(localStorage.getItem(SAVE) || '{}') || {}; } catch { /* private mode */ } return { gold: [], best: 0, runs: 0, home: 0, said: {}, ...p }; }
@@ -18,7 +18,7 @@ export function createRun({ T, d, turbo, motor, view, sound, caps, cfg, ui, fx, 
   const secs = (n) => [0, T.run.time1, T.run.time2, T.run.time3][n], plan = (n) => { const rate = 0.9 / Math.max(10, T.run.time1), start = clamp(1 - secs(n) * rate, 0.02, 0.92); return { start, rate: (1 - start) / Math.max(5, secs(n)) }; };
 
   // ---------------------------------------------------------------- getting going
-  function title() { s.mode = 'title'; hooks.stage(); box.setOn(false); ui.title({ best: save.best, gold: save.gold, letters: letters() }); }
+  function title() { s.mode = 'title'; if (hooks.won?.()) return ui.won(); hooks.stage(); box.setOn(false); ui.title({ best: save.best, gold: save.gold, letters: letters() }); }
   function free() { s.mode = 'free'; ui.clear(); hooks.start(); caps.reset(save.gold); box.setOn(true); }
   function chug() { s.mode = 'chug'; hooks.stage(); box.setOn(true); sound.start(); hooks.plug(); ui.chug([1, 2, 3].map((n) => ({ n, mult: [0, 1, T.run.mult2, T.run.mult3][n], secs: secs(n) }))); }
   function drink(n) {
@@ -69,6 +69,11 @@ export function createRun({ T, d, turbo, motor, view, sound, caps, cfg, ui, fx, 
     sapling(i) { if (running() && once(`sap${i}`)) { add('smash', WORTH.sapling[0], 'SNAP'); ev('smash:sapling'); } }, swing() { if (running()) { add('smash', 50, 'SWING', once('swing')); ev('swing'); } },
     cloth() { if (running()) { add('smash', 60, 'LAUNDRY'); ev('laundry'); } }, blow() { ev('blow'); bank('stall'); }, soda() { ev('soda'); },
     bumped(kind, v, x) { if (!running()) return; if (kind === 'pool') ev('hit:pool'); if (kind === 'machine') { const t = Math.abs(x - N.TRUCK.x) < 6; ev(t ? 'hit:truck' : 'hit:conveyor'); } if (v > 7 && kind !== 'bush') { s.bladder += 0.008 * T.run.jolt * Math.min(2, v / 8); ui.jolt(); bank('crash'); } },
+    deer(v) { if (!running()) return; s.bladder += 0.006 * T.run.jolt; ui.jolt(); add('smash', 250, 'OH, DEER'); ev('deer'); }, squirrel() { if (running()) { add('tricks', 60, 'NEAR MISS'); ev('squirrel'); } },
+    bear(what) {
+      if (what === 'seen') { ui.shout('BEAR!', cfg.bear?.seen || 'DRIVE.'); if (running()) ev('bear:seen'); return; } if (!running()) { if (what === 'caught') ui.shout(...(cfg.bear?.caught || ['MAULED', 'A LITTLE'])); return; }
+      if (what === 'caught') { s.bladder += 0.03 * T.run.jolt; ui.jolt(); bank('crash'); ui.shout(...(cfg.bear?.caught || ['MAULED', 'A LITTLE'])); } else if (what === 'lost') { add('tricks', 1500, 'OUTRAN A BEAR'); ev('bear'); } else if (what === 'bowled') { add('smash', 4000, 'BEAR BOWLING'); ev('bear'); ev('bear:bowled'); }
+    },
     landed(hit) { if (running() && hit > 6) { s.bladder += 0.004 * T.run.jolt * Math.min(3, hit / 6); ui.jolt(); } },
   };
 

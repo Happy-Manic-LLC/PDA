@@ -118,9 +118,7 @@ export function buildNorth(scene, { phone, leafMat, mat, on }) {
   function buildQuarry() {
     quarryBuilt = true; const g = L.gate, Hf = 2.1, runs = [[N.x0 + 2, g.x - g.w / 2], [g.x + g.w / 2, N.x1 - 2]];
     for (const [a, b] of runs) for (let x = a, n = Math.round((b - a) / 3), k = 0; k <= n; k++) { x = a + (b - a) * k / n; const e = k === 0 || k === n; Qy.cyl(e ? 0.075 : 0.045, e ? 0.075 : 0.045, Hf + (e ? 0.5 : 0.15), '#a9adb0', [x, (Hf + (e ? 0.5 : 0.15)) / 2, g.z], 7); if (e) Qy.ball(0.09, '#a9adb0', [x, Hf + 0.5, g.z], 0); }
-    for (const [a, b] of runs) for (const y of [Hf, 0.08]) Qy.cyl(0.028, 0.028, b - a, '#b6babd', [(a + b) / 2, y, g.z, 0, 0, Math.PI / 2], 5);
-    const wire = canvasTex(64, 64, (c) => { c.clearRect(0, 0, 64, 64); c.strokeStyle = '#c3c8cb'; c.lineWidth = 5; c.beginPath(); for (const o of [-64, 0, 64]) { c.moveTo(o, 0); c.lineTo(o + 64, 64); c.moveTo(o + 64, 0); c.lineTo(o, 64); } c.stroke(); }, { repeat: [1, 1] });
-    const wm = new THREE.MeshLambertMaterial({ map: wire, transparent: true, side: THREE.DoubleSide, depthWrite: false }); for (const [a, b] of runs) { const pg = new THREE.PlaneGeometry(b - a, Hf), uv = pg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (b - a) / 0.28, uv.getY(i) * Hf / 0.28); const m = new THREE.Mesh(pg, wm); m.position.set((a + b) / 2, Hf / 2, g.z); quarry.add(m); }
+    // (the wire between the posts is panels you can tear out: props.js)
     // the dump truck
     { const T0 = L.TRUCK, y = gy(T0.x, T0.z), at = (x, h, z, ...r) => place(T0.x, y, T0.z, 0, -T0.a, 0).multiply(place(x, h, z, ...r)), Y = '#d9a21e', D = '#a97a12';
       Qy.box(6.2, 0.35, 1.5, '#4b4a46', at(0, 1.0, 0)); for (const [x, z] of [[2.3, 1.2], [2.3, -1.2], [-0.9, 1.2], [-0.9, -1.2], [-2.35, 1.2], [-2.35, -1.2]]) { Qy.cyl(0.72, 0.72, 0.5, '#232425', at(x, 0.72, z, Math.PI / 2, 0, 0), 14); Qy.cyl(0.34, 0.34, 0.53, Y, at(x, 0.72, z, Math.PI / 2, 0, 0), 10); }

@@ -349,11 +349,7 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
   fence(yard, F.gate1, F.side, F.right, F.side, R);
   // the gate, swung open into the yard
   const gw = F.gate1 - F.gate0 - 0.25;
-  { const a = -1.75, cx = F.gate0 + Math.cos(a) * gw / 2, cz = F.side + Math.sin(a) * gw / 2;
-    for (let k = 0; k < 9; k++) { const t = (k + 0.5) / 9 - 0.5, x = cx + Math.cos(a) * t * gw, z = cz + Math.sin(a) * t * gw; yard.box(0.17, 1.65, 0.05, '#9b7350', [x, 0.92, z, 0, -a, 0], 0.08); }
-    for (const y of [0.45, 1.45]) yard.box(gw, 0.12, 0.06, '#8a6545', [cx, y, cz, 0, -a, 0]);
-    yard.box(gw * 1.1, 0.1, 0.05, '#8a6545', [cx, 0.95, cz, 0, -a, Math.atan2(1, gw) * (1)]);
-    lineCollider(F.gate0, F.side, F.gate0 + Math.cos(a) * gw, F.side + Math.sin(a) * gw, 0.16, 'wood'); }
+  { const a = -1.75; fence(yard, F.gate0, F.side, F.gate0 + Math.cos(a) * gw, F.side + Math.sin(a) * gw, R); }
   for (const x of [F.gate0, F.gate1]) yard.box(0.16, 2.0, 0.16, '#6e5038', [x, 1.0, F.side]);
   // the neighbours' fences: from house to house behind the front yards, and the white picket ones by the street
   const nearSorted = [...nearHouses].sort((a, b) => a - b);
@@ -367,6 +363,10 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
   }
   for (let i = 0; i < 4; i++) prop('picket', F.left - 0.05, F.side + 1.1 + i * 2.15, Math.PI / 2);      // our side of the left neighbour's front fence: knock it down
   for (const z of [F.side + 0.05, 18.05]) near.box(0.12, 1.1, 0.12, '#f1efe8', [F.left - 0.05, 0.55, z]);
+
+  // with the fences gone there is nothing to stop you at the back of the neighbours' yards but these: tall hedges, right round
+  const hedge = (x0, z0, x1, z1) => { for (let x = x0; x < x1 - 0.1; x += 12) { const w = Math.min(12, x1 - x); for (let z = z0; z < z1 - 0.1; z += 12) { const q = Math.min(12, z1 - z); far.box(w, 2.5 + R() * 0.3, q, '#4f7a30', [x + w / 2, 1.2, z + q / 2], 0.06); } } boxCollider((x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2, 0, 'bush'); };
+  hedge(-SX, -28, NORTH.wx0 - 2, -26); hedge(NORTH.wx1 + 2, -28, SX, -26); hedge(-SX - 1.6, -28, -SX, L.curbN - 1); hedge(SX, -28, SX + 1.6, L.curbN - 1);
 
   // the neighbours: houses down our side and across the street, each with its driveway, mailbox and trash cans
   const colours = [['#e8e1d0', '#5a5f66'], ['#c9d6dc', '#59504a'], ['#efe3b8', '#6a4b3a'], ['#d8c3a5', '#4e555d'], ['#bcd0b5', '#5d4b44'], ['#e6d2d2', '#555a61'], ['#d7d7cf', '#6b4a36']];
@@ -593,13 +593,8 @@ function garage(P, g, wall) {
   P.box(0.7, 0.4, 0.5, '#a9824f', [g.x1 - 0.8, 0.2, cz + 1]);
 }
 function fence(P, ax, az, bx, bz, R) {
-  const dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz), a = Math.atan2(dz, dx), H = 1.75;
-  const ux = dx / l, uz = dz / l;
-  const n = Math.max(1, Math.round(l / 0.17));
-  for (let k = 0; k < n; k++) { const t = (k + 0.5) / n * l; P.box(0.155, H - R() * 0.04, 0.035, '#947a5e', [ax + ux * t, H / 2, az + uz * t, 0, -a, 0], 0.1); }
-  for (const y of [0.35, 1.45]) P.box(l, 0.09, 0.05, '#7b6249', [ax + dx / 2 - uz * 0.04, y, az + dz / 2 + ux * 0.04, 0, -a, 0]);
-  for (let t = 0; t <= l + 0.01; t += 2.4) P.box(0.11, H + 0.08, 0.11, '#6f573f', [ax + ux * Math.min(t, l), (H + 0.08) / 2, az + uz * Math.min(t, l), 0, -a, 0]);
-  lineCollider(ax, az, bx, bz, 0.16, 'wood');
+  // panel by panel: each one is a thing you can drive through (props.js)
+  const dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz), n = Math.max(1, Math.round(l / 2.4)); for (let k = 0; k < n; k++) { const t = (k + 0.5) / n; prop('fence', ax + dx * t, az + dz * t, -Math.atan2(dz, dx), { sx: l / n / 2.4 }); }
 }
 function tree(P, C, x, z, s, R) {
   P.cyl(0.2 * s, 0.32 * s, 3 * s, '#5d4331', [x, 1.5 * s, z], 7);

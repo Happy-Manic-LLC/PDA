@@ -2,6 +2,9 @@
 // wherever it lands, the right side has gas, brake and handbrake. Whatever is pushing hardest wins.
 export function buildInput({ onCamera, onReset, onPanel, onMute, onStand, onEngine, onSoda, onSkip, onFirst }) {
   const inp = { steer: 0, gas: 0, brake: 0, hand: false, turbo: false, pad: false, touch: false, script: null };
+  let kSteer = 0;
+  // a key is all or nothing, a steering wheel is not: a tap turns it a little, holding it winds it on, letting go snaps it back
+  const wind = (to, dt) => { if (!to || to * kSteer < 0) kSteer = Math.abs(kSteer) < 0.05 || to ? 0 : kSteer * Math.exp(-16 * dt); if (to) kSteer = to * Math.min(1, Math.max(0.38, Math.abs(kSteer) + dt * 2.6)); return kSteer; };
   const keys = new Set(), first = () => { onFirst?.(); };
   const USED = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'];
   addEventListener('keydown', (e) => {
@@ -41,10 +44,10 @@ export function buildInput({ onCamera, onReset, onPanel, onMute, onStand, onEngi
   // ---------------------------------------------------------------- the controller (standard layout)
   const was = {};
   const dead = (v, d = 0.12) => (Math.abs(v) < d ? 0 : Math.sign(v) * (Math.abs(v) - d) / (1 - d));
-  function read() {
-    if (inp.script) { Object.assign(inp, { steer: 0, gas: 0, brake: 0, hand: false, turbo: false }, inp.script); return inp; }       // (a scripted run, for testing)
+  function read(dt = 1 / 60) {
+    if (inp.script) { Object.assign(inp, { steer: 0, gas: 0, brake: 0, hand: false, turbo: false }, inp.script); if (inp.script.keys) inp.steer = wind(inp.script.steer || 0, dt); return inp; }       // (a scripted run, for testing)
     const k = (...c) => c.some((x) => keys.has(x));
-    let steer = (k('ArrowRight', 'KeyD') ? 1 : 0) - (k('ArrowLeft', 'KeyA') ? 1 : 0), gas = k('ArrowUp', 'KeyW') ? 1 : 0, brake = k('ArrowDown', 'KeyS') ? 1 : 0, hand = k('Space'), turbo = k('ShiftLeft', 'ShiftRight') || held('turbo');
+    let steer = wind((k('ArrowRight', 'KeyD') ? 1 : 0) - (k('ArrowLeft', 'KeyA') ? 1 : 0), dt), gas = k('ArrowUp', 'KeyW') ? 1 : 0, brake = k('ArrowDown', 'KeyS') ? 1 : 0, hand = k('Space'), turbo = k('ShiftLeft', 'ShiftRight') || held('turbo');
     if (Math.abs(tSteer) > Math.abs(steer)) steer = tSteer;
     gas = Math.max(gas, held('gas') ? 1 : 0); brake = Math.max(brake, held('brake') ? 1 : 0); hand = hand || held('hand');
     const pad = navigator.getGamepads ? [...navigator.getGamepads()].find((p) => p && p.connected && p.mapping === 'standard') || [...navigator.getGamepads()].find(Boolean) : null;

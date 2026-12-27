@@ -82,7 +82,6 @@ export function buildKart() {
   P.tube([[0, 0.16, 0.74], [0, 0.33, 0.44], [0, 0.49, 0.18]], t * 0.9, RED);                                                                                  // and its brace to the nose
   for (const s of [1, -1]) {
     P.tube([[s * 0.39, 0.17, 0.08], [s * 0.42, 0.29, 0.0], [s * 0.42, 0.37, -0.12], [s * 0.36, 0.4, -0.34], [s * 0.3, 0.41, -0.42]], t, RED);                      // side rails by the seat
-    P.tube([[s * 0.13, 0.17, 0.7], [s * 0.13, 0.27, 0.72], [s * 0.15, 0.31, 0.68]], t * 0.55, RED); P.box(0.07, 0.08, 0.018, RED, [s * 0.17, 0.31, 0.68, 0.4, 0, 0]);    // the pedals
   }
   P.tube([[0.25, 0.17, -0.42], [0.25, 0.55, -0.47], [0.2, 0.8, -0.54], [0, 0.88, -0.56], [-0.2, 0.8, -0.54], [-0.25, 0.55, -0.47], [-0.25, 0.17, -0.42]], t, RED);   // the hoop behind the seat
   for (const z of [0.55, 0.12, -0.4]) P.cyl(t, t, 0.78, RED, [0, 0.165, z, 0, 0, Math.PI / 2], 8);
@@ -151,6 +150,14 @@ export function buildKart() {
   const column = new THREE.Group(); column.position.set(0, 0.555, 0.115); column.rotation.set(0.62, 0, 0); column.rotation.order = 'YXZ';
   const post = new Parts(); post.cyl(0.013, 0.013, 0.1, METAL, [0, 0, 0.05, Math.PI / 2, 0, 0], 8); column.add(post.mesh(bodyMat), wheel); body.add(column);
 
+  // ---- the pedals: brake on the left, gas on the right, each on its own hinge on the floor. They go down as you press
+  const pedals = [1, -1].map((s) => {
+    const g = new THREE.Group(), Q = new Parts(), stop = s > 0, w = stop ? 0.12 : 0.085, h = stop ? 0.09 : 0.155, y = 0.15;
+    Q.cyl(0.014, 0.014, 0.1, DARK, [0, 0, 0, 0, 0, Math.PI / 2], 8); Q.tube([[0, 0, 0], [0, 0.07, 0.025], [0, y, 0]], 0.011, METAL, false, 8, 6);
+    Q.box(w + 0.014, h + 0.014, 0.012, '#d9dcde', [0, y, -0.004, 0.25, 0, 0]); Q.box(w, h, 0.012, stop ? '#c4141c' : '#26282b', [0, y, -0.012, 0.25, 0, 0]); for (let k = 0; k < (stop ? 3 : 5); k++) Q.box(w * 0.82, 0.009, 0.008, stop ? '#f3ede0' : '#9a9ea2', [0, y + ((k + 0.5) / (stop ? 3 : 5) - 0.5) * h * 0.9, -0.02 + ((k + 0.5) / (stop ? 3 : 5) - 0.5) * h * 0.22, 0.25, 0, 0]);
+    g.add(Q.mesh(bodyMat)); g.position.set(s * 0.265, 0.175, 0.7); g.rotation.x = -0.18; body.add(g); return { g, at: 0 };
+  });
+
   // ---- the wheels: knobby tyres on white rims, bigger at the back
   const tyre = (r, w) => {
     const T = new Parts(), prof = [], rr = r * 0.5;
@@ -175,7 +182,7 @@ export function buildKart() {
     return { pivot, m, r, x, z, front: i < 2, y: 0 };
   });
 
-  const s = { body, wheels };
+  const s = { body, wheels, pedals };
   return {
     group, ...s, setMud(v) { uMud.value = v; }, setShade(k) { bodyMat.color.setScalar(k); wheelMat.color.setScalar(k); hot.color.setScalar(k); st.color.setScalar(k); },
     // place it from the driving numbers: `d` is drive.js's state, world.heightAt lets each wheel ride its own ground
@@ -193,6 +200,7 @@ export function buildKart() {
         if (w.front) { w.pivot.rotation.y = -d.steer; w.m.rotation.x += d.vf / w.r * dt; } else w.m.rotation.x += d.rearSpeed / w.r * dt;
       }
       wheel.rotation.z = d.steer * 3.4;
+      pedals.forEach((q, i) => { q.at += (((i ? d.pGas : d.pBrake) || 0) - q.at) * Math.min(1, dt * 18); q.g.rotation.x = -0.24 + q.at * 0.8; });
       chain.offset.x -= d.rearSpeed * dt * 0.1 / R_REAR / 0.04;
       uMud.value += (d.mud - uMud.value) * Math.min(1, dt * 3);
       // it shivers when it idles and buzzes as it revs, like a mower

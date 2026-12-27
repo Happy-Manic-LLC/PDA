@@ -20,6 +20,9 @@ const KINDS = {
   // the KEEP OUT gate: two chain-link panels that hold until you hit them fast enough, and the sign wired to them
   gate: { m: 15, r: 0.07, half: 1.3, hy: 1.02, com: 1.02, hold: true, pts: [[-1.3, -1.02, 0], [1.3, -1.02, 0], [-1.3, 1.02, 0.04], [1.3, 1.02, -0.04], [0, 1.02, 0.05], [0, 0, -0.05], [-1.3, 0, 0.05], [1.3, 0, -0.05]], i: [4.8, 12, 9], e: 0.22, snd: 'gate' },
   sign: { m: 2.6, r: 0.08, half: 0.6, hy: 0.24, com: 1.38, hold: true, pts: [[-0.7, -0.24, 0.02], [0.7, -0.24, -0.02], [-0.7, 0.24, -0.02], [0.7, 0.24, 0.02], [0, 0, 0.05], [0, 0, -0.05]], i: [0.09, 0.5, 0.45], e: 0.42, snd: 'sign' },
+  // the fences: every panel holds until you hit it hard enough. Wood bursts into its boards; chain-link tears off its posts
+  fence: { m: 26, r: 0.07, half: 1.2, hy: 0.875, com: 0.875, hold: true, brk: 1, pts: [], i: [6, 14, 9], e: 0.2, snd: 'wood' },
+  link: { m: 12, r: 0.07, half: 1.5, hy: 1.05, com: 1.05, hold: true, brk: 1.35, pts: [[-1.5, -1.05, 0], [1.5, -1.05, 0], [-1.5, 1.05, 0.04], [1.5, 1.05, -0.04], [0, 1.05, 0.05], [0, 0, -0.05], [-1.5, 0, 0.05], [1.5, 0, -0.05]], i: [4.8, 12, 9], e: 0.2, snd: 'gate' },
   ladder: { m: 7, r: 0.2, half: 0, hy: 1.5, com: 1.5, pts: [[-0.25, -1.5, 0.03], [0.25, -1.5, -0.03], [-0.25, 1.5, 0.03], [0.25, 1.5, -0.03], [-0.25, 0, 0.05], [0.25, 0, -0.05]], i: [5.4, 0.5, 5.6], e: 0.2, snd: 'wood' },
   stone: { m: 5, r: 0.17, half: 0, hy: 0.14, com: 0.12, pts: [[0.15, 0, 0], [-0.15, 0.02, 0], [0, 0.13, 0.03], [0, -0.12, 0], [0.02, 0, 0.16], [0, 0.02, -0.15], [0.1, 0.08, 0.09], [-0.1, -0.08, -0.09], [0.1, -0.08, -0.08], [-0.09, 0.08, 0.1]], i: [0.06, 0.06, 0.06], e: 0.42, snd: 'stone' },
   ball: { m: 0.45, r: 0.13, half: 0, hy: 0.13, com: 0.13, pts: [], ball: 0.13, i: [0.004, 0.004, 0.004], e: 0.62, snd: 'ball' },
@@ -58,6 +61,10 @@ function shape(kind) {
   } else if (kind === 'gate') {
     for (const x of [-1.29, 1.29]) P.cyl(0.03, 0.03, 2.04, '#b9bdc0', at(x, 1.02, 0), 7); for (const y of [0.03, 2.01]) P.cyl(0.028, 0.028, 2.58, '#b9bdc0', at(0, y, 0, 0, 0, Math.PI / 2), 7);
     for (const s of [-1, 1]) for (let k = -13; k <= 13; k++) { const c = k * 0.17; let x0 = Math.max(-1.27, c - 0.99), x1 = Math.min(1.27, c + 0.99); if (x1 - x0 < 0.05) continue; const m = (x0 + x1) / 2, y = 1.02 + s * (m - c), l = (x1 - x0) * Math.SQRT2; P.box(l, 0.011, 0.011, '#c5cacd', at(m, y, s * 0.006, 0, 0, s * Math.PI / 4)); }
+  } else if (kind === 'fence') {
+    for (let k = 0; k < 14; k++) P.box(0.155, 1.74 - (k * 7 % 5) * 0.009, 0.035, ['#947a5e', '#8c7257', '#9b8166', '#907659'][(k * 5) % 4], at(-1.2 + (k + 0.5) * 2.4 / 14, 0.87, 0)); for (const y of [0.35, 1.45]) P.box(2.4, 0.09, 0.05, '#7b6249', at(0, y, 0.04)); for (const x of [-1.2, 1.2]) P.box(0.11, 1.83, 0.11, '#6f573f', at(x, 0.915, 0));
+  } else if (kind === 'link') {
+    return new THREE.PlaneGeometry(3, 2.1);
   } else if (kind === 'sign') {
     const g = new THREE.BoxGeometry(1.42, 0.5, 0.03); return g;
   } else if (kind === 'ladder') {
@@ -73,11 +80,11 @@ function shape(kind) {
 
 export function buildProps(scene, on = {}) {
   const T = on.T, board = canvasTex(512, 180, (g, w, h) => { g.fillStyle = '#c3201c'; g.fillRect(0, 0, w, h); g.strokeStyle = '#f6efe2'; g.lineWidth = 9; g.strokeRect(14, 14, w - 28, h - 28); g.fillStyle = '#f6efe2'; g.font = '900 112px Impact, "Arial Black", sans-serif'; g.textAlign = 'center'; g.fillText('KEEP OUT', w / 2, 130, w - 60); g.fillStyle = 'rgba(90,50,20,.28)'; for (let i = 0; i < 30; i++) g.fillRect((i * 97) % w, (i * 53) % h, 3 + i % 7, 2 + i % 9); });
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), signMat = new THREE.MeshLambertMaterial({ map: board }), list = [], meshes = {}, M = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1);
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), signMat = new THREE.MeshLambertMaterial({ map: board }), linkMat = new THREE.MeshLambertMaterial({ alphaTest: 0.4, side: THREE.DoubleSide, map: canvasTex(768, 512, (g, w, h) => { g.clearRect(0, 0, w, h); g.strokeStyle = '#c3c8cb'; g.lineWidth = 5; g.beginPath(); for (let x = -h; x < w; x += 64) { g.moveTo(x, 0); g.lineTo(x + h, h); g.moveTo(x + h, 0); g.lineTo(x, h); } g.stroke(); g.fillStyle = '#b6babd'; g.fillRect(0, 0, w, 15); g.fillRect(0, h - 11, w, 11); }) }), SC = new THREE.Vector3(1, 1, 1), list = [], meshes = {}, M = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1);
   const V = () => new THREE.Vector3(), a = V(), b = V(), r = V(), t = V(), imp = V(), qi = new THREE.Quaternion(), dq = new THREE.Quaternion();
   for (const kind of Object.keys(KINDS)) {
     const mine = propSpots.filter((p) => p.type === kind); if (!mine.length) continue;
-    const im = new THREE.InstancedMesh(shape(kind), kind === 'sign' ? signMat : mat, mine.length); im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; scene.add(im); meshes[kind] = im;
+    const im = new THREE.InstancedMesh(shape(kind), kind === 'sign' ? signMat : kind === 'link' ? linkMat : mat, mine.length); im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; scene.add(im); meshes[kind] = im;
     mine.forEach((sp, i) => list.push({ kind, K: KINDS[kind], i, sp, p: V(), q: new THREE.Quaternion(), v: V(), w: V(), awake: false, still: 0, cool: 0 }));
   }
   { const lids = list.filter((o) => o.kind === 'lid'); list.filter((o) => o.kind === 'can').forEach((c, i) => { c.lid = lids[i]; lids[i].on = c; }); }
@@ -88,9 +95,9 @@ export function buildProps(scene, on = {}) {
     l.on = null; l.awake = true; l.still = 0; l.v.set(dx * v * 0.45 + (Math.random() - 0.5) * 2.6, 3.6 + v * 0.26 + (turbo ? 2 : 0), dz * v * 0.45 + (Math.random() - 0.5) * 2.6); l.w.set((Math.random() - 0.5) * 16, (Math.random() - 0.5) * 26, (Math.random() - 0.5) * 16);
     trash.spill(o.p.x, heightAt(o.p.x, o.p.z), o.p.z, dx, dz, v * k * (turbo ? 1.25 : 1), Math.round((7 + v * 1.05 + (turbo ? 5 : 0)) * on.T.trash.bits)); on.bin?.(v, o.p.x, o.p.z);
   }
-  const draw = (o) => { meshes[o.kind].setMatrixAt(o.i, M.compose(o.p, o.q, ONE)); meshes[o.kind].instanceMatrix.needsUpdate = true; };
+  const draw = (o) => { meshes[o.kind].setMatrixAt(o.i, M.compose(o.p, o.q, o.gone ? SC.set(0, 0, 0) : SC.set(o.sp.sx || 1, 1, 1))); meshes[o.kind].instanceMatrix.needsUpdate = true; };
   function restore() {
-    for (const o of list) { o.p.set(o.sp.x, heightAt(o.sp.x, o.sp.z) + o.K.com, o.sp.z); o.q.setFromAxisAngle(t.set(0, 1, 0), o.sp.yaw); o.v.set(0, 0, 0); o.w.set(0, 0, 0); o.awake = false; o.still = 0; o.burst = false; if (o.lid) o.lid.on = o; draw(o); }
+    for (const o of list) { o.p.set(o.sp.x, heightAt(o.sp.x, o.sp.z) + o.K.com, o.sp.z); o.q.setFromAxisAngle(t.set(0, 1, 0), o.sp.yaw); o.v.set(0, 0, 0); o.w.set(0, 0, 0); o.awake = false; o.still = 0; o.burst = o.gone = false; if (o.lid) o.lid.on = o; draw(o); }
     laundry.restore(); trash.clear();
   }
   // an impulse (world) at an offset from the middle
@@ -113,10 +120,10 @@ export function buildProps(scene, on = {}) {
   // the kart's box against one thing: shove it away, a little up, from bumper height
   const cs = { x: 0, z: 0 };
   function kartHit(o, k, fx, fz) {
-    if (Math.abs(o.p.x - k.x) > 3 || Math.abs(o.p.z - k.z) > 3 || (o.K.rider && o.on)) return;
+    if (o.gone || Math.abs(o.p.x - k.x) > 3 || Math.abs(o.p.z - k.z) > 3 || (o.K.rider && o.on)) return;
     // the nearest bit of a long thing (a fence panel)
     let px = o.p.x, pz = o.p.z, py = o.p.y;
-    if (o.K.half) { t.set(1, 0, 0).applyQuaternion(o.q); const s = Math.max(-o.K.half, Math.min(o.K.half, (k.x - px) * t.x + (k.z - pz) * t.z)); px += t.x * s; pz += t.z * s; py += t.y * s; }
+    if (o.K.half) { t.set(1, 0, 0).applyQuaternion(o.q); const hf = o.K.half * (o.sp.sx || 1), s = Math.max(-hf, Math.min(hf, (k.x - px) * t.x + (k.z - pz) * t.z)); px += t.x * s; pz += t.z * s; py += t.y * s; }
     t.set(0, 1, 0).applyQuaternion(o.q); const tall = o.K.ball || Math.abs(t.y) * o.K.hy + (1 - Math.abs(t.y)) * Math.max(o.K.r, 0.03);
     if (k.y > py + tall - 0.03) return; if (tall < 0.08) { if (o.K.half && Math.hypot(k.x - px, k.z - pz) < 0.5) on.over?.(); return; }      // over it, or it is lying flat
     const dx = px - k.x, dz = pz - k.z, lf = dx * fx + dz * fz, lr = -dx * fz + dz * fx, HL = 0.84, HW = 0.6;
@@ -127,10 +134,16 @@ export function buildProps(scene, on = {}) {
     const kvx = k.vx - k.w * dz, kvz = k.vz + k.w * dx;            // (the kart's swing adds to the hit)
     const rel = (kvx - o.v.x) * nx + (kvz - o.v.z) * nz;
     if (o.K.hold && !o.awake) {
-      if (rel < T.quarry.smash) { k.x -= nx * depth; k.z -= nz * depth; if (rel > 0) { k.vx -= nx * rel * 1.4; k.vz -= nz * rel * 1.4; if (rel > 0.7 && o.cool <= 0) { o.cool = 0.25; on.hit?.('chain', rel, px, pz, 12); } } return; }
+      if (rel < (o.K.brk ? T.trash.fence * o.K.brk : T.quarry.smash)) { k.x -= nx * depth; k.z -= nz * depth; if (rel > 0) { k.vx -= nx * rel * 1.4; k.vz -= nz * rel * 1.4; if (rel > 0.7 && o.cool <= 0) { o.cool = 0.25; on.hit?.(o.kind === 'fence' ? 'wood' : 'chain', rel, px, pz, 12); } } return; }
+      if (o.K.brk) {                 // one panel of a fence
+        on.struck?.(o, rel); k.vx *= 0.93; k.vz *= 0.93;
+        if (o.kind === 'fence') { o.gone = true; draw(o); t.set(1, 0, 0).applyQuaternion(o.q); const y = heightAt(o.p.x, o.p.z); for (const u of [-0.9, -0.3, 0.3, 0.9]) trash.spill(o.p.x + t.x * u * (o.sp.sx || 1), y, o.p.z + t.z * u * (o.sp.sx || 1), nx, nz, rel * (Math.abs(u) < 0.5 ? 0.95 : 0.55), 3, PLANKS, 0.25); on.fence?.(rel, px, pz); }
+        else { o.awake = true; o.still = 0; o.v.set(k.vx * 0.45, 1.6 + rel * 0.12, k.vz * 0.45); o.w.set(nz * 3, (o.p.x < k.x ? 1 : -1) * 1.4, -nx * 3); on.link?.(rel, px, pz); }
+        return;
+      }
       // through it: both panels go, and the sign is flung off spinning
       on.smash?.(rel, o.p.x, o.p.z);
-      for (const q of list) if (q.K.hold && !q.awake) { q.awake = true; q.still = 0; if (q.kind === 'sign') { q.v.set(k.vx * 0.55 + (Math.random() - 0.5) * 3, 5.5 + rel * 0.18, k.vz * 0.75); q.w.set((Math.random() - 0.5) * 9, 15, 9); } else { q.v.set(k.vx * 0.3, 0.7, k.vz * 0.35); q.w.set(nz * 2.2, (q.p.x < k.x ? 1 : -1) * 0.7, 0); } }
+      for (const q of list) if (q.K.hold && !q.K.brk && !q.awake) { q.awake = true; q.still = 0; if (q.kind === 'sign') { q.v.set(k.vx * 0.55 + (Math.random() - 0.5) * 3, 5.5 + rel * 0.18, k.vz * 0.75); q.w.set((Math.random() - 0.5) * 9, 15, 9); } else { q.v.set(k.vx * 0.3, 0.7, k.vz * 0.35); q.w.set(nz * 2.2, (q.p.x < k.x ? 1 : -1) * 0.7, 0); } }
     }
     o.p.x += nx * depth; o.p.z += nz * depth;
     if (rel > 0) {
@@ -170,7 +183,7 @@ export function buildProps(scene, on = {}) {
       }
       // they knock into each other
       for (const o of list) if (o.awake && o.v.lengthSq() > 0.5) for (const n of list) {
-        if (n === o || (n.K.rider && n.on)) continue; const dx = n.p.x - o.p.x, dz = n.p.z - o.p.z, R = o.K.r + n.K.r; if (dx * dx + dz * dz > R * R || Math.abs(n.p.y - o.p.y) > 0.7) continue;
+        if (n === o || n.gone || (n.K.rider && n.on) || (n.K.brk && !n.awake)) continue; const dx = n.p.x - o.p.x, dz = n.p.z - o.p.z, R = o.K.r + n.K.r; if (dx * dx + dz * dz > R * R || Math.abs(n.p.y - o.p.y) > 0.7) continue;
         const d = Math.hypot(dx, dz) || 1, nx = dx / d, nz = dz / d, rel = (o.v.x - n.v.x) * nx + (o.v.z - n.v.z) * nz; if (rel <= 0.1) continue;
         const J = 1.4 * rel / (1 / o.K.m + 1 / n.K.m); push(n, r.set(-nx * n.K.r, 0.05, -nz * n.K.r), imp.set(nx * J, J * 0.12, nz * J)); push(o, r.set(nx * o.K.r, 0, nz * o.K.r), imp.set(-nx * J, 0, -nz * J)); if (n.kind === 'can' && rel > 3) burst(n, nx, nz, rel * 0.8, false); on.sound?.(n.K.snd, Math.min(1, rel / 8), n.p.x, n.p.z);
       }
@@ -201,14 +214,17 @@ const BITS = {
   flyer: { n: 18, m: 0.03, r: 0.13, hy: 0.02, pts: T4(0.1, 0.006, 0.13), i: [0.0002, 0.0004, 0.0002], e: 0.05, air: 2.9, flat: true, snd: 'paper' },
   magazine: { n: 6, m: 0.2, r: 0.13, hy: 0.02, pts: T4(0.1, 0.012, 0.135), i: [0.001, 0.002, 0.001], e: 0.08, air: 1.1, flat: true, snd: 'paper' },
   parcel: { n: 5, m: 0.5, r: 0.12, hy: 0.07, pts: [...T4(0.12, 0.065, 0.09), ...T4(-0.12, 0.065, 0.09).map(([x, y, z]) => [x, -y, z])], i: [0.003, 0.004, 0.003], e: 0.2, air: 0.2, snd: 'paper' },
+  plank: { n: 56, m: 0.9, r: 0.1, hy: 0.4, pts: [[0.07, -0.42, 0.015], [-0.07, -0.42, -0.015], [0.07, 0.42, -0.015], [-0.07, 0.42, 0.015], [0, 0, 0.02]], i: [0.06, 0.012, 0.06], e: 0.25, air: 0.2, snd: 'wood' },
   shoe: { n: 8, m: 0.4, r: 0.11, hy: 0.06, pts: [[0.045, -0.05, 0.14], [-0.045, -0.05, 0.14], [0.04, -0.05, -0.13], [-0.04, -0.05, -0.13], [0, 0.08, -0.1], [0, 0.02, 0.1]], i: [0.004, 0.004, 0.002], e: 0.2, air: 0.15, snd: 'paper' },
 };
 // the mail: envelopes, flyers in loud colours, a magazine or two, now and then a small parcel. Paper planes about on the way down
 const POST = [...'eeeeeeeeeeee'].map(() => 'letter').concat([...'ffffff'].map(() => 'flyer'), ['magazine', 'magazine', 'parcel']);
 const MIX = [...'pppppppppp'].map(() => 'paper').concat(['bag', 'bag', 'bag', 'tin', 'tin', 'tin', 'tin', 'tin', 'tin', 'bottle', 'bottle', 'bottle', 'bottle', 'peel', 'peel', 'pizza', 'pizza', 'shoe', 'shoe']);
+const PLANKS = ['plank'];
 function bitShape(kind) {
   const P = new Parts(), lumpy = (r, det, col, k, sy = 1) => { const g = new THREE.IcosahedronGeometry(r, det), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const h = Math.sin(p.getX(i) * 91 + p.getY(i) * 57 + p.getZ(i) * 73) * 43758.5, q = 1 - k * (h - Math.floor(h)); p.setXYZ(i, p.getX(i) * q, p.getY(i) * q * sy, p.getZ(i) * q); } g.computeVertexNormals(); P.add(g, col, null); };
-  if (kind === 'letter') { P.box(0.22, 0.006, 0.13, '#f6f1e4', [0, 0, 0]); for (const s of [-1, 1]) { P.box(0.028, 0.0015, 0.032, '#c93a2c', [0.09, s * 0.004, -0.042]); for (let k = 0; k < 3; k++) P.box(0.08 - k * 0.014, 0.0015, 0.007, '#4a4d57', [-0.005, s * 0.004, 0.0 + k * 0.018]); P.box(0.05, 0.0015, 0.006, '#7d808a', [-0.075, s * 0.004, -0.05]); } }
+  if (kind === 'plank') { P.box(0.15, 0.7, 0.034, '#947a5e', [0, 0.03, 0]); P.box(0.05, 0.16, 0.03, '#a98d6e', [-0.045, -0.38, 0, 0, 0, 0.1]); P.box(0.06, 0.1, 0.03, '#a98d6e', [0.03, -0.35, 0, 0, 0, -0.12]); P.box(0.07, 0.12, 0.03, '#a98d6e', [0.03, 0.42, 0, 0, 0, 0.1]); }
+  else if (kind === 'letter') { P.box(0.22, 0.006, 0.13, '#f6f1e4', [0, 0, 0]); for (const s of [-1, 1]) { P.box(0.028, 0.0015, 0.032, '#c93a2c', [0.09, s * 0.004, -0.042]); for (let k = 0; k < 3; k++) P.box(0.08 - k * 0.014, 0.0015, 0.007, '#4a4d57', [-0.005, s * 0.004, 0.0 + k * 0.018]); P.box(0.05, 0.0015, 0.006, '#7d808a', [-0.075, s * 0.004, -0.05]); } }
   else if (kind === 'flyer') { P.box(0.2, 0.004, 0.27, '#ffffff', [0, 0, 0]); for (const s of [-1, 1]) { P.box(0.17, 0.001, 0.055, '#2a1c14', [0, s * 0.003, -0.085]); P.box(0.15, 0.001, 0.09, '#fff6d8', [0, s * 0.003, 0.0]); P.box(0.17, 0.001, 0.02, '#2a1c14', [0, s * 0.003, 0.095]); } }
   else if (kind === 'magazine') { P.box(0.2, 0.022, 0.27, '#f3efe6', [0, 0, 0]); P.box(0.204, 0.003, 0.274, '#2f63b8', [0, 0.012, 0]); P.box(0.204, 0.003, 0.274, '#c23b56', [0, -0.012, 0]); P.box(0.17, 0.001, 0.05, '#ffd23a', [0, 0.0145, -0.095]); P.box(0.12, 0.001, 0.12, '#f0c9a4', [0.01, 0.0145, 0.03]); }
   else if (kind === 'parcel') { P.box(0.24, 0.13, 0.18, '#b98d5b', [0, 0, 0]); P.box(0.245, 0.133, 0.028, '#dcc08e', [0, 0, 0]); P.box(0.08, 0.002, 0.05, '#f6f1e4', [0.06, 0.0665, 0.045]); }
