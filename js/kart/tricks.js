@@ -21,7 +21,7 @@ export function createTricks({ T, d, ui, words, on, right }) {
     // once a visit, on the way to the four big ramps: how it is done
     how(there) { if (!there || s.told || s.air || d.speed < 1) return; s.told = 1; if (words.how) ui.shout(...words.how[document.documentElement.classList.contains('touch') ? 'touch' : 'keys'], 6); },
     update(dt) {
-      if (!d.big) { if (s.air || s.wait) { s.air = false; fresh(); } return; }
+      if (!d.big || d.tank) { if (s.air || s.wait) { s.air = false; fresh(); } return; }
       if (d.over > T.truck.roof) { if (s.wait || s.air) fail(); s.air = false; right(); return; }
       if (d.air) {
         if (!s.air) { if (s.wait <= 0) { fresh(); s.t = 0; } s.air = true; } s.t = Math.max(s.t, d.airTime); s.wait = 0;

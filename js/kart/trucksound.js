@@ -12,6 +12,14 @@ const REC = 1.28;                                         // the recording's lou
 const BASE = 64;                                          // firings a second at playback speed 1
 const BEAT = [1, 0.66, 0.9, 0.52, 0.97, 0.74, 0.58, 0.88], LATE = [0, 0.1, -0.05, 0.13, 0.02, -0.08, 0.11, 0.03];
 
+// weight hitting things, and things giving way under it: the tank makes the same noises (tanksound.js)
+export const buildHits = ({ tone, hiss }) => ({
+  thud(v) { v = clamp(v); tone(84, 38, 0.3 + 0.55 * v, 0.2); hiss(420, 120, 0.7, 0.18 + 0.3 * v, 0.12, 'lowpass'); hiss(1500, 700, 2.5, 0.1 * v, 0.09, 'bandpass', 0.02); },
+  boom(v) { v = clamp(v); tone(66, 25, 0.5 + 0.5 * v, 0.45 + 0.35 * v); tone(120, 44, 0.45 * v, 0.2); hiss(900, 70, 0.6, 0.35 + 0.45 * v, 0.35 + 0.3 * v, 'lowpass'); for (let i = 0; i < 4; i++) tone(310 + Math.random() * 420, 240, 0.06 * v, 0.12, 'triangle', 0.05 + i * 0.05); },
+  // metal giving way: a groan, and a run of short buckling cracks
+  crush(v) { v = clamp(v, 0.15); const n = 3 + Math.round(v * 6); tone(190 + Math.random() * 60, 74, 0.34 * v, 0.28, 'sawtooth'); hiss(520, 170, 1.2, 0.55 * v, 0.24); for (let i = 0; i < n; i++) { const at = i * 0.032 + Math.random() * 0.03, f = 700 + Math.random() * 2100; hiss(f, f * 0.55, 3.2, 0.5 * v * (1 - i / n * 0.5), 0.045 + Math.random() * 0.05, 'bandpass', at); tone(f * 0.42, f * 0.33, 0.09 * v, 0.08, 'square', at); } tone(88, 42, 0.5 * v, 0.16); },
+  glass() { hiss(6200, 3600, 0.7, 0.42, 0.22, 'highpass'); for (let i = 0; i < 16; i++) { const f = 2600 + Math.random() * 4200; tone(f, f * 0.985, 0.075 * (1 - i / 22), 0.1 + Math.random() * 0.16, 'sine', 0.02 + Math.random() ** 1.6 * 0.6); } },
+});
 export function buildTruckSound({ ac, out, motor, noise, hiss, tone, T, file, cut }) {
   const rate = ac.sampleRate, per = Math.round(rate / BASE), N = per * 64, now = () => ac.currentTime;
   function loopOf(rasp) {
@@ -60,10 +68,6 @@ export function buildTruckSound({ ac, out, motor, noise, hiss, tone, T, file, cu
     backfire(v) { crackle(v); tone(150, 44, 0.8 * v, 0.16); hiss(2600, 300, 0.5, 0.8 * v, 0.1, 'lowpass'); play1('tCrackle', 0.5 * v, 0.98, 0.5); },
     nitro() { play1('tRoar', 0.62, 1.09, 0.3); tone(98, 34, 0.95, 0.5); hiss(2600, 240, 0.5, 0.75, 0.55, 'lowpass'); hiss(700, 3200, 0.8, 0.2, 0.35); },
     lift(b) { crackle(0.5 + 0.5 * b); hiss(2400, 500, 0.8, 0.22 * b, 0.35); },
-    thud(v) { v = clamp(v); tone(84, 38, 0.3 + 0.55 * v, 0.2); hiss(420, 120, 0.7, 0.18 + 0.3 * v, 0.12, 'lowpass'); hiss(1500, 700, 2.5, 0.1 * v, 0.09, 'bandpass', 0.02); },
-    boom(v) { v = clamp(v); tone(66, 25, 0.5 + 0.5 * v, 0.45 + 0.35 * v); tone(120, 44, 0.45 * v, 0.2); hiss(900, 70, 0.6, 0.35 + 0.45 * v, 0.35 + 0.3 * v, 'lowpass'); for (let i = 0; i < 4; i++) tone(310 + Math.random() * 420, 240, 0.06 * v, 0.12, 'triangle', 0.05 + i * 0.05); },
-    // metal giving way: a groan, and a run of short buckling cracks
-    crush(v) { v = clamp(v, 0.15); const n = 3 + Math.round(v * 6); tone(190 + Math.random() * 60, 74, 0.34 * v, 0.28, 'sawtooth'); hiss(520, 170, 1.2, 0.55 * v, 0.24); for (let i = 0; i < n; i++) { const at = i * 0.032 + Math.random() * 0.03, f = 700 + Math.random() * 2100; hiss(f, f * 0.55, 3.2, 0.5 * v * (1 - i / n * 0.5), 0.045 + Math.random() * 0.05, 'bandpass', at); tone(f * 0.42, f * 0.33, 0.09 * v, 0.08, 'square', at); } tone(88, 42, 0.5 * v, 0.16); },
-    glass() { hiss(6200, 3600, 0.7, 0.42, 0.22, 'highpass'); for (let i = 0; i < 16; i++) { const f = 2600 + Math.random() * 4200; tone(f, f * 0.985, 0.075 * (1 - i / 22), 0.1 + Math.random() * 0.16, 'sine', 0.02 + Math.random() ** 1.6 * 0.6); } },
+    ...buildHits({ tone, hiss }),
   };
 }

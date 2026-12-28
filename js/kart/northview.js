@@ -151,7 +151,7 @@ export function buildNorth(scene, { phone, leafMat, mat, on }) {
   let brush = 0, crunch = 0;
   function restore() { for (const b of L.bushes) if (b.flat && b.im) { b.flat = 0; b.shake = 0.012; } L.saplings.forEach((s, i) => { s.lean = s.v = 0; s.snapped = false; drawSap(s, i); }); L.piles.forEach((p) => { p.a = 1; }); Object.assign(sw, { ax: 0, az: 0, vx: 0, vz: 0 }); }
   function plants(dt, d, fx) {
-    const ds = Math.sin(d.yaw), dc = Math.cos(d.yaw), under = (dx, dz, m) => Math.abs(dx * ds + dz * dc) < 2.6 + m && Math.abs(dx * dc - dz * ds) < 1.75 + m;           // (under the monster truck)
+    const ds = Math.sin(d.yaw), dc = Math.cos(d.yaw), under = (dx, dz, m) => Math.abs(dx * ds + dz * dc) < (d.tank ? 4.9 : 2.6) + m && Math.abs(dx * dc - dz * ds) < (d.tank ? 2.35 : 1.75) + m;           // (under the monster truck, or the tank)
     brush = Math.max(0, brush - dt * 3);
     if (d.z > -24 && Math.abs(sw.ax) + Math.abs(sw.az) < 0.01) return;
     const sp = d.speed, ux = sp > 0.3 ? d.vx / sp : 0, uz = sp > 0.3 ? d.vz / sp : 0;
@@ -171,7 +171,7 @@ export function buildNorth(scene, { phone, leafMat, mat, on }) {
     { const w = sw, bx = L.swing.x + Math.sin(w.az) * 3.95, bz = L.swing.z + Math.sin(w.ax) * 3.95; w.hit -= dt; if (Math.hypot(d.x - bx, d.z - bz) < (d.big ? 2.3 : 1.0) && d.y < 1.2 && w.hit <= 0 && sp > 0.6) { w.hit = 0.5; w.vz += d.vx * 0.3; w.vx += d.vz * 0.3; on.knock('plastic', clamp(sp / 10, 0.2, 0.9)); on.swing?.(); }
       w.vx += (-3.2 * Math.sin(w.ax) - 0.22 * w.vx) * dt; w.vz += (-3.2 * Math.sin(w.az) - 0.22 * w.vz) * dt; w.ax = clamp(w.ax + w.vx * dt, -1.35, 1.35); w.az = clamp(w.az + w.vz * dt, -1.35, 1.35); rope.rotation.set(-w.ax, 0, w.az); }
     // piles
-    crunch -= dt; const p = d.z < N.gateZ ? L.pileAt(d.x, d.z) : null; if (p && !d.air && sp > 1) { p.a = Math.max(0.2, p.a - dt * sp * 0.075); const k = Math.exp(-(d.big ? 0.25 : 0.9) * dt); d.vx *= k; d.vz *= k; fx.stones(d.x, d.y + 0.15, d.z, d.vx, d.vz, sp * dt * 26); if (crunch <= 0) { crunch = 0.22; on.stones(clamp(sp / 9, 0.3, 1)); } }
+    crunch -= dt; const p = d.z < N.gateZ ? L.pileAt(d.x, d.z) : null; if (p && !d.air && sp > 1) { p.a = Math.max(0.2, p.a - dt * sp * 0.075); const k = Math.exp(-(d.tank ? 0.05 : d.big ? 0.25 : 0.9) * dt); d.vx *= k; d.vz *= k; fx.stones(d.x, d.y + 0.15, d.z, d.vx, d.vz, sp * dt * 26); if (crunch <= 0) { crunch = 0.22; on.stones(clamp(sp / 9, 0.3, 1)); } }
     L.piles.forEach((p, i) => { const s = p.r * (1 + (1 - p.a) * 0.45); heaps[i].scale.set(s, p.h * p.a + 0.05, s); });
   }
 

@@ -1,7 +1,8 @@
 // Go-kart test: the junk cars. Seven old wrecks: five in the quarry (three of them in a row behind a ramp) and two parked
 // on the street; the loud ones and the old school buses at the monster truck grounds (arena.js), and the ones parked outside it (valley.js). The top of each one is a little grid of heights. The truck's wheels stand on that grid and press it
 // down, so a roof folds flat where you drive over it and stays that way. Met side on, a car is shoved along instead,
-// until it is jammed against something or already flat. To the kart they are simply in the way.
+// until it is jammed against something or already flat. To the kart they are simply in the way. The tank flattens them outright,
+// and its shells throw them over and set them alight.
 import * as THREE from 'three';
 import { Parts, place, rng } from './mesh.js';
 import { collide, heightAt } from './world.js';
@@ -69,19 +70,20 @@ export function buildJunk(scene, { T, on = {}, phone = false }) {
   function stand(c) {                                                    // where it sits on the ground
     const h = (u, v) => heightAt(c.x + c.s * u + c.c * v, c.z + c.c * u - c.s * v), f = h(1.3, 0), b = h(-1.3, 0), l = h(0, 0.75), r = h(0, -0.75); c.y = Math.max((f + b) / 2, (l + r) / 2); c.pitch = Math.atan2(f - b, 2.6); c.roll = Math.atan2(l - r, 1.5);
   }
-  function show(c) { c.mesh.position.set(c.x, c.y, c.z); c.mesh.rotation.set(-c.pitch, c.yaw, c.roll + c.tip); }
+  // (rolled over, it turns about its middle, and lies on whatever is underneath)
+  const mid = new THREE.Vector3(); function show(c) { const m = c.mesh; m.rotation.set(-c.pitch, c.yaw, c.roll + c.tip + c.flip); if (!c.flip && !c.hop) { m.position.set(c.x, c.y, c.z); return; } const hh = tall(c, 0, 0) / 2, up = Math.abs(Math.cos(c.flip)) * hh + Math.abs(Math.sin(c.flip)) * c.S.HW; mid.set(0, hh, 0).applyEuler(m.rotation); m.position.set(c.x - mid.x, c.y + c.hop + up - mid.y, c.z - mid.z); }
   // fold the metal down to the grid
   function fold(c) {
     const { HL, HW, DU, REST, low } = c.S;
     if (!c.wob) { c.wob = new Float32Array(c.rest0.length / 3); for (let i = 0; i < c.wob.length; i++) { const x = c.rest0[i * 3], z = c.rest0[i * 3 + 2]; c.wob[i] = Math.sin(x * 23 + z * 17 + c.n) * Math.sin(z * 31 - x * 11); } }
     const P = c.g.attributes.position, C = c.g.attributes.color, a = P.array, o = c.rest0;
-    for (let i = 0; i < P.count; i++) { const x = o[i * 3], y = o[i * 3 + 1], z = o[i * 3 + 2]; if (y < 0.5 && Math.abs(x) < 0.6) continue; const u = clamp((z + HL) / DU, 0, NU - 1.001), r0 = lerp(REST[u | 0], REST[(u | 0) + 1], u % 1), h = tall(c, z, clamp(x, -HW, HW)), k = clamp((r0 - h) / (r0 - low)), up = clamp((y - 0.42) / (r0 - 0.42)), j = c.wob[i] * k * up;
-      a[i * 3] = x * (1 + 0.13 * k * (1 - up * 0.6)) + j * 0.06; a[i * 3 + 1] = y > 0.42 ? 0.42 + (y - 0.42) * (h - 0.42) / (r0 - 0.42) + j * 0.05 : y * (1 - 0.12 * k); a[i * 3 + 2] = z + j * 0.05; if (c.glass[i] && k > 0.3) C.setXYZ(i, 0.012, 0.011, 0.01); }
+    for (let i = 0; i < P.count; i++) { const x = o[i * 3], y = o[i * 3 + 1], z = o[i * 3 + 2]; if (y < 0.5 && Math.abs(x) < 0.6) continue; const u = clamp((z + HL) / DU, 0, NU - 1.001), r0 = lerp(REST[u | 0], REST[(u | 0) + 1], u % 1), h = tall(c, z, clamp(x, -HW, HW)), k = clamp((r0 - h) / (r0 - low)), up = clamp((y - 0.42) / (r0 - 0.42)), j = c.wob[i] * k * up, lo = Math.min(0.42, h * 0.9);
+      a[i * 3] = x * (1 + 0.13 * k * (1 - up * 0.6)) + j * 0.06; a[i * 3 + 1] = y > 0.42 ? lo + (y - 0.42) * (h - lo) / (r0 - 0.42) + j * 0.05 : y * (1 - 0.12 * k) * lo / 0.42; a[i * 3 + 2] = z + j * 0.05; if (c.glass[i] && k > 0.3) C.setXYZ(i, 0.012, 0.011, 0.01); }
     P.needsUpdate = C.needsUpdate = true; c.g.computeVertexNormals(); c.dirty = false;
   }
   const colours = list.map((c) => c.g.attributes.color.array.slice());
   // one of them as good as new, where it started
-  function mend(c) { Object.assign(c, { x: c.spot.x, z: c.spot.z, yaw: c.spot.yaw, vx: 0, vz: 0, w: 0, tip: 0, tipV: 0, jam: [0, 0], by: null, broke: false, done: false, awake: false }); for (let k = 0; k < NU * NV; k++) c.H[k] = c.S.REST[(k / NV) | 0]; c.g.attributes.color.array.set(colours[c.n]); turn(c); if (c.folded) fold(c); c.folded = c.dirty = false; stand(c); show(c); }
+  function mend(c) { Object.assign(c, { x: c.spot.x, z: c.spot.z, yaw: c.spot.yaw, vx: 0, vz: 0, w: 0, tip: 0, tipV: 0, jam: [0, 0], by: null, broke: false, done: false, awake: false, flip: 0, flipV: 0, hop: 0, hopV: 0, burn: 0, char: false, shots: 0 }); for (let k = 0; k < NU * NV; k++) c.H[k] = c.S.REST[(k / NV) | 0]; c.g.attributes.color.array.set(colours[c.n]); turn(c); if (c.folded) fold(c); c.folded = c.dirty = false; stand(c); show(c); }
   function restore() { for (const c of list) mend(c); }
   // somebody is driving it (traffic.js): here, pointing there, leaning so much
   function pose(c, x, z, yaw, tip = 0) { c.x = x; c.z = z; c.yaw = yaw; c.tip = tip; turn(c); stand(c); show(c); }
@@ -90,6 +92,7 @@ export function buildJunk(scene, { T, on = {}, phone = false }) {
   function mount(d) {
     const me = d.guest ? 1 : 0;                                      // (jam: how long it has been jammed against something with this one leaning on it)
     for (const q of d.wheel) q.want = null;
+    if (d.tank) { d.on1 = list.filter((c) => (d.x - c.x) ** 2 + (d.z - c.z) ** 2 < (c.S.HL + 6.5) ** 2 && c.hop < 0.4); for (const q of d.wheel) { q.car = null; for (const c of d.on1) if (c.top(q.x, q.z) !== null) q.car = c; } return; }          // (it is on all of them it touches: tankdrive.js asks each how high it is)
     for (const c of list) {
       const dx = d.x - c.x, dz = d.z - c.z; const { HL, HW, step } = c.S; if (dx * dx + dz * dz > c.S.reach) { c.jam[me] = 0; continue; }
       const along = d.speed > 0.5 ? Math.abs((d.vx * c.s + d.vz * c.c) / d.speed) : 1;
@@ -115,8 +118,8 @@ export function buildJunk(scene, { T, on = {}, phone = false }) {
     const sy = Math.sin(d.yaw), cy = Math.cos(d.yaw);
     for (const c of list) {
       const far2 = (d.x - c.x) ** 2 + (d.z - c.z) ** 2, { HL, HW, DU, reach } = c.S;
-      if (far2 < reach) {
-        if (d.big) {
+      if (d.tank ? far2 < (HL + 6.5) ** 2 : far2 < reach) {
+        if (d.tank) tread(d, c, dt, sy, cy); else if (d.big) {
           const up = d.wheel.filter((q) => q.car === c); let fell = 0;
           for (let k = 0; k < NU * NV; k++) {
             const u = ((k / NV) | 0) * DU - HL, v = (k % NV) * HW - HW, x = c.x + c.s * u + c.c * v, z = c.z + c.c * u - c.s * v; if (c.H[k] <= c.least[k]) continue; let to = c.H[k];
@@ -145,18 +148,45 @@ export function buildJunk(scene, { T, on = {}, phone = false }) {
       }
     }
   }
+  // the tank: whatever comes under the front of it is pressed down as it comes, and under a track it ends up about as thick as a doormat
+  function tread(d, c, dt, sy, cy) {
+    if (c.hop > 0.5) return; const { HL, HW, DU } = c.S, thin = c.spot.bus ? 0.5 : 0.3; let fell = 0;
+    for (let k = 0; k < NU * NV; k++) {
+      const u = ((k / NV) | 0) * DU - HL, v = (k % NV) * HW - HW, x = c.x + c.s * u + c.c * v - d.x, z = c.z + c.c * u - c.s * v - d.z, lx = Math.abs(x * cy - z * sy), lz = x * sy + z * cy, al = Math.abs(lz); if (lx > 2.6 || al > 5.25) continue; const base = d.y - c.y + Math.sin(d.pitch) * lz, least = thin + (k * 7 % 5) * 0.02 + (lx < 1.3 ? 0.1 : 0);
+      const shape = base + (al > 3.7 ? (al - 3.7) * 0.8 : 0.02), to = Math.min(c.H[k], Math.max(least, shape, al < 4.4 && lx < 2.45 ? c.H[k] - 11 * dt : shape)); if (to < c.H[k] - 1e-4) { const q = Math.max(to, c.H[k] - 16 * dt); fell += c.H[k] - q; c.H[k] = q; c.dirty = c.folded = true; }
+    }
+    if (fell <= 0) return; c.by = d; c.fell = (c.fell || 0) + fell; const k = 1 - Math.min(0.004, fell * 0.004) / Math.max(0.3, T.tank.weight); d.vx *= k; d.vz *= k; if (!c.broke && c.H[4 * NV + 1] + c.H[3 * NV + 1] < c.S.glass) { c.broke = true; on.glass?.(c.x, c.y + 1.15, c.z, d.vx, d.vz); }
+    if (c.cool <= 0 && c.fell > 0.35) { on.crunch?.(clamp(c.fell / 2.2), c.x, c.y + 0.8, c.z); c.fell = 0; c.cool = 0.13; } if (!c.done && low3(c, 3) + low3(c, 4) + low3(c, 5) < c.S.flat) { c.done = true; on.flat?.(c); }
+  }
+  // a shell went off. hit = the car it hit, if it was one
+  function blast(x, y, z, R, nx, nz, hit, by) {
+    for (const c of list) {
+      if (Math.abs(c.x - x) > R + 6 || Math.abs(c.z - z) > R + 6) continue; const q = c === hit ? null : inside(c, x, z, R + 1.2); if (c !== hit && (!q || Math.abs(y - c.y) > R + 2)) continue; const f = c === hit ? 1 : clamp(q.depth / (R + 1.2)), m = c.S.heavy ** 0.6; let ux = c.x - x + nx * (c === hit ? 2.5 : 1), uz = c.z - z + nz * (c === hit ? 2.5 : 1); const l = Math.hypot(ux, uz) || 1; ux /= l; uz /= l;
+      c.by = by; c.awake = true; c.vx += ux * (2 + 7 * f) * m; c.vz += uz * (2 + 7 * f) * m; c.w = clamp(c.w + (Math.random() - 0.5) * 5 * f, -4, 4); c.hopV = Math.max(c.hopV, (1.5 + 7 * f) * m); if (f > 0.3) { const side = ux * c.c - uz * c.s; c.flipV = -(Math.sign(side) || 1) * (2.4 + 4.6 * f + Math.random() * 1.6) * m; }
+      press(c, x, z, 1.2, 0.55 * f); c.dirty = c.folded = true; if (f > 0.42) light(c); on.as(by, () => { on.crunch?.(clamp(0.4 + f), c.x, c.y + 0.8, c.z); if (!c.done && f > 0.42) { c.done = true; on.flat?.(c); } });
+    }
+  }
+  function light(c) { c.burn = 30; if (c.char) return; c.char = c.dirty = c.folded = true; const a = c.g.attributes.color.array; for (let i = 0; i < a.length; i += 3) { const k = 0.1 + 0.16 * Math.abs(Math.sin(c.rest0[i] * 5 + c.rest0[i + 2] * 3)); a[i] = a[i] * k + 0.012; a[i + 1] = a[i + 1] * k + 0.01; a[i + 2] = a[i + 2] * k + 0.009; } }
+  // a bullet. true = that was the one that did it
+  function shot(c, x, y, z, by) { c.shots++; c.by = by; press(c, x, z, 0.1, 0.02); if (!c.broke && c.shots > 4) { c.broke = true; on.glass?.(c.x, c.y + 1.15, c.z, 0, 0); } if (c.shots === 14) c.dirty = c.folded = true; if (c.shots < 45 || c.char) return false; blast(c.x, c.y + 0.4, c.z, 1.6, 0, 0, c, by); return true; }
+  const burning = (dt, fn) => { for (const c of list) if (c.burn > 0) { c.burn -= dt; if (c.mesh.visible) fn(c.x, c.y + c.hop + tall(c, 0, 0) * 0.75, c.z, clamp((c.burn - 6) / 16), c.spot.bus ? 1.6 : 0.8); } };
+  // thrown up and rolling: until it comes down on its wheels or its roof
+  function tumble(c, dt) {
+    c.hopV -= 13 * dt; c.hop += c.hopV * dt; c.flip += c.flipV * dt; if (c.hop > 0) return; c.hop = 0; const v = -c.hopV; if (v > 1.5) { on.as(c.by, () => on.crunch?.(clamp(v / 9), c.x, c.y + 0.5, c.z)); press(c, c.x, c.z, 1.4, 0.05 * v); } c.hopV = v > 2.4 ? v * 0.24 : 0;
+    const to = Math.round((c.flip + c.flipV * 0.16) / Math.PI) * Math.PI, off = to - c.flip; if (!c.hopV) { c.flipV += (off * 38 - c.flipV * 5) * dt; if (Math.abs(off) < 0.04 && Math.abs(c.flipV) < 0.3) { c.flip = Math.abs(Math.round(to / Math.PI)) % 2 ? Math.PI : 0; c.flipV = 0; } } else c.flipV *= 0.75;
+  }
   // once a step, when everybody has had their go: the cars that are moving. all = whoever is driving about
   function settle(dt, all) {
     for (const c of list) {
       const { HL, HW, reach } = c.S, crunch = (...a) => on.as(c.by || all[0], () => on.crunch(...a)); c.cool -= dt; if (!c.awake) continue;
       // sliding, scraping to a stop, against walls and each other
-      const v = Math.hypot(c.vx, c.vz), slow = Math.min(1, (c.spot.show ? 11 : 6.5) * dt / (v || 1)); c.vx -= c.vx * slow; c.vz -= c.vz * slow; c.w -= Math.sign(c.w) * Math.min(Math.abs(c.w), 4.2 * dt); c.x += c.vx * dt; c.z += c.vz * dt; c.yaw += c.w * dt; turn(c); let stuck = false;
+      const v = Math.hypot(c.vx, c.vz), slow = Math.min(1, (c.spot.show ? 11 : 6.5) * dt / (v || 1)); c.vx -= c.vx * slow; c.vz -= c.vz * slow; c.w -= Math.sign(c.w) * Math.min(Math.abs(c.w), 4.2 * dt); c.x += c.vx * dt; c.z += c.vz * dt; c.yaw += c.w * dt; turn(c); let stuck = false; if (c.hop > 0 || c.hopV || c.flipV) tumble(c, dt);
       for (const u of [HL * 0.61, -HL * 0.61]) { const x = c.x + c.s * u, z = c.z + c.c * u; for (const h of collide(x, z, 0.85, hits)) { if (h.c?.soft || (h.c?.type === 'circle' && h.c.r < 0.3)) continue; c.x += h.nx * h.depth; c.z += h.nz * h.depth; stuck = true; const vn = c.vx * h.nx + c.vz * h.nz; if (vn < 0) { c.vx -= 1.2 * vn * h.nx; c.vz -= 1.2 * vn * h.nz; if (vn < -2) crunch(clamp(-vn / 12), x, c.y + 0.5, z); } } }
       for (const b of list) if (b !== c && (b.x - c.x) ** 2 + (b.z - c.z) ** 2 < (c.spot.bus || b.spot.bus ? 60 : 30)) for (const u of [HL * 0.61, 0, -HL * 0.61]) { const q = inside(b, c.x + c.s * u, c.z + c.c * u, 0.85); if (!q) continue; stuck = true; c.x += q.nx * q.depth * 0.55; c.z += q.nz * q.depth * 0.55; b.x -= q.nx * q.depth * 0.45; b.z -= q.nz * q.depth * 0.45; const vn = (c.vx - b.vx) * q.nx + (c.vz - b.vz) * q.nz; b.awake = true; if (vn < 0) { c.vx -= 0.6 * vn * q.nx; c.vz -= 0.6 * vn * q.nz; shoved(b, -q.nx, -q.nz, q.px, q.pz, -vn * 0.6); if (vn < -2) crunch(clamp(-vn / 12), q.px, c.y + 0.5, q.pz); } }
-      for (const d of all) if (d.big && (d.x - c.x) ** 2 + (d.z - c.z) ** 2 < reach && !d.wheel.some((q) => q.car === c)) { const me = d.guest ? 1 : 0, sy = Math.sin(d.yaw), cy = Math.cos(d.yaw); let deep = 0; for (const [lx, lz, r] of CONTACT) { const q = inside(c, d.x + cy * lx + sy * lz, d.z - sy * lx + cy * lz, r); if (q && q.depth > deep) deep = q.depth; } if (stuck && deep > 0.05) { c.jam[me] += dt; const n = Math.hypot(d.x - c.x, d.z - c.z) || 1; if (c.jam[me] < 0.12) { d.x += (d.x - c.x) / n * deep * 0.5; d.z += (d.z - c.z) / n * deep * 0.5; } } else c.jam[me] = Math.max(0, c.jam[me] - dt * 0.5); }
+      for (const d of all) if (d.big && !d.tank && (d.x - c.x) ** 2 + (d.z - c.z) ** 2 < reach && !d.wheel.some((q) => q.car === c)) { const me = d.guest ? 1 : 0, sy = Math.sin(d.yaw), cy = Math.cos(d.yaw); let deep = 0; for (const [lx, lz, r] of CONTACT) { const q = inside(c, d.x + cy * lx + sy * lz, d.z - sy * lx + cy * lz, r); if (q && q.depth > deep) deep = q.depth; } if (stuck && deep > 0.05) { c.jam[me] += dt; const n = Math.hypot(d.x - c.x, d.z - c.z) || 1; if (c.jam[me] < 0.12) { d.x += (d.x - c.x) / n * deep * 0.5; d.z += (d.z - c.z) / n * deep * 0.5; } } else c.jam[me] = Math.max(0, c.jam[me] - dt * 0.5); }
       c.tipV += (-90 * c.tip - 6 * c.tipV) * dt; c.tip = clamp(c.tip + c.tipV * dt, -0.3, 0.3); stand(c); show(c);
       if (v > 2 && Math.random() < dt * v * 3) on.dust?.(c.x, c.y, c.z, c.vx, c.vz);
-      if (v < 0.05 && Math.abs(c.w) < 0.05 && Math.abs(c.tip) < 0.004 && Math.abs(c.tipV) < 0.05) { c.vx = c.vz = c.w = c.tip = 0; c.awake = false; show(c); }
+      if (v < 0.05 && Math.abs(c.w) < 0.05 && Math.abs(c.tip) < 0.004 && Math.abs(c.tipV) < 0.05 && !c.hop && !c.hopV && !c.flipV) { c.vx = c.vz = c.w = c.tip = 0; c.awake = false; show(c); }
     }
   }
   let turnOf = 0;                                                          // (one car folded a frame, in turn: it is the dearest thing here)
@@ -164,5 +194,5 @@ export function buildJunk(scene, { T, on = {}, phone = false }) {
   restore();
   // something else has come down on one (rollers.js): dent it there
   function press(c, x, z, r, by) { const { HL, HW, DU } = c.S; let fell = 0; for (let k = 0; k < NU * NV; k++) { const u = ((k / NV) | 0) * DU - HL, v = (k % NV) * HW - HW, l = Math.hypot(c.x + c.s * u + c.c * v - x, c.z + c.c * u - c.s * v - z); if (l > r + 0.6) continue; const to = Math.max(c.least[k], c.H[k] - by * clamp(1.4 - l / (r + 0.6))); if (to < c.H[k]) { fell += c.H[k] - to; c.H[k] = to; } } if (fell > 0.05) { c.dirty = c.folded = true; if (!c.broke && c.H[4 * NV + 1] + c.H[3 * NV + 1] < c.S.glass) { c.broke = true; on.glass?.(c.x, c.y + 1.15, c.z, 0, 0); } } return fell; }
-  return { list, mend, pose, mount, step, settle, draw, restore, inside, shoved, press };
+  return { list, blast, shot, burning, light, high: (c) => tall(c, 0, 0), mend, pose, mount, step, settle, draw, restore, inside, shoved, press };
 }

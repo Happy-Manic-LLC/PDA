@@ -13,6 +13,8 @@ export function place(x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 
 
 export class Parts {
   constructor() { this.list = []; }
+  // everything added since list was `from` long belongs to `tag`: baking tells it which corners are its own (tag.bits), so it can be moved later (timber.js)
+  tag(from, tag) { for (let i = from; i < this.list.length; i++) this.list[i].tag = tag; }
   // add a geometry in a colour (hex or THREE.Color) at a matrix (or [x, y, z, rx, ry, rz])
   add(geo, color, at, jitter = 0) {
     const m = at instanceof THREE.Matrix4 ? at : place(...(at || []));
@@ -38,11 +40,11 @@ export class Parts {
       return { g, it };
     });
     const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3);
-    let o = 0;
+    let o = 0; const own = [];
     const nm = new THREE.Matrix3(), v = new THREE.Vector3();
     for (const { g, it } of flat) {
       const P = g.attributes.position, N = g.attributes.normal;
-      nm.getNormalMatrix(it.m);
+      nm.getNormalMatrix(it.m); if (it.tag) own.push([it.tag, o, P.count]);
       for (let i = 0; i < P.count; i++, o++) {
         v.fromBufferAttribute(P, i).applyMatrix4(it.m); pos[o * 3] = v.x; pos[o * 3 + 1] = v.y; pos[o * 3 + 2] = v.z;
         if (N) { v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); nor[o * 3] = v.x; nor[o * 3 + 1] = v.y; nor[o * 3 + 2] = v.z; }
@@ -55,7 +57,7 @@ export class Parts {
     out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     out.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    out.computeBoundingSphere(); out.computeBoundingBox();
+    out.computeBoundingSphere(); out.computeBoundingBox(); if (own.length) { out.boundingSphere.radius += 4; for (const [t, a, n] of own) t.bits.push({ g: out, a, n }); }
     this.list = [];
     return out;
   }

@@ -358,7 +358,7 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
   fence(yard, F.left, F.back, F.gap0, F.back, R); fence(yard, F.gap1, F.back, F.right, F.back, R);
   for (const x of [F.gap0, F.gap1]) yard.box(0.17, 2.05, 0.17, '#5f4934', [x, 1.02, F.back]);
   // brambles between our fence and the edges of the woods, so the only way in is the gap
-  for (const [a, b] of [[NORTH.wx0 - 2, F.left], [F.right, NORTH.wx1 + 2]]) { for (let x = a + 0.7; x < b; x += 1.5) bush(near, x, -27.2 + R() * 0.5, 0.95 + R() * 0.3, false, R); boxCollider((a + b) / 2, -27, (b - a) / 2, 0.8, 0, 'bush'); }
+  for (const [a, b] of [[NORTH.wx0 - 2, F.left], [F.right, NORTH.wx1 + 2]]) { let x = a + 0.7; const n = Math.max(1, Math.round((b - a) / 9)), w = (b - a) / n; for (let k = 0; k < n; k++) { const c = a + (k + 0.5) * w; soft('bush', c, -27, (P) => { for (; x < c + w / 2; x += 1.5) bush(P, x, -27.2 + R() * 0.5, 0.95 + R() * 0.3, false, R); boxCollider(c, -27, w / 2, 0.8, 0, 'bush'); }).half = w / 2; } }
   fence(yard, F.left, F.back, F.left, F.side, R);
   fence(yard, F.right, F.back, F.right, F.side, R);
   fence(yard, F.left, F.side, L.house.x0, F.side, R);
@@ -417,7 +417,9 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
 
   ARENA.init({ circle: circleCollider, box: boxCollider, prop });
 
-  const treeAt = (P, C, x, z, s) => { tree(P, C, x, z, s, R); circleCollider(x, z, 0.32 * s, 'tree'); };
+  // (baked into the street with everything else, but each still knows its own corners, so the tank can knock it over: timber.js)
+  out.baked = []; const grown = (t, lists, make) => { const at = lists.map((P) => P.list.length); make(); lists.forEach((P, i) => P.tag(at[i], t)); Object.assign(t, { baked: true, a: 0, bits: [] }); out.baked.push(t); return t; };
+  const treeAt = (P, C, x, z, s) => { grown({ x, z, s }, [P, C], () => tree(P, C, x, z, s, R)).col = circleCollider(x, z, 0.32 * s, 'tree'); };
   // the rest of the neighborhood, over the back yards (hood.js), as far as the tall hedge at the end of it
   const hood = buildHoodView(scene, { R, mat, far, near, canopy: canopyFar, slab, asphalt, concrete, home, prop, soft, bush, treeAt: (...a) => treeAt(...a), hedge, fence, box: boxCollider, colours, lowEnd, GREEN, GREENS, specks }); HOOD.init({ box: boxCollider });
 
@@ -431,15 +433,15 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
   for (const [bx, bz, r, cr] of [[-29.2, 1.5, 1.0, 0.9], [-9.9, -14.6, 1.0, 0.9], [32.4, -1.2, 0.9, 0.8]]) soft('bush', bx, bz, (P) => { bush(P, bx, bz, r, false, R); circleCollider(bx, bz, cr, 'bush'); });
 
   // the big tree in the middle of the loop
-  { const T0 = L.tree;
+  { const T0 = L.tree; grown({ x: T0.x, z: T0.z, s: 1.9, big: true }, [yard, canopy], () => {
     yard.cyl(0.55, 0.85, 4.2, '#5b4130', [T0.x, 2.1, T0.z], 10);
     for (const [a, l] of [[0.4, 2.4], [2.3, 2.1], [4.2, 2.6]]) yard.cyl(0.16, 0.32, l, '#5b4130', [T0.x + Math.cos(a) * 0.9, 3.9, T0.z + Math.sin(a) * 0.9, Math.sin(a) * 0.7, 0, -Math.cos(a) * 0.7], 7);
     for (let k = 0; k < 11; k++) { const a = k * 2.4, r = k ? 2.2 + R() * 2.3 : 0; canopy.ball(2.4 + R() * 1.4, ['#55822f', '#6b9536', '#7da33d', '#8fb045'][k % 4], [T0.x + Math.cos(a) * r, 5.6 + R() * 2.2, T0.z + Math.sin(a) * r], 1, 0.06); }
     for (const [a, r] of [[0.5, 1.2], [2.6, 1.0], [4.5, 1.1]]) yard.cyl(0.08, 0.22, 1.4, '#5b4130', [T0.x + Math.cos(a) * r, 0.2, T0.z + Math.sin(a) * r, 0, 0, Math.PI / 2 - 0.15], 6);
-    circleCollider(T0.x, T0.z, 0.85, 'tree'); }
+    }).col = circleCollider(T0.x, T0.z, 0.85, 'tree'); }
 
   // the shed, with boards leaning on its side and a bucket by the door
-  { const S = L.shed;
+  { const S = L.shed; let near1, wagon; grown({ x: S.x, z: S.z, s: 1, shed: true }, [yard], () => {
     yard.box(S.w, 2.2, S.d, '#a57c52', [S.x, 1.1, S.z], 0.04);
     for (let k = 0; k < 14; k++) yard.box(0.02, 2.1, S.d + 0.02, '#8d6844', [S.x - S.w / 2 + 0.25 * (k + 1), 1.08, S.z]);
     yard.add(gableRoof(S.w, S.d, 1.0, 0.3), '#5e5550', place(S.x, 2.2, S.z, 0, Math.PI / 2, 0));
@@ -449,12 +451,13 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
     }
     for (let k = 0; k < 3; k++) yard.box(0.22, 2.0, 0.04, '#a88a64', [S.x + S.w / 2 + 0.25 + k * 0.08, 0.95, S.z + 0.6 + k * 0.28, -0.0, 0, -0.18 - k * 0.04]);
     yard.cyl(0.18, 0.14, 0.34, '#9aa0a4', [S.x + 1.2, 0.17, S.z + S.d / 2 + 0.45], 10);
+    }).col = boxCollider(S.x, S.z, S.w / 2 + 0.1, S.d / 2 + 0.1, 0, 'wood', 2.35);
     // the little red wagon beside it
+    grown({ x: S.x - 3, z: S.z + 2, s: 1, shed: true, tin: true }, [yard], () => {
     yard.box(0.9, 0.22, 0.5, '#c0322a', [S.x - 3.0, 0.32, S.z + 2.0, 0, 0.5, 0]);
     for (const [ox, oz] of [[-0.32, -0.22], [0.32, -0.22], [-0.32, 0.22], [0.32, 0.22]]) yard.cyl(0.1, 0.1, 0.06, '#222', place(S.x - 3.0 + ox * Math.cos(0.5) + oz * Math.sin(0.5), 0.1, S.z + 2.0 - ox * Math.sin(0.5) + oz * Math.cos(0.5), 0, 0.5, Math.PI / 2), 10);
     yard.box(0.6, 0.03, 0.03, '#333', [S.x - 3.55, 0.32, S.z + 2.35, 0, 0.5 + 0.6, -0.4]);
-    boxCollider(S.x, S.z, S.w / 2 + 0.1, S.d / 2 + 0.1, 0, 'wood', 2.35);
-    boxCollider(S.x - 3.0, S.z + 2.0, 0.5, 0.3, -0.5, 'metal', 0.5); }
+    }).col = boxCollider(S.x - 3.0, S.z + 2.0, 0.5, 0.3, -0.5, 'metal', 0.5); for (const t of out.baked) t.col.tree = t; }
 
   // the swing set: an A-frame each end, the top bar, two swings
   soft('swing', L.swing.x, L.swing.z, (yard) => { const W0 = L.swing, half = 2.3, top = 2.25;

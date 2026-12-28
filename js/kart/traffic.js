@@ -61,7 +61,7 @@ export function buildTraffic({ T, d, junk, phone, others, on }) {
     for (let i = t.corner.length; i--;) { const k = t.corner[i]; if (t.s - c.S.HL > k.s1) { if (took[k.n] === c) took[k.n] = null; t.corner.splice(i, 1); continue; } const g = k.s0 - t.s - c.S.HL; if (g < 9 && (!took[k.n] || took[k.n] === c)) took[k.n] = c; if (took[k.n] !== c && g > -0.5) stop = Math.min(stop, g); }
     const look = 7 + t.v * 1.9, A = ahead(c, t.off, look), mad = A.who && A.who.who; let why = null; if (A.gap < stop) { stop = A.gap - 1.6; why = A.who; }
     // the truck, coming this way: back up
-    let run = false; for (const o of others()) if (o.big && !o.air) { const x = o.x - c.x, z = o.z - c.z, l = Math.hypot(x, z), f = (x * c.s + z * c.c) / (l || 1); if (l < 17 && f > 0.75 && (o.vx * -x + o.vz * -z) / (l || 1) > 1.5) run = true; }
+    let run = false; for (const o of others()) if (o.big && !o.air) { const x = o.x - c.x, z = o.z - c.z, l = Math.hypot(x, z), f = (x * c.s + z * c.c) / (l || 1); if (l < (o.tank ? 24 : 17) && f > 0.75 && (o.vx * -x + o.vz * -z) / (l || 1) > 1.5) run = true; }
     if (run) { honk(c, 0.9); t.back = 1.1; } t.back -= dt; const min = t.pts.length && t.s > 5 ? -5.5 : 0;
     if (t.back > 0) { t.v += clamp(min - t.v, -11 * dt, 11 * dt); } else { const most = stop < 1e8 ? Math.sqrt(Math.max(0, 2 * 4.6 * Math.max(0, stop))) : to, v = Math.min(to, most); t.v += clamp(v - t.v, -13 * dt, 2.6 * dt); if (t.v < 0 && v >= 0) t.v = Math.min(v, t.v + 9 * dt); if (stop < 0.3 && t.v < 1.5) t.v = Math.max(0, t.v - 9 * dt); }
     // stood there: the horn, and after a bit of that, round it
@@ -74,7 +74,7 @@ export function buildTraffic({ T, d, junk, phone, others, on }) {
   // one step of everything: before the driving, so the driving finds them where they are
   function update(dt) {
     clock += dt; const n = want(), near = d.z > -70 && d.x < 230; let k = 0;
-    if (near) { things.length = 0; for (const o of others()) disc(o.x, o.z, o.yaw, o.big ? [1.5, 0, -1.5] : [0.4, -0.4], o.big ? 1.75 : 0.65, { who: o }); for (const c of junk.list) if (Math.abs(c.x - d.x) < 175 && Math.abs(c.z - d.z) < 175) disc(c.x, c.z, c.yaw, c.spot.bus ? [3.2, 1.6, 0, -1.6, -3.2] : [1.3, 0, -1.3], c.spot.bus ? 1.15 : 0.95, { c }); for (const o of on.small?.() || []) things.push({ x: o.x, z: o.z, r: 0.4, who: o }); }
+    if (near) { things.length = 0; for (const o of others()) disc(o.x, o.z, o.yaw, o.tank ? [3.6, 1.2, -1.2, -3.6] : o.big ? [1.5, 0, -1.5] : [0.4, -0.4], o.tank ? 2.4 : o.big ? 1.75 : 0.65, { who: o }); for (const c of junk.list) if (Math.abs(c.x - d.x) < 175 && Math.abs(c.z - d.z) < 175) disc(c.x, c.z, c.yaw, c.spot.bus ? [3.2, 1.6, 0, -1.6, -3.2] : [1.3, 0, -1.3], c.spot.bus ? 1.15 : 0.95, { c }); for (const o of on.small?.() || []) things.push({ x: o.x, z: o.z, r: 0.4, who: o }); }
     for (const c of cars) {
       const t = c.t; if (k++ >= n) { if (t.on || c.z > -9000) away(c); continue; } if (!near) continue; const far = Math.hypot(c.x - d.x, c.z - d.z);
       if (c.drive) { drive(c, dt); if (far > 165 || (t.stuck > 14 && (far > 60 || !on.seen(c.x, c.z)))) put(c); } else if (t.wreck > 0) { t.wreck += dt; if (t.wreck > 25 && (far > 100 || (far > 38 && !on.seen(c.x, c.z)))) put(c); } else if (!t.on) put(c);

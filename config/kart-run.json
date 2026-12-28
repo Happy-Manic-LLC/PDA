@@ -63,6 +63,11 @@
     "top": [["THE TOP. AGAIN.", "SHOW-OFF. PUT THE FLAG BACK."], ["KING OF DIRT", "IT'S STILL DIRT."]]
   },
   "_stuck": "What is shouted when the truck has sat on a pile of wreckage for 4 seconds: the first line has to say what to do.",
+  "_tank_help": "The GRAND PRIZE tank. hello: said the first time you get in (first line: the bow is still on; second: it is gone). bow: when the first shot blows the bow off. Each is [big line, small line].",
+  "tank": {
+    "hello": [["GRAND PRIZE", "YOU WON A TANK. NOBODY CHECKED. IT IS YOURS NOW."], ["GRAND PRIZE", "STILL YOURS. THE BOW IS NOT COMING BACK."]],
+    "bow": [["THERE GOES THE BOW", "I TIED THAT MYSELF, YOU ANIMAL. SORRY. NICE SHOT."], ["THE BOW IS DEAD", "FOUR HOURS OF RIBBON, YOU MONSTER. SORRY. IT WAS UGLY."]]
+  },
   "stuck": [["ROCK IT", "GAS. REVERSE. GAS. OR NITRO."], ["NITRO. OR ROCK IT.", "YOU PARKED ON A KITCHEN. SORRY."]],
   "houses": {
     "theirs": {

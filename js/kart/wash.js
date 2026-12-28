@@ -73,7 +73,7 @@ export function buildWash(scene, { T, phone, heightAt, clods, words, on }) {
       }
       for (const o of who) {
         const k = under(o); if (!k) continue; const dirt = o.mud || 0; o.mud = Math.max(0, dirt - dt * k * T.wash.rate);
-        if (Math.hypot(o.x - now.x, o.z - now.z) > 45) continue; const big = o.big !== false && o.wheel, W = big ? 1.5 : 0.5, L = big ? 2.5 : 0.8, H = big ? 2.9 : 0.9, s = Math.sin(o.yaw), c = Math.cos(o.yaw); owed = Math.min(12, owed + dt * (big ? 150 : 60) * few * Math.min(1, 0.45 + k));
+        if (Math.hypot(o.x - now.x, o.z - now.z) > 45) continue; const big = o.big !== false && o.wheel, W = o.tank ? 2.2 : big ? 1.5 : 0.5, L = o.tank ? 4.6 : big ? 2.5 : 0.8, H = big ? 2.9 : 0.9, s = Math.sin(o.yaw), c = Math.cos(o.yaw); owed = Math.min(12, owed + dt * (big ? 150 : 60) * few * Math.min(1, 0.45 + k));
         for (; owed >= 1; owed--) { const side = Math.random() < 0.5 ? -1 : 1, top = Math.random() < 0.4, a = top ? rnd(W) : side * W, f = rnd(L), h = top ? H : 0.4 + Math.random() * (H - 0.4), q = top ? rnd(1.6) : side * (0.6 + Math.random() * 1.6); clods.rinse(o.x + c * a + s * f, o.y + h, o.z - s * a + c * f, (o.vx || 0) * 0.8 + c * q, top ? 1 + Math.random() * 1.8 : 0.3 + Math.random(), (o.vz || 0) * 0.8 - s * q, clamp(dirt * 1.5)); }
       }
       // said once, when a properly filthy one of yours comes out clean

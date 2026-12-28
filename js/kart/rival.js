@@ -54,16 +54,16 @@ export async function buildRival(scene, { T, W, d, phone, renderer, ground, even
   // ---------------------------------------------------------------- him against you
   // A row of circles down the middle of each. He is five times a kart's weight, so the kart does the moving; but whatever he
   // brings to it is capped, so he can shove you about and never hurt you
-  const HIS = [1.8, 0, -1.8], YOURS = [[0.45, -0.45], [1.8, 0, -1.8]];
+  const HIS = [1.8, 0, -1.8], YOURS = [[0.45, -0.45], [1.8, 0, -1.8], [3.3, 1.1, -1.1, -3.3]];
   function meet() {
-    if (Math.abs(r.x - d.x) > 9 || Math.abs(r.z - d.z) > 9) return; const dy = d.y - r.y; if (dy > 2.5 || dy < -2.6) return; const R = 1.34 + (d.big ? 1.34 : 0.62), sr = Math.sin(r.yaw), cr = Math.cos(r.yaw), sd = Math.sin(d.yaw), cd = Math.cos(d.yaw); let deep = 0, nx = 0, nz = 0, od = 0, or = 0;
-    for (const p of HIS) for (const q of YOURS[d.big ? 1 : 0]) { const x = d.x + sd * q - r.x - sr * p, z = d.z + cd * q - r.z - cr * p, l = Math.hypot(x, z); if (R - l > deep) { deep = R - l; nx = l ? x / l : 1; nz = l ? z / l : 0; od = q; or = p; } } if (!deep) return;
-    const share = d.big ? 0.5 : 0.88; d.x += nx * deep * share; d.z += nz * deep * share; r.x -= nx * deep * (1 - share); r.z -= nz * deep * (1 - share);
+    if (Math.abs(r.x - d.x) > 11 || Math.abs(r.z - d.z) > 11) return; const dy = d.y - r.y; if (dy > 2.5 || dy < -2.6) return; const R = 1.34 + (d.tank ? 1.95 : d.big ? 1.34 : 0.62), sr = Math.sin(r.yaw), cr = Math.cos(r.yaw), sd = Math.sin(d.yaw), cd = Math.cos(d.yaw); let deep = 0, nx = 0, nz = 0, od = 0, or = 0;
+    for (const p of HIS) for (const q of YOURS[d.tank ? 2 : d.big ? 1 : 0]) { const x = d.x + sd * q - r.x - sr * p, z = d.z + cd * q - r.z - cr * p, l = Math.hypot(x, z); if (R - l > deep) { deep = R - l; nx = l ? x / l : 1; nz = l ? z / l : 0; od = q; or = p; } } if (!deep) return;
+    const share = d.tank ? 0.08 : d.big ? 0.5 : 0.88; d.x += nx * deep * share; d.z += nz * deep * share; r.x -= nx * deep * (1 - share); r.z -= nz * deep * (1 - share);
     const you = Math.max(0, -(d.vx * nx + d.vz * nz)), him = Math.max(0, r.vx * nx + r.vz * nz), close = you + him - Math.max(0, d.vx * nx + d.vz * nz) - Math.max(0, -(r.vx * nx + r.vz * nz)); if (close <= 0) return;
-    const boost = d.boost > 0.4 ? 1 : 0, push = Math.min(close, you * (b.goal === 'ram' && him > you ? 0.5 : d.big ? 0.55 : 0.95) + Math.min(4.2, him * (d.big ? 0.45 : 0.7))), give = Math.min(close * 1.1, you * (d.big ? 0.8 : 0.22) * (1 + 0.5 * boost) + him * (d.big ? 0.55 : 0.12));
+    const boost = d.boost > 0.4 ? 1 : 0, push = Math.min(close, you * (b.goal === 'ram' && him > you ? 0.5 : d.big ? 0.55 : 0.95) + Math.min(4.2, him * (d.big ? 0.45 : 0.7))) * (d.tank ? 0.12 : 1), give = Math.min(close * 1.1, you * (d.tank ? 1.1 : d.big ? 0.8 : 0.22) * (1 + 0.5 * boost) + him * (d.tank ? 1 : d.big ? 0.55 : 0.12));
     d.vx += nx * push; d.vz += nz * push; r.vx -= nx * give; r.vz -= nz * give; d.w += clamp((cd * nx - sd * nz) * od * push * (d.big ? 0.1 : 0.55), -1.7, 1.7); r.w += clamp((sr * nz - cr * nx) * -or * -give * 0.18, -1.6, 1.6); if (d.big) { d.pv += clamp((sd * nx + cd * nz) * push * 0.05, -0.5, 0.5); d.rv += clamp((cd * nx - sd * nz) * -push * 0.07, -0.6, 0.6); } const across = cr * nx - sr * nz; r.rv += clamp(across * give * 0.16, -1.4, 1.4); r.pv -= clamp((sr * nx + cr * nz) * give * 0.05, -0.5, 0.5);
     if (close < 1.8 || b.bump > 0) return; b.bump = 0.7; const x = d.x - nx * (R * 0.4), z = d.z - nz * (R * 0.4), v = Math.min(1, close / 14); if (!sound.crash('metal', Math.max(0.35, close / 11))) sound.knock('metal', v); fx.scrap(x, d.y + 1, z, d.vx, d.vz, 6 + Math.round(v * 22)); fx.spark(x, d.y + 1.1, z, 8 + Math.round(v * 16), '#ffb340'); view.kick(2.4 + Math.min(5, close * 0.32)); screen.glitch(0.3);
-    const blow = you * (d.big ? 1 : 0.62) * (boost ? 1.55 : 1), flank = Math.abs(across) > 0.72; b.last = { you, him, blow, flank, push };
+    const blow = you * (d.tank ? 1.9 : d.big ? 1 : 0.62) * (boost ? 1.55 : 1), flank = Math.abs(across) > 0.72; b.last = { you, him, blow, flank, push };
     if (b.out) return; if (b.goal === 'ram' ? him > 2 || him > you : him > you * 1.1) { if (b.goal !== 'ram' && close < 3.5) { b.back = 0.5; return; } feel('rammed'); b.goal = 'follow'; b.t = 0; b.jab = 1; b.back = d.big ? 0 : 0.7; b.ramAt = rnd(16, 34) * (1.6 - T.rival.aggression * 1.2); }
     else if (blow > 14.5 || (flank && blow > 10.5)) { const side = flank ? -Math.sign(across) || 1 : 0; knockOut(side); run.on.rival?.(); const w = cfg.down; if (w) ui.shout(...one(w)); }
     else { feel('hit'); b.shudder = 0.4; if (blow > 6) { cough(0.6); b.ramAt = Math.min(b.ramAt, 5); } }
@@ -213,6 +213,11 @@ export async function buildRival(scene, { T, W, d, phone, renderer, ground, even
   }
   return {
     s: r, b, visit, party, inp, model, voice, screen, cfg, way, truck, on, bus: voice.bus, ask, think, step, after: after2, get live() { return live; }, get dist() { return dist; }, get near() { return near; }, bogged() {}, meet,
+    // the tank's gun (tankgun.js): 1 = a shell right into him, less = one close by, hardly anything = a bullet
+    shot(v, nx, nz) {
+      if (!live || b.out) return; if (v >= 1) { r.vx += nx * 6; r.vz += nz * 6; r.vy = Math.max(r.vy, 3); knockOut(Math.sign(Math.cos(r.yaw) * nx - Math.sin(r.yaw) * nz) || 1); run.on.rival?.(); if (cfg.down) ui.shout(...one(cfg.down)); return; }
+      if (v > 0.25) { feel('hit'); b.shudder = 0.5; cough(0.6); screen.glitch(0.4); r.vx += nx * 7 * v; r.vz += nz * 7 * v; return; } b.pepper = (b.pepper || 0) + v; b.shudder = Math.max(b.shudder, 0.15); if (b.pepper > 1.4) { b.pepper = 0; feel('hit'); screen.glitch(0.3); cough(0.4); }
+    },
     // he is on your tail: coming for you, or right behind you while you drive. (The mirror: it stays a moment, so it does not flicker)
     get tails() { return live && b.tail > 0; },
     // you ran into something: he saw that

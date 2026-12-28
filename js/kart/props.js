@@ -101,7 +101,7 @@ export function buildProps(scene, on = {}) {
   }
   const SQ = new THREE.Matrix4(), draw = (o) => { M.compose(o.p, o.q, o.gone ? SC.set(0, 0, 0) : SC.set(o.sp.sx || 1, 1, 1)); if (o.flat) { M.setPosition(0, 0, 0).premultiply(SQ.makeScale(1.14, 0.13, 1.14)).setPosition(o.p); } meshes[o.kind].setMatrixAt(o.i, M); meshes[o.kind].instanceMatrix.needsUpdate = true; };
   function restore() {
-    for (const o of list) { o.p.set(o.sp.x, heightAt(o.sp.x, o.sp.z) + o.K.com, o.sp.z); o.q.setFromAxisAngle(t.set(0, 1, 0), o.sp.yaw); o.v.set(0, 0, 0); o.w.set(0, 0, 0); o.awake = false; o.still = 0; o.burst = o.gone = o.flat = false; if (o.lid) o.lid.on = o; draw(o); }
+    for (const o of list) { o.p.set(o.sp.x, heightAt(o.sp.x, o.sp.z) + o.K.com, o.sp.z); o.q.setFromAxisAngle(t.set(0, 1, 0), o.sp.yaw); o.v.set(0, 0, 0); o.w.set(0, 0, 0); o.awake = false; o.still = 0; o.burst = o.gone = o.flat = false; o.holes = 0; if (o.lid) o.lid.on = o; draw(o); }
     laundry.restore(); trash.clear();
   }
   // an impulse (world) at an offset from the middle
@@ -124,13 +124,13 @@ export function buildProps(scene, on = {}) {
   // the kart's box against one thing: shove it away, a little up, from bumper height
   const cs = { x: 0, z: 0 };
   function kartHit(o, k, fx, fz) {
-    const big = !!k.big, far = big ? 4.8 : 3; if (o.gone || o.flat || Math.abs(o.p.x - k.x) > far || Math.abs(o.p.z - k.z) > far || (o.K.rider && o.on)) return;
+    const big = !!k.big, tank = !!k.tank, far = tank ? 6.8 : big ? 4.8 : 3; if (o.gone || o.flat || Math.abs(o.p.x - k.x) > far || Math.abs(o.p.z - k.z) > far || (o.K.rider && o.on)) return;
     // the nearest bit of a long thing (a fence panel)
     let px = o.p.x, pz = o.p.z, py = o.p.y;
     if (o.K.half) { t.set(1, 0, 0).applyQuaternion(o.q); const hf = o.K.half * (o.sp.sx || 1), s = Math.max(-hf, Math.min(hf, (k.x - px) * t.x + (k.z - pz) * t.z)); px += t.x * s; pz += t.z * s; py += t.y * s; }
     t.set(0, 1, 0).applyQuaternion(o.q); const tall = o.K.ball || Math.abs(t.y) * o.K.hy + (1 - Math.abs(t.y)) * Math.max(o.K.r, 0.03);
     if (k.y > py + tall - 0.03) return; if (tall < 0.08) { if (o.K.half && Math.hypot(k.x - px, k.z - pz) < 0.5) on.over?.(); return; }      // over it, or it is lying flat
-    const dx = px - k.x, dz = pz - k.z, lf = dx * fx + dz * fz, lr = -dx * fz + dz * fx, HL = k.hl ?? (big ? 2.75 : 0.84), HW = k.hw ?? (big ? 1.76 : 0.6);
+    const dx = px - k.x, dz = pz - k.z, lf = dx * fx + dz * fz, lr = -dx * fz + dz * fx, HL = k.hl ?? (tank ? 4.95 : big ? 2.75 : 0.84), HW = k.hw ?? (tank ? 2.38 : big ? 1.76 : 0.6);
     const cf = Math.max(-HL, Math.min(HL, lf)), cr = Math.max(-HW, Math.min(HW, lr)); let ef = lf - cf, er = lr - cr, d = Math.hypot(ef, er), depth;
     if (d >= o.K.r) return;
     if (d > 1e-5) { ef /= d; er /= d; depth = o.K.r - d; } else { const qf = HL - Math.abs(lf), qr = HW - Math.abs(lr); if (qf < qr) { ef = Math.sign(lf) || 1; er = 0; depth = qf + o.K.r; } else { ef = 0; er = Math.sign(lr) || 1; depth = qr + o.K.r; } }
@@ -150,7 +150,7 @@ export function buildProps(scene, on = {}) {
       for (const q of list) if (q.K.hold && !q.K.brk && !q.awake) { q.awake = true; q.still = 0; if (q.kind === 'sign') { q.v.set(k.vx * 0.55 + (Math.random() - 0.5) * 3, 5.5 + rel * 0.18, k.vz * 0.75); q.w.set((Math.random() - 0.5) * 9, 15, 9); } else { q.v.set(k.vx * 0.3, 0.7, k.vz * 0.35); q.w.set(nz * 2.2, (q.p.x < k.x ? 1 : -1) * 0.7, 0); } }
     }
     // under a tyre: flat, and that is where it stays
-    if (big && !k.air && !o.K.ball && o.kind !== 'stone' && o.kind !== 'tyres' && Math.abs(lr) > 0.7 && Math.abs(lr) < 1.95 && k.speed > 0.6 && (rel > 0 || d < 0.01)) {
+    if (big && !k.air && !o.K.ball && o.kind !== 'stone' && (tank || o.kind !== 'tyres') && (tank || Math.abs(lr) > 0.7 && Math.abs(lr) < 1.95) && (k.speed > 0.6 || tank && Math.abs(k.w) > 0.2) && (rel > 0 || d < 0.01)) {
       on.struck?.(o, Math.max(rel, 2)); if (o.kind === 'can') burst(o, nx, nz, Math.max(rel, 4), false); if (o.kind === 'mailbox' && !o.burst) { o.burst = true; trash.spill(o.p.x, heightAt(o.p.x, o.p.z), o.p.z, nx, nz, Math.max(4, rel * 0.7), 12, POST, 0.45); on.mail?.(rel, o.p.x, o.p.z); }
       o.flat = true; o.awake = o.wasAwake = false; o.v.set(0, 0, 0); o.w.set(0, 0, 0); o.p.y = heightAt(o.p.x, o.p.z) + 0.035 + tall * 0.13; draw(o); on.flat?.(o.K.snd, Math.max(rel, 3), o.p.x, o.p.z, o.K.m); return;
     }
@@ -169,6 +169,31 @@ export function buildProps(scene, on = {}) {
       const back = Math.min(0.35, J / 130 / Math.max(1, rel)); if (!big) { k.vx -= nx * rel * back; k.vz -= nz * rel * back; }
       if (rel > 0.8 && o.cool <= 0) { o.cool = 0.15; on.hit?.(o.K.snd, rel, px, pz, o.K.m); }
     } else if (!o.awake) o.awake = true;
+  }
+  // ---------------------------------------------------------------- shells and bullets (tankgun.js)
+  // one thing, hit from the direction (nx, nz) at v metres a second, up = how much of that goes upwards
+  function smash(o, nx, nz, v, up) {
+    if (o.gone || o.flat || (o.K.rider && o.on)) return; on.struck?.(o, v); const y = heightAt(o.p.x, o.p.z);
+    if (o.K.hold && !o.awake) {
+      if (o.kind === 'fence') { o.gone = true; draw(o); t.set(1, 0, 0).applyQuaternion(o.q); for (const u of [-0.9, -0.3, 0.3, 0.9]) trash.spill(o.p.x + t.x * u * (o.sp.sx || 1), y, o.p.z + t.z * u * (o.sp.sx || 1), nx, nz, v * (0.7 + Math.random() * 0.4), 3, PLANKS, 0.25 + up * 0.3); on.fence?.(v, o.p.x, o.p.z); return; }
+      if (!o.K.brk) on.smash?.(v, o.p.x, o.p.z); else on.link?.(v, o.p.x, o.p.z); o.awake = true; o.still = 0; o.v.set(nx * v * 0.6, 1.6 + v * up * 0.5, nz * v * 0.6); o.w.set(nz * 4, (Math.random() - 0.5) * 6, -nx * 4); return;
+    }
+    if (o.kind === 'mailbox' && !o.burst) { o.burst = true; trash.spill(o.p.x, y, o.p.z, nx, nz, v * 0.9, Math.round(24 * T.trash.bits), POST, 0.45); on.mail?.(v, o.p.x, o.p.z); }
+    if (o.kind === 'can') { o.flung = 1.25; burst(o, nx, nz, v, true); } const J = v * o.K.m; r.set(-nx * o.K.r + (Math.random() - 0.5) * 0.1, (Math.random() - 0.4) * o.K.hy, -nz * o.K.r + (Math.random() - 0.5) * 0.1); push(o, r, imp.set(nx * J, J * up, nz * J));
+  }
+  // how far a point is from it (a fence panel is long, tall and thin)
+  function gap(o, x, y, z) { let dx = x - o.p.x, dz = z - o.p.z; if (o.K.half) { t.set(1, 0, 0).applyQuaternion(o.q); const hf = o.K.half * (o.sp.sx || 1), s = Math.max(-hf, Math.min(hf, dx * t.x + dz * t.z)); dx -= t.x * s; dz -= t.z * s; } return Math.hypot(dx, dz, Math.max(0, Math.abs(y - o.p.y) - o.K.hy)); }
+  function blast(x, y, z, R, power) { for (const o of list) { if (o.gone || Math.abs(o.p.x - x) > R + 2 || Math.abs(o.p.z - z) > R + 2) continue; const l = gap(o, x, y, z); if (l > R) continue; const f = 1 - l / R; if (o.K.hold && !o.awake && f < 0.25) continue; if (o.K.rider && o.on) continue; const dx = o.p.x - x, dz = o.p.z - z, h = Math.hypot(dx, dz) || 1; smash(o, dx / h, dz / h, power * (0.3 + 0.8 * f) * (0.8 + Math.random() * 0.4), 0.45 + 0.4 * f); } }
+  // something going through at x, y, z: a shell takes it apart, a bullet needs a few goes at a fence
+  function shot(x, y, z, rad, nx, nz, v, by, only) { for (const o of only ? [only] : list) { if (o.gone || o.flat || !only && (Math.abs(o.p.x - x) > 4 || Math.abs(o.p.z - z) > 4 || (o.K.rider && o.on) || gap(o, x, y, z) > o.K.r + rad)) continue; if (only && o.K.hold && !o.awake) { o.holes = (o.holes || 0) + 1; if (o.holes % 4) { if (o.kind === 'fence') trash.spill(x, heightAt(x, z), z, nx, nz, v * 0.7, 1, PLANKS, 0.5); on.sound?.(o.K.snd, 0.5, o.p.x, o.p.z); continue; } } smash(o, nx, nz, v * (only ? Math.min(1.2, 3 / Math.sqrt(o.K.m)) : 1), only ? 0.25 : 0.2); } }
+  // the first of them on the line from P along N, or nothing
+  function ray(P, N, far) {
+    let best = null, at = far; for (const o of list) {
+      if (o.gone || o.flat || (o.K.rider && o.on)) continue; const dx = o.p.x - P.x, dz = o.p.z - P.z, along = dx * N.x + dz * N.z; if (along < -2 || along > far + 2) continue; let s;
+      if (o.K.half) { t.set(1, 0, 0).applyQuaternion(o.q); const mx = -t.z, mz = t.x, q = N.x * mx + N.z * mz; if (Math.abs(q) < 0.02) continue; s = (dx * mx + dz * mz) / q; if (s < 0.5 || s >= at) continue; if (Math.abs((P.x + N.x * s - o.p.x) * t.x + (P.z + N.z * s - o.p.z) * t.z) > o.K.half * (o.sp.sx || 1) || Math.abs(P.y + N.y * s - o.p.y) > o.K.hy) continue; }
+      else { s = dx * N.x + (o.p.y - P.y) * N.y + dz * N.z; if (s < 0.5 || s >= at) continue; if (Math.hypot(P.x + N.x * s - o.p.x, P.z + N.z * s - o.p.z) > Math.max(o.K.r, o.K.ball || 0) + 0.06 || Math.abs(P.y + N.y * s - o.p.y) > o.K.hy + 0.05) continue; }
+      at = s; best = o; }
+    return best && { t: at, o: best };
   }
   // kinds with nothing near you are not drawn
   let turnN = 0; function cull(k, far) { if (turnN++ % 20) return; const best = {}; for (const o of list) { const q = Math.hypot(o.p.x - k.x, o.p.z - k.z); if (!(best[o.kind] < q)) best[o.kind] = q; } for (const [kind, m] of Object.entries(meshes)) m.visible = best[kind] < far; trash.cull(k, Math.min(55, far)); }
@@ -205,7 +230,7 @@ export function buildProps(scene, on = {}) {
 
   const laundry = buildLaundry(scene, on);
   restore();
-  return { trash, cull, update, restore, visit(k) { const fx = Math.sin(k.yaw), fz = Math.cos(k.yaw); for (const o of list) kartHit(o, k, fx, fz); }, list, laundry, down: () => list.filter((o) => t.set(0, 1, 0).applyQuaternion(o.q).y < 0.7).length };
+  return { trash, blast, shot, ray, cull, update, restore, visit(k) { const fx = Math.sin(k.yaw), fz = Math.cos(k.yaw); for (const o of list) kartHit(o, k, fx, fz); }, list, laundry, down: () => list.filter((o) => t.set(0, 1, 0).applyQuaternion(o.q).y < 0.7).length };
 }
 
 // ---------------------------------------------------------------- the trash

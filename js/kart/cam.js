@@ -8,23 +8,23 @@ const turn = (a, b, t) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d 
 
 export function buildCam(T, canopyFade) {
   const cam = new THREE.PerspectiveCamera(60, 1, 0.06, 340);
-  const c = { mode: 'A', show: null, yaw: 0, pitch: 0, x: 0, y: 0, z: 0, fixed: null, sway: 0, roll: 0, bank: 0, fast: 0, jolt: 0, joltV: 0, shake: 0, boost: 0, blend: 1, look: 0, back: false, over: null, lift: 0 };          // (back: you are holding the look-back button; look = how far round the camera has got)
+  const c = { mode: 'A', show: null, yaw: 0, pitch: 0, x: 0, y: 0, z: 0, fixed: null, sway: 0, roll: 0, bank: 0, fast: 0, jolt: 0, joltV: 0, shake: 0, boost: 0, blend: 1, look: 0, aim: null, gun: null, back: false, over: null, lift: 0 };          // (back: you are holding the look-back button; look = how far round the camera has got)
   const eye = new THREE.Vector3(), at = new THREE.Vector3(), up = new THREE.Vector3(), eye0 = new THREE.Vector3(), fov0 = { v: 60 }, q0 = new THREE.Quaternion(), hits = [];
   let near = 1, time = 0;
   function update(d, dt, aspect, tb = null) {
     time += dt; if (tb) { c.boost += (tb.boost - c.boost) * ease(tb.boost > c.boost ? 5 : 2.5, dt); c.shake = Math.max(c.shake, tb.near * 0.28 * T.turbo.shudder * T.cam.shake); }
-    const big = !!d.big, Q = T.truck, top = big ? Q.topSpeed : T.engine.topSpeed, sp = clamp(d.speed / top, 0, 1.2), tall = aspect < 0.8;
+    const big = !!d.big, tank = !!d.tank, Q = tank ? T.tank : T.truck, top = big ? Q.topSpeed : T.engine.topSpeed, sp = clamp(d.speed / top, 0, 1.2), tall = aspect < 0.8;
     c.fast += (sp - c.fast) * ease(2.2, dt);
     // it looks where the kart is going more than where its nose points, so a slide shows
     const go = d.speed > 1.5 && d.vf > 0 ? Math.atan2(d.vx, d.vz) : d.yaw;
-    const aim = c.mode === 'A' ? turn(d.yaw, go, 0.5) : turn(d.yaw, go, 0.22) - d.steer * 0.2;
-    c.yaw = turn(c.yaw, aim, ease(c.mode === 'A' ? big ? 3.9 : 5.2 : big ? 9 : 15, dt)); { const p = Math.atan2(Math.sin(d.pitch), Math.cos(d.pitch)); c.pitch += ((d.tumble ? 0 : p) - c.pitch) * ease(11, dt); }
+    const aim = tank ? d.yaw : c.mode === 'A' ? turn(d.yaw, go, 0.5) : turn(d.yaw, go, 0.22) - d.steer * 0.2;
+    c.yaw = turn(c.yaw, aim, ease(tank ? 4.5 : c.mode === 'A' ? big ? 3.9 : 5.2 : big ? 9 : 15, dt)); { const p = Math.atan2(Math.sin(d.pitch), Math.cos(d.pitch)); c.pitch += ((d.tumble ? 0 : p) - c.pitch) * ease(11, dt); }
     const X = d.x + (d.ox || 0), Y = d.y + (d.oy || 0), Z = d.z + (d.oz || 0); c.x += (X - c.x) * ease(22, dt); c.z += (Z - c.z) * ease(22, dt); c.y += (Y - c.y) * ease(d.air ? 5 : big ? 6 : 9, dt);
     c.roll += (clamp(d.latAcc * 0.0036, -0.075, 0.075) * T.cam.lean - c.roll) * ease(4, dt);
     // the jolt: a stiff spring kicked by a landing
     c.joltV += (-260 * c.jolt - 15 * c.joltV) * dt; c.jolt += c.joltV * dt; c.shake *= Math.exp(-6 * dt);
     const jx = Math.sin(time * 61) * c.shake * 0.05, jy = c.jolt + Math.sin(time * 73) * c.shake * 0.05;
-    c.look = Math.max(0, Math.min(1, c.look + (c.back ? 1 : -1) * dt / 0.32)); const round = c.look * c.look * (3 - 2 * c.look), face = c.yaw + Math.PI * round, fx = Math.sin(face), fz = Math.cos(face);
+    c.look = Math.max(0, Math.min(1, c.look + (c.back ? 1 : -1) * dt / 0.32)); const round = c.look * c.look * (3 - 2 * c.look), face = c.yaw + (tank && c.aim ? c.aim.yaw : 0) + Math.PI * round, fx = Math.sin(face), fz = Math.cos(face);
     // (turning over, nobody wants to be on the roof: it drops back until the wheels are down)
     const out = c.mode === 'A' || (big && d.tumble) || (c.out && (d.air || d.over > 0)); if (out !== c.out && c.mode === 'B') { eye0.copy(cam.position); q0.copy(cam.quaternion); fov0.v = cam.fov; c.blend = 0; } c.out = out;
     if (out) {
@@ -36,7 +36,12 @@ export function buildCam(T, canopyFade) {
       // something as tall as a truck right where the camera is (DIOKO on your tail): go up and look over it
       const o = c.over, l = o ? Math.hypot(o.x - eye.x, o.z - eye.z) : 99, up1 = l < 7.5 ? Math.max(0, o.y + 5.5 - eye.y) * (1 - Math.max(0, l - 4.4) / 3.1) : 0; c.lift += (up1 - c.lift) * ease(up1 > c.lift ? 9 : 2.5, dt); eye.y += c.lift;
       const look = big ? 3 + c.fast * 3 : 1.5 + c.fast * 1.2; at.set(c.x + fx * look, c.y + (big ? 1.95 : 0.42) + jy * 0.6, c.z + fz * look); up.set(0, 1, 0);
+      // (the tank: over its roof and well down the road, so there is something to aim at)
+      if (tank) { const far = 26, p = c.aim ? c.aim.pitch * (1 - round) : 0; at.set(c.x + fx * far, eye.y - (h - 1.3) * 0.98 + Math.tan(p) * (far + dist) + jy * 0.6, c.z + fz * far); eye.y = Math.max(heightAt(eye.x, eye.z) + 0.9, eye.y - Math.max(0, p) * 6); }
       cam.fov = (A.fov + (c.fast * 7 + c.boost * 11 + d.burst * 5) * T.cam.pull) * (tall ? 1.14 : 1);
+    } else if (tank && c.gun) {
+      // the gunner's sight: just over the barrel, looking exactly where it points
+      c.gun(eye, at); eye.y += jy * 0.25; at.add(eye); up.set(Math.sin(d.yaw + Math.PI / 2) * Math.sin(d.roll) * -0.5, 1, Math.cos(d.yaw + Math.PI / 2) * Math.sin(d.roll) * -0.5); cam.fov = T.tank.gunFov * (tall ? 1.5 : 1);
     } else if (big) {
       // on the roof, looking down over the blower: a driver's eye would see nothing else
       const sy = Math.sin(d.yaw), cy = Math.cos(d.yaw), sp1 = Math.sin(d.pitch), cp = Math.cos(d.pitch), h = 3.85, back = tall ? 0.7 : 0; eye.set(d.x - sy * (back * cp + h * sp1) + cy * h * -Math.sin(d.roll), d.y + h * cp - back * sp1 + jy * 0.5, d.z - cy * (back * cp + h * sp1) + sy * h * Math.sin(d.roll));
@@ -50,14 +55,14 @@ export function buildCam(T, canopyFade) {
       const q = p * 0.9 * (1 - 2 * round) - 0.2 + 0.08 * round; at.set(eye.x + fx * Math.cos(q) * 4, eye.y + Math.sin(q) * 4 + jy * 0.4, eye.z + fz * Math.cos(q) * 4); up.set(0, 1, 0);
       cam.fov = (B.fov + (c.fast * 5 + c.boost * 9) * T.cam.pull) * (tall ? 1.08 : 1);
     }
-    cam.up.copy(up); cam.position.copy(eye); cam.position.x += jx; cam.lookAt(at); c.bank += ((d.air ? 0 : d.roll * d.berm) - c.bank) * ease(6, dt); cam.rotateZ(c.mode === 'A' ? -c.roll + c.bank * 0.42 * T.cam.lean : big ? -c.roll * 0.3 + d.roll * 0.7 : -c.roll * 0.8 + d.roll * 0.55 - d.r * 0.5);
+    cam.up.copy(up); cam.position.copy(eye); cam.position.x += jx; cam.lookAt(at); c.bank += ((d.air ? 0 : d.roll * d.berm) - c.bank) * ease(6, dt); cam.rotateZ(tank ? (c.mode === 'A' ? -c.roll * 0.5 : 0) : c.mode === 'A' ? -c.roll + c.bank * 0.42 * T.cam.lean : big ? -c.roll * 0.3 + d.roll * 0.7 : -c.roll * 0.8 + d.roll * 0.55 - d.r * 0.5);
     if (c.blend < 1) { c.blend = Math.min(1, c.blend + dt * 2.2); const k = c.blend * c.blend * (3 - 2 * c.blend); cam.position.lerpVectors(eye0, cam.position, k); cam.quaternion.slerpQuaternions(q0, cam.quaternion.clone(), k); cam.fov = fov0.v + (cam.fov - fov0.v) * k; }
     // the show-off camera has it (showoff.js): it stands beside the jump and turns to follow
     if (c.show) { cam.position.copy(c.show.eye); cam.position.x += jx * 1.4; cam.position.y += Math.sin(time * 73) * c.shake * 0.07; cam.up.set(0, 1, 0); cam.lookAt(c.show.at); cam.fov = c.show.fov * (tall ? 1.55 : 1); }
     // you really need to go: the whole view squirms. And a fixed shot, for the clothesline
     if (c.sway > 0 && !c.show) cam.rotateZ(Math.sin(time * 4.3) * 0.02 * (0.4 + c.sway));
     if (c.fixed) { const f = c.fixed; f.t = (f.t || 0) + dt; cam.position.set(f.eye[0] + f.t * f.move[0], f.eye[1] + f.t * f.move[1], f.eye[2] + f.t * f.move[2]); cam.up.set(0, 1, 0); cam.lookAt(...f.at); cam.fov = f.fov * (tall ? 1.45 : 1); }
-    cam.aspect = aspect; cam.updateProjectionMatrix();
+    cam.aspect = aspect; cam.updateProjectionMatrix(); if (tank) cam.updateMatrixWorld();          // (the gun is aimed through it before it is next drawn)
     // leaves right in front of the camera fade
     canopyFade.uFade.value += (0.85 - canopyFade.uFade.value) * ease(6, dt);
     canopyFade.uKart.value.copy(cam.position);
@@ -65,6 +70,8 @@ export function buildCam(T, canopyFade) {
   return {
     cam, c, update,
     snap(d) { c.yaw = d.yaw; c.x = d.x; c.y = d.y; c.z = d.z; c.roll = c.jolt = c.joltV = c.shake = c.fast = c.look = 0; c.blend = 1; near = 1; },
+    // the cannon: more than any landing
+    boom(v) { c.joltV += 2.6 * v; c.shake = Math.min(4, c.shake + 3.2 * v); },
     // back from the show-off camera to your own (cut: at once)
     back(cut) { if (!c.show) return; c.show = null; if (cut) return; eye0.copy(cam.position); q0.copy(cam.quaternion); fov0.v = cam.fov; c.blend = 0; },
     toggle() { eye0.copy(cam.position); q0.copy(cam.quaternion); fov0.v = cam.fov; c.blend = 0; c.mode = c.mode === 'A' ? 'B' : 'A'; return c.mode; },

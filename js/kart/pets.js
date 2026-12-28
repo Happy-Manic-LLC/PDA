@@ -60,7 +60,7 @@ export function buildPets(scene, { T, d, houses, junk, props, noise, fx, seen, p
     if (o.st === 'out') { const f = front(o.home); o.sp += (9 - o.sp) * ease(5, dt); o.z += f.s * o.sp * dt; run = 1; if ((o.z - f.z) * f.s > 2.4) { o.st = 'chase'; o.t = 0; } if ((o.bark -= dt) < 0) bark(); }
     else if (o.st === 'chase') {
       // the back tire on whichever side it is on, from just outside it
-      const [lx, lz] = local(o), W = big ? [2.15, -1.75] : [0.92, -0.62]; if (Math.abs(lx) > 0.3) o.side = Math.sign(lx); const lead = clamp(far / 14, 0, 0.9), [tx0, tz0] = world(o.side * W[0], W[1]), tx = tx0 + d.vx * lead, tz = tz0 + d.vz * lead, l = Math.hypot(tx0 - o.x, tz0 - o.z);
+      const [lx, lz] = local(o), W = d.tank ? [2.85, -3.6] : big ? [2.15, -1.75] : [0.92, -0.62]; if (Math.abs(lx) > 0.3) o.side = Math.sign(lx); const lead = clamp(far / 14, 0, 0.9), [tx0, tz0] = world(o.side * W[0], W[1]), tx = tx0 + d.vx * lead, tz = tz0 + d.vz * lead, l = Math.hypot(tx0 - o.x, tz0 - o.z);
       if (o.hold > 0) {
         // it has got it! It is not sure what happens now
         o.hold -= dt; const [hx, hz] = world(o.side * W[0], W[1] - 0.25); o.x += (hx - o.x) * ease(16, dt); o.z += (hz - o.z) * ease(16, dt); o.yaw += wrap(d.yaw - o.side * 0.75 - o.yaw) * ease(12, dt); o.sp = d.speed; run = clamp(d.speed / 6); open = 0.12; head = Math.sin(o.t * 34) * 0.3; o.low = 0.05; const k = big ? 0.12 : 1; if (!d.air) { d.vx *= 1 - 0.75 * k * dt; d.vz *= 1 - 0.75 * k * dt; d.w += o.side * 1.5 * k * dt; if (!big) d.rv += Math.sin(o.t * 34) * 3 * dt; }
@@ -76,7 +76,7 @@ export function buildPets(scene, { T, d, houses, junk, props, noise, fx, seen, p
     leaf.rotation.y += (-1.95 - leaf.rotation.y) * ease(11, dt);
     // never under the wheels: whatever you are driving is wider than it looks to a dog
     const inDoor = o.st === 'out' || (o.st === 'home' && Math.abs(o.x - front(o.home).x) < 0.7 && (o.z - front(o.home).z) * front(o.home).s < 2.6); if (!inDoor) fend(o, 0.3);
-    { const [lx, lz] = local(o), HW = big ? 1.95 : 0.8, HL = big ? 3.1 : 1.2; if (Math.abs(lx) < HW && Math.abs(lz) < HL && Math.abs(d.y - o.y) < (big ? 3 : 1)) { if (lz > HL * 0.5 && !big && o.hop <= 0 && d.speed > 3) { o.vy = 5.6; o.hop = 0.01; noise.yip(o.x, o.y + 0.5, o.z); } else if (o.hop <= 0.3) { const s = Math.sign(lx) || o.side, [x, z] = world(s * HW, lz); o.x += (x - o.x) * ease(20, dt); o.z += (z - o.z) * ease(20, dt); } } }
+    { const [lx, lz] = local(o), HW = d.tank ? 2.7 : big ? 1.95 : 0.8, HL = d.tank ? 5.4 : big ? 3.1 : 1.2; if (Math.abs(lx) < HW && Math.abs(lz) < HL && Math.abs(d.y - o.y) < (big ? 3 : 1)) { if (lz > HL * 0.5 && !big && o.hop <= 0 && d.speed > 3) { o.vy = 5.6; o.hop = 0.01; noise.yip(o.x, o.y + 0.5, o.z); } else if (o.hop <= 0.3) { const s = Math.sign(lx) || o.side, [x, z] = world(s * HW, lz); o.x += (x - o.x) * ease(20, dt); o.z += (z - o.z) * ease(20, dt); } } }
     if (o.hop > 0) { o.vy -= 14 * dt; o.hop = Math.max(0, o.hop + o.vy * dt); }
     const h = heightAt(o.x, o.z); if (h > o.y) o.y += (h - o.y) * ease(26, dt); else { o.fall = (o.fall || 0) + 14 * dt; o.y = Math.max(h, o.y - o.fall * dt); if (o.y <= h) o.fall = 0; }
     o.sit += (sit - o.sit) * ease(8, dt); o.open += ((o.yap > 0 ? 1 : open) - o.open) * ease(24, dt); o.ph += dt * (5 + o.sp * 1.55) * (run > 0.05 ? 1 : 0); const q = Math.sin(o.ph), k = Math.cos(o.ph);
@@ -105,7 +105,7 @@ export function buildPets(scene, { T, d, houses, junk, props, noise, fx, seen, p
   function stepCat(o, dt) {
     o.t += dt; if (o.st === 'away') { if (o.t < 1.4 || !hood()) return; o.t = R() * 0.5; const act = pickOf(Object.keys(ACTS)); if (cats.some((c) => c !== o && c.st !== 'away' && c.act === act)) return; o.act = act; o.on = null; if (!ACTS[act](o)) return; Object.assign(o, { st: 'be', t: 0, sp: 0, hop: 0, up: 0, vy: 0, wait: rnd(16, 34), n: 0, look: 0 }); if (!['roof', 'fence', 'can'].includes(act)) o.y = heightAt(o.x, o.z); o.g.visible = true; return; }
     const far = gone(o); if (far > 74 || (o.st === 'be' && o.t > o.wait + 20 && !seen(o.x, o.z))) { o.st = 'away'; o.g.visible = false; o.t = -R() * 2; return; }
-    const v = d.speed, shy = (d.big ? 7.5 : 4.2) + v * 0.16; let pose = o.pose, run = 0, look = Math.sin(time * 0.4 + o.i * 2) * 0.5, nod = 0, lick = 0, bat = 0, crouch = 0;
+    const v = d.speed, shy = (d.tank ? 10 : d.big ? 7.5 : 4.2) + v * 0.16; let pose = o.pose, run = 0, look = Math.sin(time * 0.4 + o.i * 2) * 0.5, nod = 0, lick = 0, bat = 0, crouch = 0;
     const eyes = wrap(Math.atan2(d.x - o.x, d.z - o.z) - o.yaw); if (far < 16 && Math.abs(eyes) < 1.4) look = eyes;
     if (o.st === 'be') {
       const c = o.on; if (c && (o.act === 'roof' ? c.awake || c.folded : o.act === 'fence' ? o.list.some((q) => q.gone || q.awake) : c.awake && !o.done)) return flee(o); if ((far < shy && v > 1.5 && Math.abs(d.y - o.y) < 4) || (dog.g.visible && Math.hypot(dog.x - o.x, dog.z - o.z) < 5 && o.act !== 'roof')) return flee(o, dog.g.visible && far > shy ? Math.atan2(o.x - dog.x, o.z - dog.z) : undefined);
