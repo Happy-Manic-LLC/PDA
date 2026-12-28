@@ -8,6 +8,20 @@
     "lines: what the cap writer says at certain moments. first = before the very first run, done = all three dares finished, missed = you did not make it home, gold = the first gold cap. houses: what is shouted when the truck goes into a house (in), out the other side (through) and when most of the roof is down (down), as big line, small line, for the neighbours' (theirs) and your own (ours). A dare can listen for: house. bear: what is shouted when it turns up (under BEAR!) and when it catches you (big line, small line)."
   ],
   "bear": { "seen": "DRIVE.", "caught": ["MAULED", "A LITTLE"] },
+  "_signs": "What is painted on the signs somebody put up on the way to the stadium (a slash is a new line). poster = in the woods, gate = just inside the quarry, foot = at the bottom of the hill climb, rim = at the top, closed = the barricade, fine = over the edge, bend = before the hairpin, slow = before the last jumps, parking = by the parked cars. found: what is shouted the first time you see it, back: every time after.",
+  "signs": {
+    "poster": "BOTTLE BOWL / TONIGHT / DON'T ASK WHERE",
+    "gate": "NO MONSTER / TRUCKS / BACK HERE",
+    "foot": "NOTHING / UP HERE",
+    "rim": "SERIOUSLY. / NOTHING. / GO HOME.",
+    "closed": "ROAD CLOSED / BECAUSE I / SAID SO",
+    "fine": "OK FINE. / MONSTER / TRUCKS.",
+    "bend": "SLOW DOWN / COWARD. / SORRY. TURN.",
+    "slow": "BRAKES ARE / FOR PEOPLE / WITH PLANS",
+    "parking": "PARKING $40 / YOURS IS / FREE. BIG."
+  },
+  "found": ["YOU FOUND IT", "I SAID NOTHING. I LIED. SORRY."],
+  "back": ["OH. YOU AGAIN.", "FINE. I MISSED YOU."],
   "arena": {
     "welcome": ["BOTTLE BOWL", "THEY PAID TO SEE THIS"],
     "start": "CROSS THE LINE",

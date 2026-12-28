@@ -48,6 +48,8 @@ export function placeCaps() {
   let n = 0; for (let k = 0; k < 400 && n < 11; k++) { const x = -50 + R() * 92, z = -34 - R() * 96, t = N.trailDist(x, z); if (t < 7.5 || N.clearAt(x, z) > 0 || N.trees.some((q) => Math.hypot(q.x - x, q.z - z) < 1.9) || N.rocks.some((q) => Math.hypot(q.x - x, q.z - z) < q.s + 1.3) || out.some((q) => Math.hypot(q.x - x, q.z - z) < 7)) continue; add(x, z, 0.65, { hard: true }); n++; }
   for (const i of [30, 58, 92]) { const p = N.creek[i]; if (p) add(p.x, p.z, 0.75, { hard: true }); } add(N.pond.x + 3, N.pond.z, 1.3, { hard: true });
   for (const [x, z] of [[-30, -202.5], [-10, -203], [-36, -211], [-6, -15.8], [32.2, -22.6], [-29.4, 7.4]]) add(x, z, 0.7, { hard: true }); for (const p of N.piles) add(p.x, p.z, 0.8);
+  // over the hill and down to the stadium
+  along(N.hill, 9, 6, N.hill.length - 4, (p) => W.VALLEY.vJumps.every((J) => Math.hypot(J.x - p.x, J.z - p.z) > 8) && W.VALLEY.cars.every((c) => Math.hypot(c.x - p.x, c.z - p.z) > 5), -1.4); for (const J of W.VALLEY.vJumps) jump(J, 13, J.len, W.heightAt(J.x - J.tx * 5 * J.len, J.z - J.tz * 5 * J.len));
   out.forEach((c, i) => { c.brand = BRANDS[(i * 7 + (i / 5 | 0)) % BRANDS.length]; });
   // the gold ones
   const B = N.BELT, tx = B.x + Math.cos(B.a) * 7, tz = B.z + Math.sin(B.a) * 7;
@@ -74,8 +76,8 @@ export async function buildCaps(scene, { phone }) {
     for (const [i, c] of list.entries()) {
       if (c.got && !(c.pop > 0)) continue; const dx = c.x - cam.x, dz = c.z - cam.z; if (dx * dx + dz * dz > far * far) continue;
       if (on && !c.got) { const ax = c.x - d.x, az = c.z - d.z, ay = c.y - (d.y + 0.55), r = (c.gold ? 1.95 : 1.35) + (d.big ? 1.15 : 0); if (ax * ax + az * az < r * r && ay > -1.5 && ay < (c.gold ? 1.9 : 1.6) + (d.big ? 1.7 : 0)) { c.got = true; c.pop = 0.16; hit.push(c); } }
-      if (c.pop > 0) c.pop -= dt; if (n >= MAX) continue;
-      const k = c.pop > 0 ? 1 + (0.16 - c.pop) * 6 : 1, sc = (c.gold ? 0.44 : 0.27) * k; e.set(0.12 * Math.sin(time * 1.1 + i), time * (c.gold ? 1.5 : 1.15) + i * 0.7, 0); im.setMatrixAt(n, M.compose(p.set(c.x, c.y + Math.sin(time * 1.9 + i * 0.8) * 0.09, c.z), q.setFromEuler(e), s.setScalar(sc)));
+      if (c.pop > 0) c.pop -= dt; if (n >= MAX) continue;          // (clear: one the camera is about to fly through gets out of its way)
+      const k = c.pop > 0 ? 1 + (0.16 - c.pop) * 6 : 1, cy = c.y - cam.y, clear = Math.abs(c.x - d.x) + Math.abs(c.z - d.z) > 5 ? Math.min(1, Math.max(0.001, (Math.sqrt(dx * dx + cy * cy + dz * dz) - 2) / 3)) : 1, sc = (c.gold ? 0.44 : 0.27) * k * clear; e.set(0.12 * Math.sin(time * 1.1 + i), time * (c.gold ? 1.5 : 1.15) + i * 0.7, 0); im.setMatrixAt(n, M.compose(p.set(c.x, c.y + Math.sin(time * 1.9 + i * 0.8) * 0.09, c.z), q.setFromEuler(e), s.setScalar(sc)));
       const t = c.gold ? 10 : BRANDS.indexOf(c.brand); tile.setXY(n, t % 4, t / 4 | 0); n++;
     }
     im.count = n; im.visible = n > 0; im.instanceMatrix.needsUpdate = true; tile.needsUpdate = true; return hit;

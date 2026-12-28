@@ -1,15 +1,16 @@
 // Go-kart test: the junk cars. Seven old wrecks: five in the quarry (three of them in a row behind a ramp) and two parked
-// on the street; and the loud ones and the old school buses at the monster truck grounds (arena.js). The top of each one is a little grid of heights. The truck's wheels stand on that grid and press it
+// on the street; the loud ones and the old school buses at the monster truck grounds (arena.js), and the ones parked outside it (valley.js). The top of each one is a little grid of heights. The truck's wheels stand on that grid and press it
 // down, so a roof folds flat where you drive over it and stays that way. Met side on, a car is shoved along instead,
 // until it is jammed against something or already flat. To the kart they are simply in the way.
 import * as THREE from 'three';
 import { Parts, place, rng } from './mesh.js';
 import { collide, heightAt } from './world.js';
 import { cars as OLD } from './north.js';
-import { cars as SHOW } from './arena.js';
+import { cars as SHOW } from './bowl.js';
+import { cars as PARKED } from './valley.js';
 import { R as RT, AX, AZ } from './truck.js';
 
-const SPOTS = [...OLD, ...SHOW], NU = 9, NV = 3;                       // the grid: 9 along the car, 3 across
+const SPOTS = [...OLD, ...SHOW, ...PARKED], NU = 9, NV = 3;                       // the grid: 9 along the car, 3 across
 // how long and wide each kind is (halves), its heights along its length, how flat it goes, and what counts as well and truly flat
 const CAR = { HL: 2.2, HW: 0.9, REST: [0.92, 0.96, 1.16, 1.42, 1.44, 1.4, 1.0, 0.92, 0.84], FLAT: [0.6, 0.62, 0.62, 0.6, 0.62, 0.6, 0.6, 0.58, 0.56], low: 0.6, step: 0.4, glass: 2.45, flat: 2.7, heavy: 1, reach: 49, soft: 1 };
 const BUS = { HL: 4.2, HW: 1.15, REST: [2.3, 2.36, 2.38, 2.38, 2.38, 2.36, 2.3, 1.5, 1.3], FLAT: [0.95, 1.0, 1.02, 0.98, 1.0, 1.02, 0.95, 0.9, 0.85], low: 0.95, step: 1.0, glass: 4.2, flat: 4.5, heavy: 0.4, reach: 81, soft: 2.4 };

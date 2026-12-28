@@ -8,16 +8,17 @@
 // and what solid things a circle touches (collide).
 import * as THREE from 'three';
 import { Parts, place, hipRoof, gableRoof, canvasTex, rng } from './mesh.js';
-import { climbing, bermAt as northBerm, init as northInit, heightN, surfN, cliff, trail, TW, N as NORTH, areaOf as areaN, starts } from './north.js';
-import * as ARENA from './arena.js';
+import { climbing, bermAt as northBerm, init as northInit, heightN, surfN, cliff, trail, TW, N as NORTH, areaOf as areaN, starts, trees as northTrees } from './north.js';
+import * as ARENA from './bowl.js';
+import * as VALLEY from './valley.js';
 import { planHouse, windowBoxes, doorBoxes } from './houses.js';
 
 export const GRASS = 0, DIRT = 1, MUD = 2, CONCRETE = 3, STREET = 4, PUDDLE = 5;
 export const SURF_NAMES = ['grass', 'dirt', 'mud', 'concrete', 'street', 'puddle', 'trail', 'leaves', 'creek', 'gravel', 'rock', 'roots'];
-export { ARENA };
-export const areaOf = (z, x = 0) => (ARENA.inArena(x) ? ARENA.placeOf(x) : areaN(z));
+export { ARENA, VALLEY };
+export const areaOf = (z, x = 0) => (ARENA.inArena(x, z) ? ARENA.placeOf(x) : z < NORTH.z0 ? 'valley' : areaN(z));
 // where RESET puts you: the start of whichever area you are in
-export const startOf = (z, x = 0) => starts[areaOf(z, x)] || ARENA.starts[areaOf(z, x)] || L.start;
+export const startOf = (z, x = 0) => starts[areaOf(z, x)] || VALLEY.starts[areaOf(z, x)] || ARENA.starts[areaOf(z, x)] || L.start;
 
 const lead = trail.filter((p) => p.z > -30);               // the first bit of the trail, from the loop out through the gap in the back fence
 const PX = (px, py) => [(px - 768) / 20, (py - 512) / 20];
@@ -33,7 +34,7 @@ export const L = {
   sidewalk: { z0: 18.15, z1: 19.65 },
   curbN: 21.4, curbF: 30.0,                             // the street runs between the two curbs
   sidewalkF: { z0: 31.0, z1: 32.5 },
-  streetX: 158,                                         // the street ends at ±158: barriers at the left end, the way to the monster truck grounds at the right
+  streetX: 158,                                         // the street ends at ±158, at a row of barriers
   fence: { left: -31, right: 34, back: -25, side: 9.5, gate0: 21.9, gate1: 26.3, gap0: 16.0, gap1: 20.6 },       // gap = the way into the woods
   trackW: 4.6, spurW: 3.4,
   shed: { x: -4.9, z: -12.1, w: 3.6, d: 3.2 },
@@ -148,7 +149,7 @@ for (const cx of nearHouses) drives.push({ x0: cx + 2.2, x1: cx + 6.2, z0: 8.0, 
 for (const cx of farHouses) drives.push({ x0: cx + 2.2, x1: cx + 6.2, z0: L.curbF, z1: 44 });
 
 export function surfAt(x, z) {
-  if (ARENA.inArena(x)) return ARENA.surfA(x, z);
+  if (z < NORTH.z0) return ARENA.inArena(x, z) ? ARENA.surfA(x, z) : VALLEY.surfV(x, z);
   if (z < NORTH.z1) return surfN(x, z);
   if (z > L.curbN && z < L.curbF) return Math.abs(x) < L.streetX + 1 ? STREET : GRASS;
   if (z >= L.curbN - 0.25 && z <= L.curbN) return CONCRETE;
@@ -173,7 +174,7 @@ function jumpProfile(u) {
   const t = (u - 0.9) / 1.4; return 1 - t * t * (3 - 2 * t);                                       // a short steep back side
 }
 export function heightAt(x, z) {
-  if (ARENA.inArena(x)) return ARENA.heightA(x, z);
+  if (z < NORTH.z0) return ARENA.inArena(x, z) ? ARENA.heightA(x, z) : VALLEY.heightV(x, z);
   if (z < NORTH.z1) return heightN(x, z);
   let h = 0;
   if (z > L.curbN && z < L.curbF) {
@@ -214,7 +215,7 @@ function addCollider(c) {
   return c;
 }
 export function boxCollider(x, z, hx, hz, a = 0, kind = 'wall', top = 40) { return addCollider({ type: 'box', x, z, hx, hz, c: Math.cos(a), s: Math.sin(a), kind, top }); }
-export function circleCollider(x, z, r, kind = 'wall', top = 40) { addCollider({ type: 'circle', x, z, r, kind, top }); }
+export function circleCollider(x, z, r, kind = 'wall', top = 40) { return addCollider({ type: 'circle', x, z, r, kind, top }); }
 // a wall along a line from a to b, t thick
 function lineCollider(ax, az, bx, bz, t, kind) {
   const dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz);
@@ -222,7 +223,7 @@ function lineCollider(ax, az, bx, bz, t, kind) {
 }
 // the berm under a point, if there is one (north.js)
 export const onClimb = (x, z) => z < NORTH.gateZ && climbing(x, z);
-export const bermAt = (x, z) => (z < NORTH.z1 ? northBerm(x, z) : null);
+export const bermAt = (x, z) => (z < NORTH.z0 ? VALLEY.bermV(x, z) : z < NORTH.z1 ? northBerm(x, z) : null);
 // what a circle at x, z with radius r runs into: [{ nx, nz, depth, kind }] (n points away from the thing)
 const _seen = new Set();
 export function collide(x, z, r, out = [], y) {
@@ -233,7 +234,7 @@ export function collide(x, z, r, out = [], y) {
       for (const c of list) {
         if (_seen.has(c)) continue; _seen.add(c);
         if (y !== undefined && y > c.top) continue;            // flying over it
-        if (c.soft?.flat || c.bay?.open) continue;          // (squashed flat, or a hole in a wall)
+        if (c.soft?.flat || c.bay?.open || c.tree?.down) continue;          // (squashed flat, a hole in a wall, or a tree lying down)
         if (c.type === 'circle') {
           const dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz);
           if (d < r + c.r) out.push({ nx: d ? dx / d : 1, nz: d ? dz / d : 0, depth: r + c.r - d, kind: c.kind, c });
@@ -251,7 +252,7 @@ export function collide(x, z, r, out = [], y) {
         }
       }
     }
-  if (y !== undefined && z < NORTH.gateZ) cliff(x, z, r, y, out);           // the quarry's rock faces
+  if (y !== undefined && z < NORTH.gateZ && z > NORTH.z0) cliff(x, z, r, y, out);           // the quarry's rock faces
   return out;
 }
 
@@ -302,8 +303,8 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
     const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: tex })); m.receiveShadow = true; scene.add(m); return m;
   };
   const SX = L.streetX + 2, FAR = 200, gx1 = G.x0 + G.w, gz1 = G.z0 + G.d;
-  slab([{ x0: -FAR, x1: NORTH.x0, z0: -270, z1: G.z0 }, { x0: NORTH.x1, x1: FAR, z0: -270, z1: ARENA.A.z0 }, { x0: NORTH.x1, x1: SX, z0: ARENA.A.z0, z1: G.z0 }, { x0: -FAR, x1: G.x0, z0: G.z0, z1: gz1 }, { x0: gx1, x1: SX, z0: G.z0, z1: gz1 }, { x0: -FAR, x1: SX, z0: L.curbF, z1: 110 },
-    { x0: -FAR, x1: -SX, z0: gz1, z1: L.curbF }], 0, lawnTex, 9);
+  slab([{ x0: -FAR, x1: NORTH.x0, z0: NORTH.z0, z1: G.z0 }, { x0: NORTH.x1, x1: FAR, z0: NORTH.z0, z1: G.z0 }, { x0: -FAR, x1: G.x0, z0: G.z0, z1: gz1 }, { x0: gx1, x1: FAR, z0: G.z0, z1: gz1 }, { x0: -FAR, x1: FAR, z0: L.curbF, z1: 110 },
+    { x0: -FAR, x1: -SX, z0: gz1, z1: L.curbF }, { x0: SX, x1: FAR, z0: gz1, z1: L.curbF }], 0, lawnTex, 9);
   slab([{ x0: -SX, x1: SX, z0: L.curbN, z1: L.curbF }], -0.12, asphalt, 6);
   slab([{ x0: -SX, x1: SX, ...L.sidewalk }, { x0: -SX, x1: SX, ...L.sidewalkF }, ...drives.map((r) => ({ ...r, z0: r.z0, z1: r.z1 })), L.walk,
     { x0: -8.9, x1: -6.9, z0: 10.9, z1: 11.6 }], 0.012, concrete, 1.5);
@@ -323,8 +324,8 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
       x = b;
     }
   }
-  // the street's left end: a row of striped barriers. (The right end is open: arena.js)
-  for (const sx of [-L.streetX]) {
+  // the street's ends: a row of striped barriers
+  for (const sx of [-L.streetX, L.streetX]) {
     for (let z = L.curbN + 0.8; z < L.curbF; z += 2.1) {
       near.box(0.12, 0.9, 1.6, '#f2f0ea', [sx, 0.45, z]);
       for (let k = 0; k < 3; k++) near.box(0.13, 0.12, 1.62, k % 2 ? '#f2f0ea' : '#e8642a', [sx, 0.25 + k * 0.22, z]);
@@ -406,7 +407,7 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
   prop('can', 16.9, 10.5, 0.3); prop('can', 17.7, 10.6, 1.2); prop('can', 6.9, 20.62, 2); prop('can', 7.75, 20.6, 0.4);
   for (const [x, z] of [[-18, 14.5], [-14, 16.8], [-3, 13.6], [1.5, 15.8], [-10.5, 12.8], [-6.2, 15.2], [-22.5, 13.2]]) prop('gnome', x, z, R() * 6.28);
   for (const [x, z] of [[-20, 16.5], [-19.2, 17.25], [-12, 14.2], [-11.25, 15.0], [2.8, 13.4], [3.55, 14.05], [-25.5, 16.8], [-1.2, 17.1]]) prop('flamingo', x, z, R() * 6.28);
-  northInit({ circle: circleCollider, box: boxCollider, line: lineCollider, prop });
+  northInit({ circle: circleCollider, box: boxCollider, line: lineCollider, prop }); VALLEY.init({ circle: circleCollider, box: boxCollider }); for (const t of [...northTrees, ...VALLEY.trees]) t.col.tree = t;
   prop('chair', 20.35, -9.1, -2.4); prop('ball', 22.35, -7.35, 0);
 
   ARENA.init({ circle: circleCollider, box: boxCollider, prop });
@@ -495,7 +496,7 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
   { const far = canvasTex(1024, 128, (g) => { for (const [y, c, r] of [[62, '#b3b27c', 26], [84, '#98a062', 24]]) { g.fillStyle = c; g.fillRect(0, y + 8, 1024, 128); for (let x = 0; x < 1024 + r; x += 13) { g.beginPath(); g.arc(x % 1024, y + Math.sin(x * 0.7) * 9 + R() * 12, r * (0.5 + R() * 0.6), 0, 7); g.fill(); } } }, { repeat: [5, 1] });
     far.wrapT = THREE.ClampToEdgeWrapping;
     const fm = new THREE.MeshBasicMaterial({ map: far, alphaTest: 0.5, fog: false, side: THREE.DoubleSide });
-    for (const [x, z, w, ry] of [[0, -268, 420, 0], [0, 104, 420, 0], [-196, -80, 400, Math.PI / 2], [196, -180, 200, Math.PI / 2], [370, -92, 380, 0], [390, 104, 400, 0]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 15), fm); m.position.set(x, 6.5, z); m.rotation.y = ry; scene.add(m); } }
+    out.horizon = []; for (const [x, z, w, ry] of [[0, -243, 420, 0], [0, 104, 420, 0], [-196, -70, 348, Math.PI / 2], [196, -70, 348, Math.PI / 2]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 15), fm); m.position.set(x, 6.5, z); m.rotation.y = ry; scene.add(m); out.horizon.push(m); } }
 
   // leaves right in front of the camera fade, so you can see the kart under a tree (only the green: trunks stay)
   const cmat = new THREE.MeshLambertMaterial({ vertexColors: true });

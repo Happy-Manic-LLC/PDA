@@ -67,7 +67,8 @@ export const DEFAULTS = {
     gravity: 13.5,
     nitro: 1.3, nitroSpeed: 0.4,      // extra pull and extra top speed on nitro. (Heat, cooling and sodas: the turbo's numbers)
     wreck: 1.0,           // how easily it goes through houses (0 = it bounces off)
-    camHeight: 4.7, camDistance: 5.1, camFov: 62, camShake: 1.0,
+    timber: 1.0,          // how easily it knocks trees down (0 = they stop it)
+    camHeight: 5.6, camDistance: 10.8, camFov: 62, camShake: 1.0,
     engineSound: 1.0,
   },
   show: {                 // the show-off camera: big jumps seen from the side, in slow motion, with fireworks
@@ -185,7 +186,7 @@ export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onSk
   ra.add({ skip: () => onSkip() }, 'skip').name('Next song  (N)');
   }
   const db = f('Debug the run', true);
-  for (const [k, n] of [['fill', 'Fill the bladder to the warning'], ['full', 'Fill it nearly to the top'], ['empty', 'Empty the bladder'], ['dare', 'Finish a dare'], ['gold', 'Put the gold caps in front of the kart'], ['bear', 'Send the bear'], ['goldBack', 'Put the gold caps back where they belong'], ['results', 'Skip to the results screen'], ['forget', 'Forget the best run and the gold caps']]) db.add(debug, k).name(n);
+  for (const [k, n] of [['fill', 'Fill the bladder to the warning'], ['full', 'Fill it nearly to the top'], ['empty', 'Empty the bladder'], ['dare', 'Finish a dare'], ['gold', 'Put the gold caps in front of the kart'], ['bear', 'Send the bear'], ['goldBack', 'Put the gold caps back where they belong'], ['results', 'Skip to the results screen'], ['forget', 'Forget the best run and the gold caps'], ['bowl', 'Go straight to the stadium, or home'], ['unfind', 'Forget that the stadium was found']]) db.add(debug, k).name(n);
   const sh = f('Show-off camera', true);
   sh.add(T.show, 'on').name('On  (K)').listen().onChange(() => onShow?.());
   sh.add(T.show, 'slow', 0.15, 1, 0.01).name('Slow motion (1 = none)');
@@ -208,6 +209,7 @@ export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onSk
   mt.add(M, 'brake', 3, 30, 0.1).name('Brakes');
   mt.add(M, 'gravity', 6, 30, 0.1).name('Gravity');
   mt.add(M, 'wreck', 0, 3, 0.01).name('Breaks houses (0 = no)');
+  mt.add(M, 'timber', 0, 3, 0.01).name('Knocks trees down (0 = no)');
   mt.add(M, 'camHeight', 2, 12, 0.05).name('Camera height');
   mt.add(M, 'camDistance', 5, 25, 0.1).name('Camera distance');
   mt.add(M, 'camShake', 0, 3, 0.01).name('Camera shake');

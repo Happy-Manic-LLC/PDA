@@ -1,4 +1,4 @@
-// Go-kart test: the monster truck grounds, past the east end of the street. The road runs under an arch into an outdoor
+// Go-kart test: the monster truck grounds, down in the valley behind the quarry (bowl.js puts them there; here they are in their own metres). The road runs under an arch into an outdoor
 // course; a lane of jumps leads through a tunnel into the stadium; a second tunnel leads back out. The whole thing is one
 // lap. This file is the numbers: where the lap runs, how high the dirt is, where the cars stand and what is solid.
 // arenaview.js draws it. (x runs right, away from the houses; z runs toward the street, as everywhere else.)

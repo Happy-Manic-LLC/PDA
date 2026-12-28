@@ -26,13 +26,12 @@ export function buildCam(T, canopyFade) {
     const jx = Math.sin(time * 61) * c.shake * 0.05, jy = c.jolt + Math.sin(time * 73) * c.shake * 0.05;
     const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
     if (c.mode === 'A') {
-      const A = big ? { distance: Q.camDistance, height: Q.camHeight, fov: Q.camFov } : T.camA, pull = 1 + (c.fast * (big ? 0.09 : 0.26) + c.boost * 0.1) * T.cam.pull, dist = A.distance * pull * (tall ? 1.12 : 1), h = A.height * (1 + c.fast * 0.1 * T.cam.pull);
+      const A = big ? { distance: Q.camDistance, height: Q.camHeight, fov: Q.camFov } : T.camA, pull = 1 + (c.fast * 0.26 + c.boost * 0.1) * T.cam.pull, dist = A.distance * pull * (tall ? 1.12 : 1), h = A.height * (1 + c.fast * 0.1 * T.cam.pull);
       // not through the walls: come in closer when a house is in the way
-      let free = 1; for (let k = 1; k <= 5; k++) { const f = k / 5; if (collide(c.x - fx * dist * f, c.z - fz * dist * f, 0.25, hits).some((q) => q.kind === 'wall')) { free = Math.max(big ? 0.62 : 0.3, (k - 1) / 5); break; } }
+      let free = 1; for (let k = 1; k <= 5; k++) { const f = k / 5; if (collide(c.x - fx * dist * f, c.z - fz * dist * f, 0.25, hits).some((q) => q.kind === 'wall')) { free = Math.max(0.3, (k - 1) / 5); break; } }
       near += (free - near) * ease(free < near ? 14 : 3, dt);
       eye.set(c.x - fx * dist * near, c.y + h * (1 + (1 - near) * 0.35) + jy, c.z - fz * dist * near); eye.y = Math.max(eye.y, heightAt(eye.x, eye.z) + 0.7);
-      // (the truck's is low and close: over its roof and on up the track, the horizon in the top third)
-      const look = big ? 4 : 1.5 + c.fast * 1.2; at.set(c.x + fx * look, c.y + (big ? h - (dist + look) * 0.25 : 0.42) + jy * 0.6, c.z + fz * look); up.set(0, 1, 0);
+      const look = big ? 3 + c.fast * 3 : 1.5 + c.fast * 1.2; at.set(c.x + fx * look, c.y + (big ? 1.95 : 0.42) + jy * 0.6, c.z + fz * look); up.set(0, 1, 0);
       cam.fov = (A.fov + (c.fast * 7 + c.boost * 11 + d.burst * 5) * T.cam.pull) * (tall ? 1.14 : 1);
     } else if (big) {
       // on the roof, looking down over the blower: a driver's eye would see nothing else

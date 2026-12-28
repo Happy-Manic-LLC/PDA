@@ -1,6 +1,6 @@
 // Go-kart test: the lap at the monster truck grounds. The clock starts when you cross the chequered line going the right
 // way, and a lap counts once you have been through every gate in order (arena.js). The best time is kept in this browser.
-import { line, gates, inArena, placeOf } from './arena.js';
+import { arch, line, gates, inArena, placeOf } from './bowl.js';
 
 const KEY = 'pda.kart.lap', f = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`;
 export function buildLap({ d, el, on, words }) {
@@ -8,8 +8,8 @@ export function buildLap({ d, el, on, words }) {
   const s = { t: 0, on: false, next: 0, last: 0, laps: 0, get best() { return best; }, welcomed: false }, now = el.querySelector('b'), sub = el.querySelector('span'); let was = null, shown = '';
   const stop = () => { s.on = false; s.next = 0; s.t = 0; s.laps = 0; };
   function update(dt, live) {
-    const here = live && inArena(d.x); el.classList.toggle('on', here && (s.on || best > 0 || placeOf(d.x) !== 'arena')); if (!here) { if (s.on) stop(); was = null; if (d.x < 100) s.welcomed = false; return; }
-    if (!s.welcomed && d.x > 176) { s.welcomed = true; on.shout(...words.welcome); }
+    const here = live && inArena(d.x, d.z); el.classList.toggle('on', here && (s.on || best > 0 || placeOf(d.x) !== 'arena')); if (!here) { if (s.on) stop(); was = null; if (d.z > -200) s.welcomed = false; return; }
+    if (!s.welcomed && d.x > arch.x + 16) { s.welcomed = true; on.shout(...words.welcome); }
     if (s.on) { s.t += dt; const g = gates[s.next]; if (g && Math.hypot(g.x - d.x, g.z - d.z) < g.r) s.next++; }
     // over the line, the right way, near enough to it (and not by being put there: a step is never this long)
     if (was !== null && was < line.x && d.x >= line.x && d.x - was < 3 && Math.abs(d.z - line.z) < 9) {

@@ -88,7 +88,7 @@ export function buildNorth(scene, { phone, leafMat, mat, on }) {
   }
   function plant(ch) {
     ch.hi = new THREE.Group(); ch.lo = new THREE.Group(); ch.group.add(ch.hi, ch.lo);
-    for (const [k, l] of [['tree', ch.trees.filter((t) => !t.big)], ['big', ch.trees.filter((t) => t.big)]]) if (l.length) { ch.hi.add(inst(G[k], l, leafMat, atTree)); ch.lo.add(inst(G[k + 'Lo'], l, leafMat, atTree)); }
+    for (const [k, l] of [['tree', ch.trees.filter((t) => !t.big)], ['big', ch.trees.filter((t) => t.big)]]) if (l.length) for (const [g, to] of [[k, ch.hi], [k + 'Lo', ch.lo]]) { const im = inst(G[g], l, leafMat, atTree); if (k === 'tree') l.forEach((t, i) => { (t.ims ||= []).push([im, i]); }); to.add(im); }          // (timber.js can lay these down one by one)
     if (ch.rocks.length) { const im = inst(G.rock, ch.rocks, mat, (t) => place(t.x, L.groundN(t.x, t.z) + t.s * 0.16, t.z, 0, t.a, 0, t.s, t.s * t.sq, t.s * 0.92)); im.castShadow = im.receiveShadow = true; ch.group.add(im); }
     if (ch.bushes.length) { const im = inst(G.bush, ch.bushes, leafMat, (t) => place(t.x, L.groundN(t.x, t.z), t.z, 0, t.a, 0, t.s * 1.25)); im.castShadow = true; ch.bushes.forEach((b, i) => { b.im = im; b.i = i; }); const lo = inst(G.bushLo, ch.bushes, leafMat, (t) => place(t.x, L.groundN(t.x, t.z), t.z, 0, t.a, 0, t.s * 1.25)); ch.hi.add(im); ch.lo.add(lo); }
   }
@@ -183,10 +183,10 @@ export function buildNorth(scene, { phone, leafMat, mat, on }) {
     }
     if (next && jobs.length < 3) make(next);
     if (!quarryBuilt && d.z < -88) jobs.push([null, buildQuarry]), quarryBuilt = true;
-    const deep = z < 20; sap.visible = woodStuff.visible = rope.visible = deep && z > -190; heaps.forEach((h) => { h.visible = z < -95; }); quarry.visible = z < -60;
+    const deep = z < 20; sap.visible = woodStuff.visible = rope.visible = deep && z > -190; heaps.forEach((h) => { h.visible = z < -95 && z > -285; }); quarry.visible = z < -60 && z > -300;
   }
   // behind the loading screen: what you can see over the yard's fence
   function preload(x, z, r) { for (const ch of chunks) if (Math.hypot(Math.max(0, Math.abs(ch.cx - x) - CELL / 2), Math.max(0, Math.abs(ch.cz - z) - CELL / 2)) < r) make(ch); while (jobs.length) run(); }
   restore();
-  return { update, restore, preload, get brush() { return brush; }, get waiting() { return jobs.length; }, chunks, sw, buildNow() { for (const ch of chunks) if (!ch.state) make(ch); while (jobs.length) run(); if (!quarryBuilt) buildQuarry(); } };
+  return { geo: G, grain, update, restore, preload, get brush() { return brush; }, get waiting() { return jobs.length; }, chunks, sw, buildNow() { for (const ch of chunks) if (!ch.state) make(ch); while (jobs.length) run(); if (!quarryBuilt) buildQuarry(); } };
 }

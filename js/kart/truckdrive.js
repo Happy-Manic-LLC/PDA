@@ -112,7 +112,7 @@ export function createTruck(T, world, on, s) {
       const px = s.x + fx * o, pz = s.z + fz * o; world.collide(px, pz, HULL, hits); const bottomY = s.y + Math.sin(s.pitch) * o;
       cliffs(px, pz, o, hits);
       for (const h of hits) {
-        const q = h.c; if (q && (bottomY + 0.3 > q.top || (h.kind === 'rock' && q.r < 0.95) || (q.type === 'circle' && q.r < 0.11))) continue; if (q?.soft) { on.flatten?.(q.soft, s.vx, s.vz); continue; } if (q?.bay && on.breach?.(q.bay, h, s, dt)) continue;          // (a house: houses.js says whether the wall holds)
+        const q = h.c; if (q && (bottomY + 0.3 > q.top || (h.kind === 'rock' && q.r < 0.95) || (q.type === 'circle' && q.r < 0.11))) continue; if (q?.soft) { on.flatten?.(q.soft, s.vx, s.vz); continue; } if (q?.tree && on.fell?.(q.tree, h, s)) continue; if (q?.bay && on.breach?.(q.bay, h, s, dt)) continue;          // (a house: houses.js says whether the wall holds)
         s.x += h.nx * h.depth; s.z += h.nz * h.depth; const vn = s.vx * h.nx + s.vz * h.nz; if (vn >= 0) continue;
         s.vx -= 1.18 * vn * h.nx; s.vz -= 1.18 * vn * h.nz; s.vx *= 0.97; s.vz *= 0.97; s.w += clamp((fz * h.nx - fx * h.nz) * -o * -vn * 0.16, -1.4, 1.4); if (vn < -0.8) { s.pv += clamp((fx * h.nx + fz * h.nz) * -vn * 0.09, -0.8, 0.8); on.hit?.(h.kind, -vn, px - h.nx * HULL, pz - h.nz * HULL); }
       }

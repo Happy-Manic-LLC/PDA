@@ -4,6 +4,7 @@
 // drawn when you are near enough to see it.
 import * as THREE from 'three';
 import { Parts, place, canvasTex, rng } from './mesh.js';
+import { AT } from './bowl.js';
 import { A, S, DOORS, DOOR, YARD, HW, lap, line, jumps, bank, cars, tubes, boxes, stands, lights, heightA, laneDist } from './arena.js';
 import { drawTop, pic, BRANDS } from './caps.js';
 
@@ -14,7 +15,7 @@ const ADS = [['CAP CRUSHER', '#8f0a15', '#ffc81e'], ['CARDIAC EVENT', '#1c1c1c',
 const text = (g, s, x, y, size, max, color, line = null) => { g.font = FONT(size); g.textAlign = 'center'; g.textBaseline = 'middle'; if (line) { g.strokeStyle = line; g.lineWidth = size * 0.13; g.lineJoin = 'round'; g.strokeText(s, x, y, max); } g.fillStyle = color; g.fillText(s, x, y, max); };
 
 export function buildArena(scene, { phone, mat }) {
-  const root = new THREE.Group(), outdoor = new THREE.Group(), indoor = new THREE.Group(), tunnel = new THREE.Group(), front = new THREE.Group(); root.add(outdoor, indoor, tunnel, front); scene.add(root);
+  const root = new THREE.Group(), outdoor = new THREE.Group(), indoor = new THREE.Group(), tunnel = new THREE.Group(), front = new THREE.Group(); root.add(outdoor, indoor, tunnel, front); root.position.set(AT.x, AT.y, AT.z); scene.add(root);           // (everything below is in the grounds' own metres)
   const R = rng(777), jobs = [], tick = [], keep = {}, V = new THREE.Vector3(), Q = phone ? 0.5 : 1, tex = (w, h, f, o) => canvasTex(Math.round(w * Q), Math.round(h * Q), (g) => { g.scale(Q, Q); f(g, w, h); }, o);
   const lam = (o) => new THREE.MeshLambertMaterial(o), bas = (o) => new THREE.MeshBasicMaterial(o), still = (g, m, to, { cast = false, receive = true } = {}) => { const q = new THREE.Mesh(g, m); q.castShadow = cast; q.receiveShadow = receive; to.add(q); return q; };
   // a sheet of quads: [a, b, c, d] corners (going round), each with its picture's corners [u0, v0, u1, v1]
@@ -155,15 +156,19 @@ export function buildArena(scene, { phone, mat }) {
     const sign = (str, x, y, z, w, h, ry, to) => { const q = new THREE.PlaneGeometry(w, h); q.rotateY(ry); q.translate(x, y, z); still(q, bas({ map: tex(1024, 128, (g, W, H) => { g.fillStyle = '#7d1218'; g.fillRect(0, 0, W, H); text(g, str, W / 2, H / 2 + 5, 96, W - 60, '#ffc81e'); }) }), to, { receive: false }); }; for (const d of DOORS) sign(d.out ? 'WAY OUT. MIND THE JUMP' : 'CAP CRUSHER COMES THROUGH HERE', DOOR.x1 + 0.63, DOOR.h + 0.6, d.z, 14, 1.5, Math.PI / 2, tunnel);
   });
 
-  // ---------------------------------------------------------------- the front of the stadium: seen from far down the street
+  // ---------------------------------------------------------------- the front of the stadium: seen from the top of the hill
   jobs.push(() => {
     // (hazy with distance, but never quite gone: it is what you steer for)
     const hazy = (m) => { m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', '#ifdef USE_FOG\n float fogFactor = min(0.5, 0.85 * smoothstep(fogNear, fogFar, vFogDepth)); gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, fogFactor);\n#endif'); }; return m; }; keep.hazy = hazy(lam({ vertexColors: true, side: THREE.DoubleSide }));
     const s = sheet(), P = new Parts(), x = DOOR.x0, h = 17, ring = ringAt(40), zs = [-70, ...DOORS.flatMap((d) => [d.z - DOOR.hw, d.z + DOOR.hw]), 86], k = [0.5, 0.46, 0.42]; for (let i = 0; i < zs.length; i += 2) s.quad([x, 0, zs[i]], [x, 0, zs[i + 1]], [x, h, zs[i + 1]], [x, h, zs[i]], undefined, k); for (const d of DOORS) s.quad([x, DOOR.h, d.z - DOOR.hw], [x, DOOR.h, d.z + DOOR.hw], [x, h, d.z + DOOR.hw], [x, h, d.z - DOOR.hw], undefined, k); s.quad([x, h, zs[0]], [x, h, 86], [x + 30, h, 86], [x + 30, h, zs[0]], undefined, [0.3, 0.29, 0.29]);
     for (let i = 0; i < ring.length - 1; i++) { const a = ring[i], b = ring[i + 1], q = i % 2 ? [0.46, 0.44, 0.43] : [0.38, 0.37, 0.38], p = (r, o, y) => [r[0] + r[2] * o, y, r[1] + r[3] * o]; if (a[0] > S.x + 60 && b[0] > S.x + 60) continue; if (!(a[2] < -0.9 && b[2] < -0.9)) s.quad(p(a, 40, 0), p(b, 40, 0), p(b, 40, 17), p(a, 40, 17), undefined, q); s.quad(p(a, 40, 17), p(b, 40, 17), p(b, 41.5, 38), p(a, 41.5, 38), undefined, q); s.quad(p(a, 41.5, 38), p(b, 41.5, 38), p(b, 39, 46), p(a, 39, 46), undefined, [0.55, 0.12, 0.12]); }
     for (const z of zs) P.box(1.2, h + 1.5, 1.2, '#8a8178', [x - 0.2, h / 2, z]); for (let z = -66; z <= 84; z += 12) if (!DOORS.some((d) => Math.abs(d.z - z) < 9)) P.box(0.6, h, 0.8, '#8a8178', [x - 0.2, h / 2, z]); P.box(1.4, 0.8, 158, '#b3221f', [x - 0.2, h, 8]); still(s.bake(), keep.hazy, front); still(P.bake(), keep.hazy, front);
-    const board = (w, hh, y, z, f) => { const q = new THREE.PlaneGeometry(w, hh), m = tex(1024, Math.round(1024 * hh / w), f); q.rotateY(-Math.PI / 2); q.translate(x - 0.9, y, z); still(q, hazy(lam({ map: m, emissive: '#ffffff', emissiveMap: m, emissiveIntensity: 0.3 })), front); };
+    const board = (w, hh, y, z, f) => { const q = new THREE.PlaneGeometry(w, hh), m = tex(1024, Math.round(1024 * hh / w), f); q.rotateY(-Math.PI / 2); q.translate(x - 0.9, y, z); still(q, hazy(lam({ map: m, emissive: '#ffffff', emissiveMap: m, emissiveIntensity: 0.8 })), front); };
     board(34, 9, 24, 8, (g, W, H) => { g.fillStyle = '#0a1430'; g.fillRect(0, 0, W, H); g.strokeStyle = '#efe0c0'; g.lineWidth = 14; g.strokeRect(12, 12, W - 24, H - 24); cap(g, 0, 128, H / 2, 196); cap(g, 4, W - 128, H / 2, 196); text(g, 'BOTTLE BOWL', W / 2, H * 0.4, 128, W - 500, '#ffc81e', '#17130c'); text(g, 'CARS GO IN. FLAT CARS COME OUT.', W / 2, H * 0.76, 46, W - 500, '#ffffff'); });
+    // lit up for the evening: bulbs all along the edge of the roof and over the doors, and tall lit panels between the ribs
+    { const pts = [], win = sheet(), dots = new Parts(); for (let i = 0; i < ring.length - 1; i++) { const a = ring[i], b = ring[i + 1]; if (a[0] > S.x + 60) continue; for (const t of [0.25, 0.75]) { const px = a[0] + (b[0] - a[0]) * t + a[2] * 41.9, pz = a[1] + (b[1] - a[1]) * t + a[3] * 41.9; pts.push(px, 38.2, pz); dots.ball(0.45, '#ffffff', [px, 38.2, pz], 0); } if (i % 2) { const p = (r, o, y) => [r[0] + r[2] * o, y, r[1] + r[3] * o], at = (q) => [a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q, a[2], a[3]]; win.quad(p(at(0.3), 40.9, 26), p(at(0.7), 40.9, 26), p(at(0.7), 41.9, 35.5), p(at(0.3), 41.9, 35.5), undefined, [1, 0.72, 0.34]); } }
+      for (let z = -68; z <= 84; z += 4) { pts.push(x - 1.4, h + 0.9, z); dots.ball(0.28, '#ffffff', [x - 1.2, h + 0.9, z], 0); }
+      const lit = bas({ vertexColors: true, side: THREE.DoubleSide, toneMapped: false }); still(win.bake(), hazy(lit), front, { receive: false }); still(dots.bake(), bas({ color: '#fff0c4', fog: false, toneMapped: false }), front, { receive: false }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); front.add(new THREE.Points(g, new THREE.PointsMaterial({ map: tx.glow, color: '#ffd68a', size: 6, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false }))); }
     for (const d of DOORS) board(15, 4.6, 13, d.z, (g, W, H) => { g.fillStyle = '#7d1218'; g.fillRect(0, 0, W, H); text(g, d.out ? 'OUT' : 'IN', W / 2, H / 2 + 8, 230, W - 80, '#ffc81e', '#17130c'); }); [[-40, 0], [8, 5], [62, 3]].forEach(([z, n], i) => board(i === 1 ? 20 : 26, 8, 8.5, z, (g, W, H) => { const [str, b, col] = ADS[[1, 2, 8][i]]; g.fillStyle = b; g.fillRect(0, 0, W, H); cap(g, [2, 8, 1][i], W / 2, H * 0.36, H * 0.6); text(g, str, W / 2, H * 0.82, 100, W - 80, col); }));
   });
 
@@ -199,7 +204,7 @@ export function buildArena(scene, { phone, mat }) {
     const legs = new Parts(); for (const z of [-2, 2]) for (const q of [-1, 1]) legs.box(0.5, 19, 0.5, '#dfe3e6', [214 + q * 4.2, 8.4, -112 + z, 0, 0, q * 0.45]); still(legs.bake(), mat, outdoor); const cg = new Parts(); cg.cyl(0.95, 0.75, 1.1, '#ffffff', [0, -1.1, 0], 8); cg.add(new THREE.ConeGeometry(1.15, 0.7, 8), '#ffffff', place(0, 0.45, 0)); const cars2 = new THREE.InstancedMesh(cg.bake(), mat, 16), m = new THREE.Matrix4(); for (let i = 0; i < 16; i++) cars2.setColorAt(i, c.set(col[i % 5])); cars2.frustumCulled = false; outdoor.add(cars2); let a0 = 0;
     tick.push((dt) => { if (!outdoor.visible) return; a0 += dt * 0.12; wheel.rotation.z = a0; for (let i = 0; i < 16; i++) { const a = a0 + i / 16 * 6.2832; cars2.setMatrixAt(i, m.makeTranslation(214 + Math.cos(a) * cr, 17 + Math.sin(a) * cr, -112)); } cars2.instanceMatrix.needsUpdate = true; });
     const city = tex(2048, 256, (g, W, H) => { for (const [q, lo, hi, n] of [['#c9b3a0', 60, 210, 34], ['#a9a0a0', 40, 150, 40]]) for (let i = 0; i < n; i++) { const w = 34 + R() * 60, h = lo + R() * (hi - lo) * R(), x = R() * W; g.fillStyle = q; g.fillRect(x, H - h, w, h); if (R() < 0.35) g.fillRect(x + w * 0.4, H - h - 24, 4, 26); if (R() < 0.4) g.fillRect(x + w * 0.2, H - h - 12, w * 0.6, 14); g.fillStyle = 'rgba(255,226,170,.55)'; for (let y = H - h + 8; y < H - 30; y += 11) for (let u = x + 5; u < x + w - 6; u += 9) if (R() < 0.22) g.fillRect(u, y, 4, 5); } }), cm = bas({ map: city, alphaTest: 0.4, fog: false, side: THREE.DoubleSide });
-    for (const [x, z, w, ry] of [[250, -150, 330, 0], [240, 140, 330, Math.PI]]) { const g = new THREE.PlaneGeometry(w, 40); g.rotateY(ry); g.translate(x, 19, z); still(g, cm, outdoor, { receive: false }); }
+    for (const [x, z, w, ry] of [[250, -150, 330, 0]]) { const g = new THREE.PlaneGeometry(w, 40); g.rotateY(ry); g.translate(x, 19, z); still(g, cm, outdoor, { receive: false }); }
   });
 
   // ---------------------------------------------------------------- frame by frame
@@ -209,9 +214,9 @@ export function buildArena(scene, { phone, mat }) {
   api.finish = async () => { await load; while (jobs.length) work(); };
   api.update = (dt, d, cam, far) => {
     // (made a piece at a time: slowly while you are at home, one a frame once you are heading there)
-    const x = cam.position.x, inside = x > DOOR.x1 - 1; wait += dt; if (ready && jobs.length && (d.x > 70 || wait > (started ? 0.25 : 5))) { wait = 0; started = true; work(); if (d.x > 150) { for (let k = 0; k < 4 && jobs.length; k++) work(); } }
-    front.visible = x > -60 && x < DOOR.x0 + 4; outdoor.visible = x > 40 && x < DOOR.x1 + 14; tunnel.visible = x > 215; indoor.visible = x > DOOR.x0 - 45; if (inside && x > DOOR.x1 + 14) outdoor.visible = false;
-    if (x < 40) return; joy.uTime.value += dt; api.cheer = Math.max(0, api.cheer - dt * 0.45); joy.uJoy.value += (Math.min(1, api.cheer) - joy.uJoy.value) * Math.min(1, dt * 5); if (tx.led) tx.led.offset.x = (tx.led.offset.x + dt * 0.035) % 1; for (const f of tick) f(dt);
+    const off = cam.position.z > -170, x = off ? -999 : cam.position.x - AT.x, near = d.z < -178, inside = x > DOOR.x1 - 1; wait += dt; if (ready && jobs.length && (near || wait > (started ? 0.25 : 5))) { wait = 0; started = true; work(); if (d.z < -236) { for (let k = 0; k < 4 && jobs.length; k++) work(); } }
+    root.visible = !off; front.visible = !off && x < DOOR.x0 + 4; outdoor.visible = !off && x < DOOR.x1 + 14; tunnel.visible = x > 215; indoor.visible = x > DOOR.x0 - 45; if (inside && x > DOOR.x1 + 14) outdoor.visible = false;
+    if (off) return; joy.uTime.value += dt; api.cheer = Math.max(0, api.cheer - dt * 0.45); joy.uJoy.value += (Math.min(1, api.cheer) - joy.uJoy.value) * Math.min(1, dt * 5); if (tx.led) tx.led.offset.x = (tx.led.offset.x + dt * 0.035) % 1; for (const f of tick) f(dt);
   };
   return api;
 }

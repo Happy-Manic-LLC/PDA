@@ -101,7 +101,7 @@ export function buildLife(scene, { T, d, sound, fx, phone, on }) {
 
   // ---------------------------------------------------------------- squirrels: from tree to tree, over the trail, up the trunk
   const SS = squirrelShapes(), squirrels = Array.from({ length: phone ? 5 : 8 }, () => { const g = new THREE.Group(); mesh(SS.body, g); const tail = mesh(SS.tail, g, 0, 0.05, -0.1); g.scale.setScalar(1.55); g.visible = false; root.add(g); return { g, tail, x: 0, y: 0, z: 0, yaw: 0, st: 'away', t: R() * 2, ph: R() * 6, up: 0, a: 0, tree: null, to: null, hop: 0, vy: 0 }; });
-  const treeBy = (x, z, r0, r1, not) => { let pick = null, n = 0; for (const t of trees) { if (t === not || t.z < N.gateZ + 3) continue; const q = Math.hypot(t.x - x, t.z - z); if (q > r0 && q < r1 && R() < 1 / ++n) pick = t; } return pick; };
+  const treeBy = (x, z, r0, r1, not) => { let pick = null, n = 0; for (const t of trees) { if (t === not || t.down || t.z < N.gateZ + 3) continue; const q = Math.hypot(t.x - x, t.z - z); if (q > r0 && q < r1 && R() < 1 / ++n) pick = t; } return pick; };
   const foot = (t, a) => ({ x: t.x + Math.sin(a) * ((t.big ? 0.62 : 0.4) * t.s + 0.3), z: t.z + Math.cos(a) * ((t.big ? 0.62 : 0.4) * t.s + 0.3) });
   function dash(o) { const p = ahead(9, 0), t = treeBy((o.x + p.x) / 2, (o.z + p.z) / 2, 1, 11, o.tree) || treeBy(o.x, o.z, 2, 14, o.tree); if (!t) return; o.to = t; o.ta = Math.atan2(o.x - t.x, o.z - t.z); o.st = 'dash'; o.t = 0; if (gone(o) < 14) sound.chitter?.(clamp(1 - gone(o) / 16)); }
   function stepSquirrel(o, dt) {
