@@ -95,9 +95,9 @@ export function buildProps(scene, on = {}) {
     l.on = null; l.awake = true; l.still = 0; l.v.set(dx * v * 0.45 + (Math.random() - 0.5) * 2.6, 3.6 + v * 0.26 + (turbo ? 2 : 0), dz * v * 0.45 + (Math.random() - 0.5) * 2.6); l.w.set((Math.random() - 0.5) * 16, (Math.random() - 0.5) * 26, (Math.random() - 0.5) * 16);
     trash.spill(o.p.x, heightAt(o.p.x, o.p.z), o.p.z, dx, dz, v * k * (turbo ? 1.25 : 1), Math.round((7 + v * 1.05 + (turbo ? 5 : 0)) * on.T.trash.bits)); on.bin?.(v, o.p.x, o.p.z);
   }
-  const draw = (o) => { meshes[o.kind].setMatrixAt(o.i, M.compose(o.p, o.q, o.gone ? SC.set(0, 0, 0) : SC.set(o.sp.sx || 1, 1, 1))); meshes[o.kind].instanceMatrix.needsUpdate = true; };
+  const SQ = new THREE.Matrix4(), draw = (o) => { M.compose(o.p, o.q, o.gone ? SC.set(0, 0, 0) : SC.set(o.sp.sx || 1, 1, 1)); if (o.flat) { M.setPosition(0, 0, 0).premultiply(SQ.makeScale(1.14, 0.13, 1.14)).setPosition(o.p); } meshes[o.kind].setMatrixAt(o.i, M); meshes[o.kind].instanceMatrix.needsUpdate = true; };
   function restore() {
-    for (const o of list) { o.p.set(o.sp.x, heightAt(o.sp.x, o.sp.z) + o.K.com, o.sp.z); o.q.setFromAxisAngle(t.set(0, 1, 0), o.sp.yaw); o.v.set(0, 0, 0); o.w.set(0, 0, 0); o.awake = false; o.still = 0; o.burst = o.gone = false; if (o.lid) o.lid.on = o; draw(o); }
+    for (const o of list) { o.p.set(o.sp.x, heightAt(o.sp.x, o.sp.z) + o.K.com, o.sp.z); o.q.setFromAxisAngle(t.set(0, 1, 0), o.sp.yaw); o.v.set(0, 0, 0); o.w.set(0, 0, 0); o.awake = false; o.still = 0; o.burst = o.gone = o.flat = false; if (o.lid) o.lid.on = o; draw(o); }
     laundry.restore(); trash.clear();
   }
   // an impulse (world) at an offset from the middle
@@ -120,13 +120,13 @@ export function buildProps(scene, on = {}) {
   // the kart's box against one thing: shove it away, a little up, from bumper height
   const cs = { x: 0, z: 0 };
   function kartHit(o, k, fx, fz) {
-    if (o.gone || Math.abs(o.p.x - k.x) > 3 || Math.abs(o.p.z - k.z) > 3 || (o.K.rider && o.on)) return;
+    const big = !!k.big, far = big ? 4.8 : 3; if (o.gone || o.flat || Math.abs(o.p.x - k.x) > far || Math.abs(o.p.z - k.z) > far || (o.K.rider && o.on)) return;
     // the nearest bit of a long thing (a fence panel)
     let px = o.p.x, pz = o.p.z, py = o.p.y;
     if (o.K.half) { t.set(1, 0, 0).applyQuaternion(o.q); const hf = o.K.half * (o.sp.sx || 1), s = Math.max(-hf, Math.min(hf, (k.x - px) * t.x + (k.z - pz) * t.z)); px += t.x * s; pz += t.z * s; py += t.y * s; }
     t.set(0, 1, 0).applyQuaternion(o.q); const tall = o.K.ball || Math.abs(t.y) * o.K.hy + (1 - Math.abs(t.y)) * Math.max(o.K.r, 0.03);
     if (k.y > py + tall - 0.03) return; if (tall < 0.08) { if (o.K.half && Math.hypot(k.x - px, k.z - pz) < 0.5) on.over?.(); return; }      // over it, or it is lying flat
-    const dx = px - k.x, dz = pz - k.z, lf = dx * fx + dz * fz, lr = -dx * fz + dz * fx, HL = 0.84, HW = 0.6;
+    const dx = px - k.x, dz = pz - k.z, lf = dx * fx + dz * fz, lr = -dx * fz + dz * fx, HL = big ? 2.75 : 0.84, HW = big ? 1.76 : 0.6;
     const cf = Math.max(-HL, Math.min(HL, lf)), cr = Math.max(-HW, Math.min(HW, lr)); let ef = lf - cf, er = lr - cr, d = Math.hypot(ef, er), depth;
     if (d >= o.K.r) return;
     if (d > 1e-5) { ef /= d; er /= d; depth = o.K.r - d; } else { const qf = HL - Math.abs(lf), qr = HW - Math.abs(lr); if (qf < qr) { ef = Math.sign(lf) || 1; er = 0; depth = qf + o.K.r; } else { ef = 0; er = Math.sign(lr) || 1; depth = qr + o.K.r; } }
@@ -134,9 +134,9 @@ export function buildProps(scene, on = {}) {
     const kvx = k.vx - k.w * dz, kvz = k.vz + k.w * dx;            // (the kart's swing adds to the hit)
     const rel = (kvx - o.v.x) * nx + (kvz - o.v.z) * nz;
     if (o.K.hold && !o.awake) {
-      if (rel < (o.K.brk ? T.trash.fence * o.K.brk : T.quarry.smash)) { k.x -= nx * depth; k.z -= nz * depth; if (rel > 0) { k.vx -= nx * rel * 1.4; k.vz -= nz * rel * 1.4; if (rel > 0.7 && o.cool <= 0) { o.cool = 0.25; on.hit?.(o.kind === 'fence' ? 'wood' : 'chain', rel, px, pz, 12); } } return; }
+      if (rel < (big ? -9 : o.K.brk ? T.trash.fence * o.K.brk : T.quarry.smash)) { k.x -= nx * depth; k.z -= nz * depth; if (rel > 0) { k.vx -= nx * rel * 1.4; k.vz -= nz * rel * 1.4; if (rel > 0.7 && o.cool <= 0) { o.cool = 0.25; on.hit?.(o.kind === 'fence' ? 'wood' : 'chain', rel, px, pz, 12); } } return; }
       if (o.K.brk) {                 // one panel of a fence
-        on.struck?.(o, rel); k.vx *= 0.93; k.vz *= 0.93;
+        on.struck?.(o, rel); if (!big) { k.vx *= 0.93; k.vz *= 0.93; }
         if (o.kind === 'fence') { o.gone = true; draw(o); t.set(1, 0, 0).applyQuaternion(o.q); const y = heightAt(o.p.x, o.p.z); for (const u of [-0.9, -0.3, 0.3, 0.9]) trash.spill(o.p.x + t.x * u * (o.sp.sx || 1), y, o.p.z + t.z * u * (o.sp.sx || 1), nx, nz, rel * (Math.abs(u) < 0.5 ? 0.95 : 0.55), 3, PLANKS, 0.25); on.fence?.(rel, px, pz); }
         else { o.awake = true; o.still = 0; o.v.set(k.vx * 0.45, 1.6 + rel * 0.12, k.vz * 0.45); o.w.set(nz * 3, (o.p.x < k.x ? 1 : -1) * 1.4, -nx * 3); on.link?.(rel, px, pz); }
         return;
@@ -145,6 +145,11 @@ export function buildProps(scene, on = {}) {
       on.smash?.(rel, o.p.x, o.p.z);
       for (const q of list) if (q.K.hold && !q.K.brk && !q.awake) { q.awake = true; q.still = 0; if (q.kind === 'sign') { q.v.set(k.vx * 0.55 + (Math.random() - 0.5) * 3, 5.5 + rel * 0.18, k.vz * 0.75); q.w.set((Math.random() - 0.5) * 9, 15, 9); } else { q.v.set(k.vx * 0.3, 0.7, k.vz * 0.35); q.w.set(nz * 2.2, (q.p.x < k.x ? 1 : -1) * 0.7, 0); } }
     }
+    // under a tyre: flat, and that is where it stays
+    if (big && !k.air && !o.K.ball && o.kind !== 'stone' && Math.abs(lr) > 0.7 && Math.abs(lr) < 1.95 && k.speed > 0.6 && (rel > 0 || d < 0.01)) {
+      on.struck?.(o, Math.max(rel, 2)); if (o.kind === 'can') burst(o, nx, nz, Math.max(rel, 4), false); if (o.kind === 'mailbox' && !o.burst) { o.burst = true; trash.spill(o.p.x, heightAt(o.p.x, o.p.z), o.p.z, nx, nz, Math.max(4, rel * 0.7), 12, POST, 0.45); on.mail?.(rel, o.p.x, o.p.z); }
+      o.flat = true; o.awake = o.wasAwake = false; o.v.set(0, 0, 0); o.w.set(0, 0, 0); o.p.y = heightAt(o.p.x, o.p.z) + 0.035 + tall * 0.13; draw(o); on.flat?.(o.K.snd, Math.max(rel, 3), o.p.x, o.p.z, o.K.m); return;
+    }
     o.p.x += nx * depth; o.p.z += nz * depth;
     if (rel > 0) {
       on.struck?.(o, rel);
@@ -152,12 +157,12 @@ export function buildProps(scene, on = {}) {
       if (can) o.flung = turbo ? 1.25 : 1;
       if (o.kind === 'mailbox' && rel > 2.2 && !o.burst) { o.burst = true; trash.spill(o.p.x, heightAt(o.p.x, o.p.z), o.p.z, nx, nz, rel * 0.8 * on.T.trash.power * (turbo ? 1.2 : 1), Math.round((10 + rel * 0.95 + (turbo ? 6 : 0)) * on.T.trash.bits), POST, 0.45); on.mail?.(rel, o.p.x, o.p.z); }
       if (can && rel > 2.2) burst(o, nx, nz, rel, turbo);
-      r.set(px - nx * o.K.r - o.p.x, Math.max(-o.K.hy, Math.min(o.K.hy, k.y + 0.27 - o.p.y)), pz - nz * o.K.r - o.p.z);
+      r.set(px - nx * o.K.r - o.p.x, Math.max(-o.K.hy, Math.min(o.K.hy, k.y + (big ? 0.7 : 0.27) - o.p.y)), pz - nz * o.K.r - o.p.z);
       r.x += (Math.random() - 0.5) * 0.08; r.z += (Math.random() - 0.5) * 0.08;
       push(o, r, imp.set(nx * J, J * up, nz * J));
       o.v.y = Math.min(o.v.y, 4 + rel * 0.3);
       if (can) { const most = k.speed * (turbo ? 1.2 : 1) + 2.5, h = Math.hypot(o.v.x, o.v.z); if (h > most) { o.v.x *= most / h; o.v.z *= most / h; } o.v.y = Math.min(o.v.y, turbo ? 9.5 : 5.5); }           // (a full can, not a cannonball)
-      const back = Math.min(0.35, J / 130 / Math.max(1, rel)); k.vx -= nx * rel * back; k.vz -= nz * rel * back;
+      const back = Math.min(0.35, J / 130 / Math.max(1, rel)); if (!big) { k.vx -= nx * rel * back; k.vz -= nz * rel * back; }
       if (rel > 0.8 && o.cool <= 0) { o.cool = 0.15; on.hit?.(o.K.snd, rel, px, pz, o.K.m); }
     } else if (!o.awake) o.awake = true;
   }
@@ -183,12 +188,12 @@ export function buildProps(scene, on = {}) {
       }
       // they knock into each other
       for (const o of list) if (o.awake && o.v.lengthSq() > 0.5) for (const n of list) {
-        if (n === o || n.gone || (n.K.rider && n.on) || (n.K.brk && !n.awake)) continue; const dx = n.p.x - o.p.x, dz = n.p.z - o.p.z, R = o.K.r + n.K.r; if (dx * dx + dz * dz > R * R || Math.abs(n.p.y - o.p.y) > 0.7) continue;
+        if (n === o || n.gone || (n.K.rider && n.on) || n.flat || (n.K.brk && !n.awake)) continue; const dx = n.p.x - o.p.x, dz = n.p.z - o.p.z, R = o.K.r + n.K.r; if (dx * dx + dz * dz > R * R || Math.abs(n.p.y - o.p.y) > 0.7) continue;
         const d = Math.hypot(dx, dz) || 1, nx = dx / d, nz = dz / d, rel = (o.v.x - n.v.x) * nx + (o.v.z - n.v.z) * nz; if (rel <= 0.1) continue;
         const J = 1.4 * rel / (1 / o.K.m + 1 / n.K.m); push(n, r.set(-nx * n.K.r, 0.05, -nz * n.K.r), imp.set(nx * J, J * 0.12, nz * J)); push(o, r.set(nx * o.K.r, 0, nz * o.K.r), imp.set(-nx * J, 0, -nz * J)); if (n.kind === 'can' && rel > 3) burst(n, nx, nz, rel * 0.8, false); on.sound?.(n.K.snd, Math.min(1, rel / 8), n.p.x, n.p.z);
       }
     }
-    for (const o of list) if (o.kind === 'lid' && o.on && (o.on.awake || o.on.wasAwake)) { r.set(0, 0.305, 0).applyQuaternion(o.on.q); o.p.copy(o.on.p).add(r); o.q.copy(o.on.q); draw(o); }           // (a lid still on goes where its can goes)
+    for (const o of list) if (o.kind === 'lid' && o.on && (o.on.awake || o.on.wasAwake)) { if (o.on.flat) { o.on = null; continue; } r.set(0, 0.305, 0).applyQuaternion(o.on.q); o.p.copy(o.on.p).add(r); o.q.copy(o.on.q); draw(o); }           // (a lid still on goes where its can goes)
     for (const o of list) if (o.awake || o.wasAwake) { draw(o); o.wasAwake = o.awake; }
     trash.update(dt, k);
     laundry.update(dt, k);

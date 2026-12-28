@@ -73,7 +73,7 @@ export async function buildCaps(scene, { phone }) {
     time += dt; let n = 0; const hit = [];
     for (const [i, c] of list.entries()) {
       if (c.got && !(c.pop > 0)) continue; const dx = c.x - cam.x, dz = c.z - cam.z; if (dx * dx + dz * dz > far * far) continue;
-      if (on && !c.got) { const ax = c.x - d.x, az = c.z - d.z, ay = c.y - (d.y + 0.55), r = c.gold ? 1.95 : 1.35; if (ax * ax + az * az < r * r && ay > -1.5 && ay < (c.gold ? 1.9 : 1.6)) { c.got = true; c.pop = 0.16; hit.push(c); } }
+      if (on && !c.got) { const ax = c.x - d.x, az = c.z - d.z, ay = c.y - (d.y + 0.55), r = (c.gold ? 1.95 : 1.35) + (d.big ? 1.15 : 0); if (ax * ax + az * az < r * r && ay > -1.5 && ay < (c.gold ? 1.9 : 1.6) + (d.big ? 1.7 : 0)) { c.got = true; c.pop = 0.16; hit.push(c); } }
       if (c.pop > 0) c.pop -= dt; if (n >= MAX) continue;
       const k = c.pop > 0 ? 1 + (0.16 - c.pop) * 6 : 1, sc = (c.gold ? 0.44 : 0.27) * k; e.set(0.12 * Math.sin(time * 1.1 + i), time * (c.gold ? 1.5 : 1.15) + i * 0.7, 0); im.setMatrixAt(n, M.compose(p.set(c.x, c.y + Math.sin(time * 1.9 + i * 0.8) * 0.09, c.z), q.setFromEuler(e), s.setScalar(sc)));
       const t = c.gold ? 10 : BRANDS.indexOf(c.brand); tile.setXY(n, t % 4, t / 4 | 0); n++;

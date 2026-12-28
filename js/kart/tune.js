@@ -51,6 +51,24 @@ export const DEFAULTS = {
     noseDip: 0.5,         // how fast the nose drops in the air
     gravity: 15,          // a little more than real, so jumps feel snappy
   },
+  // CAP CRUSHER, the monster truck
+  truck: {
+    power: 9.5,           // how hard it pulls (m/s²) once it is going
+    weight: 1,            // 1 = as built. Heavier: slower away, slower to turn, softer and longer on its springs, harder to stop
+    topSpeed: 18.5,       // metres a second (about 41 mph)
+    brake: 11,
+    lock: 0.5,            // front wheels at full lock (radians)
+    rearSteer: 1.0,       // how far the back wheels steer the other way (0 = not at all)
+    softness: 1.0,        // the springs: higher is floatier
+    travel: 0.85,         // how far a wheel can go up and down (metres)
+    damping: 0.2,         // how soon it stops bouncing (0.1 = a pogo stick, 0.6 = a brick)
+    wheelie: 1.0,         // how high the front comes up when you floor it (0 = never)
+    air: 1.0,             // how much gas and brake tip it in the air
+    gravity: 12.5,
+    nitro: 1.3, nitroSpeed: 0.4,      // extra pull and extra top speed on nitro. (Heat, cooling and sodas: the turbo's numbers)
+    camHeight: 5.6, camDistance: 10.8, camFov: 62, camShake: 1.0,
+    engineSound: 1.0,
+  },
   camA: { height: 2.75, distance: 4.7, fov: 62 },         // the chase camera
   camB: { height: 1.02, back: 0.42, fov: 82 },          // the driver's seat: how high and how far behind the kart's middle your head is
   cam: { lean: 1.0, pull: 1.0, shake: 1.0 },             // both: lean into turns, pull back at speed, shake on hard landings
@@ -161,7 +179,26 @@ export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onSk
   }
   const db = f('Debug the run', true);
   for (const [k, n] of [['fill', 'Fill the bladder to the warning'], ['full', 'Fill it nearly to the top'], ['empty', 'Empty the bladder'], ['dare', 'Finish a dare'], ['gold', 'Put the gold caps in front of the kart'], ['bear', 'Send the bear'], ['goldBack', 'Put the gold caps back where they belong'], ['results', 'Skip to the results screen'], ['forget', 'Forget the best run and the gold caps']]) db.add(debug, k).name(n);
-  const tu = f('Turbo and heat', true);
+  const mt = f('Monster truck', true), M = T.truck;
+  mt.add(M, 'power', 2, 30, 0.1).name('Power');
+  mt.add(M, 'weight', 0.4, 3, 0.01).name('Weight');
+  mt.add(M, 'topSpeed', 6, 40, 0.1).name('Top speed (m/s)');
+  mt.add(M, 'softness', 0.25, 3, 0.01).name('Suspension softness');
+  mt.add(M, 'travel', 0.2, 1.6, 0.01).name('Suspension travel (m)');
+  mt.add(M, 'damping', 0.03, 0.9, 0.01).name('Bounce dies away');
+  mt.add(M, 'rearSteer', 0, 1.6, 0.01).name('Rear steering');
+  mt.add(M, 'lock', 0.2, 0.8, 0.01).name('Front steering lock');
+  mt.add(M, 'wheelie', 0, 2, 0.01).name('Wheelies');
+  mt.add(M, 'air', 0, 3, 0.01).name('Tipping in the air');
+  mt.add(M, 'nitro', 0, 4, 0.01).name('Nitro power');
+  mt.add(M, 'nitroSpeed', 0, 1.5, 0.01).name('Nitro extra top speed');
+  mt.add(M, 'brake', 3, 30, 0.1).name('Brakes');
+  mt.add(M, 'gravity', 6, 30, 0.1).name('Gravity');
+  mt.add(M, 'camHeight', 2, 12, 0.05).name('Camera height');
+  mt.add(M, 'camDistance', 5, 25, 0.1).name('Camera distance');
+  mt.add(M, 'camShake', 0, 3, 0.01).name('Camera shake');
+  mt.add(M, 'engineSound', 0, 1.6, 0.01).name('V8 loudness');
+  const tu = f('Turbo, nitro and heat', true);
   tu.add(T.turbo, 'power', 0, 4, 0.01).name('Turbo power');
   tu.add(T.turbo, 'speed', 0, 1.5, 0.01).name('Extra top speed');
   tu.add(T.turbo, 'heat', 2, 80, 0.5).name('Heat build (% a second)');

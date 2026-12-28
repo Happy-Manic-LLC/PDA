@@ -24,6 +24,7 @@ export function buildFx(scene, world) {
   let head = 0; const c = new THREE.Color();
   function emit(x, y, z, vx, vy, vz, color, s, secs, { puff = 0, gr = 0, a = 1, f = 9.8 } = {}) {
     const i = head; head = (head + 1) % N;
+    if (G !== 1) { s *= puff ? G * 0.8 : G; }
     pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z; v[i * 3] = vx; v[i * 3 + 1] = vy; v[i * 3 + 2] = vz;
     c.set(color); col[i * 4] = c.r; col[i * 4 + 1] = c.g; col[i * 4 + 2] = c.b; alpha[i] = a; size[i] = s; soft[i] = puff; life[i] = full[i] = secs; grow[i] = gr; fall[i] = f;
   }
@@ -31,7 +32,7 @@ export function buildFx(scene, world) {
   const DIRTC = ['#83633f', '#66492e', '#9c7a52'], MUDC = ['#3a2a1b', '#4f3a26', '#2b1e13'], GRASSC = ['#5d8a2c', '#46701f', '#6b4a26'], WATER = ['#f4fafb', '#cfdee2', '#a99a84', '#8d7559'];
 
   // what comes off one back tyre: `amount` is how hard it is sliding or spinning, dx/dz is where it is thrown
-  const owed = [0, 0];
+  const owed = [0, 0, 0, 0]; let G = 1;                 // (G: how big the bits are; the monster truck throws clods)
   function tyre(k, surf, x, y, z, dx, dz, amount, speed, dt) {
     if (surf === 7) { owed[k] = Math.min(4, owed[k] + (amount * 1.6 + speed * 0.7) * dt); while (owed[k] >= 1) { owed[k]--; leaf(x + rnd(0.2), y + 0.1, z + rnd(0.2), dx * 0.4 + rnd(0.9), 1.1 + Math.random() * 1.6, dz * 0.4 + rnd(0.9), true); } return; }
     if (surf === 9) { owed[k] = Math.min(9, owed[k] + (amount * 13 + speed * 1.7) * spray * dt); while (owed[k] >= 1) { owed[k]--; const p = 0.3 + Math.random() * 0.6; if (Math.random() < 0.2) emit(x, y + 0.1, z, dx * p * 0.5 + rnd(0.4), 0.5 + Math.random() * 0.6, dz * p * 0.5 + rnd(0.4), '#cbbfa9', 0.5, 1 + Math.random() * 0.5, { puff: 1, gr: 1.8, a: 0.42, f: -0.2 }); else emit(x + rnd(0.1), y + 0.05, z + rnd(0.1), dx * p + rnd(1.3), 1 + Math.random() * 3.1, dz * p + rnd(1.3), pick(STONE), 0.025 + Math.random() * 0.05, 1); } return; }
@@ -83,6 +84,15 @@ export function buildFx(scene, world) {
   function bang(x, y, z, vx, vz) { for (let i = 0; i < 12; i++) emit(x + rnd(0.1), y, z + rnd(0.1), vx * 0.6 + rnd(2), 1 + Math.random() * 2, vz * 0.6 + rnd(2), i % 2 ? '#ffd65a' : '#ff8a1e', 0.3, 0.16 + Math.random() * 0.12, { puff: 1, gr: 3, a: 0.95, f: 0 }); for (let i = 0; i < 26; i++) emit(x, y, z, vx * 0.6 + rnd(4), 1.5 + Math.random() * 4, vz * 0.6 + rnd(4), i % 3 ? '#2a2623' : '#ffb03a', 0.025 + Math.random() * 0.045, 1.1); for (let i = 0; i < 8; i++) emit(x, y, z, vx * 0.4 + rnd(1.4), 1 + Math.random(), vz * 0.4 + rnd(1.4), '#4a4643', 0.5, 1.4, { puff: 1, gr: 1.9, a: 0.5, f: -0.6 }); }
   let licks = 0;
   function flame(x, y, z, dx, dz, k, dt) { licks = Math.min(3, licks + 130 * k * dt); while (licks >= 1) { licks--; const q = 2.2 + Math.random() * 2.2; emit(x, y, z, dx * q + rnd(0.3), rnd(0.3) + 0.2, dz * q + rnd(0.3), ['#6fb6ff', '#ffc24a', '#ff7a1c'][(Math.random() * 3) | 0], 0.22 + Math.random() * 0.15, 0.08 + Math.random() * 0.1, { puff: 1, gr: -0.8, a: 1, f: 0 }); } }
+  // nitro: a blue spear out of one of the truck's stacks, white at its root, orange only where it breaks up
+  const spear = [0, 0, 0, 0];
+  function nitro(k, x, y, z, dx, dy, dz, vx, vz, b, dt) { spear[k] = Math.min(4, spear[k] + 95 * b * dt); while (spear[k] >= 1) { spear[k]--; const q = 6 + Math.random() * 7, i = Math.random(); emit(x + rnd(0.03), y, z + rnd(0.03), vx * 0.75 + dx * q + rnd(0.5), dy * q, vz * 0.75 + dz * q + rnd(0.5), i < 0.3 ? '#e6f3ff' : i < 0.86 ? pick(['#2f7dff', '#4aa0ff', '#1f55ff']) : '#ff9a3a', 0.3 + Math.random() * 0.22, 0.09 + Math.random() * 0.13, { puff: 1, gr: 0.5, a: 1, f: -2 }); } }
+  // a car's windows going, bits of its trim, and a big truck's landing: clods and a ring of dust
+  function glass(x, y, z, vx, vz) { for (let i = 0; i < 70; i++) { const a = Math.random() * 6.28, q = 1 + Math.random() * 4.5; emit(x + Math.cos(a) * 0.7, y + rnd(0.2), z + Math.sin(a) * 0.9, vx * 0.3 + Math.cos(a) * q, 0.8 + Math.random() * 4, vz * 0.3 + Math.sin(a) * q, pick(['#e8f6f8', '#bfe0e4', '#8fb9c0', '#ffffff']), 0.025 + Math.random() * 0.05, 0.9 + Math.random() * 0.7, { a: 0.95 }); } }
+  function scrap(x, y, z, vx, vz, n) { for (let i = 0; i < n; i++) emit(x + rnd(0.8), y, z + rnd(0.8), vx * 0.3 + rnd(3.5), 1 + Math.random() * 4, vz * 0.3 + rnd(3.5), i % 4 ? pick(['#6f6a63', '#8d9194', '#7a4526']) : '#ffc46a', i % 4 ? 0.04 + Math.random() * 0.06 : 0.03, i % 4 ? 1.1 : 0.4); }
+  function crater(x, y, z, surf, power, vx, vz) { const cols = surf === 0 ? GRASSC : surf === 7 ? ['#9a7434', '#7c5a2c', '#b48a3f'] : surf === 9 || surf === 10 ? STONE : surf === 3 || surf === 4 ? ['#a69c8e', '#8d867b'] : surf === 5 || surf === 8 ? WATER : DIRTC, dust = surf === 4 || surf === 3 ? '#cfc6b8' : surf === 5 || surf === 8 ? '#eef3f1' : surf === 9 || surf === 10 ? '#cbbfa9' : '#bd9566', n = Math.round(14 + power * 5);
+    for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, q = 1.5 + Math.random() * (2 + power * 0.35); emit(x + Math.cos(a) * 0.6, y + 0.1, z + Math.sin(a) * 0.6, vx * 0.35 + Math.cos(a) * q, 1.5 + Math.random() * (2 + power * 0.42), vz * 0.35 + Math.sin(a) * q, pick(cols), 0.05 + Math.random() * 0.1, 1.2); }
+    for (let i = 0; i < 7; i++) { const a = i * 0.9 + Math.random(); emit(x + Math.cos(a) * 0.7, y + 0.3, z + Math.sin(a) * 0.7, vx * 0.25 + Math.cos(a) * 3.2, 0.7 + Math.random(), vz * 0.25 + Math.sin(a) * 3.2, dust, 0.9, 1 + Math.random() * 0.5, { puff: 1, gr: 2.6, a: 0.42, f: -0.2 }); } }
   // soda: a brown stream onto the engine, fizz jumping off it
   function fizz(x, y, z, tx, ty, tz, vx, vz) { for (let i = 0; i < 2; i++) emit(x + rnd(0.02), y, z + rnd(0.02), vx + (tx - x) * 3.2, -1.0, vz + (tz - z) * 3.2, i ? '#5b2a14' : '#8a4a25', 0.035 + Math.random() * 0.025, 0.2); for (let i = 0; i < 3; i++) emit(tx + rnd(0.15), ty, tz + rnd(0.15), vx + rnd(1.1), 0.9 + Math.random() * 1.8, vz + rnd(1.1), i ? '#fff6e6' : '#c08a5e', 0.018 + Math.random() * 0.03, 0.4 + Math.random() * 0.2); }
 
@@ -125,5 +135,5 @@ export function buildFx(scene, world) {
     }
   }
   function clear() { tc.fill(0); tP.clearUpdateRanges(); tC.clearUpdateRanges(); tP.needsUpdate = tC.needsUpdate = true; life.fill(0); lastT.fill(null); dirtyFrom = -1; dirtyN = 0; }
-  return { spark, drip, leaves, stones, roost, setSpray(v) { spray = v; }, tyre, splash, burst, smoke, steam, bang, flame, fizz, track, update, clear, setScale: (px) => { mat.uniforms.uScale.value = px; }, after() { tP.clearUpdateRanges(); tC.clearUpdateRanges(); } };
+  return { nitro, glass, scrap, crater, setBig(v) { G = v; }, spark, drip, leaves, stones, roost, setSpray(v) { spray = v; }, tyre, splash, burst, smoke, steam, bang, flame, fizz, track, update, clear, setScale: (px) => { mat.uniforms.uScale.value = px; }, after() { tP.clearUpdateRanges(); tC.clearUpdateRanges(); } };
 }

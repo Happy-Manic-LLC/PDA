@@ -145,27 +145,29 @@ export function buildNorth(scene, { phone, leafMat, mat, on }) {
   const rope = new THREE.Group(); { const P = new Parts(); P.cyl(0.022, 0.022, 3.85, '#c9b48a', [0, -1.92, 0], 5); P.add(new THREE.TorusGeometry(0.33, 0.12, 7, 16), '#232427', place(0, -3.95, 0)); P.ball(0.06, '#c9b48a', [0, -3.62, 0], 0); const m = P.mesh(mat); rope.add(m); rope.position.set(L.swing.x, gy(L.swing.tx, L.swing.tz) + 4.75, L.swing.z); root.add(rope); }
   const sw = { ax: 0, az: 0, vx: 0, vz: 0, hit: 0 };
   let brush = 0, crunch = 0;
-  function restore() { L.saplings.forEach((s, i) => { s.lean = s.v = 0; s.snapped = false; drawSap(s, i); }); L.piles.forEach((p) => { p.a = 1; }); Object.assign(sw, { ax: 0, az: 0, vx: 0, vz: 0 }); }
+  function restore() { for (const b of L.bushes) if (b.flat && b.im) { b.flat = 0; b.shake = 0.012; } L.saplings.forEach((s, i) => { s.lean = s.v = 0; s.snapped = false; drawSap(s, i); }); L.piles.forEach((p) => { p.a = 1; }); Object.assign(sw, { ax: 0, az: 0, vx: 0, vz: 0 }); }
   function plants(dt, d, fx) {
+    const ds = Math.sin(d.yaw), dc = Math.cos(d.yaw), under = (dx, dz, m) => Math.abs(dx * ds + dz * dc) < 2.6 + m && Math.abs(dx * dc - dz * ds) < 1.75 + m;           // (under the monster truck)
     brush = Math.max(0, brush - dt * 3);
     if (d.z > -24 && Math.abs(sw.ax) + Math.abs(sw.az) < 0.01) return;
     const sp = d.speed, ux = sp > 0.3 ? d.vx / sp : 0, uz = sp > 0.3 ? d.vz / sp : 0;
     for (const b of L.bushes) {
-      if (!b.im || b.wall) continue; const dx = d.x - b.x, dz = d.z - b.z, r = b.s * 1.1 + 0.45, in_ = dx * dx + dz * dz < r * r && d.y < L.groundN(b.x, b.z) + 1;
-      if (in_ && sp > 0.8) { const k = Math.exp(-1.5 * dt); d.vx *= k; d.vz *= k; if (!b.shake || b.shake < 0.3) { on.rustle(clamp(sp / 9, 0.25, 1)); fx.leaves(b.x, L.groundN(b.x, b.z) + b.s * 0.8, b.z, d.vx * 0.35, d.vz * 0.35, 6 + sp * 1.6); } b.shake = Math.min(1, 0.3 + sp / 9); b.ux = ux; b.uz = uz; b.in = 1; brush = Math.min(1, sp / 8); if (Math.random() < dt * sp * 2) fx.leaves(d.x, d.y + 0.5, d.z, d.vx * 0.3, d.vz * 0.3, 2); }
+      if (!b.im || b.wall) continue; const dx = d.x - b.x, dz = d.z - b.z, r = b.s * 1.1 + 0.45, in_ = (d.big ? under(dx, dz, b.s * 0.8) : dx * dx + dz * dz < r * r) && d.y < L.groundN(b.x, b.z) + 1; if (b.flat) continue;
+      if (in_ && sp > 0.8) { const k = d.big ? 1 : Math.exp(-1.5 * dt); d.vx *= k; d.vz *= k; if (!b.shake || b.shake < 0.3) { on.rustle(clamp(sp / 9, 0.25, 1)); fx.leaves(b.x, L.groundN(b.x, b.z) + b.s * 0.8, b.z, d.vx * 0.35, d.vz * 0.35, 6 + sp * 1.6); } b.shake = Math.min(1, 0.3 + sp / 9); b.ux = ux; b.uz = uz; b.in = 1; brush = Math.min(1, sp / 8); if (Math.random() < dt * sp * 2) fx.leaves(d.x, d.y + 0.5, d.z, d.vx * 0.3, d.vz * 0.3, 2); }
+      if (d.big && in_ && sp > 0.8 && !d.air) { b.flat = 1; b.im.setMatrixAt(b.i, M.compose(pos.set(b.x, L.groundN(b.x, b.z), b.z), q.setFromAxisAngle(UP, b.a), scl.set(b.s * 1.6, b.s * 0.22, b.s * 1.6))); b.im.instanceMatrix.needsUpdate = true; continue; }
       if (b.shake > 0.01) { b.shake *= Math.exp(-(in_ ? 0.5 : 2.3) * dt); const w = Math.sin(uTime.value * 27 + b.a) * b.shake, l = (in_ ? 0.45 : 0) * b.shake + w * 0.24; b.im.setMatrixAt(b.i, M.compose(pos.set(b.x, L.groundN(b.x, b.z), b.z), q.setFromAxisAngle(ax.set(b.uz, 0, -b.ux), l).multiply(q2.setFromAxisAngle(UP, b.a)), scl.set(b.s * 1.25 * (1 + w * 0.05), b.s * 1.25 * (1 - (in_ ? 0.25 : 0) * b.shake), b.s * 1.25))); b.im.instanceMatrix.needsUpdate = true; }
     }
     L.saplings.forEach((s, i) => {
-      const dx = s.x - d.x, dz = s.z - d.z, dd = Math.hypot(dx, dz);
-      if (dd < 0.75 && !s.snapped && d.y < s.y + 1) { const push = (d.vx * dx + d.vz * dz) / (dd || 1); if (push > 0 || dd < 0.4) { s.dx = ux || dx / dd; s.dz = uz || dz / dd; s.v = Math.max(s.v, sp * 1.5); if (sp > 6.5) { s.snapped = true; s.v = sp * 0.9; d.vx *= 0.95; d.vz *= 0.95; on.snap(clamp(sp / 12, 0.4, 1), i); fx.leaves(s.x, s.y + 1.6, s.z, d.vx * 0.4, d.vz * 0.4, 16); } else if (!s.t || uTime.value - s.t > 0.6) { s.t = uTime.value; on.rustle(0.4); fx.leaves(s.x, s.y + 2, s.z, d.vx * 0.2, d.vz * 0.2, 4); } } }
+      const dx = s.x - d.x, dz = s.z - d.z, dd = d.big ? (under(-dx, -dz, 0) ? 0.3 : 9) : Math.hypot(dx, dz);
+      if (dd < 0.75 && !s.snapped && d.y < s.y + 1) { const push = (d.vx * dx + d.vz * dz) / (dd || 1); if (push > 0 || dd < 0.4) { s.dx = ux || dx / dd; s.dz = uz || dz / dd; s.v = Math.max(s.v, sp * 1.5); if (sp > (d.big ? 1 : 6.5)) { s.snapped = true; s.v = Math.max(3, sp * 0.9); if (!d.big) { d.vx *= 0.95; d.vz *= 0.95; } on.snap(clamp(sp / 12, 0.4, 1), i); fx.leaves(s.x, s.y + 1.6, s.z, d.vx * 0.4, d.vz * 0.4, 16); } else if (!s.t || uTime.value - s.t > 0.6) { s.t = uTime.value; on.rustle(0.4); fx.leaves(s.x, s.y + 2, s.z, d.vx * 0.2, d.vz * 0.2, 4); } } }
       if (s.snapped) { if (s.lean < 1.5) { s.v += 9 * Math.sin(s.lean + 0.1) * dt; s.lean += s.v * dt; if (s.lean >= 1.5) { s.lean = 1.5; on.rustle(0.5); fx.leaves(s.x + s.dx * 1.8, s.y + 0.3, s.z + s.dz * 1.8, 0, 0, 8); } drawSap(s, i); } }
       else if (Math.abs(s.lean) > 0.002 || Math.abs(s.v) > 0.01) { s.v += (-70 * s.lean - 3.2 * s.v) * dt; s.lean = Math.max(-0.9, Math.min(1.25, s.lean + s.v * dt)); if (dd < 0.75 && s.lean < 0.5) s.lean = 0.5; drawSap(s, i); }
     });
     // the swing: a tyre on a rope
-    { const w = sw, bx = L.swing.x + Math.sin(w.az) * 3.95, bz = L.swing.z + Math.sin(w.ax) * 3.95; w.hit -= dt; if (Math.hypot(d.x - bx, d.z - bz) < 1.0 && d.y < 1.2 && w.hit <= 0 && sp > 0.6) { w.hit = 0.5; w.vz += d.vx * 0.3; w.vx += d.vz * 0.3; on.knock('plastic', clamp(sp / 10, 0.2, 0.9)); on.swing?.(); }
+    { const w = sw, bx = L.swing.x + Math.sin(w.az) * 3.95, bz = L.swing.z + Math.sin(w.ax) * 3.95; w.hit -= dt; if (Math.hypot(d.x - bx, d.z - bz) < (d.big ? 2.3 : 1.0) && d.y < 1.2 && w.hit <= 0 && sp > 0.6) { w.hit = 0.5; w.vz += d.vx * 0.3; w.vx += d.vz * 0.3; on.knock('plastic', clamp(sp / 10, 0.2, 0.9)); on.swing?.(); }
       w.vx += (-3.2 * Math.sin(w.ax) - 0.22 * w.vx) * dt; w.vz += (-3.2 * Math.sin(w.az) - 0.22 * w.vz) * dt; w.ax = clamp(w.ax + w.vx * dt, -1.35, 1.35); w.az = clamp(w.az + w.vz * dt, -1.35, 1.35); rope.rotation.set(-w.ax, 0, w.az); }
     // piles
-    crunch -= dt; const p = d.z < N.gateZ ? L.pileAt(d.x, d.z) : null; if (p && !d.air && sp > 1) { p.a = Math.max(0.2, p.a - dt * sp * 0.075); const k = Math.exp(-0.9 * dt); d.vx *= k; d.vz *= k; fx.stones(d.x, d.y + 0.15, d.z, d.vx, d.vz, sp * dt * 26); if (crunch <= 0) { crunch = 0.22; on.stones(clamp(sp / 9, 0.3, 1)); } }
+    crunch -= dt; const p = d.z < N.gateZ ? L.pileAt(d.x, d.z) : null; if (p && !d.air && sp > 1) { p.a = Math.max(0.2, p.a - dt * sp * 0.075); const k = Math.exp(-(d.big ? 0.25 : 0.9) * dt); d.vx *= k; d.vz *= k; fx.stones(d.x, d.y + 0.15, d.z, d.vx, d.vz, sp * dt * 26); if (crunch <= 0) { crunch = 0.22; on.stones(clamp(sp / 9, 0.3, 1)); } }
     L.piles.forEach((p, i) => { const s = p.r * (1 + (1 - p.a) * 0.45); heaps[i].scale.set(s, p.h * p.a + 0.05, s); });
   }
 

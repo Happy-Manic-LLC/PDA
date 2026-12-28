@@ -193,10 +193,12 @@ export function heightAt(x, z) {
 
 // ---------------------------------------------------------------- colliders
 // boxes (centre, half sizes, turned by a) and circles; a spatial hash finds the ones near a point
+// (soft = one of the things the monster truck squashes flat: a bush, the pool, the swing set. Flat, it stops nothing any more)
+export const softs = []; let making = null;
 const colliders = [], hash = new Map(), CELL = 6;
 const key = (i, j) => i * 10007 + j;
 function addCollider(c) {
-  colliders.push(c);
+  colliders.push(c); if (making) c.soft = making;
   const R = c.type === 'circle' ? c.r : Math.hypot(c.hx, c.hz);
   for (let i = Math.floor((c.x - R) / CELL); i <= Math.floor((c.x + R) / CELL); i++)
     for (let j = Math.floor((c.z - R) / CELL); j <= Math.floor((c.z + R) / CELL); j++) {
@@ -223,6 +225,7 @@ export function collide(x, z, r, out = [], y) {
       for (const c of list) {
         if (_seen.has(c)) continue; _seen.add(c);
         if (y !== undefined && y > c.top) continue;            // flying over it
+        if (c.soft?.flat) continue;
         if (c.type === 'circle') {
           const dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz);
           if (d < r + c.r) out.push({ nx: d ? dx / d : 1, nz: d ? dz / d : 0, depth: r + c.r - d, kind: c.kind, c });
@@ -297,6 +300,8 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
   slab([{ x0: -SX, x1: SX, ...L.sidewalk }, { x0: -SX, x1: SX, ...L.sidewalkF }, ...drives.map((r) => ({ ...r, z0: r.z0, z1: r.z1 })), L.walk,
     { x0: -8.9, x1: -6.9, z0: 10.9, z1: 11.6 }], 0.012, concrete, 1.5);
 
+  // a thing of its own mesh, that can be flattened: `draw` builds it, and the colliders it makes belong to it
+  const soft = (kind, x, z, draw) => { const P = new Parts(), s = { kind, x, z, flat: false, k: 1, v: 0 }; making = s; draw(P); making = null; s.mesh = P.mesh(mat); scene.add(s.mesh); softs.push(s); return s; };
   const near = new Parts(), far = new Parts(), yard = new Parts(), canopy = new Parts(), canopyFar = new Parts();
 
   // curbs: a long concrete edge each side, cut down at every driveway
@@ -377,8 +382,7 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
     prop('mailbox', cx + 1.6, 20.55, 0); prop('can', cx + 6.9, 20.6, R() * 6); prop('can', cx + 7.75, 20.62, R() * 6);
     if (i % 2 === 0) { prop('gnome', cx - 3.5, 13.5 + R() * 2, R() * 6); prop('flamingo', cx - 1, 15 + R(), R() * 6); prop('flamingo', cx - 0.3, 15.6 + R(), R() * 6); }
     else { prop('gnome', cx - 4.4, 14 + R() * 2, R() * 6); prop('gnome', cx + 0.5, 13 + R() * 2, R() * 6); }
-    bush(near, cx - 5.5, 8.7, 0.6, false, R); bush(near, cx - 3.2, 8.7, 0.55, true, R); bush(near, cx + 1.2, 8.7, 0.6, false, R);
-    circleCollider(cx - 5.5, 8.7, 0.5, 'bush'); circleCollider(cx - 3.2, 8.7, 0.45, 'bush'); circleCollider(cx + 1.2, 8.7, 0.5, 'bush');
+    for (const [bx, r, pink, cr] of [[cx - 5.5, 0.6, false, 0.5], [cx - 3.2, 0.55, true, 0.45], [cx + 1.2, 0.6, false, 0.5]]) soft('bush', bx, 8.7, (P) => { bush(P, bx, 8.7, r, pink, R); circleCollider(bx, 8.7, cr, 'bush'); });
   });
   farHouses.forEach((cx, i) => {
     const [wall, roof] = colours[(i + 3) % colours.length];
@@ -408,9 +412,7 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
   }
   for (let z = -22; z <= 2; z += 8) { tree(near, canopyFar, F.left - 4 - R() * 3, z, 1 + R() * 0.4, R); tree(near, canopyFar, F.right + 4 + R() * 3, z, 1 + R() * 0.4, R); }
   treeAt(yard, canopy, 29.6, 6.6, 0.75);                     // the round tree in the right front of the backyard (map: bottom right)
-  bush(yard, -29.2, 1.5, 1.0, false, R); circleCollider(-29.2, 1.5, 0.9, 'bush');
-  bush(yard, -9.9, -14.6, 1.0, false, R); circleCollider(-9.9, -14.6, 0.9, 'bush');
-  bush(yard, 32.4, -1.2, 0.9, false, R); circleCollider(32.4, -1.2, 0.8, 'bush');
+  for (const [bx, bz, r, cr] of [[-29.2, 1.5, 1.0, 0.9], [-9.9, -14.6, 1.0, 0.9], [32.4, -1.2, 0.9, 0.8]]) soft('bush', bx, bz, (P) => { bush(P, bx, bz, r, false, R); circleCollider(bx, bz, cr, 'bush'); });
 
   // the big tree in the middle of the loop
   { const T0 = L.tree;
@@ -439,7 +441,7 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
     boxCollider(S.x - 3.0, S.z + 2.0, 0.5, 0.3, -0.5, 'metal', 0.5); }
 
   // the swing set: an A-frame each end, the top bar, two swings
-  { const W0 = L.swing, half = 2.3, top = 2.25;
+  soft('swing', L.swing.x, L.swing.z, (yard) => { const W0 = L.swing, half = 2.3, top = 2.25;
     for (const sx of [-half, half]) for (const sz of [-0.95, 0.95]) {
       const fx = W0.x + sx * 1.08, fz = W0.z + sz;
       const from = new THREE.Vector3(fx, 0, fz), to = new THREE.Vector3(W0.x + sx, top, W0.z), mid = from.clone().add(to).multiplyScalar(0.5), dir = to.clone().sub(from);
@@ -452,22 +454,22 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
     for (const dx of [-0.9, 0.9]) {
       for (const dz of [-0.2, 0.2]) yard.cyl(0.008, 0.008, 1.7, '#444', [W0.x + dx, top - 0.85, W0.z + dz], 4);
       yard.box(0.5, 0.05, 0.45, '#2f63b8', [W0.x + dx, top - 1.72, W0.z]);
-    } }
+    } });
 
   // the clothesline posts and the line (the laundry is props.js's: you can drive through it)
-  { const C = L.line;
+  soft('line', (L.line.x0 + L.line.x1) / 2, L.line.z, (yard) => { const C = L.line;
     for (const x of [C.x0, C.x1]) { yard.cyl(0.06, 0.07, C.h + 0.2, '#7b5a3e', [x, (C.h + 0.2) / 2, C.z], 8); yard.box(0.08, 0.08, 0.9, '#7b5a3e', [x, C.h + 0.1, C.z]); circleCollider(x, C.z, 0.12, 'wood'); }
-    for (const dz of [-0.3, 0.3]) yard.cyl(0.006, 0.006, C.x1 - C.x0, '#e8e4da', [(C.x0 + C.x1) / 2, C.h + 0.05, C.z + dz, 0, 0, Math.PI / 2], 3); }
+    for (const dz of [-0.3, 0.3]) yard.cyl(0.006, 0.006, C.x1 - C.x0, '#e8e4da', [(C.x0 + C.x1) / 2, C.h + 0.05, C.z + dz, 0, 0, Math.PI / 2], 3); });
 
   // the kiddie pool: a blue inflatable ring with yellow flowers, and water in it
-  { const P0 = L.pool;
+  const pool = soft('pool', L.pool.x, L.pool.z, (yard) => { const P0 = L.pool;
     yard.add(new THREE.CylinderGeometry(P0.r, P0.r, 0.42, 28, 1, true), '#3c8fd6', place(P0.x, 0.21, P0.z));
     yard.add(new THREE.TorusGeometry(P0.r, 0.09, 6, 28), '#6fb8f0', place(P0.x, 0.42, P0.z, Math.PI / 2, 0, 0));
     yard.add(new THREE.CircleGeometry(P0.r, 28), '#2f78bd', place(P0.x, 0.01, P0.z, -Math.PI / 2, 0, 0));
     for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; yard.ball(0.09, '#f2cf32', [P0.x + Math.cos(a) * (P0.r + 0.01), 0.22, P0.z + Math.sin(a) * (P0.r + 0.01)], 0); }
     const water = new THREE.Mesh(new THREE.CircleGeometry(P0.r - 0.05, 28), new THREE.MeshLambertMaterial({ color: '#7fd0ee', transparent: true, opacity: 0.82, emissive: '#1d4d66' }));
     water.rotation.x = -Math.PI / 2; water.position.set(P0.x, 0.33, P0.z); scene.add(water); out.poolWater = water;
-    circleCollider(P0.x, P0.z, P0.r + 0.08, 'pool'); }
+    circleCollider(P0.x, P0.z, P0.r + 0.08, 'pool'); }); pool.water = out.poolWater;
 
   // the puddles' water: brown at the edges, sky in the middle, with a few glints of low sun
   const wet = canvasTex(256, 256, (g) => {
@@ -502,6 +504,9 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vec3(leaf * 1.06, leaf, leaf * 0.85);');
   };
   out.canopyFade = fade; out.leafMat = cmat; out.mat = mat;
+  // squashing them, and standing them up again
+  out.squash = (dt, x, z, far) => { for (const s of softs) { s.mesh.visible = Math.hypot(s.x - x, s.z - z) < far; if (!s.flat || s.k <= 0.1) continue; s.k = Math.max(0.1, s.k - dt * 7); s.mesh.scale.y = s.k; if (s.water) s.water.visible = false; } };
+  out.standUp = () => { for (const s of softs) { s.flat = false; s.k = 1; s.mesh.scale.y = 1; if (s.water) s.water.visible = true; } };
   out.blocks = [near.blocks(mat), far.blocks(mat), yard.blocks(mat), canopy.blocks(cmat), canopyFar.blocks(cmat)].flatMap((g) => { scene.add(g); return g.children; });           // (main.js hides the ones out in the haze)
   return out;
 }

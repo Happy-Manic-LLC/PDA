@@ -19,7 +19,7 @@ export function buildFlag(scene, kart) {
   let bend = 0;
   function reset() { fresh = true; }
   function update(dt, d) {
-    time += dt; kart.group.updateMatrixWorld(true); kart.point('flag', base); kart.point('flagUp', up).sub(base).normalize(); rest.copy(base).addScaledVector(up, LEN);
+    if (!pole.visible) return; time += dt; kart.group.updateMatrixWorld(true); kart.point('flag', base); kart.point('flagUp', up).sub(base).normalize(); rest.copy(base).addScaledVector(up, LEN);
     if (fresh || rest.distanceToSquared(tip) > 9) { tip.copy(rest); v.set(d.vx, 0, d.vz); }
     const steps = Math.max(1, Math.ceil(dt * 240)), h = dt / steps;
     for (let i = 0; i < steps; i++) {
@@ -40,5 +40,5 @@ export function buildFlag(scene, kart) {
     at(1, c); t.subVectors(c, top).normalize(); links.forEach((k, i) => { const w = TALL * (1 - i / (LINKS - 1) * 0.94) / 2, o = i * 6; fp[o] = k.p.x + t.x * w; fp[o + 1] = k.p.y + t.y * w; fp[o + 2] = k.p.z + t.z * w; fp[o + 3] = k.p.x - t.x * w; fp[o + 4] = k.p.y - t.y * w; fp[o + 5] = k.p.z - t.z * w; });
     aF.needsUpdate = true; fg.computeVertexNormals();
   }
-  return { update, reset, get lean() { return { side: off.dot(side), fwd: off.dot(fwd) }; } };
+  return { update, reset, show(v) { pole.visible = cloth.visible = v; fresh = true; }, get lean() { return { side: off.dot(side), fwd: off.dot(fwd) }; } };
 }

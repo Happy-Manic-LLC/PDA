@@ -36,7 +36,7 @@ export function createRun({ T, d, turbo, motor, view, sound, caps, cfg, ui, fx, 
   }
   function begin() {
     if (s.mode !== 'dares') return; const p = plan(s.bottles);
-    Object.assign(s, { mode: 'run', bladder: p.start, rate: p.rate, t: 0, cats: { caps: 0, tricks: 0, smash: 0 }, combo: null, capsGot: 0, goldGot: 0, phase: 0, warned: false, hold: {}, airT: 0, stop: 0, over: {}, seen: new Set(), counts: {}, bestCombo: 0 });
+    Object.assign(s, { mode: 'run', away: false, bladder: p.start, rate: p.rate, t: 0, cats: { caps: 0, tricks: 0, smash: 0 }, combo: null, capsGot: 0, goldGot: 0, phase: 0, warned: false, hold: {}, airT: 0, stop: 0, over: {}, seen: new Set(), counts: {}, bestCombo: 0 });
     ui.clear(); hooks.start(); turbo.s.sodas = turbo.s.max = s.bottles; caps.reset(save.gold); ui.list(s.dares); ui.runOn(true);
   }
 
@@ -66,6 +66,7 @@ export function createRun({ T, d, turbo, motor, view, sound, caps, cfg, ui, fx, 
   const once = (key) => { if (s.seen.has(key)) return false; s.seen.add(key); return true; };
   const on = {
     struck(o, rel) { if (!running() || rel < 1.4) return; const k = o.kind; if (k === 'lid' || k === 'sign') return; const key = k === 'gate' ? 'gate' : `${k}${o.i}`; if (!once(key)) return; const w = WORTH[k]; if (!w) return; add('smash', w[0] * (turbo.s.boost > 0.35 ? 1.5 : 1), turbo.s.boost > 0.35 && k === 'can' ? 'TURBO TRASH BURST' : w[1], k !== 'stone', k === 'stone'); ev(`smash:${k}`); },
+    car() { if (running()) { add('smash', 500, 'CAR CRUSHED'); ev('car'); } }, flattened(k) { if (running()) add('smash', k === 'bush' ? 30 : 150, k === 'bush' ? 'SQUASH' : 'FLATTENED'); if (k === 'pool') ev('hit:pool'); },
     sapling(i) { if (running() && once(`sap${i}`)) { add('smash', WORTH.sapling[0], 'SNAP'); ev('smash:sapling'); } }, swing() { if (running()) { add('smash', 50, 'SWING', once('swing')); ev('swing'); } },
     cloth() { if (running()) { add('smash', 60, 'LAUNDRY'); ev('laundry'); } }, blow() { ev('blow'); bank('stall'); }, soda() { ev('soda'); },
     bumped(kind, v, x) { if (!running()) return; if (kind === 'pool') ev('hit:pool'); if (kind === 'machine') { const t = Math.abs(x - N.TRUCK.x) < 6; ev(t ? 'hit:truck' : 'hit:conveyor'); } if (v > 7 && kind !== 'bush') { s.bladder += 0.008 * T.run.jolt * Math.min(2, v / 8); ui.jolt(); bank('crash'); } },
@@ -98,7 +99,7 @@ export function createRun({ T, d, turbo, motor, view, sound, caps, cfg, ui, fx, 
     if (!running()) { s.phase += dt; return; }
     s.t += dt; const boost = turbo.s.boost;
     // ---- the bladder
-    s.bladder += s.rate * (1 + (T.run.turboFill - 1) * boost) * dt; if (s.bladder > T.run.warn && !s.warned) { s.warned = true; sound.urgent(); ui.shout('GO HOME!', 'DRIVE INTO THE GARAGE'); }
+    s.bladder += s.rate * (1 + (T.run.turboFill - 1) * boost) * dt; if (s.bladder > T.run.warn && !s.warned) { s.warned = true; sound.urgent(); ui.shout('GO HOME!', d.big ? 'PARK IT ON THE DRIVEWAY' : 'DRIVE INTO THE GARAGE'); }
     if (s.bladder >= 1) return burst();
     // ---- the tricks
     const speed = d.speed, slide = d.driftTime > 0 && speed > 2.5 && d.berm < 0.3 && !d.air, clear = d.z < -28 && N.clearAt(d.x, d.z) > 0.3, street = d.z > 17.5 && d.z < 33;
@@ -111,7 +112,8 @@ export function createRun({ T, d, turbo, motor, view, sound, caps, cfg, ui, fx, 
     // ---- places and numbers the dares ask about
     sent += dt; if (sent > 0.1) { sent = 0; const mph = speed * 2.237; ev('speed', mph, 'most'); if (street) ev('speed:street', mph, 'most'); ev('mud', d.mud, 'most'); if (!d.air && d.surf === 8 && speed > 1) ev('in:creek'); if (!d.air && d.z < -135 && d.surf === 5) ev('in:pond'); if (d.z < -190 && d.y > 12.9 && !d.air) { if (once('top')) add('tricks', 800, 'TOP OF THE HILL'); ev('top'); } if (d.z < -135) { const p = N.pileAt(d.x, d.z); if (p && p.a < 0.9) { const k = N.piles.indexOf(p); if (once(`pile${k}`)) add('smash', 80, 'PLOW'); ev('pile', 1, 'count', k); } } }
     // ---- home
-    const B = W.L.bay; if (d.x > B.x0 && d.x < B.x1 && d.z > B.z0 && d.z < B.z1 && !d.air && s.t > 3) return home();
+    if (Math.hypot(d.x - 11.2, d.z - 13) > 14) s.away = true;
+    const B = d.big ? { x0: 6.4, x1: 16.1, z0: 10, z1: 16.6 } : W.L.bay; if (d.x > B.x0 && d.x < B.x1 && d.z > B.z0 && d.z < B.z1 && !d.air && s.t > 3 && (!d.big || (s.away && d.speed < 2.5))) return home();           // (the truck starts on the driveway: it has to leave first, and stop there after)
     ui.hud({ bladder: s.bladder, warn: T.run.warn, points: total(), combo: s.combo && { pts: r5(s.combo.caps + s.combo.tricks + s.combo.smash), mult: s.combo.mult, left: clamp(s.combo.left / T.run.comboTime) }, home: way(), left: (1 - s.bladder) / s.rate });
   }
   function nearJump() { const f = (J) => Math.hypot(J.x - d.x, J.z - d.z) < 6.5; let i = W.jumps.findIndex(f); if (d.z > -28) return i < 0 ? null : W.jumps[i].name === 'shed' ? { kind: 'shed', key: i } : { kind: 'yard', key: i }; i = N.nJumps.findIndex(f); if (i < 0) return null; const J = N.nJumps[i]; return { kind: J.log ? 'log' : J.creek ? 'creek' : J.small ? 'small' : 'quarry', key: i }; }
@@ -128,8 +130,8 @@ export function createRun({ T, d, turbo, motor, view, sound, caps, cfg, ui, fx, 
   const letters = () => { const have = caps.list.filter((c) => c.gold && save.gold.includes(c.id)).map((c) => LETTERS.lastIndexOf(c.letter)); return [...LETTERS].map((l, i) => ({ l, on: have.includes(i) })); };
 
   // the way home, corner by corner: the quarry's gate, back through the woods to the gap, the side gate, the garage
-  const G = [(W.L.bay.x0 + W.L.bay.x1) / 2, 8];
-  function way() { let p; if (d.z < N.N.gateZ + 1) p = [N.gate.x, N.N.gateZ + 4]; else if (d.z < -23) p = [18.3, -22]; else if (d.z < 9 && d.x > -31 && d.x < 34 && !(d.x > 5 && d.x < 16.4 && d.z > 3)) p = [24.1, 11.5]; else if (d.z < 13 && d.x > 17) p = [18.5, 14.5]; else p = G; return { x: p[0], z: p[1], far: Math.hypot(G[0] - d.x, G[1] - d.z), show: s.bladder > T.run.warn }; }
+  const GK = [(W.L.bay.x0 + W.L.bay.x1) / 2, 8], GT = [11.2, 14.6];          // (the truck does not fit in the garage: the driveway will do)
+  function way() { let p; const G = d.big ? GT : GK; if (d.z < N.N.gateZ + 1) p = [N.gate.x, N.N.gateZ + 4]; else if (d.z < -23) p = [18.3, -22]; else if (d.z < 9 && d.x > -31 && d.x < 34 && !(d.x > 5 && d.x < 16.4 && d.z > 3)) p = [24.1, 11.5]; else if (d.z < 13 && d.x > 17) p = [18.5, 14.5]; else p = G; return { x: p[0], z: p[1], far: Math.hypot(G[0] - d.x, G[1] - d.z), show: s.bladder > T.run.warn }; }
 
   // ---------------------------------------------------------------- the end of it
   function home() { bank('home'); s.mode = 'home'; s.phase = 0; ui.runOn(false); ui.away('SLAM!'); sound.clip('door', 0.9); view.c.sway = 0; setTimeout(() => ui.away('AHHHH…'), 650); setTimeout(() => sound.clip('pee', 0.6, 1, 1.5), 620); setTimeout(() => { ui.away(''); sound.clip('flush', 0.9, 1, 4); }, 2150); setTimeout(() => results(true), 2700); }

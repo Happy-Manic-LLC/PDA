@@ -72,7 +72,7 @@ export function buildLife(scene, { T, d, sound, fx, phone, on }) {
   }
   function runFrom(o, across) { o.st = 'run'; o.t = 0; const a = Math.atan2(o.x - d.x, o.z - d.z), r = d.speed > 1 ? Math.atan2(d.vx, d.vz) : d.yaw, side = Math.sign(wrap(a - r)) || 1; o.to = across ? r - side * 1.35 : r + side * (0.9 + R() * 0.4); sound.hoof?.(0.5); if (across && gone(o) < 20) sound.snort?.(0.7); }
   function stepDeer(o, dt) {
-    o.t += dt; const far = gone(o);
+    o.t += dt; const far = gone(o), NEAR = d.big ? 1.3 : 0;
     if (o.st === 'away') { if (o.t > 1) putDeer(o); return; }
     if (o.st !== 'fly' && (far > 85 || (far > 45 && !seen(o.x, o.z)))) { o.st = 'away'; o.g.visible = false; o.t = R(); return; }
     let headTo = 0, bob = 0;
@@ -89,10 +89,10 @@ export function buildLife(scene, { T, d, sound, fx, phone, on }) {
     } else if (o.st === 'down') { o.spin += (Math.round(o.spin / 6.2832) * 6.2832 + (o.t < 0.9 ? 1.5 : 0) - o.spin) * ease(o.t < 0.9 ? 9 : 7, dt); headTo = o.t > 1.2 ? Math.sin(o.t * 26) * 0.35 : 0.5; if (o.t > 1.9) { o.spin = 0; sound.snort?.(); runFrom(o, false); o.hit = 4; } }
     o.hit -= dt; if (o.st !== 'fly') o.y = heightAt(o.x, o.z);
     // the kart
-    if (o.st !== 'fly' && o.st !== 'down' && o.hit <= 0 && far < 1.35 && Math.abs(d.y - o.y) < 1.5) {
+    if (o.st !== 'fly' && o.st !== 'down' && o.hit <= 0 && far < NEAR + 1.35 && Math.abs(d.y - o.y) < 1.5) {
       const nx = (o.x - d.x) / (far || 1), nz = (o.z - d.z) / (far || 1), rel = d.vx * nx + d.vz * nz;
-      if (rel > 3.5) { o.st = 'fly'; o.t = 0; o.vy = 4.2 + rel * 0.2; o.vx = d.vx * 0.75 + nx * 1.5; o.vz = d.vz * 0.75 + nz * 1.5; o.sv = (R() < 0.5 ? -1 : 1) * (7 + rel * 0.35); o.sp = 0; d.vx *= 0.8; d.vz *= 0.8; sound.bonk?.(clamp(rel / 14)); sound.bleat?.(); on.deer?.(rel); }
-      else { o.x += nx * (1.35 - far); o.z += nz * (1.35 - far); if (o.st !== 'run') runFrom(o, false); }
+      if (rel > 3.5) { o.st = 'fly'; o.t = 0; o.vy = 4.2 + rel * 0.2; o.vx = d.vx * 0.75 + nx * 1.5; o.vz = d.vz * 0.75 + nz * 1.5; o.sv = (R() < 0.5 ? -1 : 1) * (7 + rel * 0.35); o.sp = 0; if (!d.big) { d.vx *= 0.8; d.vz *= 0.8; } sound.bonk?.(clamp(rel / 14)); sound.bleat?.(); on.deer?.(rel); }
+      else { o.x += nx * (NEAR + 1.35 - far); o.z += nz * (NEAR + 1.35 - far); if (o.st !== 'run') runFrom(o, false); }
     }
     o.look += (headTo - o.look) * ease(o.st === 'down' ? 30 : 5, dt); o.neck.rotation.x = o.look; o.neck.position.set(0, 0.5 - Math.max(0, o.look) * 0.42, 0.66 + Math.max(0, o.look) * 0.05);
     const run = o.st === 'run' ? 1 : 0, air = o.st === 'fly', q = Math.sin(o.ph) * 0.95 * run; o.legs.forEach((l, i) => { l.rotation.x = air ? Math.sin(time * 22 + i * 1.7) * 0.9 : (i < 2 ? -q : q) + (i % 2 ? 0.16 : -0.16) * run + Math.sin(time * 0.7 + i) * 0.02; });
@@ -183,10 +183,10 @@ export function buildLife(scene, { T, d, sound, fx, phone, on }) {
       while (go > 0 && o.path.length > 1) { const p = o.path[0], l = Math.hypot(p.x - o.x, p.z - o.z); if (l < go) { o.x = p.x; o.z = p.z; o.path.shift(); go -= l; } else { o.x += (p.x - o.x) / l * go; o.z += (p.z - o.z) / l * go; go = 0; } }
       if (o.path.length <= 3 || far < 5) { o.x += nx * go * (go > 0 ? 1 : 0); o.z += nz * go * (go > 0 ? 1 : 0); } const p = o.path[Math.min(2, o.path.length - 1)]; const a = far < 4 || !p ? Math.atan2(nx, nz) : Math.atan2(p.x - o.x, p.z - o.z); o.yaw += wrap(a - o.yaw) * ease(9, dt); o.ph += dt * (4 + o.sp * 0.75); open = 0.35 + 0.3 * Math.sin(time * 5); if (Math.floor(o.ph / 3.1416) !== o.step) { o.step = Math.floor(o.ph / 3.1416); if (far < 26) sound.paw?.(clamp(1 - far / 28)); }
       if (o.t > 4 && Math.floor(o.t / 3.6) !== o.said) { o.said = Math.floor(o.t / 3.6); if (far < 24) sound.roar?.(0.5, 1, 'growl'); }
-      if (far < 1.75 && Math.abs(d.y - o.y) < 1.4 && o.t > 0.3) {
+      if (far < 1.75 + (d.big ? 1.3 : 0) && Math.abs(d.y - o.y) < 1.4 && o.t > 0.3) {
         const rel = -(d.vx * nx + d.vz * nz);
-        if (rel > 8 && (d.boost || 0) > 0.35) { o.st = 'flop'; o.t = 0; o.sv = 9; sound.bonk?.(1); sound.roar?.(0.6, 1.5, 'groan'); d.vx *= 0.6; d.vz *= 0.6; fx.burst(o.x, o.y + 0.5, o.z, 1, 6); on.bear?.('bowled'); }
-        else { const s = Math.sin(d.yaw), c = Math.cos(d.yaw), side = R() < 0.5 ? -1 : 1; d.vx += nx * 4.5 + c * side * 3.4; d.vz += nz * 4.5 - s * side * 3.4; d.w += side * 4; d.hv += 0.9; d.rv += side * 2.2; o.st = 'swipe'; o.t = 0; sound.roar?.(1, 1.15, 'swipe'); sound.bonk?.(0.9); fx.burst(d.x, d.y + 0.3, d.z, 1, 5); on.bear?.('caught'); }
+        if (rel > 8 && ((d.boost || 0) > 0.35 || d.big)) { o.st = 'flop'; o.t = 0; o.sv = 9; sound.bonk?.(1); sound.roar?.(0.6, 1.5, 'groan'); if (!d.big) { d.vx *= 0.6; d.vz *= 0.6; } fx.burst(o.x, o.y + 0.5, o.z, 1, 6); on.bear?.('bowled'); }
+        else { const s = Math.sin(d.yaw), c = Math.cos(d.yaw), side = R() < 0.5 ? -1 : 1, q = d.big ? 0.2 : 1; d.vx += (nx * 4.5 + c * side * 3.4) * q; d.vz += (nz * 4.5 - s * side * 3.4) * q; d.w += side * 4 * q; d.hv += 0.9 * q; d.rv += side * 2.2 * q; o.st = 'swipe'; o.t = 0; sound.roar?.(1, 1.15, 'swipe'); sound.bonk?.(0.9); fx.burst(d.x, d.y + 0.3, d.z, 1, 5); on.bear?.('caught'); }
       }
       else if (o.t > T.life.bearRun || (o.t > 5 && far > 40)) { o.st = 'puff'; o.t = 0; if (far < 30) sound.roar?.(0.5, 0.8, 'groan'); on.bear?.('lost'); }
     } else if (o.st === 'swipe') { stand = o.t < 0.9 ? 1 : 0; open = 0.8; wave = o.t < 0.5 ? 1 : 0; if (o.t > 1.3) { o.st = 'puff'; o.t = 0; } }
