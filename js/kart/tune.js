@@ -66,8 +66,15 @@ export const DEFAULTS = {
     air: 1.0,             // how much gas and brake tip it in the air
     gravity: 13.5,
     nitro: 1.3, nitroSpeed: 0.4,      // extra pull and extra top speed on nitro. (Heat, cooling and sodas: the turbo's numbers)
+    wreck: 1.0,           // how easily it goes through houses (0 = it bounces off)
     camHeight: 4.7, camDistance: 5.1, camFov: 62, camShake: 1.0,
     engineSound: 1.0,
+  },
+  show: {                 // the show-off camera: big jumps seen from the side, in slow motion, with fireworks
+    on: true, slow: 0.45,  // how slow it goes (1 = not at all)
+    air: 0.8,             // how long a jump has to be (seconds in the air) to be worth it
+    hold: 0.4,            // how long it stays after you land
+    fireworks: 1.0,       // how many (0 = none)
   },
   camA: { height: 2.75, distance: 4.7, fov: 62 },         // the chase camera
   camB: { height: 1.02, back: 0.42, fov: 82 },          // the driver's seat: how high and how far behind the kart's middle your head is
@@ -140,7 +147,7 @@ export async function saveTuning() {
 }
 
 // the panel (lil-gui), hidden until Tab or the TUNE button
-export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onSkip, debug, onChange }) {
+export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onSkip, onShow, debug, onChange }) {
   const gui = new GUI({ title: 'DIRT DOG 212 tuning  (Tab)', width: 310 });
   gui.domElement.id = 'tunePanel';
   const info = { fps: '–', surface: '–', speed: '–', status: '' };
@@ -179,6 +186,12 @@ export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onSk
   }
   const db = f('Debug the run', true);
   for (const [k, n] of [['fill', 'Fill the bladder to the warning'], ['full', 'Fill it nearly to the top'], ['empty', 'Empty the bladder'], ['dare', 'Finish a dare'], ['gold', 'Put the gold caps in front of the kart'], ['bear', 'Send the bear'], ['goldBack', 'Put the gold caps back where they belong'], ['results', 'Skip to the results screen'], ['forget', 'Forget the best run and the gold caps']]) db.add(debug, k).name(n);
+  const sh = f('Show-off camera', true);
+  sh.add(T.show, 'on').name('On  (K)').listen().onChange(() => onShow?.());
+  sh.add(T.show, 'slow', 0.15, 1, 0.01).name('Slow motion (1 = none)');
+  sh.add(T.show, 'air', 0.3, 2.5, 0.05).name('Only jumps longer than (s)');
+  sh.add(T.show, 'hold', 0, 2, 0.05).name('Stays after landing (s)');
+  sh.add(T.show, 'fireworks', 0, 2, 0.05).name('Fireworks');
   const mt = f('Monster truck', true), M = T.truck;
   mt.add(M, 'power', 2, 30, 0.1).name('Power');
   mt.add(M, 'weight', 0.4, 3, 0.01).name('Weight');
@@ -194,6 +207,7 @@ export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onSk
   mt.add(M, 'nitroSpeed', 0, 1.5, 0.01).name('Nitro extra top speed');
   mt.add(M, 'brake', 3, 30, 0.1).name('Brakes');
   mt.add(M, 'gravity', 6, 30, 0.1).name('Gravity');
+  mt.add(M, 'wreck', 0, 3, 0.01).name('Breaks houses (0 = no)');
   mt.add(M, 'camHeight', 2, 12, 0.05).name('Camera height');
   mt.add(M, 'camDistance', 5, 25, 0.1).name('Camera distance');
   mt.add(M, 'camShake', 0, 3, 0.01).name('Camera shake');

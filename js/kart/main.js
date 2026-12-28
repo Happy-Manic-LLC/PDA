@@ -21,6 +21,9 @@ import { buildLife } from './life.js';
 import { buildReveal } from './reveal.js';
 import { createRun } from './run.js';
 import { buildArena } from './arenaview.js';
+import { buildHouses } from './houses.js';
+import { buildFireworks } from './fireworks.js';
+import { buildShowoff } from './showoff.js';
 import { buildLap } from './lap.js';
 import { buildView } from './runview.js';
 import { creekDist, setRoots, N as NORTH } from './north.js';
@@ -63,10 +66,10 @@ async function boot() {
     area = W.areaOf(d.z, d.x); const a = AIR[area], k = 1 - Math.exp(-1.6 * dt); for (const q of ['near', 'far', 'sun', 'sky', 'exp']) air[q] += (a[q] - air[q]) * k;
     scene.fog.near = air.near; scene.fog.far = air.far; scene.fog.color.lerp(cTo.set(a.fog), k); sky2.color.lerp(cTo.set(a.top), k); sun.color.lerp(cTo.set(a.sunC || '#ffca86'), k); sun.intensity = air.sun; sky2.intensity = air.sky; renderer.toneMappingExposure = air.exp;
     { const shade = area === 'woods' ? shadeAt(d.x, d.z, time) : 1; if (d.big) truck.setShade(0.35 + 0.65 * shade); else kart.setShade(shade); } const far = Math.min(RANGE, air.far);
-    north.update(dt, d, view.cam, area === 'yard' ? Math.min(far, phone ? 80 : 110) : far, fx); props.cull(d, Math.min(95, far)); junk.draw(d, Math.min(110, far)); world.squash(dt, d.x, d.z, Math.min(90, far)); setRoots(T.woods.roots); fx.setSpray(T.quarry.spray);
+    north.update(dt, d, view.cam, area === 'yard' ? Math.min(far, phone ? 80 : 110) : far, fx); props.cull(d, Math.min(95, far)); junk.draw(d, Math.min(110, far)); world.squash(dt, d.x, d.z, Math.min(90, far)); houses.update(dt, far); setRoots(T.woods.roots); fx.setSpray(T.quarry.spray);
     if (hideAt++ % 9 === 0) for (const b of world.blocks) { const s = b.geometry.boundingSphere; b.visible = Math.hypot(s.center.x - view.cam.position.x, s.center.z - view.cam.position.z) - s.radius < far; }
   }
-  let lastSplash = 0, time = 0;
+  let lastSplash = 0, time = 0, honked = false, show = null;
   const drive = createDrive(T, W, {
     land(hit, air) { box.jolt(hit); run.on.landed(hit); sound.land(hit, d.rearSurf); view.kick(hit); fx.burst(d.x, d.y, d.z, d.rearSurf, hit); if (hit > 5.5) rumble(0.8, 160); if (hit > 7.5) props.laundry.drop(); if ((d.rearSurf === 9 || d.rearSurf === 10) && hit > 3) sound.stones(Math.min(1, hit / 9)); },
     launch() {}, burst(k) { sound.burst(k); view.kick(2.3 + k * 0.5); rumble(0.4 * k, 180); }, bump(s) { sound.bump(s); view.kick(2.6 + s * 0.06); },
@@ -81,7 +84,8 @@ async function boot() {
     land(hit, air) { box.jolt(hit); run.on.landed(hit * 0.7); if (hit > 3.5) cheer(0.25 + hit * 0.07); sound.v8?.boom((hit - 1) / 9); shake(2.2 + hit * 1.05 + air); if (hit > 2) for (const q of d.wheel) fx.crater(q.x, q.g - TYRE, q.z, q.surf, Math.min(10, hit), d.vx, d.vz); if (hit > 4) rumble(1, 260); if ((d.surf === 5 || d.surf === 8) && hit > 2) { fx.splash(d.x, d.y + 0.2, d.z, d.vx, d.vz, hit * 1.6); sound.splash(14, d.surf === 8); } },
     thud(v) { sound.v8?.thud(v / 7); shake(2.2 + v * 0.35); rumble(0.4, 90); },
     hit(kind, v, x, z) { run.on.bumped(kind, v, x, z); if (!sound.crash(kind, v / 8)) sound.knock(kind, v / 8); sound.v8?.boom(v / 16); shake(2.4 + v * 0.8); if (v > 3) fx.burst(x, d.y + 0.6, z, kind === 'bush' ? 0 : 3, v * 0.6); rumble(Math.min(1, v / 8), 160); },
-    flatten(s, vx, vz) { if (s.flat) return; s.flat = true; run.on.flattened(s.kind); const v = Math.min(1, 0.4 + d.speed / 14); if (s.kind === 'bush') { fx.leaves(s.x, 0.7, s.z, vx * 0.5, vz * 0.5, 34); sound.rustle(v); } else if (s.kind === 'pool') { fx.splash(s.x, 0.4, s.z, vx * 0.5, vz * 0.5, 11); sound.splash(12); shake(4); } else { sound.v8?.crush(0.7); sound.knock('gate', v); shake(4); if (s.kind === 'line') props.laundry.drop(); } },
+    breach: (b, h, s, dt) => houses.breach(b, h, s, dt),
+    flatten(s, vx, vz) { if (s.flat) return; s.flat = true; run.on.flattened(s.kind); const v = Math.min(1, 0.4 + d.speed / 14); if (s.kind === 'bush') { const m = s.half || 0; fx.leaves(Math.max(s.x - m, Math.min(s.x + m, d.x)), 0.7, s.z, vx * 0.5, vz * 0.5, 34); sound.rustle(v); } else if (s.kind === 'pool') { fx.splash(s.x, 0.4, s.z, vx * 0.5, vz * 0.5, 11); sound.splash(12); shake(4); } else { sound.v8?.crush(0.7); sound.knock('gate', v); shake(4); if (s.kind === 'line') props.laundry.drop(); } },
   }, monster = createTruck(T, ground, events, d);
   // the big soft things are flattened by any part of it, not only its wheels: you can drive clean through the swing set
   const trample = () => { if (d.air && d.y > W.heightAt(d.x, d.z) + 1.6) return; const s = Math.sin(d.yaw), c = Math.cos(d.yaw); for (const o of W.softs) { if (o.flat) continue; const m = o.kind === 'swing' ? 2.2 : o.kind === 'line' ? (W.L.line.x1 - W.L.line.x0) / 2 : 0, r = o.kind === 'pool' ? W.L.pool.r : o.kind === 'bush' ? 0.5 : 0.1; for (let q = -m; q <= m + 0.01; q += m ? m / 4 : 1) { const dx = o.x + q - d.x, dz = o.z - d.z; if (Math.abs(dx * c - dz * s) < 1.6 + r && Math.abs(dx * s + dz * c) < 2.7 + r) { events.flatten(o, d.vx, d.vz); break; } } } };
@@ -90,11 +94,18 @@ async function boot() {
     shove(v, x, y, z) { sound.v8?.crush(0.25 + v / 14); shake(2.3 + v * 0.4); fx.scrap(x, y, z, d.vx, d.vz, 5 + Math.round(v)); }, dust(x, y, z, vx, vz) { fx.burst(x, y, z, W.surfAt(x, z), 0.5); },
     kart(v, x, z) { run.on.bumped('metal', v, x, z); if (!sound.crash('metal', v / 9)) sound.knock('metal', v / 9); view.kick(2.2 + v * 0.7); rumble(Math.min(1, v / 9), 120); },
   } });
+  // the houses: CAP CRUSHER goes through them (houses.js)
+  const houses = buildHouses(scene, world.houses, { T, d, mat: world.mat, on: {
+    ground: W.heightAt, creak: (v) => sound.creak(v), house: (o, what) => run.on.house(o, what), thing(p, v) { sound.knock(p.tin ? 'metal' : 'wood', 0.4 + v / 14); if (p.name === 'tv' || p.name === 'lamp') sound.v8?.glass(); run.on.thing(p.name); },
+    wall({ x, z, v, inner, brick, glass, vx, vz }) { sound.wall(Math.min(1, v / 14), { brick, inner, glass }); if (glass) fx.glass(x, 1.6, z, vx, vz); fx.plaster(x, z, vx, vz, inner ? 14 : 34, brick); shake(inner ? 2.7 : 3.2 + v * 0.2); rumble(inner ? 0.4 : 1, inner ? 80 : 200); if (!inner) run.on.wall(); },
+    roof(n, x, y, z) { fx.plaster(x, z, d.vx, d.vz, Math.min(10, 2 + n), false); sound.rubble(0.8); shake(2.4); }, land(p, v, h) { sound.rubble(Math.min(1, v / 11)); fx.burst(p.x, h + 0.05, p.z, 3, Math.min(3, v * 0.35)); },
+  } });
   // the crowd at the monster truck grounds likes a big landing, a flat car and a lap
   const cheer = (v) => { if (W.ARENA.inArena(d.x) && d.x > 180) { arena.cheer = Math.max(arena.cheer, v * 1.4); sound.cheer(Math.min(1, v) * (d.x > W.ARENA.DOOR.x1 ? 1 : 0.6)); } };
   const rig = () => (vehicle === 'truck' ? truck : kart), drv = () => (vehicle === 'truck' ? monster : drive);
   // get into one or the other, where you are if there is room, else back at the start of this part of the map
   function ride(v, quiet) {
+    show?.stop(true);
     const p = { x: d.x, z: d.z, yaw: d.yaw, speed: 0 }; vehicle = v; d.big = v === 'truck' ? 1 : 0; kart.group.visible = !d.big; truck.group.visible = !!d.big; flag.show(!d.big); fx.setBig(d.big ? 1.9 : 1); sound.vehicle(!!d.big); document.body.classList.toggle('trucking', !!d.big);
     $('bSwap').textContent = d.big ? 'GO-KART' : 'MONSTER TRUCK'; $('bRear').hidden = !d.big; $('tTurbo').textContent = d.big ? 'NITRO' : 'TURBO'; for (let k = 0; k < 4; k++) fx.track(k, 0, 0, 0, 0, 0); if (quiet) return;
     const fx0 = Math.sin(p.yaw), fz0 = Math.cos(p.yaw), tight = d.big ? [1.2, -1.2].some((o) => ground.collide(p.x + fx0 * o, p.z + fz0 * o, 1.55, []).some((h) => h.kind !== 'rock' && !h.c?.soft)) : W.collide(p.x, p.z, 1, []).length;
@@ -119,9 +130,9 @@ async function boot() {
     blow() { run.on.blow(); motor.state = 'stalled'; motor.t = T.turbo.stall; sound.blow(); const p = rig().point('engine', V); fx.bang(p.x, p.y, p.z, d.vx, d.vz); fx.steam(p.x, p.y, p.z, d.vx, d.vz, 34, 1.25); view.kick(8); rumble(1, 260); d.hv += 0.5; },
     soda(was) { run.on.soda(); sound.soda(was); const p = rig().point('engine', V); fx.steam(p.x, p.y, p.z, d.vx, d.vz, 4 + Math.round(was * 22), 0.55 + was * 0.4); if (motor.state === 'stalled') motor.t = Math.min(motor.t, 0.7); },
   });
-  const reset = (p = W.startOf(d.z, d.x)) => { if (motor.state === 'stalled') { motor.state = 'off'; crank(); } const kept = run?.inRun ? { sodas: turbo.s.sodas, heat: turbo.s.heat, max: turbo.s.max } : null; if (kept) run.s.over.air = null; turbo.reset(); if (kept) Object.assign(turbo.s, kept); drv().reset(p); view.snap(d); flag.reset(); fx.track(0, 0, 0, 0, 0, 0); fx.track(1, 0, 0, 0, 0, 0); fx.track(2, 0, 0, 0, 0, 0); fx.track(3, 0, 0, 0, 0, 0); };
-  const stand = () => { life.reset(); props.restore(); north.restore(); junk.restore(); world.standUp(); fx.clear(); };
-  const camera = () => { const m = view.toggle(); $('bCam').textContent = `CAMERA ${m}`; };
+  const reset = (p = W.startOf(d.z, d.x)) => { show?.stop(true); if (motor.state === 'stalled') { motor.state = 'off'; crank(); } const kept = run?.inRun ? { sodas: turbo.s.sodas, heat: turbo.s.heat, max: turbo.s.max } : null; if (kept) run.s.over.air = null; turbo.reset(); if (kept) Object.assign(turbo.s, kept); drv().reset(p); view.snap(d); flag.reset(); fx.track(0, 0, 0, 0, 0, 0); fx.track(1, 0, 0, 0, 0, 0); fx.track(2, 0, 0, 0, 0, 0); fx.track(3, 0, 0, 0, 0, 0); };
+  const stand = () => { life.reset(); props.restore(); north.restore(); junk.restore(); world.standUp(); fx.clear(); fireworks.clear(); if (houses.restore()) reset(); };
+  const camera = () => { show?.stop(true); const m = view.toggle(); $('bCam').textContent = `CAMERA ${m}`; };
   let tuneInfoAt = 0;
   // the engine: off until your first key or tap, when the cord is pulled; the gas does nothing until it fires. E cuts it.
   // stalled = it overheated: dead for a while, then the cord is pulled by itself.
@@ -132,7 +143,7 @@ async function boot() {
   // (the radio is parked: "radio": true in config/kart-run.json brings back the boombox, its button, its key and its sliders)
   const RADIO = !!cfg.radio; $('bRadio').hidden = !RADIO; for (const e of document.querySelectorAll('.radio')) e.hidden = !RADIO;
   let run = null; const box = !RADIO ? { start() {}, update() {}, skip() {}, jolt() {}, setOn() {} } : buildBoombox(T, kart, { phone, muted: () => sound.muted, onSong: (n, k) => ui.song(n, k) });
-  const ui = buildView({ caps, sound, act: { title: () => run.title(), chug: () => run.chug(), free: () => run.free(), drink: (n) => run.drink(n), open: () => reveal.open(), skip: () => reveal.skip() } });
+  const ui = buildView({ caps, sound, act: { title: () => run.title(), chug: () => run.chug(), free: () => run.free(), drink: (n) => run.drink(n), show: () => showing(false), showing: () => T.show.on, open: () => reveal.open(), skip: () => reveal.skip() } });
   let reveal = null; const hooks = {
     won: () => reveal && !reveal.s.seen && !/[?&]title/.test(location.search) && (hooks.stage(), reveal.shut(), true),
     plug() { box.start(sound.context, sound.noise, sound.tap); },
@@ -143,6 +154,10 @@ async function boot() {
     laundry() { reset(W.L.start); props.laundry.restore(); view.c.fixed = { eye: [-7.6, 1.5, -1.5], move: [0.32, -0.03, -0.12], at: [-6.25, 1.08, -4.8], fov: 44 }; },
   };
   run = createRun({ T, d, turbo, motor, view, sound, caps, cfg, ui, fx, box, hooks });
+  // big jumps, seen from the side, with fireworks (showoff.js)
+  const fireworks = buildFireworks(scene, { phone, heightAt: W.heightAt, on: { bang: (b, t) => sound.bang(b, t), rise: (s) => sound.rise(s), fizz: (w, s) => sound.fizz(w, s) } });
+  show = buildShowoff({ T, d, W, view, fireworks, vehicle: () => vehicle, free: () => !run.blocked && !reveal?.s.on, on: { begin: () => cheer(1) } });
+  const showLabel = () => { $('bShow').textContent = `SHOW-OFF ${T.show.on ? 'ON' : 'OFF'}`; $('bShow').classList.toggle('off', !T.show.on); }, showing = (say = true) => { show.toggle(); showLabel(); if (say) ui.shout('SHOW-OFF', `CAMERA ${T.show.on ? 'ON. PEACOCK.' : 'OFF. COWARD. SORRY.'}`); return T.show.on; }; showLabel();
   const lap = buildLap({ d, el: $('lap'), words: cfg.arena, on: { shout: (a, b) => ui.shout(a, b), board: (...a) => arena.board(...a), lap() { sound.stamp(); cheer(0.7); run.on.lap(); }, best() { sound.stamp(); sound.allDone(); cheer(1); run.on.lap(); } } });
   const life = buildLife(scene, { T, d, sound, fx, phone, on: { deer: (v) => { run.on.deer(v); view.kick(5); rumble(1, 200); }, bear: (what) => { run.on.bear(what); if (what !== 'lost') { view.kick(what === 'seen' ? 3 : 8); rumble(1, 320); } }, squirrel: () => run.on.squirrel(), birds() {} } });
   reveal = buildReveal(scene, { d, view, fx, sound, kart, ui, phone });
@@ -150,34 +165,35 @@ async function boot() {
   const mir = { el: $('mirror'), sky: new THREE.Color(), cam: new THREE.PerspectiveCamera(27, 2.7, 0.3, 70), rt: new THREE.WebGLRenderTarget(phone ? 288 : 432, phone ? 108 : 162, { type: THREE.HalfFloatType }), scene: new THREE.Scene(), flat: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), on: 0, n: 0 };
   { const g = new THREE.PlaneGeometry(2, 2), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i)); mir.scene.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: mir.rt.texture, depthTest: false }))); }
   function draw() {
-    const back = life.behind && !view.c.fixed; if (back !== mir.show) { mir.show = back; mir.el.classList.toggle('on', back); } renderer.render(scene, view.cam); mir.on = back ? mir.on + 1 : 0; if (mir.on < 3) return;
+    const back = life.behind && !view.c.fixed && !view.c.show; if (back !== mir.show) { mir.show = back; mir.el.classList.toggle('on', back); } renderer.render(scene, view.cam); mir.on = back ? mir.on + 1 : 0; if (mir.on < 3) return;
     const auto = renderer.shadowMap.autoUpdate; if (mir.n++ % 2 === 0 || mir.on === 3) { const c = mir.cam, s = Math.sin(d.yaw), k = Math.cos(d.yaw); const b0 = d.big ? 2.9 : 0.95, h0 = d.big ? 2.6 : 1.05; c.position.set(d.x - s * b0, d.y + h0, d.z - k * b0); c.lookAt(d.x - s * 9, d.y + 0.75, d.z - k * 9); renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(mir.rt); renderer.setClearColor(mir.sky.copy(scene.fog.color), 1); renderer.render(scene, c); renderer.setRenderTarget(null); }
     const r = mir.el.getBoundingClientRect(), q = 5; renderer.autoClear = false; renderer.setScissorTest(true); renderer.setViewport(r.left + q, innerHeight - r.bottom + q, r.width - q * 2, r.height - q * 2); renderer.setScissor(r.left + q, innerHeight - r.bottom + q, r.width - q * 2, r.height - q * 2); renderer.render(mir.scene, mir.flat); renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight); renderer.autoClear = true; renderer.shadowMap.autoUpdate = auto;
   }
   const arrow = homeArrow(scene, view.cam);
-  const panel = buildPanel({ onSkip: RADIO ? () => box.skip() : null, debug: { ...run.debug, bear: () => life.send() }, onReset: () => reset(), onCamera: camera, onStand: stand, onEngine: () => (motor.state === 'off' ? crank() : cut()), onSodas: () => { turbo.s.sodas = Math.round(T.turbo.sodas); } });
+  const panel = buildPanel({ onShow: () => { show.save(); showLabel(); }, onSkip: RADIO ? () => box.skip() : null, debug: { ...run.debug, bear: () => life.send() }, onReset: () => reset(), onCamera: camera, onStand: stand, onEngine: () => (motor.state === 'off' ? crank() : cut()), onSodas: () => { turbo.s.sodas = Math.round(T.turbo.sodas); } });
   // straight to the monster truck grounds and back (only when you are just driving about: on a run you go there yourself)
   const away = () => W.ARENA.inArena(d.x), visit = async () => { if (run.s.mode !== 'free') return; lap.stop(); if (away()) { reset(W.L.start); return; } $('bBowl').textContent = 'ONE MOMENT'; await new Promise((r) => setTimeout(r, 40)); await arena.finish(); if (!d.big) { wanted = 'truck'; ride('truck', true); } reset(W.ARENA.starts.arena); surroundings(9); surroundings(9); };
   const tune = () => { panel.toggle(); document.body.classList.toggle('tuning', panel.open); };
-  const input = buildInput({ onCamera: () => { if (!run.blocked) camera(); }, onReset: () => { if (!run.blocked) reset(); }, onPanel: () => tune(), onMute: () => sound.toggle(), onStand: () => { if (run.s.mode === 'free') stand(); }, onEngine: () => { if (!run.blocked) motor.state === 'off' ? crank() : cut(); }, onSoda: () => { if (!run.blocked) turbo.soda(); }, onSkip: () => box.skip(), onSwap: swap, onRear: rearSteer, onFirst: () => { sound.start(); hooks.plug(); } });
-  for (const [id, fn] of [['bBowl', visit], ['bSwap', swap], ['bRear', rearSteer], ['bCam', camera], ['bReset', () => reset()], ['bTune', () => tune()], ['bSoda', () => { if (!run.blocked) turbo.soda(); }], ['bRadio', () => box.skip()]]) $(id).addEventListener('click', (e) => { fn(); e.currentTarget.blur(); });
+  const input = buildInput({ onCamera: () => { if (!run.blocked) camera(); }, onReset: () => { if (!run.blocked) reset(); }, onPanel: () => tune(), onMute: () => sound.toggle(), onStand: () => { if (run.s.mode === 'free') stand(); }, onEngine: () => { if (!run.blocked) motor.state === 'off' ? crank() : cut(); }, onSoda: () => { if (!run.blocked) turbo.soda(); }, onSkip: () => box.skip(), onSwap: swap, onRear: rearSteer, onShow: () => { if (!run.blocked) showing(); }, radio: RADIO, onFirst: () => { sound.start(); hooks.plug(); } });
+  for (const [id, fn] of [['bBowl', visit], ['bSwap', swap], ['bRear', rearSteer], ['bCam', camera], ['bShow', () => showing()], ['bReset', () => reset()], ['bTune', () => tune()], ['bSoda', () => { if (!run.blocked) turbo.soda(); }], ['bRadio', () => box.skip()]]) $(id).addEventListener('click', (e) => { fn(); e.currentTarget.blur(); });
 
   // ---------------------------------------------------------------- size, and staying smooth
   // The picture is drawn at the screen's own sharpness up to a cap; if frames run long for a while it drops a step.
   let ratio = Math.min(devicePixelRatio || 1, phone ? 1.6 : 1.75), slow = 0, aspect = 1;
-  function size() { const w = innerWidth, h = innerHeight; aspect = w / h; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); fx.setScale(h * ratio * 0.9); }
+  function size() { const w = innerWidth, h = innerHeight; aspect = w / h; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); fx.setScale(h * ratio * 0.9); fireworks.setScale(h * ratio * 0.9); }
   addEventListener('resize', size); size();
 
   const stats = { fps: 0, ms: 0, worst: 0, frames: 0, t0: performance.now(), work: 0, long: 0 }, texel = HALF * 2 / SH, snap = new THREE.Vector3(), sq = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), SUN), sqi = sq.clone().invert();
-  function tick(dt) {
-    time += dt; const inp = input.read(dt); run.before(dt, inp);
+  function tick(real) {
+    const dt = show.time(real); time += dt; const inp = input.read(dt); run.before(dt, inp);
     if (inp.script && motor.state === 'off' && !run.blocked) motor.state = 'on'; else if (motor.state === 'stalled' && (motor.t -= dt) <= 0) { motor.state = 'off'; crank(); } else if (motor.state === 'pulling' && (motor.t -= dt) <= 0) motor.state = 'on'; else if (motor.state === 'off' && motor.begun && inp.gas > 0.5 && motor.gas <= 0.5) crank();       // (press the gas again to pull the cord again)
+    { const honk = !!(d.big && inp.horn); if (honk !== honked) { honked = honk; sound.horn(honk); if (honk) { life.startle(); cheer(0.55); } } }
     motor.gas = inp.gas; inp.dead = motor.state !== 'on'; inp.seized = motor.state === 'stalled';
     const lit = turbo.s.held; turbo.step(dt, inp.turbo, !inp.dead, d); if (d.big && turbo.s.held && !lit) { sound.v8?.nitro(); shake(4.2); rumble(0.8, 200); } inp.boost = turbo.s.boost; if (inp.turbo) inp.gas = 1;
     const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n;
     for (let i = 0; i < n; i++) { if (d.big) { junk.mount(d); monster.step(h, inp); } else drive.step(h, inp); junk.step(d, h); } if (d.big) trample();
     d.boost = turbo.s.boost; props.update(dt, d);
-    box.update(dt, d, turbo.s.boost); if (d.big) { truck.inside.visible = view.c.mode === 'A'; truck.update(d, dt, turbo.s, motor.state === 'on'); } else kart.update(d, W, dt, turbo.s, T.turbo.shudder);
+    box.update(dt, d, turbo.s.boost); if (d.big) { truck.inside.visible = view.c.mode === 'A' || !!view.c.show; truck.update(d, dt, turbo.s, motor.state === 'on'); } else kart.update(d, W, dt, turbo.s, T.turbo.shudder);
     { const tb = turbo.s, kart = rig(); kart.group.updateMatrixWorld(true);
       if (d.big) { if (tb.boost > 0.2) { const up = truck.point('stack1', V2).clone(), cp = Math.cos(d.pitch); up.set(-Math.sin(d.yaw) * 0.2 * cp - Math.sin(d.yaw) * Math.sin(d.pitch), cp - 0.2 * Math.sin(d.pitch), -Math.cos(d.yaw) * 0.2 * cp - Math.cos(d.yaw) * Math.sin(d.pitch)); for (let k = 0; k < 4; k++) { const p = truck.point(`stack${k}`, V); fx.nitro(k, p.x, p.y, p.z, up.x, up.y, up.z, d.vx, d.vz, tb.boost, dt); } } }
       else if (tb.boost > 0.35) { const p = kart.point('exhaust', V); fx.flame(p.x, p.y, p.z, d.vx * 0.12 - Math.sin(d.yaw), d.vz * 0.12 - Math.cos(d.yaw), tb.boost, dt); }
@@ -203,7 +219,7 @@ async function boot() {
       }
     });
     if (d.berm > 0.25 && !d.air && d.speed > 5) { const b = W.bermAt(d.x, d.z); if (b) { const wx = d.x + b.nx * 0.6, wz = d.z + b.nz * 0.6; fx.roost(wx, W.heightAt(wx, wz), wz, b.nx, b.nz, d.vx, d.vz, d.berm * Math.min(1, d.speed / 12) * (0.35 + 0.65 * Math.min(1, b.t)), dt); } }
-    fx.update(dt); sound.update(d, dt, motor.state === 'on', turbo.s, { area: area === 'arena' ? 'yard' : area === 'stadium' || area === 'tunnel' ? 'quarry' : area, crowd: area === 'stadium' ? 1 : area === 'tunnel' ? 0.6 : area === 'arena' ? 0.32 * Math.min(1, Math.max(0, (d.x - 165) / 30)) : 0, brush: north.brush, creek: d.z < -28 && d.z > -135 ? creekDist(d.x, d.z) : 99 }); view.update(d, dt, aspect, turbo.s);
+    show.update(dt, real); fireworks.update(dt); fx.update(dt); sound.update(d, dt, motor.state === 'on', turbo.s, { area: area === 'arena' ? 'yard' : area === 'stadium' || area === 'tunnel' ? 'quarry' : area, crowd: area === 'stadium' ? 1 : area === 'tunnel' ? 0.6 : area === 'arena' ? 0.32 * Math.min(1, Math.max(0, (d.x - 165) / 30)) : 0, brush: north.brush, creek: d.z < -28 && d.z > -135 ? creekDist(d.x, d.z) : 99 }); view.update(d, dt, aspect, turbo.s);
     reveal.update(dt); surroundings(dt); if (reveal.s.dim !== 1) renderer.toneMappingExposure *= reveal.s.dim; life.update(dt, W.ARENA.inArena(d.x) ? 'quarry' : area, run.inRun || run.s.mode === 'free'); flag.update(dt, d); dash(dt); run.after(dt); arena.update(dt, d, view.cam); lap.update(dt, run.inRun || run.s.mode === 'free'); arrow(run.inRun ? run.way() : null, d, time, dt);
     if (run.s.mode === 'laundry' && Math.random() < dt * 15) { const x = -6.45 + Math.random() * 0.45; fx.drip(x, 0.72, -4.8); if (Math.random() < 0.4) sound.drip(); }
     // the sun's shadow box follows the kart, a whole shadow pixel at a time so edges do not crawl
@@ -233,7 +249,7 @@ async function boot() {
   }
 
   // for tests and for poking at it from the console
-  const api = window.KART = { game: run, life, reveal, caps, box, ui, cfg, hooks, d, T, W, drive, props, view, input: input.inp, renderer, stats, sound, north, flag, NORTH, arena, lap, visit, motor, turbo, fx, kart, reset, stand, held: false, truck, monster, junk, ride, swap, rearSteer, get vehicle() { return vehicle; },
+  const api = window.KART = { game: run, life, reveal, caps, box, ui, cfg, hooks, d, T, W, drive, props, view, input: input.inp, renderer, stats, sound, north, flag, NORTH, arena, lap, visit, motor, turbo, fx, kart, reset, stand, held: false, truck, monster, junk, houses, show, fireworks, ride, swap, rearSteer, get vehicle() { return vehicle; },
     get area() { return area; }, get ratio() { return ratio; },
     // run it by hand, frame by frame: hold(), then run(seconds, { steer, gas, brake, hand } or a function of time)
     hold() { api.held = true; }, run(secs, script, fps = 60) { const n = Math.round(secs * fps); for (let i = 0; i < n; i++) { input.inp.script = typeof script === 'function' ? script(i / fps, d) : script; tick(1 / fps); } draw(); return { x: d.x, z: d.z, speed: d.speed, beta: d.beta, air: d.air, surf: d.surf, mud: d.mud }; },

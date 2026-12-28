@@ -131,7 +131,8 @@ export function buildJunk(scene, { T, on = {} }) {
             c.x -= q.nx * q.depth; c.z -= q.nz * q.depth; if (rel > 0) { shoved(c, -q.nx, -q.nz, q.px, q.pz, rel * 0.96); const back = rel * 0.13 / c.S.heavy / T.truck.weight; d.vx += q.nx * back; d.vz += q.nz * back; if (rel > 1.2 && c.cool <= 0) { c.cool = 0.25; on.shove?.(rel, q.px, c.y + 0.6, q.pz); } } c.awake = true; c.by = d;
           }
         } else for (const o of [0.55, -0.55]) {
-          const x = d.x + sy * o, z = d.z + cy * o, q = inside(c, x, z, 0.5); if (!q || d.y > c.y + tall(c, 0, 0) - 0.15) continue; d.x += q.nx * q.depth; d.z += q.nz * q.depth; const vn = (d.vx - c.vx) * q.nx + (d.vz - c.vz) * q.nz;
+          const x = d.x + sy * o, z = d.z + cy * o, q = inside(c, x, z, 0.5); if (!q || d.y > c.y + tall(c, 0, 0) - (c.spot.show ? 0.6 : 0.15)) continue;          // (the stadium's jumps: a kart that skims the roofs gets over)
+          d.x += q.nx * q.depth; d.z += q.nz * q.depth; const vn = (d.vx - c.vx) * q.nx + (d.vz - c.vz) * q.nz;
           if (vn < 0) { d.vx -= 1.3 * vn * q.nx; d.vz -= 1.3 * vn * q.nz; d.vx *= 0.95; d.vz *= 0.95; d.w += clamp((cy * q.nx - sy * q.nz) * -o * -vn * 0.7, -3, 3); shoved(c, -q.nx, -q.nz, q.px, q.pz, -vn * 0.07); if (vn < -0.8) on.kart?.(-vn, q.px, q.pz); }
         }
       }

@@ -48,7 +48,7 @@ function birdShapes() {
 }
 
 export function buildLife(scene, { T, d, sound, fx, phone, on }) {
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true }), root = new THREE.Group(); scene.add(root); let time = 0, area = 'yard';
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true }), root = new THREE.Group(); scene.add(root); let time = 0, scared = 0, area = 'yard';
   const mesh = (g, parent, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(g, mat); m.castShadow = true; m.position.set(x, y, z); parent.add(m); return m; };
   const gone = (o) => Math.hypot(o.x - d.x, o.z - d.z), hits = [];
   // where the kart is headed: a spot `far` metres on (along the trail when it is on it, else straight ahead), `side` metres off to one side
@@ -141,7 +141,7 @@ export function buildLife(scene, { T, d, sound, fx, phone, on }) {
     // the ones on the ground: up they go when you come
     const F = flockAt; F.t += dt; const far = Math.hypot(F.x - d.x, F.z - d.z);
     if (F.t > 0 && !F.on && show && area !== 'quarry') { const p = ahead(26 + R() * 22, (R() - 0.5) * 3); F.t = -0.7; if (Math.hypot(p.x - d.x, p.z - d.z) > 20 && clear(p.x, p.z, 1.2)) { F.x = p.x; F.z = p.z; F.on = true; F.up = false; for (const b of land) Object.assign(b, { x: p.x + b.off[0], z: p.z + b.off[1], st: 'peck', yaw: R() * 6.28 }); } }
-    if (F.on && !F.up && far < 9 + d.speed * 0.35) { F.up = true; F.t = 0; sound.flutter?.(0.9); on.birds?.(); land.forEach((b) => { const a = Math.atan2(b.x - d.x, b.z - d.z) + (R() - 0.5) * 1.6, v = 5 + R() * 3 + d.speed * 0.35; b.st = 'fly'; b.vx = Math.sin(a) * v; b.vz = Math.cos(a) * v; b.vy = 3.6 + R() * 2.4; b.t = R() * 0.12; }); }
+    if (F.on && !F.up && (far < 9 + d.speed * 0.35 || (time < scared && far < 45))) { F.up = true; F.t = 0; sound.flutter?.(0.9); on.birds?.(); land.forEach((b) => { const a = Math.atan2(b.x - d.x, b.z - d.z) + (R() - 0.5) * 1.6, v = 5 + R() * 3 + d.speed * 0.35; b.st = 'fly'; b.vx = Math.sin(a) * v; b.vz = Math.cos(a) * v; b.vy = 3.6 + R() * 2.4; b.t = R() * 0.12; }); }
     if (F.on && ((F.up && F.t > 4.5) || (!F.up && far > 60) || !show)) { F.on = false; F.t = -1 - R() * 4; }
     land.forEach((b, k) => {
       const i = nSky + k; if (!F.on) { bodies.setMatrixAt(i, HID); wings.setMatrixAt(i * 2, HID); wings.setMatrixAt(i * 2 + 1, HID); return; }
@@ -208,5 +208,7 @@ export function buildLife(scene, { T, d, sound, fx, phone, on }) {
     stepBirds(dt); stepBear(dt, live);
   }
   function reset() { for (const o of [...deer, ...squirrels]) { o.st = 'away'; o.g.visible = false; o.t = R(); } bear.st = 'away'; bear.g.visible = false; crumbs.length = 0; center.x = d.x + Math.sin(d.yaw) * 22; center.z = d.z + Math.cos(d.yaw) * 22; flockAt.on = false; flockAt.t = -1; later(); }
-  return { update, reset, send: () => send(true), deer, squirrels, bear, birds: land, flock: flockAt, putDeer, get behind() { return bear.st === 'chase' || (bear.st === 'puff' && bear.t < 1.6 && bear.y > -99); } };
+  // a monster truck's horn: everything with ears leaves
+  function startle() { scared = time + 0.15; for (const o of deer) if (T.life.deer && (o.st === 'graze' || o.st === 'stare') && gone(o) < 50) runFrom(o, false); for (const o of squirrels) if (T.life.squirrels && o.st === 'sit' && gone(o) < 40) dash(o); }
+  return { update, reset, startle, send: () => send(true), deer, squirrels, bear, birds: land, flock: flockAt, putDeer, get behind() { return bear.st === 'chase' || (bear.st === 'puff' && bear.t < 1.6 && bear.y > -99); } };
 }

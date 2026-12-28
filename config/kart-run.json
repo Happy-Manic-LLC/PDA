@@ -5,7 +5,7 @@
     "A dare: id (its own name), area (yard, street, woods, quarry or anywhere: each list comes from more than one), cap (what is printed in the cap, a slash is a line break: up to 3 lines of 9 characters prints big, up to 4 lines of 13 prints small), list (the short form on the checklist), on (what counts, see below), n (how many, 1 if left out).",
     "how: count (the usual), most (one go has to reach n: a speed, a time in the air), add (seconds that add up to n), each (n different ones). turbo: true = only with the turbo on.",
     "on: smash:gnome smash:flamingo smash:mailbox smash:can smash:picket smash:chair smash:ball smash:ladder smash:gate smash:sapling smash:stone smash:fence (wooden) smash:link (the quarry's), deer (hitting one), bear (outrunning it), bear:bowled, squirrel (a near miss), laundry (a thing off the line), swing, hit:pool hit:truck hit:conveyor, over:creek over:pond over:shed (in the air), jump:yard jump:log jump:quarry jump:small, berm (any), berm:big left, top (the top of a hill climb), pile (a gravel pile), in:creek in:pond, mud (how dirty the kart is, 0 to 1), air (seconds), speed (mph), speed:street, drift drift:street drift:clearing (seconds), cap, gold, combo (the multiplier), soda, blow (overheating the engine).",
-    "lines: what the cap writer says at certain moments. first = before the very first run, done = all three dares finished, missed = you did not make it home, gold = the first gold cap. bear: what is shouted when it turns up (under BEAR!) and when it catches you (big line, small line)."
+    "lines: what the cap writer says at certain moments. first = before the very first run, done = all three dares finished, missed = you did not make it home, gold = the first gold cap. houses: what is shouted when the truck goes into a house (in), out the other side (through) and when most of the roof is down (down), as big line, small line, for the neighbours' (theirs) and your own (ours). A dare can listen for: house. bear: what is shouted when it turns up (under BEAR!) and when it catches you (big line, small line)."
   ],
   "bear": { "seen": "DRIVE.", "caught": ["MAULED", "A LITTLE"] },
   "arena": {
@@ -14,6 +14,18 @@
     "first": ["A LAP!", "SLOWEST EVER. ALSO FASTEST."],
     "best": ["NEW BEST!", "THE CROWD SPILLED ITS SODA"],
     "lap": ["MY GRANDPA IS FASTER. SORRY.", "THAT WAS A LAP, TECHNICALLY", "THE BUS WAS FASTER. I LIED.", "AGAIN. WITH FEELING."]
+  },
+  "houses": {
+    "theirs": {
+      "in": [["KNOCK KNOCK", "THEY HAD A DOOR. I LIKE YOURS."], ["HOUSE CALL", "WIPE YOUR FEET, ANIMAL. SORRY."], ["OPEN HOUSE", "NOW IT IS"]],
+      "through": [["SHORTCUT", "THE STREET WAS RIGHT THERE"], ["OUT THE BACK", "YOU MISSED THE KITCHEN. KIDDING."]],
+      "down": [["FIXER-UPPER", "GOOD BONES. HAD."], ["OPEN PLAN", "VERY MODERN. SORRY, TODD."]]
+    },
+    "ours": {
+      "in": [["YOU LIVE HERE", "YOU ABSOLUTE LEGEND. I MEAN IDIOT."], ["HONEY, I'M HOME", "THERE IS A GARAGE. I DREW IT."]],
+      "through": [["YOUR OWN HOUSE", "BOLD. DUMB. I'M SORRY. DUMB."]],
+      "down": [["SLEEP OUTSIDE", "YOU EARNED IT. TAKE MY COAT."]]
+    }
   },
   "lines": {
     "first": "YOU GOT / A KART. / I GOT / A STAPLER.",

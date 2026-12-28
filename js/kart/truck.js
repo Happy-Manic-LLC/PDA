@@ -169,6 +169,10 @@ export function buildTruck(renderer) {
     P.box(0.7, 0.05, 0.62, D, [0, hy + 0.32, 1.42]); for (const x of [-0.3, -0.1, 0.1, 0.3]) for (const z of [1.22, 1.62]) P.cyl(0.018, 0.018, 0.12, C, [x, hy + 0.36, z], 5);
     for (const x of [-0.325, 0, 0.325]) { P.cyl(0.165, 0.165, 0.86, C, [x, hy + 0.5, 1.44, Math.PI / 2, 0, 0], 18); P.add(new THREE.TorusGeometry(0.15, 0.03, 7, 18), '#f4f6f8', place(x, hy + 0.5, 1.88)); P.add(new THREE.TorusGeometry(0.166, 0.012, 5, 16), D, place(x, hy + 0.5, 1.24)); P.add(new THREE.SphereGeometry(0.163, 14, 7), C, place(x, hy + 0.5, 1.01)); }
     P.cyl(0.075, 0.075, 0.26, C, [0, hy + 0.17, 2.1, Math.PI / 2, 0, 0], 12);
+    // the air horn: four trumpets on the roof, the longest in the middle
+    { const bell = (l, r) => { const v = [[0.02, 0], [0.024, l * 0.5], [0.034, l * 0.78], [r * 0.62, l * 0.93], [r, l], [r * 0.93, l - 0.004], [0.03, l * 0.8]].map(([a, b]) => new THREE.Vector2(a, b)); return new THREE.LatheGeometry(v, 16).rotateX(Math.PI / 2); };
+      for (const [x, l, r] of [[-0.31, 0.62, 0.075], [-0.105, 0.86, 0.095], [0.105, 0.76, 0.088], [0.31, 0.54, 0.07]]) { const y = topY(x, -0.5) + 0.12; P.add(bell(l, r), C, place(x, y, -0.86)); P.cyl(0.04, 0.04, 0.07, D, [x, y, -0.89, Math.PI / 2, 0, 0], 10); for (const z of [-0.78, -0.4]) P.box(0.03, 0.12, 0.05, D, [x, y - 0.05, z]); }
+      P.box(0.78, 0.035, 0.05, D, [0, topY(0, -0.78) + 0.05, -0.78]); }
     // the stacks: one row, straight up and a little back, the middle two taller
     for (const [x, l] of [[-0.6, 1.02], [-0.2, 1.24], [0.2, 1.3], [0.6, 1.08]]) { const y0 = topY(x, -2.12) - 0.04, m = place(x, y0, -2.12, -0.2, 0, 0), put = (g, c, y) => P.add(g, c, m.clone().multiply(place(0, y, 0))); put(new THREE.CylinderGeometry(0.135, 0.15, 0.09, 12), D, 0.03); put(new THREE.CylinderGeometry(0.1, 0.12, 0.12, 12), C, 0.12); put(new THREE.CylinderGeometry(0.083, 0.083, l, 14, 1, true), C, 0.1 + l / 2); put(new THREE.TorusGeometry(0.08, 0.012, 5, 14).rotateX(Math.PI / 2), '#f4f6f8', 0.1 + l); put(new THREE.CylinderGeometry(0.072, 0.072, 0.02, 10), '#070605', 0.05 + l); }
     // the headers, either side of the engine under the floor

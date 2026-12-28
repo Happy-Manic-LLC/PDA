@@ -8,8 +8,8 @@ const turn = (a, b, t) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d 
 
 export function buildCam(T, canopyFade) {
   const cam = new THREE.PerspectiveCamera(60, 1, 0.06, 340);
-  const c = { mode: 'A', yaw: 0, pitch: 0, x: 0, y: 0, z: 0, fixed: null, sway: 0, roll: 0, bank: 0, fast: 0, jolt: 0, joltV: 0, shake: 0, boost: 0, blend: 1 };
-  const eye = new THREE.Vector3(), at = new THREE.Vector3(), up = new THREE.Vector3(), eye0 = new THREE.Vector3(), q0 = new THREE.Quaternion(), hits = [];
+  const c = { mode: 'A', show: null, yaw: 0, pitch: 0, x: 0, y: 0, z: 0, fixed: null, sway: 0, roll: 0, bank: 0, fast: 0, jolt: 0, joltV: 0, shake: 0, boost: 0, blend: 1 };
+  const eye = new THREE.Vector3(), at = new THREE.Vector3(), up = new THREE.Vector3(), eye0 = new THREE.Vector3(), fov0 = { v: 60 }, q0 = new THREE.Quaternion(), hits = [];
   let near = 1, time = 0;
   function update(d, dt, aspect, tb = null) {
     time += dt; if (tb) { c.boost += (tb.boost - c.boost) * ease(tb.boost > c.boost ? 5 : 2.5, dt); c.shake = Math.max(c.shake, tb.near * 0.28 * T.turbo.shudder * T.cam.shake); }
@@ -48,9 +48,11 @@ export function buildCam(T, canopyFade) {
       cam.fov = (B.fov + (c.fast * 5 + c.boost * 9) * T.cam.pull) * (tall ? 1.08 : 1);
     }
     cam.up.copy(up); cam.position.copy(eye); cam.position.x += jx; cam.lookAt(at); c.bank += ((d.air ? 0 : d.roll * d.berm) - c.bank) * ease(6, dt); cam.rotateZ(c.mode === 'A' ? -c.roll + c.bank * 0.42 * T.cam.lean : big ? -c.roll * 0.3 + d.roll * 0.7 : -c.roll * 0.8 + d.roll * 0.55 - d.r * 0.5);
-    if (c.blend < 1) { c.blend = Math.min(1, c.blend + dt * 2.2); const k = c.blend * c.blend * (3 - 2 * c.blend); cam.position.lerpVectors(eye0, cam.position, k); cam.quaternion.slerpQuaternions(q0, cam.quaternion.clone(), k); }
+    if (c.blend < 1) { c.blend = Math.min(1, c.blend + dt * 2.2); const k = c.blend * c.blend * (3 - 2 * c.blend); cam.position.lerpVectors(eye0, cam.position, k); cam.quaternion.slerpQuaternions(q0, cam.quaternion.clone(), k); cam.fov = fov0.v + (cam.fov - fov0.v) * k; }
+    // the show-off camera has it (showoff.js): it stands beside the jump and turns to follow
+    if (c.show) { cam.position.copy(c.show.eye); cam.position.x += jx * 1.4; cam.position.y += Math.sin(time * 73) * c.shake * 0.07; cam.up.set(0, 1, 0); cam.lookAt(c.show.at); cam.fov = c.show.fov * (tall ? 1.55 : 1); }
     // you really need to go: the whole view squirms. And a fixed shot, for the clothesline
-    if (c.sway > 0) cam.rotateZ(Math.sin(time * 4.3) * 0.02 * (0.4 + c.sway));
+    if (c.sway > 0 && !c.show) cam.rotateZ(Math.sin(time * 4.3) * 0.02 * (0.4 + c.sway));
     if (c.fixed) { const f = c.fixed; f.t = (f.t || 0) + dt; cam.position.set(f.eye[0] + f.t * f.move[0], f.eye[1] + f.t * f.move[1], f.eye[2] + f.t * f.move[2]); cam.up.set(0, 1, 0); cam.lookAt(...f.at); cam.fov = f.fov * (tall ? 1.45 : 1); }
     cam.aspect = aspect; cam.updateProjectionMatrix();
     // leaves right in front of the camera fade
@@ -60,7 +62,9 @@ export function buildCam(T, canopyFade) {
   return {
     cam, c, update,
     snap(d) { c.yaw = d.yaw; c.x = d.x; c.y = d.y; c.z = d.z; c.roll = c.jolt = c.joltV = c.shake = c.fast = 0; c.blend = 1; near = 1; },
-    toggle() { eye0.copy(cam.position); q0.copy(cam.quaternion); c.blend = 0; c.mode = c.mode === 'A' ? 'B' : 'A'; return c.mode; },
+    // back from the show-off camera to your own (cut: at once)
+    back(cut) { if (!c.show) return; c.show = null; if (cut) return; eye0.copy(cam.position); q0.copy(cam.quaternion); fov0.v = cam.fov; c.blend = 0; },
+    toggle() { eye0.copy(cam.position); q0.copy(cam.quaternion); fov0.v = cam.fov; c.blend = 0; c.mode = c.mode === 'A' ? 'B' : 'A'; return c.mode; },
     kick(p) { const v = Math.max(0, p - 2.2) * T.cam.shake; c.joltV -= Math.min(5, v * 0.75); c.shake = Math.min(2.2, c.shake + v * 0.24); },
   };
 }

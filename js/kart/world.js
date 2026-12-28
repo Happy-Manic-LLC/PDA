@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { Parts, place, hipRoof, gableRoof, canvasTex, rng } from './mesh.js';
 import { climbing, bermAt as northBerm, init as northInit, heightN, surfN, cliff, trail, TW, N as NORTH, areaOf as areaN, starts } from './north.js';
 import * as ARENA from './arena.js';
+import { planHouse, windowBoxes, doorBoxes } from './houses.js';
 
 export const GRASS = 0, DIRT = 1, MUD = 2, CONCRETE = 3, STREET = 4, PUDDLE = 5;
 export const SURF_NAMES = ['grass', 'dirt', 'mud', 'concrete', 'street', 'puddle', 'trail', 'leaves', 'creek', 'gravel', 'rock', 'roots'];
@@ -139,6 +140,7 @@ function segDist(pts, closed, x, z) {
   }
 }());
 
+const floors = [];          // the houses' own floors
 const inRect = (r, x, z) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1;
 const drives = [];          // every driveway (ours and the neighbours'), for the surface and the curb cuts
 drives.push(L.driveway, { x0: L.garage.x0, x1: L.garage.x1, z0: L.garage.z0, z1: L.garage.z1 });      // (and the garage floor)
@@ -154,6 +156,7 @@ export function surfAt(x, z) {
   if ((z >= L.sidewalk.z0 && z <= L.sidewalk.z1) || (z >= L.sidewalkF.z0 && z <= L.sidewalkF.z1)) return CONCRETE;
   for (const r of drives) if (inRect(r, x, z)) return CONCRETE;
   if (inRect(L.walk, x, z)) return CONCRETE;
+  if ((z > -1 && z < 11) || (z > 44 && z < 53)) for (const r of floors) if (inRect(r, x, z)) return CONCRETE;      // (indoors, once there is a hole to get in by)
   const i = Math.floor((x - G.x0) / G.res), j = Math.floor((z - G.z0) / G.res);
   if (i >= 0 && j >= 0 && i < G.nx && j < G.nz) return gSurf[j * G.nx + i];
   return GRASS;
@@ -208,8 +211,9 @@ function addCollider(c) {
     for (let j = Math.floor((c.z - R) / CELL); j <= Math.floor((c.z + R) / CELL); j++) {
       const k = key(i, j); if (!hash.has(k)) hash.set(k, []); hash.get(k).push(c);
     }
+  return c;
 }
-export function boxCollider(x, z, hx, hz, a = 0, kind = 'wall', top = 40) { addCollider({ type: 'box', x, z, hx, hz, c: Math.cos(a), s: Math.sin(a), kind, top }); }
+export function boxCollider(x, z, hx, hz, a = 0, kind = 'wall', top = 40) { return addCollider({ type: 'box', x, z, hx, hz, c: Math.cos(a), s: Math.sin(a), kind, top }); }
 export function circleCollider(x, z, r, kind = 'wall', top = 40) { addCollider({ type: 'circle', x, z, r, kind, top }); }
 // a wall along a line from a to b, t thick
 function lineCollider(ax, az, bx, bz, t, kind) {
@@ -229,7 +233,7 @@ export function collide(x, z, r, out = [], y) {
       for (const c of list) {
         if (_seen.has(c)) continue; _seen.add(c);
         if (y !== undefined && y > c.top) continue;            // flying over it
-        if (c.soft?.flat) continue;
+        if (c.soft?.flat || c.bay?.open) continue;          // (squashed flat, or a hole in a wall)
         if (c.type === 'circle') {
           const dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz);
           if (d < r + c.r) out.push({ nx: d ? dx / d : 1, nz: d ? dz / d : 0, depth: r + c.r - d, kind: c.kind, c });
@@ -306,6 +310,8 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
 
   // a thing of its own mesh, that can be flattened: `draw` builds it, and the colliders it makes belong to it
   const soft = (kind, x, z, draw) => { const P = new Parts(), s = { kind, x, z, flat: false, k: 1, v: 0 }; making = s; draw(P); making = null; s.mesh = P.mesh(mat); scene.add(s.mesh); softs.push(s); return s; };
+  // a house: whole, in a mesh of its own, with a collider for every bit of wall. houses.js breaks it
+  out.houses = []; const home = (o) => { const P = new Parts(); house(P, o); o.i = out.houses.length; planHouse(o, boxCollider); o.mesh = P.mesh(mat); scene.add(o.mesh); floors.push(o); out.houses.push(o); return o; };
   const near = new Parts(), far = new Parts(), yard = new Parts(), canopy = new Parts(), canopyFar = new Parts();
 
   // curbs: a long concrete edge each side, cut down at every driveway
@@ -325,22 +331,17 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
     }
     boxCollider(sx + Math.sign(sx) * 0.5, (L.curbN + L.curbF) / 2 + 10, 0.6, 30, 0, 'wood');
   }
-  boxCollider(-4, 47.5, 166, 0.6, 0, 'wall');           // the far edge of the world, behind the houses across the street
 
   // our house, its garage, the front door, the windows, the bushes and the flower beds
-  house(yard, { ...L.house, brick: true, H: 2.9, roof: '#75513f', side: 1, door: -7.9, windows: [-20.5, -15.6, -11.7, -4.2, 0.6] });
+  // (its right-hand end is the garage's wall as well: that one does not break)
+  home({ ...L.house, ours: true, solidEnd: true, brick: true, H: 2.9, roof: '#75513f', side: 1, door: -7.9, windows: [-20.5, -15.6, -11.7, -4.2, 0.6], back: [-21, -16.5, -4, 1.2], backDoor: -10.4 });
   garage(yard, L.garage, '#95574a');
-  for (const x of [-21, -16.5, -4, 1.2, 9.5]) { yard.box(1.35, 1.1, 0.08, '#f4f1ea', [x, 1.65, L.house.z0 - 0.03]); yard.box(1.15, 0.9, 0.1, '#3a5168', [x, 1.65, L.house.z0 - 0.05]); yard.box(0.05, 0.9, 0.12, '#f4f1ea', [x, 1.65, L.house.z0 - 0.06]); }
-  yard.box(2.2, 2.15, 0.08, '#f4f1ea', [-10.4, 1.08, L.house.z0 - 0.03]); for (const s of [-0.5, 0.5]) yard.box(0.9, 1.95, 0.1, '#3a5168', [-10.4 + s, 1.05, L.house.z0 - 0.05]);
-  boxCollider((L.house.x0 + L.house.x1) / 2, (L.house.z0 + L.house.z1) / 2, (L.house.x1 - L.house.x0) / 2, (L.house.z1 - L.house.z0) / 2, 0, 'wall');
+  for (const x of [9.5]) { yard.box(1.35, 1.1, 0.08, '#f4f1ea', [x, 1.65, L.house.z0 - 0.03]); yard.box(1.15, 0.9, 0.1, '#3a5168', [x, 1.65, L.house.z0 - 0.05]); yard.box(0.05, 0.9, 0.12, '#f4f1ea', [x, 1.65, L.house.z0 - 0.06]); }
   { const g = L.garage, w = g.x1 - g.x0, side = 1.1; boxCollider(g.x1 - 0.11, (g.z0 + g.z1) / 2, 0.13, (g.z1 - g.z0) / 2, 0, 'wall'); boxCollider((g.x0 + g.x1) / 2, g.z0 + 0.35, w / 2, 0.45, 0, 'wall'); for (const x of [g.x0 + side / 2, g.x1 - side / 2]) boxCollider(x, g.z1 - 0.11, side / 2, 0.14, 0, 'wall'); }
-  for (let x = -23.2; x < 4.5; x += 1.25) {
-    if (Math.abs(x + 7.9) < 1.2) continue;
-    const pink = R() < 0.3;
-    bush(yard, x, 11.55 + R() * 0.2, 0.45 + R() * 0.2, pink, R);
+  for (let k = 0, x = -23.2; k < 8; k++) {               // the front bushes, a few at a time: the truck flattens what it drives over
+    const a = L.house.x0 + k * 3.65625, b = a + 3.65625; soft('bush', (a + b) / 2, 11.5, (P) => { for (; x < Math.min(4.5, b); x += 1.25) { if (Math.abs(x + 7.9) < 1.2) continue; const pink = R() < 0.3; bush(P, x, 11.55 + R() * 0.2, 0.45 + R() * 0.2, pink, R); } boxCollider((a + b) / 2, 11.5, (b - a) / 2, 0.45, 0, 'bush'); }).half = (b - a) / 2;
   }
   yard.box(L.house.x1 - L.house.x0, 0.05, 1.1, '#5b3a26', [(L.house.x0 + L.house.x1) / 2, 0.02, 11.55]);          // the mulch bed
-  boxCollider((L.house.x0 + L.house.x1) / 2, 11.5, (L.house.x1 - L.house.x0) / 2, 0.45, 0, 'bush');
   yard.box(1.6, 0.18, 0.6, '#bdb3a3', [-7.9, 0.09, 11.25]); yard.box(1.6, 0.18, 0.4, '#bdb3a3', [-7.9, 0.3, 11.1]);    // the front step
   // the garden hose reel by the garage
   yard.cyl(0.32, 0.32, 0.16, '#2f6b33', [4.4, 0.45, 11.25, Math.PI / 2, 0, 0], 16); yard.box(0.08, 0.9, 0.08, '#56575a', [4.4, 0.45, 11.25]);
@@ -381,24 +382,24 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
   const colours = [['#e8e1d0', '#5a5f66'], ['#c9d6dc', '#59504a'], ['#efe3b8', '#6a4b3a'], ['#d8c3a5', '#4e555d'], ['#bcd0b5', '#5d4b44'], ['#e6d2d2', '#555a61'], ['#d7d7cf', '#6b4a36']];
   nearHouses.forEach((cx, i) => {
     const [wall, roof] = colours[i % colours.length];
-    house(near, { x0: cx - 6.5, x1: cx + 6.5, z0: -1, z1: 8.0, wall, H: 2.8, roof, side: 1, door: cx - 2, windows: [cx - 4.6, cx + 0.4], garage: cx + 4.2 });
-    boxCollider(cx, 3.5, 6.5, 4.5, 0, 'wall');
+    home({ x0: cx - 6.5, x1: cx + 6.5, z0: -1, z1: 8.0, wall, H: 2.8, roof, side: 1, door: cx - 2, windows: [cx - 4.6, cx + 0.4], garage: cx + 4.2 });
     prop('mailbox', cx + 1.6, 20.55, 0); prop('can', cx + 6.9, 20.6, R() * 6); prop('can', cx + 7.75, 20.62, R() * 6);
     if (i % 2 === 0) { prop('gnome', cx - 3.5, 13.5 + R() * 2, R() * 6); prop('flamingo', cx - 1, 15 + R(), R() * 6); prop('flamingo', cx - 0.3, 15.6 + R(), R() * 6); }
     else { prop('gnome', cx - 4.4, 14 + R() * 2, R() * 6); prop('gnome', cx + 0.5, 13 + R() * 2, R() * 6); }
     for (const [bx, r, pink, cr] of [[cx - 5.5, 0.6, false, 0.5], [cx - 3.2, 0.55, true, 0.45], [cx + 1.2, 0.6, false, 0.5]]) soft('bush', bx, 8.7, (P) => { bush(P, bx, 8.7, r, pink, R); circleCollider(bx, 8.7, cr, 'bush'); });
   });
+  const low = (a, b) => { const n = Math.max(1, Math.round((b - a) / 9)), w = (b - a) / n; for (let k = 0; k < n; k++) { const x = a + (k + 0.5) * w; soft('bush', x, 45.2, (P) => { P.box(w, 1.2, 0.9, '#4f7a30', [x, 0.6, 45.2], 0.05); boxCollider(x, 45.1, w / 2, 0.55, 0, 'bush'); }).half = w / 2; } };
   farHouses.forEach((cx, i) => {
     const [wall, roof] = colours[(i + 3) % colours.length];
-    house(far, { x0: cx - 6.5, x1: cx + 6.5, z0: 44, z1: 53, wall, H: 2.8, roof, side: -1, door: cx - 1.5, windows: [cx - 4.6, cx + 0.8], garage: cx + 4.2 });
+    home({ x0: cx - 6.5, x1: cx + 6.5, z0: 44, z1: 53, wall, H: 2.8, roof, side: -1, door: cx - 1.5, windows: [cx - 4.6, cx + 0.8], garage: cx + 4.2 });
     prop('mailbox', cx + 1.4, 30.6, Math.PI); prop('can', cx + 6.9, 30.65, R() * 6); prop('can', cx + 7.7, 30.6, R() * 6);
     if (i % 3 === 0) prop('gnome', cx - 3, 38 + R() * 3, R() * 6); else if (i % 3 === 1) { prop('flamingo', cx - 2, 37, R() * 6); prop('flamingo', cx - 1.4, 37.7, R() * 6); }
     // a hedge to the next house
-    if (i < farHouses.length - 1) { const a = cx + 6.5, b = farHouses[i + 1] - 6.5; far.box(b - a, 1.2, 0.9, '#4f7a30', [(a + b) / 2, 0.6, 45.2], 0.05); }
+    if (i < farHouses.length - 1) low(cx + 6.5, farHouses[i + 1] - 6.5);
   });
-  far.box(farHouses[0] - 6.5 + SX, 1.2, 0.9, '#4f7a30', [(-SX + farHouses[0] - 6.5) / 2, 0.6, 45.2]);
-  far.box(SX - farHouses[farHouses.length - 1] - 6.5, 1.2, 0.9, '#4f7a30', [(SX + farHouses[farHouses.length - 1] + 6.5) / 2, 0.6, 45.2]);
-  boxCollider(0, 44.55, SX, 0.55, 0, 'bush');
+  low(-SX, farHouses[0] - 6.5); low(farHouses[farHouses.length - 1] + 6.5, SX);
+  // the far edge of the world: a strip of back yards behind those houses, and a tall hedge along the end of it
+  hedge(-SX, 63, SX, 65); hedge(-SX - 1.6, 44.7, -SX, 65); hedge(SX, 44.7, SX + 1.6, 65);
 
   // our mailbox, our trash cans (by the garage and out at the curb), and the lawn ornaments out front
   prop('mailbox', 4.6, 20.5, 0); prop('mailbox', 18.6, 20.55, 0); prop('mailbox', -26, 20.55, 0);
@@ -577,13 +578,9 @@ function house(P, o) {
   P.box(w + 0.7, 0.14, d + 0.7, '#f1eee6', [cx, H + 0.02, cz]);                                                     // the eaves
   P.add(hipRoof(w, d, Math.min(3, d * 0.38)), o.roof, place(cx, H + 0.08, cz));
   P.box(0.9, 1.3, 0.9, o.brick ? '#9c4634' : '#8b7f76', [cx - w * 0.2, H + 2.6, cz - d * 0.1]);                     // the chimney
-  for (const x of o.windows) {
-    P.box(1.35, 1.15, 0.08, '#f4f1ea', [x, H * 0.55, f + s * 0.03]);
-    P.box(1.15, 0.95, 0.1, '#3a5168', [x, H * 0.55, f + s * 0.05]);
-    P.box(0.05, 0.95, 0.12, '#f4f1ea', [x, H * 0.55, f + s * 0.06]);
-    for (const sx of [-0.85, 0.85]) P.box(0.34, 1.2, 0.08, '#2b3a5c', [x + sx, H * 0.55, f + s * 0.05]);
-  }
-  P.box(1.0, 2.1, 0.1, '#f6f3ec', [o.door, 1.05, f + s * 0.04]); P.box(0.4, 0.5, 0.12, '#3a5168', [o.door, 1.55, f + s * 0.05]);
+  const box = (a, b, c, hex, x, y, z) => P.box(a, b, c, hex, [x, y, z]), b = s > 0 ? o.z0 : o.z1;
+  for (const x of o.windows) windowBoxes(box, o, x, f, s, true); doorBoxes(box, o.door, f, s, false);
+  for (const x of o.back || []) windowBoxes(box, o, x, b, -s, false); if (o.backDoor !== undefined) doorBoxes(box, o.backDoor, b, -s, true);
   if (o.garage) { P.box(3.0, 2.2, 0.1, '#f3f1ea', [o.garage, 1.1, f + s * 0.05]); for (let y = 0.5; y < 2.2; y += 0.5) P.box(3.0, 0.03, 0.12, '#cfcbc0', [o.garage, y, f + s * 0.06]); }
 }
 // our garage, its door up: walls on three sides, a lit workbench, shelves, and the little door at the back you are driving home for

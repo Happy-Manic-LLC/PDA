@@ -68,6 +68,9 @@ export function createRun({ T, d, turbo, motor, view, sound, caps, cfg, ui, fx, 
     struck(o, rel) { if (!running() || rel < 1.4) return; const k = o.kind; if (k === 'lid' || k === 'sign') return; const key = k === 'gate' ? 'gate' : `${k}${o.i}`; if (!once(key)) return; const w = WORTH[k]; if (!w) return; add('smash', w[0] * (turbo.s.boost > 0.35 ? 1.5 : 1), turbo.s.boost > 0.35 && k === 'can' ? 'TURBO TRASH BURST' : w[1], k !== 'stone', k === 'stone'); ev(`smash:${k}`); },
     lap() { if (running()) { add('tricks', 1500, 'LAP OF THE BOWL'); ev('lap'); } },
     car() { if (running()) { add('smash', 500, 'CAR CRUSHED'); ev('car'); } }, flattened(k) { if (running()) add('smash', k === 'bush' ? 30 : 150, k === 'bush' ? 'SQUASH' : 'FLATTENED'); if (k === 'pool') ev('hit:pool'); },
+    // a house (houses.js). in = the first wall, through = out the other side, down = most of its roof is on the floor
+    wall() { if (running()) add('smash', 60, 'WALL'); }, thing(k) { if (running()) add('smash', k === 'toilet' ? 200 : 40, k.toUpperCase()); },
+    house(o, what) { const H = cfg.houses?.[o.ours ? 'ours' : 'theirs']?.[what], say = H?.[(Math.random() * H.length) | 0]; if (say) ui.shout(...say); if (running()) { add('smash', { in: 500, through: 1000, down: 1500 }[what], { in: 'HOUSE CALL', through: 'SHORTCUT', down: 'OPEN PLAN' }[what]); ev('house'); } },
     sapling(i) { if (running() && once(`sap${i}`)) { add('smash', WORTH.sapling[0], 'SNAP'); ev('smash:sapling'); } }, swing() { if (running()) { add('smash', 50, 'SWING', once('swing')); ev('swing'); } },
     cloth() { if (running()) { add('smash', 60, 'LAUNDRY'); ev('laundry'); } }, blow() { ev('blow'); bank('stall'); }, soda() { ev('soda'); },
     bumped(kind, v, x) { if (!running()) return; if (kind === 'pool') ev('hit:pool'); if (kind === 'machine') { const t = Math.abs(x - N.TRUCK.x) < 6; ev(t ? 'hit:truck' : 'hit:conveyor'); } if (v > 7 && kind !== 'bush') { s.bladder += 0.008 * T.run.jolt * Math.min(2, v / 8); ui.jolt(); bank('crash'); } },
@@ -91,7 +94,7 @@ export function createRun({ T, d, turbo, motor, view, sound, caps, cfg, ui, fx, 
   // before the driving each frame: what the player may do, and the wobble when you really need to go
   function before(dt, inp) {
     const block = ['title', 'chug', 'drinking', 'dares', 'results', 'laundry', 'burst', 'home'].includes(s.mode);
-    if (block) { Object.assign(inp, { steer: 0, gas: 0, turbo: false, hand: false, brake: s.mode === 'home' ? 1 : s.mode === 'burst' ? 0.25 : 0 }); return; }
+    if (block) { Object.assign(inp, { steer: 0, gas: 0, turbo: false, hand: false, horn: false, brake: s.mode === 'home' ? 1 : s.mode === 'burst' ? 0.25 : 0 }); return; }
     if (running() && s.bladder > T.run.warn) { const k = clamp((s.bladder - T.run.warn) / (1 - T.run.warn)); inp.steer = clamp(inp.steer + (Math.sin(s.t * 6.1) * 0.6 + Math.sin(s.t * 9.7 + 1) * 0.4) * (0.12 + 0.2 * k) * T.run.wobble, -1, 1); view.c.sway = k * T.run.wobble; } else view.c.sway = 0;
   }
   function after(dt) {
