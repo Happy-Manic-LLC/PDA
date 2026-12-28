@@ -35,6 +35,10 @@ import { buildDiscover } from './discover.js';
 import { createTricks } from './tricks.js';
 import { buildRollers, BALL } from './rollers.js';
 import { buildBigClimb } from './bigclimb.js';
+import { buildTraffic } from './traffic.js';
+import { buildHoodSound } from './hoodsound.js';
+import { buildPets } from './pets.js';
+import { buildJets } from './jets.js';
 import { buildView } from './runview.js';
 import { creekDist, setRoots, trees, N as NORTH } from './north.js';
 
@@ -87,7 +91,7 @@ async function boot() {
   let lastSplash = 0, time = 0, honked = false, show = null;
   const drive = createDrive(T, W, {
     land(hit, air) { box.jolt(hit); run.on.landed(hit); sound.land(hit, d.rearSurf); view.kick(hit); fx.burst(d.x, d.y, d.z, d.rearSurf, hit); if (hit > 5.5) rumble(0.8, 160); if (hit > 7.5) props.laundry.drop(); if ((d.rearSurf === 9 || d.rearSurf === 10) && hit > 3) sound.stones(Math.min(1, hit / 9)); },
-    launch() {}, burst(k) { sound.burst(k); view.kick(2.3 + k * 0.5); rumble(0.4 * k, 180); }, bump(s) { sound.bump(s); view.kick(2.6 + s * 0.06); },
+    launch() { d.vy = Math.max(d.vy, W.HOOD.lift(d.x, d.z, d.vx, T.jump.gravity)); }, burst(k) { sound.burst(k); view.kick(2.3 + k * 0.5); rumble(0.4 * k, 180); }, bump(s) { sound.bump(s); view.kick(2.6 + s * 0.06); },
     hit(kind, v, x, z) { run.on.bumped(kind, v, x, z); rival?.saw(v); if (!sound.crash(kind, v / 9)) sound.knock(kind, v / 9); view.kick(2.2 + v * 0.7); if (v > 3) fx.burst(x, d.y + 0.2, z, kind === 'bush' ? 0 : 3, v * 0.5); if (kind === 'pool') fx.splash(x, 0.4, z, d.vx * 0.3, d.vz * 0.3, v); rumble(Math.min(1, v / 9), 120); },
   });
   const d = drive.s;
@@ -98,7 +102,7 @@ async function boot() {
   // ---------------------------------------------------------------- the monster truck (truck.js, truckdrive.js) and the junk cars
   // It drives the same state `d` as the kart; d.big says which of the two you are in. Its ground is the kart's, but the garage is shut to it.
   const truck = buildTruck(renderer); scene.add(truck.group); let vehicle = 'kart', wanted = 'kart'; const shake = (p) => kick(p * T.truck.camShake), G0 = W.L.garage;
-  const curl = W.ARENA.jumps.filter((J) => J.curl), ground = { heightAt: W.heightAt, surfAt: W.surfAt, rough: (x, z) => z < NORTH.gateZ && !W.ARENA.inArena(x, z) && W.bigAt(x, z) !== 'lane' && W.bigAt(x, z) !== 'down', loose: W.looseAt, curls: (x, z) => curl.some((J) => Math.abs(x - J.lip - W.ARENA.AT.x) < 6 && Math.abs(z - J.z) < 6), collide(x, z, r, out) { W.collide(x, z, r, out); if (x > G0.x0 && x < G0.x1 && z > G0.z1 - 3 && z < G0.z1 + r) out.push({ nx: 0, nz: 1, depth: G0.z1 + r - z, kind: 'wall' }); return out; } };
+  const curl = W.ARENA.jumps.filter((J) => J.curl), ground = { heightAt: W.heightAt, surfAt: W.surfAt, rough: (x, z) => z < NORTH.gateZ && !W.ARENA.inArena(x, z) && W.bigAt(x, z) !== 'lane' && W.bigAt(x, z) !== 'down', loose: W.looseAt, curls: (x, z) => curl.some((J) => Math.abs(x - J.lip - W.ARENA.AT.x) < 6 && Math.abs(z - J.z) < 6), collide(x, z, r, out) { W.collide(x, z, r, out); for (let k = out.length; k--;) if (out[k].c?.lip) out.splice(k, 1); if (x > G0.x0 && x < G0.x1 && z > G0.z1 - 3 && z < G0.z1 + r) out.push({ nx: 0, nz: 1, depth: G0.z1 + r - z, kind: 'wall' }); return out; } };
   const events = {
     land(hit, air) { if (me === d) box.jolt(hit); tell().landed(hit * 0.7); if (hit > 3.5) cheer(0.25 + hit * 0.07); sound.v8?.boom((hit - 1) / 9); shake(2.2 + hit * 1.05 + air); if (hit > 1.6) { const q = me.wheel.reduce((a, b) => (b.hit && !a.hit ? b : a)); if (!q.car) clods.ring(me.x, me.wheel.reduce((a, b) => a + b.g, 0) / 4 - TYRE, me.z, clods.kindOf(q), Math.min(12, hit + air * 1.5), me.vx, me.vz); } if (hit > 4) rum(1, 260); if ((me.surf === 5 || me.surf === 8) && hit > 2) { fx.splash(me.x, me.y + 0.2, me.z, me.vx, me.vz, hit * 1.6); sound.splash(14, me.surf === 8); } },
     thud(v) { sound.v8?.thud(v / 7); shake(2.2 + v * 0.35); rum(0.4, 90); },
@@ -136,7 +140,7 @@ async function boot() {
     snap(t, v) { tell().timber(timber.down); sound.snap(Math.min(1, 0.6 + v / 16)); sound.knock('wood', Math.min(1, v / 10)); shake(3 + v * 0.22); rum(0.7, 150); fx.leaves(t.x, me.y + 3.6, t.z, me.vx * 0.4, me.vz * 0.4, 26); fx.burst(t.x, me.y + 0.4, t.z, 3, 4); },
     thump(t, v) { const x = t.x + t.dx * 4.5 * t.s, z = t.z + t.dz * 4.5 * t.s, near = Math.hypot(x - d.x, z - d.z) < 40; if (!near) return; sound.v8?.boom(0.25 + v * 0.3); sound.rustle(1); fx.leaves(x, W.heightAt(x, z) + 1, z, 0, 0, 22); fx.burst(x, W.heightAt(x, z) + 0.2, z, 1, 3); },
   } });
-  const boards = buildBoards(scene, { posts: W.VALLEY.posts, closed: W.VALLEY.closed, words: cfg.signs, heightAt: W.heightAt, mat: world.mat, d, on: { hit(o, v) { sound.fence(Math.min(1, 0.4 + v / 14)); kick(3 + v * 0.12); rum(0.6, 130); tell().sign(); }, land(o, v) { if (Math.hypot(o.mesh.position.x - me.x, o.mesh.position.z - me.z) < 30) sound.knock('wood', Math.min(0.8, v / 9)); } } });
+  const boards = buildBoards(scene, { posts: { ...W.VALLEY.posts, ...Object.fromEntries(Object.entries(W.HOOD.posts).map(([k, p]) => [`hood ${k}`, p])) }, closed: W.VALLEY.closed, words: cfg.signs, heightAt: W.heightAt, mat: world.mat, d, on: { hit(o, v) { sound.fence(Math.min(1, 0.4 + v / 14)); kick(3 + v * 0.12); rum(0.6, 130); tell().sign(); }, land(o, v) { if (Math.hypot(o.mesh.position.x - me.x, o.mesh.position.z - me.z) < 30) sound.knock('wood', Math.min(0.8, v / 9)); } } });
   const rig = () => (vehicle === 'truck' ? truck : kart), drv = () => (vehicle === 'truck' ? monster : drive);
   // get into one or the other, where you are if there is room, else back at the start of this part of the map
   function ride(v, quiet) {
@@ -166,7 +170,7 @@ async function boot() {
     soda(was) { run.on.soda(); sound.soda(was); const p = rig().point('engine', V); fx.steam(p.x, p.y, p.z, d.vx, d.vz, 4 + Math.round(was * 22), 0.55 + was * 0.4); if (motor.state === 'stalled') motor.t = Math.min(motor.t, 0.7); },
   });
   const reset = (p = W.startOf(d.z, d.x)) => { show?.stop(true); if (motor.state === 'stalled') { motor.state = 'off'; crank(); } const kept = run?.inRun ? { sodas: turbo.s.sodas, heat: turbo.s.heat, max: turbo.s.max } : null; if (kept) run.s.over.air = null; turbo.reset(); if (kept) Object.assign(turbo.s, kept); drv().reset(p); rival?.makeRoom(); view.snap(d); flag.reset(); fx.track(0, 0, 0, 0, 0, 0); fx.track(1, 0, 0, 0, 0, 0); fx.track(2, 0, 0, 0, 0, 0); fx.track(3, 0, 0, 0, 0, 0); };
-  const stand = () => { life.reset(); props.restore(); north.restore(); junk.restore(); timber.restore(); boards.restore(); climb.raise(); rollers.restore(); world.standUp(); rival?.restore(); fx.clear(); clods.clear(); fireworks.clear(); if (houses.restore()) reset(); };
+  const stand = () => { life.reset(); pets.reset(); jets.reset(); props.restore(); north.restore(); junk.restore(); traffic.restore(); timber.restore(); boards.restore(); climb.raise(); rollers.restore(); world.standUp(); rival?.restore(); fx.clear(); clods.clear(); fireworks.clear(); if (houses.restore()) reset(); };
   const camera = () => { show?.stop(true); const m = view.toggle(); $('bCam').textContent = `CAMERA ${m}`; };
   let tuneInfoAt = 0;
   // the engine: off until your first key or tap, when the cord is pulled; the gas does nothing until it fires. E cuts it.
@@ -186,6 +190,7 @@ async function boot() {
     stage() { if (d.big) ride('kart', true); reveal?.end(); view.c.fixed = null; if (motor.state !== 'off') { motor.state = 'off'; } motor.begun = false; reset(W.L.start); if (view.c.mode !== 'A') camera(); },
     start() { reveal?.end(); sound.start(); hooks.plug(); if (vehicle !== wanted) ride(wanted, true); view.c.fixed = null; stand(); reset(W.L.start); motor.state = 'off'; motor.begun = true; crank(); document.body.classList.add('going'); },
     kill() { if (motor.state === 'on') cut(); else motor.state = 'off'; motor.begun = false; },
+    below: () => traffic.under(d.x, d.z),
     laundry() { reset(W.L.start); props.laundry.restore(); view.c.fixed = { eye: [-7.6, 1.5, -1.5], move: [0.32, -0.03, -0.12], at: [-6.25, 1.08, -4.8], fov: 44 }; },
   };
   run = createRun({ T, d, turbo, motor, view, sound, caps, cfg, ui, fx, box, hooks });
@@ -202,6 +207,16 @@ async function boot() {
   const showLabel = () => { $('bShow').textContent = `SHOW-OFF ${T.show.on ? 'ON' : 'OFF'}`; $('bShow').classList.toggle('off', !T.show.on); }, showing = (say = true) => { show.toggle(); showLabel(); if (say) ui.shout('SHOW-OFF', `CAMERA ${T.show.on ? 'ON. PEACOCK.' : 'OFF. COWARD. SORRY.'}`); return T.show.on; }; showLabel();
   const lap = buildLap({ d, el: $('lap'), words: cfg.arena, on: { shout: (a, b) => ui.shout(a, b), board: (...a) => arena.board(...a), lap() { sound.stamp(); cheer(0.7); run.on.lap(); }, best() { sound.stamp(); sound.allDone(); cheer(1); run.on.lap(); } } });
   const life = buildLife(scene, { T, d, sound, fx, phone, on: { deer: (v) => { run.on.deer(v); view.kick(5); rumble(1, 200); }, bear: (what) => { run.on.bear(what); if (what !== 'lost') { view.kick(what === 'seen' ? 3 : 8); rumble(1, 320); } }, squirrel: () => run.on.squirrel(), birds() {} } });
+  // the neighborhood: the people driving home, a dog, some cats, and what goes over (hood.js has the streets)
+  const seen = (x, z) => { const e = view.cam.matrixWorld.elements, a = x - e[12], b = z - e[14], l = Math.hypot(a, b) || 1; return l < 115 && -(a * e[8] + b * e[10]) / l > 0.55; }, others = () => (rival?.live ? [d, rival.s] : [d]), hoodSound = buildHoodSound({ T, sound, cam: view.cam });
+  const noise = { ...hoodSound, knock(x, z) { const l = Math.hypot(x - d.x, z - d.z); if (l < 45) sound.knock('wood', 0.7 * (1 - l / 45)); } };
+  const traffic = buildTraffic({ T, d, junk, phone, others, on: { seen, small: () => pets.small(), honk: (c, secs) => hoodSound.honk(c.x, c.y + 0.8, c.z, secs, c.n, !!c.spot.bus), wreck(c, by) { as(by === rival?.s ? by : d, () => { if (by || c.dirty) tell().traffic?.(); }); hoodSound.honk(c.x, c.y + 0.8, c.z, 1.8, c.n, !!c.spot.bus); }, knock() {} } });
+  const pets = buildPets(scene, { T, d, houses, junk, props, noise, fx, seen, phone, on: { dog(what) { run.on.dog(what); if (what === 'bite') { view.kick(3); rumble(0.5, 160); } }, cat: () => run.on.cat(), busy: () => life.bear.st !== 'away', stuck: (x, z) => traffic.cars.some((c) => c.drive && c.t.stuck > 1 && Math.hypot(c.x - x, c.z - z) < 11) } });
+  const jets = buildJets(scene, { T, d, cam: view.cam, noise, on: { shake: (v) => { view.c.shake = Math.max(view.c.shake, v * 0.55 * T.cam.shake); }, over(n, k) { if (k === 1 && cfg.jets) ui.shout(...cfg.jets[(Math.random() * cfg.jets.length) | 0]); }, parked: () => junk.list.filter((c) => c.spot.fresh && !c.drive && !c.done && Math.hypot(c.x - d.x, c.z - d.z) < 60)[0] } }); traffic.restore();
+  const hoodStep = (dt) => {
+    const live = run.inRun || run.s.mode === 'free', open = area !== 'tunnel' && area !== 'stadium'; pets.update(dt, live); jets.update(dt, open, live); if (world.ripple) world.ripple.offset.set(Math.sin(time * 0.35) * 0.06, time * 0.02);
+    const by = traffic.cars.filter((c) => c.drive && Math.hypot(c.x - d.x, c.z - d.z) < 60).sort((a, b) => (a.x - d.x) ** 2 + (a.z - d.z) ** 2 - (b.x - d.x) ** 2 - (b.z - d.z) ** 2); for (let k = 0; k < 3; k++) hoodSound.engine(k, by[k] && live ? { x: by[k].x, y: by[k].y, z: by[k].z, v: by[k].t.v, bus: !!by[k].spot.bus } : null);
+  };
   reveal = buildReveal(scene, { d, view, fx, sound, kart, ui, phone });
   // the giant balls and the steel barrels (rollers.js)
   const close = (o, far = 60) => Math.max(0, 1 - Math.hypot(o.p.x - d.x, o.p.z - d.z) / far), rollers = buildRollers(scene, { T, W, junk, props, timber, ART: cfg.ball.words, spots: ROLL, on: { as, me: d, flatten: (s, vx, vz) => events.flatten(s, vx, vz),
@@ -218,7 +233,7 @@ async function boot() {
   // the mirror's picture needs its own build of every shader: ask for them ahead of time, or the first time it drops in the game stops for a third of a second
   const mirrorReady = () => { renderer.setRenderTarget(mir.rt); const p = renderer.compileAsync(scene, mir.cam); renderer.setRenderTarget(null); return p; };
   function draw() {
-    const him = rival.tails, back = (life.behind || him) && !view.c.fixed && !view.c.show && view.c.look < 0.2; if (back !== mir.show) { mir.show = back; mir.el.classList.toggle('on', back); document.body.classList.toggle('mirrored', back); } renderer.render(scene, view.cam); mir.on = back ? mir.on + 1 : 0; if (mir.on < 3) return;
+    const him = rival.tails, back = (life.behind || him || (pets.dog.st === 'chase' && pets.dog.t > 0.8)) && !view.c.fixed && !view.c.show && view.c.look < 0.2; if (back !== mir.show) { mir.show = back; mir.el.classList.toggle('on', back); document.body.classList.toggle('mirrored', back); } renderer.render(scene, view.cam); mir.on = back ? mir.on + 1 : 0; if (mir.on < 3) return;
     const auto = renderer.shadowMap.autoUpdate; if (mir.n++ % 2 === 0 || mir.on === 3) { const c = mir.cam, s = Math.sin(d.yaw), k = Math.cos(d.yaw); const b0 = d.big ? 2.9 : 0.95, h0 = d.big ? 2.8 : 1.25; c.position.set(d.x - s * b0, d.y + h0, d.z - k * b0); const g = him ? Math.max(-0.4, Math.min(0.4, Math.atan2(Math.sin(Math.atan2(d.x - rival.s.x, d.z - rival.s.z) - d.yaw), Math.cos(Math.atan2(d.x - rival.s.x, d.z - rival.s.z) - d.yaw)))) : 0; mir.turn += (g - mir.turn) * 0.2; const s1 = Math.sin(d.yaw + mir.turn), k1 = Math.cos(d.yaw + mir.turn); { const far = him ? Math.max(3, rival.dist - b0) : 9, f = him ? Math.max(27, Math.min(48, Math.atan(2.7 / far) * 114.6)) : 27; c.lookAt(d.x - s1 * (far + b0), him ? rival.s.y + 2.15 : d.y + 0.75, d.z - k1 * (far + b0)); if (Math.abs(c.fov - f) > 0.3) { c.fov += (f - c.fov) * 0.3; c.updateProjectionMatrix(); } } renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(mir.rt); renderer.setClearColor(mir.sky.copy(scene.fog.color), 1); renderer.render(scene, c); renderer.setRenderTarget(null); }
     const r = mir.el.getBoundingClientRect(), q = 5; renderer.autoClear = false; renderer.setScissorTest(true); renderer.setViewport(r.left + q, innerHeight - r.bottom + q, r.width - q * 2, r.height - q * 2); renderer.setScissor(r.left + q, innerHeight - r.bottom + q, r.width - q * 2, r.height - q * 2); renderer.render(mir.scene, mir.flat); renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight); renderer.autoClear = true; renderer.shadowMap.autoUpdate = auto;
   }
@@ -242,12 +257,12 @@ async function boot() {
   function tick(real) {
     const dt = finding.s.live || finding.s.slow < 1 ? finding.time(real) : show.time(real); time += dt; const inp = input.read(dt); run.before(dt, inp);
     if (inp.script && motor.state === 'off' && !run.blocked) motor.state = 'on'; else if (motor.state === 'stalled' && (motor.t -= dt) <= 0) { motor.state = 'off'; crank(); } else if (motor.state === 'pulling' && (motor.t -= dt) <= 0) motor.state = 'on'; else if (motor.state === 'off' && motor.begun && inp.gas > 0.5 && motor.gas <= 0.5) crank();       // (press the gas again to pull the cord again)
-    view.c.back = !!inp.look && !view.c.fixed; view.c.over = rival.live ? rival.s : null; { const honk = !!(d.big && inp.horn); if (honk !== honked) { honked = honk; if (blast <= 0) sound.horn(honk); if (honk) { life.startle(); cheer(0.55); } } }
+    view.c.back = !!inp.look && !view.c.fixed; view.c.over = rival.live ? rival.s : null; { const honk = !!(d.big && inp.horn); if (honk !== honked) { honked = honk; if (blast <= 0) sound.horn(honk); if (honk) { life.startle(); pets.startle(); cheer(0.55); } } }
     motor.gas = inp.gas; inp.dead = motor.state !== 'on'; inp.seized = motor.state === 'stalled';
     const lit = turbo.s.held; turbo.step(dt, inp.turbo, !inp.dead, d); if (d.big && turbo.s.held && !lit) { sound.v8?.nitro(); shake(4.2); rumble(0.8, 200); } inp.boost = turbo.s.boost; if (inp.turbo) inp.gas = 1;
     const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n;
-    rival.think(dt); const both = rival.live ? [d, rival.s] : [d];
-    for (let i = 0; i < n; i++) { if (d.big) { junk.mount(d); monster.step(h, inp); } else drive.step(h, inp); junk.step(d, h); rival.step(h); junk.settle(h, both); } if (d.big) trample();
+    rival.think(dt); traffic.update(dt); const both = rival.live ? [d, rival.s] : [d];
+    for (let i = 0; i < n; i++) { if (d.big) { junk.mount(d); monster.step(h, inp); } else drive.step(h, inp); junk.step(d, h); rival.step(h); traffic.after(); junk.settle(h, both); } if (d.big) trample();
     d.boost = turbo.s.boost; props.update(dt, d); rollers.update(dt, both, view.cam.position, phone ? 110 : 190);
     box.update(dt, d, turbo.s.boost); if (d.big) { truck.inside.visible = view.c.mode === 'A' || !!view.c.show; truck.update(d, dt, turbo.s, motor.state === 'on'); } else kart.update(d, W, dt, turbo.s, T.turbo.shudder);
     { const tb = turbo.s, kart = rig(); kart.group.updateMatrixWorld(true);
@@ -272,7 +287,7 @@ async function boot() {
     if (d.berm > 0.25 && !d.air && d.speed > 5) { const b = W.bermAt(d.x, d.z); if (b) { const wx = d.x + b.nx * 0.6, wz = d.z + b.nz * 0.6; fx.roost(wx, W.heightAt(wx, wz), wz, b.nx, b.nz, d.vx, d.vz, d.berm * Math.min(1, d.speed / 12) * (0.35 + 0.65 * Math.min(1, b.t)), dt); } }
     rival.after(dt); tricks.update(dt); if (d.big && Math.abs(d.x - 350) < 52 && Math.abs(d.z + 387) < 26) tricks.how(run.blocked !== true && !view.c.show && d.x > 290); climb.update(dt, view.cam); if (blast > 0 && (blast -= dt) <= 0) sound.horn(honked);
     show.update(dt, real); finding.update(dt, real, run.inRun || run.s.mode === 'free'); fireworks.update(finding.s.live ? real * 0.8 : dt); fx.update(dt); wash.update(dt, rival.live ? [d, rival.s] : [d], view.cam); clods.lit(area === 'tunnel' ? 0.75 : area === 'woods' ? 0.72 : 0.95); clods.update(dt, view.cam); rival.party.update(dt, view.cam); sound.update(d, dt, motor.state === 'on', turbo.s, { area: area === 'arena' || area === 'valley' ? 'yard' : area === 'stadium' || area === 'tunnel' ? 'quarry' : area, crowd: area === 'stadium' ? 1 : area === 'tunnel' ? 0.6 : area === 'arena' ? 0.32 : area === 'valley' ? 0.07 + 0.23 * Math.max(0, 1 - Math.hypot(W.ARENA.front.x - d.x, W.ARENA.front.z - d.z) / 230) : d.z < -200 ? 0.045 : 0, brush: north.brush, creek: Math.min(wash.near(d), d.z < -28 && d.z > -135 ? creekDist(d.x, d.z) : 99) }); view.update(d, dt, aspect, turbo.s);
-    reveal.update(dt); surroundings(dt); if (reveal.s.dim !== 1) renderer.toneMappingExposure *= reveal.s.dim; life.update(dt, d.z < NORTH.z0 ? 'quarry' : area, run.inRun || run.s.mode === 'free'); flag.update(dt, d); dash(dt); run.after(dt); arena.update(dt, d, view.cam); lap.update(dt, run.inRun || run.s.mode === 'free'); arrow(run.inRun ? run.way() : null, d, time, dt);
+    reveal.update(dt); surroundings(dt); if (reveal.s.dim !== 1) renderer.toneMappingExposure *= reveal.s.dim; life.update(dt, d.z < NORTH.z0 ? 'quarry' : area, run.inRun || run.s.mode === 'free'); flag.update(dt, d); dash(dt); run.after(dt); arena.update(dt, d, view.cam); lap.update(dt, run.inRun || run.s.mode === 'free'); hoodStep(dt); arrow(run.inRun ? run.way() : null, d, time, dt);
     if (run.s.mode === 'laundry' && Math.random() < dt * 15) { const x = -6.45 + Math.random() * 0.45; fx.drip(x, 0.72, -4.8); if (Math.random() < 0.4) sound.drip(); }
     // the sun's shadow box follows the kart, a whole shadow pixel at a time so edges do not crawl
     const ahead = view.c.mode === 'A' ? 9 : 4; snap.set(d.x + Math.sin(view.c.yaw) * ahead, d.y, d.z + Math.cos(view.c.yaw) * ahead).applyQuaternion(sqi); snap.x = Math.round(snap.x / texel) * texel; snap.y = Math.round(snap.y / texel) * texel; snap.applyQuaternion(sq);
@@ -312,7 +327,7 @@ async function boot() {
   }
 
   // for tests and for poking at it from the console
-  const api = window.KART = { game: run, life, reveal, caps, box, ui, cfg, hooks, d, T, W, drive, props, view, input: input.inp, renderer, stats, sound, north, flag, NORTH, arena, lap, visit, motor, turbo, fx, clods, kart, reset, stand, held: false, truck, monster, junk, houses, show, fireworks, valley, boards, timber, finding, rival, tricks, climb, rollers, ride, swap, rearSteer, get vehicle() { return vehicle; },
+  const api = window.KART = { game: run, life, reveal, caps, box, ui, cfg, hooks, d, T, W, drive, props, view, input: input.inp, renderer, stats, sound, north, flag, NORTH, arena, lap, visit, motor, turbo, fx, clods, kart, reset, stand, held: false, truck, monster, junk, houses, show, fireworks, valley, boards, timber, finding, rival, tricks, climb, rollers, traffic, pets, jets, hoodSound, ride, swap, rearSteer, get vehicle() { return vehicle; },
     get area() { return area; }, get ratio() { return ratio; },
     // run it by hand, frame by frame: hold(), then run(seconds, { steer, gas, brake, hand } or a function of time)
     hold() { api.held = true; }, run(secs, script, fps = 60) { const n = Math.round(secs * fps); for (let i = 0; i < n; i++) { input.inp.script = typeof script === 'function' ? script(i / fps, d) : script; tick(1 / fps); } draw(); return { x: d.x, z: d.z, speed: d.speed, beta: d.beta, air: d.air, surf: d.surf, mud: d.mud }; },

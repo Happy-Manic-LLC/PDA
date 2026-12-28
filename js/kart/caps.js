@@ -50,6 +50,9 @@ export function placeCaps() {
   for (const [x, z] of [[-30, -202.5], [-10, -203], [-36, -211], [-6, -15.8], [32.2, -22.6], [-29.4, 7.4]]) add(x, z, 0.7, { hard: true }); for (const p of N.piles) add(p.x, p.z, 0.8);
   // over the hill and down to the stadium
   along(N.hill, 9, 6, N.hill.length - 4, (p) => W.VALLEY.vJumps.every((J) => Math.hypot(J.x - p.x, J.z - p.z) > 8) && W.VALLEY.cars.every((c) => Math.hypot(c.x - p.x, c.z - p.z) > 5), -1.4); for (const J of W.VALLEY.vJumps) jump(J, 13, J.len, W.heightAt(J.x - J.tx * 5 * J.len, J.z - J.tz * 5 * J.len));
+  // the rest of the neighborhood: over its jumps, along the second street, across the containers and round the bowl
+  const H = W.HOOD; for (const J of H.all) { if (J.name === 'boxes') { for (const x of [71, 75, 89, 93]) at(x, J.h + 0.0, J.z); at(J.x, 4.25, J.z); continue; } const y = J.h + (J.g ? 0.72 : 0.5); for (const [x, u] of J.g ? [[-3.2, 0.75], [0, 1.25], [3.2, 0.75]] : [[-1.6, 0.45], [1.6, 0.45]]) at(J.x + x, y + u, J.z); }
+  for (let x = -124; x <= 134; x += 17) add(x, 100.7 + Math.sin(x * 0.1) * 2.4); for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283; add(H.BOWL.x + Math.cos(a) * 7.6, H.BOWL.z + Math.sin(a) * 7.6); } add(H.BOWL.x, H.BOWL.z); add(H.POOL.x, H.POOL.z + 3, 0.9, { hard: true });
   out.forEach((c, i) => { c.brand = BRANDS[(i * 7 + (i / 5 | 0)) % BRANDS.length]; });
   // the gold ones
   const B = N.BELT, tx = B.x + Math.cos(B.a) * 7, tz = B.z + Math.sin(B.a) * 7;

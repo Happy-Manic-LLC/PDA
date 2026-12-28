@@ -57,7 +57,7 @@ export function buildLife(scene, { T, d, sound, fx, phone, on }) {
     if (area === 'woods') { let b = 1e9; for (let i = 0; i < trail.length; i += 2) { const q = (trail[i].x - d.x) ** 2 + (trail[i].z - d.z) ** 2; if (q < b) { b = q; ti = i; } } const p = trail[ti], dir = Math.sin(d.yaw) * p.tx + Math.cos(d.yaw) * p.tz < 0 ? -1 : 1, q = trail[clamp(ti + Math.round(far / 0.8) * dir, 4, trail.length - 10)]; return { x: q.x - q.tz * side, z: q.z + q.tx * side, tx: q.tx, tz: q.tz }; }
     const s = Math.sin(d.yaw), c = Math.cos(d.yaw); return { x: d.x + s * far + c * side, z: d.z + c * far - s * side, tx: s, tz: c };
   }
-  const clear = (x, z, r = 0.7) => x > -150 && x < 150 && z > N.gateZ + 4 && z < 42 && !(z > -26.5 && z < 12 && x > -25 && x < 17 && z > 2) && !collide(x, z, r, hits).length && surfAt(x, z) !== 8;
+  const clear = (x, z, r = 0.7) => x > -150 && x < 150 && z > N.gateZ + 4 && (z < 42 || (z > 54 && z < 73) || (z > 84 && z < 118) || (z > 129 && z < 135)) && !(z > -26.5 && z < 12 && x > -25 && x < 17 && z > 2) && !collide(x, z, r, hits).length && surfAt(x, z) !== 8;
   const seen = (x, z) => { const a = wrap(Math.atan2(x - d.x, z - d.z) - d.yaw); return Math.abs(a) < 0.95; };
 
   // ---------------------------------------------------------------- deer

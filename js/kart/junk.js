@@ -8,9 +8,10 @@ import { collide, heightAt } from './world.js';
 import { cars as OLD } from './north.js';
 import { cars as SHOW } from './bowl.js';
 import { cars as PARKED } from './valley.js';
+import { cars as HOOD, traffic as TRAFFIC } from './hood.js';
 import { R as RT, AX, AZ } from './truck.js';
 
-const SPOTS = [...OLD, ...SHOW, ...PARKED], NU = 9, NV = 3;                       // the grid: 9 along the car, 3 across
+const SPOTS = [...OLD, ...SHOW, ...PARKED, ...HOOD, ...TRAFFIC], NU = 9, NV = 3;                       // the grid: 9 along the car, 3 across
 // how long and wide each kind is (halves), its heights along its length, how flat it goes, and what counts as well and truly flat
 const CAR = { HL: 2.2, HW: 0.9, REST: [0.92, 0.96, 1.16, 1.42, 1.44, 1.4, 1.0, 0.92, 0.84], FLAT: [0.6, 0.62, 0.62, 0.6, 0.62, 0.6, 0.6, 0.58, 0.56], low: 0.6, step: 0.4, glass: 2.45, flat: 2.7, heavy: 1, reach: 49, soft: 1 };
 const BUS = { HL: 4.2, HW: 1.15, REST: [2.3, 2.36, 2.38, 2.38, 2.38, 2.36, 2.3, 1.5, 1.3], FLAT: [0.95, 1.0, 1.02, 0.98, 1.0, 1.02, 0.95, 0.9, 0.85], low: 0.95, step: 1.0, glass: 4.2, flat: 4.5, heavy: 0.4, reach: 81, soft: 2.4 };
@@ -19,7 +20,7 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, t)
 const PAINT = ['#7d8f9a', '#b08a3a', '#5f7a55', '#a9a39a', '#8a4a3a', '#3f6f8a', '#c2b28a'];
 
 // one car, standing on y = 0, +z its front. `glass` marks the corners that are window
-function carGeo(paint, seed) {
+function carGeo(paint, seed, fresh = false) {
   const P = new Parts(), Q = rng(seed), body = new THREE.BoxGeometry(1, 1, 1, 4, 3, 14).toNonIndexed(), p = body.attributes.position, wh = (z) => { const u = clamp((z + HL) / DU, 0, NU - 1), i = Math.min(NU - 2, u | 0); return lerp(REST[i], REST[i + 1], u - i); };
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i) + 0.5, z = p.getZ(i) * 4.3, end = Math.max(0, Math.abs(z) - 1.7) / 0.45, top = Math.min(0.93, wh(z)) - 0.04 * end; p.setXYZ(i, x * 1.76 * (1 - 0.09 * end * end - (y > 0.9 ? 0.07 : y < 0.1 ? 0.06 : 0)), 0.27 + y * (top - 0.27) + (y > 0.9 ? 0.025 * (1 - 4 * x * x) : 0), z); }
   P.add(body, paint, null);
@@ -32,14 +33,14 @@ function carGeo(paint, seed) {
   for (let t = 0; t < (nBody + nCab) / 3; t += 2) {                    // (a panel at a time: two triangles)
     let x = 0, y = 0, z = 0; for (let k = 0; k < 6; k++) { x += pos.getX(t * 3 + k) / 6; y += pos.getY(t * 3 + k) / 6; z += pos.getZ(t * 3 + k) / 6; }
     const cabin = t * 3 >= nBody, win = cabin && y > 0.95 && y < 1.345 && (Math.abs(x) > 0.52 ? Math.abs(z + 0.22) > 0.07 && z > -1.12 && z < 0.72 : Math.abs(x) < 0.6);
-    C.setRGB(col.getX(t * 3), col.getY(t * 3), col.getZ(t * 3)); if (win) C.copy(dark); else C.lerp(rust, clamp((0.55 - y) * 1.6 * Q() + (Q() < 0.13 ? 0.55 * Q() : 0))).multiplyScalar(0.92 + Q() * 0.12);
+    C.setRGB(col.getX(t * 3), col.getY(t * 3), col.getZ(t * 3)); if (win) C.copy(dark); else if (fresh) C.multiplyScalar(0.95 + Q() * 0.07); else C.lerp(rust, clamp((0.55 - y) * 1.6 * Q() + (Q() < 0.13 ? 0.55 * Q() : 0))).multiplyScalar(0.92 + Q() * 0.12);
     for (let k = 0; k < 6; k++) { col.setXYZ(t * 3 + k, C.r, C.g, C.b); if (win) glass[t * 3 + k] = 1; }
   }
   return { g, glass };
 }
 
 // an old school bus, the same way: a long box, a snub hood, windows all along it
-function busGeo(paint, seed) {
+function busGeo(paint, seed, fresh = false) {
   const P = new Parts(), Q = rng(seed), wh = (z) => { const u = clamp((z + BUS.HL) / BUS.DU, 0, NU - 1), i = Math.min(NU - 2, u | 0); return lerp(BUS.REST[i], BUS.REST[i + 1], u - i); };
   const cab = new THREE.BoxGeometry(1, 1, 1, 4, 6, 22).toNonIndexed(), c = cab.attributes.position; for (let i = 0; i < c.count; i++) { const x = c.getX(i), y = c.getY(i) + 0.5, z = c.getZ(i) + 0.5; c.setXYZ(i, x * (y > 0.9 ? 1.9 : 2.24), 0.42 + y * 1.93 + (y > 0.9 ? 0.05 * (1 - 4 * x * x) : 0), lerp(-4.15, 2.45, z)); } P.add(cab, paint, null);
   const hood = new THREE.BoxGeometry(1, 1, 1, 3, 2, 5).toNonIndexed(), p = hood.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i) + 0.5, z = lerp(2.4, 4.1, p.getZ(i) + 0.5); p.setXYZ(i, x * 1.7 * (1 - 0.1 * y), 0.4 + y * (Math.min(1.45, wh(z)) - 0.4), z); } P.add(hood, paint, null);
@@ -47,15 +48,15 @@ function busGeo(paint, seed) {
   for (const s of [1, -1]) { for (const y of [0.78, 1.16]) P.box(0.03, 0.07, 6.5, '#1b1a19', [s * 1.11, y, -0.85]); P.box(2.1, 0.16, 0.12, '#2a2927', [0, 0.5, s > 0 ? 4.14 : -4.2]); for (const x of [0.62, -0.62]) P.box(0.24, 0.16, 0.05, s > 0 ? '#e8e3cf' : '#a02a20', [x, s > 0 ? 0.86 : 1.9, s > 0 ? 4.12 : -4.17]); } P.box(1.1, 0.34, 0.05, '#23211f', [0, 0.86, 4.1]);
   const g = P.bake(), pos = g.attributes.position, col = g.attributes.color, C = new THREE.Color(), rust = new THREE.Color('#7a4526'), glass = new Uint8Array(pos.count), n0 = c.count, n1 = p.count;
   for (let t = 0; t < (n0 + n1) / 3; t += 2) { let x = 0, y = 0, z = 0; for (let k = 0; k < 6; k++) { x += pos.getX(t * 3 + k) / 6; y += pos.getY(t * 3 + k) / 6; z += pos.getZ(t * 3 + k) / 6; }
-    const side = Math.abs(x) > 0.85, win = t * 3 < n0 && y > 1.38 && y < 2.05 && (side ? Math.abs(((z + 4.15) / 0.9) % 1 - 0.5) < 0.36 : Math.abs(x) < 0.8); C.setRGB(col.getX(t * 3), col.getY(t * 3), col.getZ(t * 3)); if (win) C.set('#1b2329'); else C.lerp(rust, clamp((0.8 - y) * 1.3 * Q() + (Q() < 0.1 ? 0.5 * Q() : 0))).multiplyScalar(0.92 + Q() * 0.12);
+    const side = Math.abs(x) > 0.85, win = t * 3 < n0 && y > 1.38 && y < 2.05 && (side ? Math.abs(((z + 4.15) / 0.9) % 1 - 0.5) < 0.36 : Math.abs(x) < 0.8); C.setRGB(col.getX(t * 3), col.getY(t * 3), col.getZ(t * 3)); if (win) C.set('#1b2329'); else if (fresh) C.multiplyScalar(0.95 + Q() * 0.07); else C.lerp(rust, clamp((0.8 - y) * 1.3 * Q() + (Q() < 0.1 ? 0.5 * Q() : 0))).multiplyScalar(0.92 + Q() * 0.12);
     for (let k = 0; k < 6; k++) { col.setXYZ(t * 3 + k, C.r, C.g, C.b); if (win) glass[t * 3 + k] = 1; } }
   return { g, glass };
 }
 
-export function buildJunk(scene, { T, on = {} }) {
+export function buildJunk(scene, { T, on = {}, phone = false }) {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), hits = [], near = [];
   const list = SPOTS.map((spot, n) => {
-    const S = spot.bus ? BUS : CAR, { FLAT, HL, HW } = S, { g, glass } = (spot.bus ? busGeo : carGeo)(spot.show ? spot.paint : PAINT[n % PAINT.length], 40 + n), mesh = new THREE.Mesh(g, mat); mesh.castShadow = mesh.receiveShadow = true; mesh.rotation.order = 'YXZ'; scene.add(mesh);
+    const S = spot.bus ? BUS : CAR, { FLAT, HL, HW } = S, { g, glass } = (spot.bus ? busGeo : carGeo)(spot.paint && (spot.show || spot.fresh) ? spot.paint : PAINT[n % PAINT.length], 40 + n, spot.fresh), mesh = new THREE.Mesh(g, mat); mesh.castShadow = mesh.receiveShadow = true; mesh.rotation.order = 'YXZ'; scene.add(mesh);
     const Q = rng(90 + n), least = Array.from({ length: NU * NV }, (_, k) => FLAT[(k / NV) | 0] + (Q() - 0.5) * 0.12), rest0 = g.attributes.position.array.slice(), n0 = g.attributes.normal.array.slice();
     const c = { n, spot, S, mesh, g, glass, rest0, n0, least, H: new Float32Array(NU * NV), x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, w: 0, pitch: 0, roll: 0, tip: 0, tipV: 0, jam: [0, 0], by: null, dirty: false, broke: false, done: false, awake: false, cool: 0 };
     // the height of its top at a point, or null beside it. (A tyre is wide: it finds the edge a little before its middle does)
@@ -79,7 +80,11 @@ export function buildJunk(scene, { T, on = {} }) {
     P.needsUpdate = C.needsUpdate = true; c.g.computeVertexNormals(); c.dirty = false;
   }
   const colours = list.map((c) => c.g.attributes.color.array.slice());
-  function restore() { for (const c of list) { Object.assign(c, { x: c.spot.x, z: c.spot.z, yaw: c.spot.yaw, vx: 0, vz: 0, w: 0, tip: 0, tipV: 0, jam: [0, 0], by: null, broke: false, done: false, awake: false }); for (let k = 0; k < NU * NV; k++) c.H[k] = c.S.REST[(k / NV) | 0]; c.g.attributes.color.array.set(colours[c.n]); turn(c); if (c.folded) fold(c); c.folded = c.dirty = false; stand(c); show(c); } }
+  // one of them as good as new, where it started
+  function mend(c) { Object.assign(c, { x: c.spot.x, z: c.spot.z, yaw: c.spot.yaw, vx: 0, vz: 0, w: 0, tip: 0, tipV: 0, jam: [0, 0], by: null, broke: false, done: false, awake: false }); for (let k = 0; k < NU * NV; k++) c.H[k] = c.S.REST[(k / NV) | 0]; c.g.attributes.color.array.set(colours[c.n]); turn(c); if (c.folded) fold(c); c.folded = c.dirty = false; stand(c); show(c); }
+  function restore() { for (const c of list) mend(c); }
+  // somebody is driving it (traffic.js): here, pointing there, leaning so much
+  function pose(c, x, z, yaw, tip = 0) { c.x = x; c.z = z; c.yaw = yaw; c.tip = tip; turn(c); stand(c); show(c); }
 
   // which cars the truck's wheels are up on: asked before every step of the driving
   function mount(d) {
@@ -159,5 +164,5 @@ export function buildJunk(scene, { T, on = {} }) {
   restore();
   // something else has come down on one (rollers.js): dent it there
   function press(c, x, z, r, by) { const { HL, HW, DU } = c.S; let fell = 0; for (let k = 0; k < NU * NV; k++) { const u = ((k / NV) | 0) * DU - HL, v = (k % NV) * HW - HW, l = Math.hypot(c.x + c.s * u + c.c * v - x, c.z + c.c * u - c.s * v - z); if (l > r + 0.6) continue; const to = Math.max(c.least[k], c.H[k] - by * clamp(1.4 - l / (r + 0.6))); if (to < c.H[k]) { fell += c.H[k] - to; c.H[k] = to; } } if (fell > 0.05) { c.dirty = c.folded = true; if (!c.broke && c.H[4 * NV + 1] + c.H[3 * NV + 1] < c.S.glass) { c.broke = true; on.glass?.(c.x, c.y + 1.15, c.z, 0, 0); } } return fell; }
-  return { list, mount, step, settle, draw, restore, inside, shoved, press };
+  return { list, mend, pose, mount, step, settle, draw, restore, inside, shoved, press };
 }

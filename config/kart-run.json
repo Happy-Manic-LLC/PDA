@@ -8,7 +8,7 @@
     "lines: what the cap writer says at certain moments. first = before the very first run, done = all three dares finished, missed = you did not make it home, gold = the first gold cap. houses: what is shouted when the truck goes into a house (in), out the other side (through) and when most of the roof is down (down), as big line, small line, for the neighbours' (theirs) and your own (ours). A dare can listen for: house. bear: what is shouted when it turns up (under BEAR!) and when it catches you (big line, small line)."
   ],
   "bear": { "seen": "DRIVE.", "caught": ["MAULED", "A LITTLE"] },
-  "_signs": "What is painted on the signs somebody put up on the way to the stadium (a slash is a new line). poster = in the woods, gate = just inside the quarry, big = at the bottom of the big hill climb, foot = at the bottom of the other one, rim = at the top, closed = the barricade, fine = over the edge, bend = before the hairpin, slow = before the last jumps, parking = by the parked cars. found: what is shouted the first time you see it, back: every time after.",
+  "_signs": "What is painted on the signs somebody put up on the way to the stadium (a slash is a new line). poster = in the woods, gate = just inside the quarry, big = at the bottom of the big hill climb, foot = at the bottom of the other one, rim = at the top, closed = the barricade, fine = over the edge, bend = before the hairpin, slow = before the last jumps, parking = by the parked cars. The hood ones are in the neighborhood across the street: alley = where the dirt alley starts, pool = by the swimming pool, lot = the empty lot, dog = the house with the dog, slow = at a street corner. found: what is shouted the first time you see it, back: every time after.",
   "signs": {
     "poster": "BOTTLE BOWL / TONIGHT / DON'T ASK WHERE",
     "gate": "NO MONSTER / TRUCKS / BACK HERE",
@@ -19,7 +19,12 @@
     "fine": "OK FINE. / MONSTER / TRUCKS.",
     "bend": "SLOW DOWN / COWARD. / SORRY. TURN.",
     "slow": "BRAKES ARE / FOR PEOPLE / WITH PLANS",
-    "parking": "PARKING $40 / YOURS IS / FREE. BIG."
+    "parking": "PARKING $40 / YOURS IS / FREE. BIG.",
+    "hood alley": "PRIVATE ALLEY / GO AWAY / OR GO FAST",
+    "hood pool": "NO DIVING / NO KARTS / OK ONE KART",
+    "hood lot": "LOT FOR SALE / COMES WITH / A HOLE",
+    "hood dog": "THE DOG / BITES TIRES / WE TRIED",
+    "hood slow": "SLOW / CHILDREN / SORRY. KIDS."
   },
   "found": ["YOU FOUND IT", "I SAID NOTHING. I LIED. SORRY."],
   "back": ["OH. YOU AGAIN.", "FINE. I MISSED YOU."],
@@ -30,6 +35,13 @@
     "best": ["NEW BEST!", "THE CROWD SPILLED ITS SODA"],
     "lap": ["MY GRANDPA IS FASTER. SORRY.", "THAT WAS A LAP, TECHNICALLY", "THE BUS WAS FASTER. I LIED.", "AGAIN. WITH FEELING."]
   },
+  "_dog": "Shouted when the dog comes out of a house after you, and the first time in a run it gets a tire. over = the first time in a run you jump over a moving car. jets = the first time jets go over. (Two lines each: big, small.)",
+  "dog": {
+    "out": [["DOG!", "IT WANTS YOUR TIRES. SO DO I."], ["DOG!", "SOMEBODY LEFT THE DOOR OPEN. ME."], ["DOG!", "GOOD DOG. BAD DOG. FAST DOG."]],
+    "bite": [["CHOMP", "THAT WAS A TIRE. I FELT IT."], ["CHOMP", "RUBBER IS NOT FOOD. I CHECKED."]]
+  },
+  "jets": [["NOT YOUR JET", "YOURS IS IN THE MAIL. IT IS NOT."], ["A JET!", "SOMEBODY ELSE WON. SORRY. RIGGED."]],
+  "traffic": { "over": ["OVER TRAFFIC", "THEY SAW YOUR UNDERSIDE. SORRY."] },
   "_tricks": "Shouted under a trick's name in the air (air, big), under the points when it lands on its wheels (landed), and when it lands on its roof (roof: two lines).",
   "tricks": {
     "how": { "keys": ["IN THE AIR", "GAS AGAIN: BACKFLIP<br>S: FRONT FLIP<br>SPACE + STEER: BARREL ROLL<br>YOU WILL LAND ON YOUR HEAD. SORRY."], "touch": ["IN THE AIR", "GAS AGAIN: BACKFLIP<br>BRAKE: FRONT FLIP<br>HAND BRAKE + STEER: BARREL ROLL<br>YOU WILL LAND ON YOUR HEAD. SORRY."] },
@@ -106,6 +118,11 @@
     { "id": "blow", "area": "anywhere", "cap": "BLOW THE / ENGINE. / BLAME ME.", "list": "OVERHEAT THE ENGINE", "on": "blow" },
     { "id": "soda", "area": "anywhere", "cap": "WASTE A / SODA. ON / THE ENGINE.", "list": "POUR A SODA ON THE ENGINE", "on": "soda" },
     { "id": "bear", "area": "woods", "cap": "THERE IS / A BEAR. / BE FASTER.", "list": "OUTRUN THE BEAR", "on": "bear" },
-    { "id": "fence", "area": "yard", "cap": "YOU CAN'T / OPEN GATES. / SORRY. USE / THE FENCE.", "list": "BREAK 6 FENCE PANELS", "on": "smash:fence", "n": 6 }
+    { "id": "fence", "area": "yard", "cap": "YOU CAN'T / OPEN GATES. / SORRY. USE / THE FENCE.", "list": "BREAK 6 FENCE PANELS", "on": "smash:fence", "n": 6 },
+    { "id": "overpool", "area": "alley", "cap": "JUMP THE / POOL. NOT / INTO IT. / OVER IT.", "list": "JUMP THE SWIMMING POOL", "on": "over:swim" },
+    { "id": "overroad", "area": "alley", "cap": "JUMP A / STREET. / LOOK BOTH / WAYS. LATER.", "list": "JUMP OVER A STREET", "on": "over:road" },
+    { "id": "overboxes", "area": "alley", "cap": "TWO BOXES. / ONE GAP. / NO PLAN.", "list": "JUMP BETWEEN THE CONTAINERS", "on": "over:boxes" },
+    { "id": "hoodjumps", "area": "alley", "cap": "4 JUMPS IN / THE ALLEY. / DIFFERENT / ONES.", "list": "4 ALLEY JUMPS", "on": "jump:hood", "how": "each", "n": 4 },
+    { "id": "dog", "area": "alley", "cap": "THERE IS / A DOG. IT / HATES / TIRES.", "list": "OUTRUN THE DOG", "on": "dog" }
   ]
 }
