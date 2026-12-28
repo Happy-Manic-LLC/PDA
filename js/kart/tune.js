@@ -59,12 +59,12 @@ export const DEFAULTS = {
     brake: 11,
     lock: 0.5,            // front wheels at full lock (radians)
     rearSteer: 1.0,       // how far the back wheels steer the other way (0 = not at all)
-    softness: 1.0,        // the springs: higher is floatier
+    softness: 0.72,       // the springs: higher is floatier
     travel: 0.85,         // how far a wheel can go up and down (metres)
-    damping: 0.2,         // how soon it stops bouncing (0.1 = a pogo stick, 0.6 = a brick)
+    damping: 0.34,        // how soon it stops bouncing (0.1 = a pogo stick, 0.6 = a brick)
     wheelie: 1.0,         // how high the front comes up when you floor it (0 = never)
     air: 1.0,             // how much gas and brake tip it in the air
-    gravity: 12.5,
+    gravity: 13.5,
     nitro: 1.3, nitroSpeed: 0.4,      // extra pull and extra top speed on nitro. (Heat, cooling and sodas: the turbo's numbers)
     camHeight: 5.6, camDistance: 10.8, camFov: 62, camShake: 1.0,
     engineSound: 1.0,

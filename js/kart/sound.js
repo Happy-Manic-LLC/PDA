@@ -16,6 +16,7 @@ const DIR = 'assets/audio/kart/', FILES = { engine: 'kart_engine_clean.wav', pul
 const REAL = {
   crashLow: ['crash_low_01', 'crash_low_02'], crashMid: ['crash_mid_01', 'crash_mid_02'], crashBig: ['crash_big_01'], metal: ['metal_01', 'metal_02', 'metal_03'], link: ['link_01'], gate: ['gate_01'], blow: ['blow_01'], bottles: ['bottles_01', 'bottles_02'],
   woodBig: ['wood_big_01'], wood: ['wood_01', 'wood_02'], snap: ['snap_01', 'snap_02', 'snap_03'], splash: ['splash_01', 'splash_02', 'splash_03'], splashBig: ['splash_big_01', 'splash_big_02'], squelch: ['mud_01', 'mud_02', 'mud_03', 'mud_04'],
+  tRoar: ['truck_roar_01', 'truck_roar_02'], tStab: ['truck_stab_01', 'truck_stab_02', 'truck_stab_03', 'truck_stab_04'], tCrackle: ['truck_crackle_01', 'truck_crackle_02', 'truck_crackle_03'],                    // (CAP CRUSHER's, cut by tools/truck-engine.mjs)
   roar: ['bear_roar_01'], chase: ['bear_roar_02'], swipe: ['bear_swipe_01'], growl: ['bear_growl_01'], groan: ['bear_groan_01'], grunt: ['deer_grunt_01'], snort: ['deer_snort_01'], squirrel: ['squirrel_01', 'squirrel_02'], squeak: ['squeak_01'],
 };
 const PER = 2048;                                       // samples in one firing of the clean engine
@@ -24,7 +25,7 @@ const CATCH = 1.42;                                    // seconds into the pull-
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), sstep = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 
 export function buildSound(T) {
-  let roll = null, wasMud = false, slapAt = 0, motor, hzNow = IDLE_HZ, birdAt = 0, scrape, echo = {}; let ac = null, out, engine, squeal, scrub, dirt, whine, noise, muted = false, raw = null, rec = null, decoding = null, code = null, drawn = null;
+  let truckFile = null, roll = null, wasMud = false, slapAt = 0, motor, hzNow = IDLE_HZ, birdAt = 0, scrape, echo = {}; let ac = null, out, engine, squeal, scrub, dirt, whine, noise, muted = false, raw = null, rec = null, decoding = null, code = null, drawn = null;
   const now = () => ac.currentTime;
 
   // fetch the recordings while the page loads; any missing one means the engine made in code
@@ -34,6 +35,7 @@ export function buildSound(T) {
       const got = await Promise.all(Object.entries(FILES).map(async ([k, f]) => { const r = await fetch(DIR + f); if (!r.ok) throw new Error(f); return [k, await r.arrayBuffer()]; }));
       raw = Object.fromEntries(got);
     } catch { raw = null; }
+    truckFile = fetch(DIR + 'truck_engine.wav').then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null);                  // the monster truck's; it comes in behind everything else
     return !!raw;
   }
 
@@ -173,12 +175,13 @@ export function buildSound(T) {
 
   // ---------------------------------------------------------------- every frame: engine, tyres, chain
   let load01 = 0, jolt = 0, boost = 0, v8 = null, truck = false;
+  const kit = () => ({ ac, out, motor, noise, hiss, tone, T, file: truckFile, cut: (name) => { const l = REAL[name].filter((f) => real.B[f]), p = l.length > 1 ? l.filter((f) => f !== real.last[name]) : l, f = p[(Math.random() * p.length) | 0]; real.last[name] = f; return f && real.B[f]; } });
   const using = () => rec && T.sound.recorded;
   const set = (p, v, t, k) => { const w = p._v; if (w !== undefined && Math.abs(v - w) <= Math.max(2e-4, Math.abs(w) * 0.004)) return; p._v = v; p.setTargetAtTime(v, t, k); };
   function update(d, dt, on, tb = null, env = null) {
     if (!ac) return; const t = now(), k = 0.03, S = T.sound; let E = S.engine;
     // in the monster truck the V8 plays, and the kart's engine, whine and chain are switched off
-    if (truck) { v8 ||= buildTruckSound({ ac, out, motor, noise, hiss, tone, T }); v8.update(d, dt, on, tb); on = false; tb = null; E = 0; } else v8?.off();
+    if (truck) { v8 ||= buildTruckSound(kit()); v8.update(d, dt, on, tb); on = false; tb = null; E = 0; } else v8?.off();
     set(out.gain, muted ? 0 : S.volume, t, 0.05); set(motor.gain, muted ? 0 : S.volume * 0.86, t, 0.05);
     load01 += (d.gas - load01) * clamp(dt * 9);
     // one engine speed for everything, in firings a second: 22 at idle, 37 flat out (a touch over with the wheels in the air)
@@ -249,7 +252,7 @@ export function buildSound(T) {
     get v8() { return truck && ok() ? v8 : null; }, vehicle(big) { truck = big; }, load, start, update, tap: null, get recorded() { return !!using(); }, get heard() { return real.at; }, get noise() { return noise; }, get muted() { return muted; }, engineTap: null, get context() { return ac; }, get levels() { return rec ? Object.fromEntries(['idle', 'full'].map((k) => [k, +rec[k].g.value.toFixed(2)]).concat([['engine', +rec.g.value.toFixed(2)], ['pull', rec.shot ? 1 : 0], ['gravel', +code.gravelLoop.g.value.toFixed(2)], ['mud', +code.mudLoop.g.value.toFixed(2)], ['chain', +code.chainLoop.g.value.toFixed(2)], ['squeal', +squeal.g.gain.value.toFixed(3)], ['whine', +whine.a.g.value.toFixed(3)], ['whineHz', Math.round(whine.a.f.value)], ['shrill', +whine.c.g.value.toFixed(3)], ['crunch', +code.crunchLoop.g.value.toFixed(2)], ['brook', +code.brookLoop.g.value.toFixed(2)], ['scrape', +scrape.g.gain.value.toFixed(2)], ['echoWoods', +echo.woods.g.gain.value.toFixed(2)], ['echoQuarry', +echo.quarry.g.gain.value.toFixed(2)]])) : null; }, toggle() { muted = !muted; return muted; },
     // the cord: plays the start and says how long until the engine fires
     pull() {
-      if (truck) { if (rec?.shot) { fade(rec.shot, 0.05); rec.shot = null; } if (ac && ac.state === 'running') v8 ||= buildTruckSound({ ac, out, motor, noise, hiss, tone, T }); return v8 && ok() ? v8.start() : 0.8; }
+      if (truck) { if (rec?.shot) { fade(rec.shot, 0.05); rec.shot = null; } if (ac && ac.state === 'running') v8 ||= buildTruckSound(kit()); return v8 && ok() ? v8.start() : 0.8; }
       if (!T.sound.recorded || !raw) { if (ok()) { hiss(900, 2600, 1.2, 0.3, 0.3); hiss(500, 1500, 1, 0.22, 0.25, 'bandpass', 0.32); for (let i = 0; i < 4; i++) tone(120, 60, 0.35, 0.07, 'triangle', 0.42 + i * 0.075); } return 0.75; }
       const go = () => { if (!rec) return; fade(rec.shot, 0.05); const o = shot(rec.B.pull, 0.95 * T.sound.engine, 1, motor); o.t = 0; o.g.setTargetAtTime(1.45 * T.sound.engine, now() + CATCH + 0.35, 0.3); rec.shot = o; };      // (it idles quieter than the loop does: brought up to match)
       if (rec) go(); else decoding?.then(go); return CATCH;
