@@ -1,15 +1,19 @@
 // Go-kart test: the junk cars. Seven old wrecks: five in the quarry (three of them in a row behind a ramp) and two parked
-// on the street. The top of each one is a little grid of heights. The truck's wheels stand on that grid and press it
+// on the street; and the loud ones and the old school buses at the monster truck grounds (arena.js). The top of each one is a little grid of heights. The truck's wheels stand on that grid and press it
 // down, so a roof folds flat where you drive over it and stays that way. Met side on, a car is shoved along instead,
 // until it is jammed against something or already flat. To the kart they are simply in the way.
 import * as THREE from 'three';
 import { Parts, place, rng } from './mesh.js';
 import { collide, heightAt } from './world.js';
-import { cars as SPOTS } from './north.js';
+import { cars as OLD } from './north.js';
+import { cars as SHOW } from './arena.js';
 import { R as RT, AX, AZ } from './truck.js';
 
-const NU = 9, NV = 3, DU = 0.55, HL = 2.2, HW = 0.9;                  // the grid: 9 along the car, 3 across
-const REST = [0.92, 0.96, 1.16, 1.42, 1.44, 1.4, 1.0, 0.92, 0.84], FLAT = [0.6, 0.62, 0.62, 0.6, 0.62, 0.6, 0.6, 0.58, 0.56];
+const SPOTS = [...OLD, ...SHOW], NU = 9, NV = 3;                       // the grid: 9 along the car, 3 across
+// how long and wide each kind is (halves), its heights along its length, how flat it goes, and what counts as well and truly flat
+const CAR = { HL: 2.2, HW: 0.9, REST: [0.92, 0.96, 1.16, 1.42, 1.44, 1.4, 1.0, 0.92, 0.84], FLAT: [0.6, 0.62, 0.62, 0.6, 0.62, 0.6, 0.6, 0.58, 0.56], low: 0.6, step: 0.4, glass: 2.45, flat: 2.7, heavy: 1, reach: 49, soft: 1 };
+const BUS = { HL: 4.2, HW: 1.15, REST: [2.3, 2.36, 2.38, 2.38, 2.38, 2.36, 2.3, 1.5, 1.3], FLAT: [0.95, 1.0, 1.02, 0.98, 1.0, 1.02, 0.95, 0.9, 0.85], low: 0.95, step: 1.0, glass: 4.2, flat: 4.5, heavy: 0.4, reach: 81, soft: 2.4 };
+for (const K of [CAR, BUS]) K.DU = K.HL * 2 / (NU - 1); const { HL, DU, REST } = CAR;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
 const PAINT = ['#7d8f9a', '#b08a3a', '#5f7a55', '#a9a39a', '#8a4a3a', '#3f6f8a', '#c2b28a'];
 
@@ -33,17 +37,32 @@ function carGeo(paint, seed) {
   return { g, glass };
 }
 
+// an old school bus, the same way: a long box, a snub hood, windows all along it
+function busGeo(paint, seed) {
+  const P = new Parts(), Q = rng(seed), wh = (z) => { const u = clamp((z + BUS.HL) / BUS.DU, 0, NU - 1), i = Math.min(NU - 2, u | 0); return lerp(BUS.REST[i], BUS.REST[i + 1], u - i); };
+  const cab = new THREE.BoxGeometry(1, 1, 1, 4, 6, 22).toNonIndexed(), c = cab.attributes.position; for (let i = 0; i < c.count; i++) { const x = c.getX(i), y = c.getY(i) + 0.5, z = c.getZ(i) + 0.5; c.setXYZ(i, x * (y > 0.9 ? 1.9 : 2.24), 0.42 + y * 1.93 + (y > 0.9 ? 0.05 * (1 - 4 * x * x) : 0), lerp(-4.15, 2.45, z)); } P.add(cab, paint, null);
+  const hood = new THREE.BoxGeometry(1, 1, 1, 3, 2, 5).toNonIndexed(), p = hood.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i) + 0.5, z = lerp(2.4, 4.1, p.getZ(i) + 0.5); p.setXYZ(i, x * 1.7 * (1 - 0.1 * y), 0.4 + y * (Math.min(1.45, wh(z)) - 0.4), z); } P.add(hood, paint, null);
+  for (const z of [3.1, -2.5]) for (const s of [1, -1]) { P.cyl(0.44, 0.44, 0.28, '#1d1c1b', [s * 0.98, 0.44, z, 0, 0, Math.PI / 2], 12); P.cyl(0.2, 0.2, 0.3, '#8c8a84', [s * 0.98, 0.44, z, 0, 0, Math.PI / 2], 8); }
+  for (const s of [1, -1]) { for (const y of [0.78, 1.16]) P.box(0.03, 0.07, 6.5, '#1b1a19', [s * 1.11, y, -0.85]); P.box(2.1, 0.16, 0.12, '#2a2927', [0, 0.5, s > 0 ? 4.14 : -4.2]); for (const x of [0.62, -0.62]) P.box(0.24, 0.16, 0.05, s > 0 ? '#e8e3cf' : '#a02a20', [x, s > 0 ? 0.86 : 1.9, s > 0 ? 4.12 : -4.17]); } P.box(1.1, 0.34, 0.05, '#23211f', [0, 0.86, 4.1]);
+  const g = P.bake(), pos = g.attributes.position, col = g.attributes.color, C = new THREE.Color(), rust = new THREE.Color('#7a4526'), glass = new Uint8Array(pos.count), n0 = c.count, n1 = p.count;
+  for (let t = 0; t < (n0 + n1) / 3; t += 2) { let x = 0, y = 0, z = 0; for (let k = 0; k < 6; k++) { x += pos.getX(t * 3 + k) / 6; y += pos.getY(t * 3 + k) / 6; z += pos.getZ(t * 3 + k) / 6; }
+    const side = Math.abs(x) > 0.85, win = t * 3 < n0 && y > 1.38 && y < 2.05 && (side ? Math.abs(((z + 4.15) / 0.9) % 1 - 0.5) < 0.36 : Math.abs(x) < 0.8); C.setRGB(col.getX(t * 3), col.getY(t * 3), col.getZ(t * 3)); if (win) C.set('#1b2329'); else C.lerp(rust, clamp((0.8 - y) * 1.3 * Q() + (Q() < 0.1 ? 0.5 * Q() : 0))).multiplyScalar(0.92 + Q() * 0.12);
+    for (let k = 0; k < 6; k++) { col.setXYZ(t * 3 + k, C.r, C.g, C.b); if (win) glass[t * 3 + k] = 1; } }
+  return { g, glass };
+}
+
 export function buildJunk(scene, { T, on = {} }) {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), hits = [], near = [];
   const list = SPOTS.map((spot, n) => {
-    const { g, glass } = carGeo(PAINT[n % PAINT.length], 40 + n), mesh = new THREE.Mesh(g, mat); mesh.castShadow = mesh.receiveShadow = true; mesh.rotation.order = 'YXZ'; scene.add(mesh);
+    const S = spot.bus ? BUS : CAR, { FLAT, HL, HW } = S, { g, glass } = (spot.bus ? busGeo : carGeo)(spot.show ? spot.paint : PAINT[n % PAINT.length], 40 + n), mesh = new THREE.Mesh(g, mat); mesh.castShadow = mesh.receiveShadow = true; mesh.rotation.order = 'YXZ'; scene.add(mesh);
     const Q = rng(90 + n), least = Array.from({ length: NU * NV }, (_, k) => FLAT[(k / NV) | 0] + (Q() - 0.5) * 0.12), rest0 = g.attributes.position.array.slice(), n0 = g.attributes.normal.array.slice();
-    const c = { n, spot, mesh, g, glass, rest0, n0, least, H: new Float32Array(NU * NV), x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, w: 0, pitch: 0, roll: 0, tip: 0, tipV: 0, jam: 0, dirty: false, broke: false, done: false, awake: false, cool: 0 };
+    const c = { n, spot, S, mesh, g, glass, rest0, n0, least, H: new Float32Array(NU * NV), x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, w: 0, pitch: 0, roll: 0, tip: 0, tipV: 0, jam: 0, dirty: false, broke: false, done: false, awake: false, cool: 0 };
     // the height of its top at a point, or null beside it. (A tyre is wide: it finds the edge a little before its middle does)
     c.top = (x, z) => { const dx = x - c.x, dz = z - c.z, u = dx * c.s + dz * c.c, v = dx * c.c - dz * c.s; if (Math.abs(u) > HL + 0.02 || Math.abs(v) > HW + 0.5) return null; return c.y + tall(c, u, clamp(v, -HW, HW)); };
     return c;
   });
-  const tall = (c, u, v) => { const a = clamp((u + HL) / DU, 0, NU - 1.001), b = clamp((v + HW) / HW, 0, NV - 1.001), i = a | 0, j = b | 0, s = a - i, t = b - j, k = i * NV + j, H = c.H; return (H[k] * (1 - t) + H[k + 1] * t) * (1 - s) + (H[k + NV] * (1 - t) + H[k + NV + 1] * t) * s; };
+  const tall = (c, u, v) => { const { HL, DU, HW } = c.S, a = clamp((u + HL) / DU, 0, NU - 1.001), b = clamp((v + HW) / HW, 0, NV - 1.001), i = a | 0, j = b | 0, s = a - i, t = b - j, k = i * NV + j, H = c.H; return (H[k] * (1 - t) + H[k + 1] * t) * (1 - s) + (H[k + NV] * (1 - t) + H[k + NV + 1] * t) * s; };
+  const low3 = (c, i) => Math.min(c.H[i * NV], c.H[i * NV + 1], c.H[i * NV + 2]);
   const turn = (c) => { c.s = Math.sin(c.yaw); c.c = Math.cos(c.yaw); };
   function stand(c) {                                                    // where it sits on the ground
     const h = (u, v) => heightAt(c.x + c.s * u + c.c * v, c.z + c.c * u - c.s * v), f = h(1.3, 0), b = h(-1.3, 0), l = h(0, 0.75), r = h(0, -0.75); c.y = Math.max((f + b) / 2, (l + r) / 2); c.pitch = Math.atan2(f - b, 2.6); c.roll = Math.atan2(l - r, 1.5);
@@ -51,63 +70,65 @@ export function buildJunk(scene, { T, on = {} }) {
   function show(c) { c.mesh.position.set(c.x, c.y, c.z); c.mesh.rotation.set(-c.pitch, c.yaw, c.roll + c.tip); }
   // fold the metal down to the grid
   function fold(c) {
+    const { HL, HW, DU, REST, low } = c.S;
     if (!c.wob) { c.wob = new Float32Array(c.rest0.length / 3); for (let i = 0; i < c.wob.length; i++) { const x = c.rest0[i * 3], z = c.rest0[i * 3 + 2]; c.wob[i] = Math.sin(x * 23 + z * 17 + c.n) * Math.sin(z * 31 - x * 11); } }
     const P = c.g.attributes.position, C = c.g.attributes.color, a = P.array, o = c.rest0;
-    for (let i = 0; i < P.count; i++) { const x = o[i * 3], y = o[i * 3 + 1], z = o[i * 3 + 2]; if (y < 0.5 && Math.abs(x) < 0.6) continue; const u = clamp((z + HL) / DU, 0, NU - 1.001), r0 = lerp(REST[u | 0], REST[(u | 0) + 1], u % 1), h = tall(c, z, clamp(x, -HW, HW)), k = clamp((r0 - h) / (r0 - 0.6)), up = clamp((y - 0.42) / (r0 - 0.42)), j = c.wob[i] * k * up;
+    for (let i = 0; i < P.count; i++) { const x = o[i * 3], y = o[i * 3 + 1], z = o[i * 3 + 2]; if (y < 0.5 && Math.abs(x) < 0.6) continue; const u = clamp((z + HL) / DU, 0, NU - 1.001), r0 = lerp(REST[u | 0], REST[(u | 0) + 1], u % 1), h = tall(c, z, clamp(x, -HW, HW)), k = clamp((r0 - h) / (r0 - low)), up = clamp((y - 0.42) / (r0 - 0.42)), j = c.wob[i] * k * up;
       a[i * 3] = x * (1 + 0.13 * k * (1 - up * 0.6)) + j * 0.06; a[i * 3 + 1] = y > 0.42 ? 0.42 + (y - 0.42) * (h - 0.42) / (r0 - 0.42) + j * 0.05 : y * (1 - 0.12 * k); a[i * 3 + 2] = z + j * 0.05; if (c.glass[i] && k > 0.3) C.setXYZ(i, 0.012, 0.011, 0.01); }
     P.needsUpdate = C.needsUpdate = true; c.g.computeVertexNormals(); c.dirty = false;
   }
   const colours = list.map((c) => c.g.attributes.color.array.slice());
-  function restore() { for (const c of list) { Object.assign(c, { x: c.spot.x, z: c.spot.z, yaw: c.spot.yaw, vx: 0, vz: 0, w: 0, tip: 0, tipV: 0, jam: 0, broke: false, done: false, awake: false }); for (let k = 0; k < NU * NV; k++) c.H[k] = REST[(k / NV) | 0]; c.g.attributes.color.array.set(colours[c.n]); turn(c); fold(c); stand(c); show(c); } }
+  function restore() { for (const c of list) { Object.assign(c, { x: c.spot.x, z: c.spot.z, yaw: c.spot.yaw, vx: 0, vz: 0, w: 0, tip: 0, tipV: 0, jam: 0, broke: false, done: false, awake: false }); for (let k = 0; k < NU * NV; k++) c.H[k] = c.S.REST[(k / NV) | 0]; c.g.attributes.color.array.set(colours[c.n]); turn(c); if (c.folded) fold(c); c.folded = c.dirty = false; stand(c); show(c); } }
 
   // which cars the truck's wheels are up on: asked before every step of the driving
   function mount(d) {
     for (const q of d.wheel) q.want = null;
     for (const c of list) {
-      const dx = d.x - c.x, dz = d.z - c.z; if (dx * dx + dz * dz > 49) { c.jam = 0; continue; }
+      const dx = d.x - c.x, dz = d.z - c.z; const { HL, HW, step } = c.S; if (dx * dx + dz * dz > c.S.reach) { c.jam = 0; continue; }
       const along = d.speed > 0.5 ? Math.abs((d.vx * c.s + d.vz * c.c) / d.speed) : 1;
       for (const q of d.wheel) {
         const ex = q.x - c.x, ez = q.z - c.z, u = ex * c.s + ez * c.c, v = ex * c.c - ez * c.s; if (Math.abs(u) > HL + RT + 0.1 || Math.abs(v) > HW + RT + 0.1) continue;
-        const h = c.y + tall(c, clamp(u, -HL, HL), clamp(v, -HW, HW)), low = q.y + q.trav - RT; if (q.car === c || low > h - 0.4 || along > 0.7 || h - c.y < 0.78 || c.jam > 0.12) q.want = c;
+        const h = c.y + tall(c, clamp(u, -HL, HL), clamp(v, -HW, HW)), low = q.y + q.trav - RT; if (q.car === c || low > h - step || (along > 0.7 && !c.spot.bus) || h - c.y < (c.spot.bus ? 1.25 : 0.78) || c.jam > 0.12) q.want = c;
       }
     }
     for (const q of d.wheel) q.car = q.want;
   }
   // a circle against a car's outline: how far in it is, and which way is out
   function inside(c, x, z, r) {
+    const { HL, HW } = c.S;
     const dx = x - c.x, dz = z - c.z, u = dx * c.s + dz * c.c, v = dx * c.c - dz * c.s, qu = clamp(u, -HL, HL), qv = clamp(v, -HW, HW); let eu = u - qu, ev = v - qv, l = Math.hypot(eu, ev), depth; if (l >= r) return null;
     if (l > 1e-5) { eu /= l; ev /= l; depth = r - l; } else { const a = HL - Math.abs(u), b = HW - Math.abs(v); if (a < b) { eu = Math.sign(u) || 1; ev = 0; depth = a + r; } else { eu = 0; ev = Math.sign(v) || 1; depth = b + r; } }
     return { nx: eu * c.s + ev * c.c, nz: eu * c.c - ev * c.s, depth, px: c.x + qu * c.s + qv * c.c, pz: c.z + qu * c.c - qv * c.s };
   }
-  function shoved(c, nx, nz, px, pz, v) { const rx = px - c.x, rz = pz - c.z; c.vx += nx * v; c.vz += nz * v; c.w = clamp(c.w + (rz * nx - rx * nz) * v * 0.42, -3.4, 3.4); c.tipV += clamp((nx * c.c - nz * c.s) * -v * 0.35, -1.6, 1.6); c.awake = true; }
+  function shoved(c, nx, nz, px, pz, v) { v *= c.S.heavy; const rx = px - c.x, rz = pz - c.z; c.vx += nx * v; c.vz += nz * v; c.w = clamp(c.w + (rz * nx - rx * nz) * v * 0.42, -3.4, 3.4); c.tipV += clamp((nx * c.c - nz * c.s) * -v * 0.35, -1.6, 1.6); c.awake = true; }
   const CONTACT = [[AX, AZ, RT], [-AX, AZ, RT], [AX, -AZ, RT], [-AX, -AZ, RT], [0, AZ, 0.75], [0, -AZ, 0.75]];
 
   // and after it: metal goes down under the wheels, or the car goes sideways
   function step(d, dt) {
     const sy = Math.sin(d.yaw), cy = Math.cos(d.yaw);
     for (const c of list) {
-      const far2 = (d.x - c.x) ** 2 + (d.z - c.z) ** 2; c.cool -= dt;
-      if (far2 < 49) {
+      const far2 = (d.x - c.x) ** 2 + (d.z - c.z) ** 2, { HL, HW, DU, reach } = c.S; c.cool -= dt;
+      if (far2 < reach) {
         if (d.big) {
           const up = d.wheel.filter((q) => q.car === c); let fell = 0;
           for (let k = 0; k < NU * NV; k++) {
             const u = ((k / NV) | 0) * DU - HL, v = (k % NV) * HW - HW, x = c.x + c.s * u + c.c * v, z = c.z + c.c * u - c.s * v; if (c.H[k] <= c.least[k]) continue; let to = c.H[k];
-            for (const q of up) if (q.hit) { const du = Math.abs((q.x - x) * c.s + (q.z - z) * c.c), dv = Math.abs((q.x - x) * c.c - (q.z - z) * c.s); if (du < 0.75 && dv < 1.15) to = Math.min(to, Math.max(c.least[k], c.H[k] - (dv < 0.8 ? 7.5 : 4.5) * dt * (1 + Math.max(0, q.cv) * 0.3))); }
+            for (const q of up) if (q.hit) { const du = Math.abs((q.x - x) * c.s + (q.z - z) * c.c), dv = Math.abs((q.x - x) * c.c - (q.z - z) * c.s); if (du < 0.75 && dv < 1.15) to = Math.min(to, Math.max(c.least[k], c.H[k] - (dv < 0.8 ? 7.5 : 4.5) * c.S.soft * dt * (1 + Math.max(0, q.cv) * 0.3))); }
             const lx = (x - d.x) * cy - (z - d.z) * sy, lz = (x - d.x) * sy + (z - d.z) * cy; if (up.length && Math.abs(lx) < 0.95 && Math.abs(lz) < 2.7) to = Math.min(to, Math.max(c.least[k], d.y + 0.9 + Math.sin(d.pitch) * lz - c.y));
             // with the truck's weight on it the roof goes, tyre or no tyre
-            if (up.length > 1 && Math.abs(lx) < 1.9 && Math.abs(lz) < 2.9) to = Math.min(to, Math.max(c.least[k] + 0.05, c.H[k] - 2.6 * dt));
-            if (to < c.H[k]) { fell += c.H[k] - to; c.H[k] = to; c.dirty = true; }
+            if (up.length > 1 && Math.abs(lx) < 1.9 && Math.abs(lz) < 2.9) to = Math.min(to, Math.max(c.least[k] + 0.05, c.H[k] - 2.6 * c.S.soft * dt));
+            if (to < c.H[k]) { fell += c.H[k] - to; c.H[k] = to; c.dirty = c.folded = true; }
           }
           if (fell > 0) {
             c.fell = (c.fell || 0) + fell; const k = 1 - Math.min(0.012, fell * 0.02); d.vx *= k; d.vz *= k;
-            if (!c.broke && c.H[4 * NV + 1] + c.H[3 * NV + 1] < 2.45) { c.broke = true; on.glass?.(c.x, c.y + 1.15, c.z, d.vx, d.vz); }
+            if (!c.broke && c.H[4 * NV + 1] + c.H[3 * NV + 1] < c.S.glass) { c.broke = true; on.glass?.(c.x, c.y + 1.15, c.z, d.vx, d.vz); }
             if (c.cool <= 0 && c.fell > 0.35) { on.crunch?.(clamp(c.fell / 2.2), c.x, c.y + 0.8, c.z); c.fell = 0; c.cool = 0.13; }
-            if (!c.done && c.H[3 * NV] + c.H[4 * NV + 1] + c.H[5 * NV + 2] < 2.7) { c.done = true; on.flat?.(c); }
+            if (!c.done && low3(c, 3) + low3(c, 4) + low3(c, 5) < c.S.flat) { c.done = true; on.flat?.(c); }
           }
           if (!up.length) for (const [lx, lz, r] of CONTACT) {
             if (d.y + Math.sin(d.pitch) * lz > c.y + tall(c, 0, 0) - 0.4) continue; const x = d.x + cy * lx + sy * lz, z = d.z - sy * lx + cy * lz, q = inside(c, x, z, r); if (!q) continue;
             const wx = c.vx + (q.pz - c.z) * c.w, wz = c.vz - (q.px - c.x) * c.w, rel = (wx - d.vx) * q.nx + (wz - d.vz) * q.nz;           // (n points from the car to the truck)
-            c.x -= q.nx * q.depth; c.z -= q.nz * q.depth; if (rel > 0) { shoved(c, -q.nx, -q.nz, q.px, q.pz, rel * 0.96); const back = rel * 0.13 / T.truck.weight; d.vx += q.nx * back; d.vz += q.nz * back; if (rel > 1.2 && c.cool <= 0) { c.cool = 0.25; on.shove?.(rel, q.px, c.y + 0.6, q.pz); } } c.awake = true; c.by = d;
+            c.x -= q.nx * q.depth; c.z -= q.nz * q.depth; if (rel > 0) { shoved(c, -q.nx, -q.nz, q.px, q.pz, rel * 0.96); const back = rel * 0.13 / c.S.heavy / T.truck.weight; d.vx += q.nx * back; d.vz += q.nz * back; if (rel > 1.2 && c.cool <= 0) { c.cool = 0.25; on.shove?.(rel, q.px, c.y + 0.6, q.pz); } } c.awake = true; c.by = d;
           }
         } else for (const o of [0.55, -0.55]) {
           const x = d.x + sy * o, z = d.z + cy * o, q = inside(c, x, z, 0.5); if (!q || d.y > c.y + tall(c, 0, 0) - 0.15) continue; d.x += q.nx * q.depth; d.z += q.nz * q.depth; const vn = (d.vx - c.vx) * q.nx + (d.vz - c.vz) * q.nz;
@@ -116,10 +137,10 @@ export function buildJunk(scene, { T, on = {} }) {
       }
       if (!c.awake) continue;
       // sliding, scraping to a stop, against walls and each other
-      const v = Math.hypot(c.vx, c.vz), slow = Math.min(1, 6.5 * dt / (v || 1)); c.vx -= c.vx * slow; c.vz -= c.vz * slow; c.w -= Math.sign(c.w) * Math.min(Math.abs(c.w), 4.2 * dt); c.x += c.vx * dt; c.z += c.vz * dt; c.yaw += c.w * dt; turn(c); let stuck = false;
-      for (const u of [1.35, -1.35]) { const x = c.x + c.s * u, z = c.z + c.c * u; for (const h of collide(x, z, 0.85, hits)) { if (h.c?.soft || (h.c?.type === 'circle' && h.c.r < 0.3)) continue; c.x += h.nx * h.depth; c.z += h.nz * h.depth; stuck = true; const vn = c.vx * h.nx + c.vz * h.nz; if (vn < 0) { c.vx -= 1.2 * vn * h.nx; c.vz -= 1.2 * vn * h.nz; if (vn < -2) on.crunch?.(clamp(-vn / 12), x, c.y + 0.5, z); } } }
-      for (const b of list) if (b !== c && (b.x - c.x) ** 2 + (b.z - c.z) ** 2 < 30) for (const u of [1.35, 0, -1.35]) { const q = inside(b, c.x + c.s * u, c.z + c.c * u, 0.85); if (!q) continue; stuck = true; c.x += q.nx * q.depth * 0.55; c.z += q.nz * q.depth * 0.55; b.x -= q.nx * q.depth * 0.45; b.z -= q.nz * q.depth * 0.45; const vn = (c.vx - b.vx) * q.nx + (c.vz - b.vz) * q.nz; b.awake = true; if (vn < 0) { c.vx -= 0.6 * vn * q.nx; c.vz -= 0.6 * vn * q.nz; shoved(b, -q.nx, -q.nz, q.px, q.pz, -vn * 0.6); if (vn < -2) on.crunch?.(clamp(-vn / 12), q.px, c.y + 0.5, q.pz); } }
-      if (d.big && far2 < 49 && !d.wheel.some((q) => q.car === c)) { let deep = 0; for (const [lx, lz, r] of CONTACT) { const q = inside(c, d.x + cy * lx + sy * lz, d.z - sy * lx + cy * lz, r); if (q && q.depth > deep) deep = q.depth; } if (stuck && deep > 0.05) { c.jam += dt; const n = Math.hypot(d.x - c.x, d.z - c.z) || 1; if (c.jam < 0.12) { d.x += (d.x - c.x) / n * deep * 0.5; d.z += (d.z - c.z) / n * deep * 0.5; } } else c.jam = Math.max(0, c.jam - dt * 0.5); }
+      const v = Math.hypot(c.vx, c.vz), slow = Math.min(1, (c.spot.show ? 11 : 6.5) * dt / (v || 1)); c.vx -= c.vx * slow; c.vz -= c.vz * slow; c.w -= Math.sign(c.w) * Math.min(Math.abs(c.w), 4.2 * dt); c.x += c.vx * dt; c.z += c.vz * dt; c.yaw += c.w * dt; turn(c); let stuck = false;
+      for (const u of [HL * 0.61, -HL * 0.61]) { const x = c.x + c.s * u, z = c.z + c.c * u; for (const h of collide(x, z, 0.85, hits)) { if (h.c?.soft || (h.c?.type === 'circle' && h.c.r < 0.3)) continue; c.x += h.nx * h.depth; c.z += h.nz * h.depth; stuck = true; const vn = c.vx * h.nx + c.vz * h.nz; if (vn < 0) { c.vx -= 1.2 * vn * h.nx; c.vz -= 1.2 * vn * h.nz; if (vn < -2) on.crunch?.(clamp(-vn / 12), x, c.y + 0.5, z); } } }
+      for (const b of list) if (b !== c && (b.x - c.x) ** 2 + (b.z - c.z) ** 2 < (c.spot.bus || b.spot.bus ? 60 : 30)) for (const u of [HL * 0.61, 0, -HL * 0.61]) { const q = inside(b, c.x + c.s * u, c.z + c.c * u, 0.85); if (!q) continue; stuck = true; c.x += q.nx * q.depth * 0.55; c.z += q.nz * q.depth * 0.55; b.x -= q.nx * q.depth * 0.45; b.z -= q.nz * q.depth * 0.45; const vn = (c.vx - b.vx) * q.nx + (c.vz - b.vz) * q.nz; b.awake = true; if (vn < 0) { c.vx -= 0.6 * vn * q.nx; c.vz -= 0.6 * vn * q.nz; shoved(b, -q.nx, -q.nz, q.px, q.pz, -vn * 0.6); if (vn < -2) on.crunch?.(clamp(-vn / 12), q.px, c.y + 0.5, q.pz); } }
+      if (d.big && far2 < reach && !d.wheel.some((q) => q.car === c)) { let deep = 0; for (const [lx, lz, r] of CONTACT) { const q = inside(c, d.x + cy * lx + sy * lz, d.z - sy * lx + cy * lz, r); if (q && q.depth > deep) deep = q.depth; } if (stuck && deep > 0.05) { c.jam += dt; const n = Math.hypot(d.x - c.x, d.z - c.z) || 1; if (c.jam < 0.12) { d.x += (d.x - c.x) / n * deep * 0.5; d.z += (d.z - c.z) / n * deep * 0.5; } } else c.jam = Math.max(0, c.jam - dt * 0.5); }
       c.tipV += (-90 * c.tip - 6 * c.tipV) * dt; c.tip = clamp(c.tip + c.tipV * dt, -0.3, 0.3); stand(c); show(c);
       if (v > 2 && Math.random() < dt * v * 3) on.dust?.(c.x, c.y, c.z, c.vx, c.vz);
       if (v < 0.05 && Math.abs(c.w) < 0.05 && Math.abs(c.tip) < 0.004 && Math.abs(c.tipV) < 0.05) { c.vx = c.vz = c.w = c.tip = 0; c.awake = false; show(c); }

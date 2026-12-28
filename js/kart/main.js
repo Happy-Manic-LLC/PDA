@@ -20,6 +20,8 @@ import { buildBoombox } from './boombox.js';
 import { buildLife } from './life.js';
 import { buildReveal } from './reveal.js';
 import { createRun } from './run.js';
+import { buildArena } from './arenaview.js';
+import { buildLap } from './lap.js';
 import { buildView } from './runview.js';
 import { creekDist, setRoots, N as NORTH } from './north.js';
 
@@ -48,16 +50,18 @@ async function boot() {
   const fx = buildFx(scene, W), view = buildCam(T, world.canopyFade);
   // the land behind the fence: the woods and the quarry, drawn in pieces as you get near
   const north = buildNorth(scene, { phone, leafMat: world.leafMat, mat: world.mat, on: { rustle: (v) => sound.rustle(v), snap(v, i) { sound.snap(v); view.kick(2.4 + v); run.on.sapling(i); }, swing: () => run.on.swing(), knock: (k, v) => sound.knock(k, v), stones: (v) => sound.stones(v) } });
+  const arena = buildArena(scene, { phone, mat: world.mat });
   const flag = buildFlag(scene, kart);
   const caps = await buildCaps(scene, { phone }); for (const c of caps.list) c.color = BRAND_COLOR[c.brand];
   const cfg = await fetch('config/kart-run.json', { cache: 'no-store' }).then((r) => r.json());
   // the light and the haze of each place, blended as you go from one to the next
-  const AIR = { yard: { near: 45, far: 210, fog: '#f2cf9c', sun: 3.7, sky: 1.45, top: '#dbe3ea', exp: 1.12 }, woods: { near: 16, far: phone ? 78 : 96, fog: '#a9b98c', sun: 2.5, sky: 1.5, top: '#c6dbd6', exp: 1.04 }, quarry: { near: 50, far: phone ? 150 : 190, fog: '#ecd3a8', sun: 4.0, sky: 1.4, top: '#dde4ea', exp: 1.1 } };
+  const AIR = { yard: { near: 45, far: 210, fog: '#f2cf9c', sun: 3.7, sky: 1.45, top: '#dbe3ea', exp: 1.12 }, woods: { near: 16, far: phone ? 78 : 96, fog: '#a9b98c', sun: 2.5, sky: 1.5, top: '#c6dbd6', exp: 1.04 }, quarry: { near: 50, far: phone ? 150 : 190, fog: '#ecd3a8', sun: 4.0, sky: 1.4, top: '#dde4ea', exp: 1.1 },
+    arena: { near: 90, far: phone ? 230 : 340, fog: '#e2bf98', sun: 3.3, sky: 1.35, top: '#d5dbe8', exp: 1.08 }, tunnel: { near: 50, far: 200, fog: '#4a4038', sun: 0.5, sky: 1.15, top: '#ffe2b4', exp: 1.05, sunC: '#ffe2b4' }, stadium: { near: 90, far: 330, fog: '#2b3444', sun: 3.1, sky: 1.5, top: '#dfe8ff', exp: 1.1, sunC: '#fff4e0' } };
   const air = { near: 45, far: 210, sun: 3.7, sky: 1.45, exp: 1.12 }, cTo = new THREE.Color(), RANGE = phone ? 115 : 170;
   let area = 'yard', hideAt = 0;
   function surroundings(dt) {
-    area = W.areaOf(d.z); const a = AIR[area], k = 1 - Math.exp(-1.6 * dt); for (const q of ['near', 'far', 'sun', 'sky', 'exp']) air[q] += (a[q] - air[q]) * k;
-    scene.fog.near = air.near; scene.fog.far = air.far; scene.fog.color.lerp(cTo.set(a.fog), k); sky2.color.lerp(cTo.set(a.top), k); sun.intensity = air.sun; sky2.intensity = air.sky; renderer.toneMappingExposure = air.exp;
+    area = W.areaOf(d.z, d.x); const a = AIR[area], k = 1 - Math.exp(-1.6 * dt); for (const q of ['near', 'far', 'sun', 'sky', 'exp']) air[q] += (a[q] - air[q]) * k;
+    scene.fog.near = air.near; scene.fog.far = air.far; scene.fog.color.lerp(cTo.set(a.fog), k); sky2.color.lerp(cTo.set(a.top), k); sun.color.lerp(cTo.set(a.sunC || '#ffca86'), k); sun.intensity = air.sun; sky2.intensity = air.sky; renderer.toneMappingExposure = air.exp;
     { const shade = area === 'woods' ? shadeAt(d.x, d.z, time) : 1; if (d.big) truck.setShade(0.35 + 0.65 * shade); else kart.setShade(shade); } const far = Math.min(RANGE, air.far);
     north.update(dt, d, view.cam, area === 'yard' ? Math.min(far, phone ? 80 : 110) : far, fx); props.cull(d, Math.min(95, far)); junk.draw(d, Math.min(110, far)); world.squash(dt, d.x, d.z, Math.min(90, far)); setRoots(T.woods.roots); fx.setSpray(T.quarry.spray);
     if (hideAt++ % 9 === 0) for (const b of world.blocks) { const s = b.geometry.boundingSphere; b.visible = Math.hypot(s.center.x - view.cam.position.x, s.center.z - view.cam.position.z) - s.radius < far; }
@@ -74,7 +78,7 @@ async function boot() {
   const truck = buildTruck(renderer); scene.add(truck.group); let vehicle = 'kart', wanted = 'kart'; const shake = (p) => view.kick(p * T.truck.camShake), G0 = W.L.garage;
   const ground = { heightAt: W.heightAt, surfAt: W.surfAt, rough: (x, z) => z < NORTH.gateZ, collide(x, z, r, out) { W.collide(x, z, r, out); if (x > G0.x0 && x < G0.x1 && z > G0.z1 - 3 && z < G0.z1 + r) out.push({ nx: 0, nz: 1, depth: G0.z1 + r - z, kind: 'wall' }); return out; } };
   const events = {
-    land(hit, air) { box.jolt(hit); run.on.landed(hit * 0.7); sound.v8?.boom((hit - 1) / 9); shake(2.2 + hit * 1.05 + air); if (hit > 2) for (const q of d.wheel) fx.crater(q.x, q.g - TYRE, q.z, q.surf, Math.min(10, hit), d.vx, d.vz); if (hit > 4) rumble(1, 260); if ((d.surf === 5 || d.surf === 8) && hit > 2) { fx.splash(d.x, d.y + 0.2, d.z, d.vx, d.vz, hit * 1.6); sound.splash(14, d.surf === 8); } },
+    land(hit, air) { box.jolt(hit); run.on.landed(hit * 0.7); if (hit > 3.5) cheer(0.25 + hit * 0.07); sound.v8?.boom((hit - 1) / 9); shake(2.2 + hit * 1.05 + air); if (hit > 2) for (const q of d.wheel) fx.crater(q.x, q.g - TYRE, q.z, q.surf, Math.min(10, hit), d.vx, d.vz); if (hit > 4) rumble(1, 260); if ((d.surf === 5 || d.surf === 8) && hit > 2) { fx.splash(d.x, d.y + 0.2, d.z, d.vx, d.vz, hit * 1.6); sound.splash(14, d.surf === 8); } },
     thud(v) { sound.v8?.thud(v / 7); shake(2.2 + v * 0.35); rumble(0.4, 90); },
     hit(kind, v, x, z) { run.on.bumped(kind, v, x, z); if (!sound.crash(kind, v / 8)) sound.knock(kind, v / 8); sound.v8?.boom(v / 16); shake(2.4 + v * 0.8); if (v > 3) fx.burst(x, d.y + 0.6, z, kind === 'bush' ? 0 : 3, v * 0.6); rumble(Math.min(1, v / 8), 160); },
     flatten(s, vx, vz) { if (s.flat) return; s.flat = true; run.on.flattened(s.kind); const v = Math.min(1, 0.4 + d.speed / 14); if (s.kind === 'bush') { fx.leaves(s.x, 0.7, s.z, vx * 0.5, vz * 0.5, 34); sound.rustle(v); } else if (s.kind === 'pool') { fx.splash(s.x, 0.4, s.z, vx * 0.5, vz * 0.5, 11); sound.splash(12); shake(4); } else { sound.v8?.crush(0.7); sound.knock('gate', v); shake(4); if (s.kind === 'line') props.laundry.drop(); } },
@@ -82,10 +86,12 @@ async function boot() {
   // the big soft things are flattened by any part of it, not only its wheels: you can drive clean through the swing set
   const trample = () => { if (d.air && d.y > W.heightAt(d.x, d.z) + 1.6) return; const s = Math.sin(d.yaw), c = Math.cos(d.yaw); for (const o of W.softs) { if (o.flat) continue; const m = o.kind === 'swing' ? 2.2 : o.kind === 'line' ? (W.L.line.x1 - W.L.line.x0) / 2 : 0, r = o.kind === 'pool' ? W.L.pool.r : o.kind === 'bush' ? 0.5 : 0.1; for (let q = -m; q <= m + 0.01; q += m ? m / 4 : 1) { const dx = o.x + q - d.x, dz = o.z - d.z; if (Math.abs(dx * c - dz * s) < 1.6 + r && Math.abs(dx * s + dz * c) < 2.7 + r) { events.flatten(o, d.vx, d.vz); break; } } } };
   const junk = buildJunk(scene, { T, on: {
-    crunch(v, x, y, z) { sound.v8 ? sound.v8.crush(v) : sound.crash('metal', v); shake(2.6 + v * 5); fx.scrap(x, y, z, d.vx, d.vz, 6 + Math.round(v * 16)); rumble(0.5 + v * 0.5, 130); }, glass(x, y, z, vx, vz) { sound.v8?.glass(); fx.glass(x, y, z, vx, vz); }, flat() { run.on.car(); },
+    crunch(v, x, y, z) { sound.v8 ? sound.v8.crush(v) : sound.crash('metal', v); shake(2.6 + v * 5); fx.scrap(x, y, z, d.vx, d.vz, 6 + Math.round(v * 16)); rumble(0.5 + v * 0.5, 130); }, glass(x, y, z, vx, vz) { sound.v8?.glass(); fx.glass(x, y, z, vx, vz); }, flat() { run.on.car(); cheer(0.8); },
     shove(v, x, y, z) { sound.v8?.crush(0.25 + v / 14); shake(2.3 + v * 0.4); fx.scrap(x, y, z, d.vx, d.vz, 5 + Math.round(v)); }, dust(x, y, z, vx, vz) { fx.burst(x, y, z, W.surfAt(x, z), 0.5); },
     kart(v, x, z) { run.on.bumped('metal', v, x, z); if (!sound.crash('metal', v / 9)) sound.knock('metal', v / 9); view.kick(2.2 + v * 0.7); rumble(Math.min(1, v / 9), 120); },
   } });
+  // the crowd at the monster truck grounds likes a big landing, a flat car and a lap
+  const cheer = (v) => { if (W.ARENA.inArena(d.x) && d.x > 180) { arena.cheer = Math.max(arena.cheer, v * 1.4); sound.cheer(Math.min(1, v) * (d.x > W.ARENA.DOOR.x1 ? 1 : 0.6)); } };
   const rig = () => (vehicle === 'truck' ? truck : kart), drv = () => (vehicle === 'truck' ? monster : drive);
   // get into one or the other, where you are if there is room, else back at the start of this part of the map
   function ride(v, quiet) {
@@ -113,7 +119,7 @@ async function boot() {
     blow() { run.on.blow(); motor.state = 'stalled'; motor.t = T.turbo.stall; sound.blow(); const p = rig().point('engine', V); fx.bang(p.x, p.y, p.z, d.vx, d.vz); fx.steam(p.x, p.y, p.z, d.vx, d.vz, 34, 1.25); view.kick(8); rumble(1, 260); d.hv += 0.5; },
     soda(was) { run.on.soda(); sound.soda(was); const p = rig().point('engine', V); fx.steam(p.x, p.y, p.z, d.vx, d.vz, 4 + Math.round(was * 22), 0.55 + was * 0.4); if (motor.state === 'stalled') motor.t = Math.min(motor.t, 0.7); },
   });
-  const reset = (p = W.startOf(d.z)) => { if (motor.state === 'stalled') { motor.state = 'off'; crank(); } const kept = run?.inRun ? { sodas: turbo.s.sodas, heat: turbo.s.heat, max: turbo.s.max } : null; if (kept) run.s.over.air = null; turbo.reset(); if (kept) Object.assign(turbo.s, kept); drv().reset(p); view.snap(d); flag.reset(); fx.track(0, 0, 0, 0, 0, 0); fx.track(1, 0, 0, 0, 0, 0); fx.track(2, 0, 0, 0, 0, 0); fx.track(3, 0, 0, 0, 0, 0); };
+  const reset = (p = W.startOf(d.z, d.x)) => { if (motor.state === 'stalled') { motor.state = 'off'; crank(); } const kept = run?.inRun ? { sodas: turbo.s.sodas, heat: turbo.s.heat, max: turbo.s.max } : null; if (kept) run.s.over.air = null; turbo.reset(); if (kept) Object.assign(turbo.s, kept); drv().reset(p); view.snap(d); flag.reset(); fx.track(0, 0, 0, 0, 0, 0); fx.track(1, 0, 0, 0, 0, 0); fx.track(2, 0, 0, 0, 0, 0); fx.track(3, 0, 0, 0, 0, 0); };
   const stand = () => { life.reset(); props.restore(); north.restore(); junk.restore(); world.standUp(); fx.clear(); };
   const camera = () => { const m = view.toggle(); $('bCam').textContent = `CAMERA ${m}`; };
   let tuneInfoAt = 0;
@@ -137,6 +143,7 @@ async function boot() {
     laundry() { reset(W.L.start); props.laundry.restore(); view.c.fixed = { eye: [-7.6, 1.5, -1.5], move: [0.32, -0.03, -0.12], at: [-6.25, 1.08, -4.8], fov: 44 }; },
   };
   run = createRun({ T, d, turbo, motor, view, sound, caps, cfg, ui, fx, box, hooks });
+  const lap = buildLap({ d, el: $('lap'), words: cfg.arena, on: { shout: (a, b) => ui.shout(a, b), board: (...a) => arena.board(...a), lap() { sound.stamp(); cheer(0.7); run.on.lap(); }, best() { sound.stamp(); sound.allDone(); cheer(1); run.on.lap(); } } });
   const life = buildLife(scene, { T, d, sound, fx, phone, on: { deer: (v) => { run.on.deer(v); view.kick(5); rumble(1, 200); }, bear: (what) => { run.on.bear(what); if (what !== 'lost') { view.kick(what === 'seen' ? 3 : 8); rumble(1, 320); } }, squirrel: () => run.on.squirrel(), birds() {} } });
   reveal = buildReveal(scene, { d, view, fx, sound, kart, ui, phone });
   // a rear-view mirror that drops in while there is something behind you worth seeing (drawn small, every other frame)
@@ -149,9 +156,11 @@ async function boot() {
   }
   const arrow = homeArrow(scene, view.cam);
   const panel = buildPanel({ onSkip: RADIO ? () => box.skip() : null, debug: { ...run.debug, bear: () => life.send() }, onReset: () => reset(), onCamera: camera, onStand: stand, onEngine: () => (motor.state === 'off' ? crank() : cut()), onSodas: () => { turbo.s.sodas = Math.round(T.turbo.sodas); } });
+  // straight to the monster truck grounds and back (only when you are just driving about: on a run you go there yourself)
+  const away = () => W.ARENA.inArena(d.x), visit = async () => { if (run.s.mode !== 'free') return; lap.stop(); if (away()) { reset(W.L.start); return; } $('bBowl').textContent = 'ONE MOMENT'; await new Promise((r) => setTimeout(r, 40)); await arena.finish(); if (!d.big) { wanted = 'truck'; ride('truck', true); } reset(W.ARENA.starts.arena); surroundings(9); surroundings(9); };
   const tune = () => { panel.toggle(); document.body.classList.toggle('tuning', panel.open); };
   const input = buildInput({ onCamera: () => { if (!run.blocked) camera(); }, onReset: () => { if (!run.blocked) reset(); }, onPanel: () => tune(), onMute: () => sound.toggle(), onStand: () => { if (run.s.mode === 'free') stand(); }, onEngine: () => { if (!run.blocked) motor.state === 'off' ? crank() : cut(); }, onSoda: () => { if (!run.blocked) turbo.soda(); }, onSkip: () => box.skip(), onSwap: swap, onRear: rearSteer, onFirst: () => { sound.start(); hooks.plug(); } });
-  for (const [id, fn] of [['bSwap', swap], ['bRear', rearSteer], ['bCam', camera], ['bReset', () => reset()], ['bTune', () => tune()], ['bSoda', () => { if (!run.blocked) turbo.soda(); }], ['bRadio', () => box.skip()]]) $(id).addEventListener('click', (e) => { fn(); e.currentTarget.blur(); });
+  for (const [id, fn] of [['bBowl', visit], ['bSwap', swap], ['bRear', rearSteer], ['bCam', camera], ['bReset', () => reset()], ['bTune', () => tune()], ['bSoda', () => { if (!run.blocked) turbo.soda(); }], ['bRadio', () => box.skip()]]) $(id).addEventListener('click', (e) => { fn(); e.currentTarget.blur(); });
 
   // ---------------------------------------------------------------- size, and staying smooth
   // The picture is drawn at the screen's own sharpness up to a cap; if frames run long for a while it drops a step.
@@ -194,14 +203,14 @@ async function boot() {
       }
     });
     if (d.berm > 0.25 && !d.air && d.speed > 5) { const b = W.bermAt(d.x, d.z); if (b) { const wx = d.x + b.nx * 0.6, wz = d.z + b.nz * 0.6; fx.roost(wx, W.heightAt(wx, wz), wz, b.nx, b.nz, d.vx, d.vz, d.berm * Math.min(1, d.speed / 12) * (0.35 + 0.65 * Math.min(1, b.t)), dt); } }
-    fx.update(dt); sound.update(d, dt, motor.state === 'on', turbo.s, { area, brush: north.brush, creek: d.z < -28 && d.z > -135 ? creekDist(d.x, d.z) : 99 }); view.update(d, dt, aspect, turbo.s);
-    reveal.update(dt); surroundings(dt); if (reveal.s.dim !== 1) renderer.toneMappingExposure *= reveal.s.dim; life.update(dt, area, run.inRun || run.s.mode === 'free'); flag.update(dt, d); dash(dt); run.after(dt); arrow(run.inRun ? run.way() : null, d, time, dt);
+    fx.update(dt); sound.update(d, dt, motor.state === 'on', turbo.s, { area: area === 'arena' ? 'yard' : area === 'stadium' || area === 'tunnel' ? 'quarry' : area, crowd: area === 'stadium' ? 1 : area === 'tunnel' ? 0.6 : area === 'arena' ? 0.32 * Math.min(1, Math.max(0, (d.x - 165) / 30)) : 0, brush: north.brush, creek: d.z < -28 && d.z > -135 ? creekDist(d.x, d.z) : 99 }); view.update(d, dt, aspect, turbo.s);
+    reveal.update(dt); surroundings(dt); if (reveal.s.dim !== 1) renderer.toneMappingExposure *= reveal.s.dim; life.update(dt, W.ARENA.inArena(d.x) ? 'quarry' : area, run.inRun || run.s.mode === 'free'); flag.update(dt, d); dash(dt); run.after(dt); arena.update(dt, d, view.cam); lap.update(dt, run.inRun || run.s.mode === 'free'); arrow(run.inRun ? run.way() : null, d, time, dt);
     if (run.s.mode === 'laundry' && Math.random() < dt * 15) { const x = -6.45 + Math.random() * 0.45; fx.drip(x, 0.72, -4.8); if (Math.random() < 0.4) sound.drip(); }
     // the sun's shadow box follows the kart, a whole shadow pixel at a time so edges do not crawl
     const ahead = view.c.mode === 'A' ? 9 : 4; snap.set(d.x + Math.sin(view.c.yaw) * ahead, 0, d.z + Math.cos(view.c.yaw) * ahead).applyQuaternion(sqi); snap.x = Math.round(snap.x / texel) * texel; snap.y = Math.round(snap.y / texel) * texel; snap.applyQuaternion(sq);
     sun.target.position.copy(snap); sun.position.copy(snap).addScaledVector(SUN, 45); scene.userData.sky.position.set(view.cam.position.x, 0, view.cam.position.z);
     // the little readout
-    if (time - tuneInfoAt > 0.12) { tuneInfoAt = time; $('mph').textContent = Math.round(d.speed * 2.237); $('surf').textContent = motor.state === 'stalled' ? 'OVERHEATED' : motor.state === 'pulling' ? 'PULL THE CORD' : motor.state === 'off' && motor.begun ? 'ENGINE OFF' : d.air ? 'IN THE AIR' : d.big && d.pitch > 0.2 && d.wheelie > 0 && !d.wheel[0].hit && !d.wheel[1].hit && d.wheel[2].hit ? 'WHEELIE' : d.berm > 0.4 && d.speed > 5 ? 'BERM' : d.driftTime > 0.15 ? 'DRIFTING' : W.SURF_NAMES[d.surf].toUpperCase(); $('fps').textContent = `${Math.round(stats.fps)} FPS`; if (panel.open) Object.assign(panel.info, { fps: `${Math.round(stats.fps)} fps, ${stats.ms.toFixed(1)} ms of work a frame`, surface: W.SURF_NAMES[d.surf], speed: `${d.speed.toFixed(1)} m/s (${Math.round(d.speed * 2.237)} mph)` }); }
+    if (time - tuneInfoAt > 0.12) { tuneInfoAt = time; { const b = $('bBowl'), s = away() ? 'GO HOME' : 'STADIUM'; b.hidden = run.s.mode !== 'free'; if (b.textContent !== s) b.textContent = s; } $('mph').textContent = Math.round(d.speed * 2.237); $('surf').textContent = motor.state === 'stalled' ? 'OVERHEATED' : motor.state === 'pulling' ? 'PULL THE CORD' : motor.state === 'off' && motor.begun ? 'ENGINE OFF' : d.air ? 'IN THE AIR' : d.big && d.pitch > 0.2 && d.wheelie > 0 && !d.wheel[0].hit && !d.wheel[1].hit && d.wheel[2].hit ? 'WHEELIE' : d.berm > 0.4 && d.speed > 5 ? 'BERM' : d.driftTime > 0.15 ? 'DRIFTING' : W.SURF_NAMES[d.surf].toUpperCase(); $('fps').textContent = `${Math.round(stats.fps)} FPS`; if (panel.open) Object.assign(panel.info, { fps: `${Math.round(stats.fps)} fps, ${stats.ms.toFixed(1)} ms of work a frame`, surface: W.SURF_NAMES[d.surf], speed: `${d.speed.toFixed(1)} m/s (${Math.round(d.speed * 2.237)} mph)` }); }
   }
   // the heat gauge's needle (it lags a little and trembles in the red), and the sodas left in the crate
   const needle = $('needle'), lamp = $('lamp'), crate = $('bSoda'); let shown = 0, had = -1;
@@ -224,7 +233,7 @@ async function boot() {
   }
 
   // for tests and for poking at it from the console
-  const api = window.KART = { game: run, life, reveal, caps, box, ui, cfg, hooks, d, T, W, drive, props, view, input: input.inp, renderer, stats, sound, north, flag, NORTH, motor, turbo, fx, kart, reset, stand, held: false, truck, monster, junk, ride, swap, rearSteer, get vehicle() { return vehicle; },
+  const api = window.KART = { game: run, life, reveal, caps, box, ui, cfg, hooks, d, T, W, drive, props, view, input: input.inp, renderer, stats, sound, north, flag, NORTH, arena, lap, visit, motor, turbo, fx, kart, reset, stand, held: false, truck, monster, junk, ride, swap, rearSteer, get vehicle() { return vehicle; },
     get area() { return area; }, get ratio() { return ratio; },
     // run it by hand, frame by frame: hold(), then run(seconds, { steer, gas, brake, hand } or a function of time)
     hold() { api.held = true; }, run(secs, script, fps = 60) { const n = Math.round(secs * fps); for (let i = 0; i < n; i++) { input.inp.script = typeof script === 'function' ? script(i / fps, d) : script; tick(1 / fps); } draw(); return { x: d.x, z: d.z, speed: d.speed, beta: d.beta, air: d.air, surf: d.surf, mud: d.mud }; },

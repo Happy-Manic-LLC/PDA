@@ -28,6 +28,11 @@
   #btns button:active { transform: translateY(2px); box-shadow: 0 1px 0 #17130c; }
   #keys { left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: rgba(23,19,12,.82); color: #f7ecd2; border-radius: 9px; padding: 9px 16px; font-size: 15px; letter-spacing: .02em; text-align: center; transition: opacity 1s 6s; pointer-events: none; line-height: 1.5; max-width: 94vw; }
   #keys em { font-style: normal; color: #ffc81e; } .going #keys { opacity: 0; } .touch #keys { display: none; }
+  /* the lap clock, on a strip of the stadium's own scoreboard */
+  #lap { position: fixed; z-index: 3; left: 50%; top: calc(10px + env(safe-area-inset-top)); transform: translateX(-50%) rotate(-1deg); display: none; padding: 3px 18px 5px; text-align: center; background: #0a1430; border: 3px solid #efe0c0; border-radius: 6px; box-shadow: 0 3px 0 #17130c; pointer-events: none; } #lap.on { display: block; } #lap b { display: block; font-weight: 400; font-size: 34px; line-height: 1.05; min-width: 4.2em; color: #ffc81e; } #lap span { display: block; font-size: 14px; letter-spacing: .04em; color: #f6efdc; }
+  #runhud.on ~ #lap { top: calc(66px + env(safe-area-inset-top)); } .screen #lap { display: none; }
+  @media (max-width: 560px) { #lap, #runhud.on ~ #lap { top: calc(172px + env(safe-area-inset-top)); left: calc(66px + env(safe-area-inset-left)); padding: 2px 9px 3px; } #lap b { font-size: 22px; } #lap span { font-size: 11px; } #runhud.on ~ #lap { top: auto; bottom: calc(138px + env(safe-area-inset-bottom)); } }
+  @media (max-height: 460px) { #lap b { font-size: 24px; } #lap span { font-size: 11px; } #lap, #runhud.on ~ #lap { left: calc(192px + env(safe-area-inset-left)); top: calc(91px + env(safe-area-inset-top)); padding: 2px 10px 3px; } #runhud.on ~ #lap { top: calc(131px + env(safe-area-inset-top)); } .trucking #ptsbox { left: calc(324px + env(safe-area-inset-left)); } }
   #bSwap { color: #17130c !important; background: #ffc81e !important; } #bRear.off { background: #55504a !important; color: #cfc6b2 !important; } #btns [hidden] { display: none; } .tr { display: none; } .trucking .tr { display: inline; }
   /* thumbs: the left half steers, the right corner has the pedals */
   #touch { display: none; } .touch #touch { display: block; }
@@ -102,10 +107,10 @@
   <circle id="lamp" cx="50" cy="76" r="6" fill="#ff2a12" opacity="0"/><g font-size="11" text-anchor="middle" fill="#17130c"><text x="50" y="38">HEAT</text><text x="27" y="80" fill="#2f7fa8">C</text><text x="73" y="80" fill="#d3201a">H</text></g>
   <g id="needle" transform="rotate(-118 50 50)"><path d="M47.6 56L50 13L52.4 56Z" fill="#d3201a" stroke="#17130c" stroke-width=".8"/></g><circle cx="50" cy="50" r="5.5" fill="#17130c"/></svg>
 <button id="bSoda" class="safe" aria-label="Pour a soda on the engine"><span class="row"></span><span>POUR</span></button>
-<div id="btns" class="safe"><button id="bSwap">MONSTER TRUCK</button><button id="bRear" hidden>REAR STEER ON</button><button id="bCam">CAMERA A</button><button id="bReset">RESET</button><button id="bRadio">NEXT SONG</button><button id="bTune">TUNE</button></div>
+<div id="btns" class="safe"><button id="bBowl" hidden>STADIUM</button><button id="bSwap">MONSTER TRUCK</button><button id="bRear" hidden>REAR STEER ON</button><button id="bCam">CAMERA A</button><button id="bReset">RESET</button><button id="bRadio">NEXT SONG</button><button id="bTune">TUNE</button></div>
 <div id="keys" class="safe"><em>ARROWS</em> or <em>WASD</em> drive &nbsp; <em>SPACE</em> handbrake &nbsp; <em>SHIFT</em> turbo or nitro &nbsp; <em>Q</em> pour a soda on the engine<br><em>C</em> camera &nbsp; <em>R</em> back to the start of this area &nbsp; <em>E</em> engine &nbsp; <span class="radio"><em>N</em> next song &nbsp;</span> <em>V</em> kart or monster truck &nbsp; <span class="tr"><em>F</em> rear steering on or off &nbsp;</span> <em>TAB</em> tuning &nbsp; <em>M</em> mute</div>
 <div id="runhud"><div id="bladder"><u><em id="blFill"></em><i></i></u><span>BLADDER</span><b id="blNum">0%</b></div><div id="ptsbox"><span id="pts">0</span></div><ul id="dares"></ul><div id="combo"><b id="coMul">x1</b><span id="coPts">0</span><u><em id="coBar"></em></u></div><div id="tricks"></div><div id="homeward"></div><div id="shout"></div></div>
-<div id="mirror"></div><div id="song"></div><div id="goldcard"></div><div id="over"></div><div id="away"></div>
+<div id="lap"><b>0:00.00</b><span></span></div><div id="mirror"></div><div id="song"></div><div id="goldcard"></div><div id="over"></div><div id="away"></div>
 <div id="touch"><div id="steerZone"></div><div id="stick"><div id="knob"></div></div>
   <div id="pedals"><div data-pedal="hand"><span>HAND<br>BRAKE</span></div><div data-pedal="turbo"><span id="tTurbo">TURBO</span></div><div data-pedal="brake"><span>BRAKE</span></div><div data-pedal="gas"><span>GAS</span></div></div></div>
 <div id="loading">WRAPPING YOUR PRIZE…</div>

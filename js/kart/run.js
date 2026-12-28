@@ -5,7 +5,7 @@ import * as N from './north.js';
 
 const SAVE = 'pda.kart', clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), r5 = (v) => Math.round(v / 5) * 5;
 // points for the first hit on each thing in a run, and what it is called when it goes
-const WORTH = { gnome: [60, 'SMASH'], flamingo: [60, 'SMASH'], mailbox: [120, 'MAIL BURST'], can: [150, 'TRASH BURST'], picket: [70, 'SMASH'], chair: [60, 'SMASH'], ball: [40, 'SMASH'], ladder: [120, 'SMASH'], gate: [400, 'SMASH'], fence: [50, 'FENCE'], link: [80, 'FENCE'], stone: [10, 'SMASH'], sapling: [40, 'SNAP'] };
+const WORTH = { gnome: [60, 'SMASH'], flamingo: [60, 'SMASH'], mailbox: [120, 'MAIL BURST'], can: [150, 'TRASH BURST'], picket: [70, 'SMASH'], chair: [60, 'SMASH'], ball: [40, 'SMASH'], ladder: [120, 'SMASH'], gate: [400, 'SMASH'], fence: [50, 'FENCE'], link: [80, 'FENCE'], stone: [10, 'SMASH'], tyres: [80, 'TYRES'], sapling: [40, 'SNAP'] };
 export const LETTERS = 'FIGHTER JET';
 
 export function loadProgress() { let p = {}; try { p = JSON.parse(localStorage.getItem(SAVE) || '{}') || {}; } catch { /* private mode */ } return { gold: [], best: 0, runs: 0, home: 0, said: {}, ...p }; }
@@ -66,6 +66,7 @@ export function createRun({ T, d, turbo, motor, view, sound, caps, cfg, ui, fx, 
   const once = (key) => { if (s.seen.has(key)) return false; s.seen.add(key); return true; };
   const on = {
     struck(o, rel) { if (!running() || rel < 1.4) return; const k = o.kind; if (k === 'lid' || k === 'sign') return; const key = k === 'gate' ? 'gate' : `${k}${o.i}`; if (!once(key)) return; const w = WORTH[k]; if (!w) return; add('smash', w[0] * (turbo.s.boost > 0.35 ? 1.5 : 1), turbo.s.boost > 0.35 && k === 'can' ? 'TURBO TRASH BURST' : w[1], k !== 'stone', k === 'stone'); ev(`smash:${k}`); },
+    lap() { if (running()) { add('tricks', 1500, 'LAP OF THE BOWL'); ev('lap'); } },
     car() { if (running()) { add('smash', 500, 'CAR CRUSHED'); ev('car'); } }, flattened(k) { if (running()) add('smash', k === 'bush' ? 30 : 150, k === 'bush' ? 'SQUASH' : 'FLATTENED'); if (k === 'pool') ev('hit:pool'); },
     sapling(i) { if (running() && once(`sap${i}`)) { add('smash', WORTH.sapling[0], 'SNAP'); ev('smash:sapling'); } }, swing() { if (running()) { add('smash', 50, 'SWING', once('swing')); ev('swing'); } },
     cloth() { if (running()) { add('smash', 60, 'LAUNDRY'); ev('laundry'); } }, blow() { ev('blow'); bank('stall'); }, soda() { ev('soda'); },
@@ -131,7 +132,7 @@ export function createRun({ T, d, turbo, motor, view, sound, caps, cfg, ui, fx, 
 
   // the way home, corner by corner: the quarry's gate, back through the woods to the gap, the side gate, the garage
   const GK = [(W.L.bay.x0 + W.L.bay.x1) / 2, 8], GT = [11.2, 14.6];          // (the truck does not fit in the garage: the driveway will do)
-  function way() { let p; const G = d.big ? GT : GK; if (d.z < N.N.gateZ + 1) p = [N.gate.x, N.N.gateZ + 4]; else if (d.z < -23) p = [18.3, -22]; else if (d.z < 9 && d.x > -31 && d.x < 34 && !(d.x > 5 && d.x < 16.4 && d.z > 3)) p = [24.1, 11.5]; else if (d.z < 13 && d.x > 17) p = [18.5, 14.5]; else p = G; return { x: p[0], z: p[1], far: Math.hypot(G[0] - d.x, G[1] - d.z), show: s.bladder > T.run.warn }; }
+  function way() { let p; const G = d.big ? GT : GK, Q = W.ARENA; if (Q.inArena(d.x)) p = d.x > Q.DOOR.x1 - 4 ? [Q.DOOR.x1 - 6, Math.abs(d.z - 30) < Math.abs(d.z + 14) ? 30 : -14] : d.x > Q.DOOR.x0 - 2 ? [Q.DOOR.x0 - 6, d.z] : [160, 25.7]; else if (d.z < N.N.gateZ + 1) p = [N.gate.x, N.N.gateZ + 4]; else if (d.z < -23) p = [18.3, -22]; else if (d.z < 9 && d.x > -31 && d.x < 34 && !(d.x > 5 && d.x < 16.4 && d.z > 3)) p = [24.1, 11.5]; else if (d.z < 13 && d.x > 17) p = [18.5, 14.5]; else p = G; return { x: p[0], z: p[1], far: Math.hypot(G[0] - d.x, G[1] - d.z), show: s.bladder > T.run.warn }; }
 
   // ---------------------------------------------------------------- the end of it
   function home() { bank('home'); s.mode = 'home'; s.phase = 0; ui.runOn(false); ui.away('SLAM!'); sound.clip('door', 0.9); view.c.sway = 0; setTimeout(() => ui.away('AHHHH…'), 650); setTimeout(() => sound.clip('pee', 0.6, 1, 1.5), 620); setTimeout(() => { ui.away(''); sound.clip('flush', 0.9, 1, 4); }, 2150); setTimeout(() => results(true), 2700); }

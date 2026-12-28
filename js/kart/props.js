@@ -25,6 +25,8 @@ const KINDS = {
   link: { m: 12, r: 0.07, half: 1.5, hy: 1.05, com: 1.05, hold: true, brk: 1.35, pts: [[-1.5, -1.05, 0], [1.5, -1.05, 0], [-1.5, 1.05, 0.04], [1.5, 1.05, -0.04], [0, 1.05, 0.05], [0, 0, -0.05], [-1.5, 0, 0.05], [1.5, 0, -0.05]], i: [4.8, 12, 9], e: 0.2, snd: 'gate' },
   ladder: { m: 7, r: 0.2, half: 0, hy: 1.5, com: 1.5, pts: [[-0.25, -1.5, 0.03], [0.25, -1.5, -0.03], [-0.25, 1.5, 0.03], [0.25, 1.5, -0.03], [-0.25, 0, 0.05], [0.25, 0, -0.05]], i: [5.4, 0.5, 5.6], e: 0.2, snd: 'wood' },
   stone: { m: 5, r: 0.17, half: 0, hy: 0.14, com: 0.12, pts: [[0.15, 0, 0], [-0.15, 0.02, 0], [0, 0.13, 0.03], [0, -0.12, 0], [0.02, 0, 0.16], [0, 0.02, -0.15], [0.1, 0.08, 0.09], [-0.1, -0.08, -0.09], [0.1, -0.08, -0.08], [-0.09, 0.08, 0.1]], i: [0.06, 0.06, 0.06], e: 0.42, snd: 'stone' },
+  // two big tyres, one on the other, that mark the edges of the monster truck course
+  tyres: { m: 70, r: 0.82, half: 0, hy: 0.68, com: 0.68, pts: [...ring(0.8, -0.68, 9), ...ring(0.8, 0.68, 9), ...ring(0.84, 0, 6)], i: [26, 22, 26], e: 0.42, snd: 'plastic' },
   ball: { m: 0.45, r: 0.13, half: 0, hy: 0.13, com: 0.13, pts: [], ball: 0.13, i: [0.004, 0.004, 0.004], e: 0.62, snd: 'ball' },
 };
 
@@ -52,6 +54,8 @@ function shape(kind) {
   } else if (kind === 'picket') {
     for (let i = 0; i < 12; i++) { const x = -0.97 + i * 1.94 / 11; P.box(0.095, 0.86, 0.022, '#f4f2ec', at(x, 0.45, 0.02)); P.add(new THREE.ConeGeometry(0.066, 0.09, 4), '#f4f2ec', place(x, 0.925 + y0, 0.02, 0, 0, 0).multiply(new THREE.Matrix4().makeScale(1, 1, 0.24)).multiply(place(0, 0, 0, 0, Math.PI / 4, 0))); }
     for (const y of [0.26, 0.68]) P.box(2.08, 0.075, 0.035, '#e6e3da', at(0, y, -0.01));
+  } else if (kind === 'tyres') {
+    for (const [y, c, c2] of [[0.34, '#2c5fb8', '#234c94'], [1.02, '#e9e4d8', '#cfc8b8']]) { P.add(new THREE.TorusGeometry(0.6, 0.23, 8, 18), c, place(0, y + y0, 0, Math.PI / 2, 0, 0, 1, 1, 1.22)); P.cyl(0.42, 0.42, 0.5, '#1c1a19', at(0, y, 0), 14); for (let i = 0; i < 18; i++) { const q = i / 18 * 6.2832; for (const s of [-1, 1]) P.box(0.1, 0.24, 0.3, c2, place(Math.cos(q + s * 0.06) * 0.79, y + s * 0.13 + y0, Math.sin(q + s * 0.06) * 0.79, s * 0.5, -q, 0)); } }
   } else if (kind === 'chair') {
     const A = '#d6dadd', t = 0.013;
     for (const s of [-0.26, 0.26]) { P.tube([[s, 0.01 + y0, 0.28], [s, 0.4 + y0, 0.2], [s, 0.56 + y0, 0.16], [s, 0.56 + y0, -0.2]], t, A); P.tube([[s, 0.01 + y0, -0.25], [s, 0.34 + y0, 0.18]], t, A, false, 4); P.tube([[s, 0.3 + y0, -0.12], [s, 0.84 + y0, -0.36]], t, A, false, 4); P.box(0.045, 0.02, 0.3, '#f1efe8', at(s, 0.575, -0.02)); }
@@ -146,7 +150,7 @@ export function buildProps(scene, on = {}) {
       for (const q of list) if (q.K.hold && !q.K.brk && !q.awake) { q.awake = true; q.still = 0; if (q.kind === 'sign') { q.v.set(k.vx * 0.55 + (Math.random() - 0.5) * 3, 5.5 + rel * 0.18, k.vz * 0.75); q.w.set((Math.random() - 0.5) * 9, 15, 9); } else { q.v.set(k.vx * 0.3, 0.7, k.vz * 0.35); q.w.set(nz * 2.2, (q.p.x < k.x ? 1 : -1) * 0.7, 0); } }
     }
     // under a tyre: flat, and that is where it stays
-    if (big && !k.air && !o.K.ball && o.kind !== 'stone' && Math.abs(lr) > 0.7 && Math.abs(lr) < 1.95 && k.speed > 0.6 && (rel > 0 || d < 0.01)) {
+    if (big && !k.air && !o.K.ball && o.kind !== 'stone' && o.kind !== 'tyres' && Math.abs(lr) > 0.7 && Math.abs(lr) < 1.95 && k.speed > 0.6 && (rel > 0 || d < 0.01)) {
       on.struck?.(o, Math.max(rel, 2)); if (o.kind === 'can') burst(o, nx, nz, Math.max(rel, 4), false); if (o.kind === 'mailbox' && !o.burst) { o.burst = true; trash.spill(o.p.x, heightAt(o.p.x, o.p.z), o.p.z, nx, nz, Math.max(4, rel * 0.7), 12, POST, 0.45); on.mail?.(rel, o.p.x, o.p.z); }
       o.flat = true; o.awake = o.wasAwake = false; o.v.set(0, 0, 0); o.w.set(0, 0, 0); o.p.y = heightAt(o.p.x, o.p.z) + 0.035 + tall * 0.13; draw(o); on.flat?.(o.K.snd, Math.max(rel, 3), o.p.x, o.p.z, o.K.m); return;
     }

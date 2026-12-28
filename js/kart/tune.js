@@ -66,7 +66,7 @@ export const DEFAULTS = {
     air: 1.0,             // how much gas and brake tip it in the air
     gravity: 13.5,
     nitro: 1.3, nitroSpeed: 0.4,      // extra pull and extra top speed on nitro. (Heat, cooling and sodas: the turbo's numbers)
-    camHeight: 5.6, camDistance: 10.8, camFov: 62, camShake: 1.0,
+    camHeight: 4.7, camDistance: 5.1, camFov: 62, camShake: 1.0,
     engineSound: 1.0,
   },
   camA: { height: 2.75, distance: 4.7, fov: 62 },         // the chase camera
@@ -102,7 +102,7 @@ export const DEFAULTS = {
   },
   radio: { on: true, volume: 1.0, duck: 0.4 },      // the boombox: its volume (1 = as in the main game), how far it drops under the turbo
   life: { deer: true, squirrels: true, birds: true, bear: true, bearEvery: 90, bearSpeed: 9.2, bearRun: 14 },      // bearEvery = seconds between bears, about (sooner in the woods, none in the quarry); bearRun = how long it keeps after you
-  sound: { volume: 0.8, engine: 1.0, squeal: 0.4, turbo: 1.0, nature: 1.0, echo: 1.0, spray: 0.6, chain: 0.5, hits: 1.0, real: true, recorded: true },   // recorded: the placeholder recordings, where they are there
+  sound: { volume: 0.8, engine: 1.0, squeal: 0.4, turbo: 1.0, nature: 1.0, echo: 1.0, spray: 0.6, chain: 0.5, hits: 1.0, crowd: 0.6, real: true, recorded: true },   // recorded: the placeholder recordings, where they are there
 };
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -276,6 +276,7 @@ export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onSk
   so.add(T.sound, 'spray', 0, 2, 0.01).name('Gravel and mud');
   so.add(T.sound, 'chain', 0, 3, 0.01).name('Chain rattle');
   so.add(T.sound, 'hits', 0, 2, 0.01).name('Crashes and smashes');
+  so.add(T.sound, 'crowd', 0, 2, 0.01).name('Stadium crowd');
   so.add(T.sound, 'real').name('Use the real crashes and animals');
   so.add(T.sound, 'recorded').name('Use the recordings');
 

@@ -8,6 +8,13 @@
     "lines: what the cap writer says at certain moments. first = before the very first run, done = all three dares finished, missed = you did not make it home, gold = the first gold cap. bear: what is shouted when it turns up (under BEAR!) and when it catches you (big line, small line)."
   ],
   "bear": { "seen": "DRIVE.", "caught": ["MAULED", "A LITTLE"] },
+  "arena": {
+    "welcome": ["BOTTLE BOWL", "THEY PAID TO SEE THIS"],
+    "start": "CROSS THE LINE",
+    "first": ["A LAP!", "SLOWEST EVER. ALSO FASTEST."],
+    "best": ["NEW BEST!", "THE CROWD SPILLED ITS SODA"],
+    "lap": ["MY GRANDPA IS FASTER. SORRY.", "THAT WAS A LAP, TECHNICALLY", "THE BUS WAS FASTER. I LIED.", "AGAIN. WITH FEELING."]
+  },
   "lines": {
     "first": "YOU GOT / A KART. / I GOT / A STAPLER.",
     "done": "YOU DID / WHAT I / SAID. / FINALLY.",
