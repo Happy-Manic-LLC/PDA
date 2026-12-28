@@ -129,6 +129,7 @@ export function buildProps(scene, on = {}) {
     let px = o.p.x, pz = o.p.z, py = o.p.y;
     if (o.K.half) { t.set(1, 0, 0).applyQuaternion(o.q); const hf = o.K.half * (o.sp.sx || 1), s = Math.max(-hf, Math.min(hf, (k.x - px) * t.x + (k.z - pz) * t.z)); px += t.x * s; pz += t.z * s; py += t.y * s; }
     t.set(0, 1, 0).applyQuaternion(o.q); const tall = o.K.ball || Math.abs(t.y) * o.K.hy + (1 - Math.abs(t.y)) * Math.max(o.K.r, 0.03);
+    if (py - tall > k.y + (tank ? 3.3 : big ? 3.4 : 1.35)) return;          // (it is flying over the roof)
     if (k.y > py + tall - 0.03) return; if (tall < 0.08) { if (o.K.half && Math.hypot(k.x - px, k.z - pz) < 0.5) on.over?.(); return; }      // over it, or it is lying flat
     const dx = px - k.x, dz = pz - k.z, lf = dx * fx + dz * fz, lr = -dx * fz + dz * fx, HL = k.hl ?? (tank ? 4.95 : big ? 2.75 : 0.84), HW = k.hw ?? (tank ? 2.38 : big ? 1.76 : 0.6);
     const cf = Math.max(-HL, Math.min(HL, lf)), cr = Math.max(-HW, Math.min(HW, lr)); let ef = lf - cf, er = lr - cr, d = Math.hypot(ef, er), depth;
@@ -209,10 +210,12 @@ export function buildProps(scene, on = {}) {
         o.v.y -= 12 * h; o.p.addScaledVector(o.v, h);
         const wl = o.w.length(); if (wl > 1e-4) { dq.setFromAxisAngle(t.copy(o.w).multiplyScalar(1 / wl), wl * h); o.q.premultiply(dq).normalize(); }
         const drag = o.K.ball ? 0.35 : o.kind === 'can' ? 1.5 : 0.5; if (o.kind === 'can' && o.p.y < heightAt(o.p.x, o.p.z) + 0.45) { o.v.x *= 1 - 0.75 * h; o.v.z *= 1 - 0.75 * h; } o.w.multiplyScalar(Math.exp(-drag * h)); o.v.multiplyScalar(Math.exp(-0.12 * h));
+        const still = o.still;          // (lying on the ground is not being pushed)
         if (o.K.ball) ground(o, r.set(0, -o.K.ball, 0), h);
         else for (const p of o.K.pts) ground(o, r.set(p[0], p[1], p[2]).applyQuaternion(o.q), h);
+        o.still = still;
         if (Math.abs(o.v.x) + Math.abs(o.v.z) > 0.3) for (const c of collide(o.p.x, o.p.z, Math.max(0.13, o.K.r), hits)) { o.p.x += c.nx * c.depth; o.p.z += c.nz * c.depth; const vn = o.v.x * c.nx + o.v.z * c.nz; if (vn < 0) { o.v.x -= 1.5 * vn * c.nx; o.v.z -= 1.5 * vn * c.nz; if (vn < -1.5 && o.cool <= 0) { o.cool = 0.15; on.sound?.(o.K.snd, Math.min(1, -vn / 9), o.p.x, o.p.z); } } }
-        if (o.p.y < -3) o.p.y = 0.5;
+        { const g = heightAt(o.p.x, o.p.z); if (o.p.y < g - 1.5) { o.p.y = g + o.K.com; o.v.y = Math.max(0, o.v.y); } }          // (through the floor: back onto it, wherever that is. The stadium's is 22 m down)
         if (o.v.lengthSq() < 0.012 && o.w.lengthSq() < 0.05) { o.still += h; if (o.still > 0.6) o.awake = false; } else o.still = 0;
       }
       // they knock into each other
