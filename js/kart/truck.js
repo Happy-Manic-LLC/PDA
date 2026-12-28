@@ -99,7 +99,7 @@ const pane = (rear) => canvasTex(512, 160, (g, w, h) => {              // the wi
 });
 
 // ---------------------------------------------------------------- something for the chrome to reflect: a painted sky, a warm horizon, dark ground
-function shine(renderer) {
+export function shine(renderer) {
   const t = canvasTex(256, 128, (g) => {
     const gr = g.createLinearGradient(0, 0, 0, 128); for (const [a, c] of [[0, '#1d3040'], [0.16, '#3c5a70'], [0.3, '#8fa9b5'], [0.38, '#e9eef0'], [0.45, '#fff1d2'], [0.5, '#d9a566'], [0.53, '#241a10'], [0.7, '#33281b'], [0.85, '#5a4a36'], [1, '#15100b']]) gr.addColorStop(a, c); g.fillStyle = gr; g.fillRect(0, 0, 256, 128);
     g.fillStyle = '#fffbe8'; g.beginPath(); g.arc(70, 36, 9, 0, 7); g.fill(); g.fillStyle = 'rgba(255,244,214,.55)'; g.fillRect(120, 22, 60, 14); g.fillStyle = 'rgba(16,24,32,.6)'; for (const x of [8, 100, 196]) g.fillRect(x, 0, 16, 60); g.fillStyle = 'rgba(20,26,18,.75)'; for (let x = 0; x < 256; x += 9) g.fillRect(x, 58 - (x * 7 % 9), 7, 10);
@@ -126,7 +126,7 @@ function patch(z0, z1, x, lift, tex, nx = 14, nz = 8) {
   return new THREE.Mesh(g, tex);
 }
 
-function tyre() {
+export function tyre() {
   const P = new Parts(), w = TREAD, Q = rng(5), prof = [[-0.4, 0.42], [-0.47, 0.5], [-0.5, 0.66], [-0.46, 0.82], [-0.34, 0.915], [0, 0.94], [0.34, 0.915], [0.46, 0.82], [0.5, 0.66], [0.47, 0.5], [0.4, 0.42]].map(([x, r]) => new THREE.Vector2(r * R, x * w));
   const lathe = new THREE.LatheGeometry(prof, 26); lathe.deleteAttribute('uv'); P.add(lathe, '#47423c', place(0, 0, 0, 0, 0, Math.PI / 2));
   const n = 15, tan = ['#7f6b54', '#74614c', '#8a765e', '#695845'];
@@ -145,11 +145,43 @@ function tyre() {
   return P.bake();
 }
 
+// ---------------------------------------------------------------- what is under it: the tube frame, the engine, and everything that moves
+// (DIOKO-KRUSHER stands on the same one, in pink: diokomodel.js)
+export function chassis({ group, add, hard, chrome, rubber }, paint) {
+  { const P = new Parts(), t = 0.05, tube = (pts, r = t, c = paint) => P.tube(pts, r, c, false, Math.max(3, pts.length * 3), 7);
+    for (const s of [1, -1]) {
+      tube([[s * 0.55, 1.72, 2.5], [s * 0.6, 1.63, 1.2], [s * 0.6, 1.62, -1.2], [s * 0.55, 1.72, -2.4]]); tube([[s * 0.5, 1.0, 1.35], [s * 0.52, 0.86, 0.6], [s * 0.52, 0.86, -0.6], [s * 0.5, 1.0, -1.4]]);
+      for (const [a, b] of [[[0.5, 1.0, 1.35], [0.57, 1.66, 2.15]], [[0.5, 1.0, 1.35], [0.6, 1.63, 0.8]], [[0.52, 0.86, 0.6], [0.6, 1.63, 0.8]], [[0.52, 0.86, -0.5], [0.6, 1.62, -0.1]], [[0.52, 0.86, -0.6], [0.6, 1.62, -1.2]], [[0.5, 1.0, -1.4], [0.6, 1.62, -1.2]], [[0.5, 1.0, -1.4], [0.56, 1.7, -2.2]], [[0.6, 1.63, 1.2], [0.72, 2.18, 1.5]], [[0.57, 1.68, 2.3], [0.7, 2.14, 1.98]], [[0.6, 1.63, -1.2], [0.7, 2.16, -1.55]], [[0.55, 1.7, -2.35], [0.7, 2.12, -2.05]]]) tube([[a[0] * s, a[1], a[2]], [b[0] * s, b[1], b[2]]], 0.042);
+      P.box(0.03, 0.24, 0.24, '#1b1c1e', [s * 0.63, 1.42, -0.3]); for (const [y, z, a] of [[1.46, -0.27, 0.5], [1.38, -0.33, 0.5]]) P.box(0.02, 0.14, 0.05, paint, [s * 0.65, y, z, a, 0, 0]); P.box(0.02, 0.03, 0.12, paint, [s * 0.65, 1.42, -0.3]);
+    }
+    for (const [z, y] of [[2.35, 1.7], [1.35, 1.0], [0.6, 0.86], [-0.6, 0.86], [-1.4, 1.0], [-2.3, 1.7]]) P.cyl(0.042, 0.042, 1.08, paint, [0, y, z, 0, 0, Math.PI / 2], 7);
+    tube([[0.52, 1.02, -1.45], [-0.55, 1.7, -2.3]], 0.042); tube([[-0.52, 1.02, -1.45], [0.55, 1.7, -2.3]], 0.042); tube([[0.52, 1.02, 1.4], [-0.55, 1.7, 2.35]], 0.042); tube([[-0.52, 1.02, 1.4], [0.55, 1.7, 2.35]], 0.042);
+    // the engine, the gearbox and the shafts to both axles; a dark floor over it all
+    P.box(0.56, 0.5, 0.92, '#26282b', [0, 1.28, 0.28]); P.box(0.4, 0.3, 0.7, '#33363a', [0, 1.16, -0.45]); P.cyl(0.06, 0.06, 1.1, '#1a1b1d', [0, 1.0, 1.2, Math.PI / 2 - 0.16, 0, 0], 8); P.cyl(0.06, 0.06, 1.1, '#1a1b1d', [0, 1.0, -1.25, Math.PI / 2 + 0.16, 0, 0], 8); P.cyl(0.13, 0.13, 0.3, '#c0201c', [0.33, 1.22, 0.92, Math.PI / 2, 0, 0], 10);
+    add(P, hard); }
+  // ---- what moves: the wheels, the two axles, the shocks and the links between axle and frame
+  const tg = tyre(), wheels = [[AX, AZ], [-AX, AZ], [AX, -AZ], [-AX, -AZ]].map(([x, z], i) => { const pivot = new THREE.Group(), m = new THREE.Mesh(tg, rubber); m.castShadow = m.receiveShadow = true; m.rotation.x = i * 1.3; pivot.position.set(x, R, z); pivot.add(m); group.add(pivot); return { pivot, m, x, z, front: i < 2 }; });
+  const axles = [1, -1].map((s) => { const P = new Parts(); P.cyl(0.085, 0.085, 1.9, '#1b1c1f', [0, 0, 0, 0, 0, Math.PI / 2], 10); P.ball(0.24, '#212327', [0.0, 0, 0], 1); P.cyl(0.2, 0.2, 0.1, '#2c2f33', [0, 0, s * 0.2, Math.PI / 2, 0, 0], 12); for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283; P.cyl(0.014, 0.014, 0.03, '#8d9094', [Math.cos(a) * 0.165, Math.sin(a) * 0.165, s * 0.26, Math.PI / 2, 0, 0], 5); }
+    P.cyl(0.035, 0.035, 1.76, '#23252a', [0, 0.06, s * 0.3, 0, 0, Math.PI / 2], 7); for (const q of [1, -1]) { P.cyl(0.15, 0.15, 0.14, '#26282c', [q * 0.93, 0, 0, 0, 0, Math.PI / 2], 10); P.box(0.18, 0.05, 0.62, '#1d1e21', [q * 0.74, 0.13, s * -0.12]); } P.tube([[-0.75, 0.05, 0], [-0.4, 0.24, 0], [0.4, 0.24, 0], [0.75, 0.05, 0]], 0.03, '#26282c', false, 12, 6); const m = add(P, hard); m.position.set(0, R, s * AZ); return m; });
+  // a shock and a link are drawn one metre long, standing up from their lower end, and stretched to fit
+  const shockGeo = (() => { const P = new Parts(); for (let i = 0; i < 4; i++) { const z = (i - 1.5) * 0.15; P.cyl(0.03, 0.03, 0.5, '#5c6167', [0, 0.25, z], 7); P.cyl(0.052, 0.052, 0.42, '#e6e9ec', [0, 0.62, z], 10); P.cyl(0.058, 0.058, 0.035, '#b3201a', [0, 0.72, z], 10); P.cyl(0.06, 0.06, 0.05, '#25272b', [0, 0.41, z], 10); P.cyl(0.046, 0.046, 0.16, '#9aa0a5', [0, 0.91, z], 10); } return P.bake(); })();
+  const linkGeo = (() => { const P = new Parts(); P.cyl(0.036, 0.036, 1, '#1e2023', [0, 0.5, 0], 7); return P.bake(); })();
+  const stretch = [], mount = (geo, mat, axle, low, high) => { const m = new THREE.Mesh(geo, mat); m.castShadow = true; group.add(m); stretch.push({ m, axle, low: new THREE.Vector3(...low), high: new THREE.Vector3(...high) }); };
+  for (const [k, s] of [[0, 1], [1, -1]]) for (const x of [1, -1]) { mount(shockGeo, chrome, k, [x * 0.74, 0.14, -s * 0.12], [x * 0.64, 2.17, s * 1.75]); mount(linkGeo, hard, k, [x * 0.6, -0.1, -s * 0.1], [x * 0.5, 0.92, s * 0.55]); mount(linkGeo, hard, k, [x * 0.3, 0.2, -s * 0.05], [x * 0.52, 1.4, s * 0.7]); }
+  const UP = new THREE.Vector3(0, 1, 0), a = new THREE.Vector3(), b = new THREE.Vector3();
+  return { wheels, roll(d, dt) {
+      wheels.forEach((w, i) => { const q = d.wheel[i]; w.pivot.position.y = R + q.trav; w.pivot.rotation.y = -(w.front ? d.steer : d.steerRear); w.m.rotation.x += q.spin / R * dt; });
+      axles.forEach((m, k) => { const l = d.wheel[k * 2].trav, r = d.wheel[k * 2 + 1].trav; m.position.y = R + (l + r) / 2; m.rotation.z = Math.atan2(l - r, AX * 2); m.updateMatrix(); });
+      for (const s of stretch) { a.copy(s.low).applyMatrix4(axles[s.axle].matrix); b.copy(s.high).sub(a); const l = b.length(); s.m.position.copy(a); s.m.quaternion.setFromUnitVectors(UP, b.divideScalar(l)); s.m.scale.y = l; }
+  } };
+}
+
 export function buildTruck(renderer) {
   const env = shine(renderer), std = (o) => new THREE.MeshStandardMaterial({ envMap: env, ...o });
   const paint = std({ map: skin(), metalness: 0.55, roughness: 0.25, envMapIntensity: 1.25 }), red = std({ color: '#840812', metalness: 0.55, roughness: 0.25, envMapIntensity: 1.25 });
   const chrome = std({ vertexColors: true, metalness: 1, roughness: 0.17, envMapIntensity: 1.35 }), hard = std({ vertexColors: true, metalness: 0.25, roughness: 0.5, envMapIntensity: 0.7 }), rubber = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 });
   const mats = [paint, red, chrome, hard, rubber], group = new THREE.Group(), add = (P, m, o) => { const q = P.mesh(m, o); group.add(q); return q; };
+  const under = chassis({ group, add, hard, chrome, rubber }, YELLOW);
   const { g: skinGeo, edge } = shell(), body = new THREE.Mesh(skinGeo, paint); body.castShadow = body.receiveShadow = true; group.add(body);
   const inside = new THREE.Mesh(skinGeo, new THREE.MeshBasicMaterial({ color: '#0b0909', side: THREE.BackSide })); group.add(inside);
 
@@ -187,19 +219,10 @@ export function buildTruck(renderer) {
     for (const x of [-0.62, -0.31, 0, 0.31, 0.62]) P.add(new THREE.ConeGeometry(0.125, 0.27, 14), '#d8b48c', place(x, 1.93, 3.1 - x * x * 0.12));
     add(P, chrome); }
 
-  // ---- painted and black parts: the yellow tube frame, the grille, the engine, belts
-  { const P = new Parts(), t = 0.05, tube = (pts, r = t, c = YELLOW) => P.tube(pts, r, c, false, Math.max(3, pts.length * 3), 7);
+  // ---- painted and black parts: the grille, belts
+  { const P = new Parts();
     P.box(1.5, 0.62, 0.06, '#0a0a0b', [0, 2.08, 2.985]); for (let i = 0; i < 7; i++) P.box(1.3 - Math.abs(i - 3) * 0.02, 0.03, 0.05, '#2e3134', [0, 1.92 + i * 0.062, 3.03]); for (const s of [1, -1]) P.box(0.5, 0.2, 0.05, '#0c0c0d', [s * 0.56, 2.27, 3.02, 0, s * 0.16, s * 0.32]);
     P.cyl(0.16, 0.16, 0.1, '#141517', [0, 3.03, 2.13, Math.PI / 2, 0, 0], 18); P.cyl(0.1, 0.1, 0.12, '#5a5e63', [0, 3.03, 2.135, Math.PI / 2, 0, 0], 12); for (const x of [-0.325, 0, 0.325]) { P.cyl(0.135, 0.135, 0.02, '#4e0c0a', [x, 3.36, 1.865, Math.PI / 2, 0, 0], 16); P.box(0.27, 0.014, 0.02, '#8a8f94', [x, 3.36, 1.88]); }
-    for (const s of [1, -1]) {
-      tube([[s * 0.55, 1.72, 2.5], [s * 0.6, 1.63, 1.2], [s * 0.6, 1.62, -1.2], [s * 0.55, 1.72, -2.4]]); tube([[s * 0.5, 1.0, 1.35], [s * 0.52, 0.86, 0.6], [s * 0.52, 0.86, -0.6], [s * 0.5, 1.0, -1.4]]);
-      for (const [a, b] of [[[0.5, 1.0, 1.35], [0.57, 1.66, 2.15]], [[0.5, 1.0, 1.35], [0.6, 1.63, 0.8]], [[0.52, 0.86, 0.6], [0.6, 1.63, 0.8]], [[0.52, 0.86, -0.5], [0.6, 1.62, -0.1]], [[0.52, 0.86, -0.6], [0.6, 1.62, -1.2]], [[0.5, 1.0, -1.4], [0.6, 1.62, -1.2]], [[0.5, 1.0, -1.4], [0.56, 1.7, -2.2]], [[0.6, 1.63, 1.2], [0.72, 2.18, 1.5]], [[0.57, 1.68, 2.3], [0.7, 2.14, 1.98]], [[0.6, 1.63, -1.2], [0.7, 2.16, -1.55]], [[0.55, 1.7, -2.35], [0.7, 2.12, -2.05]]]) tube([[a[0] * s, a[1], a[2]], [b[0] * s, b[1], b[2]]], 0.042);
-      P.box(0.03, 0.24, 0.24, '#1b1c1e', [s * 0.63, 1.42, -0.3]); for (const [y, z, a] of [[1.46, -0.27, 0.5], [1.38, -0.33, 0.5]]) P.box(0.02, 0.14, 0.05, YELLOW, [s * 0.65, y, z, a, 0, 0]); P.box(0.02, 0.03, 0.12, YELLOW, [s * 0.65, 1.42, -0.3]);
-    }
-    for (const [z, y] of [[2.35, 1.7], [1.35, 1.0], [0.6, 0.86], [-0.6, 0.86], [-1.4, 1.0], [-2.3, 1.7]]) P.cyl(0.042, 0.042, 1.08, YELLOW, [0, y, z, 0, 0, Math.PI / 2], 7);
-    tube([[0.52, 1.02, -1.45], [-0.55, 1.7, -2.3]], 0.042); tube([[-0.52, 1.02, -1.45], [0.55, 1.7, -2.3]], 0.042); tube([[0.52, 1.02, 1.4], [-0.55, 1.7, 2.35]], 0.042); tube([[-0.52, 1.02, 1.4], [0.55, 1.7, 2.35]], 0.042);
-    // the engine, the gearbox and the shafts to both axles; a dark floor over it all
-    P.box(0.56, 0.5, 0.92, '#26282b', [0, 1.28, 0.28]); P.box(0.4, 0.3, 0.7, '#33363a', [0, 1.16, -0.45]); P.cyl(0.06, 0.06, 1.1, '#1a1b1d', [0, 1.0, 1.2, Math.PI / 2 - 0.16, 0, 0], 8); P.cyl(0.06, 0.06, 1.1, '#1a1b1d', [0, 1.0, -1.25, Math.PI / 2 + 0.16, 0, 0], 8); P.cyl(0.13, 0.13, 0.3, '#c0201c', [0.33, 1.22, 0.92, Math.PI / 2, 0, 0], 10);
     P.box(1.9, 0.04, 2.1, '#0d0c0c', [0, 1.71, -0.02]); P.box(1.5, 0.04, 0.6, '#0d0c0c', [0, 1.78, 2.6]); P.box(1.5, 0.04, 0.3, '#0d0c0c', [0, 1.8, -2.45]); for (const z of [1.76, -1.83]) P.box(1.2, 0.04, 1.4, '#0d0c0c', [0, 2.22, z]);
     add(P, hard); }
 
@@ -217,27 +240,16 @@ export function buildTruck(renderer) {
   group.add(patch(0.88, 0.31, 0.84, 0.012, cut(pane(false)))); group.add(patch(-2.06, -1.48, 0.8, 0.012, cut(pane(true))));
   { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 0.3), cut(canvasTex(720, 192, (g) => { g.clearRect(0, 0, 720, 192); word(g, 'CAP CRUSHER', 360, 98, 138, -0.05, 610); }))); m.position.set(0, 2.17, -2.672); m.rotation.y = Math.PI; group.add(m); }
 
-  // ---- what moves: the wheels, the two axles, the shocks and the links between axle and frame
-  const tg = tyre(), wheels = [[AX, AZ], [-AX, AZ], [AX, -AZ], [-AX, -AZ]].map(([x, z], i) => { const pivot = new THREE.Group(), m = new THREE.Mesh(tg, rubber); m.castShadow = m.receiveShadow = true; m.rotation.x = i * 1.3; pivot.position.set(x, R, z); pivot.add(m); group.add(pivot); return { pivot, m, x, z, front: i < 2 }; });
-  const axles = [1, -1].map((s) => { const P = new Parts(); P.cyl(0.085, 0.085, 1.9, '#1b1c1f', [0, 0, 0, 0, 0, Math.PI / 2], 10); P.ball(0.24, '#212327', [0.0, 0, 0], 1); P.cyl(0.2, 0.2, 0.1, '#2c2f33', [0, 0, s * 0.2, Math.PI / 2, 0, 0], 12); for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283; P.cyl(0.014, 0.014, 0.03, '#8d9094', [Math.cos(a) * 0.165, Math.sin(a) * 0.165, s * 0.26, Math.PI / 2, 0, 0], 5); }
-    P.cyl(0.035, 0.035, 1.76, '#23252a', [0, 0.06, s * 0.3, 0, 0, Math.PI / 2], 7); for (const q of [1, -1]) { P.cyl(0.15, 0.15, 0.14, '#26282c', [q * 0.93, 0, 0, 0, 0, Math.PI / 2], 10); P.box(0.18, 0.05, 0.62, '#1d1e21', [q * 0.74, 0.13, s * -0.12]); } P.tube([[-0.75, 0.05, 0], [-0.4, 0.24, 0], [0.4, 0.24, 0], [0.75, 0.05, 0]], 0.03, '#26282c', false, 12, 6); const m = add(P, hard); m.position.set(0, R, s * AZ); return m; });
-  // a shock and a link are drawn one metre long, standing up from their lower end, and stretched to fit
-  const shockGeo = (() => { const P = new Parts(); for (let i = 0; i < 4; i++) { const z = (i - 1.5) * 0.15; P.cyl(0.03, 0.03, 0.5, '#5c6167', [0, 0.25, z], 7); P.cyl(0.052, 0.052, 0.42, '#e6e9ec', [0, 0.62, z], 10); P.cyl(0.058, 0.058, 0.035, '#b3201a', [0, 0.72, z], 10); P.cyl(0.06, 0.06, 0.05, '#25272b', [0, 0.41, z], 10); P.cyl(0.046, 0.046, 0.16, '#9aa0a5', [0, 0.91, z], 10); } return P.bake(); })();
-  const linkGeo = (() => { const P = new Parts(); P.cyl(0.036, 0.036, 1, '#1e2023', [0, 0.5, 0], 7); return P.bake(); })();
-  const stretch = [], mount = (geo, mat, axle, low, high) => { const m = new THREE.Mesh(geo, mat); m.castShadow = true; group.add(m); stretch.push({ m, axle, low: new THREE.Vector3(...low), high: new THREE.Vector3(...high) }); };
-  for (const [k, s] of [[0, 1], [1, -1]]) for (const x of [1, -1]) { mount(shockGeo, chrome, k, [x * 0.74, 0.14, -s * 0.12], [x * 0.64, 2.17, s * 1.75]); mount(linkGeo, hard, k, [x * 0.6, -0.1, -s * 0.1], [x * 0.5, 0.92, s * 0.55]); mount(linkGeo, hard, k, [x * 0.3, 0.2, -s * 0.05], [x * 0.52, 1.4, s * 0.7]); }
-  const UP = new THREE.Vector3(0, 1, 0), a = new THREE.Vector3(), b = new THREE.Vector3(), POINTS = { engine: [0, 3.2, 1.5], mouth: [0.55, 3.75, 1.45], stack0: [-0.6, 3.85, -2.38], stack1: [-0.2, 4.08, -2.42], stack2: [0.2, 4.12, -2.43], stack3: [0.6, 3.9, -2.39] };
+  const POINTS = { engine: [0, 3.2, 1.5], mouth: [0.55, 3.75, 1.45], stack0: [-0.6, 3.85, -2.38], stack1: [-0.2, 4.08, -2.42], stack2: [0.2, 4.12, -2.43], stack3: [0.6, 3.9, -2.39] };
   group.visible = false; const shake = { t: 0 };
   return {
-    group, wheels, inside, glows, mats, setShade(k) { for (const m of mats) { m.userData.c ??= m.color.clone(); m.color.copy(m.userData.c).multiplyScalar(k); if (m.envMap) m.userData.e ??= m.envMapIntensity, m.envMapIntensity = m.userData.e * k; } },
+    group, wheels: under.wheels, inside, glows, mats, setShade(k) { for (const m of mats) { m.userData.c ??= m.color.clone(); m.color.copy(m.userData.c).multiplyScalar(k); if (m.envMap) m.userData.e ??= m.envMapIntensity, m.envMapIntensity = m.userData.e * k; } },
     point(name, v) { return group.localToWorld(v.set(...(POINTS[name] || POINTS.engine))); },
     // d is the shared driving state (truckdrive.js): d.wheel has each wheel's travel, turn and roll
     update(d, dt, tb = null, on = true) {
       shake.t += dt; const n = shake.t, buzz = (on ? 0.0035 + 0.004 * d.revs : 0) + (tb ? tb.near * 0.012 : 0);
       group.position.set(d.x, d.y + Math.sin(n * 67) * buzz, d.z); group.rotation.set(-d.pitch, d.yaw, d.roll + Math.sin(n * 53) * buzz * 0.6, 'YXZ');
-      wheels.forEach((w, i) => { const q = d.wheel[i]; w.pivot.position.y = R + q.trav; w.pivot.rotation.y = -(w.front ? d.steer : d.steerRear); w.m.rotation.x += q.spin / R * dt; });
-      axles.forEach((m, k) => { const l = d.wheel[k * 2].trav, r = d.wheel[k * 2 + 1].trav; m.position.y = R + (l + r) / 2; m.rotation.z = Math.atan2(l - r, AX * 2); m.updateMatrix(); });
-      for (const s of stretch) { a.copy(s.low).applyMatrix4(axles[s.axle].matrix); b.copy(s.high).sub(a); const l = b.length(); s.m.position.copy(a); s.m.quaternion.setFromUnitVectors(UP, b.divideScalar(l)); s.m.scale.y = l; }
+      under.roll(d, dt);
     },
   };
 }

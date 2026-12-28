@@ -1,0 +1,56 @@
+{
+  "_help": [
+    "DIOKO-KRUSHER, the rival monster truck in the go-kart test: his faces, what his screen says, and his voice. Edit this file and refresh the page; none of it needs a code change.",
+    "faces: each is a picture 20 across and 13 down. # is a lit pixel, + is a dim one, m is part of the mouth (the mouth flickers while he talks), anything else is dark. Add as many as you like, then use the name in a moment.",
+    "A face can have a \"draw\" instead of, or as well as, its rows: wheel (the turning LOADING wheel), static (snow, and the picture tearing), blue (the blue error screen; its \"lines\" are what it says).",
+    "moments: what he does when something happens. face = which face; secs = how long it stays; say = messages that scroll by, one picked at random; voice = which list of recordings to pick a line from; chance = how often he bothers to speak (1 = whenever he is allowed to).",
+    "voice: the recordings, by list, in assets/audio/kart/dioko/. Move a line to another list, or take it out, by editing these lists.",
+    "down: what the game shouts when you knock him out (big line, small line).",
+    "He never speaks more than once every few seconds (gap: a random pause between the two numbers, in seconds) and never says the same line twice running."
+  ],
+  "down": [["DIOKO.EXE", "HAS STOPPED WORKING. GOOD."], ["KRUSHED", "THE KRUSHER"], ["BLUE SCREEN", "OF YOU DID THAT"]],
+  "gap": [6, 8],
+  "faces": {
+    "idle": { "rows": ["....................", "....................", ".....##......##.....", ".....##......##.....", ".....##......##.....", "....................", "....................", "...mm..........mm...", "...mm..........mm...", "....mmm......mmm....", "......mmmmmmmm......", "....................", "...................."] },
+    "smug": { "rows": ["....................", "...######..######...", "....+###....+###....", ".....###.....###....", "....................", "....................", "....................", "...............mm...", "..............mmm...", "....mm......mmmm....", ".....mmmmmmmmm......", "....................", "...................."] },
+    "angry": { "rows": [".###............###.", "...###........###...", ".....###....###.....", "....###......###....", "....###......###....", "....................", "....................", ".....mmmmmmmmmm.....", "....mmm......mmm....", "...mm..........mm...", "....................", "....................", "...................."] },
+    "hunt": { "rows": ["..##............##..", "...####......####...", "....#####..#####....", ".....+###..###+.....", "....................", "....................", "..mmmmmmmmmmmmmmmm..", "..m.m.m.m..m.m.m.m..", "..mmmmmmmmmmmmmmmm..", "...m.m.m.mm.m.m.m...", "....mmmmmmmmmmmm....", "....................", "...................."] },
+    "wink": { "rows": ["....................", "....................", ".............##.....", "...######....##.....", ".............##.....", "....................", "...............mm...", "...mm..........mm...", "....mmm......mmm....", "......mmmmmmmm......", "...........+++......", "...........+++......", "............+......."] },
+    "grin": { "rows": ["....##........##....", "...#..#......#..#...", "..#....#....#....#..", "....................", "....................", ".mmmmmmmmmmmmmmmmmm.", ".m..m..m..m..m..m.m.", ".mmmmmmmmmmmmmmmmmm.", "..m..m..m..m..m..m..", "...mmmmmmmmmmmmmm...", ".....mmmmmmmmmm.....", "....................", "...................."] },
+    "laugh": { "rows": ["...##..........##...", ".....##......##.....", "...##..........##...", "....................", "....................", "...mmmmmmmmmmmmmm...", "...mmmmmmmmmmmmmm...", "....mm++++++++mm....", ".....mm++++++mm.....", "......mmmmmmmm......", "....................", "....................", "...................."] },
+    "shock": { "rows": ["....####....####....", "...#....#..#....#...", "...#.##.#..#.##.#...", "...#....#..#....#...", "....####....####....", "....................", "....................", "........mmmm........", ".......mm..mm.......", ".......mm..mm.......", "........mmmm........", "....................", "...................."] },
+    "crash": { "draw": "static", "rows": ["...#...#....#...#...", "....#.#......#.#....", ".....#........#.....", "....#.#......#.#....", "...#...#....#...#...", "....................", "....................", "...mm..mm..mm..mm...", "..mm.mm..mm..mm.mm..", "....................", "....................", "....................", "...................."] },
+    "loading": { "draw": "wheel" },
+    "out": { "draw": "blue", "lines": [":(", "DIOKO.EXE", "HAS STOPPED —", "WORKING —"] }
+  },
+  "moments": {
+    "idle": { "face": "idle", "say": ["HELLO — FRIEND — FRIEND —", "I — AM — A — TRUCK —", "NICE — CAPS — MINE —", "DRIVER — NOT — FOUND —", "I LIKE — YOUR — FACE — SORRY —"] },
+    "ahead": { "face": "smug" },
+    "spotted": { "face": "grin", "secs": 2.6, "voice": "spotted", "say": ["HELLO — FRIEND — FRIEND —", "TARGET — I MEAN — PAL —", "THERE — YOU — ARE —"] },
+    "chase": { "face": "hunt", "say": ["COME — HERE — FRIEND —", "HUG — INCOMING —", "THIS — IS — FINE —"] },
+    "chasing": { "face": "hunt", "secs": 2, "voice": "taunt", "chance": 0.8 },
+    "passed": { "face": "smug", "secs": 3, "voice": "taunt", "say": ["YOU — LOSE —", "TOO — SLOW — SORRY —", "BYE — FRIEND —"] },
+    "overtaken": { "face": "angry", "secs": 3, "say": ["RUDE —", "HEY — HEY — HEY —", "UNFAIR — I — THINK —"] },
+    "stole": { "face": "wink", "secs": 2.6, "voice": "taunt", "say": ["MINE — NOW —", "FINDERS — KRUSHERS —", "YOU — WANTED — THAT — ?"] },
+    "cap": { "face": "idle", "secs": 1, "say": ["YUM —", "+100 — ME —"], "chance": 0.4 },
+    "crushed": { "face": "grin", "secs": 3, "voice": "laugh", "say": ["KRUSHED —", "IT — WAS — LIKE — THAT —", "MORE — PLEASE —"] },
+    "smashed": { "face": "grin", "secs": 1.4, "say": ["OOPS — NOT — SORRY —", "BONK —"], "chance": 0.4 },
+    "rammed": { "face": "laugh", "secs": 2.8, "voice": "laugh", "say": ["TAG —", "HUG — COMPLETE —", "WE — ARE — FRIENDS —"] },
+    "youcrashed": { "face": "laugh", "secs": 2.6, "voice": "laugh", "say": ["HA — HA — HA —", "NICE — PARKING —"] },
+    "hit": { "face": "shock", "secs": 1.6, "voice": "reaction", "say": ["OW —", "MY — PAINT —", "THAT — WAS — PERSONAL —"] },
+    "crashed": { "face": "crash", "secs": 2.2, "voice": "reaction", "say": ["WALL — FOUND —", "WHO — PUT — THAT — THERE —", "RECALCULATING — ROUTE —"] },
+    "lost": { "face": "smug", "secs": 2.5, "say": ["SHORTCUT — DETECTED —", "RECALCULATING — ROUTE —", "I — KNOW — A — WAY —"] },
+    "loading": { "face": "loading", "say": ["LOADING —"] },
+    "circles": { "face": "shock", "secs": 2, "say": ["FOLLOW — THAT — NOTHING —", "WHERE — IS — IT —", "ROUND — AND — ROUND —"] },
+    "bogged": { "face": "loading", "say": ["THIS — IS — MY — HOUSE — NOW —", "WHEELS — YES — GO — NO —"] },
+    "out": { "face": "out", "secs": 60, "voice": "reaction" },
+    "reboot": { "face": "loading", "secs": 2.2, "say": ["REBOOTING —"] },
+    "back": { "face": "angry", "secs": 3, "say": ["I — AM — FINE —", "WHERE — WERE — WE —", "NEW — NEMESIS — SAVED —"] }
+  },
+  "voice": {
+    "spotted": ["dioko_spotted_01", "dioko_spotted_02", "dioko_spotted_03", "dioko_spotted_04", "dioko_spotted_05", "dioko_spotted_06", "dioko_spotted_07", "dioko_spotted_08"],
+    "taunt": ["dioko_taunt_01", "dioko_taunt_02", "dioko_taunt_03", "dioko_taunt_04", "dioko_taunt_05", "dioko_taunt_06", "dioko_taunt_07", "dioko_taunt_08", "dioko_taunt_09", "dioko_taunt_10", "dioko_taunt_11", "dioko_taunt_12", "dioko_taunt_13", "dioko_taunt_14", "dioko_taunt_15", "dioko_taunt_16", "dioko_taunt_17", "dioko_taunt_18", "dioko_taunt_19", "dioko_taunt_20", "dioko_taunt_21", "dioko_taunt_22", "dioko_taunt_23", "dioko_taunt_24", "dioko_taunt_25", "dioko_taunt_26"],
+    "laugh": ["dioko_laugh_01", "dioko_laugh_02", "dioko_laugh_03", "dioko_laugh_04", "dioko_laugh_05", "dioko_laugh_06", "dioko_laugh_07", "dioko_laugh_08", "dioko_laugh_09", "dioko_laugh_10"],
+    "reaction": ["dioko_reaction_01", "dioko_reaction_02", "dioko_reaction_03", "dioko_reaction_04", "dioko_reaction_05", "dioko_reaction_06", "dioko_reaction_07"]
+  }
+}

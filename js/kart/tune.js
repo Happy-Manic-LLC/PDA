@@ -116,6 +116,7 @@ export const DEFAULTS = {
   },
   radio: { on: true, volume: 1.0, duck: 0.4 },      // the boombox: its volume (1 = as in the main game), how far it drops under the turbo
   life: { deer: true, squirrels: true, birds: true, bear: true, bearEvery: 90, bearSpeed: 9.2, bearRun: 14 },      // bearEvery = seconds between bears, about (sooner in the woods, none in the quarry); bearRun = how long it keeps after you
+  rival: { on: true, speed: 1, aggression: 0.5, mistakes: 0.5, engine: 0.8, voice: 1 },      // DIOKO-KRUSHER. speed = x the other truck's; aggression = how often he comes for you; mistakes = how often he makes one
   sound: { volume: 0.8, engine: 1.0, squeal: 0.4, turbo: 1.0, nature: 1.0, echo: 1.0, spray: 0.6, chain: 0.5, hits: 1.0, crowd: 0.6, real: true, recorded: true },   // recorded: the placeholder recordings, where they are there
 };
 
@@ -154,7 +155,7 @@ export async function saveTuning() {
 }
 
 // the panel (lil-gui), hidden until Tab or the TUNE button
-export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onSkip, onShow, debug, onChange }) {
+export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onSkip, onShow, onRival, debug, onChange }) {
   const gui = new GUI({ title: 'DIRT DOG 212 tuning  (Tab)', width: 310 });
   gui.domElement.id = 'tunePanel';
   const info = { fps: '–', surface: '–', speed: '–', status: '' };
@@ -193,6 +194,13 @@ export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onSk
   }
   const db = f('Debug the run', true);
   for (const [k, n] of [['fill', 'Fill the bladder to the warning'], ['full', 'Fill it nearly to the top'], ['empty', 'Empty the bladder'], ['dare', 'Finish a dare'], ['gold', 'Put the gold caps in front of the kart'], ['bear', 'Send the bear'], ['goldBack', 'Put the gold caps back where they belong'], ['results', 'Skip to the results screen'], ['forget', 'Forget the best run and the gold caps'], ['bowl', 'Go straight to the stadium, or home'], ['unfind', 'Forget that the stadium was found']]) db.add(debug, k).name(n);
+  const di = f('DIOKO-KRUSHER', true), spawn = di.add({ go: () => onRival?.('toggle') }, 'go').name(''); (info.rival = () => spawn.name(T.rival.on ? 'Remove him' : 'Spawn him'))();
+  di.add(T.rival, 'speed', 0.5, 1.6, 0.01).name('Speed (1 = as fast as your truck)');
+  di.add(T.rival, 'aggression', 0, 1, 0.01).name('Aggression');
+  di.add(T.rival, 'mistakes', 0, 1, 0.01).name('How often he makes mistakes');
+  di.add(T.rival, 'voice', 0, 2, 0.01).name('Voice');
+  di.add(T.rival, 'engine', 0, 2, 0.01).name('His engine');
+  for (const [k, n] of [['near', 'Bring him here'], ['ram', 'Make him come for you'], ['lost', 'Mistake: a wrong turn'], ['loading', 'Mistake: LOADING'], ['circles', 'Mistake: going in circles'], ['bogged', 'Mistake: stuck, wheels spinning'], ['out', 'Knock him out']]) di.add({ go: () => onRival?.(k) }, 'go').name(n);
   const sh = f('Show-off camera', true);
   sh.add(T.show, 'on').name('On  (K)').listen().onChange(() => onShow?.());
   sh.add(T.show, 'slow', 0.15, 1, 0.01).name('Slow motion (1 = none)');
@@ -316,7 +324,7 @@ export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onSk
     camera: () => onCamera(),
     stand: () => onStand(),
     engine: () => onEngine(),
-    defaults: () => { mergeInto(T, clone(DEFAULTS)); gui.controllersRecursive().forEach((x) => x.updateDisplay()); onChange?.(); },
+    defaults: () => { mergeInto(T, clone(DEFAULTS)); gui.controllersRecursive().forEach((x) => x.updateDisplay()); info.rival(); onChange?.(); },
   };
   gui.add(acts, 'save').name('SAVE these settings to config/go-kart.json');
   const stat = gui.add(info, 'status').name('').disable();

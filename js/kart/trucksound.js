@@ -57,6 +57,7 @@ export function buildTruckSound({ ac, out, motor, noise, hiss, tone, T, file, cu
     },
     off() { for (const p of [bus.gain, ...(rec ? [rec.g] : []), w1.g, w2.g, jet.g, tear.g, tyres.g]) to(p, 0, 0.05); armed = 0; },
     start() { for (let i = 0; i < 6; i++) { tone(96 + (i % 2) * 16, 70, 0.3, 0.09, 'triangle', i * 0.12); hiss(500, 300, 1, 0.12, 0.08, 'bandpass', i * 0.12); } tone(74, 40, 0.8, 0.4, 'sine', 0.74); if (!play1('tStab', 0.6, 0.85, 0.2, 0.74)) hiss(1500, 200, 0.6, 0.5, 0.35, 'lowpass', 0.74); return 0.8; },
+    backfire(v) { crackle(v); tone(150, 44, 0.8 * v, 0.16); hiss(2600, 300, 0.5, 0.8 * v, 0.1, 'lowpass'); play1('tCrackle', 0.5 * v, 0.98, 0.5); },
     nitro() { play1('tRoar', 0.62, 1.09, 0.3); tone(98, 34, 0.95, 0.5); hiss(2600, 240, 0.5, 0.75, 0.55, 'lowpass'); hiss(700, 3200, 0.8, 0.2, 0.35); },
     lift(b) { crackle(0.5 + 0.5 * b); hiss(2400, 500, 0.8, 0.22 * b, 0.35); },
     thud(v) { v = clamp(v); tone(84, 38, 0.3 + 0.55 * v, 0.2); hiss(420, 120, 0.7, 0.18 + 0.3 * v, 0.12, 'lowpass'); hiss(1500, 700, 2.5, 0.1 * v, 0.09, 'bandpass', 0.02); },

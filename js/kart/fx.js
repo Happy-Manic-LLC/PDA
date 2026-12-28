@@ -32,7 +32,7 @@ export function buildFx(scene, world) {
   const DIRTC = ['#83633f', '#66492e', '#9c7a52'], MUDC = ['#3a2a1b', '#4f3a26', '#2b1e13'], GRASSC = ['#5d8a2c', '#46701f', '#6b4a26'], WATER = ['#f4fafb', '#cfdee2', '#a99a84', '#8d7559'];
 
   // what comes off one back tyre: `amount` is how hard it is sliding or spinning, dx/dz is where it is thrown
-  const owed = [0, 0, 0, 0]; let G = 1;                 // (G: how big the bits are; the monster truck throws clods)
+  const owed = [0, 0, 0, 0, 0, 0, 0, 0]; let G = 1;                 // (G: how big the bits are; the monster truck throws clods)
   function tyre(k, surf, x, y, z, dx, dz, amount, speed, dt) {
     if (surf === 7) { owed[k] = Math.min(4, owed[k] + (amount * 1.6 + speed * 0.7) * dt); while (owed[k] >= 1) { owed[k]--; leaf(x + rnd(0.2), y + 0.1, z + rnd(0.2), dx * 0.4 + rnd(0.9), 1.1 + Math.random() * 1.6, dz * 0.4 + rnd(0.9), true); } return; }
     if (surf === 9) { owed[k] = Math.min(9, owed[k] + (amount * 13 + speed * 1.7) * spray * dt); while (owed[k] >= 1) { owed[k]--; const p = 0.3 + Math.random() * 0.6; if (Math.random() < 0.2) emit(x, y + 0.1, z, dx * p * 0.5 + rnd(0.4), 0.5 + Math.random() * 0.6, dz * p * 0.5 + rnd(0.4), '#cbbfa9', 0.5, 1 + Math.random() * 0.5, { puff: 1, gr: 1.8, a: 0.42, f: -0.2 }); else emit(x + rnd(0.1), y + 0.05, z + rnd(0.1), dx * p + rnd(1.3), 1 + Math.random() * 3.1, dz * p + rnd(1.3), pick(STONE), 0.025 + Math.random() * 0.05, 1); } return; }
@@ -85,7 +85,7 @@ export function buildFx(scene, world) {
   let licks = 0;
   function flame(x, y, z, dx, dz, k, dt) { licks = Math.min(3, licks + 130 * k * dt); while (licks >= 1) { licks--; const q = 2.2 + Math.random() * 2.2; emit(x, y, z, dx * q + rnd(0.3), rnd(0.3) + 0.2, dz * q + rnd(0.3), ['#6fb6ff', '#ffc24a', '#ff7a1c'][(Math.random() * 3) | 0], 0.22 + Math.random() * 0.15, 0.08 + Math.random() * 0.1, { puff: 1, gr: -0.8, a: 1, f: 0 }); } }
   // nitro: a blue spear out of one of the truck's stacks, white at its root, orange only where it breaks up
-  const spear = [0, 0, 0, 0];
+  const spear = [0, 0, 0, 0, 0, 0, 0, 0];          // (four pipes each: you, and DIOKO)
   function nitro(k, x, y, z, dx, dy, dz, vx, vz, b, dt) { spear[k] = Math.min(4, spear[k] + 95 * b * dt); while (spear[k] >= 1) { spear[k]--; const q = 6 + Math.random() * 7, i = Math.random(); emit(x + rnd(0.03), y, z + rnd(0.03), vx * 0.75 + dx * q + rnd(0.5), dy * q, vz * 0.75 + dz * q + rnd(0.5), i < 0.3 ? '#e6f3ff' : i < 0.86 ? pick(['#2f7dff', '#4aa0ff', '#1f55ff']) : '#ff9a3a', 0.3 + Math.random() * 0.22, 0.09 + Math.random() * 0.13, { puff: 1, gr: 0.5, a: 1, f: -2 }); } }
   // a car's windows going, bits of its trim, and a big truck's landing: clods and a ring of dust
   function glass(x, y, z, vx, vz) { for (let i = 0; i < 70; i++) { const a = Math.random() * 6.28, q = 1 + Math.random() * 4.5; emit(x + Math.cos(a) * 0.7, y + rnd(0.2), z + Math.sin(a) * 0.9, vx * 0.3 + Math.cos(a) * q, 0.8 + Math.random() * 4, vz * 0.3 + Math.sin(a) * q, pick(['#e8f6f8', '#bfe0e4', '#8fb9c0', '#ffffff']), 0.025 + Math.random() * 0.05, 0.9 + Math.random() * 0.7, { a: 0.95 }); } }
@@ -106,7 +106,7 @@ export function buildFx(scene, world) {
   const tm = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
   tm.frustumCulled = false; tm.renderOrder = 1; scene.add(tm);
   let th = 0, dirtyFrom = -1, dirtyN = 0;
-  const lastT = [null, null, null, null];
+  const lastT = Array(8).fill(null);
   const INK = [['#3f5a1e', 0.42], ['#4b2d16', 0.5], ['#22130a', 0.72], ['#1c1a19', 0.6], ['#121111', 0.62], ['#22130a', 0], ['#41281a', 0.45], ['#33291a', 0.45], ['#22130a', 0], ['#5c5347', 0.42], ['#1c1a19', 0.4], ['#41281a', 0.45]].map(([h, a]) => { const q = new THREE.Color(h); return [q.r, q.g, q.b, a]; });
   // tyre k is at x, z: lay a strip from where it was. strength 0 lifts the pen.
   function track(k, x, z, w, surf, strength) {

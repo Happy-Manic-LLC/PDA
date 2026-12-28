@@ -7,6 +7,7 @@ const $ = (id) => document.getElementById(id), fmt = (n) => Math.round(n).toLoca
 const BOTTLE = (c, label = '#edcea2') => `<svg viewBox="0 0 40 120" class="btl"><path class="gl" d="M15 4h10v22c0 10 11 14 11 32v52q0 6-6 6H10q-6 0-6-6V58c0-18 11-22 11-32z"/><path class="lq" d="M15.500 22h9v6c1 9 10 14 10 31v50q0 5-5 5H10.500q-5 0-5-5V59c0-17 9-22 10-31z" fill="${c}"/><path d="M4 66h32v28H4z" fill="${label}"/><path d="M4 70h32M4 90h32" stroke="#b5121b" stroke-width="2.500"/><path d="M10 60v44" stroke="rgba(255,255,255,.45)" stroke-width="3" stroke-linecap="round"/><path d="M13 1h14v7H13z" fill="#c9a24a"/></svg>`;
 
 export function buildView({ caps, sound, act }) {
+  let rivalN = 0, rivalAt = -9999;
   const root = $('over'), hud = $('runhud'), list = $('dares'), tricks = $('tricks'), combo = $('combo'), awayEl = $('away'); let keys = null, timers = [], lastTick = 0;
   const later = (f, ms) => { const t = setTimeout(f, ms); timers.push(t); return t; }, stop = () => { timers.forEach(clearTimeout); timers = []; };
   // a screen: what is on it, and what the keys and the controller's buttons do there
@@ -68,6 +69,8 @@ export function buildView({ caps, sound, act }) {
     trick(name, pts) { const live = [...tricks.children].find((e) => e.dataset.n === name && (e.classList.contains('live') || name === 'CAP')); if (live) { live.classList.remove('live'); if (name === 'CAP') { live._c = (live._c || 1) + 1; live.firstElementChild.textContent = `CAP x${live._c}`; pts *= live._c; } live.lastElementChild.textContent = fmt(pts); clearTimeout(live._t); live._t = setTimeout(() => live.remove(), 1300); return; } this._trick(name, pts); },
     banked(sum, why) { if (sum <= 0) { combo.className = ''; return; } combo.className = `on end ${why}`; $('coPts').textContent = `+${fmt(sum)}`; $('coMul').textContent = { crash: 'CRASH', stall: 'STALLED', stop: 'STOPPED', home: 'BANKED', time: 'BANKED' }[why] || 'BANKED'; clearTimeout(combo._t); combo._t = setTimeout(() => { if (combo.classList.contains('end')) combo.className = ''; }, 1100); },
     jolt() { const e = $('bladder'); e.classList.remove('jolt'); void e.offsetWidth; e.classList.add('jolt'); },
+    // what DIOKO has just taken, and what he has altogether
+    rival(n, sum) { const e = $('rival'); if (!e) return; rivalN = (performance.now() - rivalAt < 1500 ? rivalN : 0) + n; rivalAt = performance.now(); e.innerHTML = `DIOKO <b>+${rivalN.toLocaleString('en-US')}</b><i>${sum.toLocaleString('en-US')}</i>`; e.className = ''; void e.offsetWidth; e.className = 'on'; },
     shout(a, b) { const e = $('shout'); e.innerHTML = `<b>${a}</b><span>${b}</span>`; e.className = ''; void e.offsetWidth; e.className = 'on'; e.onanimationend = () => { e.className = ''; }; },
     song(name, kind) { const e = $('song'); e.innerHTML = `<i>ON THE RADIO</i><b>${name}</b><span>${kind}</span>`; e.className = ''; void e.offsetWidth; e.className = 'on'; },
     gold(c, letters, lines) { const e = $('goldcard'); e.innerHTML = `<b>GOLD CAP!</b><span>${c.where}</span>${strip(letters)}`; if (lines) e.prepend(capEl(lines, { gold: true })); e.className = 'on'; const f = e.querySelector('.flip'); if (f) setTimeout(() => { f.classList.add('over'); sound.flip?.(); }, 500); clearTimeout(e._t); e._t = setTimeout(() => { e.className = ''; }, lines ? 5200 : 2800); },

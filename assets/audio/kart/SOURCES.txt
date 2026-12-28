@@ -31,6 +31,10 @@ at the same engine speed.
 Not in the video, so still needed: engine shut-off, chain rattle, gravel
 spray, landing thuds.
 
+The dioko folder (51 lines) is the voice of DIOKO-KRUSHER: the game maker's own
+recordings of Dioko from Nope Challenge, cleared for use here. Which line is
+said when is in config/dioko-krusher.json. Nobody has transcribed them yet.
+
 The sfx folder (crashes, splashes, animals, impacts) is not from that video.
 It is cut by tools/kart-sfx.mjs from the project's own sfx folder, whose file
 names look like Pixabay downloads. The original file of each cut, with its

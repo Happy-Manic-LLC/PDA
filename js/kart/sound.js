@@ -174,7 +174,7 @@ export function buildSound(T) {
   const fade = (o, secs) => { if (!o) return; o.g.cancelScheduledValues(now()); o.g.setTargetAtTime(0, now(), secs / 3); try { o.src.stop(now() + secs * 2); } catch { /* it ended by itself */ } };
 
   // ---------------------------------------------------------------- every frame: engine, tyres, chain
-  let load01 = 0, jolt = 0, boost = 0, v8 = null, truck = false;
+  let load01 = 0, jolt = 0, boost = 0, v8 = null, truck = false, alt = null;
   const kit = () => ({ ac, out, motor, noise, hiss, tone, T, file: truckFile, cut: (name) => { const l = REAL[name].filter((f) => real.B[f]), p = l.length > 1 ? l.filter((f) => f !== real.last[name]) : l, f = p[(Math.random() * p.length) | 0]; real.last[name] = f; return f && real.B[f]; } });
   const using = () => rec && T.sound.recorded;
   const set = (p, v, t, k) => { const w = p._v; if (w !== undefined && Math.abs(v - w) <= Math.max(2e-4, Math.abs(w) * 0.004)) return; p._v = v; p.setTargetAtTime(v, t, k); };
@@ -182,7 +182,7 @@ export function buildSound(T) {
     if (!ac) return; const t = now(), k = 0.03, S = T.sound; let E = S.engine;
     // in the monster truck the V8 plays, and the kart's engine, whine and chain are switched off
     if (truck) { v8 ||= buildTruckSound(kit()); v8.update(d, dt, on, tb); on = false; tb = null; E = 0; } else v8?.off();
-    set(out.gain, muted ? 0 : S.volume, t, 0.05); set(motor.gain, muted ? 0 : S.volume * 0.86, t, 0.05);
+    set(out.gain, muted ? 0 : S.volume, t, 0.05); set(motor.gain, muted ? 0 : S.volume * 0.86 * api.dip, t, 0.08);
     load01 += (d.gas - load01) * clamp(dt * 9);
     // one engine speed for everything, in firings a second: 22 at idle, 37 flat out (a touch over with the wheels in the air)
     // and up to a quarter higher again, and louder, on the turbo
@@ -260,7 +260,9 @@ export function buildSound(T) {
   // the main game's recordings used on the run's screens
   const CLIPS = { glug: ['glug_01.wav'], burp: ['burp_01.mp3', 'burp_03.mp3', 'burp_05.mp3', 'burp_07.mp3'], pop: ['pop_01.wav', 'pop_02.wav', 'pop_03.wav'], door: ['door_01.mp3'], flush: ['flush_01.mp3', 'flush_02.mp3'], pee: ['pee_01.mp3'], run: ['run_01.mp3'] }, clips = {};
   const api = {
-    get v8() { return truck && ok() ? v8 : null; }, vehicle(big) { truck = big; }, load, start, update, tap: null, get recorded() { return !!using(); }, get heard() { return real.at; }, get noise() { return noise; }, get muted() { return muted; }, engineTap: null, get context() { return ac; }, get levels() { return rec ? Object.fromEntries(['idle', 'full'].map((k) => [k, +rec[k].g.value.toFixed(2)]).concat([['engine', +rec.g.value.toFixed(2)], ['pull', rec.shot ? 1 : 0], ['gravel', +code.gravelLoop.g.value.toFixed(2)], ['mud', +code.mudLoop.g.value.toFixed(2)], ['chain', +code.chainLoop.g.value.toFixed(2)], ['squeal', +squeal.g.gain.value.toFixed(3)], ['whine', +whine.a.g.value.toFixed(3)], ['whineHz', Math.round(whine.a.f.value)], ['shrill', +whine.c.g.value.toFixed(3)], ['crunch', +code.crunchLoop.g.value.toFixed(2)], ['brook', +code.brookLoop.g.value.toFixed(2)], ['scrape', +scrape.g.gain.value.toFixed(2)], ['echoWoods', +echo.woods.g.gain.value.toFixed(2)], ['echoQuarry', +echo.quarry.g.gain.value.toFixed(2)]])) : null; }, toggle() { muted = !muted; return muted; },
+    get v8() { return alt || (truck && ok() ? v8 : null); }, dip: 1, get out() { return out; }, get motor() { return motor; }, kit,
+    // whatever makes a noise inside fn comes from somewhere else: out of `to`, which is somebody's own place in the speakers (diokosound.js)
+    from(to, fn) { if (!ac || !to || !to.out) return fn(); const was = out, w8 = alt; out = to.out; alt = to.v8; try { return fn(); } finally { out = was; alt = w8; } }, vehicle(big) { truck = big; }, load, start, update, tap: null, get recorded() { return !!using(); }, get heard() { return real.at; }, get noise() { return noise; }, get muted() { return muted; }, engineTap: null, get context() { return ac; }, get levels() { return rec ? Object.fromEntries(['idle', 'full'].map((k) => [k, +rec[k].g.value.toFixed(2)]).concat([['engine', +rec.g.value.toFixed(2)], ['pull', rec.shot ? 1 : 0], ['gravel', +code.gravelLoop.g.value.toFixed(2)], ['mud', +code.mudLoop.g.value.toFixed(2)], ['chain', +code.chainLoop.g.value.toFixed(2)], ['squeal', +squeal.g.gain.value.toFixed(3)], ['whine', +whine.a.g.value.toFixed(3)], ['whineHz', Math.round(whine.a.f.value)], ['shrill', +whine.c.g.value.toFixed(3)], ['crunch', +code.crunchLoop.g.value.toFixed(2)], ['brook', +code.brookLoop.g.value.toFixed(2)], ['scrape', +scrape.g.gain.value.toFixed(2)], ['echoWoods', +echo.woods.g.gain.value.toFixed(2)], ['echoQuarry', +echo.quarry.g.gain.value.toFixed(2)]])) : null; }, toggle() { muted = !muted; return muted; },
     // the cord: plays the start and says how long until the engine fires
     pull() {
       if (truck) { if (rec?.shot) { fade(rec.shot, 0.05); rec.shot = null; } if (ac && ac.state === 'running') v8 ||= buildTruckSound(kit()); return v8 && ok() ? v8.start() : 0.8; }
