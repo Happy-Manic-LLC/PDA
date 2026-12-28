@@ -1,100 +1,130 @@
 // Go-kart test: what a monster truck's tyres throw about. The kart's dirt is in fx.js; this is for tyres as tall as you.
-// Mud goes up in thick wet lumps that splat where they land, dirt in rooster tails and clouds that drift off, grass in
-// torn-up turf, and a wrecked house in splinters, drywall and brick. One draw call for everything in the air (pictures
-// from one small sheet) and one for the splats. When a lot is flying it all fades sooner (see `crowd`), more so on a phone.
+// Nearly all of it is FINE: grains, and sprays (one picture of a few dozen grains that spreads out as it flies), drawn out
+// into streaks by their speed, with dust that thins into wisps; a real clod, tuft or splinter only now and then. One draw
+// call for everything in the air (pictures from one sheet) and one for the splats of mud. When a lot is flying it all fades
+// sooner (see `crowd`), more so on a phone.
 import * as THREE from 'three';
 import { canvasTex, rng } from './mesh.js';
 import { R } from './truck.js';
 
 const SPLATS = 170, TAU = Math.PI * 2, clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), rnd = (a = 1) => (Math.random() - 0.5) * 2 * a, pick = (l) => l[(Math.random() * l.length) | 0];
-const PUFF = 0, CLOD = 1, BLOB = 2, TURF = 3, STICK = 4, BOARD = 5, BRICK = 6, DROP = 7;                 // the sheet's pictures, left to right, top row first
+const PUFF = 0, GRAIN = 1, SPRAY = 2, BLOB = 3, GOBS = 4, TUFT = 5, CUTS = 6, STICK = 7, CHIPS = 8, BOARD = 9, BRICK = 10, DROP = 11, DROPS = 12;          // the sheet's pictures, left to right, top row first
+const LONG = [0, 0.9, 0.55, 0.45, 0.5, 0, 0.35, 0, 0.4, 0, 0, 1.6, 1.3], DRAG = [1.5, 0.35, 1.1, 0.1, 0.5, 0.25, 1.5, 0.3, 1, 0.6, 0.1, 0.3, 0.8];          // how far each streaks with its speed, and how soon the air stops it
+// a point drawn out along the way it is going across the screen, as a camera would see it (clods.js and wash.js)
+export const STREAK = `vec2 streak(vec3 vel, float size, float much, out vec2 way) { vec2 w = (modelViewMatrix * vec4(vel, 0.0)).xyz.xy; float l = length(w); way = l > 0.05 ? w / l : vec2(1.0, 0.0); float st = 1.0 + min(1.4 + much * 3.0, much * l * 0.014 / max(0.02, size)); return vec2(st, size * st); }`;
 // what each kind of ground is to a tyre this size (surface numbers as in drive.js)
-const KIND = ['grass', 'dirt', 'mud', 'hard', 'hard', 'mud', 'dirt', 'grass', 'wet', 'gravel', 'gravel', 'dirt'];
-const MUD = ['#4a3422', '#3a2818', '#5b4229', '#33231a'], DIRT = ['#8a6640', '#6b4c2e', '#a07c50', '#5a3f27'], SOIL = ['#5a4024', '#6d4e2c', '#4a3520'], STONE = ['#a59c8d', '#8a8276', '#beb5a4', '#6f695f'], WOOD = ['#c79a62', '#a97c48', '#e0bd88', '#8a6238'], WALL = ['#efe9dc', '#dcd6c8', '#f6f2e8'], CLAY = ['#a0523f', '#8a4334', '#b8654e'];
-const DUST = { dirt: ['#b08a5e', '#9c774c', '#bd9a6e'], gravel: ['#cbbfa9', '#b9ad97', '#d8cdb8'], grass: ['#a3895c', '#8f7a4c'], mud: ['#6b5138', '#5a432c'], debris: ['#efe9dc', '#d9b8a4', '#e3d8c4'], hard: ['#e6e3de', '#d2cec8', '#f2f0ec'] };
+const KIND = ['grass', 'dirt', 'mud', 'hard', 'hard', 'slop', 'dirt', 'grass', 'wet', 'gravel', 'gravel', 'dirt'];
+const MUD = ['#3f2c1c', '#342417', '#4d3722', '#2b1e14'], DIRT = ['#7a5836', '#5f4329', '#8c6a44', '#523a24'], SOIL = ['#4a3520', '#5a4024', '#3c2b1a'], STONE = ['#978d7d', '#7d7568', '#aca18f', '#655d51'], SAND = ['#9d8c70', '#857459', '#b0a084'], WOOD = ['#b98f5c', '#9a7044', '#d0ab78', '#7b5732'], WALL = ['#e2dccf', '#cfc9bb', '#ece7dc'], CLAY = ['#8f4a39', '#7a3c2e', '#a3594a'], WATER = ['#dfe9ec', '#c6d6db', '#eef4f5'], SLOP = ['#6f5a41', '#584531', '#877153'];
+const DUST = { dirt: ['#a58460', '#967552', '#b0906a'], gravel: ['#b7a88e', '#a8997f', '#c2b49b'], grass: ['#97835c', '#8a774f'], mud: ['#6b5138', '#5a432c'], debris: ['#ddd5c6', '#cdb9a6', '#d2c8b6'], hard: ['#d6d2cb', '#c4bfb7', '#e0dcd5'], slop: ['#a9987d', '#c0b399'], wet: ['#dbe6e8', '#eef4f4'] };
 
 export function buildClods(scene, { T, heightAt, phone }) {
-  const N = phone ? 900 : 2400, r0 = rng(88), F = () => new Float32Array(N), pos = new Float32Array(N * 3), v = new Float32Array(N * 3), col = new Float32Array(N * 4), inf = new Float32Array(N * 3), life = F(), full = F(), grow = F(), fall = F(), alpha = F(), turn = F(), kind = new Uint8Array(N);
-  const sheet = canvasTex(512, 256, (g) => {
-    const lump = (cx, cy, r, k, rough, sx = 1) => { g.beginPath(); for (let i = 0; i < k; i++) { const a = i / k * TAU, q = r * (1 - rough * r0()); g.lineTo(cx + Math.cos(a) * q * sx, cy + Math.sin(a) * q); } g.closePath(); };
-    const cell = (n, f) => { g.save(); g.translate((n % 4) * 128 + 64, (n >> 2) * 128 + 64); f(); g.restore(); }, shade = (top, low) => { const q = g.createLinearGradient(0, -52, 0, 52); q.addColorStop(0, top); q.addColorStop(1, low); return q; };
-    // a cloud: soft lumps on lumps, so it is not a plain round blur
-    cell(PUFF, () => { for (let i = 0; i < 26; i++) { const a = r0() * TAU, d = Math.sqrt(r0()) * 30, r = 14 + r0() * 17, x = Math.cos(a) * d, y = Math.sin(a) * d, q = g.createRadialGradient(x, y, 0, x, y, r), w = y < 0 ? 255 : 214; q.addColorStop(0, `rgba(${w},${w},${w},.3)`); q.addColorStop(1, `rgba(${w},${w},${w},0)`); g.fillStyle = q; g.fillRect(-64, -64, 128, 128); } });
-    cell(CLOD, () => { g.fillStyle = shade('#fff', '#8d8d8d'); lump(0, 0, 50, 13, 0.34); g.fill(); for (let i = 0; i < 9; i++) { g.fillStyle = `rgba(0,0,0,${0.12 + r0() * 0.2})`; lump(rnd(26), rnd(26), 5 + r0() * 9, 7, 0.4); g.fill(); } });
-    cell(BLOB, () => { g.fillStyle = shade('#f2f2f2', '#777'); lump(0, 4, 48, 26, 0.14); g.fill(); for (const [x, y, r] of [[-40, 28, 12], [38, -30, 13], [44, 22, 8], [-30, -40, 9]]) { g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); } g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.ellipse(-14, -16, 13, 6, -0.6, 0, TAU); g.fill(); g.beginPath(); g.ellipse(12, -24, 5, 3, 0.3, 0, TAU); g.fill(); });
-    // turf keeps its own colours: soil with the grass still on it
-    cell(TURF, () => { g.fillStyle = shade('#8a6238', '#3f2a16'); lump(0, 16, 38, 12, 0.3, 1.25); g.fill(); for (let i = 0; i < 26; i++) { const x = rnd(40), l = 24 + r0() * 34; g.strokeStyle = ['#7fae3a', '#5f8f2a', '#9cc24c', '#4c7a22'][i % 4]; g.lineWidth = 3 + r0() * 3; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, 6 + r0() * 6); g.quadraticCurveTo(x + rnd(5), -l * 0.5, x + rnd(16), 4 - l); g.stroke(); } });
-    cell(STICK, () => { g.fillStyle = shade('#fff', '#9a9a9a'); g.beginPath(); g.moveTo(-60, 2); g.lineTo(-34, -9); g.lineTo(50, -7); g.lineTo(60, -1); g.lineTo(38, 3); g.lineTo(52, 8); g.lineTo(-40, 9); g.closePath(); g.fill(); g.strokeStyle = 'rgba(0,0,0,.3)'; g.lineWidth = 2; for (const y of [-3, 3]) { g.beginPath(); g.moveTo(-44, y); g.lineTo(40, y); g.stroke(); } });
-    cell(BOARD, () => { g.fillStyle = shade('#fff', '#d0d0d0'); g.beginPath(); for (const [x, y] of [[-46, -30], [-6, -44], [40, -26], [50, 14], [20, 40], [-18, 30], [-48, 20]]) g.lineTo(x, y); g.closePath(); g.fill(); g.strokeStyle = 'rgba(120,96,66,.8)'; g.lineWidth = 7; g.stroke(); });
-    cell(BRICK, () => { g.fillStyle = shade('#fff', '#8f8f8f'); g.beginPath(); for (const [x, y] of [[-44, -22], [30, -30], [46, -6], [42, 26], [-10, 32], [-22, 20], [-46, 24]]) g.lineTo(x, y); g.closePath(); g.fill(); });
-    cell(DROP, () => { const q = g.createRadialGradient(-8, -8, 4, 0, 0, 40); q.addColorStop(0, '#fff'); q.addColorStop(0.5, '#c8c8c8'); q.addColorStop(1, 'rgba(150,150,150,.0)'); g.fillStyle = q; g.beginPath(); g.arc(0, 0, 40, 0, TAU); g.fill(); });
+  const N = phone ? 1300 : 3800, r0 = rng(88), F = () => new Float32Array(N), pos = new Float32Array(N * 3), v = new Float32Array(N * 3), col = new Float32Array(N * 4), inf = new Float32Array(N * 4), life = F(), full = F(), grow = F(), fall = F(), alpha = F(), turn = F(), kind = new Uint8Array(N);
+  const sheet = canvasTex(1024, 1024, (g) => {
+    const lump = (cx, cy, r, k, rough, sx = 1, tilt = 0) => { g.beginPath(); for (let i = 0; i < k; i++) { const a = i / k * TAU, q = r * (1 - rough * r0()), x = Math.cos(a) * q * sx, y = Math.sin(a) * q; g.lineTo(cx + x * Math.cos(tilt) - y * Math.sin(tilt), cy + x * Math.sin(tilt) + y * Math.cos(tilt)); } g.closePath(); };
+    const cell = (n, f) => { g.save(); g.translate((n % 4) * 256 + 128, (n >> 2) * 256 + 128); f(); g.restore(); }, grey = (v, a = 1) => `rgba(${v | 0},${v | 0},${v | 0},${a})`, in_ = (r) => { const a = r0() * TAU, d = Math.sqrt(r0()) * r; return [Math.cos(a) * d, Math.sin(a) * d]; };
+    // dust: very many small soft lumps, thick in the middle, ragged at the edge. The shader eats it away from the thin parts in
+    cell(PUFF, () => { for (let i = 0; i < 230; i++) { const a = r0() * TAU, d = r0() ** 0.75 * 88, r = 9 + r0() * 27 * (1 - d / 130), x = Math.cos(a) * d * (0.8 + 0.2 * Math.sin(a * 3 + 1)), y = Math.sin(a) * d * (0.82 + 0.18 * Math.cos(a * 4)), q = g.createRadialGradient(x, y, 0, x, y, r), w = 200 + r0() * 55; q.addColorStop(0, grey(w, 0.17)); q.addColorStop(1, grey(w, 0)); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); } });
+    // one grain or clod: crumbly, pitted, no outline
+    cell(GRAIN, () => { g.fillStyle = grey(208); lump(0, 0, 96, 21, 0.38); g.fill(); g.globalCompositeOperation = 'source-atop'; for (let i = 0; i < 150; i++) { const [x, y] = in_(100); g.fillStyle = grey(r0() < 0.55 ? 90 + r0() * 60 : 225 + r0() * 30, 0.34); lump(x, y, 4 + r0() * 16, 7, 0.5); g.fill(); } g.globalCompositeOperation = 'source-over'; for (let i = 0; i < 16; i++) { const a = r0() * TAU, d = 84 + r0() * 26; g.fillStyle = grey(150 + r0() * 80); lump(Math.cos(a) * d, Math.sin(a) * d, 2 + r0() * 6, 6, 0.4); g.fill(); } });
+    // a spray of them: mostly specks, thicker in the middle
+    const scatter = (n, big, light, f) => { for (let i = 0; i < n; i++) { const a = r0() * TAU, d = r0() ** 0.7 * 116; f(Math.cos(a) * d, Math.sin(a) * d, 1.3 + r0() ** 4 * big, light + r0() * (255 - light)); } };
+    cell(SPRAY, () => { for (let i = 0; i < 40; i++) { const [x, y] = in_(84), r = 14 + r0() * 26, q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, grey(225, 0.055)); q.addColorStop(1, grey(225, 0)); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); } for (let i = 0; i < 430; i++) { const a = r0() * TAU, d = r0() ** 0.8 * 118, r = 0.7 + r0() ** 7 * 6.5; g.fillStyle = grey(165 + r0() * 90, 0.55 + r0() * 0.45); lump(Math.cos(a) * d, Math.sin(a) * d, r, 7, 0.45); g.fill(); } });
+    cell(BLOB, () => { g.fillStyle = grey(205); lump(6, 0, 62, 24, 0.24, 1.45); g.fill(); for (let i = 0; i < 9; i++) { g.beginPath(); g.ellipse(-60 - r0() * 48, rnd(30) * r0(), 4 + r0() * 13, 2 + r0() * 6, 0, 0, TAU); g.fill(); } g.globalCompositeOperation = 'source-atop'; for (let i = 0; i < 60; i++) { const [x, y] = in_(92); g.fillStyle = grey(r0() < 0.6 ? 110 + r0() * 50 : 250, r0() < 0.6 ? 0.3 : 0.2); lump(x, y, 4 + r0() * 14, 7, 0.4, 1.6); g.fill(); } g.globalCompositeOperation = 'source-over'; });
+    cell(GOBS, () => scatter(260, 6.5, 165, (x, y, r, w) => { g.fillStyle = grey(w); g.beginPath(); g.ellipse(x, y, r * (1.3 + r0() * 1.4), r * 0.8, rnd(0.35), 0, TAU); g.fill(); }));
+    // turf keeps its own colours: a crumbling bit of soil, hair roots, short torn grass
+    const blade = (x, y, l, a, w) => { g.strokeStyle = ['#5f7f33', '#4c6a26', '#738f45', '#8a8b50', '#3d561f'][(r0() * 5) | 0]; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * l * 0.6 + rnd(4), y + Math.sin(a) * l * 0.6, x + Math.cos(a + 0.3) * l, y + Math.sin(a + 0.3) * l); g.stroke(); };
+    cell(TUFT, () => { for (let i = 0; i < 26; i++) { g.strokeStyle = 'rgba(150,122,84,.7)'; g.lineWidth = 1.4; g.beginPath(); const x = rnd(52); g.moveTo(x, 30); g.quadraticCurveTo(x + rnd(16), 62, x + rnd(30), 66 + r0() * 34); g.stroke(); } for (let i = 0; i < 60; i++) { g.fillStyle = ['#4a3520', '#5a4024', '#3a2917', '#6a4e30'][i % 4]; lump(rnd(62) * Math.sqrt(r0()), 24 + rnd(28), 7 + r0() * 17, 8, 0.45); g.fill(); } for (let i = 0; i < 90; i++) blade(rnd(62), 4 + r0() * 14, 22 + r0() * 40, -Math.PI / 2 + rnd(0.7), 2 + r0() * 2); });
+    cell(CUTS, () => { scatter(170, 6, 0, (x, y, r) => { g.fillStyle = ['#4a3520', '#5a4024', '#3a2917'][(r0() * 3) | 0]; lump(x, y, r, 7, 0.4); g.fill(); }); for (let i = 0; i < 46; i++) { const [x, y] = in_(98); blade(x, y, 9 + r0() * 17, r0() * TAU, 1.8 + r0() * 1.5); } });
+    const splinter = (x, y, l, w, a) => { g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.moveTo(-l, w * 0.2); g.lineTo(-l * 0.5, -w); g.lineTo(l * 0.7, -w * 0.7); g.lineTo(l, 0); g.lineTo(l * 0.55, w * 0.5); g.lineTo(l * 0.8, w); g.lineTo(-l * 0.6, w); g.closePath(); g.fill(); g.restore(); };
+    cell(STICK, () => { g.fillStyle = grey(215); splinter(0, 0, 118, 9, 0); g.fillStyle = grey(120, 0.6); splinter(-6, 2, 84, 2, 0.01); g.fillStyle = grey(255, 0.6); splinter(10, -5, 70, 1.6, 0); });
+    cell(CHIPS, () => { scatter(210, 5, 165, (x, y, r, w) => { g.fillStyle = grey(w); lump(x, y, r, 5, 0.4); g.fill(); }); for (let i = 0; i < 26; i++) { const [x, y] = in_(100); g.fillStyle = grey(160 + r0() * 95); splinter(x, y, 6 + r0() * 17, 1 + r0() * 1.8, r0() * TAU); } });
+    cell(BOARD, () => { g.fillStyle = grey(236); g.beginPath(); for (const [x, y] of [[-92, -50], [-40, -78], [6, -66], [70, -56], [96, 10], [60, 34], [44, 76], [-20, 58], [-60, 66], [-98, 26]]) g.lineTo(x, y); g.closePath(); g.fill(); g.strokeStyle = 'rgba(140,120,92,.75)'; g.lineWidth = 5; g.stroke(); });
+    cell(BRICK, () => { g.fillStyle = grey(215); lump(0, 0, 92, 9, 0.3, 1.15); g.fill(); g.globalCompositeOperation = 'source-atop'; for (let i = 0; i < 70; i++) { const [x, y] = in_(100); g.fillStyle = grey(r0() < 0.6 ? 130 : 255, 0.25); lump(x, y, 4 + r0() * 14, 6, 0.4); g.fill(); } g.globalCompositeOperation = 'source-over'; });
+    cell(DROP, () => { const q = g.createRadialGradient(0, 0, 10, 0, 0, 84); q.addColorStop(0, '#fff'); q.addColorStop(0.55, 'rgba(235,235,235,.9)'); q.addColorStop(1, 'rgba(200,200,200,0)'); g.fillStyle = q; g.beginPath(); g.arc(0, 0, 84, 0, TAU); g.fill(); });
+    cell(DROPS, () => scatter(300, 2.6, 205, (x, y, r, w) => { g.fillStyle = grey(w, 0.45 + r0() * 0.4); g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }));
   });
-  const g = new THREE.BufferGeometry(), attr = (n, a, k) => { const b = new THREE.BufferAttribute(a, k); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, b); return b; }, aP = attr('position', pos, 3), aC = attr('aCol', col, 4), aI = attr('aInf', inf, 3);           // aInf: size, turn, picture
-  const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uScale: { value: 500 }, uMax: { value: phone ? 190 : 420 }, uMap: { value: sheet } },
-    vertexShader: `attribute vec4 aCol; attribute vec3 aInf; varying vec4 vC; varying vec2 vT; varying float vK; uniform float uScale, uMax;
-      void main() { vC = aCol; vK = aInf.z; vT = vec2(sin(aInf.y), cos(aInf.y)); vec4 m = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * m; float s = aInf.x * uScale / max(0.3, -m.z); gl_PointSize = min(uMax, s); if (aInf.z < 0.5) vC.a *= smoothstep(1.2, 4.5, -m.z); if (aCol.a < 0.004) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }`,
-    fragmentShader: `varying vec4 vC; varying vec2 vT; varying float vK; uniform sampler2D uMap;
-      void main() { vec2 p = gl_PointCoord - 0.5; p = vec2(p.x * vT.y - p.y * vT.x, p.x * vT.x + p.y * vT.y); if (max(abs(p.x), abs(p.y)) > 0.49) discard; p += 0.5; float k = floor(vK + 0.5); vec4 t = texture2D(uMap, vec2((mod(k, 4.0) + p.x) / 4.0, 1.0 - (floor(k / 4.0) + p.y) / 2.0)); float a = t.a * vC.a; if (a < 0.02) discard; gl_FragColor = vec4(t.rgb * vC.rgb, a);
+  const g = new THREE.BufferGeometry(), attr = (n, a, k) => { const b = new THREE.BufferAttribute(a, k); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, b); return b; }, aP = attr('position', pos, 3), aC = attr('aCol', col, 4), aI = attr('aInf', inf, 4), aV = attr('aVel', v, 3);           // aInf: size, turn, picture, how worn away (0..1)
+  const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uScale: { value: 500 }, uMax: { value: phone ? 190 : 420 }, uMap: { value: sheet }, uCam: { value: new THREE.Vector3() }, uLit: { value: 1 } },
+    vertexShader: `attribute vec4 aCol; attribute vec4 aInf; attribute vec3 aVel; varying vec4 vC; varying vec2 vT, vW; varying vec3 vK; uniform float uScale, uMax; uniform vec3 uCam; ${STREAK}
+      float lng(float k) { ${LONG.map((q, i) => q ? `if (k < ${i}.5 && k > ${i - 1}.5) return ${q.toFixed(2)};` : '').join(' ')} return 0.0; }
+      void main() { vC = aCol; vT = vec2(sin(aInf.y), cos(aInf.y)); vec4 m = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * m; float z = max(0.3, -m.z); vec2 st = streak(aVel - uCam, aInf.x, lng(aInf.z), vW); vK = vec3(aInf.z, aInf.w, st.x);
+        float s = st.y * uScale / z; if (aInf.z > 0.5 && s < 1.6) { vC.a *= max(0.25, s / 1.6); s = 1.6; } gl_PointSize = min(uMax, s); if (aInf.z < 0.5) vC.a *= smoothstep(1.2, 5.0, -m.z); else vC.a *= smoothstep(0.5, 1.8, -m.z); if (aCol.a < 0.004) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }`,
+    fragmentShader: `varying vec4 vC; varying vec2 vT, vW; varying vec3 vK; uniform sampler2D uMap; uniform float uLit;
+      void main() { vec2 p = gl_PointCoord - 0.5; p.y = -p.y; float up = p.y; p = vec2(dot(p, vW), dot(p, vec2(-vW.y, vW.x)) * vK.z); if (vK.z < 1.02) p = vec2(p.x * vW.x - p.y * vW.y, p.x * vW.y + p.y * vW.x); if (vK.x < 2.5 || vK.x > 4.5) p = vec2(p.x * vT.y - p.y * vT.x, p.x * vT.x + p.y * vT.y); if (max(abs(p.x), abs(p.y)) > 0.48) discard; p += 0.5; p.y = 1.0 - p.y;
+        float k = floor(vK.x + 0.5); vec4 t = texture2D(uMap, vec2((mod(k, 4.0) + p.x) / 4.0, 1.0 - (floor(k / 4.0) + p.y) / 4.0)); float a, sh;
+        if (k < 0.5) { a = smoothstep(vK.y * 0.75, vK.y * 0.75 + 0.55, t.a) * vC.a; sh = 0.94 + up * 0.36; } else { a = t.a * vC.a; sh = 0.98 + up * 0.4; } if (a < 0.015) discard; gl_FragColor = vec4(t.rgb * vC.rgb * sh * uLit, a);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` });
-  sheet.generateMipmaps = false; sheet.minFilter = THREE.LinearFilter;
+  sheet.generateMipmaps = true; sheet.minFilter = THREE.LinearMipmapLinearFilter;
   const points = new THREE.Points(g, mat); points.frustumCulled = false; points.renderOrder = 5; scene.add(points);
-  let head = 0, alive = 0, frame = 0; const c = new THREE.Color();
+  const was = new THREE.Vector3(), now = new THREE.Vector3(), tmp = new THREE.Vector3(); let head = 0, alive = 0, frame = 0; const c = new THREE.Color();
   const crowd = () => alive / N;
   function emit(k, x, y, z, vx, vy, vz, color, s, secs, a = 1, f = 9.8, gr = 0) {
-    if (crowd() > 0.86 && Math.random() < (crowd() - 0.86) * 7) return; const i = head, o = i * 3; head = (head + 1) % N; if (life[i] <= 0) alive++;
-    pos[o] = x; pos[o + 1] = y; pos[o + 2] = z; v[o] = vx; v[o + 1] = vy; v[o + 2] = vz; c.set(color); col[i * 4] = c.r; col[i * 4 + 1] = c.g; col[i * 4 + 2] = c.b; col[i * 4 + 3] = 0; alpha[i] = a; inf[o] = s; inf[o + 1] = Math.random() * TAU; inf[o + 2] = kind[i] = k; turn[i] = k ? rnd(9) : rnd(0.5); life[i] = full[i] = secs; grow[i] = gr; fall[i] = f;
+    if (crowd() > 0.86 && Math.random() < (crowd() - 0.86) * 7) return; const i = head, o = i * 3, j = i * 4; head = (head + 1) % N; if (life[i] <= 0) alive++;
+    pos[o] = x; pos[o + 1] = y; pos[o + 2] = z; v[o] = vx; v[o + 1] = vy; v[o + 2] = vz; c.set(color); col[i * 4] = c.r; col[i * 4 + 1] = c.g; col[i * 4 + 2] = c.b; col[i * 4 + 3] = 0; alpha[i] = a; inf[j] = s; inf[j + 1] = Math.random() * TAU; inf[j + 2] = kind[i] = k; inf[j + 3] = 0; turn[i] = k === PUFF ? rnd(0.5) : k === SPRAY || k === DROPS || k === CHIPS || k === CUTS ? rnd(1.2) : rnd(8); life[i] = full[i] = secs; grow[i] = gr; fall[i] = f;
   }
-  // one lump of whatever the ground is, thrown at (vx, vy, vz)
+  // one bit of whatever the ground is, thrown at (vx, vy, vz). fine() is nearly always tiny; now and then there is a real one
+  const fine = (lo, hi, k = 4) => lo + Math.random() ** k * (hi - lo);
   function lump(on, x, y, z, vx, vy, vz, big = 1) {
-    const q = Math.random(), s = (0.15 + Math.random() ** 2 * 0.44) * big;
-    if (on === 'mud') q < 0.68 ? emit(BLOB, x, y, z, vx, vy * 1.12, vz, pick(MUD), s * 1.25, 2.4) : emit(DROP, x, y, z, vx * 1.1 + rnd(1.6), vy * 1.15, vz * 1.1 + rnd(1.6), pick(MUD), 0.1 + Math.random() * 0.09, 1.5);
-    else if (on === 'grass') q < 0.52 ? emit(TURF, x, y, z, vx, vy, vz, '#ffffff', s * 1.5 + 0.08, 2.2) : emit(CLOD, x, y, z, vx, vy, vz, pick(SOIL), s * 0.8, 1.9);
-    else if (on === 'gravel') q < 0.6 ? emit(CLOD, x, y, z, vx, vy * 0.9, vz, pick(STONE), s * 0.55, 1.8) : emit(CLOD, x, y, z, vx, vy, vz, pick(DIRT), s * 0.85, 2);
-    else if (on === 'debris') q < 0.42 ? emit(STICK, x, y, z, vx, vy, vz, pick(WOOD), 0.2 + Math.random() * 0.5, 2.1) : q < 0.68 ? emit(BOARD, x, y, z, vx, vy * 0.9, vz, pick(WALL), 0.14 + Math.random() * 0.34, 2) : q < 0.84 ? emit(BRICK, x, y, z, vx, vy * 0.85, vz, pick(CLAY), 0.12 + Math.random() * 0.18, 1.9) : emit(STICK, x, y, z, vx * 1.2, vy * 1.2, vz * 1.2, pick(WOOD), 0.08 + Math.random() * 0.1, 1.4);
-    else emit(CLOD, x, y, z, vx, vy, vz, pick(DIRT), s, 2.1);
+    const q = Math.random(), spray = (k, cols, s, secs = 0.9, a = 0.95) => emit(k, x, y, z, vx * 0.95, vy * 0.95, vz * 0.95, cols ? pick(cols) : '#ffffff', s * (0.75 + Math.random() * 0.6) * big, secs + Math.random() * 0.4, a, 9.8, 0.55 + Math.random() * 0.5), one = (k, cols, s, secs = 1.6) => emit(k, x, y, z, vx + rnd(0.5), vy, vz + rnd(0.5), cols ? pick(cols) : '#ffffff', s * big, secs);
+    if (on === 'mud') q < 0.5 ? spray(GOBS, MUD, 0.55, 1.1) : q < 0.8 ? one(BLOB, MUD, fine(0.02, 0.17, 5), 2.4) : one(DROP, MUD, fine(0.012, 0.05), 1.5);
+    else if (on === 'grass') q < 0.36 ? spray(CUTS, null, 0.5) : q < 0.62 ? spray(SPRAY, SOIL, 0.45) : q < 0.9 ? one(GRAIN, SOIL, fine(0.015, 0.11, 5)) : one(TUFT, null, fine(0.09, 0.3, 2.4), 2);
+    else if (on === 'gravel') q < 0.48 ? spray(SPRAY, q < 0.2 ? STONE : SAND, 0.5) : one(GRAIN, q < 0.7 ? STONE : SAND, fine(0.014, 0.1, 6));
+    else if (on === 'debris') q < 0.42 ? spray(CHIPS, q < 0.24 ? WOOD : q < 0.36 ? WALL : CLAY, 0.55) : q < 0.72 ? one(STICK, WOOD, fine(0.07, 0.5, 2.6), 1.9) : q < 0.86 ? one(BOARD, WALL, fine(0.05, 0.22, 2.6), 1.9) : one(BRICK, CLAY, fine(0.03, 0.14, 2.4), 1.8);
+    else if (on === 'slop') q < 0.6 ? spray(DROPS, SLOP, 0.6, 0.8, 0.75) : q < 0.9 ? one(DROP, SLOP, fine(0.01, 0.045, 5), 1.2) : one(BLOB, MUD, fine(0.02, 0.09), 1.6);
+    else if (on === 'wet') q < 0.7 ? spray(DROPS, WATER, 0.55, 0.75, 0.6) : one(DROP, WATER, fine(0.01, 0.04, 5), 1.1);
+    else q < 0.46 ? spray(SPRAY, DIRT, 0.52) : one(GRAIN, DIRT, fine(0.015, 0.16, 6));
   }
-  const cloud = (on, x, y, z, vx, vy, vz, s, a = 0.5) => emit(PUFF, x, y, z, vx, vy, vz, pick(DUST[on] || DUST.dirt), s, (on === 'mud' ? 0.9 : 1.9) + Math.random() * (on === 'mud' ? 0.4 : 1.5), a, 0.35, on === 'mud' ? 1.4 : 2.1);
+  const cloud = (on, x, y, z, vx, vy, vz, s, a = 0.5) => { const damp = on === 'mud' || on === 'slop' || on === 'wet'; emit(PUFF, x, y, z, vx, vy, vz, pick(DUST[on] || DUST.dirt), s * (0.8 + Math.random() * 0.5), (damp ? 0.7 : 1.7) + Math.random() * (damp ? 0.4 : 1.6), a, damp ? 2 : 0.25, damp ? 1.5 : 1.7 + Math.random() * 0.9); };
 
   // the splats: flat pictures lying on the ground, the oldest reused first
   let sn = 0; const sp_ = new Float32Array(SPLATS * 12), sa_ = new Float32Array(SPLATS * 16), sg = new THREE.BufferGeometry(), sP = new THREE.BufferAttribute(sp_, 3), sA = new THREE.BufferAttribute(sa_, 4);
   { const uv = [], ix = []; for (let i = 0; i < SPLATS; i++) { uv.push(0, 0, 1, 0, 0, 1, 1, 1); ix.push(i * 4, i * 4 + 2, i * 4 + 1, i * 4 + 1, i * 4 + 2, i * 4 + 3); for (let j = 0; j < 4; j++) sa_.set([0.055, 0.03, 0.016, 0], (i * 4 + j) * 4); } sg.setAttribute('position', sP); sg.setAttribute('color', sA); sg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); sg.setIndex(ix);
     const m = canvasTex(128, 128, (q) => { q.fillStyle = '#fff'; q.translate(64, 64); q.beginPath(); for (let i = 0; i < 40; i++) { const a = i / 40 * TAU, l = 24 + (i % 2 ? r0() * 9 : r0() * r0() * 34); q.lineTo(Math.cos(a) * l, Math.sin(a) * l); } q.closePath(); q.fill(); for (let i = 0; i < 11; i++) { const a = r0() * TAU, l = 38 + r0() * 22; q.beginPath(); q.arc(Math.cos(a) * l, Math.sin(a) * l, 1.5 + r0() * 4, 0, TAU); q.fill(); } });
     const mesh = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ map: m, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 })); mesh.frustumCulled = false; mesh.renderOrder = 1; scene.add(mesh); }
-  const owed = new Float32Array(16), RATE = { mud: [12, 2.8, 1.6, 0.2], dirt: [11, 0.9, 3.4, 0.7], grass: [10, 0.9, 1.2, 0.1], gravel: [10, 1, 3.2, 0.7], debris: [10, 2.6, 1.8, 0.4], hard: [0, 0, 3, 0] };          // lumps and clouds a second, for each m/s it slips and each m/s it rolls
+  const owed = new Float32Array(16), RATE = { mud: [27, 6, 0.9, 0.1], dirt: [27, 2.4, 4.2, 1.1], grass: [25, 2, 1.3, 0.15], gravel: [25, 2.6, 4.2, 1.1], debris: [13, 3.2, 2.2, 0.5], hard: [0, 0, 3.4, 0], slop: [15, 6, 1.4, 0.4], wet: [13, 6, 1.4, 0.4] };          // lumps and clouds a second, for each m/s it slips and each m/s it rolls
   return {
     get alive() { return alive; }, N, kindOf: (q) => (q.on ? 'debris' : KIND[q.surf]),
     // one tyre at work. q = the wheel (truckdrive.js), d = its truck, share = how much of a tyre's worth (front ones do less)
     wheel(k, q, d, share, boost, dt) {
-      const on = q.on ? 'debris' : KIND[q.surf], amt = T.truck.dirt; if (on === 'wet' || amt <= 0) return 0; const sf = Math.sin(d.yaw), cf = Math.cos(d.yaw);
+      const on = q.on ? 'debris' : KIND[q.surf], amt = T.truck.dirt; if (amt <= 0) return 0; const sf = Math.sin(d.yaw), cf = Math.cos(d.yaw);
       const slip = Math.max(0, Math.abs(q.spin - d.vf) - 0.5), side = Math.abs(d.vl), dig = d.gas > 0.4 ? Math.max(0, d.longAcc) * 0.32 : 0, work = Math.min(15, slip * 1.15 + side * 0.9 + dig + boost * 3.2 * d.gas), [la, lb, pa, pb] = RATE[on];
-      owed[k] = Math.min(14, owed[k] + (work * la + Math.max(0, d.speed - 1.5) * lb) * share * amt * dt); owed[k + 8] = Math.min(4, owed[k + 8] + ((on === 'hard' ? Math.max(0, work - 3.5) : work) * pa + Math.max(0, d.speed - 3) * pb) * share * amt * dt);
+      owed[k] = Math.min(24, owed[k] + (work * la + Math.max(0, d.speed - 1.5) * lb) * share * amt * dt); owed[k + 8] = Math.min(4, owed[k + 8] + ((on === 'hard' ? Math.max(0, work - 3.5) : work) * pa + Math.max(0, d.speed - 3) * pb) * share * amt * dt);
       const y = q.g - R, back = q.spin < -0.5 ? -1 : 1, sl = d.vl;
       for (; owed[k] >= 1; owed[k]--) {                                   // off the back of the tyre, along the way its tread is going: low and hard, or carried up and thrown high
         const w = rnd(0.36), th = 0.35 + Math.random() * 0.85, V = (1.6 + (work * 0.62 + d.speed * 0.26) * (0.45 + Math.random() * 0.75)) * (on === 'mud' ? 1.08 : 1), hz = V * Math.cos(th), up = 1.2 + V * Math.sin(th);
         lump(on, q.x - sf * 0.55 * back + cf * w, y + 0.12 + Math.random() * 0.25, q.z - cf * 0.55 * back - sf * w, d.vx * 0.3 - sf * hz * back + cf * (sl * 0.5 + rnd(0.9)), Math.min(11, up), d.vz * 0.3 - cf * hz * back - sf * (sl * 0.5 + rnd(0.9)));
       }
-      for (; owed[k + 8] >= 1; owed[k + 8]--) { const V = 1 + work * 0.3; cloud(on, q.x - sf * 0.6 * back, y + 0.35, q.z - cf * 0.6 * back, d.vx * 0.3 - sf * V * back + rnd(0.8), 0.7 + Math.random() * (0.8 + work * 0.13), d.vz * 0.3 - cf * V * back + rnd(0.8), 1.1 + Math.min(1.5, work * 0.12), on === 'hard' ? 0.4 : on === 'grass' ? 0.4 : on === 'mud' ? 0.45 : 0.72); }
+      for (; owed[k + 8] >= 1; owed[k + 8]--) { const V = 1 + work * 0.3; cloud(on, q.x - sf * 0.6 * back, y + 0.35, q.z - cf * 0.6 * back, d.vx * 0.3 - sf * V * back + rnd(0.8), 0.7 + Math.random() * (0.8 + work * 0.13), d.vz * 0.3 - cf * V * back + rnd(0.8), 1.1 + Math.min(1.5, work * 0.12), on === 'hard' ? 0.34 : on === 'grass' ? 0.32 : on === 'mud' ? 0.3 : on === 'wet' || on === 'slop' ? 0.24 : 0.5); }
       return work;
     },
     // a landing: everything under it goes outwards in a ring
     ring(x, y, z, on, power, vx, vz) {
-      if (on === 'wet') return; const amt = T.truck.dirt, p = clamp(power / 9, 0.15, 1.3), n = Math.round((on === 'hard' ? 0 : 16 + 60 * p) * amt * (phone ? 0.5 : 1)), m = Math.round((9 + 13 * p) * Math.min(1.4, amt) * (phone ? 0.6 : 1));
-      for (let i = 0; i < n; i++) { const a = i / n * TAU + rnd(0.2), q = (2.6 + 5.5 * p) * (0.55 + Math.random() * 0.6), ca = Math.cos(a), sa = Math.sin(a); lump(on, x + ca * 1.7, y + 0.15, z + sa * 1.9, vx * 0.35 + ca * q, 1.6 + Math.random() * (2.2 + 4.2 * p), vz * 0.35 + sa * q, 1.1); }
-      for (let i = 0; i < m; i++) { const a = i / m * TAU, q = 3.2 + 5 * p, ca = Math.cos(a), sa = Math.sin(a); cloud(on, x + ca * 1.8, y + 0.35, z + sa * 2, vx * 0.3 + ca * q, 0.5 + Math.random() * 0.7, vz * 0.3 + sa * q, 1.5 + 0.9 * p, 0.75); }
+      const amt = T.truck.dirt, p = clamp(power / 9, 0.15, 1.3), n = Math.round((on === 'hard' ? 0 : 34 + 100 * p) * amt * (phone ? 0.5 : 1)), m = Math.round((12 + 18 * p) * Math.min(1.4, amt) * (phone ? 0.6 : 1));
+      for (let i = 0; i < n; i++) { const a = i / n * TAU + rnd(0.2), q = (2.6 + 5.5 * p) * (0.55 + Math.random() * 0.6), ca = Math.cos(a), sa = Math.sin(a); lump(on, x + ca * 1.7, y + 0.15, z + sa * 1.9, vx * 0.35 + ca * q * (0.6 + Math.random() * 0.7), 1.2 + Math.random() * (2.2 + 4.2 * p), vz * 0.35 + sa * q, 1.1); }
+      for (let i = 0; i < m; i++) { const a = i / m * TAU, q = 3.2 + 5 * p, ca = Math.cos(a), sa = Math.sin(a); cloud(on, x + ca * 1.8, y + 0.35, z + sa * 2, vx * 0.3 + ca * q, 0.5 + Math.random() * 0.7, vz * 0.3 + sa * q, 1.3 + 0.9 * p, 0.5); }
     },
     burst(on, x, y, z, vx, vz, n, up = 4, big = 1) { for (let i = 0; i < n; i++) { lump(on, x + rnd(0.7), y + Math.random() * 0.4, z + rnd(0.7), vx + rnd(2.6), 1 + Math.random() * up, vz + rnd(2.6), big); if (i % 5 === 0) cloud(on, x + rnd(0.6), y + 0.3, z + rnd(0.6), vx * 0.5 + rnd(1.4), 0.9, vz * 0.5 + rnd(1.4), 1.1 * big, 0.45); } },
-    update(dt) {
-      const hurry = 1 + 3.4 * clamp((crowd() - 0.5) / 0.45), dr = Math.exp(-1.5 * dt); alive = 0; frame++;
+    // water run off something being washed: k = how dirty it is (0..1)
+    rinse(x, y, z, vx, vy, vz, k) { const muddy = Math.random() < k, many = Math.random() < 0.6; emit(many ? DROPS : DROP, x, y, z, vx, vy, vz, pick(muddy ? SLOP : WATER), many ? 0.4 : 0.015 + Math.random() * 0.025, 0.7, 0.7, 9.8, many ? 0.4 : 0); if (Math.random() < 0.16) emit(PUFF, x, y, z, vx * 0.4, 0.5, vz * 0.4, pick(DUST.wet), 0.7, 0.8, 0.2, 0.4, 1.3); },
+    // a truck going into water: a sheet out to each side, spray over the nose. clear = the creek
+    splash(x, y, z, vx, vz, power, clear) { const sp = Math.hypot(vx, vz) || 1, f = vx / sp, g_ = vz / sp, on = clear ? 'wet' : 'slop', n = Math.round((70 + power * 16) * (phone ? 0.5 : 1)); for (let i = 0; i < n; i++) { const side = i % 2 ? 1 : -1, r = Math.random(), out = (1 + r * 4.4) * Math.min(1.4, power / 7), up = (1.5 + (1 - r * 0.5) * Math.random() * 5) * Math.min(1.25, power / 8); lump(on, x + f * rnd(0.9) - g_ * side * 1.2, y, z + g_ * rnd(0.9) + f * side * 1.2, vx * 0.5 - g_ * side * out + rnd(0.5), up, vz * 0.5 + f * side * out + rnd(0.5)); if (i % 9 === 0) cloud(on, x - g_ * side * 1.4, y + 0.5, z + f * side * 1.4, vx * 0.4 - g_ * side * out * 0.6, 1.4, vz * 0.4 + f * side * out * 0.6, 0.9, 0.3); } },
+    lit(v) { mat.uniforms.uLit.value = v; },
+    update(dt, cam) {
+      if (cam) { const u = mat.uniforms.uCam.value; now.copy(cam.position); u.lerp(tmp.subVectors(now, was).divideScalar(Math.max(1e-3, dt)), 0.4); if (u.length() > 45) u.set(0, 0, 0); was.copy(now); }
+      const hurry = 1 + 3.4 * clamp((crowd() - 0.5) / 0.45), drag = DRAG.map((q) => Math.exp(-q * dt)); alive = 0; frame++;
       for (let i = 0; i < N; i++) {
-        if (life[i] <= 0) { if (inf[i * 3]) { inf[i * 3] = 0; col[i * 4 + 3] = 0; } continue; }
-        alive++; life[i] -= dt * hurry; const o = i * 3, p = !kind[i]; v[o + 1] -= fall[i] * dt; if (p) { v[o] = (v[o] - 0.5) * dr + 0.5; v[o + 1] *= dr; v[o + 2] *= dr; }           // (clouds slow down, and drift off on a bit of wind)
-        pos[o] += v[o] * dt; pos[o + 1] += v[o + 1] * dt; pos[o + 2] += v[o + 2] * dt; inf[o] += grow[i] * dt; inf[o + 1] += turn[i] * dt;
-        if (!p && fall[i] && v[o + 1] < 0 && (i + frame) % 2 === 0) { const h = heightAt(pos[o], pos[o + 2]) + inf[o] * 0.22; if (pos[o + 1] < h && pos[o + 1] > h - 1.6) { pos[o + 1] = h; if (kind[i] === BLOB) { splat(pos[o], pos[o + 2], inf[o] * (1.1 + Math.random() * 0.8)); life[i] = 0; } else if (kind[i] === DROP) life[i] = 0; else if (v[o + 1] < -4 && kind[i] !== TURF) { v[o + 1] *= -0.22; v[o] *= 0.4; v[o + 2] *= 0.4; } else { v[o] = v[o + 1] = v[o + 2] = fall[i] = turn[i] = 0; life[i] = Math.min(life[i], 0.9); full[i] = Math.max(full[i], 0.9); } } }
-        const k = Math.max(0, life[i] / full[i]); col[i * 4 + 3] = alpha[i] * (p ? Math.min(1, k * 1.5) * Math.min(1, (1 - k) * 9) : Math.min(1, k * 5));
+        const j = i * 4; if (life[i] <= 0) { if (inf[j]) { inf[j] = 0; col[j + 3] = 0; } continue; }
+        alive++; life[i] -= dt * hurry; const o = i * 3, kd = kind[i], p = kd === PUFF, dr = drag[kd]; v[o + 1] -= fall[i] * dt; if (p) v[o] = (v[o] - 0.5) * dr + 0.5; else v[o] *= dr; v[o + 2] *= dr; if (p) v[o + 1] *= dr;           // (dust slows down, and drifts off on a bit of wind)
+        pos[o] += v[o] * dt; pos[o + 1] += v[o + 1] * dt; pos[o + 2] += v[o + 2] * dt; inf[j] += grow[i] * dt; inf[j + 1] += turn[i] * dt;
+        if (!p && fall[i] && v[o + 1] < 0 && (i + frame) % 3 === 0) { const h = heightAt(pos[o], pos[o + 2]) + (grow[i] ? 0.02 : inf[j] * 0.3); if (pos[o + 1] < h && pos[o + 1] > h - 1.6) { pos[o + 1] = h;
+          if (grow[i]) { fall[i] = 0; v[o] *= 0.3; v[o + 2] *= 0.3; v[o + 1] = 0; life[i] = Math.min(life[i], 0.12); full[i] = Math.max(full[i], 0.5); }                                        // (a spray is just gone when it lands)
+          else if (kd === BLOB) { if (inf[j] > 0.07) splat(pos[o], pos[o + 2], inf[j] * (0.9 + Math.random() * 0.8)); life[i] = 0; } else if (kd === DROP) life[i] = 0;
+          else if (v[o + 1] < -2.6 && kd !== TUFT) { v[o + 1] *= -0.24 * Math.random(); v[o] *= 0.45; v[o + 2] *= 0.45; turn[i] *= 0.5; } else { v[o] = v[o + 1] = v[o + 2] = fall[i] = turn[i] = 0; life[i] = Math.min(life[i], 0.9); full[i] = Math.max(full[i], 0.9); } } }
+        const k = Math.max(0, life[i] / full[i]); inf[j + 3] = 1 - k; col[j + 3] = alpha[i] * (p ? Math.min(1, k * 1.6) * Math.min(1, (1 - k) * 11) : Math.min(1, k * 5));
       }
-      points.visible = alive > 0; if (alive) aP.needsUpdate = aC.needsUpdate = aI.needsUpdate = true;
+      points.visible = alive > 0; if (alive) aP.needsUpdate = aC.needsUpdate = aI.needsUpdate = aV.needsUpdate = true;
     },
     setScale(px) { mat.uniforms.uScale.value = px; }, clear() { life.fill(0); alive = 0; sa_.fill(0); sA.needsUpdate = true; },
   };

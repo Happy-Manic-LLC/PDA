@@ -218,6 +218,7 @@ export function createDrive(T, world, on = {}) {
 
     s.vf = s.vx * fx + s.vz * fz; s.vl = s.vx * -fz + s.vz * fx; s.speed = Math.hypot(s.vx, s.vz);
     if (!s.air && s.speed > 0.8) { if (s.surf === 8) s.mud = Math.max(0, s.mud - dt * 0.45); else if (s.surf === 2) s.mud = Math.min(1, s.mud + dt * 0.075 * clamp(s.speed / 6, 0.2, 1.3)); else if (s.surf === 5) s.mud = Math.min(1, s.mud + dt * 0.12); }
+    if (T.wash?.dry > 0 && s.surf !== 2 && s.surf !== 5 && s.mud > 0.12) s.mud = Math.max(0.12, s.mud - dt * (0.35 + 0.65 * clamp(s.speed / 9)) / T.wash.dry);
     // the engine: revs follow the back wheels, and it revs up on its own when you blip the gas
     const revT = clamp(Math.abs(s.rearSpeed) / base, 0, 1.2) * 0.86 + gas * 0.14;
     s.revs += (revT - s.revs) * ease(revT > s.revs ? 9 : 5, dt);

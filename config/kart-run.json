@@ -38,6 +38,8 @@
     "landed": ["ON ITS WHEELS. DISGUSTING.", "I HATED IT. AGAIN.", "YOUR MOTHER SAW THAT. SHE'S PROUD.", "PHYSICS CALLED. IT QUIT."],
     "roof": [["THAT'S THE ROOF", "WHEELS GO DOWN. SORRY. BASICS."], ["UPSIDE DOWN", "LIKE YOUR LIFE. SORRY."], ["WRONG WAY UP", "NO POINTS FOR A HAT"]]
   },
+  "_wash": "The truck wash in the stadium's tunnels: the two lines on its sign, and what is shouted when you come out clean.",
+  "wash": { "sign": ["TRUCK WASH", "YOU SMELL LIKE A DITCH. SORRY."], "clean": [["CLEAN", "GROSS. PUT IT BACK."], ["SPOTLESS", "IT WON'T LAST. NOTHING DOES. SORRY."], ["WHO IS THIS", "OH. IT'S STILL YOU. SORRY."]] },
   "_ball": "What is painted round the giant ball.",
   "ball": { "words": ["DO NOT PUSH", "I MEAN IT", "OK ONCE", "SORRY"] },
   "_hill": "The big hill climb in the quarry: what is on its flag, and what is shouted when you fall short (short), get further than ever (better), or make it (first, then top).",

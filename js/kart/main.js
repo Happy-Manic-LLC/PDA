@@ -9,6 +9,7 @@ import { buildTruck, R as TYRE, TREAD, AX, AZ } from './truck.js';
 import { buildJunk } from './junk.js';
 import { buildFx } from './fx.js';
 import { buildClods } from './clods.js';
+import { buildWash } from './wash.js';
 import { buildProps } from './props.js';
 import { buildSound } from './sound.js';
 import { buildCam } from './cam.js';
@@ -38,9 +39,9 @@ import { buildView } from './runview.js';
 import { creekDist, setRoots, trees, N as NORTH } from './north.js';
 
 const $ = (id) => document.getElementById(id);
-// where the balls and barrels wait: on the street, on the quarry's floor, and in the stadium
-const ROLL = [{ kind: 'ball', x: 47, z: 25.2, yaw: 0.6 }, { kind: 'ball', x: 2, z: -168.5, yaw: 2.1 }, { kind: 'ball', x: 292, z: -386, yaw: 1.2 },
-  ...[[-9.5, -183.5, 0, 0], [-7, -184.6, 1, 0], [-11.6, -185.6, 2, 0], [16.5, -166, 0.7, 1], [58, 23.6, 0, 0], [59.6, 26.2, 1, 0], [295, -371, 0.4, 0], [297.5, -372.4, 1.3, 0], [294.4, -373.6, 2, 0]].map(([x, z, yaw, lie]) => ({ kind: 'barrel', x, z, yaw, lie }))];
+// where the ball and the barrels wait: only on the stadium's floor
+const ROLL = [{ kind: 'ball', x: 292, z: -386, yaw: 1.2 },
+  ...[[295, -371, 0.4, 0], [297.5, -372.4, 1.3, 0], [294.4, -373.6, 2, 0]].map(([x, z, yaw, lie]) => ({ kind: 'barrel', x, z, yaw, lie }))];
 const phone = matchMedia('(hover: none) and (pointer: coarse)').matches || /[?&]phone/.test(location.search);
 
 async function boot() {
@@ -140,7 +141,7 @@ async function boot() {
   // get into one or the other, where you are if there is room, else back at the start of this part of the map
   function ride(v, quiet) {
     show?.stop(true);
-    const p = { x: me.x, z: me.z, yaw: me.yaw, speed: 0 }; vehicle = v; me.big = v === 'truck' ? 1 : 0; kart.group.visible = !me.big; truck.group.visible = !!me.big; flag.show(!me.big); fx.setBig(me.big ? 1.9 : 1); sound.vehicle(!!me.big); document.body.classList.toggle('trucking', !!me.big);
+    const p = { x: me.x, z: me.z, yaw: me.yaw, speed: 0 }; vehicle = v; me.big = v === 'truck' ? 1 : 0; kart.group.visible = !me.big; truck.group.visible = !!me.big; flag.show(!me.big); fx.setBig(me.big ? 1.3 : 1); sound.vehicle(!!me.big); document.body.classList.toggle('trucking', !!me.big);
     $('bSwap').textContent = me.big ? 'GO-KART' : 'MONSTER TRUCK'; $('bRear').hidden = !me.big; $('tTurbo').textContent = me.big ? 'NITRO' : 'TURBO'; for (let k = 0; k < 4; k++) fx.track(k, 0, 0, 0, 0, 0); if (quiet) return;
     const fx0 = Math.sin(p.yaw), fz0 = Math.cos(p.yaw), tight = me.big ? [1.2, -1.2].some((o) => ground.collide(p.x + fx0 * o, p.z + fz0 * o, 1.55, []).some((h) => h.kind !== 'rock' && !h.c?.soft)) : W.collide(p.x, p.z, 1, []).length;
     if (me.big && junk.list.some((c) => Math.hypot(c.x - p.x, c.z - p.z) < 5)) reset(); else if (tight) reset(); else { drv().reset(p); view.snap(d); flag.reset(); }
@@ -209,6 +210,8 @@ async function boot() {
     wall(o, v, x, y, z, kind) { const n = close(o); if (n <= 0) return; if (o.ball) sound.v8?.boom(v / 16 * n); else sound.knock('machine', v / 8 * n); if (v > 4) fx.burst(x, y, z, kind === 'bush' ? 0 : 3, v * 0.4); },
     car(o, v, x, y, z) { const n = close(o); if (n > 0) { sound.v8?.crush((0.2 + v / 16) * n); fx.scrap(x, y, z, o.v.x * 0.5, o.v.z * 0.5, 5 + Math.round(v)); } },
     roll(o, dt) { if (o.air < 0.05 && o.speed > 3 && Math.random() < dt * o.speed * 1.6) fx.burst(o.p.x, o.p.y - (o.ball ? BALL : 0.95), o.p.z, W.surfAt(o.p.x, o.p.z), 0.7); } } });
+  // the sprinkler, and the water arches in the tunnels (wash.js)
+  const wash = buildWash(scene, { T, phone, heightAt: (x, z) => W.heightAt(x, z), clods, words: cfg.wash, on: { clean() { ui.shout(...cfg.wash.clean[(Math.random() * cfg.wash.clean.length) | 0]); sound.stamp(); } } });
   // a rear-view mirror that drops in while there is something behind you worth seeing (drawn small, every other frame)
   const mir = { el: $('mirror'), sky: new THREE.Color(), cam: new THREE.PerspectiveCamera(27, 2.7, 0.3, 70), rt: new THREE.WebGLRenderTarget(phone ? 288 : 432, phone ? 108 : 162, { type: THREE.HalfFloatType }), scene: new THREE.Scene(), flat: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), on: 0, n: 0, turn: 0 };
   { const g = new THREE.PlaneGeometry(2, 2), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i)); mir.scene.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: mir.rt.texture, depthTest: false }))); }
@@ -232,7 +235,7 @@ async function boot() {
   // ---------------------------------------------------------------- size, and staying smooth
   // The picture is drawn at the screen's own sharpness up to a cap; if frames run long for a while it drops a step.
   let ratio = Math.min(devicePixelRatio || 1, phone ? 1.6 : 1.75), slow = 0, aspect = 1;
-  function size() { const w = innerWidth, h = innerHeight; aspect = w / h; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); fx.setScale(h * ratio * 0.9); clods.setScale(h * ratio * 0.9); fireworks.setScale(h * ratio * 0.9); }
+  function size() { const w = innerWidth, h = innerHeight; aspect = w / h; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); fx.setScale(h * ratio * 0.9); clods.setScale(h * ratio * 0.9); wash.setScale(h * ratio * 0.9); fireworks.setScale(h * ratio * 0.9); }
   addEventListener('resize', size); size();
 
   const stats = { fps: 0, ms: 0, worst: 0, frames: 0, t0: performance.now(), work: 0, long: 0 }, texel = HALF * 2 / SH, snap = new THREE.Vector3(), sq = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), SUN), sqi = sq.clone().invert();
@@ -268,7 +271,7 @@ async function boot() {
     });
     if (d.berm > 0.25 && !d.air && d.speed > 5) { const b = W.bermAt(d.x, d.z); if (b) { const wx = d.x + b.nx * 0.6, wz = d.z + b.nz * 0.6; fx.roost(wx, W.heightAt(wx, wz), wz, b.nx, b.nz, d.vx, d.vz, d.berm * Math.min(1, d.speed / 12) * (0.35 + 0.65 * Math.min(1, b.t)), dt); } }
     rival.after(dt); tricks.update(dt); if (d.big && Math.abs(d.x - 350) < 52 && Math.abs(d.z + 387) < 26) tricks.how(run.blocked !== true && !view.c.show && d.x > 290); climb.update(dt, view.cam); if (blast > 0 && (blast -= dt) <= 0) sound.horn(honked);
-    show.update(dt, real); finding.update(dt, real, run.inRun || run.s.mode === 'free'); fireworks.update(finding.s.live ? real * 0.8 : dt); fx.update(dt); clods.update(dt); rival.party.update(dt, view.cam); sound.update(d, dt, motor.state === 'on', turbo.s, { area: area === 'arena' || area === 'valley' ? 'yard' : area === 'stadium' || area === 'tunnel' ? 'quarry' : area, crowd: area === 'stadium' ? 1 : area === 'tunnel' ? 0.6 : area === 'arena' ? 0.32 : area === 'valley' ? 0.07 + 0.23 * Math.max(0, 1 - Math.hypot(W.ARENA.front.x - d.x, W.ARENA.front.z - d.z) / 230) : d.z < -200 ? 0.045 : 0, brush: north.brush, creek: d.z < -28 && d.z > -135 ? creekDist(d.x, d.z) : 99 }); view.update(d, dt, aspect, turbo.s);
+    show.update(dt, real); finding.update(dt, real, run.inRun || run.s.mode === 'free'); fireworks.update(finding.s.live ? real * 0.8 : dt); fx.update(dt); wash.update(dt, rival.live ? [d, rival.s] : [d], view.cam); clods.lit(area === 'tunnel' ? 0.75 : area === 'woods' ? 0.72 : 0.95); clods.update(dt, view.cam); rival.party.update(dt, view.cam); sound.update(d, dt, motor.state === 'on', turbo.s, { area: area === 'arena' || area === 'valley' ? 'yard' : area === 'stadium' || area === 'tunnel' ? 'quarry' : area, crowd: area === 'stadium' ? 1 : area === 'tunnel' ? 0.6 : area === 'arena' ? 0.32 : area === 'valley' ? 0.07 + 0.23 * Math.max(0, 1 - Math.hypot(W.ARENA.front.x - d.x, W.ARENA.front.z - d.z) / 230) : d.z < -200 ? 0.045 : 0, brush: north.brush, creek: Math.min(wash.near(d), d.z < -28 && d.z > -135 ? creekDist(d.x, d.z) : 99) }); view.update(d, dt, aspect, turbo.s);
     reveal.update(dt); surroundings(dt); if (reveal.s.dim !== 1) renderer.toneMappingExposure *= reveal.s.dim; life.update(dt, d.z < NORTH.z0 ? 'quarry' : area, run.inRun || run.s.mode === 'free'); flag.update(dt, d); dash(dt); run.after(dt); arena.update(dt, d, view.cam); lap.update(dt, run.inRun || run.s.mode === 'free'); arrow(run.inRun ? run.way() : null, d, time, dt);
     if (run.s.mode === 'laundry' && Math.random() < dt * 15) { const x = -6.45 + Math.random() * 0.45; fx.drip(x, 0.72, -4.8); if (Math.random() < 0.4) sound.drip(); }
     // the sun's shadow box follows the kart, a whole shadow pixel at a time so edges do not crawl
@@ -291,8 +294,8 @@ async function boot() {
     d.wheel.forEach((q, i) => {
       const k = pen + (i + 2) % 4, back = i > 1, hard = q.surf === 3 || q.surf === 4 || q.surf === 10, wet = q.surf === 5 || q.surf === 8, spin = d.slide, y = q.g - TYRE; if (!q.hit || q.car) { fx.track(k, 0, 0, 0, 0, 0); return; }
       fx.track(k, q.x, q.z, TREAD * 0.85, q.surf, d.speed < 0.6 || wet ? 0 : hard ? Math.max(0, Math.min(0.8, (Math.abs(d.vl) - 1.8) / 3 + (d.hand && d.speed > 2 ? 0.7 : 0) + (d.gas > 0.6 && d.speed < 5 && back ? 0.35 : 0))) : 0.62 + Math.min(0.3, spin * 0.05), true);
-      if (d.speed + spin > 0.8) { const kick = Math.min(8, Math.max(1.5, d.rearSpeed - d.vf) * 0.8 + 1.5); if (!wet) { if (near2(d) < 80) d.dig = clods.wheel(k, q, d, back ? 1 : 0.34, d === rival?.s ? d.boost || 0 : turbo.s.boost, dt); } else if (q.surf === 5 && near2(d) < 80) clods.wheel(k, q, d, back ? 0.8 : 0.3, 0, dt); if (wet || (back && q.surf === 7)) fx.tyre(k, q.surf, q.x - sf * 0.5, y + 0.15, q.z - cf * 0.5, d.vx * 0.3 - sf * kick - cf * -d.vl * 0.5, d.vz * 0.3 - cf * kick + sf * -d.vl * 0.5, spin * 0.8, d.speed * 0.8, dt);
-        if (wet && !back && d.speed > 2.2 && time - lastSplash > 0.5) { lastSplash = time; fx.splash(d.x + sf * 2, y + 0.1, d.z + cf * 2, d.vx, d.vz, d.speed * 1.3); sound.splash(d.speed + 3, q.surf === 8); } }
+      if (d.speed + spin > 0.8) { const kick = Math.min(8, Math.max(1.5, d.rearSpeed - d.vf) * 0.8 + 1.5); if (near2(d) < 80) { const w = clods.wheel(k, q, d, back ? 1 : 0.34, wet ? 0 : d === rival?.s ? d.boost || 0 : turbo.s.boost, dt); if (!wet) d.dig = w; } if (back && q.surf === 7) fx.tyre(k, q.surf, q.x - sf * 0.5, y + 0.15, q.z - cf * 0.5, d.vx * 0.3 - sf * kick - cf * -d.vl * 0.5, d.vz * 0.3 - cf * kick + sf * -d.vl * 0.5, spin * 0.8, d.speed * 0.8, dt);
+        if (wet && !back && d.speed > 2.2 && time - lastSplash > 0.5) { lastSplash = time; clods.splash(d.x + sf * 2, y + 0.1, d.z + cf * 2, d.vx, d.vz, d.speed * 1.3, q.surf === 8); sound.splash(d.speed + 3, q.surf === 8); } }
     });
   }
   let last = performance.now();

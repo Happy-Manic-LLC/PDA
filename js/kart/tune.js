@@ -122,6 +122,7 @@ export const DEFAULTS = {
   },
   radio: { on: true, volume: 1.0, duck: 0.4 },      // the boombox: its volume (1 = as in the main game), how far it drops under the turbo
   life: { deer: true, squirrels: true, birds: true, bear: true, bearEvery: 90, bearSpeed: 9.2, bearRun: 14 },      // bearEvery = seconds between bears, about (sooner in the woods, none in the quarry); bearRun = how long it keeps after you
+  wash: { dry: 110, rate: 1 },          // mud: seconds of driving until a filthy one has lost nearly all of it by itself (0 = never), and how fast the sprinkler and the tunnels wash it off
   rival: { on: true, visits: 0.6, stay: 80, speed: 1, aggression: 0.5, mistakes: 0.5, engine: 0.8, voice: 1 },      // DIOKO-KRUSHER. speed = x the other truck's; aggression = how often he comes for you; mistakes = how often he makes one
   sound: { volume: 0.8, engine: 1.0, squeal: 0.4, turbo: 1.0, nature: 1.0, echo: 1.0, spray: 0.6, chain: 0.5, hits: 1.0, crowd: 0.6, real: true, recorded: true },   // recorded: the placeholder recordings, where they are there
 };
@@ -217,7 +218,7 @@ export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onSk
   const mt = f('Monster truck', true), M = T.truck;
   mt.add(M, 'power', 2, 30, 0.1).name('Power');
   mt.add(M, 'weight', 0.4, 3, 0.01).name('Weight');
-  mt.add(M, 'topSpeed', 6, 40, 0.1).name('Top speed (m/s)'); mt.add(M, 'flips', 0, 2, 0.05).name('Flips and rolls'); mt.add(M, 'dirt', 0, 2, 0.05).name('Dirt off the tyres'); mt.add(M, 'hillLoose', 0, 1.8, 0.05).name('Big hill: looseness'); mt.add(M, 'hillPull', 0, 2, 0.05).name('Big hill: pull');
+  mt.add(M, 'topSpeed', 6, 40, 0.1).name('Top speed (m/s)'); mt.add(M, 'flips', 0, 2, 0.05).name('Flips and rolls'); mt.add(M, 'dirt', 0, 2, 0.05).name('Dirt off the tyres'); mt.add(T.wash, 'dry', 0, 400, 5).name('Mud drops off by itself (s, 0 = never)'); mt.add(T.wash, 'rate', 0, 4, 0.1).name('Water washes'); mt.add(M, 'hillLoose', 0, 1.8, 0.05).name('Big hill: looseness'); mt.add(M, 'hillPull', 0, 2, 0.05).name('Big hill: pull');
   mt.add(M, 'softness', 0.25, 3, 0.01).name('Suspension softness');
   mt.add(M, 'travel', 0.2, 1.6, 0.01).name('Suspension travel (m)');
   mt.add(M, 'damping', 0.03, 0.9, 0.01).name('Bounce dies away');
