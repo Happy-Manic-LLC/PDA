@@ -109,25 +109,27 @@ export function buildFx(scene, world) {
   const lastT = Array(8).fill(null);
   const INK = [['#3f5a1e', 0.42], ['#4b2d16', 0.5], ['#22130a', 0.72], ['#1c1a19', 0.6], ['#121111', 0.62], ['#22130a', 0], ['#41281a', 0.45], ['#33291a', 0.45], ['#22130a', 0], ['#5c5347', 0.42], ['#1c1a19', 0.4], ['#41281a', 0.45]].map(([h, a]) => { const q = new THREE.Color(h); return [q.r, q.g, q.b, a]; });
   // tyre k is at x, z: lay a strip from where it was. strength 0 lifts the pen.
-  function track(k, x, z, w, surf, strength) {
+  const RUT = [['#2e2210', 0.86], ['#3a2210', 0.62]].map(([h, a]) => { const q = new THREE.Color(h); return [q.r, q.g, q.b, a]; });          // (a monster truck's: it tears the grass right off, and digs into dirt)
+  function track(k, x, z, w, surf, strength, deep = false) {
     const p = lastT[k];
     if (strength < 0.03) { lastT[k] = null; return; }
     if (!p) { lastT[k] = { x, z, e: null, a: 0 }; return; }
     const dx = x - p.x, dz = z - p.z, l = Math.hypot(dx, dz);
     if (l < 0.2) return; if (l > 2.5) { lastT[k] = { x, z, e: null, a: 0 }; return; }
-    const nx = -dz / l * w / 2, nz = dx / l * w / 2, e = [x + nx, z + nz, x - nx, z - nz], s = p.e || [p.x + nx, p.z + nz, p.x - nx, p.z - nz], ink = INK[surf], a = ink[3] * Math.min(1, strength), i = th;
+    const nx = -dz / l * w / 2, nz = dx / l * w / 2, e = [x + nx, z + nz, x - nx, z - nz], s = p.e || [p.x + nx, p.z + nz, p.x - nx, p.z - nz], ink = deep && (surf === 0 || surf === 7) ? RUT[0] : deep && (surf === 1 || surf === 6) ? RUT[1] : INK[surf], a = ink[3] * Math.min(1, strength), i = th;
     const lift = surf === 3 ? 0.03 : 0.018;
     const put = (j, px, pz, al) => { const o = (i * 4 + j); tp[o * 3] = px; tp[o * 3 + 1] = world.heightAt(px, pz) + lift; tp[o * 3 + 2] = pz; tc[o * 4] = ink[0]; tc[o * 4 + 1] = ink[1]; tc[o * 4 + 2] = ink[2]; tc[o * 4 + 3] = al; };
     put(0, s[0], s[1], p.a); put(1, s[2], s[3], p.a); put(2, e[0], e[1], a); put(3, e[2], e[3], a);
     if (dirtyFrom < 0) dirtyFrom = i; dirtyN++; th = (th + 1) % TR; lastT[k] = { x, z, e, a };
   }
 
+  let tick = 0;
   function update(dt) {
-    for (let i = 0; i < N; i++) {
+    tick++; for (let i = 0; i < N; i++) {
       if (life[i] <= 0) { if (size[i]) size[i] = 0; continue; }
       life[i] -= dt; const o = i * 3; v[o + 1] -= fall[i] * dt; const dr = soft[i] ? Math.exp(-2.2 * dt) : 1; v[o] *= dr; v[o + 2] *= dr;
       pos[o] += v[o] * dt; pos[o + 1] += v[o + 1] * dt; pos[o + 2] += v[o + 2] * dt; size[i] += grow[i] * dt;
-      if (!soft[i] && v[o + 1] < 0 && pos[o + 1] < 0.03 && pos[o + 1] < world.heightAt(pos[o], pos[o + 2]) + 0.02) { v[o] = v[o + 1] = v[o + 2] = 0; fall[i] = 0; life[i] = Math.min(life[i], 0.25); }
+      if (!soft[i] && v[o + 1] < 0 && (i + tick) % 3 === 0 && pos[o + 1] < world.heightAt(pos[o], pos[o + 2]) + 0.02) { v[o] = v[o + 1] = v[o + 2] = 0; fall[i] = 0; life[i] = Math.min(life[i], 0.25); }
       const k = Math.max(0, life[i] / full[i]); col[i * 4 + 3] = alpha[i] * (soft[i] ? k * Math.min(1, (1 - k) * 6) : Math.min(1, k * 4));
     }
     aP.needsUpdate = aC.needsUpdate = aS.needsUpdate = aF.needsUpdate = true;

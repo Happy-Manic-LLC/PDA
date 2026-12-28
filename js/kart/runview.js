@@ -71,7 +71,7 @@ export function buildView({ caps, sound, act }) {
     jolt() { const e = $('bladder'); e.classList.remove('jolt'); void e.offsetWidth; e.classList.add('jolt'); },
     // what DIOKO has just taken, and what he has altogether
     rival(n, sum) { const e = $('rival'); if (!e) return; rivalN = (performance.now() - rivalAt < 1500 ? rivalN : 0) + n; rivalAt = performance.now(); e.innerHTML = `DIOKO <b>+${rivalN.toLocaleString('en-US')}</b><i>${sum.toLocaleString('en-US')}</i>`; e.className = ''; void e.offsetWidth; e.className = 'on'; },
-    shout(a, b) { const e = $('shout'); e.innerHTML = `<b>${a}</b><span>${b}</span>`; e.className = ''; void e.offsetWidth; e.className = 'on'; e.onanimationend = () => { e.className = ''; }; },
+    shout(a, b, secs = 0) { const e = $('shout'); e.style.animationDuration = secs ? secs + 's' : ''; e.innerHTML = `<b>${a}</b><span>${b}</span>`; e.className = ''; void e.offsetWidth; e.className = 'on'; e.onanimationend = () => { e.className = ''; }; },
     song(name, kind) { const e = $('song'); e.innerHTML = `<i>ON THE RADIO</i><b>${name}</b><span>${kind}</span>`; e.className = ''; void e.offsetWidth; e.className = 'on'; },
     gold(c, letters, lines) { const e = $('goldcard'); e.innerHTML = `<b>GOLD CAP!</b><span>${c.where}</span>${strip(letters)}`; if (lines) e.prepend(capEl(lines, { gold: true })); e.className = 'on'; const f = e.querySelector('.flip'); if (f) setTimeout(() => { f.classList.add('over'); sound.flip?.(); }, 500); clearTimeout(e._t); e._t = setTimeout(() => { e.className = ''; }, lines ? 5200 : 2800); },
     // ---------------------------------------------------------------- the endings

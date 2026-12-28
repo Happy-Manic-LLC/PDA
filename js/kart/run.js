@@ -73,6 +73,8 @@ export function createRun({ T, d, turbo, motor, view, sound, caps, cfg, ui, fx, 
     house(o, what) { const H = cfg.houses?.[o.ours ? 'ours' : 'theirs']?.[what], say = H?.[(Math.random() * H.length) | 0]; if (say) ui.shout(...say); if (running()) { add('smash', { in: 500, through: 1000, down: 1500 }[what], { in: 'HOUSE CALL', through: 'SHORTCUT', down: 'OPEN PLAN' }[what]); ev('house'); } },
     timber(n) { if (running()) { add('smash', 60, 'TIMBER'); ev('timber'); } if (n === 10 || n === 40) ui.shout(...(n === 10 ? ['LUMBERJACK', 'THOSE WERE SOMEBODY’S'] : ['THAT WAS A FOREST', 'NOW IT IS A VIEW'])); }, sign() { if (running()) { add('smash', 80, 'ILLITERATE'); ev('sign'); } },
     found(first) { if (running() && once('found')) { add('tricks', first ? 3000 : 800, first ? 'YOU FOUND IT' : 'BACK FOR MORE'); ev('found'); } },
+    // the truck's tricks (tricks.js) and the big hill (bigclimb.js)
+    trick(pts, name) { if (running()) add('tricks', pts, name); }, rolled(ball, v) { if (running() && v > 3 && once(ball ? 'ball' : 'barrel')) add('smash', ball ? 400 : 200, ball ? 'KICK-OFF' : 'ROLL OUT THE BARREL'); }, hill(first) { if (running()) { add('tricks', first ? 10000 : 6000, 'TOP OF THE BIG ONE'); ev('top'); } },
     rival() { if (running()) { add('smash', 2000, 'KRUSHED THE KRUSHER'); ev('rival'); } },
     sapling(i) { if (running() && once(`sap${i}`)) { add('smash', WORTH.sapling[0], 'SNAP'); ev('smash:sapling'); } }, swing() { if (running()) { add('smash', 50, 'SWING', once('swing')); ev('swing'); } },
     cloth() { if (running()) { add('smash', 60, 'LAUNDRY'); ev('laundry'); } }, blow() { ev('blow'); bank('stall'); }, soda() { ev('soda'); },
@@ -97,7 +99,7 @@ export function createRun({ T, d, turbo, motor, view, sound, caps, cfg, ui, fx, 
   // before the driving each frame: what the player may do, and the wobble when you really need to go
   function before(dt, inp) {
     const block = ['title', 'chug', 'drinking', 'dares', 'results', 'laundry', 'burst', 'home'].includes(s.mode);
-    if (block) { Object.assign(inp, { steer: 0, gas: 0, turbo: false, hand: false, horn: false, brake: s.mode === 'home' ? 1 : s.mode === 'burst' ? 0.25 : 0 }); return; }
+    if (block) { Object.assign(inp, { steer: 0, gas: 0, turbo: false, hand: false, horn: false, look: false, brake: s.mode === 'home' ? 1 : s.mode === 'burst' ? 0.25 : 0 }); return; }
     if (running() && s.bladder > T.run.warn) { const k = clamp((s.bladder - T.run.warn) / (1 - T.run.warn)); inp.steer = clamp(inp.steer + (Math.sin(s.t * 6.1) * 0.6 + Math.sin(s.t * 9.7 + 1) * 0.4) * (0.12 + 0.2 * k) * T.run.wobble, -1, 1); view.c.sway = k * T.run.wobble; } else view.c.sway = 0;
   }
   function after(dt) {
@@ -113,11 +115,11 @@ export function createRun({ T, d, turbo, motor, view, sound, caps, cfg, ui, fx, 
     let busy = during('DRIFT', slide, 40 + 60 * Math.min(1, Math.abs(d.beta) / 0.8), dt, ['drift', ...(clear ? ['drift:clearing'] : []), ...(street ? ['drift:street'] : [])]);
     const onBerm = d.berm > 0.4 && speed > 6 && !d.air; busy = during('BERM', onBerm, 90, dt) || busy; if (onBerm) { const b = W.bermAt(d.x, d.z)?.b; if (b && (s.hold.BERM?.t || 0) > 0.6 && s.over.berm !== b.name) { s.over.berm = b.name; ev('berm', 1, 'count', b.name); ev(`berm:${b.name}`); } } else if (d.berm < 0.05) s.over.berm = null;
     if (d.air) { s.airT += dt; busy = busy || s.airT > 0.3; over(); if (!was.air) s.jump = nearJump(); }
-    else if (s.airT > 0) { const a = s.airT; s.airT = 0; if (a > 0.45) { add('tricks', a * a * 200, a > 0.95 ? 'BIG AIR' : a > 0.7 ? 'AIR' : 'HOP'); ev('air', a, 'most'); if (s.jump) { ev(`jump:${s.jump.kind}`, 1, 'count', s.jump.key); } } s.over.air = null; }
+    else if (s.airT > 0) { const a = s.airT; s.airT = 0; if (a > 0.45) { if (!d.big) add('tricks', a * a * 200, a > 0.95 ? 'BIG AIR' : a > 0.7 ? 'AIR' : 'HOP'); ev('air', a, 'most'); if (s.jump) { ev(`jump:${s.jump.kind}`, 1, 'count', s.jump.key); } } s.over.air = null; }
     was.air = d.air; if (busy && s.combo) s.combo.left = Math.max(s.combo.left, T.run.comboTime);
     if (s.combo) { s.combo.left -= dt; s.stop = speed < 0.8 && !d.air ? s.stop + dt : 0; if (s.stop > 0.7) bank('stop'); else if (motor.state === 'stalled' || motor.state === 'off') bank('stall'); else if (s.combo.left <= 0) bank('time'); }
     // ---- places and numbers the dares ask about
-    sent += dt; if (sent > 0.1) { sent = 0; const mph = speed * 2.237; ev('speed', mph, 'most'); if (street) ev('speed:street', mph, 'most'); ev('mud', d.mud, 'most'); if (!d.air && d.surf === 8 && speed > 1) ev('in:creek'); if (!d.air && d.z < -135 && d.surf === 5) ev('in:pond'); if (d.z < -190 && d.y > 12.9 && !d.air) { if (once('top')) add('tricks', 800, 'TOP OF THE HILL'); ev('top'); } if (d.z < -135) { const p = N.pileAt(d.x, d.z); if (p && p.a < 0.9) { const k = N.piles.indexOf(p); if (once(`pile${k}`)) add('smash', 80, 'PLOW'); ev('pile', 1, 'count', k); } } }
+    sent += dt; if (sent > 0.1) { sent = 0; const mph = speed * 2.237; ev('speed', mph, 'most'); if (street) ev('speed:street', mph, 'most'); ev('mud', d.mud, 'most'); if (!d.air && d.surf === 8 && speed > 1) ev('in:creek'); if (!d.air && d.z < -135 && d.surf === 5) ev('in:pond'); if (d.z < -190 && d.y > 12.9 && !d.air && !W.bigAt(d.x, d.z)) { if (once('top')) add('tricks', 800, 'TOP OF THE HILL'); ev('top'); } if (d.z < -135) { const p = N.pileAt(d.x, d.z); if (p && p.a < 0.9) { const k = N.piles.indexOf(p); if (once(`pile${k}`)) add('smash', 80, 'PLOW'); ev('pile', 1, 'count', k); } } }
     // ---- home
     if (Math.hypot(d.x - 11.2, d.z - 13) > 14) s.away = true;
     const B = d.big ? { x0: 6.4, x1: 16.1, z0: 10, z1: 16.6 } : W.L.bay; if (d.x > B.x0 && d.x < B.x1 && d.z > B.z0 && d.z < B.z1 && !d.air && s.t > 3 && (!d.big || (s.away && d.speed < 2.5))) return home();           // (the truck starts on the driveway: it has to leave first, and stop there after)
@@ -138,7 +140,7 @@ export function createRun({ T, d, turbo, motor, view, sound, caps, cfg, ui, fx, 
 
   // the way home, corner by corner: the quarry's gate, back through the woods to the gap, the side gate, the garage
   const GK = [(W.L.bay.x0 + W.L.bay.x1) / 2, 8], GT = [11.2, 14.6];          // (the truck does not fit in the garage: the driveway will do)
-  function way() { let p; const G = d.big ? GT : GK, Q = W.ARENA; if (Q.inArena(d.x, d.z)) p = d.x > Q.DOOR.x1 - 4 ? [Q.DOOR.x1 - 6, Q.DOORS.reduce((a, b) => (Math.abs(b.z - d.z) < Math.abs(a.z - d.z) ? b : a)).z] : d.x > Q.DOOR.x0 - 2 ? [Q.DOOR.x0 - 6, d.z] : [Q.arch.x - 2, Q.arch.z]; else if (d.z < N.N.z0 + 2 || (d.z < -212 && d.y > 9)) { const H = N.hill, i = W.VALLEY.along(d.x, d.z), h = H[Math.max(0, i - 22)]; p = i < 26 ? [29.5, -189] : [h.x, h.z]; } else if (d.z < N.N.gateZ + 1) p = [N.gate.x, N.N.gateZ + 4]; else if (d.z < -23) p = [18.3, -22]; else if (d.z < 9 && d.x > -31 && d.x < 34 && !(d.x > 5 && d.x < 16.4 && d.z > 3)) p = [24.1, 11.5]; else if (d.z < 13 && d.x > 17) p = [18.5, 14.5]; else p = G; return { x: p[0], z: p[1], far: Math.hypot(G[0] - d.x, G[1] - d.z), show: s.bladder > T.run.warn }; }
+  function way() { let p; const G = d.big ? GT : GK, Q = W.ARENA; if (Q.inArena(d.x, d.z)) p = d.x > Q.DOOR.x1 - 4 ? [Q.DOOR.x1 - 6, Q.DOORS.reduce((a, b) => (Math.abs(b.z - d.z) < Math.abs(a.z - d.z) ? b : a)).z] : d.x > Q.DOOR.x0 - 2 ? [Q.DOOR.x0 - 6, d.z] : [Q.arch.x - 2, Q.arch.z]; else if (W.bigAt(d.x, d.z)) p = [-49.5, -165]; else if (d.z < N.N.z0 + 2 || (d.z < -212 && d.y > 9)) { const H = N.hill, i = W.VALLEY.along(d.x, d.z), h = H[Math.max(0, i - 22)]; p = i < 26 ? [29.5, -189] : [h.x, h.z]; } else if (d.z < N.N.gateZ + 1) p = [N.gate.x, N.N.gateZ + 4]; else if (d.z < -23) p = [18.3, -22]; else if (d.z < 9 && d.x > -31 && d.x < 34 && !(d.x > 5 && d.x < 16.4 && d.z > 3)) p = [24.1, 11.5]; else if (d.z < 13 && d.x > 17) p = [18.5, 14.5]; else p = G; return { x: p[0], z: p[1], far: Math.hypot(G[0] - d.x, G[1] - d.z), show: s.bladder > T.run.warn }; }
 
   // ---------------------------------------------------------------- the end of it
   function home() { bank('home'); s.mode = 'home'; s.phase = 0; ui.runOn(false); ui.away('SLAM!'); sound.clip('door', 0.9); view.c.sway = 0; setTimeout(() => ui.away('AHHHH…'), 650); setTimeout(() => sound.clip('pee', 0.6, 1, 1.5), 620); setTimeout(() => { ui.away(''); sound.clip('flush', 0.9, 1, 4); }, 2150); setTimeout(() => results(true), 2700); }
@@ -157,5 +159,6 @@ export function createRun({ T, d, turbo, motor, view, sound, caps, cfg, ui, fx, 
     gold() { save.gold = []; save.said.gold = false; keep(); let k = 0; for (const c of caps.list) if (c.gold) { c.home ||= [c.x, c.y, c.z]; const a = d.yaw, f = 7 + k * 5; c.x = d.x + Math.sin(a) * f; c.z = d.z + Math.cos(a) * f; c.y = W.heightAt(c.x, c.z) + 0.8; c.got = false; k++; } }, goldBack() { for (const c of caps.list) if (c.home) [c.x, c.y, c.z] = c.home; },
     results() { if (!s.cats) { s.cats = { caps: 3200, tricks: 5400, smash: 2150 }; s.dares = pick(); s.capsGot = 22; } if (running()) bank('home'); ui.runOn(false); results(true); }, fail() { if (running()) { s.bladder = 1; } }, forget() { Object.assign(save, { gold: [], best: 0, runs: 0, home: 0, said: {}, lastDares: [] }); keep(); caps.reset([]); },
   };
-  return { s, save, title, chug, drink, free, begin, before, after, on, debug, running, plan, way, get inRun() { return running(); }, get blocked() { return !['run', 'free'].includes(s.mode); } };
+  return {
+    save, keep, s, save, title, chug, drink, free, begin, before, after, on, debug, running, plan, way, get inRun() { return running(); }, get blocked() { return !['run', 'free'].includes(s.mode); } };
 }

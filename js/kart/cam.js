@@ -8,7 +8,7 @@ const turn = (a, b, t) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d 
 
 export function buildCam(T, canopyFade) {
   const cam = new THREE.PerspectiveCamera(60, 1, 0.06, 340);
-  const c = { mode: 'A', show: null, yaw: 0, pitch: 0, x: 0, y: 0, z: 0, fixed: null, sway: 0, roll: 0, bank: 0, fast: 0, jolt: 0, joltV: 0, shake: 0, boost: 0, blend: 1 };
+  const c = { mode: 'A', show: null, yaw: 0, pitch: 0, x: 0, y: 0, z: 0, fixed: null, sway: 0, roll: 0, bank: 0, fast: 0, jolt: 0, joltV: 0, shake: 0, boost: 0, blend: 1, look: 0, back: false, over: null, lift: 0 };          // (back: you are holding the look-back button; look = how far round the camera has got)
   const eye = new THREE.Vector3(), at = new THREE.Vector3(), up = new THREE.Vector3(), eye0 = new THREE.Vector3(), fov0 = { v: 60 }, q0 = new THREE.Quaternion(), hits = [];
   let near = 1, time = 0;
   function update(d, dt, aspect, tb = null) {
@@ -18,32 +18,36 @@ export function buildCam(T, canopyFade) {
     // it looks where the kart is going more than where its nose points, so a slide shows
     const go = d.speed > 1.5 && d.vf > 0 ? Math.atan2(d.vx, d.vz) : d.yaw;
     const aim = c.mode === 'A' ? turn(d.yaw, go, 0.5) : turn(d.yaw, go, 0.22) - d.steer * 0.2;
-    c.yaw = turn(c.yaw, aim, ease(c.mode === 'A' ? big ? 3.9 : 5.2 : big ? 9 : 15, dt)); c.pitch += (d.pitch - c.pitch) * ease(11, dt);
-    c.x += (d.x - c.x) * ease(22, dt); c.z += (d.z - c.z) * ease(22, dt); c.y += (d.y - c.y) * ease(d.air ? 5 : big ? 6 : 9, dt);
+    c.yaw = turn(c.yaw, aim, ease(c.mode === 'A' ? big ? 3.9 : 5.2 : big ? 9 : 15, dt)); { const p = Math.atan2(Math.sin(d.pitch), Math.cos(d.pitch)); c.pitch += ((d.tumble ? 0 : p) - c.pitch) * ease(11, dt); }
+    const X = d.x + (d.ox || 0), Y = d.y + (d.oy || 0), Z = d.z + (d.oz || 0); c.x += (X - c.x) * ease(22, dt); c.z += (Z - c.z) * ease(22, dt); c.y += (Y - c.y) * ease(d.air ? 5 : big ? 6 : 9, dt);
     c.roll += (clamp(d.latAcc * 0.0036, -0.075, 0.075) * T.cam.lean - c.roll) * ease(4, dt);
     // the jolt: a stiff spring kicked by a landing
     c.joltV += (-260 * c.jolt - 15 * c.joltV) * dt; c.jolt += c.joltV * dt; c.shake *= Math.exp(-6 * dt);
     const jx = Math.sin(time * 61) * c.shake * 0.05, jy = c.jolt + Math.sin(time * 73) * c.shake * 0.05;
-    const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
-    if (c.mode === 'A') {
+    c.look = Math.max(0, Math.min(1, c.look + (c.back ? 1 : -1) * dt / 0.32)); const round = c.look * c.look * (3 - 2 * c.look), face = c.yaw + Math.PI * round, fx = Math.sin(face), fz = Math.cos(face);
+    // (turning over, nobody wants to be on the roof: it drops back until the wheels are down)
+    const out = c.mode === 'A' || (big && d.tumble) || (c.out && (d.air || d.over > 0)); if (out !== c.out && c.mode === 'B') { eye0.copy(cam.position); q0.copy(cam.quaternion); fov0.v = cam.fov; c.blend = 0; } c.out = out;
+    if (out) {
       const A = big ? { distance: Q.camDistance, height: Q.camHeight, fov: Q.camFov } : T.camA, pull = 1 + (c.fast * 0.26 + c.boost * 0.1) * T.cam.pull, dist = A.distance * pull * (tall ? 1.12 : 1), h = A.height * (1 + c.fast * 0.1 * T.cam.pull);
       // not through the walls: come in closer when a house is in the way
       let free = 1; for (let k = 1; k <= 5; k++) { const f = k / 5; if (collide(c.x - fx * dist * f, c.z - fz * dist * f, 0.25, hits).some((q) => q.kind === 'wall')) { free = Math.max(0.3, (k - 1) / 5); break; } }
       near += (free - near) * ease(free < near ? 14 : 3, dt);
       eye.set(c.x - fx * dist * near, c.y + h * (1 + (1 - near) * 0.35) + jy, c.z - fz * dist * near); eye.y = Math.max(eye.y, heightAt(eye.x, eye.z) + 0.7);
+      // something as tall as a truck right where the camera is (DIOKO on your tail): go up and look over it
+      const o = c.over, l = o ? Math.hypot(o.x - eye.x, o.z - eye.z) : 99, up1 = l < 7.5 ? Math.max(0, o.y + 5.5 - eye.y) * (1 - Math.max(0, l - 4.4) / 3.1) : 0; c.lift += (up1 - c.lift) * ease(up1 > c.lift ? 9 : 2.5, dt); eye.y += c.lift;
       const look = big ? 3 + c.fast * 3 : 1.5 + c.fast * 1.2; at.set(c.x + fx * look, c.y + (big ? 1.95 : 0.42) + jy * 0.6, c.z + fz * look); up.set(0, 1, 0);
       cam.fov = (A.fov + (c.fast * 7 + c.boost * 11 + d.burst * 5) * T.cam.pull) * (tall ? 1.14 : 1);
     } else if (big) {
       // on the roof, looking down over the blower: a driver's eye would see nothing else
       const sy = Math.sin(d.yaw), cy = Math.cos(d.yaw), sp1 = Math.sin(d.pitch), cp = Math.cos(d.pitch), h = 3.85, back = tall ? 0.7 : 0; eye.set(d.x - sy * (back * cp + h * sp1) + cy * h * -Math.sin(d.roll), d.y + h * cp - back * sp1 + jy * 0.5, d.z - cy * (back * cp + h * sp1) + sy * h * Math.sin(d.roll));
-      const q = c.pitch * 0.85 - 0.2; at.set(eye.x + fx * Math.cos(q) * 4, eye.y + Math.sin(q) * 4 + jy * 0.3, eye.z + fz * Math.cos(q) * 4); up.set(0, 1, 0); cam.fov = (72 + (c.fast * 5 + c.boost * 9) * T.cam.pull) * (tall ? 1.1 : 1);
+      const q = c.pitch * 0.85 * (1 - 2 * round) - 0.2 - 0.06 * round; at.set(eye.x + fx * Math.cos(q) * 4, eye.y + Math.sin(q) * 4 + jy * 0.3, eye.z + fz * Math.cos(q) * 4); up.set(0, 1, 0); cam.fov = (72 + (c.fast * 5 + c.boost * 9) * T.cam.pull) * (tall ? 1.1 : 1);
     } else {
       // your head: it follows the kart's own position exactly, but takes the edge off its bucking
       const B = T.camB, sy = Math.sin(d.yaw), cy = Math.cos(d.yaw), p = c.pitch * 0.75, back = B.back * (tall ? 1.35 : 1), h = B.height + d.h * 0.8 + jy * 0.45 + (tall ? 0.08 : 0);
       eye.set(d.x - sy * (back * Math.cos(p) + h * Math.sin(p)), d.y + h * Math.cos(p) - back * Math.sin(p), d.z - cy * (back * Math.cos(p) + h * Math.sin(p)));
       eye.x += sy * h * -d.p; eye.z += cy * h * -d.p;               // (you rock with the seat, or braking puts its back in your face)
       eye.x += cy * -d.latAcc * 0.0035; eye.z += -sy * -d.latAcc * 0.0035;                    // pushed to the outside of a turn
-      const q = p * 0.9 - 0.2; at.set(eye.x + fx * Math.cos(q) * 4, eye.y + Math.sin(q) * 4 + jy * 0.4, eye.z + fz * Math.cos(q) * 4); up.set(0, 1, 0);
+      const q = p * 0.9 * (1 - 2 * round) - 0.2 + 0.08 * round; at.set(eye.x + fx * Math.cos(q) * 4, eye.y + Math.sin(q) * 4 + jy * 0.4, eye.z + fz * Math.cos(q) * 4); up.set(0, 1, 0);
       cam.fov = (B.fov + (c.fast * 5 + c.boost * 9) * T.cam.pull) * (tall ? 1.08 : 1);
     }
     cam.up.copy(up); cam.position.copy(eye); cam.position.x += jx; cam.lookAt(at); c.bank += ((d.air ? 0 : d.roll * d.berm) - c.bank) * ease(6, dt); cam.rotateZ(c.mode === 'A' ? -c.roll + c.bank * 0.42 * T.cam.lean : big ? -c.roll * 0.3 + d.roll * 0.7 : -c.roll * 0.8 + d.roll * 0.55 - d.r * 0.5);
@@ -60,7 +64,7 @@ export function buildCam(T, canopyFade) {
   }
   return {
     cam, c, update,
-    snap(d) { c.yaw = d.yaw; c.x = d.x; c.y = d.y; c.z = d.z; c.roll = c.jolt = c.joltV = c.shake = c.fast = 0; c.blend = 1; near = 1; },
+    snap(d) { c.yaw = d.yaw; c.x = d.x; c.y = d.y; c.z = d.z; c.roll = c.jolt = c.joltV = c.shake = c.fast = c.look = 0; c.blend = 1; near = 1; },
     // back from the show-off camera to your own (cut: at once)
     back(cut) { if (!c.show) return; c.show = null; if (cut) return; eye0.copy(cam.position); q0.copy(cam.quaternion); fov0.v = cam.fov; c.blend = 0; },
     toggle() { eye0.copy(cam.position); q0.copy(cam.quaternion); fov0.v = cam.fov; c.blend = 0; c.mode = c.mode === 'A' ? 'B' : 'A'; return c.mode; },

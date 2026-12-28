@@ -8,10 +8,11 @@
     "lines: what the cap writer says at certain moments. first = before the very first run, done = all three dares finished, missed = you did not make it home, gold = the first gold cap. houses: what is shouted when the truck goes into a house (in), out the other side (through) and when most of the roof is down (down), as big line, small line, for the neighbours' (theirs) and your own (ours). A dare can listen for: house. bear: what is shouted when it turns up (under BEAR!) and when it catches you (big line, small line)."
   ],
   "bear": { "seen": "DRIVE.", "caught": ["MAULED", "A LITTLE"] },
-  "_signs": "What is painted on the signs somebody put up on the way to the stadium (a slash is a new line). poster = in the woods, gate = just inside the quarry, foot = at the bottom of the hill climb, rim = at the top, closed = the barricade, fine = over the edge, bend = before the hairpin, slow = before the last jumps, parking = by the parked cars. found: what is shouted the first time you see it, back: every time after.",
+  "_signs": "What is painted on the signs somebody put up on the way to the stadium (a slash is a new line). poster = in the woods, gate = just inside the quarry, big = at the bottom of the big hill climb, foot = at the bottom of the other one, rim = at the top, closed = the barricade, fine = over the edge, bend = before the hairpin, slow = before the last jumps, parking = by the parked cars. found: what is shouted the first time you see it, back: every time after.",
   "signs": {
     "poster": "BOTTLE BOWL / TONIGHT / DON'T ASK WHERE",
     "gate": "NO MONSTER / TRUCKS / BACK HERE",
+    "big": "THE BIG ONE / BRING NITRO / NO REFUNDS",
     "foot": "NOTHING / UP HERE",
     "rim": "SERIOUSLY. / NOTHING. / GO HOME.",
     "closed": "ROAD CLOSED / BECAUSE I / SAID SO",
@@ -28,6 +29,24 @@
     "first": ["A LAP!", "SLOWEST EVER. ALSO FASTEST."],
     "best": ["NEW BEST!", "THE CROWD SPILLED ITS SODA"],
     "lap": ["MY GRANDPA IS FASTER. SORRY.", "THAT WAS A LAP, TECHNICALLY", "THE BUS WAS FASTER. I LIED.", "AGAIN. WITH FEELING."]
+  },
+  "_tricks": "Shouted under a trick's name in the air (air, big), under the points when it lands on its wheels (landed), and when it lands on its roof (roof: two lines).",
+  "tricks": {
+    "how": { "keys": ["IN THE AIR", "GAS AGAIN: BACKFLIP<br>S: FRONT FLIP<br>SPACE + STEER: BARREL ROLL<br>YOU WILL LAND ON YOUR HEAD. SORRY."], "touch": ["IN THE AIR", "GAS AGAIN: BACKFLIP<br>BRAKE: FRONT FLIP<br>HAND BRAKE + STEER: BARREL ROLL<br>YOU WILL LAND ON YOUR HEAD. SORRY."] },
+    "air": ["THIS IS A TRUCK", "WHO TAUGHT YOU THAT", "MY SODA. MY SODA.", "THE SEAT BELT IS DECORATIVE", "DON'T LOOK DOWN. OR UP."],
+    "big": ["YOU LIVE HERE NOW", "THE GROUND MISSES YOU", "I ATE BEFORE THIS. SORRY."],
+    "landed": ["ON ITS WHEELS. DISGUSTING.", "I HATED IT. AGAIN.", "YOUR MOTHER SAW THAT. SHE'S PROUD.", "PHYSICS CALLED. IT QUIT."],
+    "roof": [["THAT'S THE ROOF", "WHEELS GO DOWN. SORRY. BASICS."], ["UPSIDE DOWN", "LIKE YOUR LIFE. SORRY."], ["WRONG WAY UP", "NO POINTS FOR A HAT"]]
+  },
+  "_ball": "What is painted round the giant ball.",
+  "ball": { "words": ["DO NOT PUSH", "I MEAN IT", "OK ONCE", "SORRY"] },
+  "_hill": "The big hill climb in the quarry: what is on its flag, and what is shouted when you fall short (short), get further than ever (better), or make it (first, then top).",
+  "hill": {
+    "flag": ["I DOUBTED", "YOU"],
+    "short": ["THE HILL WON. AGAIN.", "GRAVITY SAYS HI.", "MORE NITRO. LESS CRYING.", "BACK UP FURTHER, COWARD. SORRY."],
+    "better": ["STILL NOT THE TOP.", "THE FLAG CAN SEE YOU NOW.", "I'M ALMOST IMPRESSED. ALMOST."],
+    "first": ["YOU MADE IT", "NOBODY WAS SUPPOSED TO. SORRY."],
+    "top": [["THE TOP. AGAIN.", "SHOW-OFF. PUT THE FLAG BACK."], ["KING OF DIRT", "IT'S STILL DIRT."]]
   },
   "_stuck": "What is shouted when the truck has sat on a pile of wreckage for 4 seconds: the first line has to say what to do.",
   "stuck": [["ROCK IT", "GAS. REVERSE. GAS. OR NITRO."], ["NITRO. OR ROCK IT.", "YOU PARKED ON A KITCHEN. SORRY."]],

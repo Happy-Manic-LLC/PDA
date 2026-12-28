@@ -67,6 +67,12 @@ export const DEFAULTS = {
     wheelieLift: 1.0,     // how fast it comes up after that (1 = about a second, 2 = half that)
     wheelieNitro: 1.15,   // how much nitro throws it up, at once (0 = not at all)
     air: 1.0,             // how much gas and brake tip it in the air
+    flips: 1.0,           // how fast it goes round when you let go and hit gas or brake again up there, or roll it with the hand brake (0 = it never flips)
+    bigAir: 1.3,          // seconds in the air before it is called BIG AIR
+    roof: 1.6,            // seconds on its roof before it is put back on its wheels
+    dirt: 1.0,            // how much the big tyres throw up
+    hillPull: 1.4,        // the big hill climb: how hard it drags you back
+    hillLoose: 1.0,       // the big hill climb: how loose its dirt is (0 = it drives straight up)
     gravity: 13.5,
     nitro: 1.3, nitroSpeed: 0.4,      // extra pull and extra top speed on nitro. (Heat, cooling and sodas: the turbo's numbers)
     wreck: 1.0,           // how easily it goes through houses (0 = it bounces off)
@@ -116,7 +122,7 @@ export const DEFAULTS = {
   },
   radio: { on: true, volume: 1.0, duck: 0.4 },      // the boombox: its volume (1 = as in the main game), how far it drops under the turbo
   life: { deer: true, squirrels: true, birds: true, bear: true, bearEvery: 90, bearSpeed: 9.2, bearRun: 14 },      // bearEvery = seconds between bears, about (sooner in the woods, none in the quarry); bearRun = how long it keeps after you
-  rival: { on: true, speed: 1, aggression: 0.5, mistakes: 0.5, engine: 0.8, voice: 1 },      // DIOKO-KRUSHER. speed = x the other truck's; aggression = how often he comes for you; mistakes = how often he makes one
+  rival: { on: true, visits: 0.6, stay: 80, speed: 1, aggression: 0.5, mistakes: 0.5, engine: 0.8, voice: 1 },      // DIOKO-KRUSHER. speed = x the other truck's; aggression = how often he comes for you; mistakes = how often he makes one
   sound: { volume: 0.8, engine: 1.0, squeal: 0.4, turbo: 1.0, nature: 1.0, echo: 1.0, spray: 0.6, chain: 0.5, hits: 1.0, crowd: 0.6, real: true, recorded: true },   // recorded: the placeholder recordings, where they are there
 };
 
@@ -194,13 +200,14 @@ export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onSk
   }
   const db = f('Debug the run', true);
   for (const [k, n] of [['fill', 'Fill the bladder to the warning'], ['full', 'Fill it nearly to the top'], ['empty', 'Empty the bladder'], ['dare', 'Finish a dare'], ['gold', 'Put the gold caps in front of the kart'], ['bear', 'Send the bear'], ['goldBack', 'Put the gold caps back where they belong'], ['results', 'Skip to the results screen'], ['forget', 'Forget the best run and the gold caps'], ['bowl', 'Go straight to the stadium, or home'], ['unfind', 'Forget that the stadium was found']]) db.add(debug, k).name(n);
-  const di = f('DIOKO-KRUSHER', true), spawn = di.add({ go: () => onRival?.('toggle') }, 'go').name(''); (info.rival = () => spawn.name(T.rival.on ? 'Remove him' : 'Spawn him'))();
+  const di = f('DIOKO-KRUSHER', true), spawn = di.add({ go: () => onRival?.('toggle') }, 'go').name(''); (info.rival = () => spawn.name(T.rival.on ? 'Keep him away' : 'Let him come'))();
+  di.add(T.rival, 'visits', 0, 6, 0.05).name('Turns up: chance per minute'); di.add(T.rival, 'stay', 15, 300, 5).name('Stays for (s)');
   di.add(T.rival, 'speed', 0.5, 1.6, 0.01).name('Speed (1 = as fast as your truck)');
   di.add(T.rival, 'aggression', 0, 1, 0.01).name('Aggression');
   di.add(T.rival, 'mistakes', 0, 1, 0.01).name('How often he makes mistakes');
   di.add(T.rival, 'voice', 0, 2, 0.01).name('Voice');
   di.add(T.rival, 'engine', 0, 2, 0.01).name('His engine');
-  for (const [k, n] of [['near', 'Bring him here'], ['ram', 'Make him come for you'], ['lost', 'Mistake: a wrong turn'], ['loading', 'Mistake: LOADING'], ['circles', 'Mistake: going in circles'], ['bogged', 'Mistake: stuck, wheels spinning'], ['out', 'Knock him out']]) di.add({ go: () => onRival?.(k) }, 'go').name(n);
+  for (const [k, n] of [['near', 'Make him turn up now'], ['leave', 'Make him leave'], ['jump', 'Make him jump'], ['ram', 'Make him come for you'], ['lost', 'Mistake: a wrong turn'], ['loading', 'Mistake: LOADING'], ['circles', 'Mistake: going in circles'], ['bogged', 'Mistake: stuck, wheels spinning'], ['out', 'Knock him out']]) di.add({ go: () => onRival?.(k) }, 'go').name(n);
   const sh = f('Show-off camera', true);
   sh.add(T.show, 'on').name('On  (K)').listen().onChange(() => onShow?.());
   sh.add(T.show, 'slow', 0.15, 1, 0.01).name('Slow motion (1 = none)');
@@ -210,7 +217,7 @@ export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onSk
   const mt = f('Monster truck', true), M = T.truck;
   mt.add(M, 'power', 2, 30, 0.1).name('Power');
   mt.add(M, 'weight', 0.4, 3, 0.01).name('Weight');
-  mt.add(M, 'topSpeed', 6, 40, 0.1).name('Top speed (m/s)');
+  mt.add(M, 'topSpeed', 6, 40, 0.1).name('Top speed (m/s)'); mt.add(M, 'flips', 0, 2, 0.05).name('Flips and rolls'); mt.add(M, 'dirt', 0, 2, 0.05).name('Dirt off the tyres'); mt.add(M, 'hillLoose', 0, 1.8, 0.05).name('Big hill: looseness'); mt.add(M, 'hillPull', 0, 2, 0.05).name('Big hill: pull');
   mt.add(M, 'softness', 0.25, 3, 0.01).name('Suspension softness');
   mt.add(M, 'travel', 0.2, 1.6, 0.01).name('Suspension travel (m)');
   mt.add(M, 'damping', 0.03, 0.9, 0.01).name('Bounce dies away');

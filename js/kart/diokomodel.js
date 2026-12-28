@@ -4,6 +4,7 @@
 // arm where a driver would be. Directions as for the other truck: +z forward, +y up, +x HIS LEFT, metres.
 import * as THREE from 'three';
 import { Parts, place, canvasTex, rng } from './mesh.js';
+import { mudcoat } from './mudcoat.js';
 import { shine, chassis } from './truck.js';
 import { buildScreen } from './diokoscreen.js';
 
@@ -121,6 +122,7 @@ export function buildDioko(renderer, cfg, { phone = false } = {}) {
     H.box(1.8, 0.04, 2.1, '#0d0c0c', [0, 1.71, -0.1]); H.box(1.82, 0.05, 1.98, '#141113', [0, 2.6, -1.62]); for (let i = 0; i < 9; i++) H.box(0.03, 0.03, 1.9, '#242023', [-0.8 + i * 0.2, 2.63, -1.62]); H.box(1.7, 0.05, 1.7, '#0f0c0e', [0, 2.5, 0.3]);
     add(P, chrome); add(G, gloss); add(H, hard); add(S, steel); }
   // the eyes: they glow, and there is a bulb's worth of light round them
+  const mud = mudcoat(mats, { tyres: [rubber] });
   const eyes = new THREE.MeshBasicMaterial({ map: canvasTex(128, 64, (g) => { const gr = g.createRadialGradient(64, 30, 4, 64, 32, 62); gr.addColorStop(0, '#fffbd0'); gr.addColorStop(0.35, '#ffd92e'); gr.addColorStop(0.75, '#f2a00c'); gr.addColorStop(1, '#8a4a05'); g.fillStyle = gr; g.fillRect(0, 0, 128, 64); g.strokeStyle = 'rgba(120,60,0,.35)'; g.lineWidth = 2; for (let i = 0; i < 16; i++) { g.beginPath(); g.moveTo(64, 32); g.lineTo(64 + Math.cos(i * 0.39) * 70, 32 + Math.sin(i * 0.39) * 40); g.stroke(); } }), toneMapped: false });
   for (const s of [1, -1]) { const nu = 8, nv = 5, pos = [], uv = [], ix = []; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { pos.push(...head(s * lerp(0.08, 0.78, i / nu), lerp(0.02, 0.46, j / nv), 0.965, 0)); uv.push(i / nu, j / nv); } for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + nu + 1; if (s > 0) ix.push(a, a + 1, b, a + 1, b + 1, b); else ix.push(a, b, a + 1, a + 1, b, b + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); group.add(new THREE.Mesh(g, eyes)); }
 
@@ -158,7 +160,7 @@ export function buildDioko(renderer, cfg, { phone = false } = {}) {
     point(name, v) { return group.localToWorld(v.set(...(POINTS[name] || POINTS.engine))); },
     // s = his driving state; you = the thing his screen watches; mood = { chase, power (0 = knocked out), leanOut, level, near }
     update(s, dt, you, mood, tb) {
-      time += dt; const n = time, on = mood.power > 0.5, buzz = (on ? 0.0035 + 0.004 * s.revs : 0) + (mood.shudder || 0) * 0.02;
+      mud.set(s.mud || 0); time += dt; const n = time, on = mood.power > 0.5, buzz = (on ? 0.0035 + 0.004 * s.revs : 0) + (mood.shudder || 0) * 0.02;
       group.position.set(s.x, s.y + (s.lift || 0) + Math.sin(n * 67) * buzz, s.z); group.rotation.set(-s.pitch, s.yaw, s.roll + (s.flip || 0) + Math.sin(n * 53) * buzz * 0.6, 'YXZ'); under.roll(s, dt); group.updateMatrixWorld(true);
       const k = mood.power * (mood.power < 1 && Math.random() < 0.3 ? 0.3 : 1); eyes.color.setScalar(0.07 + 0.93 * k); glows.forEach((q) => { q.material.opacity = k; }); tail.color.set('#ff2a1c').multiplyScalar(0.15 + 0.85 * k);
       const f = mood.chase && on ? Math.max(0, Math.sin(n * 13)) ** 0.6 : 0; beacon.color.setRGB(0.3 + 2.4 * f, 0.02 + 0.28 * f, 0.015 + 0.16 * f); flash.visible = f > 0.05; if (f) flash.scale.setScalar(1.2 + 2 * f);

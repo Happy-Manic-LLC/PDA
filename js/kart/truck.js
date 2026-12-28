@@ -4,6 +4,7 @@
 // bottling plant are one picture made in code (skin). Wheels, axles, shocks and links move with truckdrive.js's numbers.
 import * as THREE from 'three';
 import { Parts, place, canvasTex, rng } from './mesh.js';
+import { mudcoat } from './mudcoat.js';
 
 export const R = 0.8, TREAD = 0.84, AX = 1.36, AZ = 1.92;           // a tyre's radius and width; how far out and how far along the wheels sit
 const YELLOW = '#f0b400', BLACK = '#17181a', STEEL = '#c9ccd0', DARK = '#2a2c30';
@@ -241,13 +242,13 @@ export function buildTruck(renderer) {
   { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 0.3), cut(canvasTex(720, 192, (g) => { g.clearRect(0, 0, 720, 192); word(g, 'CAP CRUSHER', 360, 98, 138, -0.05, 610); }))); m.position.set(0, 2.17, -2.672); m.rotation.y = Math.PI; group.add(m); }
 
   const POINTS = { engine: [0, 3.2, 1.5], mouth: [0.55, 3.75, 1.45], stack0: [-0.6, 3.85, -2.38], stack1: [-0.2, 4.08, -2.42], stack2: [0.2, 4.12, -2.43], stack3: [0.6, 3.9, -2.39] };
-  group.visible = false; const shake = { t: 0 };
+  group.visible = false; const shake = { t: 0 }, mud = mudcoat(mats, { tyres: [rubber] });
   return {
     group, wheels: under.wheels, inside, glows, mats, setShade(k) { for (const m of mats) { m.userData.c ??= m.color.clone(); m.color.copy(m.userData.c).multiplyScalar(k); if (m.envMap) m.userData.e ??= m.envMapIntensity, m.envMapIntensity = m.userData.e * k; } },
     point(name, v) { return group.localToWorld(v.set(...(POINTS[name] || POINTS.engine))); },
     // d is the shared driving state (truckdrive.js): d.wheel has each wheel's travel, turn and roll
     update(d, dt, tb = null, on = true) {
-      shake.t += dt; const n = shake.t, buzz = (on ? 0.0035 + 0.004 * d.revs : 0) + (tb ? tb.near * 0.012 : 0);
+      mud.set(d.mud || 0); shake.t += dt; const n = shake.t, buzz = (on ? 0.0035 + 0.004 * d.revs : 0) + (tb ? tb.near * 0.012 : 0);
       group.position.set(d.x, d.y + Math.sin(n * 67) * buzz, d.z); group.rotation.set(-d.pitch, d.yaw, d.roll + Math.sin(n * 53) * buzz * 0.6, 'YXZ');
       under.roll(d, dt);
     },

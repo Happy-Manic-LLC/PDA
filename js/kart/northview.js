@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { Parts, place, canvasTex, rng } from './mesh.js';
 import * as L from './north.js';
+import { bigAt, lineAt, uv } from './bighill.js';
 
 const { N, TW, RW } = L, CELL = 32, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), sst = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const SUNNY = L.clearings.map((c) => `vec3(${c.x.toFixed(1)}, ${c.z.toFixed(1)}, ${c.r.toFixed(1)})`), NOISE = `float dh(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -40,12 +41,15 @@ export function buildNorth(scene, { phone, leafMat, mat, on }) {
       if (floor > 0) c.lerp(C.copy(col.gravel).lerp(col.gravel2, clamp(0.5 + q)), floor); const r = sst(RW / 2 + 0.8, RW / 2 - 0.8, L.ringDist(x, z)); if (r > 0) c.lerp(C.copy(col.road).lerp(col.gravel, clamp(0.3 + q * 0.5)), r * 0.85);
       const s = L.surfN(x, z); if (s === L.GRAVEL && e > 0) c.copy(col.road).lerp(col.gravel, clamp(0.5 + q)); if (s === L.MUD || s === L.PUDDLE) c.copy(col.mud); else if (s === L.ROCK && e < 0) c.copy(col.rock3);
       const li = sst(L.LW / 2 + 0.5, L.LW / 2 - 0.5, L.lineDist(x, z)); if (li > 0 && e < 2 && s !== L.MUD && s !== L.PUDDLE) c.lerp(C.copy(col.road).lerp(col.trail, 0.35 + q * 0.2), li * 0.8);
+      const big = bigAt(x, z); if (big === 'lane' || big === 'down') { dirtOf(big, x, z, q, c); return c; }
       const st = L.bermAt(x, z) ? 0 : sst(0.85, 1.5, slope); if (st > 0) { const band = Math.sin(y * 3.3 + Math.sin(x * 0.4) * 0.8 + z * 0.1) * 0.5 + 0.5; c.lerp(C.copy(col.rock2).lerp(col.rock3, clamp(band * 0.7 + q * 0.5 + 0.1)), st); }
     }
     // berms: fresh packed dirt, darker where wheels have worn the bank
     { const b = L.bermAt(x, z); if (b && b.h > 0.02) c.lerp(C.copy(col.berm).lerp(col.trail2, clamp(0.25 + q * 0.4 + 0.45 * Math.exp(-(((b.t - 0.62) / 0.16) ** 2)))), sst(0.02, 0.2, b.h)); }
     return c;
   }
+  // the big hill's lane: loose orange dirt, and the packed line up it, darker
+  const dirtOf = (big, x, z, q, c) => { const { u, v } = uv(x, z); c.copy(col.berm).lerp(col.trail, clamp(0.35 + q * 0.6)); if (big === 'lane') c.lerp(col.trail2, 0.25 + 0.6 * sst(2.3, 0.9, Math.abs(v - lineAt(u)))); return c; };
   function tile(ch, half) {
     const st = 0.5, x0 = ch.x0, z0 = ch.z0 + half * CELL / 2, w = Math.round(Math.min(CELL, N.x1 - x0) / st), h = Math.round(Math.min(CELL / 2, N.z1 - z0) / st); if (w < 1 || h < 1) return;
     const n0 = (w + 1) * (h + 1), rim = []; for (let i = 0; i < w; i++) rim.push(i); for (let j = 0; j < h; j++) rim.push(j * (w + 1) + w); for (let i = w; i > 0; i--) rim.push(h * (w + 1) + i); for (let j = h; j > 0; j--) rim.push(j * (w + 1));

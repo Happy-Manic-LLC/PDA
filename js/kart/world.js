@@ -11,6 +11,7 @@ import { Parts, place, hipRoof, gableRoof, canvasTex, rng } from './mesh.js';
 import { climbing, bermAt as northBerm, init as northInit, heightN, surfN, cliff, trail, TW, N as NORTH, areaOf as areaN, starts, trees as northTrees } from './north.js';
 import * as ARENA from './bowl.js';
 import * as VALLEY from './valley.js';
+import { near as nearBig, bigAt, looseAt, start as bigStart } from './bighill.js';
 import { planHouse, windowBoxes, doorBoxes } from './houses.js';
 
 export const GRASS = 0, DIRT = 1, MUD = 2, CONCRETE = 3, STREET = 4, PUDDLE = 5;
@@ -18,7 +19,7 @@ export const SURF_NAMES = ['grass', 'dirt', 'mud', 'concrete', 'street', 'puddle
 export { ARENA, VALLEY };
 export const areaOf = (z, x = 0) => (ARENA.inArena(x, z) ? ARENA.placeOf(x) : z < NORTH.z0 ? 'valley' : areaN(z));
 // where RESET puts you: the start of whichever area you are in
-export const startOf = (z, x = 0) => starts[areaOf(z, x)] || VALLEY.starts[areaOf(z, x)] || ARENA.starts[areaOf(z, x)] || L.start;
+export const startOf = (z, x = 0) => (nearBig(x, z) && bigAt(x, z) && bigStart) || starts[areaOf(z, x)] || VALLEY.starts[areaOf(z, x)] || ARENA.starts[areaOf(z, x)] || L.start;
 
 const lead = trail.filter((p) => p.z > -30);               // the first bit of the trail, from the loop out through the gap in the back fence
 const PX = (px, py) => [(px - 768) / 20, (py - 512) / 20];
@@ -222,6 +223,7 @@ function lineCollider(ax, az, bx, bz, t, kind) {
   boxCollider((ax + bx) / 2, (az + bz) / 2, l / 2, t / 2, Math.atan2(dz, dx), kind);
 }
 // the berm under a point, if there is one (north.js)
+export { looseAt, bigAt };
 export const onClimb = (x, z) => z < NORTH.gateZ && climbing(x, z);
 export const bermAt = (x, z) => (z < NORTH.z0 ? VALLEY.bermV(x, z) : z < NORTH.z1 ? northBerm(x, z) : null);
 // what a circle at x, z with radius r runs into: [{ nx, nz, depth, kind }] (n points away from the thing)

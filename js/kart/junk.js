@@ -157,5 +157,7 @@ export function buildJunk(scene, { T, on = {} }) {
   let turnOf = 0;                                                          // (one car folded a frame, in turn: it is the dearest thing here)
   function draw(d, far) { for (let k = 1; k <= list.length; k++) { const c = list[(turnOf + k) % list.length]; if (c.dirty) { turnOf = c.n; fold(c); break; } } for (const c of list) { c.mesh.visible = (c.x - d.x) ** 2 + (c.z - d.z) ** 2 < far * far; } }
   restore();
-  return { list, mount, step, settle, draw, restore };
+  // something else has come down on one (rollers.js): dent it there
+  function press(c, x, z, r, by) { const { HL, HW, DU } = c.S; let fell = 0; for (let k = 0; k < NU * NV; k++) { const u = ((k / NV) | 0) * DU - HL, v = (k % NV) * HW - HW, l = Math.hypot(c.x + c.s * u + c.c * v - x, c.z + c.c * u - c.s * v - z); if (l > r + 0.6) continue; const to = Math.max(c.least[k], c.H[k] - by * clamp(1.4 - l / (r + 0.6))); if (to < c.H[k]) { fell += c.H[k] - to; c.H[k] = to; } } if (fell > 0.05) { c.dirty = c.folded = true; if (!c.broke && c.H[4 * NV + 1] + c.H[3 * NV + 1] < c.S.glass) { c.broke = true; on.glass?.(c.x, c.y + 1.15, c.z, 0, 0); } } return fell; }
+  return { list, mount, step, settle, draw, restore, inside, shoved, press };
 }

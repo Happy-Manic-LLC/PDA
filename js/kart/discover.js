@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { hill } from './north.js';
 import { CREST, roadDist, heightV } from './valley.js';
+import { bigAt } from './bighill.js';
 import { inArena, front, middle, AT } from './bowl.js';
 
 const KEY = 'pda.kart.found', smooth = (t) => t * t * (3 - 2 * t);
@@ -20,7 +21,7 @@ export function buildDiscover({ d, view, fireworks: F, words, free, on }) {
     update(dt, real, run) {
       const here = inArena(d.x, d.z);
       // over the edge for the first time (or put down at the bottom, some other way)
-      if (d.z < hill[CREST + 6].z && free() && !view.c.show && !view.c.fixed && !s.told) {
+      if (d.z < hill[CREST + 6].z && free() && !view.c.show && !view.c.fixed && !s.told && !bigAt(d.x, d.z)) {
         s.told = true; const first = !found; if (first) mark(true); on.found(first);
         if (first && !here && roadDist(d.x, d.z) < 14 && d.z > -285) { s.live = true; s.t = 0; s.from.copy(view.cam.position); view.cam.getWorldDirection(f); s.at0.copy(view.cam.position).addScaledVector(f, 40); view.c.show = { eye: s.from.clone(), at: s.at0.clone(), fov: view.cam.fov }; document.body.classList.add('showing'); volley(9); }
       } else if (d.z > -205) s.told = false;

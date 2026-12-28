@@ -4,6 +4,7 @@
 // what is solid. northview.js draws it, in pieces, as you get near.
 import * as THREE from 'three';
 import { rng } from './mesh.js';
+import { bigH, bigAt, keepOff } from './bighill.js';
 
 export const MUD = 2, PUDDLE = 5, TRAIL = 6, LEAVES = 7, CREEK = 8, GRAVEL = 9, ROCK = 10, ROOTS = 11, GRASS = 0;
 export const N = { x0: -96, x1: 64, z0: -244, z1: -28, res: 0.5, gateZ: -135, wx0: -56, wx1: 48 };       // wx = how wide the woods are
@@ -47,7 +48,7 @@ export const nJumps = [{ ...pick(trail, 2, -86.8), h: 0.92, len: 0.9, hw: 1.7, l
   ...[-47, -39.5, -32, -24, -16, -7].map((x, i) => ({ ...pick(line2, x, -173), h: [0.4, 0.46, 0.52, 0.56, 0.6, 0.66][i], len: 0.45, hw: LW / 2 - 0.2, small: true })),
   // the crush lane: a dirt ramp off the road, and three junk cars side by side where it drops you (junk.js)
   { x: -36, z: -161.5, tx: 1, tz: 0, h: 1.6, len: 1.25, hw: 2.3, lane: true }];
-export const cars = [{ x: -27.4, z: -160.9, yaw: 0.05 }, { x: -25.0, z: -162.2, yaw: Math.PI - 0.06 }, { x: -22.6, z: -161.0, yaw: 0.03 }, { x: 14, z: -181, yaw: 1.2 }, { x: -52, z: -163, yaw: 2.5 }, { x: -7.5, z: 28.8, yaw: Math.PI / 2 }, { x: 27, z: 28.75, yaw: -Math.PI / 2 }];
+export const cars = [{ x: -27.4, z: -160.9, yaw: 0.05 }, { x: -25.0, z: -162.2, yaw: Math.PI - 0.06 }, { x: -22.6, z: -161.0, yaw: 0.03 }, { x: 14, z: -181, yaw: 1.2 }, { x: -58.6, z: -167.6, yaw: 2.5 }, { x: -7.5, z: 28.8, yaw: Math.PI / 2 }, { x: 27, z: 28.75, yaw: -Math.PI / 2 }];
 const inLane = (x, z, m = 0) => (x > -49 && x < -20 && Math.abs(z + 161.5) < 3.4 + m) || cars.some((c) => (c.x - x) ** 2 + (c.z - z) ** 2 < (3 + m) ** 2);
 // rollers: a row of low bumps down one lane of the first straight (the other lane is flat)
 export const rollers = Array.from({ length: 6 }, (_, i) => beside(trail, 9 - i * 4.4, -63.5, -1.35, { h: 0.3, hw: 1.15, r: 1.35 }));
@@ -92,10 +93,10 @@ const Q = { x: -16, z: -170, a: 60, b: 27 }; export const TOP = 13.5;
 // how far outside the pit's floor a point is, along the line from its middle (negative = on the floor)
 export const pit = (x, z) => { const dx = x - Q.x, dz = z - Q.z, r = Math.hypot(dx / Q.a, dz / Q.b); return r < 1e-3 ? -26 : (r - 1) * Math.hypot(dx, dz) / r; };
 // on one of the two hill climbs (only there does a slope beat the engine)
-export const climbing = (x, z) => climbs.some((c) => { const u = (x - c.x) * c.tx + (z - c.z) * c.tz; return u > -3 && u < c.l + 1 && Math.abs(-(x - c.x) * c.tz + (z - c.z) * c.tx) < c.hw + 1.4; });
+export const climbing = (x, z) => bigAt(x, z) === 'lane' || climbs.some((c) => { const u = (x - c.x) * c.tx + (z - c.z) * c.tz; return u > -3 && u < c.l + 1 && Math.abs(-(x - c.x) * c.tz + (z - c.z) * c.tx) < c.hw + 1.4; });
 export const pond = { x: -7.6, z: -162.5, rx: 10, rz: 5, y: -3.0 };
 export const climbs = [[-61, -187.4, -58.5, -207.2], [29, -187.2, 35, -206.2]].map(([x, z, x1, z1]) => { const l = Math.hypot(x1 - x, z1 - z); return { x, z, tx: (x1 - x) / l, tz: (z1 - z) / l, l, hw: 3.3 }; });
-export const piles = [{ x: -24, z: -190, r: 4.2, h: 2.3, a: 1 }, { x: 13.5, z: -187.5, r: 4.4, h: 2.5, a: 1 }, { x: 28.6, z: -164.6, r: 2.8, h: 1.5, a: 1 }, { x: -48, z: -165.5, r: 3, h: 1.5, a: 1 }];
+export const piles = [{ x: -24, z: -190, r: 4.2, h: 2.3, a: 1 }, { x: 13.5, z: -187.5, r: 4.4, h: 2.5, a: 1 }, { x: 28.6, z: -164.6, r: 2.8, h: 1.5, a: 1 }, { x: -31, z: -168.3, r: 2.6, h: 1.3, a: 1 }];
 
 // ---------------------------------------------------------------- distance to the paths, on a grid
 function field(paths, reach) {
@@ -135,6 +136,7 @@ export const creekY = (x, z) => roll(x, z) - 0.2;
       if (pd < 1.28) s = MUD; if (pd < 0.97) s = PUDDLE;
       // the hill climbs: a road straight up the terraces, curving up out of the floor
       for (const c of climbs) { const u = (x - c.x) * c.tx + (z - c.z) * c.tz, v = Math.abs(-(x - c.x) * c.tz + (z - c.z) * c.tx); if (u > -5 && u < c.l + 5 && v < 5.2) { const m = sst(4.9, c.hw, v) * sst(-5, -1.5, u) * sst(c.l + 5, c.l + 1.5, u), base = -1.4, S0 = (TOP - base) / c.l, foot = u < -2.5 ? base : u < 2.5 ? base + S0 * (u + 2.5) ** 2 / 10 : base + S0 * u, hr = Math.min(TOP, u < -2.5 ? lerp(h, base, sst(-5, -2.5, u)) : foot); h = lerp(h, hr, m); if (m > 0.5) s = GRAVEL; } }
+      { const q = bigAt(x, z); h = bigH(x, z, h); if (q) s = q === 'side' ? ROCK : TRAIL; }                  // the big one (bighill.js)
     }
     // the berms: packed dirt, wherever they are
     { const b = bermAt(x, z); if (b) { h += b.h; if (b.h > 0.03) s = z > N.gateZ && dCreek[k] < 1.75 ? s : TRAIL; } }
@@ -191,10 +193,10 @@ export function init({ circle, box, line, prop }) {
   // round the quarry: along the front, and up on the rim
   for (let z = -139; z > N.z0 + 2; z -= 5) for (let x = N.x0 + 2; x < N.x1 - 1; x += 5) {
     const px = x + (R() - 0.5) * 3, pz = z + (R() - 0.5) * 3, e = pit(px, pz), wall = sst(-160, -174, pz);
-    if (e < (wall > 0.3 ? 30 : 4.5) || !offBerm(px, pz, 2) || ringDist(px, pz) < RW / 2 + 2 || (Math.abs(px - gate.x) < 7 && pz > -150) || climbs.some((c) => { const u = (px - c.x) * c.tx + (pz - c.z) * c.tz, v = Math.abs(-(px - c.x) * c.tz + (pz - c.z) * c.tx); return u > c.l - 3 && u < c.l + 13 && v < 6; }) || R() < 0.15) continue; if (hillDist(px, pz) < 6.9) { R(); R(); R(); continue; }          // (the road over the top)
+    if (e < (wall > 0.3 ? 30 : 4.5) || !offBerm(px, pz, 2) || ringDist(px, pz) < RW / 2 + 2 || (Math.abs(px - gate.x) < 7 && pz > -150) || climbs.some((c) => { const u = (px - c.x) * c.tx + (pz - c.z) * c.tz, v = Math.abs(-(px - c.x) * c.tz + (pz - c.z) * c.tx); return u > c.l - 3 && u < c.l + 13 && v < 6; }) || R() < 0.15) continue; if (hillDist(px, pz) < 6.9 || keepOff(px, pz, 1)) { R(); R(); R(); continue; }          // (the road over the top)
     tree(px, pz, 0.8 + R() * 0.5);
   }
-  const rock = (x, z, s, solid = true) => { const it = { x, z, s, a: R() * 6.28, sq: 0.6 + R() * 0.35, c: R() }; if (inLane(x, z, s) || (z < -200 && hillDist(x, z) < 5.8 + s)) return; rocks.push(it); if (solid) circle(x, z, s * 0.86, 'rock'); take(x, z, s); };
+  const rock = (x, z, s, solid = true) => { const it = { x, z, s, a: R() * 6.28, sq: 0.6 + R() * 0.35, c: R() }; if (inLane(x, z, s) || keepOff(x, z, s) || (z < -200 && hillDist(x, z) < 5.8 + s)) return; rocks.push(it); if (solid) circle(x, z, s * 0.86, 'rock'); take(x, z, s); };
   for (let i = 8; i < trail.length - 14; i += 12 + ((R() * 16) | 0)) { const p = trail[i], sd = R() < 0.5 ? -1 : 1, s = 0.3 + R() * 0.45, off = sd * (TW / 2 + 1.2 + s + R() * 0.8), x = p.x - p.tz * off, z = p.z + p.tx * off; if (clear(x, z, s + 0.2) && trailDist(x, z) > TW / 2 + s + 0.9 && clearAt(x, z) < 0.05 && !kickRoom(x, z, s + 0.8) && offBerm(x, z)) rock(x, z, s); }
   for (let i = 0; i < creek.length; i += 2) for (const sd of [-1, 1]) if (R() < 0.62) { const p = creek[i], s = 0.22 + R() * 0.5, off = sd * (1.9 + R() * 0.7), x = p.x - p.tz * off, z = p.z + p.tx * off; if (trailDist(x, z) > TW / 2 + s + 1.1 && offBerm(x, z) && !kickRoom(x, z, 1.6 + s) && x > N.wx0 && x < N.wx1) rock(x, z, s, s > 0.36); }
   for (let k = 0; k < 90; k++) { const x = N.x0 + 6 + R() * 146, z = -141 - R() * 90, e = pit(x, z); if (ringDist(x, z) < RW / 2 + 1.5 || lineDist(x, z) < LW / 2 + 1.6 || !offBerm(x, z, 1.6) || climbs.some((c) => { const u = (x - c.x) * c.tx + (z - c.z) * c.tz; return u > -26 && u < c.l + 9 && Math.abs(-(x - c.x) * c.tz + (z - c.z) * c.tx) < 5.8; }) || Math.hypot((x - pond.x) / pond.rx, (z - pond.z) / pond.rz) < 1.1 || piles.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + 2) || Math.hypot(x + 39, z + 189.5) < 8 || (z < -186 && Math.abs(x + 2) < 14) || !clear(x, z, 1)) continue; if (Math.abs(groundN(x + 0.9, z) - groundN(x - 0.9, z)) + Math.abs(groundN(x, z + 0.9) - groundN(x, z - 0.9)) > 1.1) continue; if (e > -5 || R() < 0.2) rock(x, z, 0.4 + R() * (e > -2 ? 1.0 : 0.5)); }
@@ -204,7 +206,7 @@ export function init({ circle, box, line, prop }) {
   for (let z = -30; z > N.gateZ + 1; z -= 1.9) for (const x of [N.wx0 - 0.6, N.wx1 + 0.6]) bushes.push({ x: x + (R() - 0.5) * 0.8, z, s: 1.5 + R() * 0.8, a: R() * 6.28, c: R() * 0.6, wall: true });
   for (let k = 0; k < 400 && saplings.length < 46; k++) { const near = R() < 0.6, p = trail[(R() * trail.length) | 0], off = (R() < 0.5 ? -1 : 1) * (TW / 2 + 0.9 + R() * 2.4), x = near ? p.x - p.tz * off : N.wx0 + 4 + R() * 96, z = near ? p.z + p.tx * off : -32 - R() * 98; if (z > -30 || z < N.gateZ + 3 || trailDist(x, z) < TW / 2 + 0.7 || clearAt(x, z) > 0.02 || kickRoom(x, z, 0.5) || !offBerm(x, z, 0.5) || creekDist(x, z) < 2.1 || !clear(x, z, 0.5)) continue; saplings.push({ x, z, s: 0.8 + R() * 0.5, a: R() * 6.28 }); take(x, z, 0.5); }
   // loose rocks on the quarry floor, that clatter off
-  for (let k = 0, n = 0; k < 200 && n < 34; k++) { const a = R() * 6.28, q = Math.sqrt(R()) * 0.93, x = Q.x + Math.cos(a) * Q.a * q, z = Q.z + Math.sin(a) * Q.b * q; if (Math.hypot((x - pond.x) / pond.rx, (z - pond.z) / pond.rz) < 1.3 || piles.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + 0.6) || climbs.some((c) => { const u = (x - c.x) * c.tx + (z - c.z) * c.tz; return u > -24 && u < 5 && Math.abs(-(x - c.x) * c.tz + (z - c.z) * c.tx) < 3; }) || lineDist(x, z) < LW / 2 + 0.7 || ringDist(x, z) < 2 || !offBerm(x, z) || !clear(x, z, 0.4)) continue; const a2 = R() * 6; if (!inLane(x, z)) prop('stone', x, z, a2); n++; }
+  for (let k = 0, n = 0; k < 200 && n < 34; k++) { const a = R() * 6.28, q = Math.sqrt(R()) * 0.93, x = Q.x + Math.cos(a) * Q.a * q, z = Q.z + Math.sin(a) * Q.b * q; if (Math.hypot((x - pond.x) / pond.rx, (z - pond.z) / pond.rz) < 1.3 || piles.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + 0.6) || climbs.some((c) => { const u = (x - c.x) * c.tx + (z - c.z) * c.tz; return u > -24 && u < 5 && Math.abs(-(x - c.x) * c.tz + (z - c.z) * c.tx) < 3; }) || lineDist(x, z) < LW / 2 + 0.7 || ringDist(x, z) < 2 || !offBerm(x, z) || !clear(x, z, 0.4)) continue; const a2 = R() * 6; if (!inLane(x, z) && !keepOff(x, z)) prop('stone', x, z, a2); n++; }
   // the gate and its sign, the chain-link fence, the edges of the world
   for (const s of [-1, 1]) prop('gate', gate.x + s * 1.34, gate.z, 0); prop('sign', gate.x - 0.2, gate.z + 0.12, 0);
 for (const [a, b] of [[N.x0 + 2, gate.x - gate.w / 2], [gate.x + gate.w / 2, N.x1 - 2]]) for (let n = Math.round((b - a) / 3), k = 0; k < n; k++) prop('link', a + (b - a) * (k + 0.5) / n, gate.z, 0, { sx: (b - a) / n / 3 });

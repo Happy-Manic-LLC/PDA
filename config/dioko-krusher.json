@@ -44,6 +44,7 @@
     "circles": { "face": "shock", "secs": 2, "say": ["FOLLOW — THAT — NOTHING —", "WHERE — IS — IT —", "ROUND — AND — ROUND —"] },
     "bogged": { "face": "loading", "say": ["THIS — IS — MY — HOUSE — NOW —", "WHEELS — YES — GO — NO —"] },
     "out": { "face": "out", "secs": 60, "voice": "reaction" },
+    "leaving": { "face": "smug", "secs": 4, "voice": "taunt", "say": ["BYE — FRIEND — BYE —", "BATTERY — LOW — YOU — WIN —", "I — HAVE — A — THING —"] },
     "reboot": { "face": "loading", "secs": 2.2, "say": ["REBOOTING —"] },
     "back": { "face": "angry", "secs": 3, "say": ["I — AM — FINE —", "WHERE — WERE — WE —", "NEW — NEMESIS — SAVED —"] }
   },

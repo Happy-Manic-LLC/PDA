@@ -130,7 +130,7 @@ export function buildProps(scene, on = {}) {
     if (o.K.half) { t.set(1, 0, 0).applyQuaternion(o.q); const hf = o.K.half * (o.sp.sx || 1), s = Math.max(-hf, Math.min(hf, (k.x - px) * t.x + (k.z - pz) * t.z)); px += t.x * s; pz += t.z * s; py += t.y * s; }
     t.set(0, 1, 0).applyQuaternion(o.q); const tall = o.K.ball || Math.abs(t.y) * o.K.hy + (1 - Math.abs(t.y)) * Math.max(o.K.r, 0.03);
     if (k.y > py + tall - 0.03) return; if (tall < 0.08) { if (o.K.half && Math.hypot(k.x - px, k.z - pz) < 0.5) on.over?.(); return; }      // over it, or it is lying flat
-    const dx = px - k.x, dz = pz - k.z, lf = dx * fx + dz * fz, lr = -dx * fz + dz * fx, HL = big ? 2.75 : 0.84, HW = big ? 1.76 : 0.6;
+    const dx = px - k.x, dz = pz - k.z, lf = dx * fx + dz * fz, lr = -dx * fz + dz * fx, HL = k.hl ?? (big ? 2.75 : 0.84), HW = k.hw ?? (big ? 1.76 : 0.6);
     const cf = Math.max(-HL, Math.min(HL, lf)), cr = Math.max(-HW, Math.min(HW, lr)); let ef = lf - cf, er = lr - cr, d = Math.hypot(ef, er), depth;
     if (d >= o.K.r) return;
     if (d > 1e-5) { ef /= d; er /= d; depth = o.K.r - d; } else { const qf = HL - Math.abs(lf), qr = HW - Math.abs(lr); if (qf < qr) { ef = Math.sign(lf) || 1; er = 0; depth = qf + o.K.r; } else { ef = 0; er = Math.sign(lr) || 1; depth = qr + o.K.r; } }
