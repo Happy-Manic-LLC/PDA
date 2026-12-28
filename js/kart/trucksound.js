@@ -45,8 +45,10 @@ export function buildTruckSound({ ac, out, motor, noise, hiss, tone, T, file, cu
       if (on && d.gas > 0.6 && d.revs > 0.42) armed = Math.min(1, armed + dt * 2.5); else if (on && d.gas < 0.15 && armed > 0.35) { const v = clamp(armed * (0.35 + revs * 0.7)); crackle(v * E * (play1('tCrackle', 0.3 + 0.3 * v, 0.98, 0.3) ? 0.7 : 1)); armed = 0; } else if (d.gas < 0.15) armed = 0;
       // a stab of the throttle when you get back on it at low revs
       still = on && d.gas < 0.15 ? still + dt : d.gas > 0.5 ? 0 : still; if (on && d.gas > 0.5 && load < 0.4 && revs < 0.4 && was > 0.25 && now() > stabAt) { stabAt = now() + 1.2; play1('tStab', 0.5, 1, 0.35); } was = still;
-      pitch = (0.62 + 0.86 * Math.pow(clamp(revs, 0, 1.3), 1.1)) * (1 + 0.1 * boost);
-      const r = (0.5 + 2.05 * Math.pow(clamp(revs, 0, 1.3), 1.15)) * (1 + 0.13 * boost), v = on ? (0.62 + 0.2 * load + 0.12 * revs + 0.16 * boost) * E * K : 0;
+      // leaning on a wall, or on a pile with its wheels slipping: the revs are dragged down and it beats against it
+      const lab = on ? d.labour || 0 : 0, lug = lab * (0.13 + 0.05 * Math.sin(now() * 23) + 0.03 * Math.sin(now() * 37));
+      pitch = (1 - lug) * (0.62 + 0.86 * Math.pow(clamp(revs, 0, 1.3), 1.1)) * (1 + 0.1 * boost);
+      const r = (1 - lug) * (0.5 + 2.05 * Math.pow(clamp(revs, 0, 1.3), 1.15)) * (1 + 0.13 * boost), v = on ? (0.62 + 0.2 * load + 0.12 * revs + 0.16 * boost + 0.16 * lab) * E * K : 0;
       to(soft.s.playbackRate, r, 0.03); to(hard.s.playbackRate, r, 0.03); const x = clamp(load * 0.75 + revs * 0.25); to(soft.g.gain, Math.cos(x * 1.45)); to(hard.g.gain, Math.sin(x * 1.45) * 0.92); to(bus.gain, using() ? 0 : v, on ? 0.05 : 0.09);
       if (rec) { to(rec.rate, pitch, 0.03); to(rec.lo, Math.cos(x * 1.5)); to(rec.hi, Math.sin(x * 1.5)); to(rec.g, using() ? v * REC : 0, on ? 0.05 : 0.09); to(body.frequency, 1500 + load * 2600 + revs * 2200 + boost * 2500, 0.08); } to(tame.frequency, 760 + load * 1300 + revs * 1500 + boost * 1400, 0.08);
       const wf = 340 + 1500 * Math.pow(clamp(revs, 0, 1.2), 1.1) + 260 * boost, wg = on ? (0.012 + 0.05 * load * (0.3 + revs)) * S.turbo * K : 0; to(w1.f, wf, 0.04); to(w1.g, wg); to(w2.f, wf * 2.01); to(w2.g, wg * 0.4);

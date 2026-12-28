@@ -4,7 +4,13 @@
 // ceiling, the roof, and rooms with furniture. It is still one mesh and one draw call. A piece that breaks off is moved by
 // writing its corners into that mesh, so what flies about and ends up on the floor is the very wall you hit.
 // What stops you is a row of short colliders, one per 1.3 m of wall (a "bay"); each opens when it gives way, and then the
-// kart can drive in too. A roof stays up as long as some wall within reach holds it. The chimney goes only if you hit it hard.
+// kart can drive in too. A roof stays up as long as some wall within reach holds it, sags first, and comes down whole
+// once enough of the walls are gone.
+// A wall never throws you back. How fast you come at it decides how much it takes out of you (loseSlow, loseMedium and
+// loseFast in tune.js): crawling, it buckles, tears and lets you grind through; flat out, it bursts.
+// What lies about afterwards is solid. Every big piece is a box the truck's wheels climb and its chassis can sit on
+// (rubble, below; truckdrive.js does the climbing). It gives way slowly under weight and a spinning wheel. The small bits
+// are kicked about, and once they have lain there a while they are swept into low heaps, the oldest first.
 import * as THREE from 'three';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), rnd = (a = 1) => (Math.random() - 0.5) * 2 * a, TH = 0.16;
@@ -14,10 +20,10 @@ const REACH = 3.1;                                         // how far (m) a bit 
 // every collider a house needs, made with the rest of the world's (world.js calls this once per house)
 export function planHouse(o, box) {
   const w = o.x1 - o.x0, d = o.z1 - o.z0, n = Math.max(2, Math.round(w / 4.4)), bays = [], runs = [];
-  const run = (x0, z0, x1, z1, nx, nz, inner, solid) => { const l = Math.hypot(x1 - x0, z1 - z0), k = Math.max(1, Math.round(l / 1.32)), r = { x0, z0, x1, z1, nx, nz, l, inner, solid, bays: [] }; for (let i = 0; i < k; i++) { const t = (i + 0.5) / k, b = { house: o, open: false, solid, inner, x: x0 + (x1 - x0) * t, z: z0 + (z1 - z0) * t, half: l / k / 2, strain: 0 }; r.bays.push(b); bays.push(b); const c = box(b.x - nx * 0.14, b.z - nz * 0.14, nx ? 0.14 : b.half, nx ? b.half : 0.14, 0, 'wall', o.H + 0.3); c.bay = b; } runs.push(r); };
+  const run = (x0, z0, x1, z1, nx, nz, inner, solid) => { const l = Math.hypot(x1 - x0, z1 - z0), k = Math.max(1, Math.round(l / 1.32)), r = { x0, z0, x1, z1, nx, nz, l, inner, solid, bays: [] }; for (let i = 0; i < k; i++) { const t = (i + 0.5) / k, b = { house: o, run: r, end: i === 0 || i === k - 1, open: false, solid, inner, x: x0 + (x1 - x0) * t, z: z0 + (z1 - z0) * t, half: l / k / 2, push: 0, bend: 0 }; r.bays.push(b); bays.push(b); const c = box(b.x - nx * 0.14, b.z - nz * 0.14, nx ? 0.14 : b.half, nx ? b.half : 0.14, 0, 'wall', o.H + 0.3); c.bay = b; } runs.push(r); };
   run(o.x0, o.z1, o.x1, o.z1, 0, 1, false, false); run(o.x0, o.z0, o.x1, o.z0, 0, -1, false, false); run(o.x0, o.z0, o.x0, o.z1, -1, 0, false, false); run(o.x1, o.z0, o.x1, o.z1, 1, 0, false, !!o.solidEnd);
   o.rooms = []; for (let i = 0; i < n; i++) o.rooms.push([o.x0 + w * i / n, o.x0 + w * (i + 1) / n]); for (let i = 1; i < n; i++) run(o.x0 + w * i / n, o.z0 + TH, o.x0 + w * i / n, o.z1 - TH, 1, 0, true, false);
-  o.chimney = { x: (o.x0 + o.x1) / 2 - w * 0.2, z: (o.z0 + o.z1) / 2 - d * 0.1 }; o.stack = { house: o, open: false, stack: true, x: o.chimney.x, z: o.chimney.z, strain: 0 }; box(o.chimney.x, o.chimney.z, 0.5, 0.5, 0, 'wall', o.H + 3).bay = o.stack; Object.assign(o, { bays, runs, hurt: false, model: null });
+  o.chimney = { x: (o.x0 + o.x1) / 2 - w * 0.2, z: (o.z0 + o.z1) / 2 - d * 0.1 }; o.stack = { house: o, open: false, stack: true, x: o.chimney.x, z: o.chimney.z, push: 0, bend: 0 }; o.stack.run = o.stack; box(o.chimney.x, o.chimney.z, 0.5, 0.5, 0, 'wall', o.H + 3).bay = o.stack; Object.assign(o, { bays, runs, hurt: false, model: null });
 }
 
 // ---------------------------------------------------------------- the house in pieces
@@ -35,16 +41,18 @@ function pieces(o) {
   for (const r of o.runs) {
     const cols = r.bays.length * 2, cw = r.l / cols, dx = (r.x1 - r.x0) / r.l, dz = (r.z1 - r.z0) / r.l, rows = 4, ch = H / rows;
     const at = (s, out) => [r.x0 + dx * s - r.nx * (TH / 2) + r.nx * out, r.z0 + dz * s - r.nz * (TH / 2) + r.nz * out], size = (l, t) => [dx ? l : t, dx ? t : l];
+    const square = (i, j) => {
+      const s = (i + 0.5) * cw, [x, z] = at(s, 0), [sx, sz] = size(cw, TH), y = (j + 0.5) * ch; box(sx, ch, sz, r.inner ? PLASTER : wall, x, y, z);
+      const face = (out, hex, h0, h1, nx, nz) => { const [px, pz] = at(s, out), a = [px - dx * cw / 2, h0, pz - dz * cw / 2], b = [px + dx * cw / 2, h0, pz + dz * cw / 2], c = [b[0], h1, b[2]], e = [a[0], h1, a[2]]; (dx * nz - dz * nx > 0) ? quad(a, b, c, e, [nx, 0, nz], hex) : quad(b, a, e, c, [nx, 0, nz], hex); };
+      if (o.brick && !r.inner) for (let q = 0.15; q < H; q += 0.16) if (q > y - ch / 2 && q <= y + ch / 2) face(TH / 2 + 0.005, '#7f493c', q - 0.006, q + 0.006, r.nx, r.nz);
+      face(-TH / 2 - 0.004, paper(x - r.nx * 0.3), y - ch / 2, y + ch / 2, -r.nx, -r.nz); if (r.inner) face(TH / 2 + 0.004, paper(x + r.nx * 0.3), y - ch / 2, y + ch / 2, r.nx, r.nz);
+    };
     for (let i = 0; i < cols; i++) {
-      const bay = r.bays[i >> 1], s = (i + 0.5) * cw, [x, z] = at(s, 0), [sx, sz] = size(cw, TH);
-      for (let j = 0; j < rows; j++) {
-        const y = (j + 0.5) * ch; begin('wall', { bay, low: j < 2, brick: !!o.brick && !r.inner }); box(sx, ch, sz, r.inner ? PLASTER : wall, x, y, z);
-        const face = (out, hex, h0, h1, nx, nz) => { const [px, pz] = at(s, out), a = [px - dx * cw / 2, h0, pz - dz * cw / 2], b = [px + dx * cw / 2, h0, pz + dz * cw / 2], c = [b[0], h1, b[2]], e = [a[0], h1, a[2]]; (dx * nz - dz * nx > 0) ? quad(a, b, c, e, [nx, 0, nz], hex) : quad(b, a, e, c, [nx, 0, nz], hex); };
-        if (o.brick && !r.inner) for (let q = 0.15; q < H; q += 0.16) if (q > y - ch / 2 && q <= y + ch / 2) face(TH / 2 + 0.005, '#7f493c', q - 0.006, q + 0.006, r.nx, r.nz);
-        face(-TH / 2 - 0.004, paper(x - r.nx * 0.3), y - ch / 2, y + ch / 2, -r.nx, -r.nz); if (r.inner) face(TH / 2 + 0.004, paper(x + r.nx * 0.3), y - ch / 2, y + ch / 2, r.nx, r.nz);
-        end();
-      }
-      if (i % 2 === 0) { const [ux, uz] = at(i * cw + 0.05, 0), [a, b] = size(0.09, 0.1); one('stud', { bay }, a, H - 0.02, b, WOOD, ux, H / 2, uz); }
+      const bay = r.bays[i >> 1], brick = !!o.brick && !r.inner;
+      // half of the wall comes away in slabs of four squares, the rest square by square; loose bricks and lumps of plaster are inside it, out of sight
+      if (i % 2 === 0) for (const j of [0, 2]) { if (Math.random() < 0.55) { begin('wall', { bay, low: j === 0, brick }); for (const u of [0, 1]) for (const v of [0, 1]) square(i + u, j + v); end(); } else for (const u of [0, 1]) for (const v of [0, 1]) { begin('wall', { bay, low: j === 0, brick }); square(i + u, j + v); end(); } }
+      if (i % 2 === 0) for (let q = 0; q < (r.inner ? 2 : brick ? 5 : 3); q++) { const [x, z] = at((i + 0.3 + Math.random() * 1.4) * cw, 0), hard = brick && q < 4, [a, b] = size(hard ? 0.25 : 0.22 + Math.random() * 0.2, hard ? 0.11 : 0.07); one('bit', { bay, small: true, brick: hard }, a, hard ? 0.09 : 0.16 + Math.random() * 0.16, b, hard ? '#95574a' : q % 2 ? PLASTER : wall, x, 0.4 + Math.random() * (H - 0.8), z); }
+      if (i % 2 === 0) { const [ux, uz] = at(i * cw + 0.05, 0), [a, b] = size(0.09, 0.1); one('stud', { bay }, a + 0.02, H - 0.02, b + 0.02, WOOD, ux, H / 2, uz); }
       if (!r.inner && i % 2 === 0) { const [fx, fz] = at((i + 1) * cw, 0), [a, b] = size(cw * 2, TH + 0.05); one('base', { bay }, a + 0.02, 0.245, b, '#8f8a84', fx, 0.1225, fz); }
     }
   }
@@ -61,16 +69,21 @@ function pieces(o) {
   const tri = (a, b, c, hex) => { const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2]; let n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]; const l = Math.hypot(...n) || 1; n = n.map((q) => q / l); col.set(hex); for (const p of [a, b, c]) { P.push(...p); N.push(...n); C.push(col.r, col.g, col.b); } };
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
     const x0 = mx - W2 + W2 * 2 * i / nx, x1 = mx - W2 + W2 * 2 * (i + 1) / nx, z0 = mz - D2 + D2 * 2 * j / nz, z1 = mz - D2 + D2 * 2 * (j + 1) / nz, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, stack = Math.abs(cx - o.chimney.x) < 0.75 && Math.abs(cz - o.chimney.z) < 0.75;
-    one('ceil', { top: true, keep: stack }, x1 - x0, 0.14, z1 - z0, '#f1eee6', cx, H + 0.02, cz);
-    begin('roof', { top: true, keep: stack }); const low = (p) => [p[0], Math.max(base, p[1] - 0.12), p[2]];
+    one('ceil', { loft: true, keep: stack }, x1 - x0, 0.14, z1 - z0, '#f1eee6', cx, H + 0.02, cz);
+    begin('roof', { loft: true, keep: stack }); const low = (p) => [p[0], Math.max(base, p[1] - 0.12), p[2]];
     for (let k = 0; k < 4; k++) { let poly = [[x0, z0], [x0, z1], [x1, z1], [x1, z0]]; for (let q = 0; q < 4; q++) if (q !== k) poly = cut(poly, (p) => F[q](p[0], p[1]) - F[k](p[0], p[1]) + (q < k ? -1e-7 : 0)); if (poly.length < 3) continue; const v = poly.map((p) => [p[0], y(k, p[0], p[1]), p[1]]); for (let q = 1; q < v.length - 1; q++) { tri(v[0], v[q], v[q + 1], o.roof); tri(low(v[0]), low(v[q + 1]), low(v[q]), '#a07a4c'); }
       v.forEach((p, q) => { const r = v[(q + 1) % v.length], edge = (Math.abs(p[0] - r[0]) < 1e-6 && (Math.abs(p[0] - x0) < 1e-6 || Math.abs(p[0] - x1) < 1e-6)) || (Math.abs(p[2] - r[2]) < 1e-6 && (Math.abs(p[2] - z0) < 1e-6 || Math.abs(p[2] - z1) < 1e-6)); if (edge) { tri(p, low(p), low(r), '#8a6a42'); tri(p, low(r), r, '#8a6a42'); } }); }
     end();
   }
+  // ---- beams across, up in the loft: nobody sees them until they are in the way
+  for (let x = o.x0 + 1; x < o.x1 - 0.6; x += 2.1) for (const s of [-1, 1]) one('beam', { loft: true }, 0.2, 0.24, d / 2 - 0.3, '#a67c49', x, H + 0.2, mz + s * d / 4);
   // ---- what never moves: the floor
   begin('fixed', { fixed: true }); box(w - 0.3, 0.05, d - 0.3, '#a9825a', mx, 0.03, mz); for (let x = o.x0 + 0.6; x < o.x1 - 0.3; x += 0.6) box(0.02, 0.052, d - 0.3, '#8c6942', x, 0.031, mz); end();
   // ---- the chimney, in blocks, all the way down to its fireplace
   const br = o.brick ? '#9c4634' : '#8b7f76', { x: hx, z: hz } = o.chimney; const top = H + 3.25, nb = 7; for (let i = 0; i < nb; i++) { begin('stack', { bay: o.stack, low: i < 2, order: i, brick: true }); box(0.9, top / nb, 0.9, br, hx, (i + 0.5) * top / nb, hz); if (i === 0) box(0.6, 0.6, 0.02, '#1c1613', hx, 0.42, hz + o.side * 0.455); if (i === 1) box(1.1, 0.1, 0.3, '#f1eee6', hx, 1.2, hz + o.side * 0.52); end(); }
+  for (let i = 0; i < 26; i++) one('bit', { bay: o.stack, small: true, brick: true }, 0.26, 0.1, 0.13, br, hx + rnd(0.28), 0.4 + Math.random() * 2.6, hz + rnd(0.28));
+  // ---- the heaps small bits are swept into: under the floor until they are wanted
+  for (let i = 0; i < 14; i++) { begin('pile', { fixed: true, pile: true, n: 0 }); const ring = [], hue = ['#b9ab95', '#a08b70', o.brick ? '#9a6a5a' : '#c9beaa']; for (let q = 0; q < 9; q++) { const a = q / 9 * 6.283, r = 0.85 + Math.random() * 0.3; ring.push([Math.cos(a) * r, 0, Math.sin(a) * r], [Math.cos(a + 0.3) * r * 0.55, 0.6 + Math.random() * 0.25, Math.sin(a + 0.3) * r * 0.55]); } const tip = [rnd(0.15), 1, rnd(0.15)], put = (p) => [mx + p[0], p[1] - 9, mz + p[2]]; for (let q = 0; q < 9; q++) { const a = put(ring[q * 2]), b = put(ring[q * 2 + 1]), c = put(ring[(q * 2 + 2) % 18]), e = put(ring[(q * 2 + 3) % 18]); tri(a, b, c, hue[q % 3]); tri(c, b, e, hue[(q + 1) % 3]); tri(b, put(tip), e, hue[(q + 2) % 3]); } end(); }
   // ---- the rooms
   o.rooms.forEach(([a, b], i) => { const c = (a + b) / 2, k = (i + (o.i || 0)) % 4, f = o.side, L = (kind, x, z, draw, more) => { begin('thing', { name: kind, ...more }); draw(x, z); end(); };
     if (k === 0) { L('sofa', c - 0.6, mz + f * 1.6, (x, z) => { box(2, 0.42, 0.85, '#b5473c', x, 0.3, z); box(2, 0.55, 0.25, '#a33b31', x, 0.72, z + f * 0.35); for (const s of [-1, 1]) box(0.22, 0.62, 0.85, '#a33b31', x + s * 1.02, 0.4, z); }); L('tv', c - 0.6, mz - f * 1.5, (x, z) => { box(1.3, 0.5, 0.45, '#7a5432', x, 0.3, z); box(1.05, 0.8, 0.5, '#2b2521', x, 0.96, z); box(0.8, 0.58, 0.02, '#7fa8b5', x, 0.98, z + f * 0.26); }); L('lamp', c + 1.2, mz + f * 2.1, (x, z) => { box(0.3, 0.06, 0.3, '#4b4038', x, 0.08, z); box(0.05, 1.4, 0.05, '#4b4038', x, 0.8, z); box(0.46, 0.36, 0.46, '#f3d98c', x, 1.6, z); }); }
@@ -85,69 +98,173 @@ export function windowBoxes(box, o, x, f, s, shutters) { const y = o.H * 0.55; b
 export function doorBoxes(box, x, f, s, slider) { if (slider) { box(2.2, 2.15, 0.08, '#f4f1ea', x, 1.08, f + s * 0.03); for (const q of [-0.5, 0.5]) box(0.9, 1.95, 0.1, '#3a5168', x + q, 1.05, f + s * 0.05); return; } box(1.0, 2.1, 0.1, '#f6f3ec', x, 1.05, f + s * 0.04); box(0.4, 0.5, 0.12, '#3a5168', x, 1.55, f + s * 0.05); }
 
 // ---------------------------------------------------------------- breaking them
-export function buildHouses(scene, list, { T, d, mat, on }) {
-  const Q = new THREE.Quaternion(), S = new THREE.Quaternion(), A = new THREE.Vector3(), UP = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)], Y = UP[1]; let time = 0, thump = 0;
-  const near = (o, m) => d.x > o.x0 - m && d.x < o.x1 + m && d.z > o.z0 - m && d.z < o.z1 + m;
+export function buildHouses(scene, list, { T, d, mat, phone, on }) {
+  const Q = new THREE.Quaternion(), A = new THREE.Vector3(), UP = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)], Y = UP[1], BITS = phone ? 45 : 130, FLYING = phone ? 150 : 320, SOLID = phone ? 190 : 340, CELL = 0.4; let time = 0, thump = 0, bonk = 0;
+  const near = (o, m) => d.x > o.x0 - m && d.x < o.x1 + m && d.z > o.z0 - m && d.z < o.z1 + m, sst = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
   function make(o) {
     if (o.model) return; const m = pieces(o), g = new THREE.BufferGeometry(), attr = (n, a) => { const b = new THREE.BufferAttribute(a, 3); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, b); return b; };
-    m.pos = attr('position', m.P.slice()); m.nor = attr('normal', m.N.slice()); attr('color', m.C); g.boundingSphere = new THREE.Sphere(new THREE.Vector3((o.x0 + o.x1) / 2, 2, (o.z0 + o.z1) / 2), Math.hypot(o.x1 - o.x0, o.z1 - o.z0) / 2 + 14); m.mesh = new THREE.Mesh(g, mat); m.mesh.castShadow = m.mesh.receiveShadow = true; scene.add(m.mesh); m.live = []; m.check = 0; m.roofs = m.list.filter((p) => p.kind === 'ceil').length; o.model = m; o.mesh.visible = false;
+    m.pos = attr('position', m.P.slice()); m.nor = attr('normal', m.N.slice()); attr('color', m.C); g.boundingSphere = new THREE.Sphere(new THREE.Vector3((o.x0 + o.x1) / 2, 2, (o.z0 + o.z1) / 2), Math.hypot(o.x1 - o.x0, o.z1 - o.z0) / 2 + 14); m.mesh = new THREE.Mesh(g, mat); m.mesh.castShadow = m.mesh.receiveShadow = true; scene.add(m.mesh); m.check = 0; m.roofs = m.list.filter((p) => p.kind === 'ceil').length; o.model = m; o.mesh.visible = false;
+    for (const b of [...o.bays, o.stack]) b.list = []; for (const p of m.list) { p.q = new THREE.Quaternion(); p.mass = clamp(p.hx * p.hy * p.hz * 9, 0.05, 3); p.bay?.list.push(p); } m.outer = o.bays.filter((b) => !b.inner && !b.solid); m.piles = m.list.filter((p) => p.pile);
+    m.wins = m.list.filter((p) => p.kind === 'window' || p.kind === 'door'); m.x0 = o.x0 - 8; m.z0 = o.z0 - 8; m.w = Math.ceil((o.x1 - o.x0 + 16) / CELL); m.h = Math.ceil((o.z1 - o.z0 + 16) / CELL); m.F = new Float32Array(m.w * m.h); clear(m);
   }
+  const clear = (m) => { m.live = []; m.solid = []; m.bits = []; m.sag = []; m.fall = []; m.dirty = m.stale = false; m.staleAt = 0; m.a0 = 1e9; m.a1 = -1; m.F.fill(0); };
+
+  // put a piece where it says it is: p.x, y, z and its turn p.q
+  function write(M, p, sx = 1, sy = 1) {
+    const { P, N, pos, nor } = M, { x: qx, y: qy, z: qz, w: qw } = p.q, x2 = qx + qx, y2 = qy + qy, z2 = qz + qz, xx = qx * x2, xy = qx * y2, xz = qx * z2, yy = qy * y2, yz = qy * z2, zz = qz * z2, wx = qw * x2, wy = qw * y2, wz = qw * z2;
+    const m0 = 1 - yy - zz, m1 = xy - wz, m2 = xz + wy, m3 = xy + wz, m4 = 1 - xx - zz, m5 = yz - wx, m6 = xz - wy, m7 = yz + wx, m8 = 1 - xx - yy, X = pos.array, R = nor.array;
+    for (let j = p.a * 3, e = (p.a + p.n) * 3; j < e; j += 3) { const x = (P[j] - p.cx) * sx, y = (P[j + 1] - p.cy) * sy, z = (P[j + 2] - p.cz) * sx, u = N[j], v = N[j + 1], w = N[j + 2]; X[j] = p.x + m0 * x + m1 * y + m2 * z; X[j + 1] = p.y + m3 * x + m4 * y + m5 * z; X[j + 2] = p.z + m6 * x + m7 * y + m8 * z; R[j] = m0 * u + m1 * v + m2 * w; R[j + 1] = m3 * u + m4 * v + m5 * w; R[j + 2] = m6 * u + m7 * v + m8 * w; }
+    M.a0 = Math.min(M.a0, p.a); M.a1 = Math.max(M.a1, p.a + p.n);
+  }
+  const flush = (M) => { if (M.a1 < 0) return; for (const b of [M.pos, M.nor]) { let s = M.a0 * 3, e = M.a1 * 3; for (const r of b.updateRanges) { s = Math.min(s, r.start); e = Math.max(e, r.start + r.count); } b.clearUpdateRanges(); b.addUpdateRange(s, e - s); b.needsUpdate = true; } M.a0 = 1e9; M.a1 = -1; };          // (what moved while nobody was looking is still owed: three.js clears the ranges when it has drawn them)
+  const place = (p) => { if (!p.set) { p.set = true; p.x = p.cx; p.y = p.cy; p.z = p.cz; p.q.identity(); } return p; };
+  const hide = (M, p) => { place(p); p.st = 4; p.solid = false; p.y = -6; write(M, p, 0, 0); };
+
   // a piece comes loose: from now on it has a place, a turn and a speed of its own
   function loose(o, p, vx, vy, vz, spin) {
-    if (p.st === 0) { Object.assign(p, { x: p.cx, y: p.cy, z: p.cz, q: new THREE.Quaternion() }); if (p.kind === 'ceil') { o.gone = (o.gone || 0) + 1; } }
-    if (p.st !== 1) o.model.live.push(p); Object.assign(p, { st: 1, t: 0, vx, vy, vz, wx: rnd(spin), wy: rnd(spin * 0.6), wz: rnd(spin), fall: 0 }); o.hurt = true;
+    const M = o.model; place(p); if (p.st === 0 && p.kind === 'ceil') o.gone = (o.gone || 0) + 1; if (p.small && M.live.length > FLYING) { hide(M, p); return; } if (p.solid) { p.solid = false; M.stale = true; }
+    if (p.st !== 1 && p.st !== 3) M.live.push(p); Object.assign(p, { st: 1, t: 0, vx, vy, vz, wx: rnd(spin), wy: rnd(spin * 0.6), wz: rnd(spin), fall: 0, slid: 0 }); o.hurt = true;
   }
   const hit = (o, p, k = 1) => { const m = Math.max(0.6, Math.min(3, p.hx * p.hy * p.hz * 30)), v = (0.45 + Math.random() * 0.75) * k / Math.sqrt(m) * 1.1, sx = p.cx - d.x, sz = p.cz - d.z, l = Math.hypot(sx, sz) || 1, out = 1 + Math.random() * 2.2; loose(o, p, d.vx * v + sx / l * out, 1 + Math.random() * 3.4 + d.speed * 0.1, d.vz * v + sz / l * out, 7); };
 
-  // the truck pushes on one bay of a wall. true = it gives way and you go through
-  function breach(b, h, s, dt) {
-    const o = b.house, k = T.truck.wreck; if (b.solid || k <= 0) return false; if (b.open) return true; if (!o.model) make(o); const vn = -(s.vx * h.nx + s.vz * h.nz);
-    const need = b.stack ? 6.5 : 2.4;
-    if (vn < need / k) { if (vn < 0.02 && !(s.gas > 0.5 || s.pBrake > 0.5)) return false; if (b.strain === 0) on.creak(0.5); for (const q of o.bays) if (!q.open && Math.hypot(q.x - b.x, q.z - b.z) < 1.6) q.strain += dt; if (b.stack) b.strain += dt; if (b.strain < (b.stack ? 1.1 : 0.4)) return false; }
-    b.open = true; o.hurt = true; const loss = clamp((b.stack ? 0.2 : b.inner ? 0.035 : o.brick ? 0.085 : 0.07) / Math.sqrt(k), 0, 0.3); s.vx *= 1 - loss; s.vz *= 1 - loss; if (!b.inner) s.pv += rnd(0.12) + 0.05;
-    const inside = s.x > o.x0 + 0.5 && s.x < o.x1 - 0.5 && s.z > o.z0 + 0.5 && s.z < o.z1 - 0.5; let glass = false;
-    for (const p of o.model.list) { if (p.st || p.bay !== b) continue; if (b.stack) { if (p.order < 4) hit(o, p, 1.5); else p.fall = time + 0.05 + p.order * 0.05; continue; } if (p.cy - p.hy < s.y + 3.4 && Math.random() < 0.94) hit(o, p); } for (const p of o.model.list) if (!p.st && (p.kind === 'window' || p.kind === 'door') && Math.hypot(p.cx - b.x, p.cz - b.z) < 0.85 + p.hx * 0.35) { hit(o, p, 0.9); glass ||= p.glass; }
-    if (!b.stack) for (const p of o.model.list) if (p.st === 0 && p.kind === 'wall' && !p.low && !p.bay.solid && p.rag < 0.42 && Math.hypot(p.cx - b.x, p.cz - b.z) < 1.15) hit(o, p, 0.5);          // (a ragged edge)
-    on.wall({ house: o, x: b.x, z: b.z, v: Math.max(3, vn), inner: b.inner, brick: (!!o.brick && !b.inner) || b.stack, glass, vx: s.vx, vz: s.vz }); o.model.dirty = true;
-    if (!b.inner && !b.stack) { if (!o.said) { o.said = 1; on.house(o, 'in'); } else if (inside && o.said === 1 && o.enter && Math.hypot(b.x - o.enter.x, b.z - o.enter.z) > 5) { o.said = 2; on.house(o, 'through'); } if (!inside) o.enter = { x: b.x, z: b.z }; } return true;
+  // ---------------------------------------------------------------- the truck against a wall
+  // One wall is one "crossing": it takes a share of the speed you came with, spread over the couple of metres it takes to get
+  // through. X = the crossing going on now.
+  let X = null, clock = 0, body = null; const LONG = 1.9;
+  function share(v, b, boost) { const C = T.truck, a = v < 9 ? C.loseSlow + (C.loseMedium - C.loseSlow) * sst(3, 9, v) : C.loseMedium + (C.loseFast - C.loseMedium) * sst(10, 16, v), l = a + (Math.min(a, C.loseFast) - a) * boost; return clamp((b.stack ? Math.max(0.3, l * 1.4) : l * (b.inner ? 0.4 : 1)) / T.truck.wreck, 0, 0.92); }
+  // the truck pushes on one bay of a wall. true = houses.js deals with it (it never throws you back); false = it is as hard as rock
+  function breach(b, h, s) {
+    const o = b.house, k = T.truck.wreck; if (b.solid || k <= 0) return false; if (b.open) return true; if (!o.model) make(o); const vn = -(s.vx * h.nx + s.vz * h.nz); body = s;
+    if (vn <= 0) return true; const boost = d.boost > 0.5 ? 1 : 0;
+    if (!X || X.run !== b.run) X = { run: b.run, v0: Math.max(s.speed, vn), d: 0, slow: 0, lose: 0, nx: h.nx, nz: h.nz }; X.until = clock + 0.3; X.lose = Math.max(X.lose, Math.min(0.92, share(X.v0, b, boost) * (b.end && !b.inner ? 1.25 : 1)));
+    const need = (b.stack ? 0.7 : b.inner ? 0.4 : 0.62) * (1 - sst(4, 14, X.v0 + boost * 9)) / Math.sqrt(k); o.hurt = true;
+    if (h.depth > b.push) { const was = b.push; b.push = h.depth; if (b.push < need) { bend(o, b, b.push, h); for (const q of o.bays) if (q !== b && q.run === b.run && !q.open && Math.hypot(q.x - b.x, q.z - b.z) < 1.5) bend(o, q, b.push * 0.4, h); if (Math.floor(was / 0.11) !== Math.floor(b.push / 0.11)) on.crack(clamp(0.35 + b.push), b.x, b.z, !!o.brick && !b.inner || !!b.stack); } }
+    if (b.push < need) { X.slow = clock + 0.1; return true; }
+    give(o, b, s, X.v0 + boost * 6, vn); return true;
+  }
+  // a wall leaning in where it is pushed, cracks and all, before it goes
+  function bend(o, b, by, h) {
+    if (by <= b.bend) return; b.bend = by; const M = o.model, r = b.run, x = r.nx || 0, z = r.nz || 0, side = b.stack ? 0 : h.nx * x + h.nz * z > 0 ? -1 : 1, dx = b.stack ? -h.nx : x * side, dz = b.stack ? -h.nz : z * side;
+    for (const p of b.list) { if (p.st) continue; place(p); const y = p.cy, low = y < 1.2, f = low ? 0.3 + 0.7 * y / 1.2 : 1 - 0.8 * (y - 1.2) / Math.max(0.5, o.H - 1.2), n = by * Math.max(0, f) * (0.75 + p.rag * 0.5), t = by * (low ? 0.55 : -0.5) * (0.6 + p.rag * 0.9); p.x = p.cx + dx * n; p.z = p.cz + dz * n; p.q.setFromAxisAngle(A.set(dz, 0, -dx), t); if (p.kind === 'wall') p.q.multiply(Q.setFromAxisAngle(A.set(dx, 0, dz), (p.rag - 0.5) * by * 0.5)); write(M, p); }
+    if (by > 0.12) for (const p of M.wins) if (!p.st && Math.hypot(p.cx - b.x, p.cz - b.z) < 0.8 + p.hx * 0.3) { loose(o, p, dx * 1.5 + rnd(0.6), 0.5, dz * 1.5 + rnd(0.6), 3); if (p.glass) on.glass(p.cx, p.cy, p.cz, dx, dz); }
+  }
+  // and then it goes: a slow one tears and topples in front of you, a fast one bursts
+  function give(o, b, s, v, vn) {
+    b.open = true; const M = o.model, e = sst(3, 15, v), slow = v < 5, inside = s.x > o.x0 + 0.5 && s.x < o.x1 - 0.5 && s.z > o.z0 + 0.5 && s.z < o.z1 - 0.5; let glass = false; const l = Math.max(0.1, s.speed), fx = s.vx / l, fz = s.vz / l;
+    const burst = (p, k) => { if (slow) { const u = 0.5 + Math.random() * 0.9; loose(o, p, fx * u * (0.5 + p.cy * 0.7) + rnd(0.5), 0.3 + Math.random() * 0.8, fz * u * (0.5 + p.cy * 0.7) + rnd(0.5), 2.2); } else { hit(o, p, k * (0.55 + 0.55 * e)); if (e > 0.6) { p.vx += rnd(5 * e); p.vz += rnd(5 * e); p.vy += Math.random() * 3.5 * e; } } };
+    for (const p of b.list) { if (p.st) continue; if (b.stack) { if (p.small || p.order < 4) burst(p, 1.2); else later(M, p, 0.05 + p.order * 0.06); continue; } if (p.cy - p.hy < s.y + 3.4 && Math.random() < (slow ? 0.86 : 0.95)) burst(p, 1); }
+    for (const p of M.wins) if (!p.st && Math.hypot(p.cx - b.x, p.cz - b.z) < 0.85 + p.hx * 0.35) { burst(p, 0.9); glass ||= p.glass; }
+    if (!b.stack) for (const p of M.list) if (p.st === 0 && p.kind === 'wall' && !p.low && !p.bay.solid && p.rag < 0.3 + 0.25 * e && Math.hypot(p.cx - b.x, p.cz - b.z) < 1.15) burst(p, 0.5);          // (a ragged edge)
+    if (!b.inner) s.pv += 0.1 + 0.42 * Math.sin(Math.PI * clamp(e * 0.9 + 0.08)) + rnd(0.08); s.rv += rnd(b.inner ? 0.1 : 0.28);                                   // (the nose goes up over what it knocks down)
+    on.wall({ house: o, x: b.x, z: b.z, v: Math.max(2, vn), e, slow, inner: b.inner, brick: (!!o.brick && !b.inner) || !!b.stack, glass, vx: s.vx, vz: s.vz }); M.dirty = true;
+    if (!b.inner && !b.stack) { if (!o.said) { o.said = 1; on.house(o, 'in'); } else if (inside && o.said === 1 && o.enter && Math.hypot(b.x - o.enter.x, b.z - o.enter.z) > 5) { o.said = 2; on.house(o, 'through'); } if (!inside) o.enter = { x: b.x, z: b.z }; }
+  }
+
+  // ---------------------------------------------------------------- rubble: what the truck climbs over
+  // by = the big settled pieces close to it, looked up once a frame; each wheel gets its own short list out of that
+  let by = [], looked = -1; const own = [[], [], [], [], []];
+  function topOf(p, x, z) { const dx = x - p.x, dz = z - p.z; if (p.pile) { const r = Math.hypot(dx, dz) / p.r; return r < 1 ? p.top - p.hv * r * r : -99; } const u = p.ha - Math.abs(dx * p.ax + dz * p.az), v = p.hb - Math.abs(dz * p.ax - dx * p.az), e = Math.min(u, v); return e < -0.04 ? -99 : p.top - Math.max(0, 0.07 - e) * 0.9; }
+  const rubble = {
+    at: null, get any() { return by.length; },
+    // i = 0 to 3 a wheel, 4 the chassis. Then top(i, x, z) = how high the wreckage is there (-99 = none), and .at is the piece
+    round(i, x, z, r) { const l = own[i]; l.length = 0; for (const p of by) { const q = r + p.far; if ((p.x - x) ** 2 + (p.z - z) ** 2 < q * q) l.push(p); } return l.length; },
+    top(i, x, z) { let m = -99; for (const p of own[i]) { const t = topOf(p, x, z); if (t > m) { m = t; rubble.at = p; } } return m; },
+    // weight on a piece, and a tyre spinning on it: it breaks up, packs down and creeps out behind
+    grind(p, load, spin, dt, fx, fz) {
+      if (!p.solid) return; const o = p.house, W = Math.max(0.2, T.truck.debrisWeight), most = p.pile ? p.hv * 0.4 : p.hv * 1.25, k = Math.min(most - (p.dug || 0), dt * load * (0.05 + 0.2 * Math.min(1.5, Math.abs(spin) / 6)) / W * (0.4 + p.hv)); if (k > 0) { p.dug = (p.dug || 0) + k; p.top -= k; p.y -= k; }
+      if (!p.pile && Math.abs(spin) > 2) { const c = -Math.sign(spin) * Math.min(1.1, Math.abs(spin) * 0.1) * dt / (0.5 + p.mass * W); p.x += fx * c; p.z += fz * c; } if (k > 0 || Math.abs(spin) > 2) { p.moved = true; o.model.stale = true; }
+    },
+    // once a step, before the truck drives: what the walls and the big things in front take out of its speed
+    step(s, dt, push) {
+      body = s; clock += dt; s.wall = 0; const sp = Math.hypot(s.vx, s.vz);
+      if (X) {
+        if (clock > X.until && X.d > LONG) X = null; else if (clock > X.until + 2.5) X = null; else {
+          X.d += sp * dt; const goal = X.v0 * (1 - X.lose * sst(0, 1, X.d / LONG)), into = -(s.vx * X.nx + s.vz * X.nz) > 0 || clock < X.until, slowest = 1.25 * Math.min(1.4, T.truck.power / 9.5); let v = sp;
+          if (into && sp > 0.05) { if (v > goal) v = Math.max(goal, v - 70 * dt); if (push > 0.3 && clock < X.slow && v < slowest) v = Math.min(slowest, Math.max(v, sp + 4 * dt)); else if (push <= 0.3 && clock < X.slow) v = Math.max(0, v - 9 * dt); if (push > 0.3 && v < slowest * 0.8) v = Math.max(v, Math.min(sp, slowest)); s.vx *= v / sp; s.vz *= v / sp; }
+          if (into && clock < X.until) s.wall = clock < X.slow ? 1 : 0.6;
+        }
+      }
+      // too tall for a wheel: it is shoved along in front until it breaks up
+      if (!by.length || sp < 0.03) return; let most = dt * (3.6 + 0.5 * sp) * Math.max(0, T.truck.debrisWeight); const S = Math.sin(s.yaw), c = Math.cos(s.yaw), vf = s.vx * S + s.vz * c, dir = Math.sign(vf), W = Math.max(0.2, T.truck.debrisWeight);
+      for (const p of by) {
+        if (p.pile || !p.solid || p.top - s.y < 0.5) continue; const dx = p.x - s.x, dz = p.z - s.z, al = (dx * S + dz * c) * dir, ov = dx * c - dz * S, r = Math.min(p.ha, p.hb); if (al < 1.6 || al > 2.75 + r || Math.abs(ov) > 1.5 + r) continue;
+        const go = Math.abs(vf) * dt, lose = Math.min(sp * 0.9, most, dt * (1 + 2.5 * p.mass) * W); most -= lose; p.x += S * dir * go; p.z += c * dir * go; const w = Math.sign(ov || 1) * go * 0.35; p.x += c * w; p.z -= S * w; p.shoved = (p.shoved || 0) + go + (push > 0.3 ? dt * 0.5 / W : 0); s.vx *= 1 - lose / sp; s.vz *= 1 - lose / sp; p.moved = true; p.house.model.stale = true;
+        if (p.shoved > 1.2 + p.rag * 2.2) { p.shoved = -9; const k = Math.max(0, p.top - s.y - 0.34 - p.rag * 0.15); p.top -= k; p.y -= k; p.dug = (p.dug || 0) + k; on.crunch(clamp(0.4 + p.mass * 0.4), p.x, p.top, p.z, p); } else if (time > thump) { thump = time + 0.16; on.crunch(0.25 + 0.2 * p.mass, p.x, p.y, p.z, p); }
+      }
+    },
+  };
+  function look() {
+    by.length = 0; if (!d.big) return; for (const o of list) { const M = o.model; if (!M || !o.hurt || !near(o, 13)) continue; for (const p of M.solid) if (p.solid && Math.abs(p.x - d.x) < 5 && Math.abs(p.z - d.z) < 5) by.push(p); }
+  }
+  // the pile a falling piece lands on: a grid of heights over the house and round it
+  const cell = (M, x, z) => { const i = ((x - M.x0) / CELL) | 0, j = ((z - M.z0) / CELL) | 0; return i < 0 || j < 0 || i >= M.w || j >= M.h ? -1 : j * M.w + i; }, piled = (M, x, z) => { const i = cell(M, x, z); return i < 0 ? 0 : M.F[i]; };
+  function raise(M, p) { const g = on.ground(p.x, p.z), h = p.top - g, r = p.pile ? p.r * 0.8 : p.far; for (let x = p.x - r; x <= p.x + r; x += CELL) for (let z = p.z - r; z <= p.z + r; z += CELL) { const i = cell(M, x, z); if (i < 0 || M.F[i] >= h) continue; const cx = M.x0 + ((i % M.w) + 0.5) * CELL, cz = M.z0 + (((i / M.w) | 0) + 0.5) * CELL; if (topOf(p, cx, cz) > -9) M.F[i] = h; } }
+  // down at last: how it lies, how big it is that way up
+  function settle(o, p) {
+    const M = o.model; p.st = 2; p.t = time; p.house = o; if (p.small) { M.bits.push(p); return; }
+    const e = [p.hx, p.hy, p.hz], k = p.k, a = (k + 1) % 3, b = (k + 2) % 3; A.copy(UP[a]).applyQuaternion(p.q); const l = Math.hypot(A.x, A.z) || 1; p.ax = A.x / l; p.az = A.z / l; p.ha = e[a]; p.hb = e[b]; p.hv = e[k]; p.far = Math.hypot(p.ha, p.hb); p.top = p.y + p.hv; p.dug = p.shoved = 0; p.solid = true; M.solid.push(p); raise(M, p);
+  }
+  // small bits are swept into low heaps: the oldest first, and never the ones under your nose
+  function sweep(o) {
+    const M = o.model; let n = 0; if (M.solid.length > SOLID) { const p = M.solid.find((q) => q.solid && !q.pile && q.st === 2 && q.mass < 0.6 && time - q.t > 4 && Math.hypot(q.x - d.x, q.z - d.z) > 5); if (p) { M.bits.unshift(p); M.stale = true; } }
+    while (M.bits.length && n < 6) {
+      const p = M.bits[0]; if (p.st !== 2) { M.bits.shift(); continue; } const over = M.bits.length > BITS; if (!over && time - p.t < 9) break; if (!over && Math.hypot(p.x - d.x, p.z - d.z) < 5) break; M.bits.shift(); n++;
+      let h = null, q = 1.7; for (const c of M.piles) if (c.n) { const l = Math.hypot(c.x - p.x, c.z - p.z); if (l < q && c.n < 26) { q = l; h = c; } } h ||= M.piles.find((c) => !c.n); if (h && !h.n && Math.hypot(p.x - d.x, p.z - d.z) < 4) { hide(M, p); continue; }
+      if (h) { if (!h.n) { h.set = true; h.x = p.x; h.z = p.z; h.q.setFromAxisAngle(Y, Math.random() * 6.28); h.st = 2; h.house = o; h.dug = 0; } h.n++; h.r = Math.min(1.5, 0.45 + 0.06 * h.n); const t = Math.min(0.34, 0.05 + 0.014 * h.n), g = on.ground(h.x, h.z); h.hv = t; h.far = h.r; h.top = g + t; h.y = g + t * (h.hy * 0.98); write(M, h, h.r, t); if (!h.solid) { h.solid = true; M.solid.push(h); } raise(M, h); }
+      hide(M, p);
+    }
   }
 
   function touch(o, dt) {                                   // whatever is inside the outline of what you drive
-    const s = Math.sin(d.yaw), c = Math.cos(d.yaw), big = !!d.big, HW = big ? 1.85 : 0.75, HL = big ? 2.95 : 1.15, top = d.y + (big ? 3.45 : 1.2), can = big && T.truck.wreck > 0; let n = 0, tops = 0;
-    for (const p of o.model.list) {
-      if (p.fixed || p.st === 1) continue; const at = p.st ? p : { x: p.cx, y: p.cy, z: p.cz }, dx = at.x - d.x, dz = at.z - d.z, along = dx * s + dz * c, over = dx * c - dz * s; if (Math.abs(along) > HL + 2.6 || Math.abs(over) > HW + 1.2) continue;
-      if (p.st === 0) { if (!(can || p.kind === 'thing') || (p.keep && !o.stack.open) || p.bay?.solid || (p.bay && !p.bay.open && !p.top && d.y < o.H)) continue;
+    const M = o.model, s = Math.sin(d.yaw), c = Math.cos(d.yaw), big = !!d.big, HW = big ? 1.85 : 0.75, HL = big ? 2.95 : 1.15, top = d.y + (big ? 3.45 : 1.2), can = big && T.truck.wreck > 0; let n = 0, tops = 0;
+    for (const p of M.list) {
+      if (p.fixed || p.st === 1 || p.st > 2) continue; const at = p.st || p.set ? p : { x: p.cx, y: p.cy, z: p.cz }, dx = at.x - d.x, dz = at.z - d.z, along = dx * s + dz * c, over = dx * c - dz * s; if (Math.abs(along) > HL + 2.6 || Math.abs(over) > HW + 1.2) continue;
+      if (p.st === 0) { if (!(can || p.kind === 'thing') || (p.keep && !o.stack.open) || p.bay?.solid || (p.bay && !p.bay.open && !p.loft && d.y < o.H)) continue;
         // the roof over it goes too, however high, a little ahead and well behind: or you would see nothing but shingles
-        if (p.top) { if (along < HL + 0.7 + p.rag * 0.8 && along > -HL - 2.4 && Math.abs(over) < HW + p.rag * 0.95 && p.cy + p.hy > d.y + 0.25) { hit(o, p, 0.75); if (p.kind === 'roof') p.vy += 1.5 + Math.random() * 2.5; n++; tops++; } continue; }
-        const rx = Math.min(0.5, p.hx), rz = Math.min(0.5, p.hz); if (Math.abs(along) < HL + (p.kind === 'thing' ? rz : 0.15) && Math.abs(over) < HW + (p.kind === 'thing' ? rx : 0.1) && p.cy - p.hy < top && p.cy + p.hy > d.y + 0.25) { if (p.kind === 'thing' && !big && d.speed < 1.5) continue; hit(o, p, p.kind === 'thing' ? 1 : 0.6); n++; if (p.kind === 'thing') on.thing(p, d.speed); } }
-      else if (p.st === 2 && time > p.t + 0.5 && d.speed > 3 && Math.abs(along) < HL && Math.abs(over) < HW && d.y < 1 && n < 10) { n++; loose(o, p, d.vx * (0.3 + Math.random() * 0.5) + rnd(1.5), 0.8 + Math.random() * 1.8, d.vz * (0.3 + Math.random() * 0.5) + rnd(1.5), 5); }
+        if (p.loft) { if (along < HL + 0.7 + p.rag * 0.8 && along > -HL - 2.4 && Math.abs(over) < HW + p.rag * 0.95 && p.cy + p.hy > d.y + 0.25) { const q = clamp(d.speed / 9); hit(o, p, 0.75); p.vy *= 0.25 + 0.75 * q; if (p.kind === 'roof') p.vy += (1.5 + Math.random() * 2.5) * q; n++; tops++; } continue; }
+        const rx = Math.min(0.5, p.hx), rz = Math.min(0.5, p.hz); if (Math.abs(along) < HL + (p.kind === 'thing' ? rz : 0.15) && Math.abs(over) < HW + (p.kind === 'thing' ? rx : 0.1) && p.cy - p.hy < top && p.cy + p.hy > d.y + 0.25) { if (p.kind === 'thing' && !big && d.speed < 1.5) continue; hit(o, p, p.kind === 'thing' ? 1 : 0.6); n++; if (p.kind === 'thing') { on.thing(p, d.speed); const k = 1 - Math.min(0.12, 0.05 * p.mass * T.truck.debrisWeight); d.vx *= k; d.vz *= k; } } }
+      // on the floor already. The bits scatter; a square of wall may still fly if you are quick; the rest you have to climb
+      else if (time > p.t + 0.5 && d.speed > (p.small ? 1.2 : big ? 7 : 3) && Math.abs(along) < HL && Math.abs(over) < HW && Math.abs(d.y - p.y) < 1 && n < 10 && (p.small || (p.mass < 0.5 && (!big || Math.random() < dt * 5)))) { n++; loose(o, p, d.vx * (0.3 + Math.random() * 0.5) + rnd(1.5), 0.8 + Math.random() * 1.8, d.vz * (0.3 + Math.random() * 0.5) + rnd(1.5), 5); }
+      // the kart is not that tall: it bumps into anything it cannot roll over
+      else if (!big && p.solid && !p.pile && p.top - d.y > 0.32 && !d.air) { const u = dx * p.ax + dz * p.az, v = dz * p.ax - dx * p.az, pu = p.ha + 0.6 - Math.abs(u), pv = p.hb + 0.6 - Math.abs(v); if (pu > 0 && pv > 0) { let nx, nz, q; if (pu < pv) { q = pu; nx = -Math.sign(u) * p.ax; nz = -Math.sign(u) * p.az; } else { q = pv; nx = Math.sign(v) * p.az; nz = -Math.sign(v) * p.ax; } d.x += nx * Math.min(q, 0.3); d.z += nz * Math.min(q, 0.3); const vn = d.vx * nx + d.vz * nz; if (vn < 0) { d.vx -= 1.2 * vn * nx; d.vz -= 1.2 * vn * nz; if (vn < -1) on.kart(-vn, p); } } }
     }
-    if (tops) { o.model.dirty = true; d.vx *= 1 - Math.min(0.05, tops * 0.006); d.vz *= 1 - Math.min(0.05, tops * 0.006); on.roof(tops, d.x + s * 1.5, d.y + 3, d.z + c * 1.5); }
+    if (tops) { M.dirty = true; const k = 1 - Math.min(0.03, tops * 0.003 * T.truck.debrisWeight); d.vx *= k; d.vz *= k; on.roof(tops, d.x + s * 1.5, d.y + 3, d.z + c * 1.5); }
   }
-  // the roof: anything too far from a wall that still stands comes down, a bit at a time
+  // ---------------------------------------------------------------- the roof: it hangs where nothing holds it, then it comes down
+  const later = (M, p, t) => { if (!p.fall) { p.fall = time + t; M.fall.push(p); } }, droop = (M, p, by) => { if (p.st || by <= (p.droop || 0)) return; if (!p.droop) { p.sg = 0; M.sag.push(p); } p.droop = by; };
   function hold(o) {
-    const up = o.bays.filter((b) => !b.open); if (!o.stack.open) up.push({ x: o.chimney.x, z: o.chimney.z, near: 1.5 }); let n = 0;
-    for (const p of o.model.list) if (p.top && p.st === 0 && !p.fall && !(p.keep && !o.stack.open)) { let ok = false; for (const b of up) if (Math.hypot(p.cx - b.x, p.cz - b.z) < (b.near || REACH)) { ok = true; break; } if (!ok) { p.fall = time + 0.12 + Math.random() * 0.9; n++; } }
-    for (const p of o.model.list) if (p.st === 0 && p.bay?.open && !p.low && p.kind === 'wall' && Math.random() < 0.5) p.fall = time + Math.random() * 1.2; if (n > 3) on.creak(1);
+    const M = o.model, up = o.bays.filter((b) => !b.open); if (!o.stack.open) up.push({ x: o.chimney.x, z: o.chimney.z, near: 1.5 }); let n = 0;
+    if (!o.falling && M.outer.filter((b) => b.open).length > M.outer.length * 0.24 - (o.stack.open ? 1 : 0)) return collapse(o);
+    for (const p of M.list) if (p.loft && p.st === 0 && !p.fall && !(p.keep && !o.stack.open)) { let m = 99; for (const b of up) m = Math.min(m, Math.hypot(p.cx - b.x, p.cz - b.z) - (b.near ? b.near - REACH : 0)); if (m > REACH) { droop(M, p, 0.25 + p.rag * 0.3); later(M, p, 0.45 + Math.random() * 0.9); n++; } else if (m > REACH * 0.62) droop(M, p, (m / REACH - 0.6) * 0.8); }
+    for (const p of M.list) if (p.st === 0 && p.bay?.open && !p.low && p.kind === 'wall' && Math.random() < 0.5) later(M, p, Math.random() * 1.2); if (n > 3) on.creak(1);
+  }
+  // too much of the wall is gone: the lot groans, sags, and falls in from where you are outwards
+  function collapse(o) {
+    const M = o.model; o.falling = true; on.collapse(o, 0); M.boom = time + 0.85;
+    for (const p of M.list) { if (p.st || p.fixed) continue; const l = Math.hypot(p.cx - d.x, p.cz - d.z); if (p.loft) { droop(M, p, 0.35 + p.rag * 0.35); later(M, p, 0.8 + l * 0.07 + Math.random() * 0.3); } else if (p.kind === 'wall' && !p.low && !p.bay.solid && Math.random() < 0.55) later(M, p, 1 + l * 0.08 + Math.random() * 0.5); }
+  }
+  function sagging(M, dt) {
+    for (let i = M.sag.length - 1; i >= 0; i--) { const p = M.sag[i]; if (p.st) { M.sag.splice(i, 1); p.droop = 0; continue; } const k = p.droop - p.sg; if (k < 0.004) { if (!p.fall) { M.sag.splice(i, 1); } continue; } p.sg += k * Math.min(1, dt * 2.6); place(p); p.y = p.cy - p.sg; p.q.setFromAxisAngle(A.set(p.rag - 0.5, 0, 0.5 - ((p.rag * 7) % 1)).normalize(), p.sg * 0.35); write(M, p); }
   }
   function move(o, dt) {
-    const M = o.model, { P, N, pos, nor } = M; let a0 = 1e9, a1 = -1;
+    const M = o.model, sy = Math.sin(d.yaw), cy = Math.cos(d.yaw);
     for (let i = M.live.length - 1; i >= 0; i--) {
-      const p = M.live[i]; p.t += dt; const rest = 0.05 + Math.min(p.hx, p.hy, p.hz), ground = p.st === 1 ? 0.05 + Math.min(0.5, (p.hx + p.hy + p.hz) * 0.36) : rest;
+      const p = M.live[i]; if (p.st === 4) { M.live.splice(i, 1); continue; } p.t += dt; const least = Math.min(p.hx, p.hy, p.hz), rest = 0.04 + least, ground = p.st === 1 ? 0.05 + Math.min(0.5, (p.hx + p.hy + p.hz) * 0.36) : rest;
       if (p.st === 1) {
         p.vy -= 13 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; const w = Math.hypot(p.wx, p.wy, p.wz); if (w > 0.01) { Q.setFromAxisAngle(A.set(p.wx / w, p.wy / w, p.wz / w), w * dt); p.q.premultiply(Q); }
         if (o.solidEnd && p.x > o.x1 - 0.3 && p.x < o.x1 + 2.5 && p.y < o.H + 0.2 && p.z > o.z0 && p.z < o.z1) { p.x = o.x1 - 0.3; p.vx = -Math.abs(p.vx) * 0.3; }          // (not through the garage's wall)
-        // off the truck's back, not through it
-        if (d.big && p.vy < 0 && p.y > d.y + 2.4 && p.y < d.y + 3.7 && Math.abs((p.x - d.x) * Math.cos(d.yaw) - (p.z - d.z) * Math.sin(d.yaw)) < 1.6 && Math.abs((p.x - d.x) * Math.sin(d.yaw) + (p.z - d.z) * Math.cos(d.yaw)) < 2.8) { const q = Math.sign((p.x - d.x) * Math.cos(d.yaw) - (p.z - d.z) * Math.sin(d.yaw)) || 1; p.vy = 1.2 + Math.random() * 1.5; p.vx = d.vx * 0.6 + Math.cos(d.yaw) * q * 3; p.vz = d.vz * 0.6 - Math.sin(d.yaw) * q * 3; }
-        const h = on.ground(p.x, p.z); if (p.y < h + ground) { p.y = h + ground; const v = -p.vy; if (v > 4 && time > thump) { thump = time + 0.07; on.land(p, v, h); } if (v > 2.2) { p.vy = v * 0.26; p.vx *= 0.55; p.vz *= 0.55; p.wx *= 0.5; p.wy *= 0.5; p.wz *= 0.5; }
-          else { p.st = 3; p.t = 0; p.from = p.q.clone(); p.y0 = p.y; const e = [p.hx, p.hy, p.hz], k = p.upright ? 1 : e.indexOf(Math.min(...e)); A.copy(UP[k]).applyQuaternion(p.q); const s = A.y < 0 && !p.upright ? -1 : 1; A.multiplyScalar(s); p.to = new THREE.Quaternion().setFromUnitVectors(A, Y).multiply(p.q); p.y1 = h + (p.upright ? 0.05 + p.hy : rest + Math.random() * 0.16); } }
-      } else { const k = clamp(p.t / 0.28), e = k * k * (3 - 2 * k); p.q.slerpQuaternions(p.from, p.to, e); p.y = p.y0 + (p.y1 - p.y0) * e; if (k >= 1) { p.st = 2; p.t = time; M.live.splice(i, 1); } }
-      const { x: qx, y: qy, z: qz, w: qw } = p.q, x2 = qx + qx, y2 = qy + qy, z2 = qz + qz, xx = qx * x2, xy = qx * y2, xz = qx * z2, yy = qy * y2, yz = qy * z2, zz = qz * z2, wx = qw * x2, wy = qw * y2, wz = qw * z2;
-      const m0 = 1 - yy - zz, m1 = xy - wz, m2 = xz + wy, m3 = xy + wz, m4 = 1 - xx - zz, m5 = yz - wx, m6 = xz - wy, m7 = yz + wx, m8 = 1 - xx - yy, X = pos.array, R = nor.array;
-      for (let j = p.a * 3, e = (p.a + p.n) * 3; j < e; j += 3) { const x = P[j] - p.cx, y = P[j + 1] - p.cy, z = P[j + 2] - p.cz, u = N[j], v = N[j + 1], w = N[j + 2]; X[j] = p.x + m0 * x + m1 * y + m2 * z; X[j + 1] = p.y + m3 * x + m4 * y + m5 * z; X[j + 2] = p.z + m6 * x + m7 * y + m8 * z; R[j] = m0 * u + m1 * v + m2 * w; R[j + 1] = m3 * u + m4 * v + m5 * w; R[j + 2] = m6 * u + m7 * v + m8 * w; }
-      a0 = Math.min(a0, p.a); a1 = Math.max(a1, p.a + p.n);
+        if (d.big) {
+          const ov = (p.x - d.x) * cy - (p.z - d.z) * sy, al = (p.x - d.x) * sy + (p.z - d.z) * cy;
+          // off the truck's back, not through it; a big one is felt
+          if (p.vy < 0 && p.y > d.y + 2.4 && p.y < d.y + 3.7 && Math.abs(ov) < 1.6 && Math.abs(al) < 2.8) { if (!p.small && p.vy < -2) { const k = Math.min(0.5, p.mass * 0.35 * T.truck.debrisWeight); d.vy -= k; d.pv -= al * k * 0.05; d.rv += ov * k * 0.12; d.vx *= 1 - k * 0.04; d.vz *= 1 - k * 0.04; if (time > bonk) { bonk = time + 0.14; on.bonk(clamp(0.3 + p.mass * 0.4), p.x, p.y, p.z); } } const q = Math.sign(ov) || 1; p.vy = 1.2 + Math.random() * 1.5; p.vx = d.vx * 0.6 + cy * q * 3; p.vz = d.vz * 0.6 - sy * q * 3; }
+          else if (p.y < d.y + 0.9 && Math.abs(ov) < 1.8 && Math.abs(al) < 2.7) { const q = (Math.sign(ov) || 1) * 2.6 * dt; p.x += cy * q; p.z -= sy * q; }          // (and not up through its wheels)
+        }
+        const h = on.ground(p.x, p.z) + piled(M, p.x, p.z) * 0.92; if (p.y < h + ground) { p.y = h + ground; const v = -p.vy; if (v > 4 && time > thump) { thump = time + 0.07; on.land(p, v, h); } if (v > 2.2) { p.vy = v * (p.small ? 0.3 : 0.2); p.vx *= 0.55; p.vz *= 0.55; p.wx *= 0.5; p.wy *= 0.5; p.wz *= 0.5; }
+          else if (h - on.ground(p.x, p.z) > 1.05 && p.slid < 3) { p.slid++; const a = Math.random() * 6.28; p.vy = 1.2; p.vx = Math.cos(a) * 2.2; p.vz = Math.sin(a) * 2.2; }          // (a heap that high does not hold: it tumbles off)
+          else { p.st = 3; p.t = 0; p.from = p.q.clone(); p.y0 = p.y; const e = [p.hx, p.hy, p.hz], k = p.k = p.upright ? 1 : e.indexOf(Math.min(...e)); A.copy(UP[k]).applyQuaternion(p.q); const s = A.y < 0 && !p.upright ? -1 : 1; A.multiplyScalar(s); p.to = new THREE.Quaternion().setFromUnitVectors(A, Y).multiply(p.q); const pile = h - on.ground(p.x, p.z) > 0.08; if (pile) p.to.premultiply(Q.setFromAxisAngle(A.set(rnd(), 0, rnd()).normalize(), 0.08 + Math.random() * 0.2)); p.y1 = h + (p.upright ? 0.04 + p.hy : rest + (pile ? Math.random() * 0.1 : 0)); } }
+      } else { const k = clamp(p.t / 0.28), e = k * k * (3 - 2 * k); p.q.slerpQuaternions(p.from, p.to, e); p.y = p.y0 + (p.y1 - p.y0) * e; if (k >= 1) { M.live.splice(i, 1); settle(o, p); } }
+      write(M, p);
     }
-    if (a1 > 0) for (const b of [pos, nor]) { b.clearUpdateRanges(); b.addUpdateRange(a0 * 3, (a1 - a0) * 3); b.needsUpdate = true; }
   }
   let made = 0;
   function update(dt, far) {
@@ -155,16 +272,21 @@ export function buildHouses(scene, list, { T, d, mat, on }) {
     for (const o of list) {
       const show = Math.hypot((o.x0 + o.x1) / 2 - d.x, (o.z0 + o.z1) / 2 - d.z) < far + 12, m = o.model;
       if (!m) { o.mesh.visible = show; if (d.big && made <= 0 && T.truck.wreck > 0 && near(o, 24)) { make(o); made = 0.12; } continue; }
-      m.mesh.visible = show; if (!o.hurt && !near(o, 5)) continue; if (near(o, 4)) touch(o, dt);
+      m.mesh.visible = show; if (!o.hurt && !near(o, 5)) continue; if (near(o, 9)) touch(o, dt);
       if (m.dirty && time > m.check) { m.dirty = false; m.check = time + 0.2; hold(o); if (o.said < 3 && (o.gone || 0) > m.roofs * 0.5) { o.said = 3; on.house(o, 'down'); } }
-      for (const p of m.list) if (p.fall && p.st === 0 && time > p.fall) { loose(o, p, rnd(0.5), -0.5, rnd(0.5), 1.6); m.dirty = true; }
-      if (m.live.length) move(o, dt);
+      if (m.boom && time > m.boom) { m.boom = 0; on.collapse(o, 1); }
+      for (let i = m.fall.length - 1; i >= 0; i--) { const p = m.fall[i]; if (p.st) m.fall.splice(i, 1); else if (time > p.fall) { m.fall.splice(i, 1); loose(o, p, rnd(0.5), -0.5, rnd(0.5), 1.6); m.dirty = true; } }
+      if (m.sag.length) sagging(m, dt); if (m.live.length) move(o, dt); if (m.bits.length || m.solid.length > SOLID) sweep(o);
+      for (const p of m.solid) if (p.moved) { p.moved = false; if (p.solid) p.pile ? write(m, p, p.r, p.hv) : write(m, p); }
+      if (m.stale && time > m.staleAt) { m.stale = false; m.staleAt = time + 0.5; m.solid = m.solid.filter((p) => p.solid); m.F.fill(0); for (const p of m.solid) raise(m, p); }
+      flush(m);
     }
+    look();
   }
   // every house whole again. true = you were standing in one of them
   function restore() {
-    let inside = false; for (const o of list) { if (!o.hurt) continue; inside ||= near(o, 1.8); for (const b of [...o.bays, o.stack]) { b.open = false; b.strain = 0; } o.hurt = false; o.said = o.gone = 0; o.enter = null; const m = o.model; if (!m) continue; m.pos.array.set(m.P); m.nor.array.set(m.N); for (const b of [m.pos, m.nor]) { b.clearUpdateRanges(); b.needsUpdate = true; } m.live.length = 0; m.dirty = false; for (const p of m.list) { p.st = 0; p.fall = 0; } }
+    let inside = false; X = null; by.length = 0; for (const o of list) { if (!o.hurt) continue; inside ||= near(o, 1.8); for (const b of [...o.bays, o.stack]) { b.open = false; b.push = b.bend = 0; } o.hurt = o.falling = false; o.said = o.gone = 0; o.enter = null; const m = o.model; if (!m) continue; clear(m); m.boom = 0; m.pos.array.set(m.P); m.nor.array.set(m.N); for (const b of [m.pos, m.nor]) { b.clearUpdateRanges(); b.addUpdateRange(0, b.array.length); b.needsUpdate = true; } for (const p of m.list) { p.st = p.fall = p.droop = p.dug = 0; p.set = p.solid = p.moved = false; if (p.pile) p.n = 0; } }
     return inside;
   }
-  return { list, breach, update, restore, make, get flying() { return list.reduce((n, o) => n + (o.model ? o.model.live.length : 0), 0); } };
+  return { list, breach, update, restore, make, collapse(o) { make(o); o.hurt = true; collapse(o); }, rubble, get crossing() { return X; }, get near() { return by; }, get flying() { return list.reduce((n, o) => n + (o.model ? o.model.live.length : 0), 0); }, get solid() { return list.reduce((n, o) => n + (o.model ? o.model.solid.length : 0), 0); } };
 }

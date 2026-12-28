@@ -91,7 +91,10 @@ async function boot() {
     thud(v) { sound.v8?.thud(v / 7); shake(2.2 + v * 0.35); rumble(0.4, 90); },
     hit(kind, v, x, z) { run.on.bumped(kind, v, x, z); if (!sound.crash(kind, v / 8)) sound.knock(kind, v / 8); sound.v8?.boom(v / 16); shake(2.4 + v * 0.8); if (v > 3) fx.burst(x, d.y + 0.6, z, kind === 'bush' ? 0 : 3, v * 0.6); rumble(Math.min(1, v / 8), 160); },
     fell: (t, h, s) => timber.hit(t, h, s),
-    breach: (b, h, s, dt) => houses.breach(b, h, s, dt),
+    breach: (b, h, s) => houses.breach(b, h, s), get rubble() { return houses.rubble; },
+    // grinding over a pile; sat on one going nowhere; and the front coming up on nitro
+    heave(v, spin) { sound.grind(v, spin); shake(2.25 + v * 1.6 + spin * 0.03); rumble(0.25 + v * 0.5, 90); fx.plaster(d.x - Math.sin(d.yaw) * 1.4, d.z - Math.cos(d.yaw) * 1.4, d.vx - Math.sin(d.yaw) * spin * 0.5, d.vz - Math.cos(d.yaw) * spin * 0.5, 2 + Math.round(v * 5 + spin * 0.4), false); },
+    stuck() { const l = cfg.stuck || [['ROCK IT', 'OR NITRO']]; ui.shout(...l[(Math.random() * l.length) | 0]); }, pop(v) { sound.v8?.boom(0.3 * v); shake(3.4 + v); rumble(1, 220); },
     flatten(s, vx, vz) { if (s.flat) return; s.flat = true; run.on.flattened(s.kind); const v = Math.min(1, 0.4 + d.speed / 14); if (s.kind === 'bush') { const m = s.half || 0; fx.leaves(Math.max(s.x - m, Math.min(s.x + m, d.x)), 0.7, s.z, vx * 0.5, vz * 0.5, 34); sound.rustle(v); } else if (s.kind === 'pool') { fx.splash(s.x, 0.4, s.z, vx * 0.5, vz * 0.5, 11); sound.splash(12); shake(4); } else { sound.v8?.crush(0.7); sound.knock('gate', v); shake(4); if (s.kind === 'line') props.laundry.drop(); } },
   }, monster = createTruck(T, ground, events, d);
   // the big soft things are flattened by any part of it, not only its wheels: you can drive clean through the swing set
@@ -102,9 +105,13 @@ async function boot() {
     kart(v, x, z) { run.on.bumped('metal', v, x, z); if (!sound.crash('metal', v / 9)) sound.knock('metal', v / 9); view.kick(2.2 + v * 0.7); rumble(Math.min(1, v / 9), 120); },
   } });
   // the houses: CAP CRUSHER goes through them (houses.js)
-  const houses = buildHouses(scene, world.houses, { T, d, mat: world.mat, on: {
+  const houses = buildHouses(scene, world.houses, { T, d, phone, mat: world.mat, on: {
+    // the wall leaning and tearing; something heavy giving way under you or in front of you; a roof (0 = it groans and sags, 1 = here it comes)
+    crack(v, x, z, brick) { sound.crack(v, brick); fx.plaster(x, z, 0, 0, 3 + Math.round(v * 7), brick); shake(2.3 + v); rumble(0.4 + v * 0.3, 90); }, glass(x, y, z, dx, dz) { sound.v8?.glass(); fx.glass(x, y, z, dx * 2, dz * 2); },
+    crunch(v, x, y, z, p) { sound.crack(v * 0.8, p.brick); if (p.tin) sound.v8?.crush(v * 0.6); fx.plaster(x, z, d.vx, d.vz, 3 + Math.round(v * 6), p.brick); shake(2.3 + v); }, bonk(v, x, y, z) { sound.v8?.thud(0.3 + v * 0.5); sound.rubble(0.9); shake(2.5 + v * 1.4); rumble(0.6, 100); fx.plaster(x, z, 0, 0, 5, false); }, kart(v) { sound.knock('wood', v / 8); view.kick(2.2 + v * 0.4); },
+    collapse(o, step) { const x = (o.x0 + o.x1) / 2, z = (o.z0 + o.z1) / 2, near = Math.max(0, 1 - Math.hypot(x - d.x, z - d.z) / 45); sound.collapse(step, near); if (!step) { shake(2.4 + near); return; } shake(3 + near * 5); rumble(1, 700); for (let i = 0; i < (phone ? 7 : 14); i++) fx.plaster(o.x0 + Math.random() * (o.x1 - o.x0), o.z0 + Math.random() * (o.z1 - o.z0), (Math.random() - 0.5) * 9, (Math.random() - 0.5) * 9, 9, !!o.brick && i % 3 === 0); },
     ground: W.heightAt, creak: (v) => sound.creak(v), house: (o, what) => run.on.house(o, what), thing(p, v) { sound.knock(p.tin ? 'metal' : 'wood', 0.4 + v / 14); if (p.name === 'tv' || p.name === 'lamp') sound.v8?.glass(); run.on.thing(p.name); },
-    wall({ x, z, v, inner, brick, glass, vx, vz }) { sound.wall(Math.min(1, v / 14), { brick, inner, glass }); if (glass) fx.glass(x, 1.6, z, vx, vz); fx.plaster(x, z, vx, vz, inner ? 14 : 34, brick); shake(inner ? 2.7 : 3.2 + v * 0.2); rumble(inner ? 0.4 : 1, inner ? 80 : 200); if (!inner) run.on.wall(); },
+    wall({ x, z, v, e, slow, inner, brick, glass, vx, vz }) { sound.wall(slow ? 0.45 : Math.min(1, v / 14), { brick, inner, glass, burst: !inner && e > 0.7 }); if (glass) fx.glass(x, 1.6, z, vx, vz); fx.plaster(x, z, vx, vz, Math.round((inner ? 14 : 30) * (0.8 + e)), brick); if (!inner && e > 0.7) fx.plaster(x, z, vx * 1.7, vz * 1.7, 26, brick); shake(inner ? 2.7 : 3.2 + v * 0.2); rumble(inner ? 0.4 : 1, inner ? 80 : 200); if (!inner) run.on.wall(); },
     roof(n, x, y, z) { fx.plaster(x, z, d.vx, d.vz, Math.min(10, 2 + n), false); sound.rubble(0.8); shake(2.4); }, land(p, v, h) { sound.rubble(Math.min(1, v / 11)); fx.burst(p.x, h + 0.05, p.z, 3, Math.min(3, v * 0.35)); },
   } });
   // the crowd at the monster truck grounds likes a big landing, a flat car and a lap

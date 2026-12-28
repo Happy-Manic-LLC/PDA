@@ -54,7 +54,7 @@
   @media (max-height: 420px) { #pedals { transform: scale(.94); transform-origin: 100% 100%; } }
   /* ---------- the run: the tube, the points, the list, the combo ---------- */
   .screen :is(#btns, #plate, #gauge, #bSoda, #touch, #keys), .screen #runhud { opacity: 0; pointer-events: none !important; } .screen #touch * { pointer-events: none !important; }
-  #runhud { display: none; } #runhud.on { display: block; } #runhud > * { position: fixed; z-index: 3; pointer-events: none; }
+  #runhud { display: none; } #runhud.on, #runhud:has(#shout.on) { display: block; } #runhud:not(.on) > :not(#shout) { display: none; } #runhud > * { position: fixed; z-index: 3; pointer-events: none; }
   #bladder { left: calc(122px + env(safe-area-inset-left)); top: calc(91px + env(safe-area-inset-top)); width: 140px; height: 32px; padding: 4px; background: #17130c; border: 3px solid #17130c; border-radius: 17px; box-shadow: inset 0 0 0 2px #f3e8cc; overflow: hidden; }
   #bladder u { position: absolute; inset: 5px; border-radius: 11px; background: #fbf6e6; overflow: hidden; } #blFill { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(#ffe25a, #f0b40c 60%, #d99a00); border-right: 2px solid #fff3b0; } #bladder i { position: absolute; left: 80%; top: 0; bottom: 0; border-left: 2px dashed #d3201a; }
   #bladder span { position: absolute; left: 12px; top: 5px; font-size: 13px; letter-spacing: .03em; color: #17130c; } #blNum { position: absolute; right: 11px; top: 4px; font-weight: 400; font-size: 14px; color: #17130c; }

@@ -63,10 +63,16 @@ export const DEFAULTS = {
     travel: 0.85,         // how far a wheel can go up and down (metres)
     damping: 0.34,        // how soon it stops bouncing (0.1 = a pogo stick, 0.6 = a brick)
     wheelie: 1.0,         // how high the front comes up when you floor it (0 = never)
+    wheelieDelay: 1.0,    // how long you hold it flat out, from slow, before the front starts to lift (seconds)
+    wheelieLift: 1.0,     // how fast it comes up after that (1 = about a second, 2 = half that)
+    wheelieNitro: 1.15,   // how much nitro throws it up, at once (0 = not at all)
     air: 1.0,             // how much gas and brake tip it in the air
     gravity: 13.5,
     nitro: 1.3, nitroSpeed: 0.4,      // extra pull and extra top speed on nitro. (Heat, cooling and sodas: the turbo's numbers)
     wreck: 1.0,           // how easily it goes through houses (0 = it bounces off)
+    loseSlow: 0.75, loseMedium: 0.5, loseFast: 0.12,      // the share of its speed a wall takes: at a crawl, at about 20 mph, flat out or on nitro
+    debrisWeight: 1.0,    // how heavy the wreckage is: harder to shove, slower to climb and to pack down
+    debrisGrip: 1.0,      // how well the tyres bite on it (0.5 = you will sit there spinning)
     timber: 1.0,          // how easily it knocks trees down (0 = they stop it)
     camHeight: 5.6, camDistance: 10.8, camFov: 62, camShake: 1.0,
     engineSound: 1.0,
@@ -202,13 +208,21 @@ export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onSk
   mt.add(M, 'damping', 0.03, 0.9, 0.01).name('Bounce dies away');
   mt.add(M, 'rearSteer', 0, 1.6, 0.01).name('Rear steering');
   mt.add(M, 'lock', 0.2, 0.8, 0.01).name('Front steering lock');
-  mt.add(M, 'wheelie', 0, 2, 0.01).name('Wheelies');
+  mt.add(M, 'wheelie', 0, 2, 0.01).name('Wheelies: how high');
+  mt.add(M, 'wheelieDelay', 0, 3, 0.05).name('Wheelie delay (s)');
+  mt.add(M, 'wheelieLift', 0.2, 5, 0.05).name('Wheelie lift speed');
+  mt.add(M, 'wheelieNitro', 0, 2, 0.01).name('Wheelie: nitro adds');
   mt.add(M, 'air', 0, 3, 0.01).name('Tipping in the air');
   mt.add(M, 'nitro', 0, 4, 0.01).name('Nitro power');
   mt.add(M, 'nitroSpeed', 0, 1.5, 0.01).name('Nitro extra top speed');
   mt.add(M, 'brake', 3, 30, 0.1).name('Brakes');
   mt.add(M, 'gravity', 6, 30, 0.1).name('Gravity');
   mt.add(M, 'wreck', 0, 3, 0.01).name('Breaks houses (0 = no)');
+  mt.add(M, 'loseSlow', 0, 0.92, 0.01).name('Wall takes: slow');
+  mt.add(M, 'loseMedium', 0, 0.92, 0.01).name('Wall takes: medium');
+  mt.add(M, 'loseFast', 0, 0.92, 0.01).name('Wall takes: fast, nitro');
+  mt.add(M, 'debrisWeight', 0, 3, 0.01).name('Debris weight');
+  mt.add(M, 'debrisGrip', 0.2, 2.5, 0.01).name('Debris grip');
   mt.add(M, 'timber', 0, 3, 0.01).name('Knocks trees down (0 = no)');
   mt.add(M, 'camHeight', 2, 12, 0.05).name('Camera height');
   mt.add(M, 'camDistance', 5, 25, 0.1).name('Camera distance');

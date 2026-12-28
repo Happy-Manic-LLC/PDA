@@ -29,6 +29,8 @@
     "best": ["NEW BEST!", "THE CROWD SPILLED ITS SODA"],
     "lap": ["MY GRANDPA IS FASTER. SORRY.", "THAT WAS A LAP, TECHNICALLY", "THE BUS WAS FASTER. I LIED.", "AGAIN. WITH FEELING."]
   },
+  "_stuck": "What is shouted when the truck has sat on a pile of wreckage for 4 seconds: the first line has to say what to do.",
+  "stuck": [["ROCK IT", "GAS. REVERSE. GAS. OR NITRO."], ["NITRO. OR ROCK IT.", "YOU PARKED ON A KITCHEN. SORRY."]],
   "houses": {
     "theirs": {
       "in": [["KNOCK KNOCK", "THEY HAD A DOOR. I LIKE YOURS."], ["HOUSE CALL", "WIPE YOUR FEET, ANIMAL. SORRY."], ["OPEN HOUSE", "NOW IT IS"]],
