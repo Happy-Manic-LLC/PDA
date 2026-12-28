@@ -39,6 +39,7 @@ export function createGun({ T, d, W, tank, fx, view, houses, junk, timber, props
   }
 
   // ---------------------------------------------------------------- pointing it
+  let lean = 0;
   const heading = () => d.yaw + aim.yaw, tilt = (a) => d.pitch * Math.cos(a) + d.roll * Math.sin(a), curve = (v, dead, p) => Math.sign(v) * (Math.max(0, Math.abs(v) - dead) / (1 - dead)) ** p;
   function point(dt, inp, cam, gunView) {
     const C = T.tank, turned = wrap(d.yaw - was), a = inp.aim || {}; was = d.yaw; if (Math.abs(turned) > 0.5) { s.gy = d.yaw + aim.yaw; } frame++;
@@ -54,6 +55,7 @@ export function createGun({ T, d, W, tank, fx, view, houses, junk, timber, props
       tank.trunnion(O); const dx = s.point.x - O.x, dz = s.point.z - O.z, l = Math.hypot(dx, dz); if (l > 7) { s.gy = Math.atan2(dx, dz); s.gp = Math.atan2(s.point.y - O.y, l) + DROP * l / (2 * C.shellSpeed ** 2); } else { s.gy = Math.atan2(N.x, N.z); s.gp = -0.3; }
     }
     const err = wrap(s.gy - heading()), sp = C.turretSpeed, want = clamp(err * EASY - turned / Math.max(dt, 1e-3), -sp, sp); s.vy += (want - s.vy) * ease(12, dt); aim.yaw = wrap(aim.yaw + s.vy * dt);
+    { const q = tilt(aim.yaw); aim.pitch = clamp(aim.pitch - clamp(q - lean, -0.1, 0.1) * 0.92, -C.gunDown, C.gunUp); lean = q; }          // (held steady: the hull rocks, the gun does not)
     const to = clamp(s.gp - tilt(aim.yaw), -C.gunDown, C.gunUp), wp = clamp((to - aim.pitch) * 9, -0.8, 0.8); s.vp += (wp - s.vp) * ease(14, dt); aim.pitch += s.vp * dt; s.motor += (clamp(Math.abs(s.vy) / sp + Math.abs(s.vp) * 0.25) - s.motor) * ease(14, dt); s.off = Math.hypot(err, to - aim.pitch);
   }
 
@@ -101,7 +103,7 @@ export function createGun({ T, d, W, tank, fx, view, houses, junk, timber, props
       fly(dt); junk.burning(dt, (x, y, z, k, size) => fx.burning(x, y, z, k, size, dt));
     },
     // pointing ahead, loaded, nothing in the air
-    reset() { was = d.yaw; aim.yaw = aim.pitch = aim.recoil = s.vy = s.vp = look.yaw = look.pitch = s.reload = 0; s.gy = d.yaw; s.gp = 0; s.kickT = 9; for (const q of s.shells) { q.live = false; q.mesh.visible = false; } if (s.firing) { s.firing = false; on.mg(false); } },
+    reset() { was = d.yaw; lean = tilt(0); aim.yaw = aim.pitch = aim.recoil = s.vy = s.vp = look.yaw = look.pitch = s.reload = 0; s.gy = d.yaw; s.gp = 0; s.kickT = 9; for (const q of s.shells) { q.live = false; q.mesh.visible = false; } if (s.firing) { s.firing = false; on.mg(false); } },
     // out of the gun view: look where the gun does
     behind() { look.yaw = aim.yaw; look.pitch = 0; s.idle = 0; },
     tie() { aim.bow = true; try { localStorage.removeItem(SAVE); } catch { /* private mode */ } },

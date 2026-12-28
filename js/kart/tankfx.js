@@ -80,6 +80,12 @@ export function buildTankFx(scene, { phone, heightAt, surfAt }) {
 
   const api = {
     print, crater, puff, lump, shred, tracer, shell, pits,
+    // sixty tons coming down: dust squeezed out from under both tracks, all along them. v = how hard
+    slam(d, v, amt) {
+      const k = clamp(v / 5, 0.25, 1.5) * amt, s = Math.sin(d.yaw), c = Math.cos(d.yaw), surf = surfAt(d.x, d.z), wet = surf === 5 || surf === 8, dark = [0.55, 0.45, 0.95, 0.05, 0.1, 0.9, 0.5, 0.6, 0.9, 0.1, 0.05, 0.5][surf] ?? 0.4; if (wet) return;
+      for (const e of [1, -1]) many(9 + 9 * k, (i, m) => { const z = (i / (m - 1 || 1) - 0.5) * 9 + rnd(0.4), x = e * 2.2, px = d.x + c * x + s * z, pz = d.z - s * x + c * z, o = e * (3 + Math.random() * 5) * k; puff(2, px, heightAt(px, pz) + 0.25, pz, c * o + s * z * 0.5 * k + d.vx * 0.45, 0.8 + Math.random() * 2 * k, -s * o + c * z * 0.5 * k + d.vz * 0.45, 0.9 + Math.random() * 0.8, 0.9 + Math.random() * 1.1, { gr: 2.2, dr: 2.6, up: 0.25, a: 0.34 + 0.22 * k, dark }); });
+      if (surf !== 3 && surf !== 4) many(10 * k, () => { const e = Math.random() < 0.5 ? 1 : -1, z = rnd(4.5), x = e * 2.3, px = d.x + c * x + s * z, pz = d.z - s * x + c * z, o = e * (1.5 + Math.random() * 4) * k; lump(px, heightAt(px, pz) + 0.2, pz, c * o + d.vx * 0.5, 2 + Math.random() * 4 * k, -s * o + d.vz * 0.5, 0.1 + Math.random() * 0.2, 'soil'); });
+    },
     // the main gun going off at p, pointing along n; the ground kicks up under the muzzle
     muzzle(p, n, vx, vz) {
       const sx = n.z, sz = -n.x; puff(4, p.x + n.x, p.y, p.z + n.z, 0, 0, 0, 15, 0.16, { a: 0.95, gr: 10, up: 0 }); puff(4, p.x + n.x * 0.4, p.y, p.z + n.z * 0.4, 0, 0, 0, 5, 0.12, { a: 1, up: 0 });

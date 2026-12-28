@@ -118,7 +118,7 @@ export function buildJunk(scene, { T, on = {}, phone = false }) {
     const sy = Math.sin(d.yaw), cy = Math.cos(d.yaw);
     for (const c of list) {
       const far2 = (d.x - c.x) ** 2 + (d.z - c.z) ** 2, { HL, HW, DU, reach } = c.S;
-      if (d.tank ? far2 < (HL + 6.5) ** 2 : far2 < reach) {
+      if (d.tank && c.rode && far2 > (HL + 6.5) ** 2) c.rode = false; if (d.tank ? far2 < (HL + 6.5) ** 2 : far2 < reach) {
         if (d.tank) tread(d, c, dt, sy, cy); else if (d.big) {
           const up = d.wheel.filter((q) => q.car === c); let fell = 0;
           for (let k = 0; k < NU * NV; k++) {
@@ -155,7 +155,8 @@ export function buildJunk(scene, { T, on = {}, phone = false }) {
       const u = ((k / NV) | 0) * DU - HL, v = (k % NV) * HW - HW, x = c.x + c.s * u + c.c * v - d.x, z = c.z + c.c * u - c.s * v - d.z, lx = Math.abs(x * cy - z * sy), lz = x * sy + z * cy, al = Math.abs(lz); if (lx > 2.6 || al > 5.25) continue; const base = d.y - c.y + Math.sin(d.pitch) * lz, least = thin + (k * 7 % 5) * 0.02 + (lx < 1.3 ? 0.1 : 0);
       const shape = base + (al > 3.7 ? (al - 3.7) * 0.8 : 0.02), to = Math.min(c.H[k], Math.max(least, shape, al < 4.4 && lx < 2.45 ? c.H[k] - 11 * dt : shape)); if (to < c.H[k] - 1e-4) { const q = Math.max(to, c.H[k] - 16 * dt); fell += c.H[k] - q; c.H[k] = q; c.dirty = c.folded = true; }
     }
-    if (fell <= 0) return; c.by = d; c.fell = (c.fell || 0) + fell; const k = 1 - Math.min(0.004, fell * 0.004) / Math.max(0.3, T.tank.weight); d.vx *= k; d.vz *= k; if (!c.broke && c.H[4 * NV + 1] + c.H[3 * NV + 1] < c.S.glass) { c.broke = true; on.glass?.(c.x, c.y + 1.15, c.z, d.vx, d.vz); }
+    if (fell <= 0) return; if (!c.rode) { c.rode = true; const v = d.vx * sy + d.vz * cy, x = c.x - d.x, z = c.z - d.z, lz = x * sy + z * cy, lx = clamp(x * cy - z * sy, -2.3, 2.3); if (Math.abs(v) > 3 && v * lz > 0 && !c.drive) { const e = Math.sign(lz) * 4.9; shoved(c, sy * Math.sign(v), cy * Math.sign(v), d.x + sy * e + cy * lx, d.z + cy * e - sy * lx, Math.abs(v) * 0.5); on.shove?.(Math.min(9, Math.abs(v)), c.x, c.y + 0.6, c.z); } }
+    c.by = d; c.fell = (c.fell || 0) + fell; const k = 1 - Math.min(0.004, fell * 0.004) / Math.max(0.3, T.tank.weight); d.vx *= k; d.vz *= k; if (!c.broke && c.H[4 * NV + 1] + c.H[3 * NV + 1] < c.S.glass) { c.broke = true; on.glass?.(c.x, c.y + 1.15, c.z, d.vx, d.vz); }
     if (c.cool <= 0 && c.fell > 0.35) { on.crunch?.(clamp(c.fell / 2.2), c.x, c.y + 0.8, c.z); c.fell = 0; c.cool = 0.13; } if (!c.done && low3(c, 3) + low3(c, 4) + low3(c, 5) < c.S.flat) { c.done = true; on.flat?.(c); }
   }
   // a shell went off. hit = the car it hit, if it was one

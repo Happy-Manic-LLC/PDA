@@ -8,6 +8,7 @@ import { Parts, place, canvasTex, rng } from './mesh.js';
 import { mudcoat } from './mudcoat.js';
 import { shine } from './truck.js';
 
+const ARM = 0.6, ARM_Y = 0.74;                              // a road wheel's arm: how long, and how high up it is hung
 export const HULL_L = 5.0, HULL_W = 2.4, TRACK_X = 1.86, TRACK_W = 0.8, WHEEL_R = 0.47, WHEEL_Z = [3.24, 2.16, 1.08, 0, -1.08, -2.16, -3.24];
 export const RING = [0, 2.0, 0.15], TRUNNION = [0, 0.74, 1.95], BARREL = 5.05, MG = [-0.52, 1.66, 0.86];          // the turret on the hull, the gun in the turret, how far the muzzle is from there, the machine gun on the roof
 const TAN = '#c39a68', TAN2 = '#ad8656', WORN = '#dcbb8b', SHADE = '#7d6040', IRON = '#48423b', DARK = '#24221f', BLACK = '#151413', GREEN = '#414735';
@@ -58,14 +59,29 @@ const MARKS = {
     say(h - 8, -1, 1); say(-8, -1, 1); say(h / 2, 1, -1); say(h * 0.75, -1, 1); g.globalAlpha = 0.5; g.fillStyle = '#322b23'; for (let i = 0; i < 260; i++) g.fillRect(R() * w, R() * h, 1 + R() * 6, 1 + R() * 2); }),
 };
 
-// ---------------------------------------------------------------- the track: a belt round five circles, and where every link of it is
+// ---------------------------------------------------------------- the track: a belt pulled round the idler, the sprocket and all seven
+// road wheels, wherever each of those happens to be. lay(trav) works out the line it takes now, at(s) is a place along it
+const AROUND = [[WHEEL_Z[0], 0.57, 0.52], [4.3, 0.95, 0.45], [-4.28, 0.98, 0.46], ...WHEEL_Z.slice(1).reverse().map((z) => [z, 0.57, 0.52])];           // z, y, radius, the way the belt goes round: the front road wheel, the idler, the sprocket, then along the ground from the back
 function belt() {
-  const C = [[3.24, 0.57, 0.52], [4.3, 0.95, 0.45], [-4.28, 0.98, 0.46], [-3.24, 0.57, 0.52]], n = C.length, seg = [];           // z, y, radius: the front road wheel, the idler, the sprocket, the last road wheel
-  for (let i = 0; i < n; i++) { const [az, ay, ar] = C[i], [bz, by, br] = C[(i + 1) % n], L = Math.hypot(bz - az, by - ay), uz = (bz - az) / L, uy = (by - ay) / L, c = (ar - br) / L, s = Math.sqrt(1 - c * c); seg.push(Math.atan2(uy * c - uz * s, uz * c + uy * s)); }
-  const pts = [], add = (z, y) => { const p = pts[pts.length - 1]; if (!p || Math.hypot(p[0] - z, p[1] - y) > 1e-4) pts.push([z, y, 0]); };
-  for (let i = 0; i < n; i++) { const [z, y, r] = C[i], a0 = seg[(i + n - 1) % n]; let a1 = seg[i]; while (a1 < a0) a1 += Math.PI * 2; for (let k = 0; k <= 10; k++) { const a = a0 + (a1 - a0) * k / 10; add(z + Math.cos(a) * r, y + Math.sin(a) * r); } }
-  pts.push(pts[0].slice()); let l = 0; for (let i = 1; i < pts.length; i++) { l += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); pts[i][2] = l; }
-  return { length: l, at(s, o) { s = ((s % l) + l) % l; let a = 0, b = pts.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (pts[m][2] <= s) a = m; else b = m; } const p = pts[a], q = pts[b], t = (s - p[2]) / (q[2] - p[2] || 1); o.z = p[0] + (q[0] - p[0]) * t; o.y = p[1] + (q[1] - p[1]) * t; o.a = Math.atan2(q[1] - p[1], q[0] - p[0]); return o; } };
+  const n = AROUND.length, seg = new Float32Array(n), Y = new Float32Array(n), P = new Float32Array(3 * 140); let m = 0, l = 1, l0 = 0;
+  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), add = (z, y) => { if (m && Math.hypot(P[m * 3 - 3] - z, P[m * 3 - 2] - y) < 1e-3 || m > 138) return; P[m * 3] = z; P[m * 3 + 1] = y; m++; };
+  const total = () => { l = 0; P[2] = 0; for (let i = 1; i < m; i++) { l += Math.hypot(P[i * 3] - P[i * 3 - 3], P[i * 3 + 1] - P[i * 3 - 2]); P[i * 3 + 2] = l; } };
+  function lay(trav) {
+    for (let i = 0; i < n; i++) Y[i] = AROUND[i][1] + (i === 0 ? trav[0] : i > 2 ? trav[9 - i] : 0);
+    for (let i = 0; i < n; i++) { const [az, , ar] = AROUND[i], [bz, , br] = AROUND[(i + 1) % n], ay = Y[i], by = Y[(i + 1) % n], L = Math.hypot(bz - az, by - ay), uz = (bz - az) / L, uy = (by - ay) / L, c = (ar - br) / L, s = Math.sqrt(1 - c * c); seg[i] = Math.atan2(uy * c - uz * s, uz * c + uy * s); }
+    m = 0; let top = 0;
+    for (let i = 0; i < n; i++) {
+      const [z, , r] = AROUND[i], y = Y[i], a0 = seg[(i + n - 1) % n], turn = wrap(seg[i] - a0); if (i === 2) top = m;
+      if (turn > 0) { const q = Math.max(1, Math.ceil(turn / 0.24)); for (let k = 0; k <= q; k++) add(z + Math.cos(a0 + turn * k / q) * r, y + Math.sin(a0 + turn * k / q) * r); } else add(z + Math.cos(a0 + turn / 2) * r, y + Math.sin(a0 + turn / 2) * r);          // (a wheel pushed up between its neighbours: the belt is bent over it)
+      if (i === 1) { const a = seg[1], z0 = P[m * 3 - 3], y0 = P[m * 3 - 2], z1 = AROUND[2][0] + Math.cos(a) * AROUND[2][2], y1 = Y[2] + Math.sin(a) * AROUND[2][2]; for (let k = 1; k < 7; k++) add(z0 + (z1 - z0) * k / 7, y0 + (y1 - y0) * k / 7); }          // (the run along the top, which hangs)
+    }
+    add(P[0], P[1]); total(); if (!l0) l0 = l + 0.012; const slack = clamp(Math.sqrt(3 * 8.5 * Math.max(0, l0 - l) / 8), 0.02, 0.14); for (let k = 1; k < 7; k++) P[(top - 7 + k) * 3 + 1] -= 4 * slack * (k / 7) * (1 - k / 7); total();
+  }
+  lay(new Float32Array(7));
+  return { lay, get length() { return l; }, rest: l0, at(s, o) { s = ((s % l) + l) % l; let a = 0, b = m - 1; while (b - a > 1) { const q = (a + b) >> 1; if (P[q * 3 + 2] <= s) a = q; else b = q; } a *= 3; const t = (s - P[a + 2]) / (P[a + 5] - P[a + 2] || 1); o.z = P[a] + (P[a + 3] - P[a]) * t; o.y = P[a + 1] + (P[a + 4] - P[a + 1]) * t; o.a = Math.atan2(P[a + 4] - P[a + 1], P[a + 3] - P[a]); return o; } };
+}
+function armGeo() {                                                    // a road wheel's arm, from the hull (0, 0, 0) back to the wheel
+  const P = new Parts(), out = Math.PI / 2; P.box(0.09, 0.15, ARM, IRON, [0, 0, -ARM / 2]); P.cyl(0.13, 0.13, 0.13, TAN2, [0, 0, 0, 0, 0, out], 12); P.cyl(0.11, 0.11, 0.2, TAN2, [0.05, 0, -ARM, 0, 0, out], 12); return P.bake();
 }
 function linkGeo() {                                                   // one link lying on the ground, the outside of it down
   const P = new Parts(), w = TRACK_W; for (const s of [1, -1]) { P.box(w * 0.4, 0.05, 0.155, '#37322d', [s * w * 0.215, -0.022, 0]); P.box(w * 0.36, 0.03, 0.12, '#5c5146', [s * w * 0.215, -0.056, 0]); P.box(0.05, 0.085, 0.2, '#6d5f4e', [s * w * 0.475, -0.004, 0]); }
@@ -193,22 +209,23 @@ export function buildTank(renderer) {
     for (const s of both) { P.box(0.34, 0.15, 0.02, '#ffffff', [s * 1.7, 1.62, 4.995]); Q.box(0.4, 0.1, 0.02, '#ffffff', [s * 1.96, 1.76, -5.055]); for (const [x, y, z, c, r] of [[s * 1.7, 1.62, 5.08, '#ffb850', 0.95], [s * 1.96, 1.76, -5.12, '#ff2a14', 0.6]]) { const q = new THREE.Sprite(new THREE.SpriteMaterial({ map: gt, color: c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); q.scale.set(r, r * 0.7, 1); q.position.set(x, y, z); glows.push(q); hull.add(q); } } hull.add(P.mesh(lamp, { cast: false, receive: false }), Q.mesh(red, { cast: false, receive: false })); }
 
   // ---------------------------------------------------------------- what runs on the ground: wheels, sprockets, two belts of links
-  const B = belt(), N = Math.round(B.length / 0.2), pitch = B.length / N, tread = new THREE.InstancedMesh(linkGeo(), iron, N * 2), wheels = new THREE.InstancedMesh(wheelGeo(), paint, 16), cogs = new THREE.InstancedMesh(sprocketGeo(), paint, 2); for (const m of [tread, wheels, cogs]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); under.add(m); }
-  const M = new THREE.Matrix4(), E = new THREE.Euler(), Q4 = new THREE.Quaternion(), PV = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1), SM = new THREE.Vector3(0.86, 0.86, 0.86), at = {}, drop = (trav, z) => { const u = clamp((WHEEL_Z[0] - z) / 1.08, 0, 5.999), i = u | 0; return trav[i] + (trav[i + 1] - trav[i]) * (u - i); };
+  const B = belt(), N = Math.round(B.rest / 0.2), pitch = B.rest / N, arms = new THREE.InstancedMesh(armGeo(), paint, 14), tread = new THREE.InstancedMesh(linkGeo(), iron, N * 2), wheels = new THREE.InstancedMesh(wheelGeo(), paint, 16), cogs = new THREE.InstancedMesh(sprocketGeo(), paint, 2); for (const m of [tread, wheels, cogs, arms]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); under.add(m); }
+  const M = new THREE.Matrix4(), E = new THREE.Euler(), Q4 = new THREE.Quaternion(), PV = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1), SM = new THREE.Vector3(0.86, 0.86, 0.86), at = {};
   const FLAT = new Float32Array(7); function roll(d) {
     both.forEach((s, k) => {
       const trav = d.trav?.[k] || FLAT, run = d.run?.[k] || 0, flip = s > 0 ? 0 : Math.PI;
-      for (let i = 0; i < N; i++) { B.at(i * pitch - run, at); const low = clamp(1 - (at.y - 0.05) / 0.7), y = at.y + 0.045 + (low > 0 ? drop(trav, at.z) * low : 0); E.set(-at.a, 0, 0); M.compose(PV.set(s * TRACK_X, y, at.z), Q4.setFromEuler(E), ONE); tread.setMatrixAt(k * N + i, M); }
-      const spin = run / WHEEL_R * (s > 0 ? 1 : -1); for (let i = 0; i < 7; i++) { E.set(spin + i, flip, 0, 'YXZ'); wheels.setMatrixAt(k * 8 + i, M.compose(PV.set(s * (TRACK_X + 0.02), 0.1 + WHEEL_R + trav[i], WHEEL_Z[i]), Q4.setFromEuler(E), ONE)); }
+      B.lay(trav); const fit = B.length / B.rest, gone = ((run % B.rest) + B.rest) % B.rest;
+      for (let i = 0; i < N; i++) { B.at((i * pitch - gone) * fit, at); E.set(-at.a, 0, 0); M.compose(PV.set(s * TRACK_X, at.y + 0.045, at.z), Q4.setFromEuler(E), ONE); tread.setMatrixAt(k * N + i, M); }
+      const spin = run / WHEEL_R * (s > 0 ? 1 : -1); for (let i = 0; i < 7; i++) { E.set(spin + i, flip, 0, 'YXZ'); wheels.setMatrixAt(k * 8 + i, M.compose(PV.set(s * (TRACK_X + 0.02), 0.1 + WHEEL_R + trav[i], WHEEL_Z[i]), Q4.setFromEuler(E), ONE)); const a = Math.asin(clamp((0.1 + WHEEL_R + trav[i] - ARM_Y) / ARM, -0.95, 0.95)); E.set(a, 0, 0, 'XYZ'); arms.setMatrixAt(k * 7 + i, M.compose(PV.set(s * 1.44, ARM_Y, WHEEL_Z[i] + ARM * Math.cos(a)), Q4.setFromEuler(E), ONE)); }
       E.set(spin * 1.15, flip, 0, 'YXZ'); wheels.setMatrixAt(k * 8 + 7, M.compose(PV.set(s * (TRACK_X + 0.02), 0.95, 4.3), Q4.setFromEuler(E), SM)); E.set(spin * 1.1, flip, 0, 'YXZ'); cogs.setMatrixAt(k, M.compose(PV.set(s * TRACK_X, 0.98, -4.28), Q4.setFromEuler(E), ONE));
-    }); tread.instanceMatrix.needsUpdate = wheels.instanceMatrix.needsUpdate = cogs.instanceMatrix.needsUpdate = true;
+    }); arms.instanceMatrix.needsUpdate = tread.instanceMatrix.needsUpdate = wheels.instanceMatrix.needsUpdate = cogs.instanceMatrix.needsUpdate = true;
   }
   roll({});
 
   group.visible = false; let t = 0; const mud = mudcoat([paint, iron], { low: 0.3, high: 3.4, tyres: [iron] }), POINTS = { engine: [0, 2.1, -4.1], mouth: [0, 2.6, -4.0], stack0: [0.6, 1.5, -5.1], stack1: [-0.6, 1.5, -5.1] };
   const tip = new THREE.Vector3(), tail = new THREE.Vector3();
   return {
-    group, hull, turret, gun, slide, bow, mats, glows, wheels, tread, length: B.length,
+    group, hull, turret, gun, slide, bow, mats, glows, wheels, tread, length: B.rest,
     setShade(k) { for (const m of mats) { m.userData.c ??= m.color.clone(); m.color.copy(m.userData.c).multiplyScalar(k); if (m.envMap) m.userData.e ??= m.envMapIntensity, m.envMapIntensity = m.userData.e * k; } },
     point(name, v) { return hull.localToWorld(v.set(...(POINTS[name] || POINTS.engine))); },
     // the end of the barrel and the way it points; the same for the machine gun

@@ -85,17 +85,20 @@ export const DEFAULTS = {
   },
   // GRAND PRIZE, the tank
   tank: {
-    topSpeed: 11,         // metres a second (about 25 mph)
-    power: 3.4,           // how hard it pulls (m/s²): it takes its time
+    topSpeed: 21,         // metres a second (about 47 mph: a bit more than the monster truck)
+    power: 7,             // how hard it pulls away (m/s²)
     weight: 1,            // 1 = sixty tons. Heavier: slower away, harder to stop, and nothing slows it down
-    brake: 6.5, reverse: 4.5,
-    coast: 1.1,           // how much it slows by itself with your foot off (m/s²)
-    hills: 0.55,          // how much a slope drags it back
-    boost: 0.35,          // extra top speed on nitro
+    brake: 8, reverse: 6,
+    coast: 0.8,           // how much it slows by itself with your foot off (m/s²)
+    hills: 0.5,          // how much a slope drags it back
+    boost: 0.2,           // extra top speed on nitro
     pivot: 0.85,          // how fast it turns on the spot, one track against the other (radians a second)
-    turn: 0.55,           // and at speed
-    scrub: 1.3,           // the speed a turn costs
-    softness: 1, damping: 0.42, gravity: 13.5,        // its springs: how soft, how soon they settle (1 = at once)
+    turn: 0.72,           // and rolling: the faster it goes, the wider the turn
+    scrub: 0.9,           // the speed a turn costs
+    stiffness: 1,         // its springs: lower floats and rocks more, higher is harder
+    damping: 0.36,        // how soon it settles after a bump (0.1 = it wallows, 0.8 = hardly a bounce)
+    travel: 0.36,         // how far each road wheel can go up from where it rests (metres). It drops nearly as far
+    gravity: 13.5,
     tracks: 1,            // how much the tracks chew up and throw about (0 = none)
     houses: 1,            // how much a shell takes out of a house (0 = houses hold, and stop it too)
     turretSpeed: 0.8,     // radians a second (0.8 = about 8 seconds all the way round)
@@ -272,7 +275,7 @@ export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onSk
   mt.add(M, 'camShake', 0, 3, 0.01).name('Camera shake');
   mt.add(M, 'engineSound', 0, 1.6, 0.01).name('V8 loudness');
   const gp = f('GRAND PRIZE tank', true), K = T.tank;
-  for (const [k, a, b, c, n] of [['topSpeed', 3, 30, 0.1, 'Top speed (m/s)'], ['power', 0.5, 15, 0.1, 'Power'], ['weight', 0.3, 4, 0.01, 'Weight'], ['brake', 1, 20, 0.1, 'Brakes'], ['pivot', 0.1, 3, 0.01, 'Turning on the spot'], ['turn', 0.1, 2, 0.01, 'Turning at speed'], ['softness', 0.3, 3, 0.01, 'Suspension softness'], ['damping', 0.05, 1, 0.01, 'Rocking dies away'], ['gravity', 6, 30, 0.1, 'Gravity'], ['tracks', 0, 2, 0.01, 'Track marks and dirt'],
+  for (const [k, a, b, c, n] of [['stiffness', 0.3, 3, 0.01, 'Suspension stiffness'], ['damping', 0.05, 1, 0.01, 'Suspension damping'], ['travel', 0.1, 0.6, 0.01, 'Suspension travel (m)'], ['power', 1, 20, 0.1, 'Acceleration'], ['topSpeed', 3, 35, 0.1, 'Top speed (m/s)'], ['brake', 1, 25, 0.1, 'Braking'], ['weight', 0.3, 4, 0.01, 'Weight'], ['pivot', 0.1, 3, 0.01, 'Turning on the spot'], ['turn', 0.1, 2, 0.01, 'Turning at speed'], ['gravity', 6, 30, 0.1, 'Gravity'], ['tracks', 0, 2, 0.01, 'Track marks and dirt'],
     ['turretSpeed', 0.1, 4, 0.01, 'Turret speed'], ['gunUp', 0.1, 0.8, 0.01, 'Gun goes up to'], ['gunDown', 0.02, 0.4, 0.01, 'Gun goes down to'], ['reload', 0.2, 10, 0.1, 'Reload (s)'], ['recoil', 0, 6, 0.05, 'Recoil'], ['shellSpeed', 30, 300, 1, 'Shell speed (m/s)'], ['blast', 0.3, 3, 0.01, 'Explosion size'], ['houses', 0, 3, 0.01, 'Damage to houses (0 = none)'], ['mgRate', 2, 25, 0.5, 'Machine gun: shots a second'], ['mgSpread', 0, 0.05, 0.001, 'Machine gun: spread'],
     ['look', 0.2, 3, 0.01, 'Stick and thumb: look speed'], ['camHeight', 3, 20, 0.1, 'Camera height'], ['camDistance', 7, 35, 0.1, 'Camera distance'], ['camFov', 35, 90, 1, 'Camera angle'], ['gunFov', 8, 60, 1, 'Gun view zoom (small = close)'], ['camShake', 0, 3, 0.01, 'Camera shake'], ['engineSound', 0, 2, 0.01, 'Turbine loudness'], ['trackSound', 0, 2, 0.01, 'Tracks loudness'], ['gunSound', 0, 2, 0.01, 'Guns loudness'], ['turretSound', 0, 2, 0.01, 'Turret motor loudness']]) gp.add(K, k, a, b, c).name(n);
   gp.add({ go: () => onBow?.() }, 'go').name('Tie the bow back on');

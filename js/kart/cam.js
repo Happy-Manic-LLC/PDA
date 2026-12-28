@@ -71,6 +71,7 @@ export function buildCam(T, canopyFade) {
     cam, c, update,
     snap(d) { c.yaw = d.yaw; c.x = d.x; c.y = d.y; c.z = d.z; c.roll = c.jolt = c.joltV = c.shake = c.fast = c.look = 0; c.blend = 1; near = 1; },
     // the cannon: more than any landing
+    jolt(v) { c.joltV -= 5.5 * v * T.cam.shake; c.shake = Math.min(3, c.shake + 1.6 * v * T.cam.shake); },
     boom(v) { c.joltV += 2.6 * v; c.shake = Math.min(4, c.shake + 3.2 * v); },
     // back from the show-off camera to your own (cut: at once)
     back(cut) { if (!c.show) return; c.show = null; if (cut) return; eye0.copy(cam.position); q0.copy(cam.quaternion); fov0.v = cam.fov; c.blend = 0; },
