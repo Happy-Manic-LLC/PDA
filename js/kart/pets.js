@@ -52,7 +52,20 @@ export function buildPets(scene, { T, d, houses, junk, props, noise, fx, seen, p
     for (const o of houses.list) { if (o.ours || o.hurt || o.falling || o.door === undefined) continue; const f = front(o), x = f.x - d.x, z = f.z + f.s * 3 - d.z, l = Math.hypot(x, z), a = Math.abs(wrap(Math.atan2(x, z) - go)), side = (d.z - f.z) * f.s; if (l > (now ? 48 : 36) || l < 9 || a > 1.15 || side < 3) continue; const k = Math.abs(l - 20) + a * 6; if (k < q) { q = k; best = o; } }
     if (!best) return false; const f = front(best); Object.assign(dog, { st: 'out', t: 0, home: best, x: f.x, z: f.z - f.s * 0.5, yaw: f.s > 0 ? 0 : Math.PI, sp: 3, sit: 0, hop: 0, cool: 0.6, hold: 0, bites: 0, bark: 0.1, side: R() < 0.5 ? -1 : 1, low: 0 }); dog.y = heightAt(f.x, f.z); dog.g.visible = true; door.visible = true; door.position.set(f.x, 0, f.z); door.rotation.y = f.s > 0 ? 0 : Math.PI; leaf.rotation.y = 0; noise.knock?.(f.x, f.z); on.dog('out'); return true;
   }
-  const bark = (v = 1) => { const o = dog; o.bark = rnd(0.32, 0.85); o.yap = 0.16; noise.bark(o.x, o.y + 0.6, o.z, v, 1); };
+  const bark = (v = 1) => { const o = dog, len = noise.bark(o.x, o.y + 0.6, o.z, v, 1, gone(o) < 15 ? 1 : 0); o.bark = len ? len + rnd(0.1, 0.6) : rnd(0.32, 0.85); o.yap = len ? Math.min(0.4, len * 0.5) : 0.16; };
+  // The rest of the time you only hear it: behind the fence to the right of our yard. It barks at nothing every so often, at you when
+  // you come near, growls if you stop beside it, and loses its temper if you come through its fence
+  const pen = { x: 37.2, z: -7, next: 6, near: 0, still: 0, angry: 0 };
+  function penned(dt, live) {
+    if (!live || !T.hood.dog || dog.st !== 'away') { if (pen.still > 0) noise.quietly?.(); pen.still = 0; return; } const p = pen, l = Math.hypot(p.x - d.x, p.z - d.z), y = heightAt(p.x, p.z) + 0.6; if (l > 90) return; p.next -= dt; p.angry -= dt;
+    if (l < 7 && d.speed < 0.6 && !d.air) { p.still += dt; if (p.still > 0.8) { noise.growl(p.x, y, p.z, 1, 9); return; } } else { if (p.still > 0.8) noise.quietly?.(); p.still = 0; }
+    if (l < 15 && !p.near) p.next = Math.min(p.next, 0.2); p.near = l < 15; if (p.next > 0) return; const len = noise.bark(p.x, y, p.z, 1, 1, p.angry > 0 ? 2 : p.near ? 1 : 0) || 0.3; p.next = len + (p.angry > 0 ? rnd(0.1, 0.5) : p.near ? rnd(0.4, 1.6) : rnd(8, 20));
+  }
+  // something broke at x, z: the dog minds if it was its fence, and a cat close by says what it thinks
+  let yowled = 0; function broke(x, z, kind) {
+    if (kind === 'fence') { if (dog.st === 'away' ? Math.hypot(pen.x - x, pen.z - z) < 13 : Math.hypot(dog.x - x, dog.z - z) < 9) { if (dog.st === 'away') { pen.angry = 5; pen.next = 0.25; } else { noise.bark(dog.x, dog.y + 0.6, dog.z, 1, 1, 2); dog.bark = 1.2; } } }
+    if (time - yowled < 1.5) return; for (const o of cats) if (o.st !== 'away' && Math.hypot(o.x - x, o.z - z) < 10) { yowled = time; noise.meow(o.x, o.y + 0.3, o.z, 1); return; }
+  }
   function stepDog(dt, live) {
     const o = dog; o.t += dt; if (o.st === 'away') { if (live && T.hood.dog && hood()) { o.next -= dt; if (o.next <= 0 && d.speed > 3.5) { if (send()) later(); else o.next = 1.2; } } return; }
     const far = gone(o), big = !!d.big; let run = 0, open = 0.25, sit = 0, head = 0, wag = 1; o.cool -= dt; o.yap = Math.max(0, (o.yap || 0) - dt); if (o.home?.hurt) door.visible = false;
@@ -114,7 +127,7 @@ export function buildPets(scene, { T, d, houses, junk, props, noise, fx, seen, p
       else if (o.act === 'can' && far > 16) lick = Math.sin(time * 0.3 + o.i) > 0 ? 1 : 0;
       else if (o.act === 'gnome' && !o.done && far < 34) { const k = o.t % 3.2; look = 0; nod = 0.25; bat = k > 2.2 && k < 2.9 ? Math.sin((k - 2.2) / 0.7 * Math.PI) : 0; if (k > 2.55 && o.n < Math.floor(o.t / 3.2) + 1) { o.n = Math.floor(o.t / 3.2) + 1; const s = Math.sin(o.yaw), q = Math.cos(o.yaw), last = o.n >= 3; c.awake = true; c.still = 0; c.v.x += s * (last ? 0.9 : 0.12); c.v.z += q * (last ? 0.9 : 0.12); c.w.x += q * (last ? 5 : 0.7); c.w.z -= s * (last ? 5 : 0.7); if (last) o.done = true; } }
       else if (o.act === 'hunt') { const k = o.t % 6; if (k < 3) { o.yaw += Math.sin(time * 0.6 + o.i) * dt * 0.5; const x = o.x + Math.sin(o.yaw) * 0.5 * dt, z = o.z + Math.cos(o.yaw) * 0.5 * dt; if (free(x, z, 0.2)) { o.x = x; o.z = z; } else o.yaw += 2 * dt; run = 0.3; crouch = 0.6; nod = 0.2; } else if (k < 4.6) { crouch = 1; nod = 0.15; look = 0; o.g.rotation.z = 0; o.wiggle = Math.sin(time * 16) * 0.12; } else if (o.hop <= 0 && k < 4.75) { o.vy = 3.1; o.hop = 0.01; o.sp = 2.6; } o.wiggle = k > 3 && k < 4.6 ? o.wiggle : 0; if (o.hop > 0) { const x = o.x + Math.sin(o.yaw) * o.sp * dt, z = o.z + Math.cos(o.yaw) * o.sp * dt; if (free(x, z, 0.2)) { o.x = x; o.z = z; } run = 0.6; } }
-      if (R() < dt * 0.035 && far < 26) noise.meow(o.x, o.y + 0.3, o.z);
+      if (R() < dt * 0.06 && far < 30) noise.meow(o.x, o.y + 0.3, o.z);
       if (o.act === 'road' && on.stuck?.(o.x, o.z) && o.t > 6) { o.honked = (o.honked || 0) + dt; if (o.honked > 5) { o.honked = 0; o.st = 'stroll'; o.t = 0; o.to = d.z > 60 ? 0 : Math.PI; noise.meow(o.x, o.y + 0.3, o.z); } }
     } else if (o.st === 'stroll') { pose = 'walk'; run = 0.4; o.yaw += wrap(o.to - o.yaw) * ease(3, dt); o.x += Math.sin(o.yaw) * 1.1 * dt; o.z += Math.cos(o.yaw) * 1.1 * dt; if (o.t > 6) { o.st = 'be'; o.act = 'stare'; o.pose = 'sit'; o.t = 0; } if (far < shy && v > 1.5) return flee(o); }
     else if (o.st === 'flee') {
@@ -131,11 +144,11 @@ export function buildPets(scene, { T, d, houses, junk, props, noise, fx, seen, p
     if (o.tail.visible) { o.tail.position.set(0, S ? 0.05 : 0.245 - crouch * 0.07, S ? -0.15 : -0.19); const puffy = o.st === 'flee' && o.t < 0.9 ? 2.2 : 1; o.tail.scale.set(puffy, 1, puffy); o.tail.rotation.set(S ? -1.25 : gallop ? -1.1 : -0.15 - crouch * 1.1, 0, Math.sin(time * (o.act === 'stare' ? 2.6 : 1.5) + o.i) * (S ? 0.7 : 0.35)); }
   }
   return {
-    dog, cats, send: () => send(true), root,
-    update(dt, live) { time += dt; const near = d.z > -40 && d.x < 200; root.visible = near; if (!near) { if (dog.st !== 'away') { dog.st = 'away'; dog.g.visible = door.visible = false; later(); } return; } stepDog(dt, live); cats.forEach((o, i) => { if (i < T.hood.cats) stepCat(o, dt); else if (o.g.visible) { o.g.visible = false; o.st = 'away'; } }); },
+    dog, cats, pen, broke, send: () => send(true), root,
+    update(dt, live) { time += dt; const near = d.z > -40 && d.x < 200; root.visible = near; if (!near) { if (dog.st !== 'away') { dog.st = 'away'; dog.g.visible = door.visible = false; later(); } return; } stepDog(dt, live); penned(dt, live); cats.forEach((o, i) => { if (i < T.hood.cats) stepCat(o, dt); else if (o.g.visible) { o.g.visible = false; o.st = 'away'; } }); },
     // the horn
     startle() { for (const o of cats) if (o.st === 'be' && gone(o) < 30) flee(o); if (dog.g.visible && gone(dog) < 26 && dog.st !== 'in' && dog.st !== 'out') { noise.yip(dog.x, dog.y + 0.5, dog.z); if (dog.st === 'chase') on.dog('lost'); dog.st = 'home'; dog.t = 0; dog.hold = 0; dog.fled = true; } },
     small: () => { const l = []; if (dog.g.visible && dog.st !== 'in') l.push(dog); for (const o of cats) if (o.st !== 'away' && !['roof', 'fence', 'can'].includes(o.act)) l.push(o); return l; },
-    reset() { dog.st = 'away'; dog.g.visible = door.visible = false; dog.fled = false; dog.next = Math.min(T.hood.dogEvery, 30) * rnd(0.5, 1); for (const o of cats) { o.st = 'away'; o.g.visible = false; o.t = R(); } },
+    reset() { pen.next = rnd(4, 9); pen.near = pen.still = pen.angry = 0; noise.quietly?.(); dog.st = 'away'; dog.g.visible = door.visible = false; dog.fled = false; dog.next = Math.min(T.hood.dogEvery, 30) * rnd(0.5, 1); for (const o of cats) { o.st = 'away'; o.g.visible = false; o.t = R(); } },
   };
 }

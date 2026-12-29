@@ -154,7 +154,7 @@ export const DEFAULTS = {
   hood: { traffic: 6, speed: 8.5, dog: true, dogEvery: 75, dogSpeed: 11.5, dogRun: 13, cats: 4, jets: true, jetsEvery: 55, sound: 1 },      // the neighborhood. traffic = how many cars drive about (fewer on a phone), speed = how fast (m/s); dogEvery, jetsEvery = seconds between them, about; dogRun = how long it keeps after you
   wash: { dry: 110, rate: 1 },          // mud: seconds of driving until a filthy one has lost nearly all of it by itself (0 = never), and how fast the sprinkler and the tunnels wash it off
   rival: { on: true, visits: 0.6, stay: 80, speed: 1, aggression: 0.5, mistakes: 0.5, engine: 0.8, voice: 1 },      // DIOKO-KRUSHER. speed = x the other truck's; aggression = how often he comes for you; mistakes = how often he makes one
-  sound: { volume: 0.8, engine: 1.0, squeal: 0.4, turbo: 1.0, nature: 1.0, echo: 1.0, spray: 0.6, chain: 0.5, hits: 1.0, crowd: 0.6, real: true, recorded: true },   // recorded: the placeholder recordings, where they are there
+  sound: { volume: 0.8, engine: 1.0, squeal: 1.0, turbo: 1.0, nature: 1.0, echo: 1.0, spray: 0.6, chain: 0.5, hits: 1.0, crowd: 0.6, real: true, recorded: true },   // recorded: the placeholder recordings, where they are there
 };
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -360,7 +360,7 @@ export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onSk
   const so = f('Sound');
   so.add(T.sound, 'volume', 0, 1, 0.01).name('Volume');
   so.add(T.sound, 'engine', 0, 2, 0.01).name('Engine');
-  so.add(T.sound, 'squeal', 0, 2, 0.01).name('Tyre squeal');
+  so.add(T.sound, 'squeal', 0, 2, 0.01).name('Tyre screeches');
   so.add(T.sound, 'turbo', 0, 2, 0.01).name('Turbo whine');
   so.add(T.sound, 'nature', 0, 2, 0.01).name('Animals, birds, creek, leaves');
   so.add(T.sound, 'echo', 0, 2, 0.01).name('Echo');
@@ -368,8 +368,8 @@ export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onSk
   so.add(T.sound, 'chain', 0, 3, 0.01).name('Chain rattle');
   so.add(T.sound, 'hits', 0, 2, 0.01).name('Crashes and smashes');
   so.add(T.sound, 'crowd', 0, 2, 0.01).name('Stadium crowd');
-  so.add(T.sound, 'real').name('Use the real crashes and animals');
-  so.add(T.sound, 'recorded').name('Use the recordings');
+  so.add(T.sound, 'real').name('Use the recorded crashes, tyres and animals');
+  so.add(T.sound, 'recorded').name('Use the recorded engines');
 
   const acts = {
     save: async () => { info.status = 'Saving…'; info.status = await saveTuning(); stat.updateDisplay(); },

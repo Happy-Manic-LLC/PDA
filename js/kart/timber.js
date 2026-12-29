@@ -6,9 +6,14 @@
 import * as THREE from 'three';
 
 const ax = new THREE.Vector3(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), pos = new THREE.Vector3(), scl = new THREE.Vector3(), M = new THREE.Matrix4();
+const LEAN = 1.02;                                       // how far over a tree gets when another one catches it
 export function buildTimber({ T, d, trees, heightAt, on }) {
   for (const t of trees) if (t.baked) t.col.tree = t;
-  const live = new Set(), v3 = new THREE.Vector3(); let down = 0;
+  const live = new Set(), hung = new Set(), v3 = new THREE.Vector3(); let down = 0;
+  // is there another tree, still up, in the way of this one falling? (near enough to catch it, and close to the line it falls along)
+  function caught(t) {
+    if (t.big && t.s > 1.6) return null; for (const o of trees) { if (o === t || o.down || o.shed || Math.abs(o.x - t.x) > 7 || Math.abs(o.z - t.z) > 7) continue; const x = o.x - t.x, z = o.z - t.z, on = x * t.dx + z * t.dz; if (on > 2.2 * t.s && on < 6 * t.s && Math.abs(x * t.dz - z * t.dx) < 0.55 && o.s > t.s * 0.7) return o; } return null;
+  }
   // one that is part of a bigger mesh: its corners are turned about its foot, or pressed flat, from where they started
   function bend(t) {
     const y = heightAt(t.x, t.z); if (t.shed) q.identity(); else q.setFromAxisAngle(ax.set(t.dz || 0, 0, -(t.dx || 0)), t.lean || 0); const k = t.shed ? 1 - 0.93 * Math.min(1, t.lean || 0) : 1, wide = 1 + (1 - k) * 0.22, lift = t.shed ? 0 : 0.3 * t.s * Math.min(1, (t.lean || 0) / 1.45);
@@ -24,22 +29,26 @@ export function buildTimber({ T, d, trees, heightAt, on }) {
   // the truck has run into something solid (truckdrive.js): is it a tree, and does it go down?
   function hit(t, h, s) {
     const v = -(s.vx * h.nx + s.vz * h.nz) + (s.tank ? Math.abs(s.w) * 3.5 : 0); if (s.tank ? v < 0.2 : t.big || t.baked || v < 2.2 || !(T.truck.timber > 0)) return false; if (t.shed) { crush(t, v); return true; }
-    const sp = Math.hypot(s.vx, s.vz) || 1, w = Math.random() - 0.5; t.down = true; t.lean = 0.05; let dx = s.vx / sp - h.nx * 0.5 + -s.vz / sp * w * 0.5, dz = s.vz / sp - h.nz * 0.5 + s.vx / sp * w * 0.5; const l = Math.hypot(dx, dz) || 1; t.dx = dx / l; t.dz = dz / l; t.v = 0.5 + v * 0.11; live.add(t); down++;
+    const sp = Math.hypot(s.vx, s.vz) || 1, w = Math.random() - 0.5; t.down = true; t.lean = 0.05; let dx = s.vx / sp - h.nx * 0.5 + -s.vz / sp * w * 0.5, dz = s.vz / sp - h.nz * 0.5 + s.vx / sp * w * 0.5; const l = Math.hypot(dx, dz) || 1; t.dx = dx / l; t.dz = dz / l; t.v = 0.5 + v * 0.11; t.on = caught(t); live.add(t); down++;
     const k = s.tank ? 1 - Math.min(0.2, 0.014 * t.s * (t.big ? 3 : 1) / Math.max(0.3, T.tank.weight)) : 1 - Math.min(0.5, 0.07 * t.s / T.truck.timber); s.vx *= k; s.vz *= k; s.pv += s.tank ? 0.02 : 0.12; on.snap(t, v); return true;
   }
   const crush = (t, v) => { t.down = true; t.lean = 0.02; t.v = 0; live.add(t); on.crush(t, v); };
   return {
     hit,
     // a shell went off at x, z (y = how high): the ones close by go over, away from it
-    blast(x, z, R, nx, nz, y) { for (const t of trees) { if (t.down) continue; const dx = t.x - x, dz = t.z - z, l = Math.hypot(dx, dz); if (l > R * (t.shed ? 1.15 : t.big ? 0.7 : 1) || y > heightAt(t.x, t.z) + 7) continue; if (t.shed) { crush(t, 9); continue; } const ux = dx / (l + 0.3) + nx * 0.6, uz = dz / (l + 0.3) + nz * 0.6, m = Math.hypot(ux, uz) || 1; t.dx = ux / m; t.dz = uz / m; t.down = true; t.lean = 0.08; t.v = 1.3 + 1.2 * (1 - l / R); live.add(t); down++; on.snap(t, 10, true); } },
+    blast(x, z, R, nx, nz, y) { for (const t of trees) { if (t.down) continue; const dx = t.x - x, dz = t.z - z, l = Math.hypot(dx, dz); if (l > R * (t.shed ? 1.15 : t.big ? 0.7 : 1) || y > heightAt(t.x, t.z) + 7) continue; if (t.shed) { crush(t, 9); continue; } const ux = dx / (l + 0.3) + nx * 0.6, uz = dz / (l + 0.3) + nz * 0.6, m = Math.hypot(ux, uz) || 1; t.dx = ux / m; t.dz = uz / m; t.down = true; t.lean = 0.08; t.v = 1.3 + 1.2 * (1 - l / R); t.on = caught(t); live.add(t); down++; on.snap(t, 10, true); } },
     get down() { return down; }, get moving() { return live.size; },
+    get hung() { return hung.size; },
     update(dt) {
+      // one that is leaning on another groans, and comes the rest of the way down when its neighbour goes, or something big drives under it
+      for (const t of hung) { t.hang += dt; if (t.hang > 0.9 && !t.groaned) { t.groaned = true; on.lean?.(t); } const x = d.x - t.x, z = d.z - t.z, a = x * t.dx + z * t.dz, under = d.big && t.hang > 0.7 && a > -1 && a < 7 * t.s && Math.abs(x * t.dz - z * t.dx) < 2; if (t.on.down || under) { hung.delete(t); t.on = null; t.v = 0.4; live.add(t); } }
       for (const t of live) {
         if (t.shed) { t.v += 9 * dt; t.lean = Math.min(1, t.lean + t.v * dt); draw(t); if (t.lean >= 1) live.delete(t); continue; }
         const flat = 1.45 + Math.atan2(heightAt(t.x, t.z) - heightAt(t.x + t.dx * 4, t.z + t.dz * 4), 4); t.v += 6.5 * Math.sin(Math.min(1.5, t.lean + 0.12)) * dt; t.lean += t.v * dt;
+        if (t.on) { if (t.on.down) t.on = null; else if (t.lean >= LEAN) { t.lean = LEAN; draw(t); live.delete(t); t.hang = 0; t.groaned = false; hung.add(t); continue; } }
         if (t.lean >= flat) { t.lean = flat; if (t.v > 1.1) { if (!t.hit) on.thump(t, Math.min(1, t.v / 4)); t.hit = true; t.v *= -0.16; } else live.delete(t); } draw(t);
       }
     },
-    restore() { for (const t of trees) if (t.down) { t.down = t.hit = false; t.lean = t.v = t.dx = t.dz = 0; draw(t); } live.clear(); down = 0; },
+    restore() { for (const t of trees) if (t.down) { t.down = t.hit = false; t.on = null; t.lean = t.v = t.dx = t.dz = 0; draw(t); } live.clear(); hung.clear(); down = 0; },
   };
 }

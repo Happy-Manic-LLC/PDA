@@ -87,6 +87,15 @@
     "missed": "YOU WERE / SO CLOSE. / TO THE / GARAGE.",
     "gold": "GOLD. / DON'T TELL / MANAGEMENT."
   },
+  "_pool": "What else the cap writer has to say, word for word: one of these is on the results when there is no cap for it.",
+  "pool": [
+    "The neighbour's dog has filed a complaint with MANAGEMENT. MANAGEMENT sided with the dog. - ME",
+    "That tree was older than the bottling plant. It did not deserve that. Do it again. - ME",
+    "The tank came with a free turret squeak. Nobody here knows how to fix it. - ME",
+    "Every trash can you hit is a trash can I have to fill back up. I am the trash department too. - ME",
+    "The crowd is not real. MANAGEMENT pays them in caps. Cheer anyway. - ME",
+    "The monster truck failed to start once. I wrote it up. The truck wrote me up back. - ME"
+  ],
   "dares": [
     { "id": "laundry", "area": "yard", "cap": "STEAL THE / LAUNDRY.", "list": "TAKE 2 THINGS OFF THE LINE", "on": "laundry", "n": 2 },
     { "id": "chair", "area": "yard", "cap": "THAT CHAIR / LOOKED AT / ME.", "list": "HIT THE LAWN CHAIR", "on": "smash:chair" },

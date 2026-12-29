@@ -139,7 +139,7 @@ export function buildProps(scene, on = {}) {
     const kvx = k.vx - k.w * dz, kvz = k.vz + k.w * dx;            // (the kart's swing adds to the hit)
     const rel = (kvx - o.v.x) * nx + (kvz - o.v.z) * nz;
     if (o.K.hold && !o.awake) {
-      if (rel < (big ? -9 : o.K.brk ? T.trash.fence * o.K.brk : T.quarry.smash)) { k.x -= nx * depth; k.z -= nz * depth; if (rel > 0) { k.vx -= nx * rel * 1.4; k.vz -= nz * rel * 1.4; if (rel > 0.7 && o.cool <= 0) { o.cool = 0.25; on.hit?.(o.kind === 'fence' ? 'wood' : 'chain', rel, px, pz, 12); } } return; }
+      if (rel < (big ? -9 : o.K.brk ? T.trash.fence * o.K.brk : T.quarry.smash)) { k.x -= nx * depth; k.z -= nz * depth; if (rel > 0) { k.vx -= nx * rel * 1.4; k.vz -= nz * rel * 1.4; if (rel > 0.7 && o.cool <= 0) { o.cool = 0.25; on.hit?.(o.kind === 'fence' ? 'fence' : 'chain', rel, px, pz, 12); } } return; }
       if (o.K.brk) {                 // one panel of a fence
         on.struck?.(o, rel); if (!big) { k.vx *= 0.93; k.vz *= 0.93; }
         if (o.kind === 'fence') { o.gone = true; draw(o); t.set(1, 0, 0).applyQuaternion(o.q); const y = heightAt(o.p.x, o.p.z); for (const u of [-0.9, -0.3, 0.3, 0.9]) trash.spill(o.p.x + t.x * u * (o.sp.sx || 1), y, o.p.z + t.z * u * (o.sp.sx || 1), nx, nz, rel * (Math.abs(u) < 0.5 ? 0.95 : 0.55), 3, PLANKS, 0.25); on.fence?.(rel, px, pz); }

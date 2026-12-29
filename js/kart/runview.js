@@ -84,7 +84,7 @@ export function buildView({ caps, sound, act }) {
       const rows = [...root.querySelectorAll('.row')], vals = [...r.rows.map((q) => q[2]), r.total];
       rows.forEach((row, i) => later(() => { row.classList.add('in'); const b = row.querySelector('b'), v = vals[i], t0 = performance.now(), dur = i === rows.length - 1 ? 750 : 330; const go = () => { if (!row.isConnected) return; const k = Math.min(1, (performance.now() - t0) / dur), n = v * (1 - (1 - k) ** 2); b.textContent = `${v < 0 ? '−' : ''}${fmt(Math.abs(n))}`; if (performance.now() - lastTick > 45 && k < 1 && v) { lastTick = performance.now(); sound.tick?.(k); } if (k < 1) requestAnimationFrame(go); }; go(); if (i === rows.length - 1) { sound.total?.(r.ok); if (r.record) { const q = root.querySelector('.bestbox b'); later(() => { if (q) q.textContent = fmt(r.best); }, 800); } } }, 350 + i * 480));
       const end = 350 + rows.length * 480 + 420; if (stamp) later(() => { root.querySelector('.stamp')?.classList.add('on'); sound.stamp?.(); }, end);
-      if (r.line) { const c = capEl(r.line, { brand: r.ok ? 'golden' : 'rusty' }); root.querySelector('.say').append(c); turn(c, end + 350); }
+      if (r.line) { const c = capEl(r.line, { brand: r.ok ? 'golden' : 'rusty' }); root.querySelector('.say').append(c); turn(c, end + 350); } else if (r.note) { const p = document.createElement('p'); p.className = 'note'; p.textContent = r.note; root.querySelector('.say').append(p); later(() => p.classList.add('on'), end + 350); }
     },
   };
 }

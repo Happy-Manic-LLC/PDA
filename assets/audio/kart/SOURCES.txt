@@ -1,35 +1,26 @@
-Go-kart sounds: PLACEHOLDERS ONLY
+DIRT DOG 212 go-kart sounds. Rebuilt from the licensed library files in sfx/GoKart (these replace the YouTube placeholders with the same names).
+Still placeholders from the YouTube video: kart_pull_start.wav and kart_passby.wav. Use kart_start.wav instead of kart_pull_start.wav; a passby can be made in-game from the engine loops with doppler. Delete both once nothing uses them.
 
-Cut from a downloaded YouTube video, "1WD Go-kart w/ Stock Predator 212cc
-Engine | Drifting | Burnout". The sound belongs to whoever made that video.
-Use these only to tune the go-kart test. Replace every file with our own
-recording or with free library sounds (CC0) before anything is released.
+Format: mono, 44.1 kHz, 16-bit WAV. Loops have a built-in crossfade at the seam, so loop the whole file. One-shots are trimmed with short fades.
+Levels: loops about -20 LUFS (crowd loop -22), one-shots about -18 LUFS (cannon shots -16), peaks no higher than -1 dB, no limiter. Some quiet long files sit lower because the peak cap won.
+Before release: confirm the licence on the original library files covers use in a published game.
 
-All files: mono WAV, 44.1 kHz, peak -1 dB.
+file | length | LUFS | peak | made from
+kart_accel_surge.wav | 10.5s | -18.0 | -4.6 | GoKart/Go_Kart_Start_Long_Surges_of_Fast_Driving_ODV-1621-015.wav 24.5-35s
+kart_burnout_loop.wav | 8.0s | -20.0 | -4.0 | GoKartRev 84.5-92.5s + tire mud roll 10-18s
+kart_engine_full_loop.wav | 3.5s | -20.0 | -6.6 | GoKart/GoKartRev_BW.48348.wav 88-91.5s
+kart_engine_idle_loop.wav | 4.0s | -20.0 | -4.5 | GoKart/GoKartIdle_BW.48343.wav 40-44s
+kart_engine_mid_loop.wav | 3.5s | -20.0 | -4.8 | GoKart/GoKartIdle_BW.48343.wav 59-62.5s
+kart_rev_blip_01.wav | 1.15s | -18.0 | -3.8 | GoKart/Go_Kart_Start_ODY-0271-021.wav 11.35-12.5s
+kart_rev_blip_02.wav | 1.15s | -18.0 | -4.3 | GoKart/Go_Kart_Start_ODY-0271-021.wav 12.65-13.8s
+kart_rev_blip_03.wav | 1.2s | -18.0 | -3.7 | GoKart/Go_Kart_Start_ODY-0271-021.wav 15.75-16.95s
+kart_rev_up.wav | 4.0s | -19.6 | -1.0 | GoKart/GoKartRev_BW.48348.wav 34-38s
+kart_shutdown.wav | 9.18s | -23.8 | -1.0 | GoKart/GoKartIdle_BW.48343.wav 67.5-77s
+kart_start.wav | 3.97s | -19.2 | -1.0 | GoKart/Go_Kart_Idle_ODY-0271-018.wav 0-4s
 
-kart_engine_idle_loop.wav   2.8 s  idle, loops seamlessly (about 22 firings a second)
-kart_engine_full_loop.wav   2.4 s  full throttle, loops seamlessly (about 37 a second)
-kart_burnout_loop.wav       8.0 s  full throttle with tyre squeal, loops; for drifts and burnouts
-kart_rev_up.wav             3.3 s  one-shot: idle revving up to full throttle
-kart_pull_start.wav         3.7 s  one-shot: a pull, a pause, then the engine catches and idles
-kart_passby.wav             5.8 s  one-shot: the kart driving past at a distance
-
-kart_engine_clean.wav      2.2 s  STEREO, what the game plays: made from the idle and full
-                                  loops by `node tools/kart-engine.mjs` (still a placeholder)
-
-truck_engine.wav           4.6 s  STEREO, CAP CRUSHER's engine: cruising left, flat out right, 62.5
-                                  firings a second. Made by `node tools/truck-engine.mjs`
-sfx/truck_*.wav                   its throttle stabs, nitro roars and lift-off crackles, same tool
-                                  (both from ../reference/Sound/monsterTruck.mp3, captured for this test; the
-                                  owner of the original sound is not known, so placeholders too)
-
-How to use the engine loops: play the idle and full loops together. As speed
-rises, crossfade from idle to full and raise the playback rate of both
-(idle loop about 1.0 to 1.7, full loop about 0.6 to 1.0), so the two meet
-at the same engine speed.
-
-Not in the video, so still needed: engine shut-off, chain rattle, gravel
-spray, landing thuds.
+Not in this folder: kart_accel_surge.wav (the game does not play it).
+No longer played, kept only until the owner deletes them: kart_pull_start.wav, kart_engine_clean.wav, truck_engine.wav and
+sfx/truck_*.wav (all placeholders cut from somebody else's recordings). The monster truck's sounds are in ../truck.
 
 The dioko folder (51 lines) is the voice of DIOKO-KRUSHER: the game maker's own
 recordings of Dioko from Nope Challenge, cleared for use here. Which line is

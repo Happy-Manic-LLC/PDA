@@ -15,12 +15,12 @@ export function buildDiokoSound({ T, sound, cfg }) {
     ac = sound.context; if (!ac || !sound.out || N) return !!N;
     const gain = (v, to) => { const g = ac.createGain(); g.gain.value = v; if (to) g.connect(to); return g; }, pan = (to) => { const p = ac.createStereoPanner ? ac.createStereoPanner() : ac.createGain(); p.connect(to); return p; }, filt = (type, f, q = 0.7) => { const b = ac.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; };
     // his noises, his engine (roughened), his voice: each to its own panner, then in with everything else
-    const p1 = pan(sound.out), g1 = gain(0, p1), l1 = filt('lowpass', 16000); l1.connect(g1); const p2 = pan(sound.motor), g2 = gain(0, p2), l2 = filt('lowpass', 9000), rough = ac.createWaveShaper(); rough.curve = curve(2.6); rough.connect(l2).connect(g2);
+    const p1 = pan(sound.out), g1 = gain(0, p1), l1 = filt('lowpass', 16000); l1.connect(g1); const p2 = pan(sound.motor), g2 = gain(0, p2), l2 = filt('lowpass', 9000), rough = ac.createWaveShaper(); rough.curve = curve(1.6); rough.connect(l2).connect(g2);
     // the small speaker: a band of the voice (300 to 4000 Hz), and a light chorus: the same again a few hundredths of a second
     // late, drifting a little. It goes straight to the end of the line, so the engines can be held down under it and it is not
-    const p3 = pan(sound.tap), g3 = gain(0, p3), eye = ac.createAnalyser(); eye.fftSize = 512; const vin = gain(1), hp = filt('highpass', 300, 0.6), lp = filt('lowpass', 4000, 0.6); vin.connect(hp).connect(lp);
+    const p3 = pan(sound.rest || sound.tap), g3 = gain(0, p3), eye = ac.createAnalyser(); eye.fftSize = 512; const vin = gain(1), hp = filt('highpass', 300, 0.6), lp = filt('lowpass', 4000, 0.6); vin.connect(hp).connect(lp);
     const dry = gain(0.86, g3), late = ac.createDelay(0.06), wet = gain(0.26, g3), o = ac.createOscillator(), depth = gain(0.0022, null); late.delayTime.value = 0.017; o.frequency.value = 0.7; o.connect(depth).connect(late.delayTime); o.start(); lp.connect(dry); lp.connect(late).connect(wet); lp.connect(eye);
-    N = { out: l1, g1, l1, p1, rough, g2, l2, p2, g3, p3, vin, lp, eye, wave: new Float32Array(512) }; N.v8 = buildTruckSound({ ...sound.kit(), out: l1, motor: rough }); return true;
+    N = { out: l1, g1, l1, p1, rough, g2, l2, p2, g3, p3, vin, lp, eye, wave: new Float32Array(512) }; N.v8 = buildTruckSound({ ...sound.kit(), out: l1, motor: rough, him: true }); return true;
   }
   const to = (p, v, k = 0.06) => p.setTargetAtTime(v, ac.currentTime, k);
   // a line is fetched when it is about to be wanted: one of each list waits its turn
@@ -42,6 +42,8 @@ export function buildDiokoSound({ T, sound, cfg }) {
     // the lines that matter wait for his turn to come round, for as long as they still make sense
     want(list, secs = 3.5) { if (!this.speak(list)) s.wait = { list, until: s.time + secs }; },
     choke() { s.wait = null; if (!playing) return; playing.b.playbackRate.setTargetAtTime(0.3, ac.currentTime, 0.18); hush(0.6); },
+    // his engine starting, sicker than yours; and revving it at you
+    start() { if (N && ac.state === 'running') N.v8.start(); }, rev(v = 1) { if (N && ac.state === 'running') N.v8.rev(v); },
     backfire(v) { N?.v8.backfire(v); }, glitch(secs) { s.wobFor = Math.max(s.wobFor, secs); s.wob ||= 1; },
     // r = his driving state, at = { x, y, z, dist }, cam = where you are listening from
     update(r, dt, on, tb, dist, cam, live) {
@@ -49,12 +51,14 @@ export function buildDiokoSound({ T, sound, cfg }) {
       const m = cam.matrixWorld.elements, dx = r.x - cam.position.x, dy = r.y + 2 - cam.position.y, dz = r.z - cam.position.z, l = Math.hypot(dx, dy, dz) || 1, side = (dx * m[0] + dy * m[1] + dz * m[2]) / l, ahead = -(dx * m[8] + dy * m[9] + dz * m[10]) / l;
       const near = live ? 1 / (1 + (Math.max(0, l - 4) / 15) ** 1.7) : 0, w = clamp(side * clamp(l / 7)) * 0.85 + Math.min(0, side) * 0.85 * clamp(l / 7); s.near = near;
       if (N.p1.pan) for (const p of [N.p1, N.p2, N.p3]) to(p.pan, clamp(w, -0.9, 0.9)); const dull = 700 + 11000 * near * (ahead < -0.2 ? 0.7 : 1); to(N.l1.frequency, dull); to(N.l2.frequency, 500 + 7000 * near);
-      to(N.g1.gain, near * 0.62); to(N.g2.gain, near * 0.72 * T.rival.engine * (s.talking ? 0.5 : 1), 0.09); const far = live ? 1 / (1 + (Math.max(0, l - 6) / 24) ** 1.8) : 0; to(N.g3.gain, far * VOICE * T.rival.voice * T.sound.volume * (sound.muted ? 0 : 1)); to(N.lp.frequency, 1800 + 2600 * far);
+      to(N.g1.gain, near * 0.62); to(N.g2.gain, near * 0.95 * T.rival.engine * (s.talking ? 0.5 : 1), 0.09); const far = live ? 1 / (1 + (Math.max(0, l - 6) / 24) ** 1.8) : 0; to(N.g3.gain, far * VOICE * T.rival.voice * T.sound.volume * (sound.muted ? 0 : 1)); to(N.lp.frequency, 1800 + 2600 * far);
       // two trucks and a voice have to fit through one pair of speakers: the engines give way while he talks, and everything comes down a little when he is close
       sound.dip = 1 - 0.18 * near * Math.min(1, T.rival.engine) - 0.34 * (s.talking ? clamp(far * 1.4) : 0); to(sound.tap.gain, 1 - 0.14 * near - 0.06 * (s.talking ? far : 0), 0.12);
       // the engine's own faults: every few seconds the pitch wanders off and comes back, or it misses a beat
       s.wobAt -= dt; if (s.wobAt < 0) { s.wobAt = 2.5 + Math.random() * 5; s.wobFor = 0.4 + Math.random() * 0.9; s.wob = 0.6 + Math.random() * 0.8; } s.wobFor -= dt; const k = s.wobFor > 0 ? s.wob : 0; if (!k) s.wob = 0; s.skip -= dt; if (k && s.skip < -0.12 && Math.random() < dt * 7) s.skip = 0.05 + Math.random() * 0.06;
-      Object.assign(shadow, r); shadow.revs = Math.max(0.03, r.revs * (s.skip > 0 ? 0.5 : 1) * (1 + 0.13 * k * Math.sin(s.time * 31) + 0.08 * k * Math.sin(s.time * 13)) + 0.02 * Math.sin(s.time * 6.3)); if (s.skip > 0) shadow.gas = 0.3;
+      Object.assign(shadow, r); shadow.sick = 1 + 0.06 * k * Math.sin(s.time * 31) + 0.05 * k * Math.sin(s.time * 13); shadow.miss = s.skip > 0 ? 0.35 : 1; shadow.revs = Math.max(0.03, r.revs + 0.02 * Math.sin(s.time * 6.3));
+      // going past you: higher on the way in, lower on the way out
+      { const vx = r.vx - (cam.userData.vx || 0), vz = r.vz - (cam.userData.vz || 0), away = (vx * dx + vz * dz) / l; s.pass = (s.pass ?? 1) + (1 - 0.08 * clamp(away / 13, -1, 1) - (s.pass ?? 1)) * Math.min(1, dt * 10); shadow.sick *= s.pass; } if (s.skip > 0) shadow.gas = 0.3;
       if (live) N.v8.update(shadow, dt, on, tb); else N.v8.off();
       if (s.talking) { N.eye.getFloatTimeDomainData(N.wave); let q = 0; for (const v of N.wave) q += v * v; s.level += (clamp(Math.sqrt(q / 512) * 6.5) - s.level) * 0.5; } else s.level = 0;
     },
