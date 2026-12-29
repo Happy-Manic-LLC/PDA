@@ -372,8 +372,8 @@ export function buildSound(T, { phone = false } = {}) {
       if (kind === 'tree' && api.treeHit(v)) return true; if (kind === 'wood' || kind === 'tree') real('wood', 0.6 * Math.min(1, v) * T.sound.hits, 0.8); if (kind === 'tree') hiss(3600, 2200, 0.5, 0.2 * Math.min(1, v), 0.5, 'bandpass', 0.1); if (kind === 'rock') shot(code.clatter, 0.5 * Math.min(1, v), 0.6); return true;
     },
     knock(kind, v) {
-      if (!ok()) return; v = Math.min(1, v);
-      { const h = T.sound.hits; if (kind === 'fence' && play(LIST.woodHit, (0.7 + 0.8 * v) * h, { key: 'woodHit' })) return; if (kind === 'fence') kind = 'wood'; if (kind === 'chain' && play(v > 1 ? 'fence_smash_heavy' : 'fence_chain_hit', (0.7 + 0.8 * v) * h, { cooldown: 0.12 })) return;          // (fence_smash_heavy is a chain-link one, whatever its name says)
+      if (!ok()) return; const torn = kind === 'chain' && v > 1; v = Math.min(1, v);
+      { const h = T.sound.hits; if (kind === 'fence' && play(LIST.woodHit, (0.7 + 0.8 * v) * h, { key: 'woodHit' })) return; if (kind === 'fence') kind = 'wood'; if (kind === 'chain' && play(torn ? 'fence_smash_heavy' : 'fence_chain_hit', (0.7 + 0.8 * v) * h, { cooldown: 0.12 })) return;          // (fence_smash_heavy is a chain-link one, whatever its name says)
         if (kind === 'lid' && play('trash_can_lid_bang', 0.9 * v * h, { cooldown: 0.2, secs: 1.2 })) return;
         if (kind === 'can') { if (v > 0.62 ? play(LIST.canBody, (0.7 + 0.8 * v) * h, { big: true, key: 'can' }) : play(LIST.can, (0.4 + 1.1 * v) * h, { key: 'can', cooldown: 0.12 })) return; } }
       if (kind === 'lid') { lidAt(0, 0.28 * v); return; }

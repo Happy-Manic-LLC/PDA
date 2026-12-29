@@ -121,10 +121,12 @@
       "bunker": [["BUNKER BUSTED", "THE WATER TOWER IS UNLOCKED. TWO LEGS, ONE SIDE."]],
       "tipping": [["OH NO", "OH YES"]],
       "tower": [["SODA FOR EVERYONE", "FORTY THOUSAND GALLONS. NO STRAWS. SORRY."]],
+      "through": [["THAT WAS A FENCE", "IT HAD ONE JOB. SO DID YOU. SORRY."], ["FREE RANGE TANK", "I AM NOT CHASING IT. SORRY."]],
       "barrier": [["KEEP OUT", "IT IS NOT FINISHED. IT SAID SO, ILLITERATE. SORRY."]]
     },
     "shop": { "in": [["OPEN LATE", "NOW OPEN EVERYWHERE. SORRY."]], "through": [["DRIVE-THRU", "THERE WAS NO DRIVE-THRU. NOW THERE IS."]], "down": [["CLOSED", "FOR GOOD. TAKE A SODA."]] },
-    "gate": ["NOT THE TANK", "THE QUARRY ALREADY HAS ENOUGH HOLES. SORRY."],
+    "edge": ["TOO FAR", "THE TOILET IS BEHIND YOU. SO IS THE POINT. SORRY."],
+    "leave": ["WRONG TURN", "THIS IS A NEIGHBORHOOD. ACT NATURAL. SORRY."],
     "pool": [
       "The proving grounds proved nothing. MANAGEMENT says that counts. - ME",
       "Those clown targets were donated. Nobody remembers by who. Nobody wants to. - ME",

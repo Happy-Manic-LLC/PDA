@@ -65,9 +65,18 @@ for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
 }
 const bil = (g, x, z) => { const fx = clamp(x - X0, 0, NX - 1.001), fz = clamp(z - Z0, 0, NZ - 1.001), i = fx | 0, j = fz | 0, a = fx - i, b = fz - j, k = j * NX + i; return (g[k] * (1 - a) + g[k + 1] * a) * (1 - b) + (g[k + NX] * (1 - a) + g[k + NX + 1] * a) * b; };
 const out = (x, z) => x < X0 || x > X0 + NX - 1 || z < Z0 || z > Z0 + NZ - 1;
+// beyond the fence: the hill climb, the pit and the river, as plain shapes. The tank may go and look: REACH is how far (either way from the middle)
+export const CL = { x: 34, z: -222, h: 46, r: 62 }, QU = { x: 122, z: -196 }, LAKE = { x: 250, z: -330 }, REACH = { x: 246, z: 214 };
+export const farG = (X, z) => { const x = X - AT.x, k = Math.hypot((x - CL.x) / 1.15, z - CL.z), q = Math.hypot((x - QU.x) / 1.3, z - QU.z), l = Math.hypot((x - LAKE.x) / 2.2, z - LAKE.z); let h = out(x, z) ? wild(x, z) + roll(x, z) : bil(H, x, z); if (k < CL.r) h += CL.h * (1 - sst(4, CL.r, k)) * 0.95; if (q < 56) h = h * sst(40, 56, q) + (7 - 15 * (1 - sst(0, 1, Math.floor(q / 9) * 9 / 40))) * (1 - sst(40, 56, q)); if (l < 60) h *= sst(34, 60, l); if (z < -HZ - 4 && Math.abs(x + 27) < 16) h = Math.min(h, h * 0.25 + 0.15 * (-z - HZ) * 0.35) - 1.4 * sst(14, 7, Math.abs(x + 27)); return h; };
+// what is drawn out there is a net of four-metre squares, each cut into two triangles: stand on exactly that
+const FX = 256, FZ = 224, FS = 4, FN = FX * 2 / FS + 1; let net = null;
+function onNet(x, z) {
+  if (Math.abs(x) >= FX || Math.abs(z) >= FZ) return farG(x + AT.x, z); if (!net) { net = new Float32Array(FN * (FZ * 2 / FS + 1)); for (let k = 0; k < net.length; k++) net[k] = farG(AT.x - FX + (k % FN) * FS, -FZ + ((k / FN) | 0) * FS); }
+  const u = (x + FX) / FS, v = (z + FZ) / FS, i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * FN + i, p = net[k + 1], q = net[k + FN]; return a + b <= 1 ? net[k] + a * (p - net[k]) + b * (q - net[k]) : net[k + FN + 1] + (1 - a) * (q - net[k + FN + 1]) + (1 - b) * (p - net[k + FN + 1]);
+}
 // (these take places in the world, like everybody else's)
-export const heightG = (x, z) => { x -= AT.x; return out(x, z) ? wild(x, z) + roll(x, z) : bil(H, x, z); };
-export const surfG = (x, z) => { x -= AT.x; return out(x, z) ? 0 : SU[Math.round(z - Z0) * NX + Math.round(x - X0)]; };
+export const heightG = (x, z) => { x -= AT.x; return Math.abs(x) > 176 || Math.abs(z) > 144 ? onNet(x, z) : bil(H, x, z); };
+export const surfG = (x, z) => { x -= AT.x; return out(x, z) ? (Math.hypot((x - QU.x) / 1.3, z - QU.z) < 50 ? 9 : Math.abs(x + 27) < 6 && z < -HZ - 4 ? 8 : 0) : SU[Math.round(z - Z0) * NX + Math.round(x - X0)]; };
 export const roadG = (x, z) => (out(x - AT.x, z) ? 99 : bil(D, x - AT.x, z)), wetG = (x, z) => (out(x - AT.x, z) ? 0 : bil(WET, x - AT.x, z));
 export const deep = (x, z) => inMud(x - AT.x, z);                              // how much of the mud's grip there is on you
 
@@ -86,8 +95,10 @@ export function init({ circle, box }) {
   for (let k = 0; k < 2400 && trees.length < 120; k++) { const x = (R() - 0.5) * 2 * (HX - 6), z = (R() - 0.5) * 2 * (HZ - 6), edge = Math.min(HX - Math.abs(x), HZ - Math.abs(z)), thick = Math.sin(x * 0.06 + 1) * Math.sin(z * 0.07 + 2) > 0.1 || edge < 16, s = 0.7 + R() * 0.55; if (!thick || !clear(x, z, 3) || !far(trees, x, z, 4.4)) continue; const t = { x: x + AT.x, z, s, a: R() * 6.28, big: false, c: R(), pg: true }; t.col = circle(t.x, z, 0.4 * s, 'tree'); trees.push(t); }
   for (let k = 0; k < 900 && rocks.length < 44; k++) { const a = R() * 6.28, l = 14 + R() * 34, on = k % 3, x = on ? HILL.x + Math.cos(a) * l * 1.1 : (R() - 0.5) * 2 * (HX - 8), z = on ? HILL.z + Math.sin(a) * l : (R() - 0.5) * 2 * (HZ - 8), s = on ? 0.7 + R() * 1.5 : 0.5 + R() * 0.8; if (!clear(x, z, 1.6 + s) || !far(rocks, x, z, 3.4) || !far(trees, x, z, 2.4)) continue; const o = { x: x + AT.x, z, s, a: R() * 6.28, sq: 0.55 + R() * 0.35, c: R() }; circle(o.x, z, s * 0.86, 'rock', heightG(o.x, z) + s); rocks.push(o); }
   for (let k = 0; k < 900 && bushes.length < 90; k++) { const x = (R() - 0.5) * 2 * (HX - 4), z = (R() - 0.5) * 2 * (HZ - 4); if (!clear(x, z, 1.5) || !far(trees, x, z, 2)) continue; bushes.push({ x: x + AT.x, z, s: 0.5 + R() * 0.6, a: R() * 6.28, c: R() }); }
-  // the fence bends and gives a bit, but it is the end of the world all the same (its own colliders: smash.js wants to know when it is leaned on)
-  for (const f of fence) { const c = box(AT.x + f.x0 + f.ux * f.l / 2 - f.uz * -0.5, f.z0 + f.uz * f.l / 2 + f.ux * -0.5, f.l / 2 + 0.4, 0.5, Math.atan2(f.uz, f.ux), 'link'); f.col = c; c.g = { kind: 'fence', thru: true, solid: true }; }
+  // more trees, out past the fence
+  for (let k = 0, n = trees.length; k < 5000 && trees.length < n + 330; k++) { const x = (R() - 0.5) * 2 * (REACH.x + 6), z = (R() - 0.5) * 2 * (REACH.z + 8), o = Math.max(Math.abs(x) - HX, Math.abs(z) - HZ), s = 0.9 + R() * 0.75; if (o < 6 || Math.sin(x * 0.05) * Math.sin(z * 0.06 + 1) < -0.25 || Math.hypot((x - QU.x) / 1.3, z - QU.z) < 56 || roadG(AT.x + x, z) < 5 || (Math.abs(x + 27) < 14 && z < -HZ) || Math.hypot(x - CL.x, z - CL.z) < 60 || (x < -HX && Math.abs(z + 30) < 36) || !far(trees, x, z, 5)) continue; const t = { x: x + AT.x, z, s, a: R() * 6.28, big: false, c: R(), pg: true, wild: true }; t.col = circle(t.x, z, 0.4 * s, 'tree'); trees.push(t); }
+  // the fence, two metres at a time: it bends and gives a bit, and something heavy enough goes through it (smash.js)
+  for (const f of fence) { f.secs = []; for (let a = 0; a < f.l - 0.1; a += 24) { const l = Math.min(24, f.l - a), n = Math.max(1, Math.round(l / 2)); for (let i = 0; i < n; i++) { const u = a + l * (i + 0.5) / n, c = box(AT.x + f.x0 + f.ux * u + f.uz * 0.5, f.z0 + f.uz * u - f.ux * 0.5, l / n / 2 + 0.05, 0.5, Math.atan2(f.uz, f.ux), 'link'); c.g = { kind: 'fence', thru: true, solid: true, x: AT.x + f.x0 + f.ux * u, z: f.z0 + f.uz * u, gone: false }; f.secs.push(c.g); } } }
   for (const q of gaps) { const c = box(AT.x + q.x, q.z, 6.9, 0.42, q.side ? Math.PI / 2 : 0, 'wall', heightG(AT.x + q.x, q.z) + 1.25); c.g = { kind: 'barrier', solid: true, bounce: true }; }
   box(TOILET.x, TOILET.z, 0.65, 0.65, 0, 'machine', 2.6);
 }
