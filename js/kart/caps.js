@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { rng } from './mesh.js';
 import * as W from './world.js';
 import * as N from './north.js';
+import { spot } from './wallride.js';
 import { P, wet } from './pond.js';
 
 export const BRANDS = ['cola', 'mini', 'energy', 'decaf', 'golden', 'warm', 'rusty', 'twist', 'diet', 'dioko-kola'];
@@ -56,6 +57,15 @@ export function placeCaps() {
   for (let x = -124; x <= 134; x += 17) add(x, 100.7 + Math.sin(x * 0.1) * 2.4); for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283; add(H.BOWL.x + Math.cos(a) * 7.6, H.BOWL.z + Math.sin(a) * 7.6); } add(H.BOWL.x, H.BOWL.z); add(H.POOL.x, H.POOL.z + 3, 0.9, { hard: true });
   // the proving grounds: round its road, across the mud, up the hill, and by the things worth shooting at
   { const G = W.GROUNDS, L = G.LOOP, X = G.AT.x; for (let i = 0; i < L.length; i += Math.max(1, Math.round(L.length / 17))) add(X + L[i].x, L[i].z, 1); for (const [x, z] of [[-110, -78], [-99, -72], [-88, -84], [-40, -20], [-30, -26], [30, 30], [5, -20], [122, 34], [110, 40], [128, 8]]) add(X + x, z, 1); }
+  // THE BOTTLENECK: sixty of them, along the line you want through the bends, over the jumps, and in places nobody should be
+  { const Q = W.RACE, L = Q.line, m = Q.M, K = Q.K, n0 = out.length, p3 = (i, o, up, y0 = -99) => { const p = L[((i % m) + m) % m], x = p.x - p.tz * o, z = p.z + p.tx * o; at(x, Q.heightR(x, z, y0) + up, z); }, turn = (i) => { const a = L[(i - 5 + m) % m], b = L[(i + 5) % m]; return a.tx * b.tz - a.tz * b.tx; };
+    for (let i = 14; i < m - 6; i += 24) { if (i > K.body - 6 && i < K.pond + 24 || i > K.wall + 4 && i < K.wallEnd || i > K.slalom - 6 && i < K.slalomEnd + 7) continue; p3(i, Math.max(-1, Math.min(1, turn(i) * 2.6)) * (L[i].hw - 1.3), 0.65, i > K.bridge && i < K.bridgeEnd ? 99 : -99); }
+    const ph = Q.pond; for (const [u, y] of [[-7, 2.1], [-2, 2.7], [3, 2.1]]) at(ph.x + ph.tx * u, y + 0.4, ph.z + ph.tz * u); for (const u of [-22, -30]) { const x = ph.x + ph.tx * u, z = ph.z + ph.tz * u; at(x, Q.heightR(x, z, -99) + 1.9, z); }
+    for (const q of [0.25, 0.42, 0.6, 0.78]) { const w = Q.walls.find((o) => o.r), p = spot(w, (w.a0 + (w.a1 - w.a0) * q) * w.r, w.len * 0.72); at(p.x - p.A.dx * 0.6, Q.heightR(p.x - p.A.dx * 2.6, p.z - p.A.dz * 2.6, -99) + p.up + 0.5, p.z - p.A.dz * 0.6); }
+    { const w = Q.walls.find((o) => !o.r); for (const a of [-6, 0, 6]) { const p = spot(w, a, w.len); at(p.x, Q.heightR(p.x - p.A.dx * 3, p.z - p.A.dz * 3, -99) + p.up + 1.7, p.z); } }
+    const put = (u, v, up, o) => { const p = Q.at(u, v); at(p.x, Q.heightR(p.x, p.z, -99) + up, p.z, o); }, S = Q.stunts, hard = { hard: true }; put(S.SPINE.u, S.SPINE.v, 1.7); put(S.KICK.u, S.KICK.v, 1.6); for (const c of Q.row) at(c.x, 2.7, c.z); { const c = Q.YARD.circle; for (let k = 0; k < 5; k++) { const a = k / 5 * 6.283; at(c.x + Math.cos(a) * 7.6, Q.heightR(c.x, c.z, -99) + 0.65, c.z + Math.sin(a) * 7.6); } }
+    // behind the garage, in the pit box, under the gantry, at the back of a stand, at the bottom of the bottle, in the pond, on the logo
+    for (const [u, v] of [[-16, 12], [Q.pit.u, Q.pit.box.v], [17.5, 0], [48, -39], [243, 0], [112, 57 - 6.5], [172, -24], [100, 18], [224, 0]]) put(u, v, 0.7, hard); at(ph.x + ph.tz * 2.4, 0.5, ph.z - ph.tx * 2.4, hard); out.raceway = out.length - n0; }
   out.forEach((c, i) => { c.brand = BRANDS[(i * 7 + (i / 5 | 0)) % BRANDS.length]; });
   // the gold ones
   const B = N.BELT, tx = B.x + Math.cos(B.a) * 7, tz = B.z + Math.sin(B.a) * 7;

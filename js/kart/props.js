@@ -27,6 +27,8 @@ const KINDS = {
   stone: { m: 5, r: 0.17, half: 0, hy: 0.14, com: 0.12, pts: [[0.15, 0, 0], [-0.15, 0.02, 0], [0, 0.13, 0.03], [0, -0.12, 0], [0.02, 0, 0.16], [0, 0.02, -0.15], [0.1, 0.08, 0.09], [-0.1, -0.08, -0.09], [0.1, -0.08, -0.08], [-0.09, 0.08, 0.1]], i: [0.06, 0.06, 0.06], e: 0.42, snd: 'stone' },
   // two big tyres, one on the other, that mark the edges of the monster truck course
   tyres: { m: 70, r: 0.82, half: 0, hy: 0.68, com: 0.68, pts: [...ring(0.8, -0.68, 9), ...ring(0.8, 0.68, 9), ...ring(0.84, 0, 6)], i: [26, 22, 26], e: 0.42, snd: 'plastic' },
+  // a traffic cone: light, bottom-heavy, and it goes a long way
+  cone: { m: 2.2, r: 0.17, half: 0, hy: 0.36, com: 0.2, pts: [[-0.2, -0.2, -0.2], [0.2, -0.2, -0.2], [-0.2, -0.2, 0.2], [0.2, -0.2, 0.2], [0, 0.5, 0], [0.1, 0.12, 0], [-0.1, 0.12, 0], [0, 0.12, 0.1], [0, 0.12, -0.1]], i: [0.07, 0.05, 0.07], e: 0.42, snd: 'plastic' },
   ball: { m: 0.45, r: 0.13, half: 0, hy: 0.13, com: 0.13, pts: [], ball: 0.13, i: [0.004, 0.004, 0.004], e: 0.62, snd: 'ball' },
 };
 
@@ -54,6 +56,8 @@ function shape(kind) {
   } else if (kind === 'picket') {
     for (let i = 0; i < 12; i++) { const x = -0.97 + i * 1.94 / 11; P.box(0.095, 0.86, 0.022, '#f4f2ec', at(x, 0.45, 0.02)); P.add(new THREE.ConeGeometry(0.066, 0.09, 4), '#f4f2ec', place(x, 0.925 + y0, 0.02, 0, 0, 0).multiply(new THREE.Matrix4().makeScale(1, 1, 0.24)).multiply(place(0, 0, 0, 0, Math.PI / 4, 0))); }
     for (const y of [0.26, 0.68]) P.box(2.08, 0.075, 0.035, '#e6e3da', at(0, y, -0.01));
+  } else if (kind === 'cone') {
+    P.box(0.42, 0.045, 0.42, '#25262a', at(0, 0.022, 0)); P.cyl(0.028, 0.155, 0.66, '#ee5a12', at(0, 0.37, 0), 12); for (const [y, r, r2, h] of [[0.36, 0.117, 0.093, 0.12], [0.545, 0.079, 0.063, 0.08]]) P.cyl(r2, r, h, '#f4f1e8', at(0, y, 0), 12);
   } else if (kind === 'tyres') {
     for (const [y, c, c2] of [[0.34, '#2c5fb8', '#234c94'], [1.02, '#e9e4d8', '#cfc8b8']]) { P.add(new THREE.TorusGeometry(0.6, 0.23, 8, 18), c, place(0, y + y0, 0, Math.PI / 2, 0, 0, 1, 1, 1.22)); P.cyl(0.42, 0.42, 0.5, '#1c1a19', at(0, y, 0), 14); for (let i = 0; i < 18; i++) { const q = i / 18 * 6.2832; for (const s of [-1, 1]) P.box(0.1, 0.24, 0.3, c2, place(Math.cos(q + s * 0.06) * 0.79, y + s * 0.13 + y0, Math.sin(q + s * 0.06) * 0.79, s * 0.5, -q, 0)); } }
   } else if (kind === 'chair') {
@@ -104,6 +108,8 @@ export function buildProps(scene, on = {}) {
     for (const o of list) { o.p.set(o.sp.x, heightAt(o.sp.x, o.sp.z) + o.K.com, o.sp.z); o.q.setFromAxisAngle(t.set(0, 1, 0), o.sp.yaw); o.v.set(0, 0, 0); o.w.set(0, 0, 0); o.awake = false; o.still = 0; o.burst = o.gone = o.flat = false; o.holes = 0; if (o.lid) o.lid.on = o; draw(o); }
     laundry.restore(); trash.clear();
   }
+  // only some of them back up (the raceway's cones, between laps)
+  function stand(which) { for (const o of list) if (which(o) && (o.awake || o.gone || o.flat || Math.hypot(o.p.x - o.sp.x, o.p.z - o.sp.z) > 0.05)) { o.p.set(o.sp.x, heightAt(o.sp.x, o.sp.z) + o.K.com, o.sp.z); o.q.setFromAxisAngle(t.set(0, 1, 0), o.sp.yaw); o.v.set(0, 0, 0); o.w.set(0, 0, 0); o.awake = o.gone = o.flat = false; o.still = 0; draw(o); } }
   // an impulse (world) at an offset from the middle
   function push(o, off, j) {
     o.v.addScaledVector(j, 1 / o.K.m); qi.copy(o.q).invert(); b.crossVectors(off, j).applyQuaternion(qi); b.set(b.x / o.K.i[0], b.y / o.K.i[1], b.z / o.K.i[2]).applyQuaternion(o.q); o.w.add(b);
@@ -233,7 +239,7 @@ export function buildProps(scene, on = {}) {
 
   const laundry = buildLaundry(scene, on);
   restore();
-  return { trash, blast, shot, ray, cull, update, restore, visit(k) { const fx = Math.sin(k.yaw), fz = Math.cos(k.yaw); for (const o of list) kartHit(o, k, fx, fz); }, list, laundry, down: () => list.filter((o) => t.set(0, 1, 0).applyQuaternion(o.q).y < 0.7).length };
+  return { trash, blast, shot, ray, cull, update, restore, stand, visit(k) { const fx = Math.sin(k.yaw), fz = Math.cos(k.yaw); for (const o of list) kartHit(o, k, fx, fz); }, list, laundry, down: () => list.filter((o) => t.set(0, 1, 0).applyQuaternion(o.q).y < 0.7).length };
 }
 
 // ---------------------------------------------------------------- the trash

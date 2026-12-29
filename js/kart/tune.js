@@ -156,7 +156,9 @@ export const DEFAULTS = {
   // how cars give way (crush.js). The first four: how strong that kind of zone is. hold: how long a hard one stands under a truck's wheel, in seconds; tank: how much of that it stands under the tank. Then how thick the pancake is, how high the engine stays, and how far a frame bends before its window goes
   crush: { ...CRUSH },
   beavers: { on: true, chew: 1, build: 1, rise: 1 },      // the two on the creek: how fast they chew, how fast the dam grows (1 = a stage every 40 s), how high the pond rises (1 = 0.66 m above the creek)
-  wash: { dry: 110, rate: 1 },          // mud: seconds of driving until a filthy one has lost nearly all of it by itself (0 = never), and how fast the sprinkler and the tunnels wash it off
+  mud: { build: 1, dry: 210 },          // how fast everybody gets filthy (1 = 20 to 30 seconds of the woods or the quarry), and seconds until all but the last of it has dried and dropped off by itself (0 = never)
+  wash: { rate: 1 },                    // how fast the creek, the sprinkler and the tunnels wash it off
+  race: { bronze: 70, silver: 60, gold: 52, dioko: 62, ghostMe: true, ghostD: true, wall: 1, jumps: 1, drift: 1 },      // THE BOTTLENECK: medal times and DIOKO's lap (seconds), the ghosts, how well the walls hold you, how high its jumps are, how drifting scores
   rival: { on: true, visits: 0.6, stay: 80, speed: 1, aggression: 0.5, mistakes: 0.5, engine: 0.8, voice: 1 },      // DIOKO-KRUSHER. speed = x the other truck's; aggression = how often he comes for you; mistakes = how often he makes one
   sound: { volume: 0.8, engine: 1.0, squeal: 1.0, turbo: 1.0, nature: 1.0, echo: 1.0, spray: 0.6, chain: 0.5, hits: 1.0, crowd: 0.6, real: true, recorded: true },   // recorded: the placeholder recordings, where they are there
 };
@@ -196,7 +198,7 @@ export async function saveTuning() {
 }
 
 // the panel (lil-gui), hidden until Tab or the TUNE button
-export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onSkip, onShow, onRival, onBow, car, beaver, debug, onChange }) {
+export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onSkip, onShow, onRival, onBow, onMud, race, car, beaver, debug, onChange }) {
   const gui = new GUI({ title: 'DIRT DOG 212 tuning  (Tab)', width: 310 });
   gui.domElement.id = 'tunePanel';
   const info = { fps: '–', surface: '–', speed: '–', status: '' };
@@ -258,10 +260,15 @@ export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onSk
   tc.add({ go: () => car?.near('burst') }, 'go').name('Burst the RV now'); tc.add({ go: () => car?.near('through') }, 'go').name('Drive through the RV now'); tc.add({ go: () => car?.sweep() }, 'go').name('Sweep up the loose parts');
   const bv = f('BEAVERS'); ['A FEW STICKS', 'A LOW WALL', 'A SOLID DAM', 'A BIG DAM'].forEach((name, n) => bv.add({ go: () => beaver?.stage(n + 1) }, 'go').name(`Dam, stage ${n + 1}: ${name}`)); bv.add({ go: () => beaver?.smash() }, 'go').name('Break the dam now'); bv.add({ go: () => beaver?.drop() }, 'go').name('Drop a tree now'); bv.add({ go: () => beaver?.slap() }, 'go').name('Tail slap now'); bv.add({ go: () => beaver?.visit() }, 'go').name('Take me there');
   bv.add(T.beavers, 'chew', 0.2, 12, 0.1).name('How fast they chew'); bv.add(T.beavers, 'build', 0, 12, 0.1).name('How fast the dam grows'); bv.add(T.beavers, 'rise', 0.3, 1.2, 0.01).name('How high the pond rises'); bv.add(T.beavers, 'on').name('Beavers');
+  const mu = f('MUD'); mu.add({ go: () => onMud?.(1) }, 'go').name('Make it filthy now'); mu.add({ go: () => onMud?.(0) }, 'go').name('Make it clean now');
+  mu.add(T.mud, 'build', 0, 4, 0.05).name('How fast it builds up'); mu.add(T.mud, 'dry', 0, 600, 5).name('Dries off in (s, 0 = never)'); mu.add(T.wash, 'rate', 0, 4, 0.1).name('How fast water washes it off');
+  const rc = f('BOTTLENECK'); for (const [k, n] of [['start', 'the start'], ['neck', 'the neck'], ['body', 'the body'], ['label', 'the label'], ['base', 'the base'], ['yard', 'the stunt yard'], ['outside', 'the gate']]) rc.add({ go: () => race?.go(k) }, 'go').name('Take me to ' + n);
+  rc.add({ go: () => race?.picture() }, 'go').name('Picture of the whole track from above'); rc.add(T.race, 'gold', 20, 120, 0.5).name('Gold lap (s)'); rc.add(T.race, 'silver', 20, 120, 0.5).name('Silver lap (s)'); rc.add(T.race, 'bronze', 20, 150, 0.5).name('Bronze lap (s)');
+  rc.add(T.race, 'ghostMe').name('Ghost: your best lap'); rc.add(T.race, 'ghostD').name('Ghost: DIOKO'); rc.add(T.race, 'dioko', 30, 120, 0.5).name('DIOKO ghost laps in (s)'); rc.add(T.race, 'wall', 0.3, 2.5, 0.05).name('Wall ride grip'); rc.add(T.race, 'jumps', 0.4, 1.6, 0.05).name('Jump heights'); rc.add(T.race, 'drift', 0, 4, 0.1).name('Drift scoring'); rc.add({ go: () => race?.forget() }, 'go').name('Reset best times and scores');
   const mt = f('Monster truck', true), M = T.truck;
   mt.add(M, 'power', 2, 30, 0.1).name('Power');
   mt.add(M, 'weight', 0.4, 3, 0.01).name('Weight');
-  mt.add(M, 'topSpeed', 6, 40, 0.1).name('Top speed (m/s)'); mt.add(M, 'flips', 0, 2, 0.05).name('Flips and rolls'); mt.add(M, 'dirt', 0, 2, 0.05).name('Dirt off the tyres'); mt.add(T.wash, 'dry', 0, 400, 5).name('Mud drops off by itself (s, 0 = never)'); mt.add(T.wash, 'rate', 0, 4, 0.1).name('Water washes'); mt.add(M, 'hillLoose', 0, 1.8, 0.05).name('Big hill: looseness'); mt.add(M, 'hillPull', 0, 2, 0.05).name('Big hill: pull');
+  mt.add(M, 'topSpeed', 6, 40, 0.1).name('Top speed (m/s)'); mt.add(M, 'flips', 0, 2, 0.05).name('Flips and rolls'); mt.add(M, 'dirt', 0, 2, 0.05).name('Dirt off the tyres'); mt.add(M, 'hillLoose', 0, 1.8, 0.05).name('Big hill: looseness'); mt.add(M, 'hillPull', 0, 2, 0.05).name('Big hill: pull');
   mt.add(M, 'softness', 0.25, 3, 0.01).name('Suspension softness');
   mt.add(M, 'travel', 0.2, 1.6, 0.01).name('Suspension travel (m)');
   mt.add(M, 'damping', 0.03, 0.9, 0.01).name('Bounce dies away');

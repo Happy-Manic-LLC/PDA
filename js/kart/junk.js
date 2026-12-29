@@ -15,12 +15,13 @@ import { cars as SHOW } from './bowl.js';
 import { cars as PARKED } from './valley.js';
 import { cars as HOOD, traffic as TRAFFIC } from './hood.js';
 import { cars as PROVING } from './grounds.js';
+import { row as RACE } from './raceway.js';
 import { R as RT, AX, AZ } from './truck.js';
 import { buildCrush } from './crush.js';
 
 const tri = (t) => Math.abs((((t % 1) + 1) % 1) - 0.5) * 4 - 1;          // up and down in straight lines: metal creases, it does not wave
 const NV = 3, P = PART, F = FLAG, AWAY = -9999, SPARE = NAMES.map((type) => ({ type, spare: true, x: 0, z: AWAY, yaw: 0 }));
-const SPOTS = [...OLD, ...SHOW, ...PARKED, ...HOOD, ...TRAFFIC, ...PROVING, ...SPARE];
+const SPOTS = [...OLD, ...SHOW, ...PARKED, ...HOOD, ...TRAFFIC, ...PROVING, ...RACE, ...SPARE];
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, rnd = (k = 1) => (Math.random() * 2 - 1) * k;
 // a colour given by name goes to that one of the type's own
 const paintOf = (spot, n) => { const l = TYPES[spot.type].paints; return typeof spot.paint === 'string' ? spot.paint : l[(spot.paint ?? n) % l.length]; };

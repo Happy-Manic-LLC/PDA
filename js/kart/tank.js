@@ -222,7 +222,7 @@ export function buildTank(renderer) {
   }
   roll({});
 
-  group.visible = false; let t = 0; const mud = mudcoat([paint, iron], { low: 0.3, high: 3.4, tyres: [iron] }), POINTS = { engine: [0, 2.1, -4.1], mouth: [0, 2.6, -4.0], stack0: [0.6, 1.5, -5.1], stack1: [-0.6, 1.5, -5.1] };
+  group.visible = false; let t = 0; const mud = mudcoat(mats.filter((m) => m !== silk), { low: 0.3, high: 3.4, tyres: [iron] }), POINTS = { engine: [0, 2.1, -4.1], mouth: [0, 2.6, -4.0], stack0: [0.6, 1.5, -5.1], stack1: [-0.6, 1.5, -5.1] };
   const tip = new THREE.Vector3(), tail = new THREE.Vector3();
   return {
     group, hull, turret, gun, slide, bow, mats, glows, wheels, tread, length: B.rest,

@@ -2,9 +2,9 @@
   "radio": false,
   "_help": [
     "The go-kart run: the smash list's dares and what the cap writer says. Edit this file and refresh the page; adding a dare never needs a code change.",
-    "A dare: id (its own name), area (yard, street, woods, quarry or anywhere: each list comes from more than one), cap (what is printed in the cap, a slash is a line break: up to 3 lines of 9 characters prints big, up to 4 lines of 13 prints small), list (the short form on the checklist), on (what counts, see below), n (how many, 1 if left out).",
+    "A dare: id (its own name), area (yard, street, woods, quarry, raceway or anywhere: each list comes from more than one), cap (what is printed in the cap, a slash is a line break: up to 3 lines of 9 characters prints big, up to 4 lines of 13 prints small), list (the short form on the checklist), on (what counts, see below), n (how many, 1 if left out).",
     "how: count (the usual), most (one go has to reach n: a speed, a time in the air), add (seconds that add up to n), each (n different ones). turbo: true = only with the turbo on.",
-    "on: smash:gnome smash:flamingo smash:mailbox smash:can smash:picket smash:chair smash:ball smash:ladder smash:gate smash:sapling smash:stone smash:fence (wooden) smash:link (the quarry's), deer (hitting one), bear (outrunning it), bear:bowled, squirrel (a near miss), laundry (a thing off the line), swing, hit:pool hit:truck hit:conveyor, over:creek over:pond over:shed (in the air), jump:yard jump:log jump:quarry jump:small, berm (any), berm:big left, top (the top of a hill climb), pile (a gravel pile), in:creek in:pond, mud (how dirty the kart is, 0 to 1), air (seconds), speed (mph), speed:street, drift drift:street drift:clearing (seconds), cap, gold, combo (the multiplier), soda, blow (overheating the engine), car (one crushed or worse), flat (one flattened), bus:flat, rv:burst, rv:through, hubcap (driving over one), dam (breaking the beavers' dam), pond:cross (driving across their pond once the dam is at its biggest). needs: truck = it only turns up when you set out in the monster truck.",
+    "on: smash:gnome smash:flamingo smash:mailbox smash:can smash:picket smash:chair smash:ball smash:ladder smash:gate smash:sapling smash:stone smash:fence (wooden) smash:link (the quarry's), deer (hitting one), bear (outrunning it), bear:bowled, squirrel (a near miss), laundry (a thing off the line), swing, hit:pool hit:truck hit:conveyor, over:creek over:pond over:shed (in the air), jump:yard jump:log jump:quarry jump:small, berm (any), berm:big left, top (the top of a hill climb), pile (a gravel pile), in:creek in:pond, mud (how dirty the kart is, 0 to 1), air (seconds), speed (mph), speed:street, drift drift:street drift:clearing (seconds), cap, gold, combo (the multiplier), soda, blow (overheating the engine), car (one crushed or worse), flat (one flattened), bus:flat, rv:burst, rv:through, hubcap (driving over one), dam (breaking the beavers' dam), pond:cross (driving across their pond once the dam is at its biggest), and at THE BOTTLENECK race:gold, race:medal (1 bronze, 2 silver, 3 gold, how: most), race:lap, race:beat (the DIOKO ghost), race:wall (seconds in one wall ride, how: most), race:slalom (clean), race:drift (points in one drift zone, how: most). needs: kart = it only turns up when you set out in the go-kart. needs: truck = it only turns up when you set out in the monster truck.",
     "lines: what the cap writer says at certain moments. first = before the very first run, done = all three dares finished, missed = you did not make it home, gold = the first gold cap. houses: what is shouted when the truck goes into a house (in), out the other side (through) and when most of the roof is down (down), as big line, small line, for the neighbours' (theirs) and your own (ours). A dare can listen for: house. bear: what is shouted when it turns up (under BEAR!) and when it catches you (big line, small line)."
   ],
   "bear": { "seen": "DRIVE.", "caught": ["MAULED", "A LITTLE"] },
@@ -54,6 +54,22 @@
   "wash": { "sign": ["TRUCK WASH", "YOU SMELL LIKE A DITCH. SORRY."], "clean": [["CLEAN", "GROSS. PUT IT BACK."], ["SPOTLESS", "IT WON'T LAST. NOTHING DOES. SORRY."], ["WHO IS THIS", "OH. IT'S STILL YOU. SORRY."]] },
   "_ball": "What is painted round the giant ball.",
   "ball": { "words": ["DO NOT PUSH", "I MEAN IT", "OK ONCE", "SORRY"] },
+  "_race": "THE BOTTLENECK, the kart raceway. karts: when the truck or the tank gets to the gate. welcome: going in. start: on the clock before a lap. first: your first lap ever, best: a new best, gold: a gold lap, beat: you beat the DIOKO ghost, over: three laps done, lap: under the time of any other lap. slalom, wall, stunt, pit: a clean slalom, two seconds on the wall, a big stunt score, stopping in the pit box. (Each is a list of [big line, small line], except lap and start.)",
+  "race": {
+    "karts": ["KARTS ONLY", "MANAGEMENT MEANS IT."],
+    "welcome": [["THE BOTTLENECK", "IT'S A BOTTLE. YOU'RE THE CORK. SORRY."], ["THE BOTTLENECK", "SHAPED LIKE A BOTTLE. PRICED LIKE ONE."]],
+    "start": "CROSS THE LINE",
+    "first": [["A LAP!", "SLOWEST EVER. FASTEST EVER. ONLY EVER."]],
+    "best": [["NEW BEST!", "THE OLD YOU IS A GHOST NOW. SORRY."], ["NEW BEST!", "THE CROWD LOOKED UP. BOTH OF THEM."]],
+    "gold": [["GOLD!", "MANAGEMENT WANTS TO SEE YOUR KART."], ["GOLD!", "DISGUSTING. I'M SO PROUD. SORRY."]],
+    "beat": [["BEAT THE GHOST", "IT WAS LOADING. IT COUNTS."], ["BEAT THE GHOST", "HE'LL BE BACK. HE'S STUCK HERE."]],
+    "over": [["THREE LAPS", "THAT'S ALL YOU PAID FOR. GO AGAIN."], ["THREE LAPS", "YOU ENDED WHERE YOU STARTED. SORRY."]],
+    "lap": ["THAT WAS A LAP, TECHNICALLY", "MY GRANDPA IS FASTER. HE'S A LAMP.", "THE CONES WERE WORRIED", "AGAIN. WITH THE OTHER PEDAL."],
+    "slalom": [["CLEAN SLALOM", "THE CONES' FAMILIES THANK YOU."], ["CLEAN SLALOM", "NOT ONE CONE. WHO ARE YOU."]],
+    "wall": [["WALL RIDE", "FLOORS ARE FOR COWARDS. SORRY, FLOOR."]],
+    "stunt": [["SHOW-OFF", "SOMEBODY CLAPPED. IT WAS ME."], ["STUNT DOUBLE", "WHERE IS THE FIRST ONE"]],
+    "pit": [["PIT STOP", "POUR ONE. IT'S SCREAMING."], ["PIT STOP", "THE PIT CREW IS ME. I'M ON BREAK."]]
+  },
   "_hill": "The big hill climb in the quarry: what is on its flag, and what is shouted when you fall short (short), get further than ever (better), or make it (first, then top).",
   "hill": {
     "flag": ["I DOUBTED", "YOU"],
@@ -109,7 +125,13 @@
     "You broke the dam. The beavers have filed a complaint. It is very well built. - ME",
     "The beavers are not part of the promotion. They just showed up. Like you. - ME",
     "The pond was not on the map. The beavers did not ask. - ME",
-    "A beaver slapped its tail at me once. I think about it every day. - ME"
+    "A beaver slapped its tail at me once. I think about it every day. - ME",
+    "MANAGEMENT built a racetrack shaped like a bottle. MANAGEMENT has never seen a racetrack. - ME",
+    "The neck is the hard part. It always is. - ME",
+    "You beat the ghost. The ghost was me. Just kidding. The ghost is never me. - ME",
+    "Your best lap is saved forever. So is your worst. I have it on a cap. - ME",
+    "The mud washes off. The memories don't. - ME",
+    "The pond jump is optional. Landing is not. - ME"
   ],
   "_grounds": "The tank's own map, the proving grounds. secs = how long until you burst, for 1, 2 and 3 bottles. brief = the cap before the run. list = the smash list there (locked: true = it only counts after the bunker). words = what is shouted when something goes, as [big line, small line]. shop = the same for the gas station's shop. gate = when the tank tries the quarry. pool = what the cap writer says on the results.",
   "grounds": {
@@ -157,7 +179,7 @@
     { "id": "ball", "area": "yard", "cap": "KICK THE / BALL. WITH / THE KART.", "list": "HIT THE SOCCER BALL", "on": "smash:ball" },
     { "id": "shed", "area": "yard", "cap": "FLY OVER / THE SHED.", "list": "FLY OVER THE SHED", "on": "over:shed" },
     { "id": "yardjumps", "area": "yard", "cap": "HIT BOTH / JUMPS IN / THE YARD.", "list": "BOTH YARD JUMPS", "on": "jump:yard", "how": "each", "n": 2 },
-    { "id": "filthy", "area": "yard", "cap": "GET FILTHY. / I'LL WAIT.", "list": "GET THE KART MUDDY", "on": "mud", "how": "most", "n": 0.45, "bar": true },
+    { "id": "filthy", "area": "yard", "cap": "GET FILTHY. / I'LL WAIT.", "list": "GET THE KART MUDDY", "on": "mud", "how": "most", "n": 0.8, "bar": true },
     { "id": "pool", "area": "yard", "cap": "BUMP THE / KIDDIE / POOL.", "list": "BUMP THE KIDDIE POOL", "on": "hit:pool" },
     { "id": "gnomes", "area": "street", "cap": "SMASH 5 / GNOMES.", "list": "SMASH 5 GNOMES", "on": "smash:gnome", "n": 5 },
     { "id": "flamingos", "area": "street", "cap": "SMASH 4 / FLAMINGOS.", "list": "SMASH 4 FLAMINGOS", "on": "smash:flamingo", "n": 4 },
@@ -199,6 +221,10 @@
     { "id": "rvburst", "area": "street", "cap": "BURST / THE RV.", "list": "BURST THE RV", "on": "rv:burst", "needs": "truck" },
     { "id": "rvthrough", "area": "street", "cap": "DRIVE THROUGH / THE RV. NOT / AROUND. / THROUGH.", "list": "DRIVE THROUGH THE RV", "on": "rv:through", "needs": "truck" },
     { "id": "busflat", "area": "street", "cap": "PANCAKE / THE BUS.", "list": "PANCAKE THE BUS", "on": "bus:flat", "needs": "truck" },
-    { "id": "hubcaps", "area": "anywhere", "cap": "BRING ME 10 / HUBCAPS. I / WANT TO SEE / MY FACE.", "list": "COLLECT 10 HUBCAPS", "on": "hubcap", "n": 10, "needs": "truck" }
+    { "id": "hubcaps", "area": "anywhere", "cap": "BRING ME 10 / HUBCAPS. I / WANT TO SEE / MY FACE.", "list": "COLLECT 10 HUBCAPS", "on": "hubcap", "n": 10, "needs": "truck" },
+    { "id": "racegold", "area": "raceway", "cap": "GOLD AT / THE / BOTTLE- / NECK.", "list": "GOLD AT THE BOTTLENECK", "on": "race:gold", "needs": "kart" },
+    { "id": "raceghost", "area": "raceway", "cap": "BEAT THE / DIOKO / GHOST. HE / CHEATS. SORRY.", "list": "BEAT THE DIOKO GHOST", "on": "race:beat", "needs": "kart" },
+    { "id": "racewall", "area": "raceway", "cap": "WALL RIDE / FOR 2 / SECONDS. NOT / 1. 2.", "list": "WALL RIDE FOR 2 SECONDS", "on": "race:wall", "how": "most", "n": 2, "needs": "kart" },
+    { "id": "raceslalom", "area": "raceway", "cap": "CLEAN / SLALOM. THE / CONES HAVE / FAMILIES.", "list": "CLEAN SLALOM", "on": "race:slalom", "needs": "kart" }
   ]
 }

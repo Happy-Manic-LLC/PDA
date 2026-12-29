@@ -8,6 +8,7 @@
 // Hardly anything stops it. Fences, bushes, sheds and trees go down, house walls burst, cars are pressed flat (junk.js);
 // only the edges of the world, cliffs and big machines hold.
 import { SURF } from './drive.js';
+import { getMuddy } from './mud.js';
 import { deep } from './grounds.js';
 import { R } from './truck.js';
 import { TRACK_X, WHEEL_Z } from './tank.js';
@@ -105,7 +106,7 @@ export function createTank(T, world, on, s) {
       }
     }
     s.vf = s.vx * fx + s.vz * fz; s.vl = s.vx * -fz + s.vz * fx; s.speed = Math.hypot(s.vx, s.vz); s.h = s.hv = s.p = s.r = 0; corners(fx, fz); for (let i = 0; i < 4; i++) { const q = s.wheel[i]; q.hit = touch[i % 2][i < 2 ? 0 : N - 1] > 0; q.trav = 0; q.spin = s.track[i % 2]; }
-    if (feet && s.speed + s.pivot > 0.6) { if (s.surf === 8) s.mud = Math.max(0, s.mud - dt * 0.35); else if (s.surf === 2 || s.surf === 5 || s.rearSurf === 2) s.mud = Math.min(1, s.mud + dt * 0.12); else if (T.wash.dry > 0 && s.mud > 0.12) s.mud = Math.max(0.12, s.mud - dt / T.wash.dry); }
+    getMuddy(s, dt, T);
     const rev = 0.14 + 0.5 * clamp(Math.abs(s.rearSpeed) / C.topSpeed, 0, 1.3) + 0.34 * gas + 0.12 * Math.abs(inp.steer); s.revs += ((s.on ? rev : 0) - s.revs) * ease(rev > s.revs ? 2.2 : 1.1, dt);
   }
   const rise = (e) => { const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw); return world.heightAt(s.x + fx * e * 3.24, s.z + fz * e * 3.24); };

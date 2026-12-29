@@ -17,7 +17,7 @@ export function buildCam(T, canopyFade) {
     c.fast += (sp - c.fast) * ease(2.2, dt);
     // it looks where the kart is going more than where its nose points, so a slide shows
     const go = d.speed > 1.5 && d.vf > 0 ? Math.atan2(d.vx, d.vz) : d.yaw;
-    const aim = tank ? d.yaw : c.mode === 'A' ? turn(d.yaw, go, 0.5) : turn(d.yaw, go, 0.22) - d.steer * 0.2;
+    const aim = tank ? d.yaw : d.ride && !d.ride.w.r && d.ride.h > 0 ? c.yaw : c.mode === 'A' ? turn(d.yaw, go, 0.5) : turn(d.yaw, go, 0.22) - d.steer * 0.2;
     c.yaw = turn(c.yaw, aim, ease(tank ? 4.5 : c.mode === 'A' ? big ? 3.9 : 5.2 : big ? 9 : 15, dt)); { const p = Math.atan2(Math.sin(d.pitch), Math.cos(d.pitch)); c.pitch += ((d.tumble ? 0 : p) - c.pitch) * ease(11, dt); }
     const X = d.x + (d.ox || 0), Y = d.y + (d.oy || 0), Z = d.z + (d.oz || 0); c.x += (X - c.x) * ease(22, dt); c.z += (Z - c.z) * ease(22, dt); c.y += (Y - c.y) * ease(d.air ? 5 : big ? 6 : 9, dt);
     c.roll += (clamp(d.latAcc * 0.0036, -0.075, 0.075) * T.cam.lean - c.roll) * ease(4, dt);

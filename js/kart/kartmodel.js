@@ -137,7 +137,7 @@ export function buildKart() {
   chainMesh.scale.x = 1; chainMesh.castShadow = true; body.add(chainMesh);
 
   // the DIRT DOG 212 sticker on both sides and the back of the cover
-  const st = new THREE.MeshStandardMaterial({ map: sticker(), roughness: 0.45 });
+  const st = muddy(new THREE.MeshStandardMaterial({ map: sticker(), roughness: 0.45 }), uMud, '0.5');
   const stick = (x, z, ry, w) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 2), st); m.position.set(x, 0.565, z); m.rotation.y = ry; body.add(m); };
   stick(ex - 0.2095, ez, -Math.PI / 2, 0.29); stick(ex, ez - 0.1535, Math.PI, 0.33);
 
@@ -195,7 +195,7 @@ export function buildKart() {
       for (const w of wheels) {
         // each wheel moves a little up and down on its own; in the air it droops
         const wx = d.x + c * w.x + sn * w.z, wz = d.z - sn * w.x + c * w.z;
-        const want = d.air ? -0.035 : Math.max(-0.05, Math.min(0.06, world.heightAt(wx, wz) - (d.y + Math.sin(d.pitch) * w.z + Math.sin(d.roll) * w.x)));
+        const want = d.air ? -0.035 : d.ride ? 0 : Math.max(-0.05, Math.min(0.06, world.heightAt(wx, wz) - (d.y + Math.sin(d.pitch) * w.z + Math.sin(d.roll) * w.x)));
         w.y += (want - w.y) * Math.min(1, dt * 30); w.pivot.position.y = w.r + w.y;
         if (w.front) { w.pivot.rotation.y = -d.steer; w.m.rotation.x += d.vf / w.r * dt; } else w.m.rotation.x += d.rearSpeed / w.r * dt;
       }

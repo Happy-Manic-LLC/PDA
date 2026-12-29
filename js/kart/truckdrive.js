@@ -4,6 +4,7 @@
 // body up from its own corner, and hangs down when there is nothing under it; the wallowing, the squat, the bounces and
 // the jumps all come out of that. Steering, grip and speed are worked out flat, along the heading, as for the kart.
 import { SURF } from './drive.js';
+import { getMuddy } from './mud.js';
 import { R, AX, AZ } from './truck.js';
 
 const GRIP = ['grass', 'dirt', 'mud', 'concrete', 'street', 'mud', 'trail', 'leaves', 'creek', 'gravel', 'rock', 'roots'];
@@ -171,8 +172,7 @@ export function createTruck(T, world, on, s) {
       }
     }
     s.vf = s.vx * fx + s.vz * fz; s.vl = s.vx * -fz + s.vz * fx; s.speed = Math.hypot(s.vx, s.vz); s.h = s.hv = s.p = s.r = 0;
-    if (feet && s.speed > 0.8) { if (s.surf === 8) s.mud = Math.max(0, s.mud - dt * 0.45); else if (s.surf === 2 || s.surf === 5 || s.rearSurf === 2) s.mud = Math.min(1, s.mud + dt * (0.06 + 0.012 * Math.min(8, s.slide))); }
-    if (T.wash.dry > 0 && s.surf !== 2 && s.surf !== 5 && s.mud > 0.12) s.mud = Math.max(0.12, s.mud - dt * (0.35 + 0.65 * clamp(s.speed / 9)) / T.wash.dry);          // (it dries and drops off by itself, sooner if you drive; the last of it needs water)
+    getMuddy(s, dt, T);
     const rev = clamp(0.1 + 0.9 * Math.pow(clamp(Math.abs(s.rearSpeed) / C.topSpeed, 0, 1.25), 0.85)) * 0.86 + gas * 0.14; s.revs += ((feet ? rev : gas > 0 ? 1.12 : rev * 0.8) - s.revs) * ease(rev > s.revs ? 4.5 : 3, dt);
   }
   // the quarry's rock faces: too steep even for this. (It climbs anything it can get a tyre onto.)

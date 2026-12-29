@@ -60,8 +60,9 @@ export function buildWash(scene, { T, phone, heightAt, clods, words, on }) {
   }
 
   const was = new THREE.Vector3(), now = new THREE.Vector3(), t = new THREE.Vector3(), said = { from: 0, wait: 0 }; let owed = 0;
-  const under = (o) => { if (Math.hypot(o.x - S.x, o.z - S.z) < S.r) return 0.42; for (const b of bays) if (b.on > 0.3 && o.x > b.x0 - 1.8 && o.x < b.x1 + 1.8 && Math.abs(o.z - b.z) < HALF && o.y < b.y + 4) return 1.7; return 0; };
+  const under = (o) => { if (!o.air && (o.surf === 8 || o.wheel && o.rearSurf === 8)) return 1.15; if (Math.hypot(o.x - S.x, o.z - S.z) < S.r) return 0.95; for (const b of bays) if (b.on > 0.3 && o.x > b.x0 - 1.8 && o.x < b.x1 + 1.8 && Math.abs(o.z - b.z) < HALF && o.y < b.y + 4) return 1.7; return 0; };
   return {
+    // the creek, the pond, or anything else that is all water: anywhere, for as long as you are in it, and running off you for a moment after
     bays, under, setScale(px) { scale.value = px; },
     // metres to the nearest running water, for the sound of it
     near(d) { let m = Math.hypot(d.x - S.x, d.z - S.z) + 2; for (const b of bays) if (b.on > 0.1) m = Math.min(m, Math.hypot(Math.max(0, Math.abs(d.x - b.x) - 6), d.z - b.z)); return m; },
@@ -72,12 +73,12 @@ export function buildWash(scene, { T, phone, heightAt, clods, words, on }) {
         const wants = who.some((o) => Math.abs(o.z - b.z) < 12 && Math.abs(o.x - b.x) < 30); b.on = clamp(b.on + (wants ? dt * 2.2 : -dt * 0.9)); const c = Math.hypot(now.x - b.x, now.z - b.z), seen = c < 95; b.body.visible = b.patch.visible = b.board.visible = seen; b.water.mesh.visible = seen && b.on > 0; b.water.on.value = b.on; b.patch.material.opacity = 0.45 + 0.35 * b.on;
       }
       for (const o of who) {
-        const k = under(o); if (!k) continue; const dirt = o.mud || 0; o.mud = Math.max(0, dirt - dt * k * T.wash.rate);
+        let k = under(o); if (k) o.rinse = 0.9; else if (o.rinse > 0) k = 0.85; if (!k) continue; const dirt = o.mud || 0; if (!dirt && o.surf === 8) continue; o.mud = Math.max(0, dirt - dt * k * T.wash.rate);
         if (Math.hypot(o.x - now.x, o.z - now.z) > 45) continue; const big = o.big !== false && o.wheel, W = o.tank ? 2.2 : big ? 1.5 : 0.5, L = o.tank ? 4.6 : big ? 2.5 : 0.8, H = big ? 2.9 : 0.9, s = Math.sin(o.yaw), c = Math.cos(o.yaw); owed = Math.min(12, owed + dt * (big ? 150 : 60) * few * Math.min(1, 0.45 + k));
         for (; owed >= 1; owed--) { const side = Math.random() < 0.5 ? -1 : 1, top = Math.random() < 0.4, a = top ? rnd(W) : side * W, f = rnd(L), h = top ? H : 0.4 + Math.random() * (H - 0.4), q = top ? rnd(1.6) : side * (0.6 + Math.random() * 1.6); clods.rinse(o.x + c * a + s * f, o.y + h, o.z - s * a + c * f, (o.vx || 0) * 0.8 + c * q, top ? 1 + Math.random() * 1.8 : 0.3 + Math.random(), (o.vz || 0) * 0.8 - s * q, clamp(dirt * 1.5)); }
       }
       // said once, when a properly filthy one of yours comes out clean
-      const me = who[0], k = under(me); if (k) { said.from = Math.max(said.from, me.mud || 0); said.wait = 0.8; } else if (said.wait > 0 && (said.wait -= dt) <= 0) { if (said.from > 0.3 && me.mud < 0.12) on.clean(); said.from = 0; }
+      const me = who[0], k = under(me) || me.rinse > 0; if (k) { said.from = Math.max(said.from, me.mud || 0); said.wait = 0.8; } else if (said.wait > 0 && (said.wait -= dt) <= 0) { if (said.from > 0.3 && me.mud < 0.12) on.clean(); said.from = 0; }
     },
   };
 }

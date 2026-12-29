@@ -6,6 +6,8 @@
 //
 // Directions: heading `yaw` 0 faces +z; w (turn rate) and beta (slide angle) are positive to the driver's RIGHT.
 
+import { getMuddy } from './mud.js';
+
 // What each surface does besides its grip slider (config/go-kart.json): loose = the back end lets go when you turn
 // hard; power = how much of the engine gets to the ground; top = share of top speed it allows; drag = slows a coasting kart
 export const SURF = [
@@ -48,10 +50,12 @@ export function createDrive(T, world, on = {}) {
     const v = p.speed || 0; s.vx = Math.sin(s.yaw) * v; s.vz = Math.cos(s.yaw) * v; s.rearSpeed = v;
     const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw);
     hf = world.heightAt(s.x + fx * FRONT, s.z + fz * FRONT); hr = world.heightAt(s.x + fx * REAR, s.z + fz * REAR);
-    s.y = (hf + hr) / 2; vyf = vyAvg = 0; s.pitch = Math.atan2(hf - hr, WHEELBASE); s.roll = 0;
+    world.ride?.drop(s); s.y = (hf + hr) / 2; vyf = vyAvg = 0; s.pitch = Math.atan2(hf - hr, WHEELBASE); s.roll = 0;
   }
 
   function step(dt, inp) {
+    // up on a curved wall, wallride.js does the driving. (seat = it has just put the kart down somewhere)
+    if (world.ride) { world.at(s.y); if (world.ride.step(s, dt, inp)) { getMuddy(s, dt, T); return; } if (s.seat) { s.seat = false; const a = Math.sin(s.yaw), b = Math.cos(s.yaw); hf = world.heightAt(s.x + a * FRONT, s.z + b * FRONT); hr = world.heightAt(s.x + a * REAR, s.z + b * REAR); vyf = vyAvg = 0; } }
     let fx = Math.sin(s.yaw), fz = Math.cos(s.yaw), rx = -fz, rz = fx;
     let vf = s.vx * fx + s.vz * fz, vl = s.vx * rx + s.vz * rz;
     const vf0 = vf, vl0 = vl, boost = inp.dead ? 0 : inp.boost || 0, speed = Math.hypot(s.vx, s.vz), base = T.engine.topSpeed, top = base * (1 + T.turbo.speed * boost), pull = T.engine.accel * (1 + T.turbo.power * boost);
@@ -142,7 +146,8 @@ export function createDrive(T, world, on = {}) {
       const spinTo = inp.hand ? 0 : gas > 0 ? Math.max(vf, gas * topS * (S.loose > 0.5 ? 0.75 : 0.35) * clamp(1.4 - vf / topS, 0, 1)) : vf;
       s.rearSpeed += (spinTo - s.rearSpeed) * ease(12, dt);
     } else {
-      s.w *= Math.exp(-0.5 * dt); s.w += (push * 1.5 * T.jump.air - s.w) * ease(1.6 * T.jump.air * Math.abs(push), dt); s.airTime += dt; s.landed = 0; s.latAcc *= Math.exp(-6 * dt);
+      const yard = !!world.twist?.(s.x, s.z), spin = yard ? 8 : 1.5; s.w *= Math.exp(-(yard && !push ? 5 : 0.5) * dt); s.w += (push * spin * T.jump.air - s.w) * ease((yard ? 9 : 1.6) * T.jump.air * Math.abs(push), dt);          // (over the stunt yard's ramps you can spin it right round)
+      s.airTime += dt; s.landed = 0; s.latAcc *= Math.exp(-6 * dt);
       s.rearSpeed += ((gas > 0 ? top * 1.15 * gas : vf * 0.8) - s.rearSpeed) * ease(3.5, dt);     // the wheels race in the air
     }
     s.longAcc = lerp(s.longAcc, s.air ? 0 : clamp((vf - vfWas) / dt, -25, 25), ease(12, dt));
@@ -222,8 +227,7 @@ export function createDrive(T, world, on = {}) {
     s.p = clamp(s.p, -0.22, 0.22); s.r = clamp(s.r, -0.24, 0.24);
 
     s.vf = s.vx * fx + s.vz * fz; s.vl = s.vx * -fz + s.vz * fx; s.speed = Math.hypot(s.vx, s.vz);
-    if (!s.air && s.speed > 0.8) { if (s.surf === 8) s.mud = Math.max(0, s.mud - dt * 0.45); else if (s.surf === 2) s.mud = Math.min(1, s.mud + dt * 0.075 * clamp(s.speed / 6, 0.2, 1.3)); else if (s.surf === 5) s.mud = Math.min(1, s.mud + dt * 0.12); }
-    if (T.wash?.dry > 0 && s.surf !== 2 && s.surf !== 5 && s.mud > 0.12) s.mud = Math.max(0.12, s.mud - dt * (0.35 + 0.65 * clamp(s.speed / 9)) / T.wash.dry);
+    getMuddy(s, dt, T);
     // the engine: revs follow the back wheels, and it revs up on its own when you blip the gas
     const revT = clamp(Math.abs(s.rearSpeed) / base, 0, 1.2) * 0.86 + gas * 0.14;
     s.revs += (revT - s.revs) * ease(revT > s.revs ? 9 : 5, dt);

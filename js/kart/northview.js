@@ -32,7 +32,7 @@ export function buildNorth(scene, { phone, leafMat, mat, on }) {
   function colour(x, z, y, slope, c) {
     const q = nz2(x, z);
     if (z > N.gateZ) {
-      c.copy(q > 0.15 ? col.leaf2 : q < -0.2 ? col.leaf3 : col.leaf1).lerp(col.dark, clamp(0.25 - q * 0.3)); const d = L.trailDist(x, z), on = sst(TW / 2 + 0.55, TW / 2 - 0.35, d); if (on > 0) c.lerp(C.copy(col.trail).lerp(col.trail2, clamp(0.5 + q)), on);
+      c.copy(q > 0.15 ? col.leaf2 : q < -0.2 ? col.leaf3 : col.leaf1).lerp(col.dark, clamp(0.25 - q * 0.3)); const d = L.trailDist(x, z), on = Math.max(sst(TW / 2 + 0.55, TW / 2 - 0.35, d), sst(L.LANE / 2 + 0.5, L.LANE / 2 - 0.4, L.laneDist(x, z))); if (on > 0) c.lerp(C.copy(col.trail).lerp(col.trail2, clamp(0.5 + q)), on);
       const cl = L.clearAt(x, z); if (cl > 0) c.lerp(C.copy(col.meadow).lerp(col.trail, clamp(0.35 + q * 0.7)), cl * (1 - on * 0.8));
       for (const J of L.nJumps) if (J.small && J.z > N.gateZ) { const dx = x - J.x, dz = z - J.z, u = dx * J.tx + dz * J.tz, v = Math.abs(-dx * J.tz + dz * J.tx), m = sst(J.hw + 1, J.hw, v) * sst(-15, -12, u) * sst(13, 9, u); if (m > 0) c.lerp(C.copy(col.trail).lerp(col.trail2, clamp(0.5 + q)), m); }
       const w = sst(3.0, 1.3, L.creekDist(x, z)); if (w > 0) c.lerp(col.creek, w * 0.85); if (z > -31) c.lerp(col.grass, (1 - on) * sst(-31, -28.3, z));
@@ -55,7 +55,7 @@ export function buildNorth(scene, { phone, leafMat, mat, on }) {
     const n0 = (w + 1) * (h + 1), rim = []; for (let i = 0; i < w; i++) rim.push(i); for (let j = 0; j < h; j++) rim.push(j * (w + 1) + w); for (let i = w; i > 0; i--) rim.push(h * (w + 1) + i); for (let j = h; j > 0; j--) rim.push(j * (w + 1));
     const n = n0 + rim.length, P = new Float32Array(n * 3), Nn = new Float32Array(n * 3), K = new Float32Array(n * 3), U = new Float32Array(n * 2), idx = new Uint16Array(w * h * 6), c = new THREE.Color(), dark = ch.solid; let k = 0;
     for (let j = 0; j <= h; j++) for (let i = 0; i <= w; i++, k++) {
-      const x = x0 + i * st, z = z0 + j * st, y = L.groundN(x, z), gx = L.groundN(x + 0.4, z) - L.groundN(x - 0.4, z), gz = L.groundN(x, z + 0.4) - L.groundN(x, z - 0.4), l = Math.hypot(gx, 0.8, gz);
+      const x = x0 + i * st, z = z0 + j * st, y = L.groundN(x, z) - (x < -57.1 && z > -134.9 && z < -28.1 ? 6 : 0), gx = L.groundN(x + 0.4, z) - L.groundN(x - 0.4, z), gz = L.groundN(x, z + 0.4) - L.groundN(x, z - 0.4), l = Math.hypot(gx, 0.8, gz);
       P.set([x, y, z], k * 3); Nn.set([-gx / l, 0.8 / l, -gz / l], k * 3); U.set([x / 5, z / 5], k * 2); colour(x, z, y, Math.hypot(gx, gz) / 0.8, c);
       let ao = 1; for (const t of dark) { const d = (t.x - x) ** 2 + (t.z - z) ** 2, r = t.r; if (d < r * r) ao = Math.min(ao, 0.5 + 0.5 * Math.sqrt(d) / r); } K.set([c.r * ao, c.g * ao, c.b * ao], k * 3);
     }

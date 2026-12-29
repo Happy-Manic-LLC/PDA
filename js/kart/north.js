@@ -90,6 +90,9 @@ export const roots = []; export const rootSpots = [14, 78, 116, 160, 236, 262, 3
   // (they reach in over the trail's edge and stop: the middle is clean)
   for (let k = 0; k < 4; k++) { const off = (k - 1.5) * (0.75 + R0() * 0.35), a = (R0() - 0.5) * 0.5; roots.push({ x: ox + p.tx * off, z: oz + p.tz * off, tx: p.tx * Math.cos(a) - p.tz * Math.sin(a), tz: p.tz * Math.cos(a) + p.tx * Math.sin(a), h: 0.07 + R0() * 0.045, l: 1.45, side }); } return { x: ox, z: oz, side, tree: { x: p.x - p.tz * side * (TW / 2 + 2.5), z: p.z + p.tx * side * (TW / 2 + 2.5) } }; });
 
+// the path out through the west side of the woods, from the clearing to THE BOTTLENECK's gate (raceway.js)
+export const lane = curve([[-21, -92.5], [-26, -96], [-33, -97.2], [-45, -96.7], [-57, -97], [-60, -97]], false, 0.8), LANE = 4.6; export const laneDist = (x, z) => (x > -20 || z > -88 || z < -106 || z < -300 ? 99 : lane.reduce((b, p) => Math.min(b, Math.hypot(p.x - x, p.z - z)), 99));
+
 // ---------------------------------------------------------------- the quarry's shape
 const Q = { x: -16, z: -170, a: 60, b: 27 }; export const TOP = 13.5;
 // how far outside the pit's floor a point is, along the line from its middle (negative = on the floor)
@@ -129,7 +132,8 @@ const rimAt = (x, z) => { let d = 9; for (const P of RIMS) for (let i = 1; i < P
       { const q = cutAt(x); h -= sst(3.4 + q * 1.6, 0.9, dc) * (lerp(0.62, 0.4, on) + q); h -= hollow.dip * (1 - on) * sst(hollow.r + 1, 1, Math.hypot(x - hollow.x, z - hollow.z)); }
       if (x > 8 && x < 45 && z > -75 && z < -35) { const d = rimAt(x, z), top = RIM - 0.6 * sst(0.6, 6.5, d); if (d < 6.5) { const k = clamp(0.5 + (top - h) / 0.3) * sst(1.6, 4, dc); h = lerp(h, top, k) + 0.075 * k * (1 - k); } }
       const cl = clearAt(x, z); h -= cl * (1 - on) * 0.05 * Math.sin(x * 1.7 + z * 0.4) * Math.sin(z * 1.9 - x * 0.5);          // (a clearing is smoother)
-      s = dc < 1.75 ? CREEK : dt < TW / 2 || cl > 0.45 ? TRAIL : LEAVES;
+      const la = laneDist(x, z); if (la < LANE / 2 + 1) h -= (1 - on) * sst(LANE / 2 + 1, LANE / 2 - 0.6, la) * (0.05 + 0.055 * Math.sin(x * 1.7 + z * 0.4) * Math.sin(z * 1.9 - x * 0.5));
+      s = dc < 1.75 ? CREEK : dt < TW / 2 || cl > 0.45 || la < LANE / 2 ? TRAIL : LEAVES;
       for (const r of rollers) { const dx = x - r.x, dz = z - r.z, u = dx * r.tx + dz * r.tz, v = Math.abs(-dx * r.tz + dz * r.tx); if (Math.abs(u) < 2.2 && v < 2.2) h += r.h * Math.max(0, Math.cos(u / 2.2 * Math.PI / 2)) ** 2 * sst(r.hw + 0.8, r.hw - 0.2, v); }
       if (z > -29.5 && dt >= TW / 2) s = GRASS;
     } else {                                 // ---- the quarry
@@ -184,7 +188,7 @@ export function cliff(x, z, r, y, out) {
 // trees, rocks and bushes are placed once, here (so they are solid from the start); they are drawn when you get near
 export const trees = [], rocks = [], bushes = [], saplings = [], fort = { x: 0, z: 0 }, swing = { x: 0, z: 0 };
 const BANK = [[12.3, -59.1, 0.9, 1], [7.4, -59.7, 0.88, 1], [27.6, -46.6, 0.95, 1], [24.6, -51.4, 0.74], [29.8, -50.6, 0.78], [23.6, -54.7, 0.68], [20.3, -49.4, 0.76], [17.6, -48.3, 0.7], [14.3, -57.2, 0.74], [13.5, -45.5, 0.76], [9.6, -54.6, 0.72], [8.6, -45.0, 0.74], [25.4, -49.3, 0.7], [16.6, -46.9, 0.68], [6.4, -53.4, 0.7], [35.2, -65.6, 0.74], [36.6, -68.0, 0.7]];
-export function init({ circle, box, line, prop }) {
+export function init({ circle, box, line, prop, drop }) {
   const R = rng(404), taken = [];
   const clear = (x, z, r) => taken.every((t) => (t.x - x) ** 2 + (t.z - z) ** 2 > (t.r + r) ** 2), take = (x, z, r) => taken.push({ x, z, r });
   const tree = (x, z, s, big = false) => { const t = { x, z, s, a: R() * 6.28, big, c: R() }; trees.push(t); t.col = circle(x, z, (big ? 0.62 : 0.4) * s, 'tree'); take(x, z, 1.1 * s); };
@@ -222,7 +226,9 @@ for (const [a, b] of [[N.x0 + 2, gate.x - gate.w / 2], [gate.x + gate.w / 2, N.x
   // outside the woods there is only a thicket behind the wire
   for (const [a, b] of [[N.x0 + 1, N.wx0], [N.wx1, N.x1 - 1]]) { box((a + b) / 2, gate.z + 1.9, (b - a) / 2, 0.9, 0, 'bush'); for (let x = a; x < b; x += 1.7) bushes.push({ x, z: gate.z + 1.9 + (R() - 0.5) * 0.5, s: 1.4 + R() * 0.6, a: R() * 6.28, c: R() * 0.6, wall: true }); }
   circle(gate.x - gate.w / 2, gate.z, 0.1, 'chain'); circle(gate.x + gate.w / 2, gate.z, 0.1, 'chain');
-  box(N.wx0 - 0.5, -81, 0.8, 55, 0, 'bush'); box(N.wx1 + 0.5, -81, 0.8, 55, 0, 'bush');
+  // (nothing stands on the lane, and there is a gap in the tangle at the end of it)
+  { const off = (l, m) => { for (let i = l.length; i--;) { const t = l[i]; if (t.wall ? t.x < -50 && Math.abs(t.z + 97) < 8.4 : laneDist(t.x, t.z) < LANE / 2 + m * (t.s || 1) || (t.x < -45 && Math.abs(t.z + 97) < 8)) { if (t.col) drop(t.col); l.splice(i, 1); } } }; off(trees, 1.15); off(bushes, 0.9); off(saplings, 0.4); }
+  box(N.wx0 - 0.5, -118.35, 0.8, 17.65, 0, 'bush'); box(N.wx0 - 0.5, -59.65, 0.8, 33.65, 0, 'bush'); box(N.wx1 + 0.5, -81, 0.8, 55, 0, 'bush');
   box(N.x0 + 1.5, -188, 0.6, 55, 0, 'rock'); box(N.x1 - 1.5, -188, 0.6, 55, 0, 'rock'); // (the far side is open: over the edge is the valley)
   // small trees along the creek and in the hollow, for the beavers (over = one that can come down across the trail)
   for (const [x, z, s, over] of BANK) { const t = { x, z, s, a: x * 7 % 6.28, big: false, c: Math.abs(x * z) % 1, bank: true, over: !!over }; trees.push(t); t.col = circle(x, z, 0.4 * s, 'tree'); }
