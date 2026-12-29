@@ -8,6 +8,7 @@
 // Hardly anything stops it. Fences, bushes, sheds and trees go down, house walls burst, cars are pressed flat (junk.js);
 // only the edges of the world, cliffs and big machines hold.
 import { SURF } from './drive.js';
+import { deep } from './grounds.js';
 import { R } from './truck.js';
 import { TRACK_X, WHEEL_Z } from './tank.js';
 
@@ -49,7 +50,7 @@ export function createTank(T, world, on, s) {
     const S = SURF[s.rearSurf], grip = (T.grip[GRIP[s.surf]] + T.grip[GRIP[s.rearSurf]]) / 2;
 
     // ---- the turbine takes its time, and so does everything after it
-    pull += (gas - pull) * ease(gas > pull ? 4.2 : 6, dt); const easy = 1 - (1 - S.power) * 0.16, topS = top * (1 - (1 - S.top) * 0.08), slope = Math.atan2(rise(1) - rise(-1), 6.48);
+    pull += (gas - pull) * ease(gas > pull ? 4.2 : 6, dt); const easy = 1 - (1 - S.power) * 0.16, topS = top * (1 - (1 - S.top) * 0.08) * (s.x > 900 ? 1 - 0.5 * deep(s.x, s.z) : 1), slope = Math.atan2(rise(1) - rise(-1), 6.48);
     if (feet > 0) {
       s.landed += dt; let a = 0; if (gas > 0) a += vf < -0.3 ? 6 * gas : pull * C.power / W * (1 + 0.6 * boost) * easy * clamp(1.1 - (Math.max(0, vf) / topS) ** 2.2) * (1 + 0.3 * clamp(1 - vf / 4));
       if (inp.brake > 0) { if (vf > 0.4) { a -= C.brake / Math.sqrt(W) * inp.brake; s.braking = inp.brake; } else if (!inp.dead) a -= inp.brake * C.power * 0.6 / W * clamp(1 + vf / C.reverse); }
@@ -98,7 +99,7 @@ export function createTank(T, world, on, s) {
     for (let i = 0; i < OUT.length; i++) {
       const [lx, lz] = OUT[i]; if (i > 2 && i < 9 && (i & 1) !== side) continue; const px = s.x + fz * lx + fx * lz, pz = s.z - fx * lx + fz * lz, low = s.y + lz * sp; world.collide(px, pz, RIM, hits); if (i % 3 === 1 || i < 3) cliffs(px, pz, low, hits);
       for (const h of hits) {
-        const q = h.c; if (q && (low + 0.55 > q.top || (h.kind === 'rock' && q.type === 'circle' && q.r < 1.25) || (q.type === 'circle' && q.r < 0.13))) continue; if (q?.soft) { on.flatten?.(q.soft, s.vx, s.vz); continue; } if (q?.tree && on.fell?.(q.tree, h, s)) continue; if (q?.bay && on.breach?.(q.bay, h, s)) continue; if (q?.lip) continue;
+        const q = h.c; if (q && (low + 0.55 > q.top || (h.kind === 'rock' && q.type === 'circle' && q.r < 1.25) || (q.type === 'circle' && q.r < 0.13))) continue; if (q?.soft) { on.flatten?.(q.soft, s.vx, s.vz); continue; } if (q?.tree && on.fell?.(q.tree, h, s)) continue; if (q?.bay && on.breach?.(q.bay, h, s)) continue; if (q?.g && on.ram?.(q.g, h, s)) continue; if (q?.lip) continue;
         const d = Math.min(h.depth, 0.5); s.x += h.nx * d; s.z += h.nz * d; const vn = s.vx * h.nx + s.vz * h.nz; if (vn >= 0) { s.w *= Math.exp(-3 * dt); continue; } s.vx -= 1.04 * vn * h.nx; s.vz -= 1.04 * vn * h.nz; s.w += clamp(((px - s.x) * h.nz - (pz - s.z) * h.nx) * vn * 0.02, -0.5, 0.5); if (vn < -0.8) { s.pv += clamp((fx * h.nx + fz * h.nz) * -vn * 0.03, -0.35, 0.35); on.hit?.(h.kind, -vn, px - h.nx * RIM, pz - h.nz * RIM); }
       }
     }

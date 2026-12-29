@@ -53,6 +53,8 @@ export function placeCaps() {
   // the rest of the neighborhood: over its jumps, along the second street, across the containers and round the bowl
   const H = W.HOOD; for (const J of H.all) { if (J.name === 'boxes') { for (const x of [71, 75, 89, 93]) at(x, J.h + 0.0, J.z); at(J.x, 4.25, J.z); continue; } const y = J.h + (J.g ? 0.72 : 0.5); for (const [x, u] of J.g ? [[-3.2, 0.75], [0, 1.25], [3.2, 0.75]] : [[-1.6, 0.45], [1.6, 0.45]]) at(J.x + x, y + u, J.z); }
   for (let x = -124; x <= 134; x += 17) add(x, 100.7 + Math.sin(x * 0.1) * 2.4); for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283; add(H.BOWL.x + Math.cos(a) * 7.6, H.BOWL.z + Math.sin(a) * 7.6); } add(H.BOWL.x, H.BOWL.z); add(H.POOL.x, H.POOL.z + 3, 0.9, { hard: true });
+  // the proving grounds: round its road, across the mud, up the hill, and by the things worth shooting at
+  { const G = W.GROUNDS, L = G.LOOP, X = G.AT.x; for (let i = 0; i < L.length; i += Math.max(1, Math.round(L.length / 17))) add(X + L[i].x, L[i].z, 1); for (const [x, z] of [[-110, -78], [-99, -72], [-88, -84], [-40, -20], [-30, -26], [30, 30], [5, -20], [122, 34], [110, 40], [128, 8]]) add(X + x, z, 1); }
   out.forEach((c, i) => { c.brand = BRANDS[(i * 7 + (i / 5 | 0)) % BRANDS.length]; });
   // the gold ones
   const B = N.BELT, tx = B.x + Math.cos(B.a) * 7, tz = B.z + Math.sin(B.a) * 7;

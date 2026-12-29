@@ -10,9 +10,10 @@ import { cars as OLD } from './north.js';
 import { cars as SHOW } from './bowl.js';
 import { cars as PARKED } from './valley.js';
 import { cars as HOOD, traffic as TRAFFIC } from './hood.js';
+import { cars as PROVING } from './grounds.js';
 import { R as RT, AX, AZ } from './truck.js';
 
-const SPOTS = [...OLD, ...SHOW, ...PARKED, ...HOOD, ...TRAFFIC], NU = 9, NV = 3;                       // the grid: 9 along the car, 3 across
+const SPOTS = [...OLD, ...SHOW, ...PARKED, ...HOOD, ...TRAFFIC, ...PROVING], NU = 9, NV = 3;                       // the grid: 9 along the car, 3 across
 // how long and wide each kind is (halves), its heights along its length, how flat it goes, and what counts as well and truly flat
 const CAR = { HL: 2.2, HW: 0.9, REST: [0.92, 0.96, 1.16, 1.42, 1.44, 1.4, 1.0, 0.92, 0.84], FLAT: [0.6, 0.62, 0.62, 0.6, 0.62, 0.6, 0.6, 0.58, 0.56], low: 0.6, step: 0.4, glass: 2.45, flat: 2.7, heavy: 1, reach: 49, soft: 1 };
 const BUS = { HL: 4.2, HW: 1.15, REST: [2.3, 2.36, 2.38, 2.38, 2.38, 2.36, 2.3, 1.5, 1.3], FLAT: [0.95, 1.0, 1.02, 0.98, 1.0, 1.02, 0.95, 0.9, 0.85], low: 0.95, step: 1.0, glass: 4.2, flat: 4.5, heavy: 0.4, reach: 81, soft: 2.4 };
@@ -61,7 +62,7 @@ export function buildJunk(scene, { T, on = {}, phone = false }) {
     const Q = rng(90 + n), least = Array.from({ length: NU * NV }, (_, k) => FLAT[(k / NV) | 0] + (Q() - 0.5) * 0.12), rest0 = g.attributes.position.array.slice(), n0 = g.attributes.normal.array.slice();
     const c = { n, spot, S, mesh, g, glass, rest0, n0, least, H: new Float32Array(NU * NV), x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, w: 0, pitch: 0, roll: 0, tip: 0, tipV: 0, jam: [0, 0], by: null, dirty: false, broke: false, done: false, awake: false, cool: 0 };
     // the height of its top at a point, or null beside it. (A tyre is wide: it finds the edge a little before its middle does)
-    c.top = (x, z) => { const dx = x - c.x, dz = z - c.z, u = dx * c.s + dz * c.c, v = dx * c.c - dz * c.s; if (Math.abs(u) > HL + 0.02 || Math.abs(v) > HW + 0.5) return null; return c.y + tall(c, u, clamp(v, -HW, HW)); };
+    c.top = (x, z) => { const dx = x - c.x, dz = z - c.z, u = dx * c.s + dz * c.c, v = dx * c.c - dz * c.s; if (Math.abs(u) > HL + 0.02 || Math.abs(v) > HW + 0.5) return null; return c.y + tall(c, u, clamp(v, -HW, HW)) + (c.bend ? Math.abs(u) * Math.sin(c.bend) : 0); };
     return c;
   });
   const tall = (c, u, v) => { const { HL, DU, HW } = c.S, a = clamp((u + HL) / DU, 0, NU - 1.001), b = clamp((v + HW) / HW, 0, NV - 1.001), i = a | 0, j = b | 0, s = a - i, t = b - j, k = i * NV + j, H = c.H; return (H[k] * (1 - t) + H[k + 1] * t) * (1 - s) + (H[k + NV] * (1 - t) + H[k + NV + 1] * t) * s; };
@@ -79,11 +80,12 @@ export function buildJunk(scene, { T, on = {}, phone = false }) {
     const P = c.g.attributes.position, C = c.g.attributes.color, a = P.array, o = c.rest0;
     for (let i = 0; i < P.count; i++) { const x = o[i * 3], y = o[i * 3 + 1], z = o[i * 3 + 2]; if (y < 0.5 && Math.abs(x) < 0.6) continue; const u = clamp((z + HL) / DU, 0, NU - 1.001), r0 = lerp(REST[u | 0], REST[(u | 0) + 1], u % 1), h = tall(c, z, clamp(x, -HW, HW)), k = clamp((r0 - h) / (r0 - low)), up = clamp((y - 0.42) / (r0 - 0.42)), j = c.wob[i] * k * up, lo = Math.min(0.42, h * 0.9);
       a[i * 3] = x * (1 + 0.13 * k * (1 - up * 0.6)) + j * 0.06; a[i * 3 + 1] = y > 0.42 ? lo + (y - 0.42) * (h - lo) / (r0 - 0.42) + j * 0.05 : y * (1 - 0.12 * k) * lo / 0.42; a[i * 3 + 2] = z + j * 0.05; if (c.glass[i] && k > 0.3) C.setXYZ(i, 0.012, 0.011, 0.01); }
+    if (c.bend) { const s = Math.sin(c.bend), q = Math.cos(c.bend); for (let i = 0; i < P.count; i++) { const z = a[i * 3 + 2], y = a[i * 3 + 1]; a[i * 3 + 1] = y * q + Math.abs(z) * s; a[i * 3 + 2] = z * q - Math.sign(z) * Math.min(Math.abs(z), y) * s; } }          // (broken in the middle, both ends in the air)
     P.needsUpdate = C.needsUpdate = true; c.g.computeVertexNormals(); c.dirty = false;
   }
   const colours = list.map((c) => c.g.attributes.color.array.slice());
   // one of them as good as new, where it started
-  function mend(c) { Object.assign(c, { x: c.spot.x, z: c.spot.z, yaw: c.spot.yaw, vx: 0, vz: 0, w: 0, tip: 0, tipV: 0, jam: [0, 0], by: null, broke: false, done: false, awake: false, flip: 0, flipV: 0, hop: 0, hopV: 0, burn: 0, char: false, shots: 0 }); for (let k = 0; k < NU * NV; k++) c.H[k] = c.S.REST[(k / NV) | 0]; c.g.attributes.color.array.set(colours[c.n]); turn(c); if (c.folded) fold(c); c.folded = c.dirty = false; stand(c); show(c); }
+  function mend(c) { Object.assign(c, { x: c.spot.x, z: c.spot.z, yaw: c.spot.yaw, vx: 0, vz: 0, w: 0, tip: 0, tipV: 0, jam: [0, 0], by: null, broke: false, done: false, awake: false, flip: 0, flipV: 0, hop: 0, hopV: 0, burn: 0, char: false, shots: 0, shells: 0, bend: 0, bendTo: 0, held: 0 }); for (let k = 0; k < NU * NV; k++) c.H[k] = c.S.REST[(k / NV) | 0]; c.g.attributes.color.array.set(colours[c.n]); turn(c); if (c.folded) fold(c); c.folded = c.dirty = false; stand(c); show(c); }
   function restore() { for (const c of list) mend(c); }
   // somebody is driving it (traffic.js): here, pointing there, leaning so much
   function pose(c, x, z, yaw, tip = 0) { c.x = x; c.z = z; c.yaw = yaw; c.tip = tip; turn(c); stand(c); show(c); }
@@ -150,11 +152,13 @@ export function buildJunk(scene, { T, on = {}, phone = false }) {
   }
   // the tank: whatever comes under the front of it is pressed down as it comes, and under a track it ends up about as thick as a doormat
   function tread(d, c, dt, sy, cy) {
-    if (c.hop > 0.5) return; const { HL, HW, DU } = c.S, thin = c.spot.bus ? 0.5 : 0.3; let fell = 0;
+    if (c.hop > 0.5) return; const { HL, HW, DU } = c.S, thin = c.spot.bus ? 0.5 : 0.3; let fell = 0, on1 = false;
     for (let k = 0; k < NU * NV; k++) {
-      const u = ((k / NV) | 0) * DU - HL, v = (k % NV) * HW - HW, x = c.x + c.s * u + c.c * v - d.x, z = c.z + c.c * u - c.s * v - d.z, lx = Math.abs(x * cy - z * sy), lz = x * sy + z * cy, al = Math.abs(lz); if (lx > 2.6 || al > 5.25) continue; const base = d.y - c.y + Math.sin(d.pitch) * lz, least = thin + (k * 7 % 5) * 0.02 + (lx < 1.3 ? 0.1 : 0);
+      const u = ((k / NV) | 0) * DU - HL, v = (k % NV) * HW - HW, x = c.x + c.s * u + c.c * v - d.x, z = c.z + c.c * u - c.s * v - d.z, lx = Math.abs(x * cy - z * sy), lz = x * sy + z * cy, al = Math.abs(lz); if (lx > 2.6 || al > 5.25) continue; on1 = true; const base = d.y - c.y + Math.sin(d.pitch) * lz; let least = thin + (k * 7 % 5) * 0.02 + (lx < 1.3 ? 0.1 : 0);
+      if (c.spot.pg === 'car' && c.held < 0.4) least = Math.max(least, Math.min(0.82, c.S.REST[(k / NV) | 0] * 0.8));          // (the proving grounds': first the roof goes, and only then the rest of it)
       const shape = base + (al > 3.7 ? (al - 3.7) * 0.8 : 0.02), to = Math.min(c.H[k], Math.max(least, shape, al < 4.4 && lx < 2.45 ? c.H[k] - 11 * dt : shape)); if (to < c.H[k] - 1e-4) { const q = Math.max(to, c.H[k] - 16 * dt); fell += c.H[k] - q; c.H[k] = q; c.dirty = c.folded = true; }
     }
+    if (on1 && c.spot.pg) { const was = c.held; c.held += dt; if (c.bendTo) c.bendTo = 0; if (was < 0.4 && c.held >= 0.4) c.fell = 2; }
     if (fell <= 0) return; if (!c.rode) { c.rode = true; const v = d.vx * sy + d.vz * cy, x = c.x - d.x, z = c.z - d.z, lz = x * sy + z * cy, lx = clamp(x * cy - z * sy, -2.3, 2.3); if (Math.abs(v) > 3 && v * lz > 0 && !c.drive) { const e = Math.sign(lz) * 4.9; shoved(c, sy * Math.sign(v), cy * Math.sign(v), d.x + sy * e + cy * lx, d.z + cy * e - sy * lx, Math.abs(v) * 0.5); on.shove?.(Math.min(9, Math.abs(v)), c.x, c.y + 0.6, c.z); } }
     c.by = d; c.fell = (c.fell || 0) + fell; const k = 1 - Math.min(0.004, fell * 0.004) / Math.max(0.3, T.tank.weight); d.vx *= k; d.vz *= k; if (!c.broke && c.H[4 * NV + 1] + c.H[3 * NV + 1] < c.S.glass) { c.broke = true; on.glass?.(c.x, c.y + 1.15, c.z, d.vx, d.vz); }
     if (c.cool <= 0 && c.fell > 0.35) { on.crunch?.(clamp(c.fell / 2.2), c.x, c.y + 0.8, c.z); c.fell = 0; c.cool = 0.13; } if (!c.done && low3(c, 3) + low3(c, 4) + low3(c, 5) < c.S.flat) { c.done = true; on.flat?.(c); }
@@ -164,12 +168,17 @@ export function buildJunk(scene, { T, on = {}, phone = false }) {
     for (const c of list) {
       if (Math.abs(c.x - x) > R + 6 || Math.abs(c.z - z) > R + 6) continue; const q = c === hit ? null : inside(c, x, z, R + 1.2); if (c !== hit && (!q || Math.abs(y - c.y) > R + 2)) continue; const f = c === hit ? 1 : clamp(q.depth / (R + 1.2)), m = c.S.heavy ** 0.6; let ux = c.x - x + nx * (c === hit ? 2.5 : 1), uz = c.z - z + nz * (c === hit ? 2.5 : 1); const l = Math.hypot(ux, uz) || 1; ux /= l; uz /= l;
       c.by = by; c.awake = true; c.vx += ux * (2 + 7 * f) * m; c.vz += uz * (2 + 7 * f) * m; c.w = clamp(c.w + (Math.random() - 0.5) * 5 * f, -4, 4); c.hopV = Math.max(c.hopV, (1.5 + 7 * f) * m); if (f > 0.3) { const side = ux * c.c - uz * c.s; c.flipV = -(Math.sign(side) || 1) * (2.4 + 4.6 * f + Math.random() * 1.6) * m; }
-      press(c, x, z, 1.2, 0.55 * f); c.dirty = c.folded = true; if (f > 0.42) light(c); on.as(by, () => { on.crunch?.(clamp(0.4 + f), c.x, c.y + 0.8, c.z); if (!c.done && f > 0.42) { c.done = true; on.flat?.(c); } });
+      press(c, x, z, 1.2, 0.55 * f); c.dirty = c.folded = true; if (c.spot.pg === 'bus') { struck(c, f, x, z, nx, nz, by); continue; } if (c.spot.pg && f > 0.42) on.fling?.(c, ux, uz); if (f > 0.42) light(c); on.as(by, () => { on.crunch?.(clamp(0.4 + f), c.x, c.y + 0.8, c.z); if (!c.done && f > 0.42) { c.done = true; on.flat?.(c); } });
     }
+  }
+  // the proving grounds' bus: two shells dent it, the third breaks its back
+  function struck(c, f, x, z, nx, nz, by) {
+    c.hopV = Math.min(c.hopV, 2.2); c.flipV = 0; c.vx *= 0.35; c.vz *= 0.35; c.w *= 0.3; if (f < 0.6 || c.done) return; c.shells++; on.fling?.(c, nx, nz); if (!c.broke) { c.broke = true; on.glass?.(c.x, c.y + 1.6, c.z, nx * 4, nz * 4); } on.as(by, () => on.crunch?.(1, c.x, c.y + 1, c.z)); if (c.shells < 3) return;
+    press(c, c.x, c.z, 1.6, 0.9); c.bendTo = 0.36; light(c); on.as(by, () => { c.done = true; on.flat?.(c); });
   }
   function light(c) { c.burn = 30; if (c.char) return; c.char = c.dirty = c.folded = true; const a = c.g.attributes.color.array; for (let i = 0; i < a.length; i += 3) { const k = 0.1 + 0.16 * Math.abs(Math.sin(c.rest0[i] * 5 + c.rest0[i + 2] * 3)); a[i] = a[i] * k + 0.012; a[i + 1] = a[i + 1] * k + 0.01; a[i + 2] = a[i + 2] * k + 0.009; } }
   // a bullet. true = that was the one that did it
-  function shot(c, x, y, z, by) { c.shots++; c.by = by; press(c, x, z, 0.1, 0.02); if (!c.broke && c.shots > 4) { c.broke = true; on.glass?.(c.x, c.y + 1.15, c.z, 0, 0); } if (c.shots === 14) c.dirty = c.folded = true; if (c.shots < 45 || c.char) return false; blast(c.x, c.y + 0.4, c.z, 1.6, 0, 0, c, by); return true; }
+  function shot(c, x, y, z, by) { c.shots++; c.by = by; press(c, x, z, 0.1, 0.02); if (!c.broke && c.shots > 4) { c.broke = true; on.glass?.(c.x, c.y + 1.15, c.z, 0, 0); } if (c.shots === 14) c.dirty = c.folded = true; if (c.shots < 45 || c.char || c.spot.pg) return false; blast(c.x, c.y + 0.4, c.z, 1.6, 0, 0, c, by); return true; }
   const burning = (dt, fn) => { for (const c of list) if (c.burn > 0) { c.burn -= dt; if (c.mesh.visible) fn(c.x, c.y + c.hop + tall(c, 0, 0) * 0.75, c.z, clamp((c.burn - 6) / 16), c.spot.bus ? 1.6 : 0.8); } };
   // thrown up and rolling: until it comes down on its wheels or its roof
   function tumble(c, dt) {
@@ -179,7 +188,7 @@ export function buildJunk(scene, { T, on = {}, phone = false }) {
   // once a step, when everybody has had their go: the cars that are moving. all = whoever is driving about
   function settle(dt, all) {
     for (const c of list) {
-      const { HL, HW, reach } = c.S, crunch = (...a) => on.as(c.by || all[0], () => on.crunch(...a)); c.cool -= dt; if (!c.awake) continue;
+      const { HL, HW, reach } = c.S, crunch = (...a) => on.as(c.by || all[0], () => on.crunch(...a)); c.cool -= dt; if (c.bend !== c.bendTo) { c.bend = c.bendTo > c.bend ? Math.min(c.bendTo, c.bend + dt * 0.9) : Math.max(c.bendTo, c.bend - dt * 1.4); c.dirty = c.folded = true; } if (!c.awake) continue;
       // sliding, scraping to a stop, against walls and each other
       const v = Math.hypot(c.vx, c.vz), slow = Math.min(1, (c.spot.show ? 11 : 6.5) * dt / (v || 1)); c.vx -= c.vx * slow; c.vz -= c.vz * slow; c.w -= Math.sign(c.w) * Math.min(Math.abs(c.w), 4.2 * dt); c.x += c.vx * dt; c.z += c.vz * dt; c.yaw += c.w * dt; turn(c); let stuck = false; if (c.hop > 0 || c.hopV || c.flipV) tumble(c, dt);
       for (const u of [HL * 0.61, -HL * 0.61]) { const x = c.x + c.s * u, z = c.z + c.c * u; for (const h of collide(x, z, 0.85, hits)) { if (h.c?.soft || (h.c?.type === 'circle' && h.c.r < 0.3)) continue; c.x += h.nx * h.depth; c.z += h.nz * h.depth; stuck = true; const vn = c.vx * h.nx + c.vz * h.nz; if (vn < 0) { c.vx -= 1.2 * vn * h.nx; c.vz -= 1.2 * vn * h.nz; if (vn < -2) crunch(clamp(-vn / 12), x, c.y + 0.5, z); } } }

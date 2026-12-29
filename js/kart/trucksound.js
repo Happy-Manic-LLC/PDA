@@ -9,7 +9,7 @@
 import { LIST } from './sfx.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
-const REC = 1.62, SICK = 0.92;                            // the recordings' loudness against the made-up one's, and how much lower DIOKO-KRUSHER's is
+const REC = 1.48, SICK = 0.92;                            // the recordings' loudness against the made-up one's, and how much lower DIOKO-KRUSHER's is
 const BASE = 64;                                          // firings a second at playback speed 1
 const BEAT = [1, 0.66, 0.9, 0.52, 0.97, 0.74, 0.58, 0.88], LATE = [0, 0.1, -0.05, 0.13, 0.02, -0.08, 0.11, 0.03];
 
@@ -36,12 +36,19 @@ export function buildTruckSound({ ac, out, motor, noise, hiss, tone, T, sfx, him
   const bus = ac.createGain(), tame = ac.createBiquadFilter(); bus.gain.value = 0; tame.type = 'lowpass'; tame.frequency.value = 900; const floor = ac.createBiquadFilter(); floor.type = 'highpass'; floor.frequency.value = 48; bus.connect(tame).connect(floor).connect(motor);       // (what no laptop or phone can play only eats the room left for what they can)
   const t0 = now() + 0.02, play = (b) => { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.loop = true; g.gain.value = 0; s.connect(g).connect(bus); s.start(t0); return { s, g }; }, soft = play(loopOf(false)), hard = play(loopOf(true));
   // the recorded one
-  const real = sfx.engine({ loops: ['truck_engine_idle_loop', 'truck_engine_mid_loop', 'truck_engine_full_loop'], out: motor, blips: LIST.truckRev, blipGain: 1.25, blipWait: 1.3 }), low = him ? SICK : 1;
+  const real = sfx.engine({ loops: ['truck_engine_idle_loop', 'truck_engine_mid_loop', 'truck_engine_full_loop'], out: motor, blips: LIST.truckRev, blipGain: 1.25, blipWait: 1.3, hot: [{ name: 'truck_engine_pull_loop', rate: [0.8, 1.72] }, { name: 'truck_engine_roar_loop', rate: [0.52, 1.06] }], belly: 0.62 }), low = him ? SICK : 1;
   const using = () => real.ready && T.sound.recorded, own = () => T.sound.engine * (him ? 1 : T.truck.engineSound), over = (what, v, o = {}) => (T.sound.recorded ? real.over(what, { volume: v * own(), rate: low, ...o }) : null); let starting = null, still = 0;
   const osc = (type) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; g.gain.value = 0; o.connect(g).connect(out); o.start(); return { f: o.frequency, g: g.gain }; }, w1 = osc('triangle'), w2 = osc('sine');
   const bed = (type, f, q) => { const s = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise; s.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.value = 0; s.connect(fl).connect(g).connect(out); s.start(0, Math.random()); return { f: fl.frequency, g: g.gain }; }, jet = bed('lowpass', 420, 0.7), tear = bed('bandpass', 1250, 0.8), tyres = bed('bandpass', 210, 0.7);
   const to = (p, v, k = 0.04) => { const w = p._v; if (w !== undefined && Math.abs(v - w) <= Math.max(2e-4, Math.abs(w) * 0.004)) return; p._v = v; p.setTargetAtTime(v, now(), k); };
-  let revs = 0.1, load = 0, armed = 0, live = false;
+  let revs = 0.1, load = 0, armed = 0, live = false, gear = 0, shift = 0, sang = 0;
+  // three gears, only for the ear: the revs climb, drop at the change with a bang, and climb again. [where it changes up, the revs it drops to]
+  const GEARS = [[0.36, 0.12], [0.68, 0.5], [9, 0.6]];
+  function gears(d, dt, on) {
+    shift = Math.max(0, shift - dt); sang += dt; if (!on || d.speed < 1) gear = 0; const x = d.revs, low0 = gear ? GEARS[gear - 1][0] : 0;
+    if (!d.air && shift === 0 && !(d.labour > 0.2)) { if (x > GEARS[gear][0]) { gear++; shift = 0.2; if (d.gas > 0.6 && sang > 0.9) { sang = 0; crackle(0.42 * T.sound.engine); } } else if (gear && x < low0 - 0.09) { gear--; shift = 0.12; } }
+    const a = gear ? GEARS[gear - 1][0] : 0, b = gear > 1 ? 1 : GEARS[gear][0], q = clamp((x - a) / (b - a), 0, 1.25), from = GEARS[gear][1]; return Math.max(from + (0.98 - from) * q, d.air ? x : 0, 0.42 * load);
+  }
   const crackle = (v) => { for (let i = 0, at = 0.03; i < 3 + v * 6; i++, at += 0.05 + Math.random() * 0.15) { const q = v * (0.45 + Math.random() * 0.55); hiss(1900 + Math.random() * 900, 260, 0.6, 0.5 * q, 0.06 + Math.random() * 0.05, 'lowpass', at); tone(170 + Math.random() * 60, 62, 0.42 * q, 0.09, 'sine', at); } };
   return {
     get engine() { return real; }, get starting() { return starting; },
@@ -52,15 +59,15 @@ export function buildTruckSound({ ac, out, motor, noise, hiss, tone, T, sfx, him
       // let go of the gas with the revs up: it pops and bangs down the pipes
       if (on && d.gas > 0.6 && d.revs > 0.42) armed = Math.min(1, armed + dt * 2.5); else if (on && d.gas < 0.15 && armed > 0.35) { const v = clamp(armed * (0.35 + revs * 0.7)); crackle(v * E); armed = 0; } else if (d.gas < 0.15) armed = 0;
       // a tap on the gas while it stands there: it barks. Pulling away, the loops take over from it
-      still = d.speed < 1.2 ? still + dt : 0; if (real.tapped(d, on) && !him) real.blip(own()); if (d.speed > 7 && real.front && !starting) real.clear(0.5);
+      still = d.speed < 1.2 ? still + dt : 0; if (real.tapped(d, on) && !him) real.blip(own()); if (d.speed > 3 && real.front && !starting) real.clear(0.5);
       // the start runs on by itself until you touch the gas or it is over
       if (starting && (starting.over || starting.left < 0.7 || !on && starting.at < now() || (on && !him && starting.at < now() && (d.gas > 0.1 || d.speed > 1.5)))) { real.clear(0.45); starting = null; }
       // leaning on a wall, or on a pile with its wheels slipping: the revs are dragged down and it beats against it
       const lab = on ? d.labour || 0 : 0, lug = lab * (0.13 + 0.05 * Math.sin(now() * 23) + 0.03 * Math.sin(now() * 37));
-      const r = (1 - lug) * (0.5 + 2.05 * Math.pow(clamp(revs, 0, 1.3), 1.15)) * (1 + 0.13 * boost), v = on ? (0.62 + 0.2 * load + 0.12 * revs + 0.16 * boost + 0.16 * lab) * E * K : 0;
+      const r = (1 - lug) * (0.5 + 2.05 * Math.pow(clamp(revs, 0, 1.3), 1.15)) * (1 + 0.13 * boost), v = on ? (0.56 + 0.34 * load + 0.12 * revs + 0.14 * boost + 0.16 * lab) * E * K * (shift > 0.09 && load > 0.5 ? 0.55 : 1) : 0;
       to(soft.s.playbackRate, r, 0.03); to(hard.s.playbackRate, r, 0.03); const x = clamp(load * 0.75 + revs * 0.25); to(soft.g.gain, Math.cos(x * 1.45)); to(hard.g.gain, Math.sin(x * 1.45) * 0.92); to(bus.gain, using() ? 0 : v, on ? 0.05 : 0.09);
-      if (on || starting) real.update(dt, { rpm: (on ? d.revs : 0) * 0.88 + d.gas * 0.12 + 0.12 * boost, vol: using() && !(starting && starting.at > now()) ? v * REC * (d.miss ?? 1) * (pass?.vol ?? 1) : 0, pitch: low * (1 - lug) * (1 + 0.05 * boost) * (d.sick ?? 1) * (pass?.pitch ?? 1) }); else real.off(dt); to(tame.frequency, 760 + load * 1300 + revs * 1500 + boost * 1400, 0.08);
-      const wf = 340 + 1500 * Math.pow(clamp(revs, 0, 1.2), 1.1) + 260 * boost, wg = on ? (0.012 + 0.05 * load * (0.3 + revs)) * S.turbo * K : 0; to(w1.f, wf, 0.04); to(w1.g, wg); to(w2.f, wf * 2.01); to(w2.g, wg * 0.4);
+      if (on || starting) real.update(dt, { rpm: (on ? gears(d, dt, on) : 0) * 0.94 + 0.12 * boost, load: on ? clamp(load * 1.15 + boost) : 0, up: 0.1, down: shift > 0 ? 0.07 : 0.3, vol: using() && !(starting && starting.at > now()) ? v * REC * (d.miss ?? 1) * (pass?.vol ?? 1) : 0, pitch: low * (1 - lug) * (1 + 0.05 * boost) * (d.sick ?? 1) * (pass?.pitch ?? 1) }); else real.off(dt); to(tame.frequency, 760 + load * 1300 + revs * 1500 + boost * 1400, 0.08);
+      const wf = 340 + 1500 * Math.pow(clamp(revs, 0, 1.2), 1.1) + 260 * boost, wg = on ? (0.012 + 0.066 * load * (0.3 + revs)) * S.turbo * K : 0; to(w1.f, wf, 0.04); to(w1.g, wg); to(w2.f, wf * 2.01); to(w2.g, wg * 0.4);
       to(jet.g, boost * boost * 0.55 * S.turbo, 0.05); to(jet.f, 380 + 300 * boost + 60 * Math.sin(now() * 31), 0.03); to(tear.g, boost * boost * 0.2 * S.turbo + (tb && on ? tb.near * 0.08 : 0), 0.05);
       const go = clamp(d.speed / 14); to(tyres.g, d.air ? 0 : go * 0.2 + clamp(d.slide / 8) * 0.16, 0.06); to(tyres.f, 130 + go * 170, 0.08);
     },

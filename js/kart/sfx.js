@@ -15,9 +15,9 @@ export const LIST = {
 };
 export const BANK = {
   kart: ['kart/', ['kart_start', 'kart_engine_idle_loop', 'kart_engine_mid_loop', 'kart_engine_full_loop', ...LIST.kartBlip, 'kart_rev_up', 'kart_burnout_loop', 'kart_shutdown']],
-  world: ['world/', ['tyre_mud_roll_loop', 'garage_door_open', 'fence_smash_heavy', ...LIST.woodHit, 'fence_chain_hit', ...LIST.can, ...LIST.canBody, 'trash_can_tumble', 'trash_can_crush', ...LIST.spill, ...LIST.screech, ...LIST.screechLong, 'tyre_skid']],
+  world: ['world/', ['tyre_mud_roll_loop', 'garage_door_open', ...LIST.woodHit, 'tree_split', 'fence_smash_heavy', 'fence_chain_hit', ...LIST.can, ...LIST.canBody, 'trash_can_tumble', 'trash_can_crush', ...LIST.spill, ...LIST.screech, ...LIST.screechLong, 'tyre_skid']],
   trees: ['world/', ['tree_branch_snap_small', ...LIST.branches, ...LIST.groan, 'tree_split', ...LIST.fall, 'tree_fall_lean', 'tree_creak_big']],
-  truck: ['truck/', ['truck_engine_idle_loop', 'truck_start', 'truck_engine_mid_loop', 'truck_engine_full_loop', ...LIST.truckRev, 'truck_start_rough', 'truck_start_fail', 'truck_crowd_rev_big']],
+  truck: ['truck/', ['truck_engine_idle_loop', 'truck_start', 'truck_engine_mid_loop', 'truck_engine_full_loop', 'truck_engine_pull_loop', 'truck_engine_roar_loop', ...LIST.truckRev, 'truck_start_rough', 'truck_start_fail', 'truck_crowd_rev_big']],
   tank: ['tank/', ['tank_engine_idle_loop', 'tank_start', 'tank_drive_loop', 'tank_drive_fast_loop', 'tank_tracks_loop', 'tank_turret_loop', ...LIST.cannon, 'tank_mg_burst', 'tank_shell_impact', 'tank_stop', 'tank_turret_aim']],
   stadium: ['world/', ['crowd_loop', 'crowd_cheer_swell']],
   animals: ['animals/', [...LIST.bark, ...LIST.bigBark, ...LIST.snarl, 'dog_growl', ...LIST.cat, ...LIST.yowl]],
@@ -25,7 +25,8 @@ export const BANK = {
 const MOST = 6, SMALL = 0.08, BIG = 0.25, NEAR = 9, FAR = 130;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), any = (l) => l[(Math.random() * l.length) | 0];
 // moving a dial, but only when it has somewhere to go
-export const dial = (p, v, t, k) => { const w = p._v; if (w !== undefined && Math.abs(v - w) <= Math.max(2e-4, Math.abs(w) * 0.004)) return; p._v = v; p.setTargetAtTime(v, t, k); };
+// (never to something that is not a number: that throws, and one throw a frame is a frozen game)
+export const dial = (p, v, t, k) => { if (!Number.isFinite(v)) return; const w = p._v; if (w !== undefined && Math.abs(v - w) <= Math.max(2e-4, Math.abs(w) * 0.004)) return; p._v = v; p.setTargetAtTime(v, t, k); };
 
 export function buildSfx({ phone = false } = {}) {
   let ac = null, home = null; const B = {}, raw = {}, got = {}, at = {}, last = {}, voices = [], log = [], ear = { x: 0, y: 0, z: 0 }, SKIP = { skipped: true, stop() {} };
@@ -84,16 +85,21 @@ export function buildSfx({ phone = false } = {}) {
   // across its own part of the range, so it sweeps instead of stepping. rpm itself is eased: quick up, slow down.
   // One-shots of the same engine (a blip of the throttle, a rev) go in front of the loops, which drop down behind them:
   // there is only ever one engine to hear.
+  // hot = the same engine with the gas down: one or two louder, harder recordings that take over from the three as `load` goes up,
+  // each { name, rate: [at no revs, flat out] }, the second coming in across `turn`. Off the gas they are gone again at once. belly = how much of the three stays underneath, for the weight.
   const UP = 0.15, DOWN = 0.4;
-  function engine({ loops, out, blips, blipGain = 1, blipWait = 1.1, zones = [0.1, 0.4, 0.6, 0.88] }) {
-    const under = ac.createGain(), g = ac.createGain(), L = loops.map((n) => loop(n, under)), [a0, a1, b0, b1] = zones; g.gain.value = 0; under.connect(g).connect(out);
-    const s = { rpm: 0, mix: [1, 0, 0], rates: [1, 1, 1], vol: 0, wind: 1, low: 0, blipAt: 0 }; let front = null;
+  function engine({ loops, out, blips, blipGain = 1, blipWait = 1.1, zones = [0.1, 0.4, 0.6, 0.88], hot = [], turn = [0.4, 0.62], belly = 0 }) {
+    const under = ac.createGain(), g = ac.createGain(), L = loops.map((n) => loop(n, under)), H = hot.map((q) => loop(q.name, under)), [a0, a1, b0, b1] = zones; g.gain.value = 0; under.connect(g).connect(out);
+    const s = { rpm: 0, mix: [1, 0, 0], rates: [1, 1, 1], vol: 0, wind: 1, low: 0, blipAt: 0, hot: 0 }; let front = null;
     const api = {
       s, get ready() { return L.every((q) => q.here); }, get level() { return g.gain.value; }, get front() { return front; },
-      update(dt, { rpm, vol, pitch = 1, k = 0.05 }) {
-        s.rpm += (clamp(rpm, 0, 1.2) - s.rpm) * (1 - Math.exp(-dt / (rpm > s.rpm ? UP : DOWN))); s.wind += (1 - s.wind) * Math.min(1, dt * 12); const r = s.rpm, h = Math.PI / 2, x = clamp((r - a0) / (a1 - a0)) * h, y = clamp((r - b0) / (b1 - b0)) * h, band = (from, to) => 0.85 + 0.35 * clamp((r - from) / (to - from));
+      update(dt, { rpm, vol, pitch = 1, k = 0.05, load = 0, up = UP, down = DOWN }) {
+        s.rpm += (clamp(rpm, 0, 1.2) - s.rpm) * (1 - Math.exp(-dt / (rpm > s.rpm ? up : down))); s.wind += (1 - s.wind) * Math.min(1, dt * 12); const r = s.rpm, h = Math.PI / 2, x = clamp((r - a0) / (a1 - a0)) * h, y = clamp((r - b0) / (b1 - b0)) * h, band = (from, to) => 0.85 + 0.35 * clamp((r - from) / (to - from));
         s.mix = [Math.cos(x), Math.sin(x) * Math.cos(y), Math.sin(y)]; s.rates = [band(-a1 * 0.45, a1), band(a0, b1), band(b0 - 0.05, 1.2)]; s.vol = vol;
-        for (let i = 0; i < 3; i++) L[i].to(vol > 0 || L[i].on ? s.mix[i] : 0, s.rates[i] * pitch * s.wind, 0.03); dial(g.gain, vol, now(), k);
+        const want = H.length && H.every((q) => q.here) ? clamp(load) : 0; s.hot += (want - s.hot) * (1 - Math.exp(-dt / (want > s.hot ? 0.07 : 0.13))); const cool = Math.max(belly, Math.cos(s.hot * h)), heat = Math.sin(s.hot * h), two = H.length > 1 ? clamp((r - turn[0]) / (turn[1] - turn[0])) * h : 0;
+        for (let i = 0; i < 3; i++) L[i].to(vol > 0 || L[i].on ? s.mix[i] * cool : 0, s.rates[i] * pitch * s.wind, 0.03);
+        for (let i = 0; i < H.length; i++) { const [lo, hi] = hot[i].rate, wander = 1 + 0.012 * Math.sin(now() * (1.7 + i)) + 0.008 * Math.sin(now() * 4.3); H[i].to(vol > 0 || H[i].on ? heat * (i ? Math.sin(two) : Math.cos(two)) : 0, (lo + (hi - lo) * r) * wander * pitch * s.wind, 0.03); }
+        dial(g.gain, vol, now(), k);
         if (front && front.over) front = null;
       },
       // switched off, or left behind: it runs down (quick = something else is making that noise)

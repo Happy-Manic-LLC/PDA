@@ -12,6 +12,7 @@ import { climbing, bermAt as northBerm, init as northInit, heightN, surfN, cliff
 import * as ARENA from './bowl.js';
 import * as VALLEY from './valley.js';
 import { near as nearBig, bigAt, looseAt, start as bigStart } from './bighill.js';
+import * as GROUNDS from './grounds.js';
 import { planHouse, windowBoxes, doorBoxes } from './houses.js';
 import * as HOOD from './hood.js';
 import { buildHoodView, cut, holes, roads } from './hoodview.js';
@@ -19,9 +20,9 @@ import { buildHoodView, cut, holes, roads } from './hoodview.js';
 export const GRASS = 0, DIRT = 1, MUD = 2, CONCRETE = 3, STREET = 4, PUDDLE = 5;
 export const SURF_NAMES = ['grass', 'dirt', 'mud', 'concrete', 'street', 'puddle', 'trail', 'leaves', 'creek', 'gravel', 'rock', 'roots'];
 export { ARENA, VALLEY, HOOD };
-export const areaOf = (z, x = 0) => (ARENA.inArena(x, z) ? ARENA.placeOf(x) : z < NORTH.z0 ? 'valley' : areaN(z));
+export const areaOf = (z, x = 0) => (GROUNDS.inGrounds(x) ? 'grounds' : ARENA.inArena(x, z) ? ARENA.placeOf(x) : z < NORTH.z0 ? 'valley' : areaN(z));
 // where RESET puts you: the start of whichever area you are in
-export const startOf = (z, x = 0) => (z > 45 && !ARENA.inArena(x, z) && HOOD.start(x)) || (nearBig(x, z) && bigAt(x, z) && bigStart) || starts[areaOf(z, x)] || VALLEY.starts[areaOf(z, x)] || ARENA.starts[areaOf(z, x)] || L.start;
+export const startOf = (z, x = 0) => (GROUNDS.inGrounds(x) && GROUNDS.START) || (z > 45 && !ARENA.inArena(x, z) && HOOD.start(x)) || (nearBig(x, z) && bigAt(x, z) && bigStart) || starts[areaOf(z, x)] || VALLEY.starts[areaOf(z, x)] || ARENA.starts[areaOf(z, x)] || L.start;
 
 const lead = trail.filter((p) => p.z > -30);               // the first bit of the trail, from the loop out through the gap in the back fence
 const PX = (px, py) => [(px - 768) / 20, (py - 512) / 20];
@@ -152,6 +153,7 @@ for (const cx of nearHouses) drives.push({ x0: cx + 2.2, x1: cx + 6.2, z0: 8.0, 
 for (const cx of farHouses) drives.push({ x0: cx + 2.2, x1: cx + 6.2, z0: L.curbF, z1: 44 });
 
 export function surfAt(x, z) {
+  if (x > 900) return GROUNDS.surfG(x, z);
   if (z < NORTH.z0) return ARENA.inArena(x, z) ? ARENA.surfA(x, z) : VALLEY.surfV(x, z);
   if (z < NORTH.z1) return surfN(x, z);
   if (z > L.curbN && z < L.curbF) return Math.abs(x) < L.streetX + 1 ? STREET : GRASS;
@@ -178,6 +180,7 @@ function jumpProfile(u) {
   const t = (u - 0.9) / 1.4; return 1 - t * t * (3 - 2 * t);                                       // a short steep back side
 }
 export function heightAt(x, z) {
+  if (x > 900) return GROUNDS.heightG(x, z);
   if (z < NORTH.z0) return ARENA.inArena(x, z) ? ARENA.heightA(x, z) : VALLEY.heightV(x, z);
   if (z < NORTH.z1) return heightN(x, z);
   if (z >= L.curbF) return HOOD.heightH(x, z);
@@ -227,9 +230,9 @@ function lineCollider(ax, az, bx, bz, t, kind) {
   boxCollider((ax + bx) / 2, (az + bz) / 2, l / 2, t / 2, Math.atan2(dz, dx), kind);
 }
 // the berm under a point, if there is one (north.js)
-export { looseAt, bigAt };
+export { looseAt, bigAt, GROUNDS };
 export const onClimb = (x, z) => z < NORTH.gateZ && climbing(x, z);
-export const bermAt = (x, z) => (z < NORTH.z0 ? VALLEY.bermV(x, z) : z < NORTH.z1 ? northBerm(x, z) : null);
+export const bermAt = (x, z) => (x > 900 ? null : z < NORTH.z0 ? VALLEY.bermV(x, z) : z < NORTH.z1 ? northBerm(x, z) : null);
 // what a circle at x, z with radius r runs into: [{ nx, nz, depth, kind }] (n points away from the thing)
 const _seen = new Set();
 export function collide(x, z, r, out = [], y) {
@@ -240,7 +243,8 @@ export function collide(x, z, r, out = [], y) {
       for (const c of list) {
         if (_seen.has(c)) continue; _seen.add(c);
         if (y !== undefined && y > c.top) continue;            // flying over it
-        if (c.soft?.flat || c.bay?.open || c.tree?.down) continue;          // (squashed flat, a hole in a wall, or a tree lying down)
+        if (c.soft?.flat || c.bay?.open || c.tree?.down || c.g?.gone) continue;          // (squashed flat, a hole in a wall, a tree lying down, or blown up)
+        if (y !== undefined && y < c.low) continue;            // passing under it
         if (c.type === 'circle') {
           const dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz);
           if (d < r + c.r) out.push({ nx: d ? dx / d : 1, nz: d ? dz / d : 0, depth: r + c.r - d, kind: c.kind, c });
@@ -416,6 +420,7 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
   prop('chair', 20.35, -9.1, -2.4); prop('ball', 22.35, -7.35, 0);
 
   ARENA.init({ circle: circleCollider, box: boxCollider, prop });
+  GROUNDS.init({ circle: circleCollider, box: boxCollider }); for (const t of GROUNDS.trees) t.col.tree = t; home(GROUNDS.SHOP);
 
   // (baked into the street with everything else, but each still knows its own corners, so the tank can knock it over: timber.js)
   out.baked = []; const grown = (t, lists, make) => { const at = lists.map((P) => P.list.length); make(); lists.forEach((P, i) => P.tag(at[i], t)); Object.assign(t, { baked: true, a: 0, bits: [] }); out.baked.push(t); return t; };

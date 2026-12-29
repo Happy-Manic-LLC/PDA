@@ -113,6 +113,7 @@ export async function buildRival(scene, { T, W, d, phone, renderer, ground, even
   function gone() { visit.here = false; visit.leaving = visit.wait = visit.show = 0; visit.out = 0; visit.kos = 0; b.out = b.boot = b.roll = b.rollTo = 0; note('gone'); }
   function come(why) { Object.assign(visit, { here: true, t: 0, kos: 0, leaving: 0, wait: 0, show: 0, why }); visit.came++; note(`comes: ${why}`); b.out = b.boot = b.roll = b.rollTo = 0; b.fresh = true; live = false; coming?.(); }
   function visits(dt) {
+    if (d.x > 900) { if (visit.here) gone(); visit.out = 0; return; }          // (the proving grounds have enough of him already)
     const bowl = W.ARENA.inArena(d.x, d.z), about = run.s.mode === 'run' || run.s.mode === 'free'; if (bowl && !visit.bowl) { if (!visit.here || visit.leaving || Math.hypot(r.x - d.x, r.z - d.z) > 60) { come('stadium'); visit.wait = 25; } } if (!bowl && visit.bowl) { visit.sulk = false; visit.t = 0; } visit.bowl = bowl;
     if (!visit.here) { visit.out += dt; if (about && visit.out > 20 && !bowl && Math.random() < dt * T.rival.visits / 60) come('chance'); return; }
     visit.t += dt; if (visit.show > 0) visit.show -= dt; if (visit.leaving) { visit.leaving += dt; 
@@ -197,7 +198,7 @@ export async function buildRival(scene, { T, W, d, phone, renderer, ground, even
     as(r, () => { junk.mount(r); truck.step(h, inp); if (b.spin) { r.vx *= Math.exp(-9 * h); r.vz *= Math.exp(-9 * h); r.rearSpeed += (11 - r.rearSpeed) * Math.min(1, h * 6); r.slide = 7; } if (b.out && b.roll) { const q = Math.exp(-2.4 * h); r.vx *= q; r.vz *= q; r.w *= q; } junk.step(r, h); }); meet();
   }
   function after2(dt) {
-    if (!live) { voice.update(r.x === undefined ? { ...r, x: 0, y: 0, z: 0, revs: 0, gas: 0, speed: 0, slide: 0 } : r, dt, false, tb, 999, view.cam, false); return; }
+    if (!live) { voice.update(r.x === undefined ? { ...r, x: 0, y: 0, z: 0, vx: 0, vz: 0, revs: 0, gas: 0, speed: 0, slide: 0 } : r, dt, false, tb, 999, view.cam, false); return; }
     // off the ground: hooray. (How long he will be up there says how big)
     if (r.air && !b.out && r.airTime > 0.12) { if (!b.party) { const h = r.y - W.heightAt(r.x, r.z), t = (r.vy + Math.sqrt(Math.max(0, r.vy * r.vy + 2 * mine.gravity * Math.max(0, h)))) / mine.gravity + r.airTime; if (t > 0.5 || h > 0.9) { b.party = true; b.parties = (b.parties || 0) + 1; b.size = clamp((t - 0.25) / 1.1, 0.25, 1.8); if (dist < 130) { party.burst(r.x - Math.sin(r.yaw) * 0.8, r.y + 3.1, r.z - Math.cos(r.yaw) * 0.8, r.vx, r.vz, b.size, crowded?.() || 0); as(r, () => sound.cloth()); } } } } else if (!r.air) b.party = false;
     // rolling over, and back up onto its wheels

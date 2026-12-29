@@ -58,7 +58,8 @@ export function buildDiokoSound({ T, sound, cfg }) {
       s.wobAt -= dt; if (s.wobAt < 0) { s.wobAt = 2.5 + Math.random() * 5; s.wobFor = 0.4 + Math.random() * 0.9; s.wob = 0.6 + Math.random() * 0.8; } s.wobFor -= dt; const k = s.wobFor > 0 ? s.wob : 0; if (!k) s.wob = 0; s.skip -= dt; if (k && s.skip < -0.12 && Math.random() < dt * 7) s.skip = 0.05 + Math.random() * 0.06;
       Object.assign(shadow, r); shadow.sick = 1 + 0.06 * k * Math.sin(s.time * 31) + 0.05 * k * Math.sin(s.time * 13); shadow.miss = s.skip > 0 ? 0.35 : 1; shadow.revs = Math.max(0.03, r.revs + 0.02 * Math.sin(s.time * 6.3));
       // going past you: higher on the way in, lower on the way out
-      { const vx = r.vx - (cam.userData.vx || 0), vz = r.vz - (cam.userData.vz || 0), away = (vx * dx + vz * dz) / l; s.pass = (s.pass ?? 1) + (1 - 0.08 * clamp(away / 13, -1, 1) - (s.pass ?? 1)) * Math.min(1, dt * 10); shadow.sick *= s.pass; } if (s.skip > 0) shadow.gas = 0.3;
+      { const vx = r.vx - (cam.userData.vx || 0), vz = r.vz - (cam.userData.vz || 0), away = (vx * dx + vz * dz) / l || 0;          // (|| 0: before he has ever been anywhere he has no speed, and one pass that is not a number would stay that way for good)
+        s.pass = (s.pass ?? 1) + (1 - 0.08 * clamp(away / 13, -1, 1) - (s.pass ?? 1)) * Math.min(1, dt * 10); shadow.sick *= s.pass; } if (s.skip > 0) shadow.gas = 0.3;
       if (live) N.v8.update(shadow, dt, on, tb); else N.v8.off();
       if (s.talking) { N.eye.getFloatTimeDomainData(N.wave); let q = 0; for (const v of N.wave) q += v * v; s.level += (clamp(Math.sqrt(q / 512) * 6.5) - s.level) * 0.5; } else s.level = 0;
     },

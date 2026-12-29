@@ -6,9 +6,9 @@ import * as THREE from 'three';
 
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), ease = (rate, dt) => 1 - Math.exp(-rate * dt), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), rnd = (a = 1) => (Math.random() - 0.5) * 2 * a;
 const DROP = 9.8, SAVE = 'pda.kart.bow', EASY = 8;
-const WHAT = { wall: 'brick', wood: 'brick', metal: 'metal', machine: 'metal', rock: 'stone', tree: 'soil', bush: 'soil' };
+const WHAT = { wall: 'brick', wood: 'brick', metal: 'metal', machine: 'metal', rock: 'stone', tree: 'soil', bush: 'soil', concrete: 'hard', tyre: 'soil', sand: 'soil' };
 
-export function createGun({ T, d, W, tank, fx, view, houses, junk, timber, props, rollers, boards, rival, flatten, recoil, on }) {
+export function createGun({ T, d, W, tank, fx, view, houses, junk, timber, props, rollers, boards, rival, flatten, recoil, smash, on }) {
   let bow = true; try { bow = localStorage.getItem(SAVE) !== 'gone'; } catch { /* private mode */ }
   const aim = { yaw: 0, pitch: 0, recoil: 0, mgPitch: 0, mgKick: 0, bow, jolt: 0 }, look = { yaw: 0, pitch: 0 };
   const s = { aim, look, vy: 0, vp: 0, gy: 0, gp: 0, mode: 'mouse', idle: 9, reload: 0, whole: 3, motor: 0, kickT: 9, mgT: 0, firing: false, shots: 0, point: new THREE.Vector3(), land: new THREE.Vector3(), far: 200, onto: null, shells: [], told: 0 };
@@ -22,10 +22,10 @@ export function createGun({ T, d, W, tank, fx, view, houses, junk, timber, props
     near.cars = junk.list.filter((c) => by(c.x, c.z, c.spot.bus ? 5.2 : 3.4)); near.homes = houses.list.filter((o) => by((o.x0 + o.x1) / 2, (o.z0 + o.z1) / 2, Math.hypot(o.x1 - o.x0, o.z1 - o.z0) / 2 + 1)); near.rolls = rollers.list.filter((o) => by(o.p.x, o.p.z, o.K.R + 0.6)); const r = rival(); near.him = r?.live && by(r.s.x, r.s.z, 4) ? r.s : null;
   }
   function probe(x, y, z, r) {
-    const g = W.heightAt(x, z); if (y < g) return { kind: 'ground', what: surf(x, z), y: g }; if (y > g + 16) return null;
-    for (const h of W.collide(x, z, r, hits, y)) { const c = h.c, up = y - g; if (!c) return { kind: 'rock', what: 'stone' }; if (c.type === 'circle' && c.r < 0.13) continue; if (c.soft && !(c.kind === 'pool' && up < 1.1)) continue; if (c.lip || (c.kind === 'bush' && up > 2.6) || (c.kind === 'wood' && c.top === 40 && up > 1.4)) continue;
+    const g = W.heightAt(x, z); if (y < g) return { kind: 'ground', what: surf(x, z), y: g }; if (y > g + (x > 900 ? 26 : 16)) return null;
+    for (const h of W.collide(x, z, r, hits, y)) { const c = h.c, up = y - g; if (!c) return { kind: 'rock', what: 'stone' }; if (c.type === 'circle' && c.r < 0.13 || c.g && (c.g.thru || c.g.hole?.(x, y, z))) continue; if (c.soft && !(c.kind === 'pool' && up < 1.1)) continue; if (c.lip || (c.kind === 'bush' && up > 2.6) || (c.kind === 'wood' && c.top === 40 && up > 1.4)) continue;
       if ((c.tree && !c.tree.shed || c.kind === 'tree') && up > 6 * Math.min(1.5, c.tree?.s || 1) || c.bay && y > c.bay.house.H + 0.15) continue;          // (over the top of it)
-      if (c.bay) return { kind: 'house', what: 'brick', bay: c.bay, o: c.bay.house }; return { kind: c.tree || c.kind === 'tree' ? 'tree' : 'thing', what: WHAT[c.kind] || 'hard', c }; }
+      if (c.bay) return { kind: 'house', what: 'brick', bay: c.bay, o: c.bay.house }; return { kind: c.tree || c.kind === 'tree' ? 'tree' : 'thing', what: c.g?.bounce ? 'hard' : WHAT[c.kind] || 'hard', c, nx: h.nx, nz: h.nz }; }
     for (const o of near.homes) if (y > o.H - 0.1 && y < houses.roof(o, x, z)) return { kind: 'house', what: 'brick', o };
     for (const c of near.cars) if (y < c.y + 2.6 && junk.inside(c, x, z, r) && y < c.y + junk.high(c) + 0.1) return { kind: 'car', what: 'metal', car: c };
     for (const o of near.rolls) if ((o.p.x - x) ** 2 + (o.p.y - y) ** 2 + (o.p.z - z) ** 2 < (o.ball ? o.K.R : 0.75) ** 2) return { kind: 'roll', what: 'metal', roll: o };
@@ -62,7 +62,7 @@ export function createGun({ T, d, W, tank, fx, view, houses, junk, timber, props
   // ---------------------------------------------------------------- the main gun
   function fire() {
     const C = T.tank; tank.muzzle(P, N); s.reload = s.whole = C.reload; s.stage = 0; s.kickT = 0; s.shots++; const v = C.shellSpeed, k = C.recoil;
-    let q = s.shells.find((o) => !o.live); if (!q) { q = { mesh: fx.shell(), p: new THREE.Vector3(), v: new THREE.Vector3() }; s.shells.push(q); } Object.assign(q, { live: true, t: 0, puff: 0, own: 0 }); q.p.copy(P); q.v.copy(N).multiplyScalar(v); q.v.x += d.vx * 0.5; q.v.z += d.vz * 0.5; q.mesh.visible = true;
+    let q = s.shells.find((o) => !o.live); if (!q) { q = { mesh: fx.shell(), p: new THREE.Vector3(), v: new THREE.Vector3() }; s.shells.push(q); } Object.assign(q, { live: true, t: 0, puff: 0, own: 0, hop: false }); q.p.copy(P); q.v.copy(N).multiplyScalar(v); q.v.x += d.vx * 0.5; q.v.z += d.vz * 0.5; q.mesh.visible = true;
     fx.muzzle(P, N, d.vx, d.vz); recoil(aim.yaw, k * (d.air ? 0.6 : 1)); aim.jolt = 1; on.shot(P, N); if (aim.bow) { aim.bow = false; tank.eye(Q); Q.y -= 0.2; fx.shred(Q, N, d.vx, d.vz); try { localStorage.setItem(SAVE, 'gone'); } catch { /* private mode */ } on.bow(); }
     props.blast(P.x + N.x * 2, P.y - 1, P.z + N.z * 2, 3.4, 5, d); for (const c of W.softs) if (!c.flat && c.kind === 'bush' && Math.hypot(c.x - P.x, c.z - P.z) < 2.4) flatten(c, N.x * 6, N.z * 6);
     // (the wall right in front of it does not get a chance to be flown at)
@@ -70,7 +70,7 @@ export function createGun({ T, d, W, tank, fx, view, houses, junk, timber, props
   }
   function boom(h, n) {
     const C = T.tank, R = 3.5 * C.blast, { x, y, z } = h, g = W.heightAt(x, z), up = y - g, what = h.what === 'water' ? 'soil' : h.what || surf(x, z); fx.blast(x, y, z, what, 0.8 + 0.2 * C.blast, -n.x, -n.z); if (h.what === 'water') on.splash(x, g, z); else if (up < 1.6) fx.crater(x, z, (up < 0.4 ? 2.1 : 1.6) * C.blast ** 0.6);
-    on.boom(x, y, z, h); houses.blast(x, y, z, R * C.houses ** 0.5, n.x, n.z, C.houses, d); junk.blast(x, y, z, R, n.x, n.z, h.car, d); timber.blast(x, z, R * 0.95, n.x, n.z, y); props.blast(x, y, z, R * 1.7, 13, d); boards.blast(x, z, R * 1.3, n.x, n.z);
+    on.boom(x, y, z, h); if (x > 900) smash()?.blast(x, y, z, R, n.x, n.z, h.c?.g); houses.blast(x, y, z, R * C.houses ** 0.5, n.x, n.z, C.houses, d); junk.blast(x, y, z, R, n.x, n.z, h.car, d); timber.blast(x, z, R * 0.95, n.x, n.z, y); props.blast(x, y, z, R * 1.7, 13, d); boards.blast(x, z, R * 1.3, n.x, n.z);
     for (const c of W.softs) if (!c.flat && Math.hypot(Math.max(0, Math.abs(c.x - x) - (c.half || 0)), c.z - z) < R + (c.kind === 'pool' ? W.L.pool.r : 0.3) && up < 3) flatten(c, (c.x - x) * 3, (c.z - z) * 3);
     for (const o of rollers.list) { const dx = o.p.x - x, dy = o.p.y - y + 0.6, dz = o.p.z - z, l = Math.hypot(dx, dy, dz), f = 1 - (l - o.K.R) / (R * 1.6); if (f > 0) { const v = f * 30 / Math.max(1, o.K.m ** 0.4); o.awake = true; o.still = 0; o.by = d; o.v.x += (dx / l + n.x * 0.5) * v; o.v.y += (Math.abs(dy) / l + 0.35) * v * 0.7; o.v.z += (dz / l + n.z * 0.5) * v; o.w.set(rnd(9), rnd(9), rnd(9)); } }
     const r = rival(); if (r?.live) { const dx = r.s.x - x, dz = r.s.z - z, l = Math.hypot(dx, dz); if (l < R + 3) r.shot(h.kind === 'rival' ? 1 : clamp(1.2 - l / (R + 3)), dx / (l || 1), dz / (l || 1)); }
@@ -78,7 +78,8 @@ export function createGun({ T, d, W, tank, fx, view, houses, junk, timber, props
   function fly(dt) {
     for (const q of s.shells) {
       if (!q.live) continue; q.t += dt; const v = q.v.length(), n = Math.max(1, Math.ceil(v * dt / 0.4)), h = dt / n; N.copy(q.v).multiplyScalar(1 / v); gather(q.p.x, q.p.z, N.x, N.z, v * dt + 2); let hit = null; for (let i = 0; i < n && !hit; i++) { q.v.y -= DROP * h; q.p.addScaledVector(q.v, h); hit = probe(q.p.x, q.p.y, q.p.z, 0.12); if (i % 2 === 0) props.shot(q.p.x, q.p.y, q.p.z, 0.45, N.x, N.z, 26, d); }
-      if ((q.puff += v * dt) > 2.4) { q.puff = 0; fx.trail(q.p); } if (hit) { q.live = false; q.mesh.visible = false; hit.x = q.p.x; hit.y = hit.kind === 'ground' ? hit.y : q.p.y; hit.z = q.p.z; boom(hit, D.copy(N)); } else if (q.t > 4 || Math.abs(q.p.x) > 520 || q.p.z > 320 || q.p.z < -560) { q.live = false; q.mesh.visible = false; } else { q.mesh.position.copy(q.p); q.mesh.lookAt(Q.copy(q.p).add(N)); }
+      if ((q.puff += v * dt) > 2.4) { q.puff = 0; fx.trail(q.p); } if (hit?.c?.g?.bounce && !q.hop) { q.hop = true; const k = 2 * (q.v.x * hit.nx + q.v.z * hit.nz); if (k < 0) { q.v.x -= k * hit.nx; q.v.z -= k * hit.nz; } q.v.multiplyScalar(0.5); q.v.y = Math.abs(q.v.y) + 5 + Math.random() * 5; q.p.x += hit.nx * 0.9; q.p.z += hit.nz * 0.9; on.bounce(q.p.x, q.p.y, q.p.z); hit = null; }
+      if (hit) { q.live = false; q.mesh.visible = false; hit.x = q.p.x; hit.y = hit.kind === 'ground' ? hit.y : q.p.y; hit.z = q.p.z; boom(hit, D.copy(N)); } else if (q.t > 4 || (q.p.x > 900 ? Math.abs(q.p.x - 1500) > 340 : Math.abs(q.p.x) > 520) || q.p.z > 320 || q.p.z < -560) { q.live = false; q.mesh.visible = false; } else { q.mesh.position.copy(q.p); q.mesh.lookAt(Q.copy(q.p).add(N)); }
     }
   }
 
@@ -88,7 +89,7 @@ export function createGun({ T, d, W, tank, fx, view, houses, junk, timber, props
     // fences and cans are not in the way of the cannon's aim, but they are in the way of a bullet
     const h = trace(P, N, 170), p = props.ray(P, N, Math.min(h.t, 170)); fx.tracer(P.x, P.y, P.z, N.x, N.y, N.z, p ? p.t : h.t);
     if (p) { const x = P.x + N.x * p.t, y = P.y + N.y * p.t, z = P.z + N.z * p.t; props.shot(x, y, z, 0.5, N.x, N.z, 7, d, p.o); fx.chip(x, y, z, 'brick'); return; }
-    if (!h.kind) return; fx.chip(h.x, h.y, h.z, h.what === 'water' ? 'soil' : h.what); on.chip(h.x, h.y, h.z, h.what); if (h.kind === 'house') houses.shot(h.o, h.x, h.y, h.z, N.x, N.z, d); else if (h.kind === 'car') junk.shot(h.car, h.x, h.y, h.z, d); else if (h.kind === 'roll') { h.roll.awake = true; h.roll.still = 0; h.roll.v.addScaledVector(N, 9 / h.roll.K.m ** 0.7); } else if (h.kind === 'rival') rival().shot(0.05, N.x, N.z); else boards.blast(h.x, h.z, 0.9, N.x, N.z);
+    if (!h.kind) return; fx.chip(h.x, h.y, h.z, h.what === 'water' ? 'soil' : h.what); on.chip(h.x, h.y, h.z, h.what); if (h.kind === 'house') houses.shot(h.o, h.x, h.y, h.z, N.x, N.z, d); else if (h.kind === 'car') junk.shot(h.car, h.x, h.y, h.z, d); else if (h.kind === 'roll') { h.roll.awake = true; h.roll.still = 0; h.roll.v.addScaledVector(N, 9 / h.roll.K.m ** 0.7); } else if (h.kind === 'rival') rival().shot(0.05, N.x, N.z); else if (h.c?.g) smash()?.shot(h.c.g, h.x, h.y, h.z, N.x, N.z); else boards.blast(h.x, h.z, 0.9, N.x, N.z);
   }
 
   return {

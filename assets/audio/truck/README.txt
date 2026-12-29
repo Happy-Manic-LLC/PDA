@@ -8,6 +8,8 @@ file | length | LUFS | peak | made from
 truck_crowd_rev_big.wav | 7.0s | -18.0 | -7.9 | MonsterTruck/Bigfoot_Monster_Truck_OCP-1432-002.wav 19-26s
 truck_engine_full_loop.wav | 4.0s | -20.0 | -7.9 | MonsterTruck/TRUCK-MONSTER_GEN-HDF-24786 47-51s
 truck_engine_idle_loop.wav | 4.0s | -20.0 | -7.3 | MonsterTruck/Long_Idle 20-24s
+truck_engine_pull_loop.wav | 2.05s | -20.0 | -4.5 | MonsterTruck/Bigfoot_Monster_Truck_OCP-1432-005-01.wav 152.9-155s, evened out (on the gas, low revs)
+truck_engine_roar_loop.wav | 1.42s | -20.0 | -9.8 | MonsterTruck/Bigfoot_Monster_Truck_OCP-1432-002.wav 44-45.5s, evened out (on the gas, high revs)
 truck_engine_mid_loop.wav | 3.4s | -20.0 | -8.1 | MonsterTruck/TRUCK-MONSTER_GEN-HDF-24786 36.2-39.6s
 truck_rev_01.wav | 1.0s | -18.0 | -8.6 | MonsterTruck/Bigfoot_Monster_Truck_OCP-1432-002.wav 2.5-3.5s
 truck_rev_02.wav | 1.0s | -18.0 | -7.3 | MonsterTruck/Bigfoot_Monster_Truck_OCP-1432-002.wav 3.7-4.7s
