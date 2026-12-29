@@ -49,8 +49,9 @@ export function buildShowoff({ T, d, W, view, fireworks: F, vehicle, free, on })
     time(dt) { const to = s.live ? (s.down ? 0.8 : T.show.slow) : 1; s.slow += (to - s.slow) * ease(s.live ? 14 : 9, dt); if (Math.abs(to - s.slow) < 0.01) s.slow = to; return dt * s.slow; },
     update(dt, real) {
       s.cool -= dt; if (d.air && !s.air) asked = false; s.air = d.air;
-      if (!s.live) { if (d.air && !asked && d.airTime > 0.05) { asked = true; if (T.show.on && s.cool <= 0 && free() && !view.c.fixed) { const f = flight(); if (f.t + d.airTime >= T.show.air && f.top > 0.7) begin(f); } } return; }
-      const Z = SIZE[vehicle()], q = view.c.show; s.t += real; s.look.x += (d.x + (d.ox || 0) - s.look.x) * ease(16, real); s.look.y += (d.y + (d.oy || 0) + Z.mid - s.look.y) * ease(9, real); s.look.z += (d.z + (d.oz || 0) - s.look.z) * ease(16, real); q.fov += (Z.fov * 0.93 - q.fov) * ease(0.8, real);
+      if (!s.live) { if (d.air && !asked && d.airTime > 0.05) { asked = true; if (T.show.on && s.cool <= 0 && free() && !view.c.fixed && !view.c.show) {          // (one camera at a time: the first sight of the stadium keeps it)
+        const f = flight(); if (f.t + d.airTime >= T.show.air && f.top > 0.7) begin(f); } } return; }
+      const Z = SIZE[vehicle()], q = view.c.show; if (!q) { stop(true); return; } s.t += real; s.look.x += (d.x + (d.ox || 0) - s.look.x) * ease(16, real); s.look.y += (d.y + (d.oy || 0) + Z.mid - s.look.y) * ease(9, real); s.look.z += (d.z + (d.oz || 0) - s.look.z) * ease(16, real); q.fov += (Z.fov * 0.93 - q.fov) * ease(0.8, real);
       if (s.down > 0 || (s.t > 0.3 && (!d.air || d.airTime < s.was))) s.down += real; s.was = d.airTime;          // (the kart bounces: the first touch is the landing)
       if (s.down > T.show.hold || s.t > 5 || !free()) stop();
     },
