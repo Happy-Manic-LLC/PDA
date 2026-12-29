@@ -48,7 +48,7 @@ export const nJumps = [{ ...pick(trail, 2, -86.8), h: 0.92, len: 0.9, hw: 1.7, l
   ...[-47, -39.5, -32, -24, -16, -7].map((x, i) => ({ ...pick(line2, x, -173), h: [0.4, 0.46, 0.52, 0.56, 0.6, 0.66][i], len: 0.45, hw: LW / 2 - 0.2, small: true })),
   // the crush lane: a dirt ramp off the road, and three junk cars side by side where it drops you (junk.js)
   { x: -36, z: -161.5, tx: 1, tz: 0, h: 1.6, len: 1.25, hw: 2.3, lane: true }];
-export const cars = [{ x: -27.4, z: -160.9, yaw: 0.05 }, { x: -25.0, z: -162.2, yaw: Math.PI - 0.06 }, { x: -22.6, z: -161.0, yaw: 0.03 }, { x: 14, z: -181, yaw: 1.2 }, { x: -58.6, z: -167.6, yaw: 2.5 }, { x: -7.5, z: 28.8, yaw: Math.PI / 2 }, { x: 27, z: 28.75, yaw: -Math.PI / 2 }];
+export const cars = [{ type: 'sedan', paint: 1, x: -27.4, z: -160.9, yaw: 0.05 }, { type: 'hatch', paint: 1, x: -25.0, z: -162.2, yaw: Math.PI - 0.06 }, { type: 'wagon', paint: 3, x: -22.6, z: -161.0, yaw: 0.03 }, { type: 'pickup', paint: 1, x: 14, z: -181, yaw: 1.2 }, { type: 'pvan', paint: 2, x: -58.6, z: -167.6, yaw: 2.5 }, { type: 'wagon', paint: 0, x: -7.5, z: 28.8, yaw: Math.PI / 2 }, { type: 'sedan', paint: 0, x: 27, z: 28.75, yaw: -Math.PI / 2 }];
 const inLane = (x, z, m = 0) => (x > -49 && x < -20 && Math.abs(z + 161.5) < 3.4 + m) || cars.some((c) => (c.x - x) ** 2 + (c.z - z) ** 2 < (3 + m) ** 2);
 // rollers: a row of low bumps down one lane of the first straight (the other lane is flat)
 export const rollers = Array.from({ length: 6 }, (_, i) => beside(trail, 9 - i * 4.4, -63.5, -1.35, { h: 0.3, hw: 1.15, r: 1.35 }));

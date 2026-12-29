@@ -151,7 +151,7 @@ export const DEFAULTS = {
   },
   radio: { on: true, volume: 1.0, duck: 0.4 },      // the boombox: its volume (1 = as in the main game), how far it drops under the turbo
   life: { deer: true, squirrels: true, birds: true, bear: true, bearEvery: 90, bearSpeed: 9.2, bearRun: 14 },      // bearEvery = seconds between bears, about (sooner in the woods, none in the quarry); bearRun = how long it keeps after you
-  hood: { traffic: 6, speed: 8.5, dog: true, dogEvery: 75, dogSpeed: 11.5, dogRun: 13, cats: 4, jets: true, jetsEvery: 55, sound: 1 },      // the neighborhood. traffic = how many cars drive about (fewer on a phone), speed = how fast (m/s); dogEvery, jetsEvery = seconds between them, about; dogRun = how long it keeps after you
+  hood: { traffic: 8, speed: 8.5, dog: true, dogEvery: 75, dogSpeed: 11.5, dogRun: 13, cats: 4, jets: true, jetsEvery: 55, sound: 1 },      // the neighborhood. traffic = how many cars drive about (fewer on a phone), speed = how fast (m/s); dogEvery, jetsEvery = seconds between them, about; dogRun = how long it keeps after you
   wash: { dry: 110, rate: 1 },          // mud: seconds of driving until a filthy one has lost nearly all of it by itself (0 = never), and how fast the sprinkler and the tunnels wash it off
   rival: { on: true, visits: 0.6, stay: 80, speed: 1, aggression: 0.5, mistakes: 0.5, engine: 0.8, voice: 1 },      // DIOKO-KRUSHER. speed = x the other truck's; aggression = how often he comes for you; mistakes = how often he makes one
   sound: { volume: 0.8, engine: 1.0, squeal: 1.0, turbo: 1.0, nature: 1.0, echo: 1.0, spray: 0.6, chain: 0.5, hits: 1.0, crowd: 0.6, real: true, recorded: true },   // recorded: the placeholder recordings, where they are there
@@ -192,7 +192,7 @@ export async function saveTuning() {
 }
 
 // the panel (lil-gui), hidden until Tab or the TUNE button
-export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onSkip, onShow, onRival, onBow, debug, onChange }) {
+export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onSkip, onShow, onRival, onBow, car, debug, onChange }) {
   const gui = new GUI({ title: 'DIRT DOG 212 tuning  (Tab)', width: 310 });
   gui.domElement.id = 'tunePanel';
   const info = { fps: '–', surface: '–', speed: '–', status: '' };
@@ -245,6 +245,11 @@ export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onSk
   sh.add(T.show, 'air', 0.3, 2.5, 0.05).name('Only jumps longer than (s)');
   sh.add(T.show, 'hold', 0, 2, 0.05).name('Stays after landing (s)');
   sh.add(T.show, 'fireworks', 0, 2, 0.05).name('Fireworks');
+  // every kind of car, in every state, right where you are looking
+  const tc = f('TRAFFIC'), KINDS = { 'Hatchback': 'hatch', 'Sedan': 'sedan', 'Wood-panel wagon': 'wagon', 'Pickup': 'pickup', 'Delivery van': 'dvan', 'Passenger van': 'pvan', 'School bus': 'bus', 'RV': 'rv' };
+  for (const [name, type] of Object.entries(KINDS)) tc.add({ go: () => car?.spawn(type) }, 'go').name(`Put a ${name.toLowerCase().replace('rv', 'RV')} in front of me`);
+  ['INTACT', 'HIT', 'CRUSHED', 'FLATTENED'].forEach((name, n) => tc.add({ go: () => car?.stage(n) }, 'go').name(`Nearest car: ${name}`));
+  tc.add({ go: () => car?.near('burst') }, 'go').name('Burst the RV now'); tc.add({ go: () => car?.near('through') }, 'go').name('Drive through the RV now'); tc.add({ go: () => car?.sweep() }, 'go').name('Sweep up the loose parts');
   const mt = f('Monster truck', true), M = T.truck;
   mt.add(M, 'power', 2, 30, 0.1).name('Power');
   mt.add(M, 'weight', 0.4, 3, 0.01).name('Weight');
@@ -348,7 +353,7 @@ export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onSk
   an.add(T.hood, 'dogSpeed', 4, 20, 0.1).name('Dog speed (m/s)');
   an.add(T.hood, 'dogRun', 3, 40, 1).name('Dog gives up after (s)');
   an.add(T.hood, 'cats', 0, 4, 1).name('Cats');
-  an.add(T.hood, 'traffic', 0, 6, 1).name('Cars driving about');
+  an.add(T.hood, 'traffic', 0, 8, 1).name('Cars driving about');
   an.add(T.hood, 'speed', 3, 15, 0.5).name('How fast they drive (m/s)');
   an.add(T.hood, 'jets').name('Jets');
   an.add(T.hood, 'jetsEvery', 10, 300, 5).name('Jets about every (s)');

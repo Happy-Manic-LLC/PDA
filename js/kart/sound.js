@@ -65,7 +65,7 @@ export function buildSound(T, { phone = false } = {}) {
     code = Object.fromEntries(Object.entries(drawn || madeUp()).map(([k, d]) => { const b = ac.createBuffer(1, d.length, 44100); b.copyToChannel(d, 0); return [k, b]; })); code.chainLoop = loop(code.chain); code.gravelLoop = loop(code.gravel); code.mudLoop = loop(code.mud); code.crunchLoop = loop(code.crunch); code.brookLoop = loop(code.brook);
     sfx.wire(ac, out); kart = sfx.engine({ loops: ['kart_engine_idle_loop', 'kart_engine_mid_loop', 'kart_engine_full_loop'], out: motor, blips: LIST.kartBlip, blipGain: 1.25, hot: [{ name: 'kart_engine_full_loop', rate: [0.56, 1.2] }], belly: 0.35 }); burnout = sfx.loop('kart_burnout_loop', motor); ground = sfx.loop('tyre_mud_roll_loop', out); crowd = sfx.loop('crowd_loop', out);
     // what is wanted soonest comes first; until each one is here its made-up stand-in plays
-    sfx.queue(['kart', 'hits', 'world', 'trees', ...(truck ? [truck] : []), 'truck', 'animals']);
+    sfx.queue(['kart', 'hits', 'world', 'cars', 'carbits', 'carpops', 'trees', ...(truck ? [truck] : []), 'truck', 'animals']);
     document.addEventListener('visibilitychange', () => { if (document.hidden) ac.suspend(); else ac.resume(); });
   }
 

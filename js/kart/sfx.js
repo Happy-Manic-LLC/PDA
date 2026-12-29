@@ -16,6 +16,8 @@ export const LIST = {
 export const BANK = {
   kart: ['kart/', ['kart_start', 'kart_engine_idle_loop', 'kart_engine_mid_loop', 'kart_engine_full_loop', ...LIST.kartBlip, 'kart_rev_up', 'kart_burnout_loop', 'kart_shutdown']],
   world: ['world/', ['tyre_mud_roll_loop', 'garage_door_open', ...LIST.woodHit, 'tree_split', 'fence_smash_heavy', 'fence_chain_hit', ...LIST.can, ...LIST.canBody, 'trash_can_tumble', 'trash_can_crush', ...LIST.spill, ...LIST.screech, ...LIST.screechLong, 'tyre_skid']],
+  // what the cars say (carsound.js)
+  cars: ['cars/', [...n2('car_crush_long', 3), 'car_crush_deep_01', ...n2('car_horn', 3)]], carbits: ['impacts/', ['crash_01', ...n2('glass', 6), 'metal_ping_01', ...n2('squeak', 3)]], carpops: ['', ['pop_03', 'pop_04', 'hiss_01']],
   trees: ['world/', ['tree_branch_snap_small', ...LIST.branches, ...LIST.groan, 'tree_split', ...LIST.fall, 'tree_fall_lean', 'tree_creak_big']],
   truck: ['truck/', ['truck_engine_idle_loop', 'truck_start', 'truck_engine_mid_loop', 'truck_engine_full_loop', 'truck_engine_pull_loop', 'truck_engine_roar_loop', ...LIST.truckRev, 'truck_start_rough', 'truck_start_fail', 'truck_crowd_rev_big']],
   tank: ['tank/', ['tank_engine_idle_loop', 'tank_start', 'tank_drive_loop', 'tank_drive_fast_loop', 'tank_tracks_loop', 'tank_turret_loop', ...LIST.cannon, 'tank_mg_burst', 'tank_shell_impact', 'tank_stop', 'tank_turret_aim']],

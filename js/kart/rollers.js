@@ -31,7 +31,7 @@ export function buildRollers(scene, { T, W, junk, props, timber, spots, on, ART 
   // a push `j` along `d` at `arm` from its middle
   const push = (o, arm, d, j) => { o.v.addScaledVector(d, j / o.K.m); o.w.addScaledVector(a.crossVectors(arm, d), j / o.K.I); };
   // what is under a point: the ground, or the top of a car if it is over one
-  function floor(x, y, z) { let h = W.heightAt(x, z); for (const c of junk.list) if ((c.x - x) ** 2 + (c.z - z) ** 2 < 25) { const q = c.top(x, z); if (q !== null && q > h && y > q - 0.75) { h = q; floor.car = c; } } return h; }
+  function floor(x, y, z) { let h = W.heightAt(x, z); for (const c of junk.list) if ((c.x - x) ** 2 + (c.z - z) ** 2 < 30) { const q = c.top(x, z); if (q !== null && q > h && y > q - 0.75) { h = q; floor.car = c; } } return h; }
   function slope(x, z) { const e = 0.6; return n.set(W.heightAt(x - e, z) - W.heightAt(x + e, z), 2 * e, W.heightAt(x, z - e) - W.heightAt(x, z + e)).normalize(); }
   // one point of it against the ground
   function touch(o, arm, h, share) {
@@ -50,7 +50,7 @@ export function buildRollers(scene, { T, W, junk, props, timber, spots, on, ART 
       if (c?.tree && !c.tree.big && vn < -3.5) { const s = { vx: o.v.x, vz: o.v.z, pv: 0 }; if (mine(o, () => timber.hit(c.tree, h, s))) { o.v.x = s.vx * 0.93; o.v.z = s.vz * 0.93; continue; } }
       o.p.x += h.nx * h.depth; o.p.z += h.nz * h.depth; if (vn < 0) { n.set(h.nx, 0, h.nz); r.set(-h.nx * R, 0, -h.nz * R); const e = o.ball ? 0.62 : 0.35; o.v.addScaledVector(n, -(1 + e) * vn); if (vn < -1.5 && o.cool <= 0) { o.cool = 0.14; mine(o, () => on.wall(o, -vn, o.p.x + r.x, o.p.y, o.p.z + r.z, h.kind)); } }
     }
-    for (const c of junk.list) { if ((c.x - o.p.x) ** 2 + (c.z - o.p.z) ** 2 > 49) continue; const top = c.top(o.p.x, o.p.z); if (top !== null && o.p.y - o.K.R * 0.45 > top) continue; if (o.p.y - (o.ball ? BALL : 0.98) > c.y + 1.3) continue;
+    for (const c of junk.list) { if ((c.x - o.p.x) ** 2 + (c.z - o.p.z) ** 2 > 49) continue; const top = c.top(o.p.x, o.p.z); if (top !== null && o.p.y - o.K.R * 0.45 > top) continue; if (o.p.y - (o.ball ? BALL : 0.98) > c.y + Math.max(0.5, junk.high(c) - 0.1)) continue;
       const q = junk.inside(c, o.p.x, o.p.z, o.ball ? 1.5 : 1.0); if (!q) continue; o.p.x += q.nx * q.depth * 0.8; o.p.z += q.nz * q.depth * 0.8; const vn = (o.v.x - c.vx) * q.nx + (o.v.z - c.vz) * q.nz; if (vn >= 0) continue; const heavy = o.ball ? 0.62 : 0.4; o.v.x -= q.nx * vn * 1.3 * (1 - heavy * 0.5); o.v.z -= q.nz * vn * 1.3 * (1 - heavy * 0.5); c.by = o.by || on.me; junk.shoved(c, -q.nx, -q.nz, q.px, q.pz, -vn * heavy); if (vn < -4 && o.ball) { junk.press(c, q.px, q.pz, 1.0, clamp(-vn * 0.03, 0, 0.6)); o.v.y += -vn * 0.16; } if (vn < -1.5 && o.cool <= 0) { o.cool = 0.14; mine(o, () => on.car(o, -vn, q.px, c.y + 0.7, q.pz)); } }
   }
   // the point on a barrel's middle line nearest to `c` (a ball: its middle)

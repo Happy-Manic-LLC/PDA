@@ -97,7 +97,7 @@ export function createTruck(T, world, on, s) {
     if (loft) { cog(c1); s.x += c0.x - c1.x; s.y += c0.y - c1.y; s.z += c0.z - c1.z; if (s.airTime > 0.02) { s.spinP += s.pv * dt; s.spinR += s.rv * dt; } } hubs(); const upright = dirY > 0.32 || s.noFlip; fx = Math.sin(s.yaw); fz = Math.cos(s.yaw);
     const k = 64 / (Math.max(0.2, C.softness) * Math.sqrt(W)), c = 2 * C.damping * Math.sqrt(k), up = 0.5 * C.travel, down = Math.min(0.62 * C.travel, G / k * 1.5), was = feet; let az = -G, ap = 0, ar = 0, n = 0, bottom = 0, lift = 0, onIt = 0, jolt = 0;
     W4.forEach((q, i) => {
-      const [lx, lz] = POS[i], g = under(q, fx, fz, i), old = q.g; q.g = Math.min(g, Math.max(old, q.y + q.trav * dirY - 0.02) + (q.on ? 2.6 + 0.45 * Math.abs(s.vf) : q.car?.spot.bus ? 4.5 : 11) * dt); if (g < q.g) q.g = g;
+      const [lx, lz] = POS[i], g = under(q, fx, fz, i), old = q.g; q.g = Math.min(g, Math.max(old, q.y + q.trav * dirY - 0.02) + (q.on ? 2.6 + 0.45 * Math.abs(s.vf) : q.car?.S.big ? 2.2 : q.car && q.car.S.roof > 1.7 ? 4 : 11) * dt); if (g < q.g) q.g = g;
       const comp = (q.g - q.y) / Math.max(0.5, dirY); q.hit = upright && comp > -down; q.surf = world.surfAt(q.x, q.z);
       if (q.hit) {
         const cv = clamp((comp - q.comp) / dt, -9, 9); q.cv += (cv - q.cv) * ease(110, dt); let F = G + k * comp + c * q.cv; const over = comp - up;

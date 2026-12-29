@@ -37,7 +37,7 @@ export async function buildRival(scene, { T, W, d, phone, renderer, ground, even
   // his points. They are his: nothing of yours goes down, but what he has taken you can not
   function gain(n) { if (!live) return; b.score += n; ui.rival?.(n, b.score); }
   const on = new Proxy({
-    struck(o, rel) { if (rel > 1.4 && WORTH[o.kind] && !o.his) { o.his = true; gain(WORTH[o.kind]); if (Math.random() < 0.25) feel('smashed'); } }, car() { gain(500); feel('crushed'); }, wall() { gain(60); if (b.fault === 'lost') smack(9); }, thing() { gain(40); }, timber() { gain(60); }, flattened(k) { gain(k === 'bush' ? 30 : 150); if (k !== 'bush') feel('crushed'); },
+    struck(o, rel) { if (rel > 1.4 && WORTH[o.kind] && !o.his) { o.his = true; gain(WORTH[o.kind]); if (Math.random() < 0.25) feel('smashed'); } }, car(c, n) { gain([0, 100, 300, 500][n] * (c.spot.bus ? 2 : 1)); if (n > 1) feel('crushed'); }, camper(c, what) { gain(what === 'burst' ? 1000 : 2500); feel('crushed'); }, wall() { gain(60); if (b.fault === 'lost') smack(9); }, thing() { gain(40); }, timber() { gain(60); }, flattened(k) { gain(k === 'bush' ? 30 : 150); if (k !== 'bush') feel('crushed'); },
     house(o, what) { gain({ in: 500, through: 1000, down: 1500 }[what]); if (what !== 'in' || b.fault !== 'lost') feel('crushed'); }, bumped(kind, v) { if (v > 2.6) smack(v); },
   }, { get: (t, k) => t[k] || (() => {}) });
   // into something that does not move

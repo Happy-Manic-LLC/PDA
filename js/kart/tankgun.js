@@ -19,7 +19,7 @@ export function createGun({ T, d, W, tank, fx, view, houses, junk, timber, props
   const surf = (x, z) => { const q = W.surfAt(x, z); return q === 3 || q === 4 ? 'hard' : q === 9 || q === 10 ? 'stone' : q === 5 || q === 8 ? 'water' : 'soil'; };
   function gather(x, z, dx, dz, far) {                         // only the things close to the line are looked at on the way along it
     const l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l, by = (px, pz, r) => { const a = (px - x) * ux + (pz - z) * uz; return a > -r && a < far + r && Math.abs((px - x) * uz - (pz - z) * ux) < r; };
-    near.cars = junk.list.filter((c) => by(c.x, c.z, c.spot.bus ? 5.2 : 3.4)); near.homes = houses.list.filter((o) => by((o.x0 + o.x1) / 2, (o.z0 + o.z1) / 2, Math.hypot(o.x1 - o.x0, o.z1 - o.z0) / 2 + 1)); near.rolls = rollers.list.filter((o) => by(o.p.x, o.p.z, o.K.R + 0.6)); const r = rival(); near.him = r?.live && by(r.s.x, r.s.z, 4) ? r.s : null;
+    near.cars = junk.list.filter((c) => by(c.x, c.z, c.S.HL + 1.2)); near.homes = houses.list.filter((o) => by((o.x0 + o.x1) / 2, (o.z0 + o.z1) / 2, Math.hypot(o.x1 - o.x0, o.z1 - o.z0) / 2 + 1)); near.rolls = rollers.list.filter((o) => by(o.p.x, o.p.z, o.K.R + 0.6)); const r = rival(); near.him = r?.live && by(r.s.x, r.s.z, 4) ? r.s : null;
   }
   function probe(x, y, z, r) {
     const g = W.heightAt(x, z); if (y < g) return { kind: 'ground', what: surf(x, z), y: g }; if (y > g + (x > 900 ? 26 : 16)) return null;
@@ -27,7 +27,7 @@ export function createGun({ T, d, W, tank, fx, view, houses, junk, timber, props
       if ((c.tree && !c.tree.shed || c.kind === 'tree') && up > 6 * Math.min(1.5, c.tree?.s || 1) || c.bay && y > c.bay.house.H + 0.15) continue;          // (over the top of it)
       if (c.bay) return { kind: 'house', what: 'brick', bay: c.bay, o: c.bay.house }; return { kind: c.tree || c.kind === 'tree' ? 'tree' : 'thing', what: c.g?.bounce ? 'hard' : WHAT[c.kind] || 'hard', c, nx: h.nx, nz: h.nz }; }
     for (const o of near.homes) if (y > o.H - 0.1 && y < houses.roof(o, x, z)) return { kind: 'house', what: 'brick', o };
-    for (const c of near.cars) if (y < c.y + 2.6 && junk.inside(c, x, z, r) && y < c.y + junk.high(c) + 0.1) return { kind: 'car', what: 'metal', car: c };
+    for (const c of near.cars) if (y < c.y + 3 && junk.inside(c, x, z, r) && y < c.y + junk.high(c) + 0.1) return { kind: 'car', what: 'metal', car: c };
     for (const o of near.rolls) if ((o.p.x - x) ** 2 + (o.p.y - y) ** 2 + (o.p.z - z) ** 2 < (o.ball ? o.K.R : 0.75) ** 2) return { kind: 'roll', what: 'metal', roll: o };
     if (near.him && y < near.him.y + 3.3) { const h = near.him, dx = x - h.x, dz = z - h.z, a = Math.sin(h.yaw), c = Math.cos(h.yaw); if (Math.abs(dx * a + dz * c) < 2.9 + r && Math.abs(dx * c - dz * a) < 1.7 + r) return { kind: 'rival', what: 'metal' }; }
     return null;

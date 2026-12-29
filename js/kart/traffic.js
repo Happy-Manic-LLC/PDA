@@ -1,8 +1,9 @@
 // Go-kart test: the people who live here, trying to get home. A few cars and a school bus drive round the streets of hood.js:
 // on the right, slowly, one at a time through each corner. They brake for whatever is in the way and lean on the horn; a
 // monster truck coming at them makes them back up. Each one is a car of junk.js with somebody at the wheel (c.drive): the
-// kart bounces off it, the truck turns it into one of the others. A wreck is towed away once nobody is looking, and the ones
-// far behind you are put down again up ahead, out in the haze.
+// kart bounces off it, the truck turns it into one of the others. Dented, it goes on slower, a door flapping and the horn stuck;
+// crushed, it stands there with its blinkers on. It stays where it died, and another like it (its twin: hood.js has two of
+// each) turns up out of sight. The ones far behind you are put down again up ahead, out in the haze.
 import { CROSS, S2 } from './hood.js';
 
 const R = Math.random, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -21,9 +22,9 @@ function round(p, d0, q, d1) { let c = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; i
 const dir = (l) => { const x = l[1][0] - l[0][0], z = l[1][1] - l[0][1], m = Math.hypot(x, z); return [x / m, z / m]; };
 
 export function buildTraffic({ T, d, junk, phone, others, on }) {
-  const cars = junk.list.filter((c) => c.spot.traffic), took = new Array(CROSS.length * 2).fill(null), things = []; let clock = 0;
-  const want = () => Math.min(cars.length, Math.round(T.hood.traffic * (phone ? 0.67 : 1)));
-  for (const c of cars) c.t = { on: false, pts: [], s: 0, v: 0, at: null, to: null, corner: [], off: 0, swing: 0, stuck: 0, horn: 0, back: 0, wreck: 0, bump: 0, mood: 0.85 + R() * 0.3 };
+  const cars = junk.list.filter((c) => c.spot.traffic), SLOTS = cars.length / 2, slots = Array.from({ length: SLOTS }, (_, k) => ({ now: cars[k], next: cars[k + SLOTS] })), took = new Array(CROSS.length * 2).fill(null), things = []; let clock = 0;
+  const want = () => Math.min(SLOTS, Math.round(T.hood.traffic * (phone ? 0.67 : 1)));
+  for (const c of cars) c.t = { on: false, pts: [], s: 0, v: 0, at: null, to: null, corner: [], off: 0, swing: 0, stuck: 0, horn: 0, back: 0, wreck: 0, bump: 0, daze: 0, slip: null, mood: 0.85 + R() * 0.3 };
   const pt = (t, s) => { const n = t.pts.length, k = clamp(s, 0, n - 1.001), i = k | 0, f = k - i, a = t.pts[i], b = t.pts[Math.min(n - 1, i + 1)]; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; };
   // the road goes on: pick where to go at the next corner (straight on, more often than not)
   function further(t) {
@@ -35,14 +36,14 @@ export function buildTraffic({ T, d, junk, phone, others, on }) {
   function put(c, near = 112, most = 150) {
     const t = c.t; letGo(c); for (let k = 0; k < 24; k++) {
       const a = [(R() * CROSS.length) | 0, (R() * 2) | 0], w = goes(a), b = w[(R() * w.length) | 0], l = lane(a, b), pts = straight(l[0], l[1]), s = 6 + R() * (pts.length - 16), p = pts[s | 0], q = Math.hypot(p[0] - d.x, p[1] - d.z); if (q < near || q > most + k * 8) continue; if (junk.list.some((o) => o !== c && Math.hypot(o.x - p[0], o.z - p[1]) < 13)) continue;
-      Object.assign(t, { on: true, pts, s, v: 6, at: a, to: b, corner: [], off: 0, swing: 0, stuck: 0, back: 0, wreck: 0, bump: 0 }); further(t); junk.mend(c); c.drive = true; pose(c); return true;
+      Object.assign(t, { on: true, pts, s, v: 6, at: a, to: b, corner: [], off: 0, swing: 0, stuck: 0, back: 0, wreck: 0, bump: 0, daze: 0, slip: null }); further(t); junk.mend(c); c.drive = true; pose(c); return true;
     }
     return false;
   }
-  function away(c) { letGo(c); c.t.on = false; c.drive = false; junk.mend(c); c.x = 0; c.z = -9999; c.awake = false; }
+  function away(c) { letGo(c); c.t.on = false; c.t.wreck = c.t.daze = 0; c.drive = false; junk.mend(c); c.x = 0; c.z = -9999; c.awake = false; }
   function pose(c) {
-    const t = c.t, a = pt(t, t.s + 1.4), b = pt(t, t.s - 1.4), yaw = Math.atan2(a[0] - b[0], a[1] - b[1]), p = pt(t, t.s), o = t.off, x = p[0] - Math.cos(yaw) * o, z = p[1] + Math.sin(yaw) * o; c.vx = Math.sin(yaw) * t.v; c.vz = Math.cos(yaw) * t.v;
-    junk.pose(c, x, z, yaw + clamp((t.swing - o) * 0.12, -0.3, 0.3) * Math.sign(t.v || 1) * -1, t.bump > 0 ? Math.sin(t.bump * 26) * t.bump * 0.09 : 0);
+    const t = c.t, a = pt(t, t.s + 1.4), b = pt(t, t.s - 1.4), yaw = Math.atan2(a[0] - b[0], a[1] - b[1]), p = pt(t, t.s), o = t.off, x = p[0] - Math.cos(yaw) * o, z = p[1] + Math.sin(yaw) * o, q = t.slip; c.vx = Math.sin(yaw) * t.v; c.vz = Math.cos(yaw) * t.v;
+    junk.pose(c, x + (q ? q.x : 0), z + (q ? q.z : 0), yaw + (q ? q.a : 0) + clamp((t.swing - o) * 0.12, -0.3, 0.3) * Math.sign(t.v || 1) * -1, t.bump > 0 ? Math.sin(t.bump * 26) * t.bump * 0.09 : 0);
   }
   // what is in the way on the next bit of road: how far off, and what. off = how far to the right of the lane it means to be
   function ahead(c, off, far) {
@@ -57,7 +58,7 @@ export function buildTraffic({ T, d, junk, phone, others, on }) {
   function drive(c, dt) {
     const t = c.t; while (t.pts.length - t.s < 45) further(t); while (t.s > 60) { t.pts.splice(0, 30); t.s -= 30; for (const k of t.corner) { k.s0 -= 30; k.s1 -= 30; } }
     // corners: slow down for them, and wait until nobody else is in there
-    let to = T.hood.speed * t.mood * (c.spot.bus ? 0.85 : 1), stop = 1e9; const turnAt = (s) => { const a = pt(t, s), b = pt(t, s + 2), e = pt(t, s + 4); return Math.abs(wrap(Math.atan2(e[0] - b[0], e[1] - b[1]) - Math.atan2(b[0] - a[0], b[1] - a[1]))); }; if (Math.max(turnAt(t.s), turnAt(t.s + 4)) > 0.12) to = Math.min(to, 4.4);
+    let to = T.hood.speed * t.mood * (c.spot.bus ? 0.85 : c.spot.rv ? 0.62 : 1) * (c.stage ? 0.6 : 1), stop = 1e9; const turnAt = (s) => { const a = pt(t, s), b = pt(t, s + 2), e = pt(t, s + 4); return Math.abs(wrap(Math.atan2(e[0] - b[0], e[1] - b[1]) - Math.atan2(b[0] - a[0], b[1] - a[1]))); }; if (Math.max(turnAt(t.s), turnAt(t.s + 4)) > 0.12) to = Math.min(to, 4.4);
     for (let i = t.corner.length; i--;) { const k = t.corner[i]; if (t.s - c.S.HL > k.s1) { if (took[k.n] === c) took[k.n] = null; t.corner.splice(i, 1); continue; } const g = k.s0 - t.s - c.S.HL; if (g < 9 && (!took[k.n] || took[k.n] === c)) took[k.n] = c; if (took[k.n] !== c && g > -0.5) stop = Math.min(stop, g); }
     const look = 7 + t.v * 1.9, A = ahead(c, t.off, look), mad = A.who && A.who.who; let why = null; if (A.gap < stop) { stop = A.gap - 1.6; why = A.who; }
     // the truck, coming this way: back up
@@ -69,27 +70,35 @@ export function buildTraffic({ T, d, junk, phone, others, on }) {
     if (mad && A.gap < 5 && t.v > 3) honk(c, 0.5);
     if (t.swing === 0 && t.stuck > 3.2 && why && !(why.c && why.c.drive)) { for (const o of [-3.3, 1.7, -4.6]) if (ahead(c, o, 11).gap > 10) { t.swing = o; t.round = t.s + 13 + (why.c?.S.HL || 2); break; } }
     if (t.swing !== 0) { if (t.s > t.round && ahead(c, 0, 9).gap > 8) t.swing = 0; if (t.stuck > 8) { t.swing = 0; } } t.off += clamp(t.swing - t.off, -1, 1) * Math.min(1, Math.max(Math.abs(t.v), 0.7) * 0.75 * dt + 0);
-    t.s = Math.max(2, t.s + t.v * dt); t.bump = Math.max(0, t.bump - dt); pose(c);
+    { const go = t.v * dt; t.s = Math.max(2, t.s + go); c.spin += go / c.S.wr; if (t.slip) { const k = Math.exp(-(Math.abs(t.v) * 0.3 + 0.1) * dt); t.slip.x *= k; t.slip.z *= k; t.slip.a *= k; if (Math.abs(t.slip.x) + Math.abs(t.slip.z) + Math.abs(t.slip.a) < 0.02) t.slip = null; } } t.bump = Math.max(0, t.bump - dt); pose(c);
+  }
+  // knocked off its line, but it still goes: find the road again and pull back onto it
+  function rejoin(c) {
+    const t = c.t; let best = 49, s = -1; for (let i = 2; i < t.pts.length - 6; i++) { const q = (t.pts[i][0] - c.x) ** 2 + (t.pts[i][1] - c.z) ** 2; if (q < best) { best = q; s = i; } } if (s < 0) return false;
+    const { x, z, yaw } = c; Object.assign(t, { s, v: 0, off: 0, swing: 0, stuck: 0, slip: null, bump: 0 }); c.drive = true; c.awake = false; c.w = c.tipV = 0; pose(c); t.slip = { x: x - c.x, z: z - c.z, a: wrap(yaw - c.yaw) }; pose(c); return true;
   }
   // one step of everything: before the driving, so the driving finds them where they are
   function update(dt) {
     clock += dt; const n = want(), near = d.z > -70 && d.x < 230; let k = 0;
-    if (near) { things.length = 0; for (const o of others()) disc(o.x, o.z, o.yaw, o.tank ? [3.6, 1.2, -1.2, -3.6] : o.big ? [1.5, 0, -1.5] : [0.4, -0.4], o.tank ? 2.4 : o.big ? 1.75 : 0.65, { who: o }); for (const c of junk.list) if (Math.abs(c.x - d.x) < 175 && Math.abs(c.z - d.z) < 175) disc(c.x, c.z, c.yaw, c.spot.bus ? [3.2, 1.6, 0, -1.6, -3.2] : [1.3, 0, -1.3], c.spot.bus ? 1.15 : 0.95, { c }); for (const o of on.small?.() || []) things.push({ x: o.x, z: o.z, r: 0.4, who: o }); }
-    for (const c of cars) {
-      const t = c.t; if (k++ >= n) { if (t.on || c.z > -9000) away(c); continue; } if (!near) continue; const far = Math.hypot(c.x - d.x, c.z - d.z);
-      if (c.drive) { drive(c, dt); if (far > 165 || (t.stuck > 14 && (far > 60 || !on.seen(c.x, c.z)))) put(c); } else if (t.wreck > 0) { t.wreck += dt; if (t.wreck > 25 && (far > 100 || (far > 38 && !on.seen(c.x, c.z)))) put(c); } else if (!t.on) put(c);
+    if (near) { things.length = 0; for (const o of others()) disc(o.x, o.z, o.yaw, o.tank ? [3.6, 1.2, -1.2, -3.6] : o.big ? [1.5, 0, -1.5] : [0.4, -0.4], o.tank ? 2.4 : o.big ? 1.75 : 0.65, { who: o }); for (const c of junk.list) if (Math.abs(c.x - d.x) < 175 && Math.abs(c.z - d.z) < 175) disc(c.x, c.z, c.yaw, c.S.big ? [3.2, 1.6, 0, -1.6, -3.2] : [1.3, 0, -1.3], c.S.big ? 1.15 : 0.95, { c }); for (const o of on.small?.() || []) things.push({ x: o.x, z: o.z, r: 0.4, who: o }); }
+    const gone = (c) => Math.hypot(c.x - d.x, c.z - d.z) > 100 || (Math.hypot(c.x - d.x, c.z - d.z) > 38 && !on.seen(c.x, c.z));
+    for (const o of slots) {
+      const c = o.now, t = c.t; if (k++ >= n) { for (const q of [c, o.next]) if (q.t.on || q.z > -9000) away(q); continue; } if (!near) continue; const far = Math.hypot(c.x - d.x, c.z - d.z);
+      if (c.drive) { drive(c, dt); if (far > 165 || (t.stuck > 14 && (far > 60 || !on.seen(c.x, c.z)))) put(c); } else if (t.daze > 0) { t.daze -= dt; if (c.stage > 1) { t.daze = 0; t.wreck = 0.01; letGo(c); } else if (t.daze <= 0) { if (c.hop || c.flip || Math.hypot(c.vx, c.vz) > 0.8) t.daze = 0.15; else if (!rejoin(c)) t.wreck = 0.01; } }
+      // done for: its twin takes over, if that one is not lying about in plain sight itself
+      else if (t.wreck > 0) { t.wreck += dt; const q = o.next; if (t.wreck > 5 && (q.z < -9000 || (t.wreck > 20 && gone(q))) && put(q)) { o.now = q; o.next = c; } } else if (!t.on) put(c);
     }
   }
   // and after it: did somebody hit one?
   function after() {
     for (const c of cars) {
-      if (!c.drive) continue; const t = c.t, on1 = others().some((o) => o.big && o.wheel.some((q) => q.car === c)); if (!c.awake && !on1 && !c.dirty) continue;
+      if (!c.drive) continue; if (c.stage !== c.t.stage) { const was = c.t.stage; c.t.stage = c.stage; if (c.stage > (was || 0)) c.t.news = true; } const t = c.t, news = t.news; t.news = false; const on1 = others().some((o) => o.big && o.wheel.some((q) => q.car === c)); if (!c.awake && !on1 && !news && !c.thru) continue;
       const p = pt(t, t.s), dv = Math.hypot(c.vx - c.s * t.v, c.vz - c.c * t.v), big = c.by?.big; void p;
-      if (on1 || c.dirty || dv > (big ? 0.9 : 2.6)) { c.drive = false; t.on = true; t.wreck = 0.01; letGo(c); c.awake = true; on.wreck(c, c.by); continue; }
+      if (on1 || news || c.thru || dv > (big ? 0.9 : 2.6)) { c.drive = false; t.on = true; c.awake = true; if (c.stage > 1) { t.wreck = 0.01; letGo(c); } else t.daze = 0.45; if (news) on.wreck(c, c.by); continue; }
       // a knock: it rocks, it stops, it has something to say
       c.awake = false; c.w = 0; c.tipV = c.tip = 0; if (t.bump <= 0) { t.bump = 0.7; t.horn = 0; honk(c, 0.8); on.knock?.(c); } t.v *= 0.35; pose(c);
     }
   }
-  function restore() { took.fill(null); let k = 0; const n = want(); for (const c of cars) { c.t.on = false; c.t.wreck = 0; c.drive = false; if (k++ < n) { if (!put(c, 45, 130)) away(c); } else away(c); } }
-  return { cars, update, after, restore, put, took, under: (x, z) => cars.some((c) => c.drive && Math.abs(x - c.x) < 3.2 && Math.abs(z - c.z) < 3.2) };
+  function restore() { took.fill(null); let k = 0; const n = want(); slots.forEach((o, i) => { o.now = cars[i]; o.next = cars[i + SLOTS]; }); for (const c of cars) { c.t.on = false; c.t.wreck = c.t.daze = c.t.stage = 0; c.t.slip = null; c.drive = false; if (k++ < n) { if (!put(c, 45, 130)) away(c); } else away(c); } }
+  return { cars, slots, update, after, restore, put, took, under: (x, z) => cars.some((c) => c.drive && Math.abs(x - c.x) < 3.2 && Math.abs(z - c.z) < 3.2) };
 }

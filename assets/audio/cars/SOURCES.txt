@@ -1,0 +1,12 @@
+The recordings in this folder are cut from the game maker's own sound folder
+(../sfx/car crush in the project), faded and levelled (about -18 LUFS, the deep one -16).
+
+car_crush_long_01.wav   <- SND35882 S00
+car_crush_long_02.wav   <- SND35882 S02
+car_crush_long_03.wav   <- SND35882 S06
+car_crush_deep_01.wav   <- SND35933 S03
+car_horn_01.wav         <- SND141389
+car_horn_02.wav         <- SND141394
+car_horn_03.wav         <- SND67873
+
+Which one plays when is in js/kart/carsound.js.

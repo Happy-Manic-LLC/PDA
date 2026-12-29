@@ -86,19 +86,20 @@ export const starts = { arena: { x: 172, z: 25.7, yaw: Math.PI / 2 }, stadium: {
 
 // ---------------------------------------------------------------- what stands on it
 // the cars: parked in the dips of the jumps, on top of the mounds, and beside the blue table. Their paint is loud, as at a show
-const YEL = '#c9b52a', GRN = '#5f9a3c', RED = '#c44334', PNK = '#c2557e', BLU = '#3f6fae', ORG = '#d07a26', BUS = '#e0a01c';
-export const cars = []; const car = (x, z, yaw, paint, o = {}) => cars.push({ x, z, yaw, paint, show: true, ...o });
+// each is a kind (carshapes.js) and which of its colours. Under the jumps only the low ones: you have to get over them
+const YEL = ['hatch', 2], GRN = ['wagon', 0], RED = ['hatch', 0], PNK = ['sedan', 1], BLU = ['pickup', 0], ORG = ['pickup', 1], TAN = ['sedan', 0], VAN = ['pvan', 4], BOX = ['dvan', 0], BUS = ['bus', 0], RV = ['rv', 0];
+export const cars = []; const car = (x, z, yaw, [type, paint], o = {}) => cars.push({ type, x, z, yaw, paint, show: true, ...o });
 // four abreast, nose to tail with the lane: a line of roofs under each side of the truck
 const abreast = (J, paint) => [-3.5, -1.25, 1.25, 3.5].forEach((z, i) => car(J.x, J.z + z, J.dir * Math.PI / 2 + (i % 2 ? 0.03 : -0.02), paint[i]));
 const J = Object.fromEntries(jumps.map((q) => [q.id, q]));
-abreast(J['car row'], [YEL, GRN, PNK, YEL]); abreast(J['red row'], [RED, RED, ORG, RED]);
-car(J['big gap'].x, 30, 0.02, BUS, { bus: true }); for (const s of [-1, 1]) for (const e of [-1, 1]) car(J['big gap'].x + s * 2.75, 30 + e * 2.25, e > 0 ? 0 : Math.PI, s > 0 ? PNK : YEL);
-car(J['bus stop'].x, 30, Math.PI, BUS, { bus: true }); for (const s of [-1, 1]) for (const e of [-1, 1]) car(J['bus stop'].x + s * 2.75, 30 + e * 2.25, e > 0 ? 0.03 : Math.PI, YEL);
-[YEL, PNK, GRN, YEL, RED].forEach((c, i) => car(J['junk row'].lip + 1.7 + i * 2.15, J['junk row'].z + (i % 2 ? 0.2 : -0.15), i % 2 ? 0.05 : Math.PI - 0.04, c));
+abreast(J['car row'], [YEL, GRN, PNK, TAN]); abreast(J['red row'], [RED, PNK, ORG, RED]);
+car(J['big gap'].x, 30, 0.02, BUS); for (const s of [-1, 1]) for (const e of [-1, 1]) car(J['big gap'].x + s * 2.75, 30 + e * 2.25, e > 0 ? 0 : Math.PI, s > 0 ? (e > 0 ? PNK : BLU) : e > 0 ? YEL : TAN);
+car(J['bus stop'].x, 30, Math.PI, BUS); for (const s of [-1, 1]) for (const e of [-1, 1]) car(J['bus stop'].x + s * 2.75, 30 + e * 2.25, e > 0 ? 0.03 : Math.PI, s * e > 0 ? YEL : TAN);
+[YEL, PNK, GRN, BLU, RED].forEach((c, i) => car(J['junk row'].lip + 1.7 + i * 2.15, J['junk row'].z + (i % 2 ? 0.2 : -0.15), i % 2 ? 0.05 : Math.PI - 0.04, c));
 for (const [dx, dz, c] of [[-2.6, -1.5, RED], [2.4, -1.4, BLU], [0, 1.6, ORG]]) car(J['the pile'].x + dx, 5 + dz, Math.PI / 2 + 0.05, c);
-for (const [x, z, c, a] of [[281, -22.4, YEL, 0.1], [277, -22.2, YEL, 0.1], [281, -4.6, GRN, 0], [277, -4.8, GRN, 0.06], [252, 12, RED, 1.4], [257, 15, RED, 1.5]]) car(x, z, a, c);
-// buses parked along the sides of the floor, and three red cars nose to tail
-car(432, 43.5, Math.PI / 2 + 0.08, BUS, { bus: true }); car(384, 44, Math.PI / 2 - 0.06, BUS, { bus: true }); car(394, -27.6, Math.PI / 2 + 0.06, BUS, { bus: true }); for (let i = 0; i < 3; i++) car(420 + i * 4.8, -27 - i * 0.5, Math.PI / 2 + 0.1, RED);
+for (const [x, z, c, a] of [[281, -22.4, YEL, 0.1], [277, -22.2, VAN, 0.1], [281, -4.6, GRN, 0], [277, -4.8, BOX, 0.06], [252, 12, RED, 1.4], [257, 15, BLU, 1.5]]) car(x, z, a, c);
+// buses and two RVs parked along the sides of the floor, and three red cars nose to tail
+car(432, 43.5, Math.PI / 2 + 0.08, BUS); car(384, 44, Math.PI / 2 - 0.06, BUS); car(394, -27.6, Math.PI / 2 + 0.06, BUS); car(420, 43.8, -Math.PI / 2 + 0.05, RV); car(384, -27.8, Math.PI / 2 - 0.05, RV); for (let i = 0; i < 3; i++) car(420 + i * 4.8, -27 - i * 0.5, Math.PI / 2 + 0.1, RED);
 
 // long inflatable walls between the lanes, [x from, x to, z]; stacked containers and concrete blocks round the bends
 export const tubes = [[362, 401, 18.8], [413, 443, 18.8], [384, 440, -4.6]];

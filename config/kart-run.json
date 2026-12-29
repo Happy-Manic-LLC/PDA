@@ -4,7 +4,7 @@
     "The go-kart run: the smash list's dares and what the cap writer says. Edit this file and refresh the page; adding a dare never needs a code change.",
     "A dare: id (its own name), area (yard, street, woods, quarry or anywhere: each list comes from more than one), cap (what is printed in the cap, a slash is a line break: up to 3 lines of 9 characters prints big, up to 4 lines of 13 prints small), list (the short form on the checklist), on (what counts, see below), n (how many, 1 if left out).",
     "how: count (the usual), most (one go has to reach n: a speed, a time in the air), add (seconds that add up to n), each (n different ones). turbo: true = only with the turbo on.",
-    "on: smash:gnome smash:flamingo smash:mailbox smash:can smash:picket smash:chair smash:ball smash:ladder smash:gate smash:sapling smash:stone smash:fence (wooden) smash:link (the quarry's), deer (hitting one), bear (outrunning it), bear:bowled, squirrel (a near miss), laundry (a thing off the line), swing, hit:pool hit:truck hit:conveyor, over:creek over:pond over:shed (in the air), jump:yard jump:log jump:quarry jump:small, berm (any), berm:big left, top (the top of a hill climb), pile (a gravel pile), in:creek in:pond, mud (how dirty the kart is, 0 to 1), air (seconds), speed (mph), speed:street, drift drift:street drift:clearing (seconds), cap, gold, combo (the multiplier), soda, blow (overheating the engine).",
+    "on: smash:gnome smash:flamingo smash:mailbox smash:can smash:picket smash:chair smash:ball smash:ladder smash:gate smash:sapling smash:stone smash:fence (wooden) smash:link (the quarry's), deer (hitting one), bear (outrunning it), bear:bowled, squirrel (a near miss), laundry (a thing off the line), swing, hit:pool hit:truck hit:conveyor, over:creek over:pond over:shed (in the air), jump:yard jump:log jump:quarry jump:small, berm (any), berm:big left, top (the top of a hill climb), pile (a gravel pile), in:creek in:pond, mud (how dirty the kart is, 0 to 1), air (seconds), speed (mph), speed:street, drift drift:street drift:clearing (seconds), cap, gold, combo (the multiplier), soda, blow (overheating the engine), car (one crushed or worse), flat (one flattened), bus:flat, rv:burst, rv:through, hubcap (driving over one). needs: truck = it only turns up when you set out in the monster truck.",
     "lines: what the cap writer says at certain moments. first = before the very first run, done = all three dares finished, missed = you did not make it home, gold = the first gold cap. houses: what is shouted when the truck goes into a house (in), out the other side (through) and when most of the roof is down (down), as big line, small line, for the neighbours' (theirs) and your own (ours). A dare can listen for: house. bear: what is shouted when it turns up (under BEAR!) and when it catches you (big line, small line)."
   ],
   "bear": { "seen": "DRIVE.", "caught": ["MAULED", "A LITTLE"] },
@@ -94,7 +94,13 @@
     "The tank came with a free turret squeak. Nobody here knows how to fix it. - ME",
     "Every trash can you hit is a trash can I have to fill back up. I am the trash department too. - ME",
     "The crowd is not real. MANAGEMENT pays them in caps. Cheer anyway. - ME",
-    "The monster truck failed to start once. I wrote it up. The truck wrote me up back. - ME"
+    "The monster truck failed to start once. I wrote it up. The truck wrote me up back. - ME",
+    "Every car you flatten belonged to somebody. MANAGEMENT says it belonged to nobody. - ME",
+    "The RV was somebody's vacation. Now it is everybody's vacation. - ME",
+    "I collect hubcaps too. Mine are all from you. - ME",
+    "The school bus had a field trip planned. The field trip was you. - ME",
+    "A car with its horn stuck is just a car asking for help. Help it. Flatten it. - ME",
+    "The gnome survived. The gnome always survives. - ME"
   ],
   "_grounds": "The tank's own map, the proving grounds. secs = how long until you burst, for 1, 2 and 3 bottles. brief = the cap before the run. list = the smash list there (locked: true = it only counts after the bunker). words = what is shouted when something goes, as [big line, small line]. shop = the same for the gas station's shop. gate = when the tank tries the quarry. pool = what the cap writer says on the results.",
   "grounds": {
@@ -177,6 +183,11 @@
     { "id": "overroad", "area": "alley", "cap": "JUMP A / STREET. / LOOK BOTH / WAYS. LATER.", "list": "JUMP OVER A STREET", "on": "over:road" },
     { "id": "overboxes", "area": "alley", "cap": "TWO BOXES. / ONE GAP. / NO PLAN.", "list": "JUMP BETWEEN THE CONTAINERS", "on": "over:boxes" },
     { "id": "hoodjumps", "area": "alley", "cap": "4 JUMPS IN / THE ALLEY. / DIFFERENT / ONES.", "list": "4 ALLEY JUMPS", "on": "jump:hood", "how": "each", "n": 4 },
-    { "id": "dog", "area": "alley", "cap": "THERE IS / A DOG. IT / HATES / TIRES.", "list": "OUTRUN THE DOG", "on": "dog" }
+    { "id": "dog", "area": "alley", "cap": "THERE IS / A DOG. IT / HATES / TIRES.", "list": "OUTRUN THE DOG", "on": "dog" },
+    { "id": "flat5", "area": "street", "cap": "FLATTEN 5 / CARS. ANY / CARS. SORRY, / OWNERS.", "list": "FLATTEN 5 CARS", "on": "flat", "n": 5, "needs": "truck" },
+    { "id": "rvburst", "area": "street", "cap": "BURST / THE RV.", "list": "BURST THE RV", "on": "rv:burst", "needs": "truck" },
+    { "id": "rvthrough", "area": "street", "cap": "DRIVE THROUGH / THE RV. NOT / AROUND. / THROUGH.", "list": "DRIVE THROUGH THE RV", "on": "rv:through", "needs": "truck" },
+    { "id": "busflat", "area": "street", "cap": "PANCAKE / THE BUS.", "list": "PANCAKE THE BUS", "on": "bus:flat", "needs": "truck" },
+    { "id": "hubcaps", "area": "anywhere", "cap": "BRING ME 10 / HUBCAPS. I / WANT TO SEE / MY FACE.", "list": "COLLECT 10 HUBCAPS", "on": "hubcap", "n": 10, "needs": "truck" }
   ]
 }

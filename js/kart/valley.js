@@ -48,7 +48,7 @@ export const along = (x, z) => at(x, z);
 // ---------------------------------------------------------------- what stands on it
 // three wrecks behind the last ramp (to one side: there has to be a clear lane for the way home), and the people who came to watch and will be walking home
 const last = vJumps[3];
-export const cars = [...[13.5, 16.4, 19.3].map((u, i) => ({ x: last.x + u, z: last.z + 4.9 + (i - 1) * 0.3, yaw: i % 2 ? Math.PI : 0.04 })), ...[[34, -343], [40.4, -342.6], [46.8, -343.3], [59.5, -343], [66, -342.4], [37, -331], [50, -331.4], [56.4, -330.8], [69, -331.2]].map(([x, z], i) => ({ x, z, yaw: (i % 2 ? Math.PI : 0) + Math.sin(i * 7) * 0.07 }))];
+export const cars = [...[13.5, 16.4, 19.3].map((u, i) => ({ type: ['sedan', 'pickup', 'hatch'][i], paint: 2 + i, x: last.x + u, z: last.z + 4.9 + (i - 1) * 0.3, yaw: i % 2 ? Math.PI : 0.04 })), ...[[34, -343], [40.4, -342.6], [46.8, -343.3], [59.5, -343], [66, -342.4], [37, -331], [50, -331.4], [56.4, -330.8], [69, -331.2]].map(([x, z], i) => ({ type: ['pickup', 'wagon', 'hatch', 'sedan', 'pvan', 'pickup', 'dvan', 'sedan', 'wagon'][i], x, z, yaw: (i % 2 ? Math.PI : 0) + Math.sin(i * 7) * 0.07 }))];
 export const lot = { x0: 26, x1: 76, z0: -349, z1: -325 };
 // the signs: where each stands (which way = the heading of somebody reading it). What they say: "signs" in config/kart-run.json
 const by = (P, x, z, off) => { const p = pick(P, x, z); return { x: p.x - p.tz * off, z: p.z + p.tx * off, yaw: Math.atan2(p.tx, p.tz) }; };

@@ -31,10 +31,10 @@ export const RANGE = { z: 11, x0: -36, x1: 46, y: 3 }, LINE = { z: 63, x0: -22, 
 export const BUNKER = { x: 5, z: -36, y: HILL.h }, BARN = { x: 124, z: -20, w: 15, d: 12, h: 5 }, START = { x: AT.x - 90, z: 73, yaw: Math.PI / 2 }, TOILET = { x: AT.x - 119, z: 77 }, HOME = { x: AT.x - 110, z: 75, r: 9 };
 export const SHOP = { x0: AT.x - 121, x1: AT.x - 109, z0: 44, z1: 53, H: 2.9, side: 1, wall: '#5f7355', roof: '#6d6a66', windows: [AT.x - 118, AT.x - 111.5], back: [AT.x - 115], door: AT.x - 115, shop: true };
 export const PUMPS = [[-99.5, 60], [-93.5, 60]], CANOPY = { x: -96.5, z: 60, w: 15, d: 8, h: 5.2 };
-const CAR = ['#8a4a3a', '#6d93a3', '#a9a39a', '#b08a3a', '#5f7a55', '#8f959a', '#b5563c', '#c2b28a'];
+const CAR = ['sedan', 'pickup', 'hatch', 'wagon', 'pvan', 'sedan', 'dvan', 'hatch', 'wagon', 'pickup', 'hatch', 'sedan', 'pvan', 'rv', 'wagon'];          // (one of them is somebody's RV)
 export const cars = [[104, 58, 1.5], [104.4, 52.6, 1.66], [103.8, 47.4, 1.5], [104.2, 27, 1.62], [103.9, 21.8, 1.5], [104.6, 16.8, 1.6], [114.6, 58.4, 1.5], [114.9, 53, 4.75], [115, 20.4, 1.7], [114.6, 14.8, 4.6], [126, 24, 0.3], [131.4, 25.2, 0.1], [136.8, 24.4, -0.1], [138.4, 5.8, 1.2], [111.5, 3.2, 2.2]]
-  .map(([x, z, yaw], i) => ({ x: AT.x + x, z: z + AT.z, yaw, paint: CAR[i % CAR.length], show: true, pg: 'car' }));
-cars.push({ x: AT.x + 122, z: 41, yaw: Math.PI / 2 - 0.14, bus: true, paint: '#e0a31c', show: true, pg: 'bus' });
+  .map(([x, z, yaw], i) => ({ x: AT.x + x, z: z + AT.z, yaw, type: CAR[i], paint: 1 + i, show: true, pg: 'car' }));
+cars.push({ x: AT.x + 122, z: 41, yaw: Math.PI / 2 - 0.14, type: 'bus', show: true, pg: 'bus' });
 export const STACKS = [[99.5, 65], [126, 66], [139, 56], [140, 40], [140, 15], [108, -8]], DRUMS = [[98.8, 33], [100.1, 33.4], [99.2, 34.5], [101.8, 36.2], [119.6, 28.6], [121, 28.2], [120.4, 29.8], [123.6, 30.8], [134.6, 47.6], [135.9, 47.2], [135.6, 48.9], [133, 50.4], [133.4, 33.6], [134.8, 34], [131, -8.2], [132.3, -8.8]];
 export const CLOWNS = Array.from({ length: 12 }, (_, i) => [RANGE.x0 + 3 + i * 6.9, RANGE.z - (i % 2 ? 3.2 : 0.4)]), GONGS = Array.from({ length: 9 }, (_, i) => [RANGE.x0 + 6.4 + i * 8.6 + (i % 3) * 0.5, RANGE.z + 2.6 + (i % 2) * 1.2, 0.42 + (i % 3) * 0.13]);
 export const BAGS = Array.from({ length: 9 }, (_, i) => [LINE.x0 + 3 + i * 6, LINE.z]), BLOCKS = Array.from({ length: 8 }, (_, i) => [LINE.x0 + 6 + i * 6, LINE.z - 0.2]);

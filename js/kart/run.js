@@ -33,7 +33,7 @@ export function createRun({ T, d, turbo, motor, view, sound, caps, cfg, ui, fx, 
   const proving = () => cfg.grounds.list.map((q) => ({ ...q, on: `pg:${q.id}`, have: 0, done: false, set: new Set() }));
   // three dares, from two or three different places; with three bottles in you, only one of them is out in the quarry
   function pick() {
-    const last = new Set((save.lastDares || [])), pool = cfg.dares.filter((q) => !last.has(q.id)), out = [];
+    const last = new Set((save.lastDares || [])), pool = cfg.dares.filter((q) => !last.has(q.id) && (!q.needs || hooks.wants?.() !== 'kart')), out = [];
     for (let k = 0; k < 200 && out.length < 3; k++) { const q = pool[(Math.random() * pool.length) | 0]; if (!q || out.includes(q) || out.some((o) => o.area === q.area && (q.area !== 'anywhere')) && k < 150) continue; if (s.bottles === 3 && q.area === 'quarry' && out.some((o) => o.area === 'quarry')) continue; out.push(q); }
     if (new Set(out.map((q) => q.area)).size < 2) return pick(); save.lastDares = out.map((q) => q.id); keep(); return out.map((q) => ({ ...q, have: 0, done: false, set: new Set() }));
   }
@@ -68,10 +68,14 @@ export function createRun({ T, d, turbo, motor, view, sound, caps, cfg, ui, fx, 
   function finish(q) { if (q.done) return; q.done = true; q.have = Math.max(q.have, q.n || 1); ui.tick(q, true); sound.stamp(); const left = s.dares.filter((o) => !o.done).length; add('tricks', 500, 'DARE DONE'); if (!left) { if (!out()) ui.shout('ALL THREE!', 'GET HOME FOR THE BONUS'); sound.allDone(); } }
   const any = (l, or) => (l?.length ? l[(Math.random() * l.length) | 0] : or);
   const once = (key) => { if (s.seen.has(key)) return false; s.seen.add(key); return true; };
+  const counted = (c) => { if (c.told) return; c.told = true; ev('car'); if (c.spot.pg) ev(`pg:${c.spot.pg}`, 1, 'count', c.n); };
   const on = {
     struck(o, rel) { if (!running() || rel < 1.4) return; const k = o.kind; if (k === 'lid' || k === 'sign') return; const key = k === 'gate' ? 'gate' : `${k}${o.i}`; if (!once(key)) return; const w = WORTH[k]; if (!w) return; add('smash', w[0] * (turbo.s.boost > 0.35 ? 1.5 : 1), turbo.s.boost > 0.35 && k === 'can' ? 'TURBO TRASH BURST' : w[1], k !== 'stone', k === 'stone'); ev(`smash:${k}`); },
     lap() { if (running()) { add('tricks', 1500, 'LAP OF THE BOWL'); ev('lap'); } },
-    car(c) { if (running()) { const bus = c?.spot.pg === 'bus'; add('smash', bus ? 1500 : 500, bus ? 'SCHOOL IS OUT' : 'CAR CRUSHED'); ev('car'); if (c?.spot.pg) ev(`pg:${c.spot.pg}`, 1, 'count', c.n); } },
+    // a car (junk.js). n: 1 = hit, 2 = crushed, 3 = flattened; the bus is worth double. What counts as a wreck counts once
+    car(c, n) { if (!running()) return; const bus = c.spot.bus, out1 = c.spot.pg === 'bus' && n === 2; if (out1) add('smash', 1500, 'SCHOOL IS OUT'); else add('smash', [0, 100, 300, 500][n] * (bus ? 2 : 1), bus ? ['', 'BUS DENTED', 'BUS CRUSHED', 'BUS PANCAKE'][n] : ['', 'FENDER BENDER', 'CAR CRUSHED', 'FLATTENED'][n]); if (n > 1) counted(c); if (n === 3) { ev('flat'); if (bus) ev('bus:flat'); } },
+    camper(c, what) { if (!running()) return; if (what === 'burst') { add('smash', 1000, 'VACATION OVER'); ev('rv:burst'); } else { add('smash', 2500, 'DRIVEN THROUGH'); counted(c); ev('rv:through'); } },
+    hubcap(k) { if (running()) { add('smash', k ? 50 : 25, k ? 'HUBCAP' : 'BOTTLE CAP'); ev(k ? 'hubcap' : 'cap'); } },
     // the proving grounds (smash.js)
     ground(kind, o, n) {
       if (!running()) return; const W1 = { pump: [800, 'NO SMOKING'], stack: [200, 'TIRED'], drum: [120, n > 2 ? `CHAIN x${n}` : 'BOOM'], barn: [1200, 'BARN DANCE'], clown: [150, 'CLOWN DOWN'], clown3: [900, 'THREE CLOWNS'], gong: [60, 'GONG'], bags: [50, 'SANDBAGGED'], block: [40, 'SMASH'], board: [80, 'BAD REVIEW'], boarddown: [500, 'BILLBOARD'], bunkerhit: [250, `CRACK ${n} OF 5`], bunker: [3000, 'BUNKER BUSTED'], leg: [400, 'LEG DAY'], tower: [10000, 'SODA FOR EVERYONE'] }[kind]; if (W1) add('smash', kind === 'drum' ? W1[0] * Math.max(1, n || 1) : W1[0], W1[1]);
@@ -86,7 +90,7 @@ export function createRun({ T, d, turbo, motor, view, sound, caps, cfg, ui, fx, 
     found(first) { if (running() && once('found')) { add('tricks', first ? 3000 : 800, first ? 'YOU FOUND IT' : 'BACK FOR MORE'); ev('found'); } },
     // the truck's tricks (tricks.js) and the big hill (bigclimb.js)
     trick(pts, name) { if (running()) add('tricks', pts, name); }, rolled(ball, v) { if (running() && v > 3 && once(ball ? 'ball' : 'barrel')) add('smash', ball ? 400 : 200, ball ? 'KICK-OFF' : 'ROLL OUT THE BARREL'); }, hill(first) { if (running()) { add('tricks', first ? 10000 : 6000, 'TOP OF THE BIG ONE'); ev('top'); } },
-    dog(what) { if (what === 'out') { ui.shout(...any(cfg.dog?.out, ['DOG!', 'IT WANTS THE TIRES'])); return; } if (!running()) return; if (what === 'bite') { s.bladder += 0.006 * T.run.jolt; ui.jolt(); if (once('bitten')) ui.shout(...any(cfg.dog?.bite, ['CHOMP', 'THAT WAS A TIRE'])); } else if (what === 'lost') { add('tricks', 800, 'OUTRAN THE DOG'); ev('dog'); } }, cat() { if (running()) { add('tricks', 60, 'CAT ASTROPHE'); } }, traffic() { if (running()) add('smash', 300, 'FENDER BENDER'); },
+    dog(what) { if (what === 'out') { ui.shout(...any(cfg.dog?.out, ['DOG!', 'IT WANTS THE TIRES'])); return; } if (!running()) return; if (what === 'bite') { s.bladder += 0.006 * T.run.jolt; ui.jolt(); if (once('bitten')) ui.shout(...any(cfg.dog?.bite, ['CHOMP', 'THAT WAS A TIRE'])); } else if (what === 'lost') { add('tricks', 800, 'OUTRAN THE DOG'); ev('dog'); } }, cat() { if (running()) { add('tricks', 60, 'CAT ASTROPHE'); } },
     rival() { if (running()) { add('smash', 2000, 'KRUSHED THE KRUSHER'); ev('rival'); } },
     sapling(i) { if (running() && once(`sap${i}`)) { add('smash', WORTH.sapling[0], 'SNAP'); ev('smash:sapling'); } }, swing() { if (running()) { add('smash', 50, 'SWING', once('swing')); ev('swing'); } },
     cloth() { if (running()) { add('smash', 60, 'LAUNDRY'); ev('laundry'); } }, blow() { ev('blow'); bank('stall'); }, soda() { ev('soda'); },

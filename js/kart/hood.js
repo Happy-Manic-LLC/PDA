@@ -72,10 +72,13 @@ export function init({ box }) {
 }
 
 // ---------------------------------------------------------------- who parks where. fresh = somebody still drives it (not a rusty wreck)
-const E = Math.PI / 2, COL = ['#3f78b8', '#c8433a', '#e4dfd2', '#4f8a5a', '#d9a02c', '#8f6bb0', '#2f3a48', '#d97b9a', '#7fb3bd', '#a8442f'];
+// type = which of the eight in carshapes.js; its colour is one of that kind's own, a different one every time
+const E = Math.PI / 2, MIX = ['sedan', 'hatch', 'wagon', 'pickup', 'sedan', 'pvan', 'hatch', 'wagon', 'sedan', 'dvan', 'pickup', 'hatch', 'sedan', 'pvan', 'wagon', 'hatch', 'pickup'];
 const side = (xs, z) => xs.map((x, i) => ({ x, z, yaw: i % 3 === 1 ? -E : E })), up = (xs, z, yaw) => xs.map((x) => ({ x: x + 4.2, z, yaw }));
 export const cars = [...side([-121, -93, -78, 42, 66, 82, 118], 28.75), ...side([-108, -84, -62, -38, -18, 2, 44, 62, 80, 98, 122], 103.75), ...up([-82, 122], 13.8, 0), ...up([-110, 50, 90], 38.5, Math.PI), ...up([-98, -10, 70, 114], 88, 0), ...up([-122, -30], 112.5, Math.PI),
   // three in the alley, side by side under the jump, and an old one in the lot
-  { x: 59.7, z: 64.2, yaw: 0.03 }, { x: 62, z: 63.7, yaw: Math.PI - 0.04 }, { x: 64.3, z: 64.3, yaw: -0.02 }, { x: 60.5, z: 122.5, yaw: 0.9 }].map((c, i) => ({ ...c, fresh: i % 4 !== 3, paint: COL[(i * 3) % COL.length] }));
-// and who is out driving. The yellow one is a school bus
-export const traffic = [{ paint: '#d8463a' }, { bus: true, paint: '#e0a01c' }, { paint: '#3f78b8' }, { paint: '#efe9da' }, { paint: '#5a9a62' }, { paint: '#e3a62e' }].map((c, i) => ({ ...c, fresh: true, traffic: true, x: -100 + i * 40, z: i % 2 ? 23.35 : 101.15, yaw: i % 2 ? -E : E }));
+  { x: 59.7, z: 64.2, yaw: 0.03 }, { x: 62, z: 63.7, yaw: Math.PI - 0.04 }, { x: 64.3, z: 64.3, yaw: -0.02 }, { x: 60.5, z: 122.5, yaw: 0.9 }].map((c, i, l) => ({ type: i >= l.length - 4 ? ['hatch', 'sedan', 'hatch', 'wagon'][i - l.length + 4] : MIX[i % MIX.length], ...c, fresh: i % 4 !== 3, paint: i + ((i / MIX.length) | 0) * 2 }));
+// and somebody's vacation, parked at the end of the street
+cars.push({ type: 'rv', x: 147, z: 28.6, yaw: E, fresh: true });
+// and who is out driving: eight of them, one of each. Every one has another like it waiting out of sight, for when it is a pancake (slot = whose place it takes)
+export const traffic = [0, 1].flatMap((again) => ['hatch', 'bus', 'rv', 'sedan', 'pickup', 'wagon', 'pvan', 'dvan'].map((type, i) => ({ type, slot: i, paint: again * 2 + (i % 2), fresh: true, traffic: true, x: -100 + i * 25, z: i % 2 ? 23.35 : 101.15, yaw: i % 2 ? -E : E })));
