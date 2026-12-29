@@ -139,5 +139,5 @@ export function buildFx(scene, world) {
     }
   }
   function clear() { tc.fill(0); tP.clearUpdateRanges(); tC.clearUpdateRanges(); tP.needsUpdate = tC.needsUpdate = true; life.fill(0); lastT.fill(null); dirtyFrom = -1; dirtyN = 0; }
-  return { nitro, glass, scrap, plaster, crater, setBig(v) { G = v; }, spark, drip, leaves, stones, roost, setSpray(v) { spray = v; }, tyre, splash, burst, smoke, steam, bang, flame, fizz, track, update, clear, setScale: (px) => { mat.uniforms.uScale.value = px; }, after() { tP.clearUpdateRanges(); tC.clearUpdateRanges(); } };
+  return { emit, nitro, glass, scrap, plaster, crater, setBig(v) { G = v; }, spark, drip, leaves, stones, roost, setSpray(v) { spray = v; }, tyre, splash, burst, smoke, steam, bang, flame, fizz, track, update, clear, setScale: (px) => { mat.uniforms.uScale.value = px; }, after() { tP.clearUpdateRanges(); tC.clearUpdateRanges(); } };
 }

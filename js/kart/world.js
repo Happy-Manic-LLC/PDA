@@ -13,6 +13,7 @@ import * as ARENA from './bowl.js';
 import * as VALLEY from './valley.js';
 import { near as nearBig, bigAt, looseAt, start as bigStart } from './bighill.js';
 import * as GROUNDS from './grounds.js';
+import { wet as pondWet, waterY } from './pond.js';
 import { planHouse, windowBoxes, doorBoxes } from './houses.js';
 import * as HOOD from './hood.js';
 import { buildHoodView, cut, holes, roads } from './hoodview.js';
@@ -155,7 +156,7 @@ for (const cx of farHouses) drives.push({ x0: cx + 2.2, x1: cx + 6.2, z0: L.curb
 export function surfAt(x, z) {
   if (x > 900) return GROUNDS.surfG(x, z);
   if (z < NORTH.z0) return ARENA.inArena(x, z) ? ARENA.surfA(x, z) : VALLEY.surfV(x, z);
-  if (z < NORTH.z1) return surfN(x, z);
+  if (z < NORTH.z1) { const s = surfN(x, z); return s !== 8 && pondWet(x, z) > 0.06 ? 8 : s; }          // (under the beavers' pond it is all creek)
   if (z > L.curbN && z < L.curbF) return Math.abs(x) < L.streetX + 1 ? STREET : GRASS;
   if (z >= L.curbF) { const s = HOOD.surfH(x, z); if (s >= 0) return s; }
   if (z >= L.curbN - 0.25 && z <= L.curbN) return CONCRETE;
@@ -231,6 +232,9 @@ function lineCollider(ax, az, bx, bz, t, kind) {
 }
 // the berm under a point, if there is one (north.js)
 export { looseAt, bigAt, GROUNDS };
+// how deep the pond is at a point, and the top of the water there
+export const wet = (x, z) => (z < -28 && z > -75 && x < 60 ? pondWet(x, z) : 0), waterTop = (x, z) => Math.max(heightAt(x, z), (z < -28 && z > -90 && x < 60 && waterY(x, z)) || -99);
+export function dropCollider(c) { colliders.splice(colliders.indexOf(c), 1); for (const l of hash.values()) { const i = l.indexOf(c); if (i >= 0) l.splice(i, 1); } }
 export const onClimb = (x, z) => z < NORTH.gateZ && climbing(x, z);
 export const bermAt = (x, z) => (x > 900 ? null : z < NORTH.z0 ? VALLEY.bermV(x, z) : z < NORTH.z1 ? northBerm(x, z) : null);
 // what a circle at x, z with radius r runs into: [{ nx, nz, depth, kind }] (n points away from the thing)

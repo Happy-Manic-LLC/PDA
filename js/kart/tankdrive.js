@@ -54,7 +54,7 @@ export function createTank(T, world, on, s) {
     if (feet > 0) {
       s.landed += dt; let a = 0; if (gas > 0) a += vf < -0.3 ? 6 * gas : pull * C.power / W * (1 + 0.6 * boost) * easy * clamp(1.1 - (Math.max(0, vf) / topS) ** 2.2) * (1 + 0.3 * clamp(1 - vf / 4));
       if (inp.brake > 0) { if (vf > 0.4) { a -= C.brake / Math.sqrt(W) * inp.brake; s.braking = inp.brake; } else if (!inp.dead) a -= inp.brake * C.power * 0.6 / W * clamp(1 + vf / C.reverse); }
-      if (vf > topS) a -= (vf - topS) * 0.7; vf += a * feet * dt; const rub = ((gas > 0 || inp.brake > 0 ? 0.1 : C.coast / W) + (inp.hand ? 7 : 0) + S.drag * 0.02 * Math.abs(vf) + s.rub * 0.25 * Math.abs(vf)) * feet * dt; vf = Math.abs(vf) <= rub && !(gas > 0 || inp.brake > 0) ? 0 : vf - Math.sign(vf) * Math.min(rub, Math.abs(vf));
+      if (vf > topS) a -= (vf - topS) * 0.7; vf += a * feet * dt; const rub = ((gas > 0 || inp.brake > 0 ? 0.1 : C.coast / W) + (inp.hand ? 7 : 0) + S.drag * 0.02 * Math.abs(vf) + s.rub * 0.25 * Math.abs(vf)) * feet * dt; vf = Math.abs(vf) <= rub && !(gas > 0 || inp.brake > 0) ? 0 : vf - Math.sign(vf) * Math.min(rub, Math.abs(vf)); { const wet = world.wet?.(s.x, s.z) || 0; if (wet > 0.1) vf *= Math.exp(-Math.min(1, wet) * 0.3 * feet * dt); }
       push += (clamp((vf - was) / dt, -13, 13) - push) * ease(13, dt);          // (what the tracks do to it, not the hill: that is what tips the hull)
       if (Math.abs(slope) > 0.03) { const g = Math.sin(clamp(slope, -0.9, 0.9)) * G * C.hills * feet * dt; if (Math.abs(vf) > 0.05 || Math.abs(slope) > 0.35 || gas > 0 || inp.brake > 0) vf -= g; }
     } else push *= Math.exp(-8 * dt);

@@ -37,6 +37,8 @@ export function buildTimber({ T, d, trees, heightAt, on }) {
     hit,
     // a shell went off at x, z (y = how high): the ones close by go over, away from it
     blast(x, z, R, nx, nz, y) { for (const t of trees) { if (t.down) continue; const dx = t.x - x, dz = t.z - z, l = Math.hypot(dx, dz); if (l > R * (t.shed ? 1.15 : t.big ? 0.7 : 1) || y > heightAt(t.x, t.z) + 7) continue; if (t.shed) { crush(t, 9); continue; } const ux = dx / (l + 0.3) + nx * 0.6, uz = dz / (l + 0.3) + nz * 0.6, m = Math.hypot(ux, uz) || 1; t.dx = ux / m; t.dz = uz / m; t.down = true; t.lean = 0.08; t.v = 1.3 + 1.2 * (1 - l / R); t.on = caught(t); live.add(t); down++; on.snap(t, 10, true); } },
+    // the beavers' own (beavers.js): over it goes, dx dz the way. clear = nothing catches it. And one stood up again on its own
+    fell(t, dx, dz, clear) { if (t.down) return; Object.assign(t, { dx, dz, down: true, hit: false, lean: 0.05, v: 0.3 }); t.on = clear ? null : caught(t); live.add(t); }, stand(t) { live.delete(t); hung.delete(t); Object.assign(t, { down: false, hit: false, on: null, lean: 0, v: 0, dx: 0, dz: 0 }); draw(t); },
     get down() { return down; }, get moving() { return live.size; },
     get hung() { return hung.size; },
     update(dt) {

@@ -86,6 +86,8 @@ export function createRun({ T, d, turbo, motor, view, sound, caps, cfg, ui, fx, 
     // a house (houses.js). in = the first wall, through = out the other side, down = most of its roof is on the floor
     wall() { if (running()) add('smash', 60, 'WALL'); }, thing(k) { if (running()) add('smash', k === 'toilet' ? 200 : 40, k.toUpperCase()); },
     house(o, what) { if (o.shop) ev('pg:station', 1, 'count', 'shop'); const H = o.shop ? cfg.grounds?.shop?.[what] : cfg.houses?.[o.ours ? 'ours' : 'theirs']?.[what], say = H?.[(Math.random() * H.length) | 0]; if (say) ui.shout(...say); if (running()) { add('smash', { in: 500, through: 1000, down: 1500 }[what], { in: 'HOUSE CALL', through: 'SHORTCUT', down: 'OPEN PLAN' }[what]); ev('house'); } },
+    // the beavers' dam: broken, driven across, or a log of theirs run over
+    dam(stage) { if (running()) { add('smash', stage > 2 ? 1500 : 500, stage > 2 ? 'DAM BUSTER' : 'DAM IT'); ev('dam'); } }, pondCross() { if (running()) { add('tricks', 400, 'POND LIFE'); ev('pond:cross'); } }, beaverLog() { if (running()) add('smash', 80, 'FIREWOOD'); }, beaver() { if (running()) add('tricks', 60, 'BEAVER BOUNCE'); }, get wantsPond() { return running() && s.dares.some((q) => q.on === 'pond:cross' && !q.done); },
     timber(n) { if (running()) { add('smash', 60, 'TIMBER'); ev('timber'); } if (n === 10 || n === 40) ui.shout(...(n === 10 ? ['LUMBERJACK', 'THOSE WERE SOMEBODY’S'] : ['THAT WAS A FOREST', 'NOW IT IS A VIEW'])); }, sign() { if (running()) { add('smash', 80, 'ILLITERATE'); ev('sign'); } },
     found(first) { if (running() && once('found')) { add('tricks', first ? 3000 : 800, first ? 'YOU FOUND IT' : 'BACK FOR MORE'); ev('found'); } },
     // the truck's tricks (tricks.js) and the big hill (bigclimb.js)

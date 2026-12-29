@@ -75,7 +75,7 @@ export function createTruck(T, world, on, s) {
       if (gas > 0) a += vf < -0.4 ? 12 * gas * drive : drive * (gas > 0.15 ? pull + Math.max(0, 0.8 - pull) * s.rub : pull) * C.power / W * (1 + C.nitro * boost) * easy * clamp(1 - (vf / topS) ** 2) * (0.35 + 0.65 * rearFeet);
       if (inp.brake > 0) { if (vf > 0.5) { a -= C.brake * inp.brake * (0.4 + 0.6 * feet); s.braking = inp.brake; } else if (!inp.dead) a -= inp.brake * C.power * 0.7 * clamp(1 + vf / 7) * drive; }
       if (vf > topS) a -= (vf - topS) * 0.8; if (inp.seized) a -= Math.sign(vf) * Math.min(Math.abs(vf), 2.2);
-      vf += (a + up4) * dt; const rub = (s.rub * heavy * (0.9 + 0.42 * Math.abs(vf)) + s.hung * heavy * 5) * dt + (0.4 + Math.abs(vf) * (0.05 + S.drag * 0.13) * (gas > 0 ? 0.3 : 1) + (inp.hand ? 6 : 0)) * feet * dt; vf = Math.abs(vf) <= rub && !(gas > 0 || inp.brake > 0) ? 0 : vf - Math.sign(vf) * Math.min(rub, Math.abs(vf));
+      vf += (a + up4) * dt; const rub = (s.rub * heavy * (0.9 + 0.42 * Math.abs(vf)) + s.hung * heavy * 5) * dt + (0.4 + Math.abs(vf) * (0.05 + S.drag * 0.13) * (gas > 0 ? 0.3 : 1) + (inp.hand ? 6 : 0)) * feet * dt; vf = Math.abs(vf) <= rub && !(gas > 0 || inp.brake > 0) ? 0 : vf - Math.sign(vf) * Math.min(rub, Math.abs(vf)); { const wet = world.wet?.(s.x, s.z) || 0; if (wet > 0.1 && feet) vf *= Math.exp(-Math.min(1, wet) * 0.55 * dt); }          // (a pond: it pushes on through)
       vf -= Math.sin(clamp(Math.atan2((W4[0].g + W4[1].g - W4[2].g - W4[3].g) / 2, AZ * 2), -0.9, 0.9)) * G * 0.62 * feet * (1 - s.rub) * dt;                                         // hills pull
     }
     // the big hill (bighill.js) pulls properly: all that weight has to be lifted, and landing on a slope costs what it should

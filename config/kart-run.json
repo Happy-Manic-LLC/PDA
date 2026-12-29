@@ -4,7 +4,7 @@
     "The go-kart run: the smash list's dares and what the cap writer says. Edit this file and refresh the page; adding a dare never needs a code change.",
     "A dare: id (its own name), area (yard, street, woods, quarry or anywhere: each list comes from more than one), cap (what is printed in the cap, a slash is a line break: up to 3 lines of 9 characters prints big, up to 4 lines of 13 prints small), list (the short form on the checklist), on (what counts, see below), n (how many, 1 if left out).",
     "how: count (the usual), most (one go has to reach n: a speed, a time in the air), add (seconds that add up to n), each (n different ones). turbo: true = only with the turbo on.",
-    "on: smash:gnome smash:flamingo smash:mailbox smash:can smash:picket smash:chair smash:ball smash:ladder smash:gate smash:sapling smash:stone smash:fence (wooden) smash:link (the quarry's), deer (hitting one), bear (outrunning it), bear:bowled, squirrel (a near miss), laundry (a thing off the line), swing, hit:pool hit:truck hit:conveyor, over:creek over:pond over:shed (in the air), jump:yard jump:log jump:quarry jump:small, berm (any), berm:big left, top (the top of a hill climb), pile (a gravel pile), in:creek in:pond, mud (how dirty the kart is, 0 to 1), air (seconds), speed (mph), speed:street, drift drift:street drift:clearing (seconds), cap, gold, combo (the multiplier), soda, blow (overheating the engine), car (one crushed or worse), flat (one flattened), bus:flat, rv:burst, rv:through, hubcap (driving over one). needs: truck = it only turns up when you set out in the monster truck.",
+    "on: smash:gnome smash:flamingo smash:mailbox smash:can smash:picket smash:chair smash:ball smash:ladder smash:gate smash:sapling smash:stone smash:fence (wooden) smash:link (the quarry's), deer (hitting one), bear (outrunning it), bear:bowled, squirrel (a near miss), laundry (a thing off the line), swing, hit:pool hit:truck hit:conveyor, over:creek over:pond over:shed (in the air), jump:yard jump:log jump:quarry jump:small, berm (any), berm:big left, top (the top of a hill climb), pile (a gravel pile), in:creek in:pond, mud (how dirty the kart is, 0 to 1), air (seconds), speed (mph), speed:street, drift drift:street drift:clearing (seconds), cap, gold, combo (the multiplier), soda, blow (overheating the engine), car (one crushed or worse), flat (one flattened), bus:flat, rv:burst, rv:through, hubcap (driving over one), dam (breaking the beavers' dam), pond:cross (driving across their pond once the dam is at its biggest). needs: truck = it only turns up when you set out in the monster truck.",
     "lines: what the cap writer says at certain moments. first = before the very first run, done = all three dares finished, missed = you did not make it home, gold = the first gold cap. houses: what is shouted when the truck goes into a house (in), out the other side (through) and when most of the roof is down (down), as big line, small line, for the neighbours' (theirs) and your own (ours). A dare can listen for: house. bear: what is shouted when it turns up (under BEAR!) and when it catches you (big line, small line)."
   ],
   "bear": { "seen": "DRIVE.", "caught": ["MAULED", "A LITTLE"] },
@@ -100,7 +100,12 @@
     "I collect hubcaps too. Mine are all from you. - ME",
     "The school bus had a field trip planned. The field trip was you. - ME",
     "A car with its horn stuck is just a car asking for help. Help it. Flatten it. - ME",
-    "The gnome survived. The gnome always survives. - ME"
+    "The gnome survived. The gnome always survives. - ME",
+    "The beavers have a better work ethic than anyone at this plant. MANAGEMENT noticed. - ME",
+    "You broke the dam. The beavers have filed a complaint. It is very well built. - ME",
+    "The beavers are not part of the promotion. They just showed up. Like you. - ME",
+    "The pond was not on the map. The beavers did not ask. - ME",
+    "A beaver slapped its tail at me once. I think about it every day. - ME"
   ],
   "_grounds": "The tank's own map, the proving grounds. secs = how long until you burst, for 1, 2 and 3 bottles. brief = the cap before the run. list = the smash list there (locked: true = it only counts after the bunker). words = what is shouted when something goes, as [big line, small line]. shop = the same for the gas station's shop. gate = when the tank tries the quarry. pool = what the cap writer says on the results.",
   "grounds": {
@@ -159,6 +164,8 @@
     { "id": "speeding", "area": "street", "cap": "40 IN A 25. / DO IT.", "list": "40 MPH ON THE STREET", "on": "speed:street", "how": "most", "n": 40 },
     { "id": "picket", "area": "street", "cap": "I HATE / THAT FENCE. / THE WHITE / ONE.", "list": "FLATTEN 3 PICKET PANELS", "on": "smash:picket", "n": 3 },
     { "id": "creek", "area": "woods", "cap": "JUMP THE / CREEK.", "list": "JUMP THE CREEK", "on": "over:creek" },
+    { "id": "dam", "area": "woods", "cap": "BREAK THE / BEAVER DAM.", "list": "BREAK THE BEAVER DAM", "on": "dam" },
+    { "id": "beaverpond", "area": "woods", "cap": "DRIVE / ACROSS THE / BEAVER POND.", "list": "DRIVE ACROSS THE BEAVER POND", "on": "pond:cross" },
     { "id": "saplings", "area": "woods", "cap": "SNAP 5 / SAPLINGS. / SORRY / TREES.", "list": "SNAP 5 SAPLINGS", "on": "smash:sapling", "n": 5 },
     { "id": "bigberm", "area": "woods", "cap": "RIDE THE / BIG BERM.", "list": "RIDE THE BIG WOODS BERM", "on": "berm:big left" },
     { "id": "berms", "area": "woods", "cap": "3 BERMS. / DIFFERENT / ONES. I'M / COUNTING.", "list": "RIDE 3 DIFFERENT BERMS", "on": "berm", "how": "each", "n": 3 },

@@ -54,7 +54,7 @@ export function createDrive(T, world, on = {}) {
   function step(dt, inp) {
     let fx = Math.sin(s.yaw), fz = Math.cos(s.yaw), rx = -fz, rz = fx;
     let vf = s.vx * fx + s.vz * fz, vl = s.vx * rx + s.vz * rz;
-    const boost = inp.dead ? 0 : inp.boost || 0, speed = Math.hypot(s.vx, s.vz), base = T.engine.topSpeed, top = base * (1 + T.turbo.speed * boost), pull = T.engine.accel * (1 + T.turbo.power * boost);
+    const vf0 = vf, vl0 = vl, boost = inp.dead ? 0 : inp.boost || 0, speed = Math.hypot(s.vx, s.vz), base = T.engine.topSpeed, top = base * (1 + T.turbo.speed * boost), pull = T.engine.accel * (1 + T.turbo.power * boost);
     s.surf = world.surfAt(s.x, s.z); s.rearSurf = world.surfAt(s.x + fx * REAR, s.z + fz * REAR);
     // ---- a berm: the bank under the wheels pushes the kart round the corner
     const B = !s.air && world.bermAt ? world.bermAt(s.x, s.z) : null, bk = B ? B.k : 0, riding = bk > 0.3 && speed > 5;
@@ -148,6 +148,11 @@ export function createDrive(T, world, on = {}) {
     s.longAcc = lerp(s.longAcc, s.air ? 0 : clamp((vf - vfWas) / dt, -25, 25), ease(12, dt));
     s.slide = s.air ? 0 : Math.abs(vl) + Math.max(0, Math.abs(s.rearSpeed - vf) - 1) * 0.55;
 
+    // ---- deep water (the beavers' pond): it hauls the kart down, and past about 0.6 m the kart floats: for a couple of seconds
+    // nothing you do does much, and it turns slowly round. Then it finds something to push against and paddles out
+    const wet = !s.air && world.wet ? world.wet(s.x, s.z) : 0; s.wet = wet; if (wet > 0.15) { const k = clamp((wet - 0.15) / 0.45, 0, 1); vf *= Math.exp(-(0.25 + 0.95 * k) * dt); vl *= Math.exp(-0.7 * k * dt); }
+    if (wet > 0.62 && !s.swum) { s.swum = true; s.afloat = 2.1; s.whirl = Math.abs(s.w) > 0.2 ? Math.sign(s.w) : s.x % 0.2 > 0.1 ? 1 : -1; on.float?.(); } else if (wet < 0.45) { s.swum = false; s.afloat = 0; }
+    if (s.afloat > 0) { s.afloat -= dt; const q = clamp(s.afloat / 0.4, 0, 1) * 0.86; vf = lerp(vf, vf0 * Math.exp(-0.45 * dt), q); vl = lerp(vl, vl0 * Math.exp(-0.45 * dt), q); const go = Math.hypot(vf, vl); if (go > speed && go > 0.5) { vf *= Math.max(0.5, speed) / go; vl *= Math.max(0.5, speed) / go; } s.w = lerp(s.w, s.whirl * 0.95, ease(3.2 * q, dt)); s.rv += Math.sin(s.afloat * 5) * 1.4 * dt; }
     s.vx = fx * vf + rx * vl; s.vz = fz * vf + rz * vl;
     s.yaw -= s.w * dt;
     s.x += s.vx * dt; s.z += s.vz * dt;

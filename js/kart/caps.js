@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { rng } from './mesh.js';
 import * as W from './world.js';
 import * as N from './north.js';
+import { P, wet } from './pond.js';
 
 export const BRANDS = ['cola', 'mini', 'energy', 'decaf', 'golden', 'warm', 'rusty', 'twist', 'diet', 'dioko-kola'];
 export const BRAND_COLOR = { cola: '#d9342b', mini: '#ff4fa0', energy: '#8dde1f', decaf: '#8f7ad6', golden: '#ffc81e', warm: '#e58a3c', rusty: '#b0672f', twist: '#2fa8c9', diet: '#e9e4da', 'dioko-kola': '#c81f2d' };
@@ -73,11 +74,11 @@ export async function buildCaps(scene, { phone }) {
   const mat = new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide });
   mat.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aTile; attribute float aLin;').replace('#include <uv_vertex>', '#include <uv_vertex>\n{ vec2 t = aTile; vMapUv = vec2((t.x + (aLin > 0.5 ? 1.0 - uv.x : uv.x)) / 4.0, 1.0 - (t.y + 1.0 - uv.y) / 3.0); }'); sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * 0.34;\n#include <opaque_fragment>'); };
   const im = new THREE.InstancedMesh(geo, mat, MAX); im.frustumCulled = false; im.castShadow = !phone; scene.add(im);
-  const M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(); let time = 0; const far = phone ? 55 : 80;
+  const M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(); let time = 0, sea = -9; const far = phone ? 55 : 80;
   function reset(found = []) { for (const c of list) { c.got = c.gold && found.includes(c.id); c.pop = 0; } }
   // draw the near ones; hand back any the kart has just driven through
   function update(dt, d, cam, on) {
-    time += dt; let n = 0; const hit = [];
+    time += dt; let n = 0; const hit = []; if (Math.abs(P.level - sea) > 0.03) { sea = P.level; for (const c of list) if (c.x > 8 && c.x < 42 && c.z < -38 && c.z > -72) { c.dry ??= c.y; c.y = Math.max(c.dry, wet(c.x, c.z) > 0.05 ? sea + 0.45 : -9); } }          // (the beavers' pond: they float up with it)
     for (const [i, c] of list.entries()) {
       if (c.got && !(c.pop > 0)) continue; const dx = c.x - cam.x, dz = c.z - cam.z; if (dx * dx + dz * dz > far * far) continue;
       if (on && !c.got) { const ax = c.x - d.x, az = c.z - d.z, ay = c.y - (d.y + 0.55), r = (c.gold ? 1.95 : 1.35) + (d.tank ? 2.6 : d.big ? 1.15 : 0); if (ax * ax + az * az < r * r && ay > -1.5 && ay < (c.gold ? 1.9 : 1.6) + (d.tank ? 2.2 : d.big ? 1.7 : 0)) { c.got = true; c.pop = 0.16; hit.push(c); } }
