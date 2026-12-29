@@ -1,6 +1,7 @@
 // Go-kart test: every number that shapes how the kart drives, and the tuning panel (Tab) that changes them live.
 // The panel's Save button writes them to config/go-kart.json (through serve.js); the page reads that file when it loads.
 import GUI from 'lil-gui';
+import { CRUSH } from './crush.js';
 
 export const DEFAULTS = {
   engine: {
@@ -152,6 +153,8 @@ export const DEFAULTS = {
   radio: { on: true, volume: 1.0, duck: 0.4 },      // the boombox: its volume (1 = as in the main game), how far it drops under the turbo
   life: { deer: true, squirrels: true, birds: true, bear: true, bearEvery: 90, bearSpeed: 9.2, bearRun: 14 },      // bearEvery = seconds between bears, about (sooner in the woods, none in the quarry); bearRun = how long it keeps after you
   hood: { traffic: 8, speed: 8.5, dog: true, dogEvery: 75, dogSpeed: 11.5, dogRun: 13, cats: 4, jets: true, jetsEvery: 55, sound: 1 },      // the neighborhood. traffic = how many cars drive about (fewer on a phone), speed = how fast (m/s); dogEvery, jetsEvery = seconds between them, about; dogRun = how long it keeps after you
+  // how cars give way (crush.js). The first four: how strong that kind of zone is. hold: how long a hard one stands under a truck's wheel, in seconds; tank: how much of that it stands under the tank. Then how thick the pancake is, how high the engine stays, and how far a frame bends before its window goes
+  crush: { ...CRUSH },
   beavers: { on: true, chew: 1, build: 1, rise: 1 },      // the two on the creek: how fast they chew, how fast the dam grows (1 = a stage every 40 s), how high the pond rises (1 = 0.66 m above the creek)
   wash: { dry: 110, rate: 1 },          // mud: seconds of driving until a filthy one has lost nearly all of it by itself (0 = never), and how fast the sprinkler and the tunnels wash it off
   rival: { on: true, visits: 0.6, stay: 80, speed: 1, aggression: 0.5, mistakes: 0.5, engine: 0.8, voice: 1 },      // DIOKO-KRUSHER. speed = x the other truck's; aggression = how often he comes for you; mistakes = how often he makes one
@@ -250,6 +253,8 @@ export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onSk
   const tc = f('TRAFFIC'), KINDS = { 'Hatchback': 'hatch', 'Sedan': 'sedan', 'Wood-panel wagon': 'wagon', 'Pickup': 'pickup', 'Delivery van': 'dvan', 'Passenger van': 'pvan', 'School bus': 'bus', 'RV': 'rv' };
   for (const [name, type] of Object.entries(KINDS)) tc.add({ go: () => car?.spawn(type) }, 'go').name(`Put a ${name.toLowerCase().replace('rv', 'RV')} in front of me`);
   ['INTACT', 'HIT', 'CRUSHED', 'FLATTENED'].forEach((name, n) => tc.add({ go: () => car?.stage(n) }, 'go').name(`Nearest car: ${name}`));
+  { let slow = null; tc.add({ go: () => car?.nose() }, 'go').name('Put a sedan in front of me, nose first'); slow = tc.add({ go: () => slow.name(car?.slow() ? 'Slow motion: ON (press for normal speed)' : 'Slow motion: OFF (press for a quarter speed)') }, 'go').name('Slow motion: OFF (press for a quarter speed)'); }
+  { const z = tc.addFolder('How cars give way'), C = T.crush; for (const [k, a, b, n] of [['soft', 0.2, 3, 'Strength: trunks, beds, walls'], ['engine', 0, 4, 'Strength: engine block'], ['pillar', 0, 4, 'Strength: roof pillars'], ['axle', 0, 4, 'Strength: axles'], ['hold', 0, 1.2, 'How long hard zones hold (s)'], ['tank', 0.05, 1, 'The tank: share of that hold'], ['frame', 0.15, 0.6, 'Flattened height: cars (m)'], ['frameBig', 0.2, 0.9, 'Flattened height: bus and RV (m)'], ['block', 0.3, 0.7, 'Lowest an engine goes (m)'], ['glass', 0.02, 0.4, 'How far a frame bends before the window bursts (m)']]) z.add(C, k, a, b, 0.01).name(n); z.close(); }
   tc.add({ go: () => car?.near('burst') }, 'go').name('Burst the RV now'); tc.add({ go: () => car?.near('through') }, 'go').name('Drive through the RV now'); tc.add({ go: () => car?.sweep() }, 'go').name('Sweep up the loose parts');
   const bv = f('BEAVERS'); ['A FEW STICKS', 'A LOW WALL', 'A SOLID DAM', 'A BIG DAM'].forEach((name, n) => bv.add({ go: () => beaver?.stage(n + 1) }, 'go').name(`Dam, stage ${n + 1}: ${name}`)); bv.add({ go: () => beaver?.smash() }, 'go').name('Break the dam now'); bv.add({ go: () => beaver?.drop() }, 'go').name('Drop a tree now'); bv.add({ go: () => beaver?.slap() }, 'go').name('Tail slap now'); bv.add({ go: () => beaver?.visit() }, 'go').name('Take me there');
   bv.add(T.beavers, 'chew', 0.2, 12, 0.1).name('How fast they chew'); bv.add(T.beavers, 'build', 0, 12, 0.1).name('How fast the dam grows'); bv.add(T.beavers, 'rise', 0.3, 1.2, 0.01).name('How high the pond rises'); bv.add(T.beavers, 'on').name('Beavers');

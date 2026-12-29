@@ -33,7 +33,7 @@ export function createTruck(T, world, on, s) {
   // how high a wheel's middle must be to roll over what is under it: ground, rocks, a car
   function under(q, fx, fz, i) {
     let h = -99; q.on = null; q.slope = 0; q.rock = 0; world.collide(q.x, q.z, R * 0.9, near); const rocks = near.filter((c) => c.kind === 'rock' && c.c?.r < 0.95);
-    for (const [a, up] of ROUND) { const x = q.x + fx * a, z = q.z + fz * a; let g = world.heightAt(x, z); for (const c of rocks) { const d2 = (x - c.c.x) ** 2 + (z - c.c.z) ** 2, r2 = c.c.r * c.c.r; if (d2 < r2) g += Math.sqrt(r2 - d2) * 0.6; } h = Math.max(h, g + up); if (q.car) { const t = q.car.top(x, z); if (t !== null) h = Math.max(h, t + up); } }
+    for (const [a, up] of ROUND) { const x = q.x + fx * a, z = q.z + fz * a; let g = world.heightAt(x, z); for (const c of rocks) { const d2 = (x - c.c.x) ** 2 + (z - c.c.z) ** 2, r2 = c.c.r * c.c.r; if (d2 < r2) g += Math.sqrt(r2 - d2) * 0.6; } h = Math.max(h, g + up); if (q.car) { const t = q.car.top(x, z, 0.66); if (t !== null) h = Math.max(h, t + up); } }
     if (rb?.any && rb.round(i, q.x, q.z, 1)) for (const [a, up, steep] of CLAW) for (const v of [-0.26, 0.26]) { const t = rb.top(i, q.x + fx * a + fz * v, q.z + fz * a - fx * v) + up; if (t > h + 0.02) { h = t; q.on = rb.at; q.slope = steep; } }
     return h;
   }
@@ -97,7 +97,7 @@ export function createTruck(T, world, on, s) {
     if (loft) { cog(c1); s.x += c0.x - c1.x; s.y += c0.y - c1.y; s.z += c0.z - c1.z; if (s.airTime > 0.02) { s.spinP += s.pv * dt; s.spinR += s.rv * dt; } } hubs(); const upright = dirY > 0.32 || s.noFlip; fx = Math.sin(s.yaw); fz = Math.cos(s.yaw);
     const k = 64 / (Math.max(0.2, C.softness) * Math.sqrt(W)), c = 2 * C.damping * Math.sqrt(k), up = 0.5 * C.travel, down = Math.min(0.62 * C.travel, G / k * 1.5), was = feet; let az = -G, ap = 0, ar = 0, n = 0, bottom = 0, lift = 0, onIt = 0, jolt = 0;
     W4.forEach((q, i) => {
-      const [lx, lz] = POS[i], g = under(q, fx, fz, i), old = q.g; q.g = Math.min(g, Math.max(old, q.y + q.trav * dirY - 0.02) + (q.on ? 2.6 + 0.45 * Math.abs(s.vf) : q.car?.S.big ? 2.2 : q.car && q.car.S.roof > 1.7 ? 4 : 11) * dt); if (g < q.g) q.g = g;
+      const [lx, lz] = POS[i], g = under(q, fx, fz, i), old = q.g; q.g = Math.min(g, Math.max(old, q.y + q.trav * dirY - 0.02) + (q.on ? 2.6 + 0.45 * Math.abs(s.vf) : q.car ? 2.8 + 0.12 * Math.abs(s.vf) : 11) * dt); if (g < q.g) q.g = g; q.wall = q.car ? g - q.g : 0;
       const comp = (q.g - q.y) / Math.max(0.5, dirY); q.hit = upright && comp > -down; q.surf = world.surfAt(q.x, q.z);
       if (q.hit) {
         const cv = clamp((comp - q.comp) / dt, -9, 9); q.cv += (cv - q.cv) * ease(110, dt); let F = G + k * comp + c * q.cv; const over = comp - up;
@@ -147,6 +147,8 @@ export function createTruck(T, world, on, s) {
     }
     s.over = down1 ? s.over + dt : upright && n ? Math.max(0, s.over - dt * 3) : s.over > 0 ? s.over + dt : 0;
     s.vy += az * dt; s.pv += ap * dt; s.rv += ar * dt;
+    // (a car folding under it soaks up the kick: it climbs and drops, it is not thrown)
+    if (W4.some((q) => q.car && q.hit)) { const soak = (v, most) => (Math.abs(v) > most ? v - (v - Math.sign(v) * most) * ease(16, dt) : v); if (s.vy > 0) s.vy = soak(s.vy, 1.7); s.pv = soak(s.pv, 1.1); s.rv = soak(s.rv, 0.9); }
     { const flatA = Math.abs(flat), P1 = Math.max(1.05, flatA + 0.35), hard = s.noFlip; if (n || hard) { if (Math.abs(s.pitch) > 3.3 || Math.abs(s.roll) > 2) { s.pitch = wrap(s.pitch); s.roll = wrap(s.roll); if (Math.cos(s.pitch) < 0 && Math.cos(s.roll) < 0) { s.pitch = wrap(Math.PI - s.pitch); s.roll = wrap(s.roll - Math.PI); s.yaw += Math.PI; s.pv *= -1; } }
       if (Math.abs(s.pitch) > P1) { s.pitch = hard ? Math.sign(s.pitch) * P1 : s.pitch - Math.sign(s.pitch) * Math.min(Math.abs(s.pitch) - P1, 4 * dt); if (s.pitch * s.pv > 0) s.pv *= -0.1; } if (Math.abs(s.roll) > 0.62) { s.roll = hard ? Math.sign(s.roll) * 0.62 : s.roll - Math.sign(s.roll) * Math.min(Math.abs(s.roll) - 0.62, 4 * dt); if (s.roll * s.rv > 0) s.rv *= -0.1; } } }
     // where it would be standing if it were the right way up: what the cameras look at

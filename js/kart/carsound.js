@@ -7,7 +7,18 @@ const GLASS = n0('glass', 6), LONG = n0('car_crush_long', 3), SQUEAK = n0('squea
 export function buildCarSound({ sound, T }) {
   const sfx = sound.sfx, on = () => sound.context && sound.context.state === 'running' && T.sound.real, V = () => T.sound.hits, play = (what, volume, o) => sfx.play(what, { volume: volume * V(), ...o });
   let pings = 0, pingAt = 0;
+  // one car being driven over makes at most three noises at a time. A big one pushes out the oldest of them, a small one waits its turn
+  const crunching = (c, big) => { const l = c.noise = (c.noise || []).filter((v) => v && !v.over && v.left > 0.04); if (l.length > 2) { if (!big) return false; l.shift().stop(0.05); } return true; }, one = (c, big, what, volume, o) => { if (!crunching(c, big)) return null; const v = play(what, volume, { big, ...o }); if (v && !v.skipped) c.noise.push(v); return v; };
   return {
+    // crush.js: a soft part folds, a hard one takes the weight and groans, and then it gives. And each window as its frame bends
+    zone(what, c, at, o) {
+      if (!on()) { if (what === 'glass') sound.v8?.glass(); else if (what !== 'hold') sound.v8?.crush(what === 'give' && !o.light ? 0.95 : 0.35); return; } const low = o.big ? 0.82 : 1, id = c.n;
+      if (what === 'fold') one(c, false, ['trash_can_crush', 'car_crush_long_02'], 0.6, { position: at, rate: 1.12 * low, secs: 0.38, key: `fold${id}`, cooldown: 0.12 });
+      else if (what === 'hold') { c.groan = one(c, false, LONG, 0.7, { position: at, rate: 0.52 * low, secs: Math.min(0.9, 0.25 + o.secs) * 0.55, fade: 0.04, key: `groan${id}`, cooldown: 0.2 }); }
+      else if (what === 'glass') one(c, true, GLASS, 0.62, { position: at, rate: o.n ? 1.08 : 0.92, secs: 0.6, key: `pane${id}`, cooldown: 0.06 });
+      else if (o.light) one(c, true, 'trash_can_crush', 0.75, { position: at, rate: 0.82 * low, secs: 0.45, key: `fold${id}`, cooldown: 0.1 });
+      else { c.groan?.stop?.(0.05); c.groan = null; one(c, true, o.last ? ['car_crush_deep_01', 'crash_big_01'] : ['crash_mid_01', 'crash_mid_02', 'car_crush_deep_01'], 1.1, { position: at, rate: (o.last ? 0.9 : 1) * low, secs: 0.75, key: `give${id}`, cooldown: 0.08 }); one(c, true, 'crash_low_01', 0.9, { position: at, rate: 0.8 * low, secs: 0.35, key: `thud${id}`, cooldown: 0.08 }); sound.v8?.thud(o.big ? 0.9 : 0.7); }
+    },
     hit(at, v = 0.6) { if (!on()) return sound.v8?.crush(0.5); play(HIT, 0.75 + 0.35 * v, { position: at, big: true, key: 'carhit' }); play('trash_can_hit_02', 0.8, { position: at, rate: 0.72, key: 'carthump' }); play(GLASS, 0.5, { position: at, delay: 0.04, key: 'carglass' }); },
     crush(at) { if (!on()) { sound.v8?.crush(0.9); return sound.v8?.glass(); } play(['crash_big_01', 'crash_01'], 1.0, { position: at, big: true, key: 'carcrash' }); play(LONG, 1.05, { position: at, big: true, delay: 0.05, key: 'carcrush' }); play(GLASS, 0.6, { position: at, delay: 0.07, key: 'carglass' }); play('hiss_01', 0.4, { position: at, delay: 0.75, rate: 0.8, key: 'carsteam', cooldown: 1 }); },
     flat(at, big) { if (!on()) return sound.v8?.crush(1); play('car_crush_deep_01', 1.15, { position: at, big: true, rate: big ? 0.78 : 0.92, key: 'carflat' }); play('trash_can_crush', 0.85, { position: at, big: true, rate: big ? 0.6 : 0.74, delay: 0.09, secs: 0.8, key: 'carpan' }); play(GLASS, 0.45, { position: at, delay: 0.1, key: 'carglass' }); sound.v8?.thud(big ? 1 : 0.8); },

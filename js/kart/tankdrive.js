@@ -26,9 +26,10 @@ export function createTank(T, world, on, s) {
 
   // how high the ground is under a point, with the rocks, cars and wreckage lying on it. Fills in what it is standing on
   let over = null, on1 = null;
-  function under(x, z) {
+  // (x1, z1 = the same place, but under the hull and not the track: a small car goes between the tracks, and the belly is on it)
+  function under(x, z, x1, z1) {
     let g = world.heightAt(x, z); over = on1 = null; for (const c of rocks) { const d2 = (x - c.x) ** 2 + (z - c.z) ** 2, r2 = c.r * c.r; if (d2 < r2) g += Math.sqrt(r2 - d2) * 0.35; }
-    if (s.on1) for (const c of s.on1) { const t = c.top(x, z); if (t !== null && t > g) { g = t; over = c; } } if (rb?.any) { const t = rb.top(4, x, z); if (t > g + 0.02) { g = t; on1 = rb.at; } } return g;
+    if (s.on1) for (const c of s.on1) { let t = c.top(x, z); if (t === null && x1 !== undefined) { t = c.top(x1, z1, 0.3); if (t !== null) t -= 0.08; } if (t !== null && t > g) { g = t; over = c; } } if (rb?.any) { const t = rb.top(4, x, z); if (t > g + 0.02) { g = t; on1 = rb.at; } } return g;
   }
 
   function reset(p) {
@@ -70,7 +71,7 @@ export function createTank(T, world, on, s) {
     world.collide(s.x, s.z, 5.4, near); rocks.length = 0; for (const h of near) if (h.kind === 'rock' && h.c?.type === 'circle' && h.c.r < 1.25) rocks.push(h.c); if (rb?.any) rb.round(4, s.x, s.z, 5.4);
     const k = 80 * Math.max(0.1, C.stiffness) / W ** 0.3, c = 2 * C.damping * Math.sqrt(k), up = Math.max(0.05, C.travel), low = -up * 0.8, climb = Math.abs(vf) + Math.abs(half), sp = Math.sin(s.pitch), cr = Math.cos(s.roll), sr = Math.sin(s.roll); let az = -G, ap = 0, ar = 0, n = 0, bottom = 0, lift = 0, rub1 = 0, heavy = 0;
     const feel = (lx, lz, ly, j, sd) => {
-      const x = s.x + fz * lx * cr + fx * lz, z = s.z - fx * lx * cr + fz * lz, y = s.y + lx * sr + lz * sp + ly; let g = under(x, z);
+      const x = s.x + fz * lx * cr + fx * lz, z = s.z - fx * lx * cr + fz * lz, y = s.y + lx * sr + lz * sp + ly; let g = under(x, z, s.x + fz * lx * 0.42 + fx * lz, s.z - fx * lx * 0.42 + fz * lz);
       if (j >= 0) { const old = floor[sd][j]; if (g > old && touch[sd][j]) g = Math.min(g, old + (over || on1 ? 1.8 + 0.7 * climb : 1.5 + 1.1 * climb) * dt); floor[sd][j] = g; } const comp = g - y;          // (a round wheel rolls up a step, it does not jump up it)
       if (on1) { rub1 += j >= 0 ? 1 / 14 : 0; rb.grind(on1, 7, Math.sign(vf || 1) * 5, dt, fx, fz); if (comp > 0.12) heavy = Math.max(heavy, comp); } return comp;
     };

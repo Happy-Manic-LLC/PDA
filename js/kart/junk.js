@@ -16,7 +16,9 @@ import { cars as PARKED } from './valley.js';
 import { cars as HOOD, traffic as TRAFFIC } from './hood.js';
 import { cars as PROVING } from './grounds.js';
 import { R as RT, AX, AZ } from './truck.js';
+import { buildCrush } from './crush.js';
 
+const tri = (t) => Math.abs((((t % 1) + 1) % 1) - 0.5) * 4 - 1;          // up and down in straight lines: metal creases, it does not wave
 const NV = 3, P = PART, F = FLAG, AWAY = -9999, SPARE = NAMES.map((type) => ({ type, spare: true, x: 0, z: AWAY, yaw: 0 }));
 const SPOTS = [...OLD, ...SHOW, ...PARKED, ...HOOD, ...TRAFFIC, ...PROVING, ...SPARE];
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, rnd = (k = 1) => (Math.random() * 2 - 1) * k;
@@ -27,23 +29,25 @@ export function buildJunk(scene, { T, on = {}, phone = false }) {
   const mat = carMaterial(), hits = [], bits = buildCarBits(scene, { phone, on: { land: (...a) => on.land?.(...a), collect: (...a) => on.collect?.(...a) } }); let clock = 0;
   // ---------------------------------------------------------------- the shapes: up close, from far off, and the one that breaks
   const bake = (id, o) => { const B = carSkin(id, o), g = B.bake(); return { g, B }; }, KIND = {};
+  // which window each bit of glass is in: 0 = the windshield, 1 = the back one, then every side window, its left and its right
+  const panes = (id, o) => { const wins = TYPES[id].wins; for (let i = 0; i < o.n; i += 3) { const f = o.flag[i]; if (f === F.CRACK || f === F.SHIELD) { o.win.fill(0, i, i + 3); continue; } if (f !== F.GLASS && f !== F.SHARD) continue; const q = o.pos, j = i * 3, ax = q[j + 3] - q[j], ay = q[j + 4] - q[j + 1], az = q[j + 5] - q[j + 2], bx = q[j + 6] - q[j], by = q[j + 7] - q[j + 1], bz = q[j + 8] - q[j + 2], nx = Math.abs(ay * bz - az * by), nz = Math.abs(ax * by - ay * bx) + Math.abs(az * bx - ax * bz), x = (q[j] + q[j + 3] + q[j + 6]) / 3, z = (q[j + 2] + q[j + 5] + q[j + 8]) / 3; let w = z > 0 ? 0 : 1; if (nx > nz) { let best = 9; wins.forEach(([a, b], k) => { const e = Math.max(a - z, z - b); if (e < best) { best = e; w = 2 + k * 2 + (x > 0 ? 0 : 1); } }); } o.win.fill(w, i, i + 3); } };
   for (const id of NAMES) {
     const K = TYPES[id], step = phone ? 0.62 : 0.42, hi = bake(id, { step }), lo = bake(id, { lo: true }), count = SPOTS.filter((s) => s.type === id).length;
     // (the wheels turn and the bicycles wobble in the shader: aW says which corners, and round what)
     { const n = hi.B.k.length, a = new Float32Array(n * 2); for (let i = 0; i < n; i++) { const p = hi.B.g[i]; if (p >= P.W && p < P.W + 8) { a[i * 2] = K.wheels[(p - P.W) % 4][2]; a[i * 2 + 1] = K.wr; } else if (p === P.BIKE) { a[i * 2] = 1; a[i * 2 + 1] = -1; } } hi.g.setAttribute('aW', new THREE.BufferAttribute(a, 2)); }
     const inst = [hi, lo].map(({ g }) => { const paint = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute('iPaint', paint); const m = new THREE.InstancedMesh(g, mat, count); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; scene.add(m); return m; });
     // the breakable one, sorted by part, so a flapping door is one stretch of it
-    const cut = (o) => { const B = carSkin(id, o), g = B.bake(), n = B.k.length / 3, order = Array.from({ length: n }, (_, i) => i).sort((a, b) => B.g[a * 3] - B.g[b * 3] || a - b), out = { n: n * 3, pos: new Float32Array(n * 9), col: new Float32Array(n * 9), aP: new Float32Array(n * 3), part: new Uint8Array(n * 3), flag: new Uint8Array(n * 3), runs: [] }; const A = g.attributes; order.forEach((t, k) => { for (let v = 0; v < 3; v++) { const s = t * 3 + v, q = k * 3 + v; for (let j = 0; j < 3; j++) { out.pos[q * 3 + j] = A.position.array[s * 3 + j]; out.col[q * 3 + j] = A.color.array[s * 3 + j]; } out.aP[q] = A.aP.array[s]; out.part[q] = B.g[s]; out.flag[q] = B.f[s]; } }); for (let i = 0; i < out.n; i++) { const l = out.runs[out.runs.length - 1]; if (l && l.p === out.part[i]) l.b = i + 1; else out.runs.push({ p: out.part[i], a: i, b: i + 1 }); } g.dispose(); return out; };
+    const cut = (o) => { const B = carSkin(id, o), g = B.bake(), n = B.k.length / 3, order = Array.from({ length: n }, (_, i) => i).sort((a, b) => B.g[a * 3] - B.g[b * 3] || a - b), out = { n: n * 3, pos: new Float32Array(n * 9), col: new Float32Array(n * 9), aP: new Float32Array(n * 3), part: new Uint8Array(n * 3), flag: new Uint8Array(n * 3), win: new Uint8Array(n * 3).fill(255), runs: [] }; const A = g.attributes; order.forEach((t, k) => { for (let v = 0; v < 3; v++) { const s = t * 3 + v, q = k * 3 + v; for (let j = 0; j < 3; j++) { out.pos[q * 3 + j] = A.position.array[s * 3 + j]; out.col[q * 3 + j] = A.color.array[s * 3 + j]; } out.aP[q] = A.aP.array[s]; out.part[q] = B.g[s]; out.flag[q] = B.f[s]; } }); panes(id, out); for (let i = 0; i < out.n; i++) { const l = out.runs[out.runs.length - 1]; if (l && l.p === out.part[i]) l.b = i + 1; else out.runs.push({ p: out.part[i], a: i, b: i + 1 }); } g.dispose(); return out; };
     KIND[id] = { inst, wreck: cut({ step, wreck: true }), lo: cut({ lo: true }) };
   }
   // ---------------------------------------------------------------- the cars
   const list = SPOTS.map((spot, n) => {
     const S = TYPES[spot.type], { HL, HW, NU } = S; spot.bus = spot.type === 'bus'; spot.rv = spot.type === 'rv'; const Q = rng(90 + n), cells = NU * NV, soft = (k) => { const i = (k / NV) | 0; return S.REST[i] - S.BELT[i] > 0.08; };
     // how far it goes down: crushed, and flat
-    const half = Array.from({ length: cells }, (_, k) => (soft(k) ? S.roof * (S.rv ? 0.42 : S.bus ? 0.47 : 0.5) : S.REST[(k / NV) | 0] * 0.86) * (0.95 + Q() * 0.12)), least = Array.from({ length: cells }, (_, k) => Math.min(S.roof * 0.25, S.REST[(k / NV) | 0] * 0.42) * (0.9 + Q() * 0.24));
-    const c = { n, spot, S, paint: paintOf(spot, n), half, least, H: new Float32Array(cells), goal: new Float32Array(cells), m: new THREE.Matrix4(), q: new THREE.Quaternion(), near: null, afar: null, x: 0, y: 0, z: 0, yaw: 0, vis: false, C: new THREE.Color() }; c.C.set(c.paint);
+    const half = Array.from({ length: cells }, (_, k) => (soft(k) ? S.roof * (S.rv ? 0.42 : S.bus ? 0.47 : 0.5) : S.REST[(k / NV) | 0] * 0.86) * (0.95 + Q() * 0.12));
+    const c = { n, spot, S, paint: paintOf(spot, n), half, H: new Float32Array(cells), goal: new Float32Array(cells), m: new THREE.Matrix4(), q: new THREE.Quaternion(), near: null, afar: null, x: 0, y: 0, z: 0, yaw: 0, vis: false, C: new THREE.Color() }; c.C.set(c.paint);
     // the height of its top at a point, or null beside it. (A tyre is wide: it finds the edge a little before its middle does)
-    c.top = (x, z) => { const dx = x - c.x, dz = z - c.z, u = dx * c.s + dz * c.c, v = dx * c.c - dz * c.s; if (Math.abs(u) > HL + 0.02 || Math.abs(v) > HW + 0.5) return null; return c.y + tall(c, u, clamp(v, -HW, HW)) + (c.bend ? Math.abs(u) * Math.sin(c.bend) : 0); };
+    c.top = (x, z, side = 0.5) => { const dx = x - c.x, dz = z - c.z, u = dx * c.s + dz * c.c, v = dx * c.c - dz * c.s; if (Math.abs(u) > HL + 0.02 || Math.abs(v) > HW + side) return null; return c.y + tall(c, u, clamp(v, -HW, HW)) + (c.bend ? Math.abs(u) * Math.sin(c.bend) : 0); };
     return c;
   });
   const tall = (c, u, v) => { const { HL, DU, HW, NU } = c.S, a = clamp((u + HL) / DU, 0, NU - 1.001), b = clamp((v + HW) / HW, 0, NV - 1.001), i = a | 0, j = b | 0, s = a - i, t = b - j, k = i * NV + j, H = c.H; return (H[k] * (1 - t) + H[k + 1] * t) * (1 - s) + (H[k + NV] * (1 - t) + H[k + NV + 1] * t) * s; };
@@ -61,7 +65,12 @@ export function buildJunk(scene, { T, on = {}, phone = false }) {
     const S = c.S, { HL, HW, DU, NU, REST, BELT } = S, u = clamp((z + HL) / DU, 0, NU - 1.001), i = u | 0, f = u - i, r0 = REST[i] * (1 - f) + REST[i + 1] * f, b0 = BELT[i] * (1 - f) + BELT[i + 1] * f, h = tall(c, z, clamp(x, -HW, HW)), k = clamp((r0 - h) / (r0 * 0.75)), e = Math.abs(x) / HW;
     for (const D of c.dents) if (D.e) { const w = Math.exp(-(((x - D.x) / D.r) ** 2)) * clamp((D.e * z - HL + 1.1) / 1.1); z -= D.e * D.by * w; } else if (x * D.s > 0) { const w = Math.exp(-(((z - D.z) / D.r) ** 2) - ((y - 0.62) / (S.big ? 1.1 : 0.62)) ** 2) * e * e; x -= D.s * D.by * w; y -= 0.05 * w; }
     const k0 = h / r0, b1 = Math.min(b0, 1.35 * k0 * b0, h - (r0 - b0) * k0 * 0.35), over = r0 - b0 > 0.03; let q = over ? (y <= b0 ? y * b1 / b0 : b1 + (y - b0) * (h - b1) / (r0 - b0)) : y * h / r0;
-    if (k > 0.02) { const a = Math.sin(x * 7.3 + z * 5.1 + c.n) * Math.sin(z * 8.7 - x * 4.3 + y * 5), b = Math.sin(z * 4.1 + c.n * 2) * Math.sin(y * 9 + z * 2.3), lay = Math.abs((y * 3.1 + 0.2 * Math.sin(z * 2 + c.n)) % 1 - 0.5) * 2 - 0.5; q += a * 0.075 * k * clamp(y * 1.4); x = x * (1 + 0.15 * k * k) + Math.sign(x) * e * lay * 0.16 * k * k + b * 0.05 * k; z = z * (1 + 0.035 * k * k) + a * 0.07 * k; }
+    if (k > 0.015) {                                                    // in straight creases: slanting ones across the skin, the sides folded like a paper bag and pushed out at the belt, the roof in a V
+      const n = c.n * 0.37, a = tri(z * 0.95 + x * 0.8 + n), b = tri(z * 1.7 - x * 1.1 + y * 0.4 + n * 2), lay = tri(y * 2.3 + 0.25 * tri(z * 0.7 + n)), k2 = k * k, mid = 4 * k * (1 - k), out = clamp(1 - Math.abs(y - b0) / (b0 * 0.8));
+      q += (a * 0.075 + b * 0.05) * Math.min(1, k * 2.2) * clamp(y * 1.4) * (S.big ? 1.5 : 1) * Math.min(1, h * 2);
+      if (over && y > b0) { const m = clamp(k * 4) * clamp((0.85 - k) * 3) * (y - b0) / (r0 - b0); q -= m * ((1 - e) * 0.2 + 0.1 * (1 + tri(z * (S.big ? 0.42 : 0.62) + n))) * (S.big ? 1.5 : 1); }
+      x = x * (1 + 0.1 * k2) + Math.sign(x) * e * (0.13 * mid * out + 0.05 * Math.min(1, k * 5) + lay * 0.15 * k2 + b * 0.05 * k); z = z * (1 + 0.03 * k2) + a * 0.06 * k * (1 - 0.5 * e);
+    }
     ox = x; oy = Math.max(0.02, q); oz = z;
     if (c.bend) { const s = Math.sin(c.bend), w = Math.cos(c.bend), zz = oz; oz = zz * w - Math.sign(zz) * Math.min(Math.abs(zz), oy) * s; oy = oy * w + Math.abs(zz) * s; }          // (broken in the middle, both ends in the air)
   }
@@ -78,12 +87,12 @@ export function buildJunk(scene, { T, on = {}, phone = false }) {
   }
   // some = only these parts (the ones that are moving); all of it without
   function fold(c, b, some) {
-    const K = b.K, S = c.S, D = c.part, pos = b.pos, nor = b.nor, src = K.pos, hoodL = Math.max(0.2, S.HL - S.z1), hide = new Uint8Array(12); hide[F.CRACK] = D.crack && !D.glass ? 0 : 1; hide[F.SHARD] = D.glass ? 0 : 1; hide[F.BAY] = D.hood || c.gone & (1 << P.HOOD) ? 0 : 1; const sag = c.through ? 1 : 0;
+    const K = b.K, S = c.S, D = c.part, pos = b.pos, nor = b.nor, src = K.pos, hoodL = Math.max(0.2, S.HL - S.z1), hide = new Uint8Array(12); hide[F.CRACK] = D.crack ? 0 : 1; const win = K.win, lost = D.glass ? -1 : c.win; hide[F.BAY] = D.hood || c.gone & (1 << P.HOOD) ? 0 : 1; const sag = c.through ? 1 : 0;
     for (const r of K.runs) {
       if (some && !some.includes(r.p)) continue; const t = plan(c, r.p), wheel = r.p >= P.W && r.p < P.W + 8, rigid = wheel || r.p === P.BF || r.p === P.BR, hood = r.p === P.HOOD && D.hood && !(c.gone & (1 << P.HOOD)), star = r.p === P.HL || r.p === P.HR ? D.lamp[r.p === P.HL ? 0 : 1] : 0, cloth = t === 'cloth', bike = r.p === P.BIKE;
       for (let i = r.a; i < r.b; i++) {
         const j = i * 3, f = K.flag[i]; let x = src[j], y = src[j + 1], z = src[j + 2];
-        if (t === false || hide[f] || (f === F.STAR && !star) || (f === F.HOLE && !(x > 0 ? D.door[0] || c.gone & (1 << P.DOORL) : D.door[1] || c.gone & (1 << P.DOORR))) || (sag && r.p === P.IN && Math.abs(z + 0.3) < 1.5 && y > 0.75)) { pos[j] = 0; pos[j + 1] = 0.3; pos[j + 2] = 0; continue; }
+        if (t === false || hide[f] || (win[i] < 255 && (f === F.SHARD ? !(lost & (1 << win[i])) : f === F.CRACK && lost & 1)) || (f === F.STAR && !star) || (f === F.HOLE && !(x > 0 ? D.door[0] || c.gone & (1 << P.DOORL) : D.door[1] || c.gone & (1 << P.DOORR))) || (sag && r.p === P.IN && Math.abs(z + 0.3) < 1.5 && y > 0.75)) { pos[j] = 0; pos[j + 1] = 0.3; pos[j + 2] = 0; continue; }
         if (cloth) { const o = (S.roof - 0.16 - y) * (0.55 + 0.45 * Math.sin(c.flap * 9 + z * 1.7)); x += o * 0.8; y += o * 0.5; } if (bike) { const o = Math.sin(c.spin * 0.9) * 0.05; x += o * (y - 0.5); y += Math.abs(o) * 0.4; }
         if (rigid) { ox = x; oy = y; oz = z; if (!wheel && !(t && t[5])) { bent(c, x, y, z); } } else bent(c, x, y, z);
         if (hood) { const q = clamp((z - S.z1) / hoodL); oy += (q < 0.42 ? q / 0.42 : 1 - (q - 0.42) / 0.58 * 0.62) * (S.big ? 0.3 : 0.36) * (1 - 0.18 * (x / S.HW) ** 2) + x * 0.07; oz -= q * 0.1; }
@@ -97,7 +106,7 @@ export function buildJunk(scene, { T, on = {}, phone = false }) {
   // its colours: the paint, the holes where the glass was, soot, and lamps that are on
   function dye(c, b, blink = false) {
     const K = b.K, a = b.g.attributes.color.array, D = c.part, { r, g, b: bl } = c.C; for (let i = 0; i < K.n; i++) {
-      const j = i * 3, f = K.flag[i], p = K.aP[i]; let R = K.col[j] + p * r, G = K.col[j + 1] + p * g, B = K.col[j + 2] + p * bl; if (D.glass && (f === F.GLASS || f === F.SHIELD)) { R = 0.008; G = 0.008; B = 0.009; } else if (f === F.LAMP && D.lamp[K.part[i] === P.HL ? 0 : 1]) { R *= 0.22; G *= 0.22; B *= 0.24; } else if (f === F.HAZ) { const q = blink ? 2.6 : 0.55; R *= q; G *= q; B *= q; }
+      const j = i * 3, f = K.flag[i], p = K.aP[i]; let R = K.col[j] + p * r, G = K.col[j + 1] + p * g, B = K.col[j + 2] + p * bl; if ((f === F.GLASS || f === F.SHIELD) && (D.glass || c.win & (1 << K.win[i]))) { R = 0.008; G = 0.008; B = 0.009; } else if (f === F.LAMP && D.lamp[K.part[i] === P.HL ? 0 : 1]) { R *= 0.22; G *= 0.22; B *= 0.24; } else if (f === F.HAZ) { const q = blink ? 2.6 : 0.55; R *= q; G *= q; B *= q; }
       if (c.char && f !== F.SHARD) { const q = 0.1 + 0.16 * Math.abs(Math.sin(K.pos[j] * 5 + K.pos[j + 2] * 3)); R = R * q + 0.012; G = G * q + 0.01; B = B * q + 0.009; } a[j] = R; a[j + 1] = G; a[j + 2] = B;
     } b.g.attributes.color.needsUpdate = true;
   }
@@ -108,8 +117,8 @@ export function buildJunk(scene, { T, on = {}, phone = false }) {
 
   // one of them as good as new, where it started
   function mend(c) {
-    Object.assign(c, { x: c.spot.x, z: c.spot.z, yaw: c.spot.yaw, vx: 0, vz: 0, w: 0, tip: 0, tipV: 0, jam: [0, 0], by: null, done: false, awake: false, cool: 0, flip: 0, flipV: 0, over: 0, hop: 0, hopV: 0, burn: 0, char: false, shots: 0, shells: 0, bend: 0, bendTo: 0, stage: 0, knocks: 0, met: -9, dents: [], gone: 0, squash: 0, burst: [0, 0], through: null, thru: null, packed: 0, drip: 0, steam: 0, haz: false, spin: Math.random() * 6, flap: 0, fell: 0, folded: false, dirty: false, told: false, rode: false, pass: 0, wave: false, part: { door: [0, 0], bump: [0, 0], wheel: [0, 0, 0, 0], lamp: [0, 0], crack: 0, glass: 0, hood: 0 } });
-    for (let k = 0; k < c.H.length; k++) c.H[k] = c.S.REST[(k / NV) | 0]; lose(c); turn(c); stand(c); show(c);
+    Object.assign(c, { dead: false, x: c.spot.x, z: c.spot.z, yaw: c.spot.yaw, vx: 0, vz: 0, w: 0, tip: 0, tipV: 0, jam: [0, 0], by: null, done: false, awake: false, cool: 0, flip: 0, flipV: 0, over: 0, hop: 0, hopV: 0, burn: 0, char: false, shots: 0, shells: 0, bend: 0, bendTo: 0, stage: 0, knocks: 0, met: -9, dents: [], gone: 0, squash: 0, burst: [0, 0], through: null, thru: null, packed: 0, drip: 0, steam: 0, haz: false, spin: Math.random() * 6, flap: 0, fell: 0, folded: false, dirty: false, told: false, rode: false, pass: 0, wave: false, part: { door: [0, 0], bump: [0, 0], wheel: [0, 0, 0, 0], lamp: [0, 0], crack: 0, glass: 0, hood: 0 } });
+    for (let k = 0; k < c.H.length; k++) c.H[k] = c.S.REST[(k / NV) | 0]; c.goal.set(c.H); crush.fresh(c, rng(190 + c.n)); lose(c); turn(c); stand(c); show(c);
   }
   function restore() { bits.clear(); for (const c of list) mend(c); }
   // somebody is driving it (traffic.js): here, pointing there, leaning so much
@@ -131,18 +140,37 @@ export function buildJunk(scene, { T, on = {}, phone = false }) {
   function local(c, x, z) { const dx = x - c.x, dz = z - c.z; return [dx * c.c - dz * c.s, dx * c.s + dz * c.c]; }
   function dent(c, x, z, by) { const [u, w] = local(c, x, z), { HL, HW } = c.S, end = Math.abs(w) / HL > Math.abs(u) / HW + 0.02; if (c.dents.length >= 6) c.dents.shift(); c.dents.push(end ? { e: Math.sign(w), x: clamp(u, -HW * 0.7, HW * 0.7), r: HW * 0.75, by: Math.min(0.55, by) } : { e: 0, s: Math.sign(u) || 1, z: clamp(w, -HL + 0.5, HL - 0.5), r: c.S.big ? 1.25 : 0.72, by: Math.min(c.S.big ? 0.6 : 0.42, by) }); mark(c); return [end ? Math.sign(u) || 1 : Math.sign(u) || 1, Math.sign(w) || 1, end]; }
   function sink(c, to, secs) { for (let k = 0; k < c.H.length; k++) c.goal[k] = Math.min(c.H[k], to[k]); c.squash = secs; c.dirty = c.folded = true; }
+  // hit hard enough to be CRUSHED without anything driving over it: the two zones nearest the blow give a step, the rest only buckle
+  function cave(c, w, many = 2) {
+    const mid = (Z) => (Math.max(-c.S.HL, Z.o.a) + Math.min(c.S.HL, Z.o.b)) / 2, l = c.Z.slice().sort((a, b) => Math.abs(mid(a) - w) - Math.abs(mid(b) - w)); l.slice(0, many).forEach((Z) => { if (!Z.l && (Z.o.kind !== 'soft' || c.S.big)) Z.l = 1; if (Z.l >= Z.o.holds.length) Z.given = true; });
+    for (const Z of c.Z) for (const i of Z.o.rows) for (let j = 0; j < NV; j++) { const k = i * NV + j; c.goal[k] = Math.min(c.H[k], c.caps[Math.min(2, Z.l)][k]); } c.squash = 0.12; c.dirty = c.folded = true;
+  }
+  // a zone has given a step: what comes off it. (Nothing at the far end moves until the wheel gets there)
+  function gave(c, Z, d, last, early) {
+    const S = c.S, D = c.part, v = { x: d?.vx || 0, z: d?.vz || 0 }, end = Z.o.n === c.Z.length - 1; D.crack = 1; if (early) return mark(c, true); c.awake = true; if (Z.o.kind !== 'soft') c.dead = true;
+    if (Z.o.kind === 'pillar' && Z.l === 1) for (const k of [0, 1]) { const s = k ? -1 : 1, i = shut(c, s); if (i >= 0 && !D.door[i]) D.door[i] = 0.1 + Math.random() * 0.16; if (Z.o.b > 0.2 && !(c.gone & (1 << (P.MIRL + k)))) { c.gone |= 1 << (P.MIRL + k); off(c, 'mirror', s, v, 2.4, 2); } }
+    if (Z.o.kind === 'pillar' && last && Z.o.b > 0.2) { const s = Math.random() < 0.5 ? 1 : -1, i = shut(c, s); if (i >= 0 && !(c.gone & (1 << (i ? P.DOORR : P.DOORL))) && Math.random() < 0.7) { c.gone |= 1 << (i ? P.DOORR : P.DOORL); off(c, 'door', s, v, 3, 4); } spray(c, 'spring', 1, v, 4); }
+    if (last) {
+      S.wheels.forEach(([x, , z], i) => { if (z > Z.o.b || z <= Z.o.a || D.wheel[i] > 1) return; pop(c, i, v, 3); D.wheel[i] = 2; if (!S.big && i > 1 && Math.random() < 0.3) { D.wheel[i] = 3; off(c, 'wheel', Math.sign(x), { ...v, wz: z }, 3, 4); } });
+      if (!Z.o.n) { D.lamp = [1, 1]; if (!(c.gone & (1 << P.BF))) { c.gone |= 1 << P.BF; off(c, 'bumper', 1, v, 2.4, 3); } if (!S.rv && !(c.gone & (1 << P.HOOD)) && Math.random() < 0.6) { c.gone |= 1 << P.HOOD; off(c, 'hood', 1, v, 5, 2); } D.hood = 0; c.steam = 24; }
+      if (end && !(c.gone & (1 << P.BR))) { c.gone |= 1 << P.BR; off(c, 'bumper', -1, v, 2.4, 3); } spray(c, 'scrap', 2, v, 4);
+    }
+    mark(c, true);
+  }
   // make it so. how = what did it: 'ram', 'over', 'shell', 'kart', 'car', 'ball'
   function wreck(c, n, at = {}, by = null, how = 'ram') {
     n = Math.min(3, n); if (n <= c.stage) return false; const was = c.stage, D = c.part, v = { x: at.vx || 0, z: at.vz || 0 }; c.stage = n; c.by = by; let s = 1, e = 1;
+    // driven over: the zones have done the work already (crush.js), this only says so
+    if (how === 'over') { if (n > 1) { c.done = true; if (c.drive || c.spot.traffic) c.haz = n < 3; } else D.crack = 1; if (n === 3) { D.glass = 1; c.haz = false; c.awake = true; c.steam = Math.min(c.steam, 6); spray(c, 'scrap', 2, v, 5); spray(c, 'shard', 4, v, 5); } mark(c, true); if (c.S.rv) camper(c, n, was, v, by); on.as(by, () => on.stage?.(c, n, how, at.v || 0)); return true; }
     if (at.x !== undefined) [s, e] = dent(c, at.x, at.z, how === 'kart' ? 0.24 : 0.3 + 0.14 * n); else { s = Math.random() < 0.5 ? 1 : -1; e = Math.random() < 0.7 ? 1 : -1; }
     const side = s > 0 ? 0 : 1, door = shut(c, s), near = side + (e > 0 ? 0 : 2);
     if (was < 1) { if (door >= 0) D.door[door] = 0.75 + Math.random() * 0.4; if (!(c.gone & (1 << (e > 0 ? P.BF : P.BR)))) D.bump[e > 0 ? 0 : 1] = s; D.lamp[side] = 1; D.crack = 1; if (n < 3) pop(c, near, v); if (n < 2) { spray(c, 'shard', 4, v, 3); if (Math.random() < 0.6) { c.gone |= 1 << (P.MIRL + side); off(c, 'mirror', s, v, 2.5, 2); } } }
     if (n >= 2 && was < 2) {
-      D.glass = 1; D.hood = c.S.rv ? 0 : 1; D.lamp = [1, 1]; if (n < 3) { sink(c, c.half, 0.12); D.wheel[side] = 1; for (const [k, p] of [[0, P.BF], [1, P.BR]]) if (D.bump[k] && !(c.gone & (1 << p))) { c.gone |= 1 << p; off(c, 'bumper', k ? -1 : 1, v, 3, 2.5); break; } if (!D.bump[0] && !(c.gone & (1 << P.BF))) D.bump[0] = -s; const g = shut(c, -s); if (door >= 0 && Math.random() < 0.6) { c.gone |= 1 << (door ? P.DOORR : P.DOORL); off(c, 'door', s, v, 3.5, 3.5); } if (g >= 0 && !D.door[g] && Math.random() < 0.5) D.door[g] = 0.5; pop(c, side ? 0 : 1, v, 3); for (const k of [0, 1]) if (!(c.gone & (1 << (P.MIRL + k)))) { c.gone |= 1 << (P.MIRL + k); off(c, 'mirror', k ? -1 : 1, v, 3, 2); } spray(c, 'spring', 1, v); }
+      D.glass = 1; D.hood = c.S.rv ? 0 : 1; D.lamp = [1, 1]; if (n < 3) { if (how === 'bend') sink(c, c.half, 0.12); else cave(c, at.x !== undefined ? local(c, at.x, at.z)[1] : 0, how === 'shell' ? 3 : 2); D.wheel[side] = 1; for (const [k, p] of [[0, P.BF], [1, P.BR]]) if (D.bump[k] && !(c.gone & (1 << p))) { c.gone |= 1 << p; off(c, 'bumper', k ? -1 : 1, v, 3, 2.5); break; } if (!D.bump[0] && !(c.gone & (1 << P.BF))) D.bump[0] = -s; const g = shut(c, -s); if (door >= 0 && Math.random() < 0.6) { c.gone |= 1 << (door ? P.DOORR : P.DOORL); off(c, 'door', s, v, 3.5, 3.5); } if (g >= 0 && !D.door[g] && Math.random() < 0.5) D.door[g] = 0.5; pop(c, side ? 0 : 1, v, 3); for (const k of [0, 1]) if (!(c.gone & (1 << (P.MIRL + k)))) { c.gone |= 1 << (P.MIRL + k); off(c, 'mirror', k ? -1 : 1, v, 3, 2); } spray(c, 'spring', 1, v); }
       spray(c, 'shard', n < 3 ? 9 : 6, v, 4.5); if (how !== 'shell') c.steam = 24; if (c.drive || c.spot.traffic) c.haz = n < 3;
     }
     if (n === 3) {
-      sink(c, c.least, 0.15); c.steam = Math.min(c.steam, 5); c.haz = false; c.awake = true;
+      sink(c, c.least, 0.15); for (const Z of c.Z) { Z.l = Z.o.holds.length; Z.given = true; } c.steam = Math.min(c.steam, 5); c.haz = false; c.awake = true;
       for (let i = 0; i < 4; i++) { pop(c, i, v, 3.6); D.wheel[i] = 2; } { const i = (Math.random() * 4) | 0, [x, , z] = c.S.wheels[i]; if (!c.S.big && Math.random() < 0.7) { D.wheel[i] = 3; off(c, 'wheel', Math.sign(x), { ...v, wz: z }, 3.4, 4.5); } }
       for (const [k, p, w, q] of [[0, P.BF, 'bumper', 1], [1, P.BR, 'bumper', -1], [0, P.MIRL, 'mirror', 1], [1, P.MIRR, 'mirror', -1]]) if (!(c.gone & (1 << p))) { c.gone |= 1 << p; off(c, w, q, v, 4, 3.5); } for (const [k, p, q] of [[0, P.DOORL, 1], [1, P.DOORR, -1]]) if (!(c.gone & (1 << p)) && shut(c, q) >= 0 && (D.door[k] || Math.random() < 0.4)) { c.gone |= 1 << p; off(c, 'door', q, v, 4.5, 4); } if (!c.S.rv && !(c.gone & (1 << P.HOOD)) && Math.random() < 0.75) { c.gone |= 1 << P.HOOD; off(c, 'hood', 1, v, 6, 2.5); } spray(c, 'spring', 2, v, 5); spray(c, 'scrap', 4, v, 5.5); spray(c, 'shard', 7, v, 6);
       if (c.S.bus || c.S.rv) c.dents.length = Math.min(c.dents.length, 2);
@@ -165,7 +193,7 @@ export function buildJunk(scene, { T, on = {}, phone = false }) {
     if (d) { for (let i = 0; i < NU; i++) { const w = Math.exp(-(((i * DU - HL + 0.3) / 1.7) ** 2)); for (let j = 0; j < NV; j++) c.goal[i * NV + j] = c.H[i * NV + j] + w * 1.05; } c.squash = 0.07; } else sagged(c); mark(c, true);
     const ids = SPILT.slice(0, few(SPILT.length)), n = ids.length, sp = d ? d.speed : 13; spill(c, ids, (i) => [-s * (c.S.HW + 0.4), 0.6 + Math.random() * 1.0, -0.3 + rnd(0.9), -s * (2 + sp * (0.15 + 0.62 * i / n)), 1.5 + Math.random() * 3, rnd(1.4)]); spray(c, 'shard', 6, { x: 0, z: 0 }, 5, 1.2); pop(c, 1, { x: 0, z: 0 }); on.as(d, () => on.through?.(c));
   }
-  function sagged(c) { const { HL, DU, NU } = c.S; for (let i = 0; i < NU; i++) { const z = i * DU - HL + 0.3, w = clamp(1.28 - Math.abs(z) / 2.35); for (let j = 0; j < NV; j++) c.goal[i * NV + j] = Math.min(c.H[i * NV + j], lerp(c.S.REST[i] * (0.97 - 0.02 * j), 0.86 + 0.07 * ((i * 5 + j * 3) % 4), w * w * (3 - 2 * w) > 1 ? 1 : Math.max(0, w * w * (3 - 2 * w)))); } c.squash = 0.22; c.bendTo = 0.1; c.dirty = true; }
+  function sagged(c) { const { HL, DU, NU } = c.S; for (let i = 0; i < NU; i++) { const z = i * DU - HL + 0.3, w = clamp(1.28 - Math.abs(z) / 2.35); for (let j = 0; j < NV; j++) c.goal[i * NV + j] = Math.min(c.H[i * NV + j], lerp(c.S.REST[i] * (0.97 - 0.02 * j), 0.86 + 0.07 * ((i * 5 + j * 3) % 4), w * w * (3 - 2 * w) > 1 ? 1 : Math.max(0, w * w * (3 - 2 * w)))); } c.squash = 0.22; c.bendTo = 0.1; c.dirty = true; crush.sync(c, c.goal); }
   // squashed: what is soft comes out of the sides, and the cans go off
   function camper(c, n, was, v) { if (n < 2) return; if (n === 2 || was < 2) { const ids = ['mattress', 'pillow', 'pillow', 'cushion', 'mattress', 'pillow'].slice(0, few(6)); spill(c, ids, (i) => { const s = i % 2 ? 1 : -1; return [s * (c.S.HW + 0.45), 0.55, -2.8 + i * 1.05, s * 1.2, 0.6, 0]; }); const cans = Array.from({ length: few(9) }, () => 'can'); spill(c, cans, () => [rnd(0.8), 1.4, rnd(2.6), rnd(2.5), 5 + Math.random() * 4.5, rnd(2.5)]); c.fizz = 3.2; } if (n === 3) spill(c, ['gnome', 'plate', 'cupboard', 'splinter', 'splinter'], (i) => [rnd(1), 0.7, -2 + i, rnd(4), 4 + Math.random() * 3, rnd(3)]); }
 
@@ -173,7 +201,7 @@ export function buildJunk(scene, { T, on = {}, phone = false }) {
   function mount(d) {
     const me = d.guest ? 1 : 0;                                      // (jam: how long it has been jammed against something with this one leaning on it)
     for (const q of d.wheel) q.want = null;
-    if (d.tank) { d.on1 = list.filter((c) => (d.x - c.x) ** 2 + (d.z - c.z) ** 2 < (c.S.HL + 6.5) ** 2 && c.hop < 0.4 && c.thru?.d !== d); for (const q of d.wheel) { q.car = null; for (const c of d.on1) if (c.top(q.x, q.z) !== null) q.car = c; } return; }          // (it is on all of them it touches: tankdrive.js asks each how high it is)
+    if (d.tank) { d.on1 = list.filter((c) => (d.x - c.x) ** 2 + (d.z - c.z) ** 2 < (c.S.HL + 6.5) ** 2 && c.hop < 0.4 && c.thru?.d !== d); for (const q of d.wheel) { q.car = null; for (const c of d.on1) if (c.top(q.x, q.z, 1.1) !== null) q.car = c; } return; }          // (it is on all of them it touches: tankdrive.js asks each how high it is)
     for (const c of list) {
       const dx = d.x - c.x, dz = d.z - c.z; const { HL, HW, step, big, reach } = c.S; if (dx * dx + dz * dz > reach) { c.jam[me] = 0; continue; } if (c.thru?.d === d) continue;
       const along = d.speed > 0.5 ? Math.abs((d.vx * c.s + d.vz * c.c) / d.speed) : 1;
@@ -197,6 +225,7 @@ export function buildJunk(scene, { T, on = {}, phone = false }) {
   function ram(c, d, v, px, pz, nx, nz) {
     const fresh = clock - c.met > 0.3; c.met = clock; if (!fresh || v < 2.8) return false; const at = { x: px, z: pz, vx: d.vx, vz: d.vz, v }, [u, w] = local(c, px, pz), side = Math.abs(u) / c.S.HW > Math.abs(w) / c.S.HL;
     if (c.S.rv && side && c.stage < 2) { const s = Math.sign(u) || 1, into = Math.abs(d.vx * c.c - d.vz * c.s); if (into > (d.tank ? 6.5 : 10) && Math.abs(w + 0.3) < 2.7) { const e = clamp(w + 0.3, -2.7, 2.7) * 0.7; c.x += c.s * e; c.z += c.c * e; through(c, d, s); d.vx *= 0.76; d.vz *= 0.76; return true; } if (v > 4.6 && burst(c, s, { w }, d)) return false; }
+    if (d.tank) { if (c.stage < 1) wreck(c, 1, at, d); else if (c.stage < 3) dent(c, px, pz, 0.3); return false; }          // (it does not squash it by running into it: it climbs on, and then it does)
     c.knocks += c.S.bus ? (v > 13 ? 0.7 : 0.5) : v > 7.5 ? 2 : 1; if (c.S.rv && c.knocks > 2 && c.stage === 1 && v > 6) { wreck(c, 2, at, d); return false; }
     if (c.stage < 2 && c.knocks >= 2) wreck(c, 2, at, d); else if (c.stage < 1) wreck(c, 1, at, d); else if (c.stage === 1) dent(c, px, pz, 0.34); return false;
   }
@@ -210,7 +239,7 @@ export function buildJunk(scene, { T, on = {}, phone = false }) {
       // on its way through the RV: the roof comes down behind it
       if (c.thru?.d === d) { const h = c.thru; h.t += dt; const u = local(c, d.x, d.z)[0] * -h.s, L = d.tank ? 5.2 : 2.9; if (!h.sag && (u > HW + L * 0.55 || h.t > 1.6)) { h.sag = true; sagged(c); on.as(d, () => on.crunch?.(1, c.x, c.y + 1, c.z)); } if (u > HW + L + 0.3 || h.t > 2.4 || Math.abs(u) > HW + L + 2) { if (!h.sag) sagged(c); c.thru = null; } continue; }
       if (d.tank) tread(d, c, dt, sy, cy); else if (d.big) {
-        const up = d.wheel.filter((q) => q.car === c); if (up.length && !big) { if (c.stage < 3 && up.some((q) => (q.hit || q.y + q.trav - RT < c.y + c.S.roof) && Math.abs((q.x - c.x) * c.s + (q.z - c.z) * c.c) < HL + 0.35)) { wreck(c, 3, { vx: d.vx, vz: d.vz }, d, 'over'); d.vx *= 0.975; d.vz *= 0.975; } } else if (up.length) wave(d, c, dt, up, sy, cy); else if (c.wave) { c.wave = false; if (c.stage > 1) c.pass = 1; }
+        const up = d.wheel.filter((q) => q.car === c); if (up.length) { if (big && c.stage < 1) wreck(c, 1, { vx: d.vx, vz: d.vz }, d, 'over'); crush.roll(d, c, dt, up, sy, cy); }
         if (!up.length) for (const [lx, lz, r] of CONTACT) {
           if (d.y + Math.sin(d.pitch) * lz > c.y + tall(c, 0, 0) - 0.4) continue; const x = d.x + cy * lx + sy * lz, z = d.z - sy * lx + cy * lz, q = inside(c, x, z, r); if (!q) continue;
           const wx = c.vx + (q.pz - c.z) * c.w, wz = c.vz - (q.px - c.x) * c.w, rel = (wx - d.vx) * q.nx + (wz - d.vz) * q.nz;           // (n points from the car to the truck)
@@ -223,30 +252,13 @@ export function buildJunk(scene, { T, on = {}, phone = false }) {
       }
     }
   }
-  // up on the bus (or the RV): it gives under each axle as that comes along. Once over it, it is down to half; the second time there is nothing left to give
-  function wave(d, c, dt, up, sy, cy) {
-    const { HL, HW, DU, NU } = c.S, to0 = c.pass ? c.least : c.half; let fell = 0, down = 0; const way = Math.sign(d.vx * c.s + d.vz * c.c) || 1; c.wave = true; if (c.stage < 1) wreck(c, 1, { x: up[0].x, z: up[0].z, vx: d.vx, vz: d.vz }, d, 'over');
-    for (let k = 0; k < NU * NV; k++) {
-      const u = ((k / NV) | 0) * DU - HL, v = (k % NV) * HW - HW, x = c.x + c.s * u + c.c * v, z = c.z + c.c * u - c.s * v; if (c.H[k] <= to0[k] + 0.02) { down++; continue; } let to = c.H[k];
-      for (const q of up) if (q.hit || q.y + q.trav - RT < c.y + c.H[k] + 0.5) { const e = (x - q.x) * c.s + (z - q.z) * c.c, du = e * way > 0 ? Math.abs(e) * 0.55 : Math.abs(e), dv = Math.abs((q.x - x) * c.c - (q.z - z) * c.s); if (du < 0.85 && dv < 1.6) to = Math.min(to, Math.max(to0[k], c.H[k] - 20 * dt * (1 + Math.max(0, q.cv) * 0.3))); }
-      const lx = (x - d.x) * cy - (z - d.z) * sy, lz = (x - d.x) * sy + (z - d.z) * cy; if (Math.abs(lx) < 0.95 && Math.abs(lz) < 2.7) to = Math.min(to, Math.max(to0[k], d.y + 0.9 + Math.sin(d.pitch) * lz - c.y));
-      if (to < c.H[k]) { fell += c.H[k] - to; c.H[k] = to; c.squash = 0; mark(c); }
-    }
-    crush(c, d, fell, 0.012); if (down > NU * NV * 0.62) { const n = c.pass ? 3 : 2; if (c.stage < n) { wreck(c, n, { vx: d.vx, vz: d.vz }, d, 'over'); } }
-  }
-  function crush(c, d, fell, drag) { if (fell <= 0) return; c.by = d; c.fell += fell; const k = 1 - Math.min(drag, fell * 0.02); d.vx *= k; d.vz *= k; if (!c.part.glass && c.H[((c.S.NU / 2) | 0) * NV + 1] < c.S.roof * 0.85) { c.part.glass = 1; mark(c, true); spray(c, 'shard', 10, { x: d.vx, z: d.vz }, 4, 1.2); on.glass?.(c.x, c.y + c.S.belt, c.z, d.vx, d.vz); } if (c.cool <= 0 && c.fell > 0.6) { on.crunch?.(clamp(c.fell / 3), c.x, c.y + 0.8, c.z); c.fell = 0; c.cool = 0.13; } }
-  // the tank. A car is under it before you know it; the bus and the RV are pressed down as they come, to about as thick as a doormat
+  // the tank: it climbs what stands up to it, and what stands up to it goes down a zone at a time
   function tread(d, c, dt, sy, cy) {
-    if (c.hop > 0.5) return; const { HL, HW, DU, NU, big } = c.S, v = d.vx * sy + d.vz * cy, dx = c.x - d.x, dz = c.z - d.z, front = dx * sy + dz * cy, across = dx * cy - dz * sy; let in1 = -9, qx = 0, qz = 0;
+    if (c.hop > 0.5) return; const { big } = c.S, v = d.vx * sy + d.vz * cy, dx = c.x - d.x, dz = c.z - d.z, front = dx * sy + dz * cy, across = dx * cy - dz * sy; let in1 = -9, qx = 0, qz = 0;
     // how far in under it the nearest bit of the car is
     for (const lx of [-1.9, 0, 1.9]) for (const lz of [4.75, 2, -1, -4.75]) { const q = inside(c, d.x + cy * lx + sy * lz, d.z - sy * lx + cy * lz, 0.45); if (q && q.depth > in1) { in1 = q.depth; qx = q.px; qz = q.pz; } } if (in1 < 0) return; c.by = d;
-    if (!c.rode && Math.abs(v) > 3 && v * front > 0) { c.rode = true; if (ram(c, d, Math.abs(v), qx, qz, 0, 0)) return; if (!c.drive || c.stage > 1) { const e = Math.sign(front) * 4.9, l = clamp(across, -2.3, 2.3); shoved(c, sy * Math.sign(v), cy * Math.sign(v), d.x + sy * e + cy * l, d.z + cy * e - sy * l, Math.abs(v) * 0.45); on.shove?.(Math.min(9, Math.abs(v)), c.x, c.y + 0.6, c.z); } } c.rode = true;
-    if (!big) { if (in1 > 0.95 && c.stage < 3) { wreck(c, 3, { vx: d.vx, vz: d.vz }, d, 'over'); d.vx *= 0.99; d.vz *= 0.99; } return; } if (c.S.rv && c.stage < 1 && in1 < 0.6) return;
-    let fell = 0, down = 0; for (let k = 0; k < NU * NV; k++) {
-      const u = ((k / NV) | 0) * DU - HL, w = (k % NV) * HW - HW, x = c.x + c.s * u + c.c * w - d.x, z = c.z + c.c * u - c.s * w - d.z, lx = Math.abs(x * cy - z * sy), lz = x * sy + z * cy, al = Math.abs(lz), least = Math.min(c.least[k], 0.62); if (c.H[k] <= c.least[k] + 0.1) down++; if (lx > 2.6 || al > 5.25) continue;
-      const shape = d.y - c.y + Math.sin(d.pitch) * lz + (al > 3.7 ? (al - 3.7) * 0.8 : 0.02), to = Math.min(c.H[k], Math.max(least, shape, al < 4.4 && lx < 2.45 ? c.H[k] - 11 * dt : shape)); if (to < c.H[k] - 1e-4) { const q = Math.max(to, c.H[k] - 16 * dt); fell += c.H[k] - q; c.H[k] = q; c.squash = 0; mark(c); }
-    }
-    if (fell > 0) { if (c.bendTo) c.bendTo = 0; crush(c, d, fell, 0.004 / Math.max(0.3, T.tank.weight)); if (c.stage < 1) wreck(c, 1, { x: qx, z: qz, vx: d.vx, vz: d.vz }, d, 'over'); } if (down > NU * NV * 0.7) wreck(c, 3, { vx: d.vx, vz: d.vz }, d, 'over'); else if (down > NU * NV * 0.35) wreck(c, 2, { vx: d.vx, vz: d.vz }, d, 'over');
+    if (!c.rode && Math.abs(v) > 3 && v * front > 0) { c.rode = true; if (ram(c, d, Math.abs(v), qx, qz, 0, 0)) return; if (!c.drive || c.stage > 1) { const e = Math.sign(front) * 4.9, l = clamp(across, -2.3, 2.3); shoved(c, sy * Math.sign(v), cy * Math.sign(v), d.x + sy * e + cy * l, d.z + cy * e - sy * l, Math.abs(v) * 0.22); on.shove?.(Math.min(9, Math.abs(v)), c.x, c.y + 0.6, c.z); } } c.rode = true;
+    if (c.S.rv && c.stage < 1 && in1 < 0.6) return; const fell = crush.tread(d, c, dt); if (fell > 0 && c.bendTo) c.bendTo = 0; if (big && fell > 0 && c.stage < 1) wreck(c, 1, { vx: d.vx, vz: d.vz }, d, 'over');
   }
   // a shell went off. hit = the car it hit, if it was one
   function blast(x, y, z, R, nx, nz, hit, by) {
@@ -260,7 +272,7 @@ export function buildJunk(scene, { T, on = {}, phone = false }) {
   // the proving grounds' bus: two shells dent it, the third breaks its back
   function struck(c, f, at, nx, nz, by) {
     c.hopV = Math.min(c.hopV, 1.6); c.vx *= 0.35; c.vz *= 0.35; c.w *= 0.3; if (f < 0.6 || c.stage > 1) return; c.shells++; if (c.stage < 1) wreck(c, 1, at, by, 'shell'); else dent(c, at.x, at.z, 0.5); spray(c, 'scrap', 5, { x: nx * 8, z: nz * 8 }, 5, 1); if (!c.part.glass) { c.part.glass = 1; mark(c, true); spray(c, 'shard', 8, { x: nx * 5, z: nz * 5 }, 5, 1.2); on.glass?.(c.x, c.y + 1.6, c.z, nx * 4, nz * 4); } on.as(by, () => on.crunch?.(1, c.x, c.y + 1, c.z)); if (c.shells < 3) return;
-    c.H.forEach((h, k) => { c.goal[k] = Math.min(h, lerp(c.half[k], h, clamp(Math.abs(((k / NV) | 0) * c.S.DU - c.S.HL) / 2.6))); }); c.bendTo = 0.34; wreck(c, 2, at, by, 'bend'); c.H.forEach((h, k) => { c.goal[k] = Math.min(h, lerp(c.half[k], h, clamp(Math.abs(((k / NV) | 0) * c.S.DU - c.S.HL) / 2.6))); }); light(c);
+    c.H.forEach((h, k) => { c.goal[k] = Math.min(h, lerp(c.half[k], h, clamp(Math.abs(((k / NV) | 0) * c.S.DU - c.S.HL) / 2.6))); }); c.bendTo = 0.34; wreck(c, 2, at, by, 'bend'); c.H.forEach((h, k) => { c.goal[k] = Math.min(h, lerp(c.half[k], h, clamp(Math.abs(((k / NV) | 0) * c.S.DU - c.S.HL) / 2.6))); }); crush.sync(c, c.goal); light(c);
   }
   function light(c) { c.burn = 30; if (c.char) return; c.char = true; mark(c, true); }
   // a bullet. true = that was the one that did it
@@ -274,7 +286,7 @@ export function buildJunk(scene, { T, on = {}, phone = false }) {
   // once a step, when everybody has had their go: the cars that are moving. all = whoever is driving about
   function settle(dt, all) {
     for (const c of list) {
-      if (c.z < -9000) continue; const { HL, HW, reach } = c.S, crunch = (...a) => on.as(c.by || all[0], () => on.crunch(...a)); c.cool -= dt; if (c.squash > 0) { const k = Math.min(1, dt / c.squash); c.squash = Math.max(0, c.squash - dt); for (let i = 0; i < c.H.length; i++) c.H[i] += (c.goal[i] - c.H[i]) * k; mark(c); if (c.flip || c.hop) show(c); } if (c.bend !== c.bendTo) { c.bend = c.bendTo > c.bend ? Math.min(c.bendTo, c.bend + dt * 0.9) : Math.max(c.bendTo, c.bend - dt * 1.4); mark(c); } if (!c.awake) continue;
+      if (c.z < -9000) continue; const { HL, HW, reach } = c.S, crunch = (...a) => on.as(c.by || all[0], () => on.crunch(...a)); c.cool -= dt; if (c.squash > 0) { const k = Math.min(1, dt / c.squash); c.squash = Math.max(0, c.squash - dt); for (let i = 0; i < c.H.length; i++) c.H[i] += Math.min(0, c.goal[i] - c.H[i]) * k; crush.drape(c); crush.panes(c, c.by); mark(c); if (c.flip || c.hop) show(c); } if (c.bend !== c.bendTo) { c.bend = c.bendTo > c.bend ? Math.min(c.bendTo, c.bend + dt * 0.9) : Math.max(c.bendTo, c.bend - dt * 1.4); mark(c); } if (!c.awake) continue;
       // sliding, scraping to a stop, against walls and each other
       const v = Math.hypot(c.vx, c.vz), slow = Math.min(1, (c.spot.show || c.stage > 2 ? 11 : 6.5) * dt / (v || 1)); c.vx -= c.vx * slow; c.vz -= c.vz * slow; c.w -= Math.sign(c.w) * Math.min(Math.abs(c.w), 4.2 * dt); c.x += c.vx * dt; c.z += c.vz * dt; c.yaw += c.w * dt; turn(c); let stuck = false; if (c.hop > 0 || c.hopV || c.flipV) tumble(c, dt);
       for (const u of [HL * 0.61, -HL * 0.61]) { const x = c.x + c.s * u, z = c.z + c.c * u; for (const h of collide(x, z, HW, hits)) { if (h.c?.soft || (h.c?.type === 'circle' && h.c.r < 0.3)) continue; c.x += h.nx * h.depth; c.z += h.nz * h.depth; stuck = true; const vn = c.vx * h.nx + c.vz * h.nz; if (vn < 0) { c.vx -= 1.2 * vn * h.nx; c.vz -= 1.2 * vn * h.nz; if (vn < -2) crunch(clamp(-vn / 12), x, c.y + 0.5, z); if (vn < -6 && c.stage < 1) wreck(c, 1, { x: x - h.nx, z: z - h.nz }, c.by, 'car'); } } }
@@ -286,7 +298,7 @@ export function buildJunk(scene, { T, on = {}, phone = false }) {
     }
   }
   // something else has come down on one (rollers.js): dent it there
-  function press(c, x, z, r, by) { const { HL, HW, DU, NU, roof } = c.S; let fell = 0, sum = 0, n = 0; for (let k = 0; k < NU * NV; k++) { const i = (k / NV) | 0, u = i * DU - HL, v = (k % NV) * HW - HW, l = Math.hypot(c.x + c.s * u + c.c * v - x, c.z + c.c * u - c.s * v - z); if (l < r + 0.6) { const to = Math.max(c.least[k], c.H[k] - by * clamp(1.4 - l / (r + 0.6))); if (to < c.H[k]) { fell += c.H[k] - to; c.H[k] = to; } } if (c.S.REST[i] > roof - 0.05) { sum += c.H[k]; n++; } } if (fell > 0.05) { mark(c); if (by > 0.2) wreck(c, sum / n < roof * 0.38 ? 3 : sum / n < roof * 0.68 ? 2 : 1, {}, c.by, 'ball'); } return fell; }
+  function press(c, x, z, r, by) { const { HL, HW, DU, NU, roof } = c.S; let fell = 0, sum = 0, n = 0; for (let k = 0; k < NU * NV; k++) { const i = (k / NV) | 0, u = i * DU - HL, v = (k % NV) * HW - HW, l = Math.hypot(c.x + c.s * u + c.c * v - x, c.z + c.c * u - c.s * v - z); if (l < r + 0.6) { const to = Math.max(c.least[k], c.H[k] - by * clamp(1.4 - l / (r + 0.6))); if (to < c.H[k]) { fell += c.H[k] - to; c.H[k] = to; } } if (c.S.REST[i] > roof - 0.05) { sum += c.H[k]; n++; } } if (fell > 0.05) { mark(c); crush.sync(c); crush.panes(c, c.by); if (by > 0.2) wreck(c, sum / n < roof * 0.38 ? 3 : sum / n < roof * 0.68 ? 2 : 1, {}, c.by, 'ball'); } return fell; }
 
   // ---------------------------------------------------------------- once a frame: doors that flap, steam, blinkers, what falls out of the RV
   const LOOSE = [P.DOORL, P.DOORR, P.W, P.W + 1, P.W + 2, P.W + 3, P.CAP, P.CAP + 1, P.CAP + 2, P.CAP + 3, P.CLOTH, P.BIKE];
@@ -301,7 +313,7 @@ export function buildJunk(scene, { T, on = {}, phone = false }) {
     bits.update(dt, cars);
   }
   // ---------------------------------------------------------------- drawing: the whole ones all together, near ones in full; the broken ones each by itself, folded as they come up
-  const frus = new THREE.Frustum(), VP = new THREE.Matrix4(), ball = new THREE.Sphere(); let NEAR = phone ? 24 : 40;
+  const frus = new THREE.Frustum(), VP = new THREE.Matrix4(), ball = new THREE.Sphere(); let NEAR = phone ? 24 : 40, odd = false;
   function draw(d, far, cam) {
     if (cam) { cam.updateMatrixWorld(); frus.setFromProjectionMatrix(VP.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); } for (const id of NAMES) for (const m of KIND[id].inst) m.count = 0; let work = phone ? 1 : 2; const want = [];
     for (const c of list) {
@@ -309,15 +321,17 @@ export function buildJunk(scene, { T, on = {}, phone = false }) {
       if (c.folded) { const k = close || (c.near && !c.near.dirty && q < NEAR * 1.25) ? 'near' : 'afar', o = k === 'near' ? c.afar : c.near, b = (c[k] ||= body(c, k === 'near' ? 'wreck' : 'lo')); if (b.dirty) want.push([c.squash > 0 ? q - 30 : q, c, b]); if (b.ready) { b.mesh.visible = true; if (o) o.mesh.visible = false; continue; } if (o?.ready) { o.mesh.visible = true; continue; } }
       const m = KIND[c.spot.type].inst[close ? 0 : 1], i = m.count++, a = m.geometry.attributes.iPaint.array; c.m.toArray(m.instanceMatrix.array, i * 16); a[i * 4] = c.C.r; a[i * 4 + 1] = c.C.g; a[i * 4 + 2] = c.C.b; a[i * 4 + 3] = c.spin;
     }
-    want.sort((a, b) => a[0] - b[0]); for (const [, c, b] of want) { if (work-- <= 0) break; fold(c, b); if (!b.dyed) { dye(c, b); b.dyed = true; } b.dirty = false; if (!b.ready) { b.ready = true; } c.dirty = false; }
+    want.sort((a, b) => a[0] - b[0]); odd = !odd; for (const [, c, b] of want) { if (phone && odd && b.ready && c.S.big) continue; if (work-- <= 0) break; fold(c, b); if (!b.dyed) { dye(c, b); b.dyed = true; } b.dirty = false; if (!b.ready) { b.ready = true; } c.dirty = false; }
     for (const id of NAMES) for (const m of KIND[id].inst) { m.visible = m.count > 0; if (m.count) { m.instanceMatrix.needsUpdate = true; m.geometry.attributes.iPaint.needsUpdate = true; } }
   }
+  const crush = buildCrush({ T, on, tall, local, mark, gave, staged(c, n, d) { if (n > c.stage) wreck(c, n, { vx: d?.vx || 0, vz: d?.vz || 0, v: Math.hypot(d?.vx || 0, d?.vz || 0) }, d, 'over'); } });
   restore();
   // ---------------------------------------------------------------- for the panel, and for looking at: set one to a stage, just like that
   function set(c, n, s = 1) { const { x, z, yaw } = c, p = { drive: c.drive }; mend(c); Object.assign(c, { x, z, yaw }, p); turn(c); stand(c); show(c); const at = { x: c.x + c.c * s * c.S.HW + c.s * 0.5, z: c.z - c.s * s * c.S.HW + c.c * 0.5, vx: 0, vz: 0 }; if (n > 0) wreck(c, n, at, null, 'set'); if (n > 1 && c.squash) { c.H.set(c.goal); c.squash = 0; } mark(c, true); }
   // while the page loads: one flat car and its pieces, so the first crash of the day does not wait for the graphics card. Gives back the broom
   function warm(d) { const say = on.stage, c = spawn('sedan', d, 7); on.stage = () => {}; set(c, 3); on.stage = say; for (let i = 0; i < 4; i++) draw(d, 99); bits.update(0.01, []); return () => { mend(c); bits.clear(); for (const b of [c.near, c.afar]) if (b) b.mesh.visible = false; }; }
   const nearest = (d, f = () => true) => list.filter((c) => c.z > -9000 && f(c)).sort((a, b) => (a.x - d.x) ** 2 + (a.z - d.z) ** 2 - (b.x - d.x) ** 2 - (b.z - d.z) ** 2)[0];
-  function spawn(type, d, off = 10) { const c = list.find((q) => q.spot.spare && q.spot.type === type); mend(c); c.x = d.x + Math.sin(d.yaw) * off; c.z = d.z + Math.cos(d.yaw) * off; c.yaw = d.yaw + Math.PI / 2; turn(c); stand(c); show(c); return c; }
+  // nose = facing you, lined up to be driven over from the front
+  function spawn(type, d, off = 10, nose = false) { const c = list.find((q) => q.spot.spare && q.spot.type === type); mend(c); c.x = d.x + Math.sin(d.yaw) * off; c.z = d.z + Math.cos(d.yaw) * off; c.yaw = d.yaw + (nose ? Math.PI : Math.PI / 2); turn(c); stand(c); show(c); return c; }
   return { list, bits, on, blast, shot, burning, light, high: (c) => tall(c, 0, 0), mend, pose, mount, step, settle, draw, update, restore, inside, shoved, press, wreck, burst, through, set, warm, nearest, spawn, KIND };
 }

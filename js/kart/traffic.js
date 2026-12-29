@@ -84,7 +84,7 @@ export function buildTraffic({ T, d, junk, phone, others, on }) {
     const gone = (c) => Math.hypot(c.x - d.x, c.z - d.z) > 100 || (Math.hypot(c.x - d.x, c.z - d.z) > 38 && !on.seen(c.x, c.z));
     for (const o of slots) {
       const c = o.now, t = c.t; if (k++ >= n) { for (const q of [c, o.next]) if (q.t.on || q.z > -9000) away(q); continue; } if (!near) continue; const far = Math.hypot(c.x - d.x, c.z - d.z);
-      if (c.drive) { drive(c, dt); if (far > 165 || (t.stuck > 14 && (far > 60 || !on.seen(c.x, c.z)))) put(c); } else if (t.daze > 0) { t.daze -= dt; if (c.stage > 1) { t.daze = 0; t.wreck = 0.01; letGo(c); } else if (t.daze <= 0) { if (c.hop || c.flip || Math.hypot(c.vx, c.vz) > 0.8) t.daze = 0.15; else if (!rejoin(c)) t.wreck = 0.01; } }
+      if (c.drive) { drive(c, dt); if (far > 165 || (t.stuck > 14 && (far > 60 || !on.seen(c.x, c.z)))) put(c); } else if (t.daze > 0) { t.daze -= dt; if (c.stage > 1 || c.dead) { t.daze = 0; t.wreck = 0.01; letGo(c); } else if (t.daze <= 0) { if (c.hop || c.flip || Math.hypot(c.vx, c.vz) > 0.8) t.daze = 0.15; else if (!rejoin(c)) t.wreck = 0.01; } }
       // done for: its twin takes over, if that one is not lying about in plain sight itself
       else if (t.wreck > 0) { t.wreck += dt; const q = o.next; if (t.wreck > 5 && (q.z < -9000 || (t.wreck > 20 && gone(q))) && put(q)) { o.now = q; o.next = c; } } else if (!t.on) put(c);
     }
@@ -94,7 +94,7 @@ export function buildTraffic({ T, d, junk, phone, others, on }) {
     for (const c of cars) {
       if (!c.drive) continue; if (c.stage !== c.t.stage) { const was = c.t.stage; c.t.stage = c.stage; if (c.stage > (was || 0)) c.t.news = true; } const t = c.t, news = t.news; t.news = false; const on1 = others().some((o) => o.big && o.wheel.some((q) => q.car === c)); if (!c.awake && !on1 && !news && !c.thru) continue;
       const p = pt(t, t.s), dv = Math.hypot(c.vx - c.s * t.v, c.vz - c.c * t.v), big = c.by?.big; void p;
-      if (on1 || news || c.thru || dv > (big ? 0.9 : 2.6)) { c.drive = false; t.on = true; c.awake = true; if (c.stage > 1) { t.wreck = 0.01; letGo(c); } else t.daze = 0.45; if (news) on.wreck(c, c.by); continue; }
+      if (on1 || news || c.thru || dv > (big ? 0.9 : 2.6)) { c.drive = false; t.on = true; c.awake = true; if (c.stage > 1 || c.dead) { t.wreck = 0.01; letGo(c); } else t.daze = 0.45; if (news) on.wreck(c, c.by); continue; }
       // a knock: it rocks, it stops, it has something to say
       c.awake = false; c.w = 0; c.tipV = c.tip = 0; if (t.bump <= 0) { t.bump = 0.7; t.horn = 0; honk(c, 0.8); on.knock?.(c); } t.v *= 0.35; pose(c);
     }
