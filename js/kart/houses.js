@@ -258,7 +258,7 @@ export function buildHouses(scene, list, { T, d: you, mat, phone, on }) {
     for (let i = M.live.length - 1; i >= 0; i--) {
       const p = M.live[i]; if (p.st === 4) { M.live.splice(i, 1); continue; } p.t += dt; const least = Math.min(p.hx, p.hy, p.hz), rest = 0.04 + least, ground = p.st === 1 ? 0.05 + Math.min(0.5, (p.hx + p.hy + p.hz) * 0.36) : rest;
       if (p.st === 1) {
-        p.vy -= 13 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; const w = Math.hypot(p.wx, p.wy, p.wz); if (w > 0.01) { Q.setFromAxisAngle(A.set(p.wx / w, p.wy / w, p.wz / w), w * dt); p.q.premultiply(Q); }
+        p.vy -= 13 * dt; if (p.aloft > 0 && gust) { p.aloft -= dt; const w = gust(p.x, p.z); if (w.s > 1) { const k = Math.min(1, dt * (p.small ? 2.4 : 1.3)); p.vx += (w.x - p.vx) * k; p.vz += (w.z - p.vz) * k; if (p.y < o.H + 16) p.vy += (12 + w.up * 0.5) * dt; } } p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; const w = Math.hypot(p.wx, p.wy, p.wz); if (w > 0.01) { Q.setFromAxisAngle(A.set(p.wx / w, p.wy / w, p.wz / w), w * dt); p.q.premultiply(Q); }
         if (o.solidEnd && p.x > o.x1 - 0.3 && p.x < o.x1 + 2.5 && p.y < o.H + 0.2 && p.z > o.z0 && p.z < o.z1) { p.x = o.x1 - 0.3; p.vx = -Math.abs(p.vx) * 0.3; }          // (not through the garage's wall)
         for (const d of all) if (d.big) {
           const sy = Math.sin(d.yaw), cy = Math.cos(d.yaw), ov = (p.x - d.x) * cy - (p.z - d.z) * sy, al = (p.x - d.x) * sy + (p.z - d.z) * cy;
@@ -292,16 +292,31 @@ export function buildHouses(scene, list, { T, d: you, mat, phone, on }) {
       if (!n && !open.size) continue; o.hurt = M.dirty = true; on.wall({ house: o, x, z, v: 15, e: 1, slow: false, inner: false, brick: !!o.brick, glass: false, vx: nx * 7, vz: nz * 7 }); if (open.size && !o.said) { o.said = 1; on.house(o, 'in'); }
     }
   }
+  // the tornado (storm.js). ef = how strong it is here: 0 lifts shingles, 1 takes the windows and more of them, 2 the whole roof, 3 the walls,
+  // 4 and 5 everything down to the floor. blowing(x, z) = the wind there. A slice of the pieces a frame; says how many came loose
+  let slice = 0; function tear(o, by, ef, blowing, S, dt) {
+    if (!o.model) { if (made > 0) return 0; make(o); made = 0.15; } const M = o.model; if (!M.blown) { M.blown = true; M.mesh.geometry.boundingSphere.radius += 34; } if (M.live.length > (phone ? FLYING * 0.35 : FLYING)) return 0; const parts = 6; slice = (slice + 1) % parts; let n = 0, glass = 0, wall = null, roofs = 0; const q = 1 - Math.exp(-dt * parts * (0.55 + ef * 0.3)), top = ef < 1 ? 0.12 : 0.34, most = phone ? 5 : 16;
+    for (let i = slice; i < M.list.length && n < most; i += parts) {
+      const p = M.list[i]; if (p.fixed || p.pile || p.st > 0 && !(p.st === 2 && ef > 2 && p.small && Math.random() < 0.05)) continue; if (Math.random() > q) continue; const glassy = p.kind === 'window' || p.kind === 'door' || p.glass;
+      if (ef < 2 ? !(p.kind === 'roof' && p.rag < top || ef > 0 && p.glass) : ef < 3 ? !(p.loft && !p.keep || glassy && !p.bay?.solid) : ef < 4 ? p.bay?.solid || p.bay?.inner && p.rag > 0.4 || p.kind === 'stack' || p.kind === 'thing' && p.rag > 0.4 : false) continue;
+      const x = p.st ? p.x : p.cx, z = p.st ? p.z : p.cz; if (Math.hypot(x - S.x, z - S.z) > S.r * 1.08) continue; const w = blowing(x, z), m = Math.max(0.7, Math.min(2.4, Math.sqrt(p.hx * p.hy * p.hz * 30))), k = (0.45 + Math.random() * 0.4) / m;
+      o.by = by; loose(o, p, w.x * k + rnd(2), 3 + (2 + w.up * 0.35) * Math.random() * 1.6 / m, w.z * k + rnd(2), 7); p.aloft = 0.8 + Math.random() * (p.small ? 2.6 : 1.6); n++; if (p.glass) { glass++; if (glass < 3) on.glass(x, p.cy, z, w.x * 0.3, w.z * 0.3); } if (p.loft) roofs++;
+      const b = p.bay; if (b && !b.open && !p.loft && p.kind === 'wall' && ef > 2) { b.open = true; if (!b.inner) wall = b; } if (p.kind === 'stack' && o.stack) o.stack.open = true;
+    }
+    if (n) { o.hurt = true; M.dirty = ef > 2; if (wall) on.wall({ house: o, x: wall.x, z: wall.z, v: 12, e: 0.8, slow: false, inner: false, brick: !!o.brick, glass: glass > 0, vx: 0, vz: 0 }); else if (roofs) on.lift?.(o, roofs, ef); } return n;
+  }
   // a bullet: glass goes at once, a door or a square of wall after a few of them
   function shot(o, x, y, z, nx, nz, s) {
     if (!(T.tank.houses > 0)) return; make(o); const M = o.model; let best = null, q = 0.95; for (const p of M.list) { if (p.st || p.fixed || p.small || p.bay?.solid || (p.loft && p.keep)) continue; const l = Math.hypot(Math.max(0, Math.abs(p.cx - x) - p.hx), Math.max(0, Math.abs(p.cy - y) - p.hy), Math.max(0, Math.abs(p.cz - z) - p.hz)) + (p.glass ? -0.4 : 0); if (l < q) { q = l; best = p; } }
     if (!best) return; const p = best; o.by = s; p.hits = (p.hits || 0) + 1; if (p.hits < (p.glass ? 1 : p.kind === 'stud' || p.kind === 'beam' ? 30 : 12)) return; p.hits = 0; loose(o, p, nx * 3 + rnd(1.5), 1 + Math.random() * 1.5, nz * 3 + rnd(1.5), 5); if (p.glass) on.glass(p.cx, p.cy, p.cz, nx * 2, nz * 2); else on.crack(0.25, p.cx, p.cz, !!p.brick); M.dirty = true;
     const b = p.bay; if (b && !b.open && !b.list.some((u) => u.kind === 'wall' && !u.st)) { b.open = true; on.wall({ house: o, x: b.x, z: b.z, v: 4, e: 0.3, slow: true, inner: b.inner, brick: !!o.brick, glass: false, vx: nx, vz: nz }); }
   }
-  let made = 0;
-  function update(dt, far, who = [you]) {
-    time += dt; made -= dt; all = who;
-    for (const o of list) {
+  let made = 0, gust = null;          // (gust: the tornado's wind, while there is one)
+  let turnH = 0; function update(dt0, far, who = [you]) {
+    time += dt0; made -= dt0; all = who; turnH++;
+    for (let i = 0; i < list.length; i++) { const o = list[i]; let dt = dt0;
+      // (in a tornado a dozen of them come apart at once: on a phone the ones across the street move every third frame, three times as far)
+      if (phone && gust && o.hurt && o.model && !all.some((v) => near(o, 9, v))) { o.owe = (o.owe || 0) + dt0; if ((turnH + i) % 3) continue; dt = Math.min(0.12, o.owe); o.owe = 0; }
       const show = Math.hypot((o.x0 + o.x1) / 2 - you.x, (o.z0 + o.z1) / 2 - you.z) < far + 12, m = o.model;
       if (!m) { o.mesh.visible = show; if (made <= 0 && all.some((v) => v.big && near(o, 24, v))) { make(o); made = 0.12; } continue; }
       m.mesh.visible = show; if (!o.hurt && !all.some((v) => near(o, 5, v))) continue; for (const v of all) if (near(o, 9, v)) on.as(v, () => touch(o, dt)); on.as(o.by || you, () => {
@@ -320,5 +335,5 @@ export function buildHouses(scene, list, { T, d: you, mat, phone, on }) {
     let inside = false; X = null; by.length = 0; kept.clear(); for (const o of list) { if (!o.hurt) continue; inside ||= near(o, 1.8); for (const b of [...o.bays, o.stack]) { b.open = false; b.push = b.bend = 0; } o.hurt = o.falling = false; o.said = o.gone = 0; o.enter = o.by = null; const m = o.model; if (!m) continue; clear(m); m.boom = 0; m.pos.array.set(m.P); m.nor.array.set(m.N); for (const b of [m.pos, m.nor]) { b.clearUpdateRanges(); b.addUpdateRange(0, b.array.length); b.needsUpdate = true; } for (const p of m.list) { p.st = p.fall = p.droop = p.dug = p.hits = 0; p.set = p.solid = p.moved = false; if (p.pile) p.n = 0; } }
     return inside;
   }
-  return { list, use, blast, shot, roof, breach, update, restore, make, collapse(o) { make(o); o.hurt = true; collapse(o); }, rubble, get crossing() { return X; }, get near() { return by; }, get flying() { return list.reduce((n, o) => n + (o.model ? o.model.live.length : 0), 0); }, get solid() { return list.reduce((n, o) => n + (o.model ? o.model.solid.length : 0), 0); } };
+  return { list, use, blast, shot, roof, breach, tear, set wind(f) { gust = f; }, update, restore, make, collapse(o) { make(o); o.hurt = true; collapse(o); }, rubble, get crossing() { return X; }, get near() { return by; }, get flying() { return list.reduce((n, o) => n + (o.model ? o.model.live.length : 0), 0); }, get solid() { return list.reduce((n, o) => n + (o.model ? o.model.solid.length : 0), 0); } };
 }

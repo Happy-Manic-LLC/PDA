@@ -176,7 +176,9 @@ export function buildBeavers(scene, { T, d, phone, dam, timber, treeGeo, leafMat
   function outrage() { for (const o of them) { if (o.st === 'fly') { o.job = null; continue; } o.twig.visible = false; const q = line(o.n ? 1.5 : -1.5, -3.4 - o.n * 0.4); o.nx = q.x; o.nz = q.z; o.moved = true; o.for = 1.4; o.later = 'both'; o.job = null; o.done = false; if (o.sink < 0.5 && far(o) < 60) { const w = waterY(o.x, o.z); if (w !== null) dam.splashAt(o.x, w, o.z, 0.5); } go(o, 'under'); } }
   function restore() { for (const o of [...chopped.values()]) unchop(o); felled = 0; home(); }
   home();
-  return { them, update, restore, outrage, chopped, get felled() { return felled; }, leave,
+  // the tornado: under, and staying under. (Twice a second, for as long as it goes on.) false = they may come up
+  function shelter(on1) { for (const o of them) { if (o.st === 'under') { if (on1) { o.moved = true; o.nx ??= o.x; o.nz ??= o.z; o.for = o.t + 3; } else o.for = Math.min(o.for || 1, o.t + 1.5); } else if (on1) leave(o); } }
+  return { them, update, restore, outrage, shelter, chopped, get felled() { return felled; }, leave,
     // for the panel: whichever tree is furthest along comes down now, and whoever is nearest slaps
     drop() { let q = [...chopped.values()].filter((o) => !o.t.down).sort((a, b) => b.k - a.k)[0]; if (!q || Math.hypot(q.t.x - d.x, q.t.z - d.z) > 45) { const t = mine.filter((p) => !p.down).sort((a, b) => Math.hypot(a.x - d.x, a.z - d.z) - Math.hypot(b.x - d.x, b.z - d.z))[0]; if (!t) return null; q = chop(t); } q.k = 1; voice.creak({ x: q.t.x, y: 2, z: q.t.z }); fall(q); return q.t; }, slapNow() { const o = them.slice().sort((a, b) => far(a) - far(b))[0]; o.done = false; o.away = depth(o) > 0.26 ? null : toWater(o); go(o, o.away ? 'scurry' : 'slapping'); return o; } };
 }

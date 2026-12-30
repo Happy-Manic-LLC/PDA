@@ -34,7 +34,9 @@ export function buildTimber({ T, d, trees, heightAt, on }) {
   }
   const crush = (t, v) => { t.down = true; t.lean = 0.02; t.v = 0; live.add(t); on.crush(t, v); };
   return {
-    hit,
+    hit, trees,
+    // the tornado (storm.js). quiet = too far off, or one of too many, to say so
+    blow(t, dx, dz, quiet) { if (t.down) return; if (t.shed) { crush(t, 9); return; } Object.assign(t, { dx, dz, down: true, hit: quiet, lean: 0.06, v: 1.2 + Math.random() }); t.on = quiet ? null : caught(t); live.add(t); down++; if (!quiet) on.snap(t, 9); },
     // a shell went off at x, z (y = how high): the ones close by go over, away from it
     blast(x, z, R, nx, nz, y) { for (const t of trees) { if (t.down) continue; const dx = t.x - x, dz = t.z - z, l = Math.hypot(dx, dz); if (l > R * (t.shed ? 1.15 : t.big ? 0.7 : 1) || y > heightAt(t.x, t.z) + 7) continue; if (t.shed) { crush(t, 9); continue; } const ux = dx / (l + 0.3) + nx * 0.6, uz = dz / (l + 0.3) + nz * 0.6, m = Math.hypot(ux, uz) || 1; t.dx = ux / m; t.dz = uz / m; t.down = true; t.lean = 0.08; t.v = 1.3 + 1.2 * (1 - l / R); t.on = caught(t); live.add(t); down++; on.snap(t, 10, true); } },
     // the beavers' own (beavers.js): over it goes, dx dz the way. clear = nothing catches it. And one stood up again on its own

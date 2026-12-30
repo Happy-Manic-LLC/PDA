@@ -7,7 +7,7 @@ import { LIST } from './sfx.js';
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), R = Math.random;
 
 export function buildHoodSound({ T, sound, cam }) {
-  let ac = null, out = null, loops = null; const V = () => T.sound.nature;
+  let ac = null, out = null, loops = null; const V = () => T.sound.nature * (sound.lull ?? 1);
   const ready = () => { if (!sound.context || !sound.out) return false; if (!ac) { ac = sound.context; out = sound.out; } return ac.state === 'running'; };
   // how loud, how dull and from which side something at x, y, z is
   function where(x, y, z, reach) { const e = cam.matrixWorld.elements, dx = x - e[12], dy = y - e[13], dz = z - e[14], l = Math.hypot(dx, dy, dz) || 1; return { l, g: clamp(1 - l / reach) ** 1.6, pan: clamp((dx * e[0] + dy * e[1] + dz * e[2]) / l * 0.85, -1, 1), cut: 900 + 15000 * clamp(1 - l / reach) ** 2 }; }

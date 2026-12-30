@@ -5,7 +5,7 @@ import { LIST } from './sfx.js';
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), R = Math.random, n0 = (name, n) => Array.from({ length: n }, (_, i) => `${name}_0${i + 1}`);
 const SPLASH = n0('splash', 3), DEEP = n0('splash_big', 2);
 export function buildBeaverSound({ T, sound, cam }) {
-  let ac = null, out = null, wood = null; const loops = [null, null], sfx = sound.sfx, N = () => T.sound.nature, H = () => T.sound.hits;
+  let ac = null, out = null, wood = null; const loops = [null, null], sfx = sound.sfx, N = () => T.sound.nature * (sound.lull ?? 1), H = () => T.sound.hits;
   const ready = () => { if (!sound.context || !sound.out) return false; if (!ac) { ac = sound.context; out = sound.out; } return ac.state === 'running'; };
   const where = (p, reach) => { const e = cam.matrixWorld.elements, dx = p.x - e[12], dy = p.y - e[13], dz = p.z - e[14], l = Math.hypot(dx, dy, dz) || 1; return { l, g: clamp(1 - l / reach) ** 1.15, pan: clamp((dx * e[0] + dy * e[1] + dz * e[2]) / l * 0.85, -1, 1), cut: 1400 + 14000 * clamp(1 - l / reach) ** 1.5 }; };
   const play = (what, v, o) => (T.sound.real ? sfx.play(what, { volume: v, big: true, ...o }) : null);

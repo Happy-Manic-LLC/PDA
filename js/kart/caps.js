@@ -85,10 +85,14 @@ export async function buildCaps(scene, { phone }) {
   mat.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aTile; attribute float aLin;').replace('#include <uv_vertex>', '#include <uv_vertex>\n{ vec2 t = aTile; vMapUv = vec2((t.x + (aLin > 0.5 ? 1.0 - uv.x : uv.x)) / 4.0, 1.0 - (t.y + 1.0 - uv.y) / 3.0); }'); sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * 0.34;\n#include <opaque_fragment>'); };
   const im = new THREE.InstancedMesh(geo, mat, MAX); im.frustumCulled = false; im.castShadow = !phone; scene.add(im);
   const M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(); let time = 0, sea = -9; const far = phone ? 55 : 80;
-  function reset(found = []) { for (const c of list) { c.got = c.gold && found.includes(c.id); c.pop = 0; } }
+  const dry = () => { for (let k = list.length; k--;) if (list[k].rain) list.splice(k, 1); };
+  // one more, falling: they lie where they land for a minute and a half
+  function rain(x, y, z) { const brand = BRANDS[(Math.random() * BRANDS.length) | 0]; list.push({ x, y, z, brand, color: BRAND_COLOR[brand], rain: true, t: 0, floor: W.heightAt(x, z) + 0.6, got: false, pop: 0 }); }
+  function reset(found = []) { dry(); for (const c of list) { c.got = c.gold && found.includes(c.id); c.pop = 0; } }
   // draw the near ones; hand back any the kart has just driven through
   function update(dt, d, cam, on) {
     time += dt; let n = 0; const hit = []; if (Math.abs(P.level - sea) > 0.03) { sea = P.level; for (const c of list) if (c.x > 8 && c.x < 42 && c.z < -38 && c.z > -72) { c.dry ??= c.y; c.y = Math.max(c.dry, wet(c.x, c.z) > 0.05 ? sea + 0.45 : -9); } }          // (the beavers' pond: they float up with it)
+    for (let k = list.length; k--;) { const c = list[k]; if (!c.rain) continue; c.t += dt; if (c.y > c.floor) c.y = Math.max(c.floor, c.y - 8.5 * dt); if (c.t > 90 || (c.got && c.pop <= 0)) list.splice(k, 1); }
     for (const [i, c] of list.entries()) {
       if (c.got && !(c.pop > 0)) continue; const dx = c.x - cam.x, dz = c.z - cam.z; if (dx * dx + dz * dz > far * far) continue;
       if (on && !c.got) { const ax = c.x - d.x, az = c.z - d.z, ay = c.y - (d.y + 0.55), r = (c.gold ? 1.95 : 1.35) + (d.tank ? 2.6 : d.big ? 1.15 : 0); if (ax * ax + az * az < r * r && ay > -1.5 && ay < (c.gold ? 1.9 : 1.6) + (d.tank ? 2.2 : d.big ? 1.7 : 0)) { c.got = true; c.pop = 0.16; hit.push(c); } }
@@ -99,5 +103,5 @@ export async function buildCaps(scene, { phone }) {
     im.count = n; im.visible = n > 0; im.instanceMatrix.needsUpdate = true; tile.needsUpdate = true; return hit;
   }
   reset();
-  return { list, update, reset, sheet, tops: Object.fromEntries(BRANDS.map((b, i) => [b, tops[i]])), mesh: im };
+  return { list, update, reset, rain, dry, sheet, tops: Object.fromEntries(BRANDS.map((b, i) => [b, tops[i]])), mesh: im };
 }

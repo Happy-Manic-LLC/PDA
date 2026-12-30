@@ -158,6 +158,9 @@ export const DEFAULTS = {
   beavers: { on: true, chew: 1, build: 1, rise: 1 },      // the two on the creek: how fast they chew, how fast the dam grows (1 = a stage every 40 s), how high the pond rises (1 = 0.66 m above the creek)
   mud: { build: 1, dry: 210 },          // how fast everybody gets filthy (1 = 20 to 30 seconds of the woods or the quarry), and seconds until all but the last of it has dried and dropped off by itself (0 = never)
   wash: { rate: 1 },                    // how fast the creek, the sprinkler and the tunnels wash it off
+  // the tornado: one about every so many minutes of driving; how strong (-1 = it decides); how wide (1 = 15 m at an EF0 to 60 at an EF5); how fast it travels (m/s);
+  // how hard its wind takes hold of each vehicle; how loud, the siren too; and how long the picture from inside it stays up (s)
+  storm: { on: true, every: 11, strength: -1, wide: 1, travel: 6.2, pullKart: 1, pullTruck: 1, pullTank: 1, sound: 1, siren: 1, cam: 6 },
   race: { bronze: 70, silver: 60, gold: 52, dioko: 62, ghostMe: true, ghostD: true, wall: 1, jumps: 1, drift: 1 },      // THE BOTTLENECK: medal times and DIOKO's lap (seconds), the ghosts, how well the walls hold you, how high its jumps are, how drifting scores
   rival: { on: true, visits: 0.6, stay: 80, speed: 1, aggression: 0.5, mistakes: 0.5, engine: 0.8, voice: 1 },      // DIOKO-KRUSHER. speed = x the other truck's; aggression = how often he comes for you; mistakes = how often he makes one
   sound: { volume: 0.8, engine: 1.0, squeal: 1.0, turbo: 1.0, nature: 1.0, echo: 1.0, spray: 0.6, chain: 0.5, hits: 1.0, crowd: 0.6, real: true, recorded: true },   // recorded: the placeholder recordings, where they are there
@@ -198,7 +201,7 @@ export async function saveTuning() {
 }
 
 // the panel (lil-gui), hidden until Tab or the TUNE button
-export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onSkip, onShow, onRival, onBow, onMud, race, car, beaver, debug, onChange }) {
+export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onSkip, onShow, onRival, onBow, onMud, race, car, beaver, storm, debug, onChange }) {
   const gui = new GUI({ title: 'DIRT DOG 212 tuning  (Tab)', width: 310 });
   gui.domElement.id = 'tunePanel';
   const info = { fps: '–', surface: '–', speed: '–', status: '' };
@@ -262,6 +265,9 @@ export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onSk
   bv.add(T.beavers, 'chew', 0.2, 12, 0.1).name('How fast they chew'); bv.add(T.beavers, 'build', 0, 12, 0.1).name('How fast the dam grows'); bv.add(T.beavers, 'rise', 0.3, 1.2, 0.01).name('How high the pond rises'); bv.add(T.beavers, 'on').name('Beavers');
   const mu = f('MUD'); mu.add({ go: () => onMud?.(1) }, 'go').name('Make it filthy now'); mu.add({ go: () => onMud?.(0) }, 'go').name('Make it clean now');
   mu.add(T.mud, 'build', 0, 4, 0.05).name('How fast it builds up'); mu.add(T.mud, 'dry', 0, 600, 5).name('Dries off in (s, 0 = never)'); mu.add(T.wash, 'rate', 0, 4, 0.1).name('How fast water washes it off');
+  const st = f('STORM'), EF = { 'It decides': -1, EF0: 0, EF1: 1, EF2: 2, EF3: 3, EF4: 4, EF5: 5 }, pick = { ef: -1 }; st.add({ go: () => storm?.start() }, 'go').name('Start a storm now'); st.add({ go: () => storm?.down() }, 'go').name('Skip straight to touchdown'); st.add(pick, 'ef', EF).name('Strength of this one').onChange((v) => storm?.strength(+v < 0 ? null : +v)); const hunts = st.add({ go: () => { hunts.name(storm?.hunt() ? 'Stop steering it at me' : 'Steer it toward me'); } }, 'go').name('Steer it toward me');
+  st.add({ go: () => storm?.probe() }, 'go').name('Put the probe in front of me'); const maps = st.add({ go: () => { maps.name(storm?.map() ? 'Hide the map' : 'Show its path on a map'); } }, 'go').name('Show its path on a map'); st.add({ go: () => storm?.end() }, 'go').name('That will do (it lifts)');
+  st.add(T.storm, 'every', 1, 40, 0.5).name('One every (minutes of driving)'); st.add(T.storm, 'strength', EF).name('How strong they get'); st.add(T.storm, 'wide', 0.4, 2, 0.05).name('How wide'); st.add(T.storm, 'travel', 1, 16, 0.1).name('How fast it travels (m/s)'); st.add(T.storm, 'pullKart', 0, 3, 0.05).name('Wind on the kart'); st.add(T.storm, 'pullTruck', 0, 3, 0.05).name('Wind on the truck'); st.add(T.storm, 'pullTank', 0, 3, 0.05).name('Wind on the tank'); st.add(T.storm, 'sound', 0, 2, 0.05).name('Storm sounds'); st.add(T.storm, 'siren', 0, 2, 0.05).name('Siren'); st.add(T.storm, 'on').name('Storms come by themselves');
   const rc = f('BOTTLENECK'); for (const [k, n] of [['start', 'the start'], ['neck', 'the neck'], ['body', 'the body'], ['label', 'the label'], ['base', 'the base'], ['yard', 'the stunt yard'], ['outside', 'the gate']]) rc.add({ go: () => race?.go(k) }, 'go').name('Take me to ' + n);
   rc.add({ go: () => race?.picture() }, 'go').name('Picture of the whole track from above'); rc.add(T.race, 'gold', 20, 120, 0.5).name('Gold lap (s)'); rc.add(T.race, 'silver', 20, 120, 0.5).name('Silver lap (s)'); rc.add(T.race, 'bronze', 20, 150, 0.5).name('Bronze lap (s)');
   rc.add(T.race, 'ghostMe').name('Ghost: your best lap'); rc.add(T.race, 'ghostD').name('Ghost: DIOKO'); rc.add(T.race, 'dioko', 30, 120, 0.5).name('DIOKO ghost laps in (s)'); rc.add(T.race, 'wall', 0.3, 2.5, 0.05).name('Wall ride grip'); rc.add(T.race, 'jumps', 0.4, 1.6, 0.05).name('Jump heights'); rc.add(T.race, 'drift', 0, 4, 0.1).name('Drift scoring'); rc.add({ go: () => race?.forget() }, 'go').name('Reset best times and scores');

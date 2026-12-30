@@ -523,10 +523,19 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
 
   // leaves right in front of the camera fade, so you can see the kart under a tree (only the green: trunks stay)
   const cmat = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const fade = { uKart: { value: new THREE.Vector3() }, uFade: { value: 0 } };
+  const fade = { uKart: { value: new THREE.Vector3() }, uFade: { value: 0 }, uGust: { value: new THREE.Vector4() } };          // (uGust: which way it blows, how hard, and a clock. All nought unless there is a storm)
   cmat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, fade);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <fog_vertex>', '#include <fog_vertex>\n\n#ifdef USE_INSTANCING\nvWp = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\n#else\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#endif');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; uniform vec4 uGust;').replace('#include <project_vertex>', `#include <project_vertex>
+    if (uGust.z > 0.001) {
+      #ifdef USE_INSTANCING
+      vec4 gw = modelMatrix * instanceMatrix * vec4(transformed, 1.0); float gh = max(0.0, position.y - 1.0) * length(instanceMatrix[1].xyz);
+      #else
+      vec4 gw = modelMatrix * vec4(transformed, 1.0); float gh = clamp(gw.y - 1.4, 0.0, 8.0);
+      #endif
+      float ph = gw.x * 0.31 + gw.z * 0.23, sw = 0.5 + 0.42 * sin(uGust.w * 2.7 + ph) + 0.2 * sin(uGust.w * 6.3 + ph * 3.1), fl = sin(uGust.w * 17.0 + gw.x * 2.3 + gw.y * 3.7) * 0.05;
+      float ga = min(gh * gh * 0.05, 1.7) * uGust.z; mvPosition.xyz += (viewMatrix * vec4(uGust.x * (sw * ga + fl * min(gh, 1.0) * uGust.z), -0.18 * ga * sw, uGust.y * (sw * ga + fl * min(gh, 1.0) * uGust.z), 0.0)).xyz; gl_Position = projectionMatrix * mvPosition;
+    }`).replace('#include <fog_vertex>', '#include <fog_vertex>\n\n#ifdef USE_INSTANCING\nvWp = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\n#else\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#endif');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; uniform vec3 uKart; uniform float uFade; float leaf = 1.0;\nfloat lh(vec3 p) { p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }\nfloat ln(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(lh(i), lh(i + vec3(1,0,0)), f.x), mix(lh(i + vec3(0,1,0)), lh(i + vec3(1,1,0)), f.x), f.y), mix(mix(lh(i + vec3(0,0,1)), lh(i + vec3(1,0,1)), f.x), mix(lh(i + vec3(0,1,1)), lh(i + vec3(1,1,1)), f.x), f.y), f.z); }')
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
       if (vColor.g > vColor.r * 1.03) leaf = 0.8 + 0.2 * smoothstep(0.25, 0.7, ln(vWp * 6.5)) + ${lowEnd ? '0.11' : '0.22 * ln(vWp * 1.7)'};
@@ -534,7 +543,7 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
         vec2 c = floor(gl_FragCoord.xy); if (fract((c.x + c.y * 2.0) / 4.0) < k * 1.0 || (k > 0.6 && mod(c.x + c.y, 2.0) < 1.0)) discard; }`)
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vec3(leaf * 1.06, leaf, leaf * 0.85);');
   };
-  out.canopyFade = fade; out.leafMat = cmat; out.mat = mat;
+  out.canopyFade = fade; out.gust = fade.uGust.value; out.puddles = pmat; out.leafMat = cmat; out.mat = mat;
   // squashing them, and standing them up again
   out.squash = (dt, x, z, far) => { for (const s of softs) { s.mesh.visible = Math.hypot(s.x - x, s.z - z) < far; if (!s.flat || s.k <= 0.1) continue; s.k = Math.max(0.1, s.k - dt * 7); s.mesh.scale.y = s.k; if (s.water) s.water.visible = false; } };
   out.standUp = () => { for (const s of softs) { s.flat = false; s.k = 1; s.mesh.scale.y = 1; if (s.water) s.water.visible = true; } };

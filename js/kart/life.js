@@ -73,7 +73,7 @@ export function buildLife(scene, { T, d, sound, fx, phone, on }) {
   function runFrom(o, across) { o.st = 'run'; o.t = 0; const a = Math.atan2(o.x - d.x, o.z - d.z), r = d.speed > 1 ? Math.atan2(d.vx, d.vz) : d.yaw, side = Math.sign(wrap(a - r)) || 1; o.to = across ? r - side * 1.35 : r + side * (0.9 + R() * 0.4); sound.hoof?.(0.5); if (across && gone(o) < 20) sound.snort?.(0.7); }
   function stepDeer(o, dt) {
     o.t += dt; const far = gone(o), NEAR = d.tank ? 3.6 : d.big ? 1.3 : 0;
-    if (o.st === 'away') { if (o.t > 1) putDeer(o); return; }
+    if (o.st === 'away') { if (o.t > 1 && !hide) putDeer(o); return; }
     if (o.st !== 'fly' && (far > 85 || (far > 45 && !seen(o.x, o.z)))) { o.st = 'away'; o.g.visible = false; o.t = R(); return; }
     let headTo = 0, bob = 0;
     if (o.st === 'graze') { headTo = Math.sin(time * 0.5 + o.ph) > -0.2 ? 1.35 : 0.1; if (far < 24 && d.speed > 2) { o.st = 'stare'; o.t = 0; } }
@@ -170,13 +170,15 @@ export function buildLife(scene, { T, d, sound, fx, phone, on }) {
   function stepBear(dt, live) {
     const o = bear; o.t += dt;
     { const c = crumbs[crumbs.length - 1]; if (!c || Math.hypot(d.x - c.x, d.z - c.z) > 1) { if (c && Math.hypot(d.x - c.x, d.z - c.z) > 6) crumbs.length = 0; crumbs.push({ x: d.x, z: d.z }); if (crumbs.length > 60) crumbs.shift(); if (o.st === 'chase') o.path.push({ x: d.x, z: d.z }); } }
-    if (o.st === 'away') { if (live && T.life.bear && area !== 'quarry') { o.next -= dt * (area === 'woods' ? 1.5 : 0.8); if (o.next <= 0 && d.speed > 4 && !d.air) { if (send()) later(); else o.next = 2; } } return; }
+    if (o.st === 'away') { if (live && T.life.bear && area !== 'quarry' && !hide) { o.next -= dt * (area === 'woods' ? 1.5 : 0.8); if (o.next <= 0 && d.speed > 4 && !d.air) { if (send()) later(); else o.next = 2; } } return; }
     const far = gone(o), nx = (d.x - o.x) / (far || 1), nz = (d.z - o.z) / (far || 1); let stand = 0, sit = 0, open = 0, wave = 0;
     if (!live && o.st !== 'leave') { o.st = 'leave'; o.t = 0; }
     if (o.st === 'wait') {
       stand = 1; open = 0.55 + 0.45 * Math.sin(o.t * 7); wave = 1; o.yaw += wrap(Math.atan2(nx, nz) - o.yaw) * ease(8, dt); o.min = Math.min(o.min, far); const past = far < 13 && Math.sin(d.yaw) * -nx + Math.cos(d.yaw) * -nz < 0.1;
       if (past || (o.t > 1.2 && far > o.min + 3) || o.t > 7 || far < 2.4) { let b = 0, m = 1e9; crumbs.forEach((c, k) => { const q = Math.hypot(c.x - o.x, c.z - o.z); if (q <= m) { m = q; b = k; } }); o.path = m < 9 ? crumbs.slice(b).map((c) => ({ ...c })) : [{ x: d.x, z: d.z }]; o.st = 'chase'; o.t = 0; o.sp = Math.max(6, d.speed * 0.9); if (o.min < 40) sound.roar?.(0.9, 1.1, 'chase'); }
     }
+    // (watching the weather. It is not interested in you, unless you drive at it, or the weather comes for it)
+    else if (o.st === 'gaze') { stand = 1; open = 0.12 + 0.12 * Math.sin(o.t * 1.3); if (hide) o.yaw += wrap(Math.atan2(hide.x - o.x, hide.z - o.z) - o.yaw) * ease(2, dt); if (far < 7 || !hide || hide.near !== undefined && Math.hypot(hide.x - o.x, hide.z - o.z) < hide.r + 24) { o.st = 'leave'; o.t = 0; } else if (far > 95) { o.st = 'away'; o.g.visible = false; return; } }
     else if (o.st === 'chase') {
       // a bit quicker than a careful driver, a bit slower than a good one; it never gets far behind, or right on top, for long
       const S = T.life.bearSpeed, want = far > 7.5 ? Math.max(S, Math.min(S * 1.7, d.speed * 1.12)) : far < 3.5 ? S * 0.96 : S; o.sp += (want - o.sp) * ease(2.2, dt); let go = o.sp * dt;
@@ -208,7 +210,12 @@ export function buildLife(scene, { T, d, sound, fx, phone, on }) {
     stepBirds(dt); stepBear(dt, live);
   }
   function reset() { for (const o of [...deer, ...squirrels]) { o.st = 'away'; o.g.visible = false; o.t = R(); } bear.st = 'away'; bear.g.visible = false; crumbs.length = 0; center.x = d.x + Math.sin(d.yaw) * 22; center.z = d.z + Math.cos(d.yaw) * 22; flockAt.on = false; flockAt.t = -1; later(); }
+  // the tornado (storm.js): the deer run, nothing new comes out, and the bear stands at the edge of the trees and watches it. null = it is over
+  let hide = null; function shelter(S) {
+    hide = S; if (!S) { if (bear.st === 'gaze') { bear.st = 'leave'; bear.t = 0; } return; } for (const o of deer) if (o.st === 'graze' || o.st === 'stare') { runFrom(o, false); o.to = Math.atan2(o.x - S.x, o.z - S.z); } for (const o of squirrels) if (o.st === 'sit') dash(o);
+    if (bear.st !== 'away' || !T.life.bear || area === 'quarry' || S.stage === 'clear') return; const woods = area === 'woods'; for (let k = 0; k < 12; k++) { const p = woods ? ahead(20 + R() * 9, (k % 2 ? 1 : -1) * (4.5 + R() * 2)) : { x: clamp(d.x + (R() - 0.5) * 46, -46, 44), z: -31 - R() * 3 }; if (!clear(p.x, p.z, 0.9) || Math.hypot(p.x - d.x, p.z - d.z) < 15 || Math.hypot(p.x - S.x, p.z - S.z) < S.r + 45) continue; Object.assign(bear, { x: p.x, z: p.z, y: heightAt(p.x, p.z), st: 'gaze', t: 0, sp: 0, path: [], yaw: Math.atan2(S.x - p.x, S.z - p.z), spin: 0, sit: 0, stand: 1 }); bear.g.visible = true; return; }
+  }
   // a monster truck's horn: everything with ears leaves
   function startle() { scared = time + 0.15; for (const o of deer) if (T.life.deer && (o.st === 'graze' || o.st === 'stare') && gone(o) < 50) runFrom(o, false); for (const o of squirrels) if (T.life.squirrels && o.st === 'sit' && gone(o) < 40) dash(o); }
-  return { update, reset, startle, send: () => send(true), deer, squirrels, bear, birds: land, flock: flockAt, putDeer, get behind() { return bear.st === 'chase' || (bear.st === 'puff' && bear.t < 1.6 && bear.y > -99); } };
+  return { update, reset, startle, shelter, send: () => send(true), deer, squirrels, bear, birds: land, flock: flockAt, putDeer, get behind() { return bear.st === 'chase' || (bear.st === 'puff' && bear.t < 1.6 && bear.y > -99); } };
 }

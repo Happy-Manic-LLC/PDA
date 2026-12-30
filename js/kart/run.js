@@ -65,7 +65,7 @@ export function createRun({ T, d, turbo, motor, view, sound, caps, cfg, ui, fx, 
       if (q.have >= n) finish(q); else ui.tick(q);
     }
   }
-  function finish(q) { if (q.done) return; q.done = true; q.have = Math.max(q.have, q.n || 1); ui.tick(q, true); sound.stamp(); const left = s.dares.filter((o) => !o.done).length; add('tricks', 500, 'DARE DONE'); if (!left) { if (!out()) ui.shout('ALL THREE!', 'GET HOME FOR THE BONUS'); sound.allDone(); } }
+  function finish(q) { if (q.done) return; q.done = true; q.have = Math.max(q.have, q.n || 1); ui.tick(q, true); sound.stamp(); const left = s.dares.filter((o) => !o.done && !o.bonus).length; add('tricks', 500, 'DARE DONE'); if (!left && !q.bonus) { if (!out()) ui.shout('ALL THREE!', 'GET HOME FOR THE BONUS'); sound.allDone(); } }
   const any = (l, or) => (l?.length ? l[(Math.random() * l.length) | 0] : or);
   const once = (key) => { if (s.seen.has(key)) return false; s.seen.add(key); return true; };
   const counted = (c) => { if (c.told) return; c.told = true; ev('car'); if (c.spot.pg) ev(`pg:${c.spot.pg}`, 1, 'count', c.n); };
@@ -93,7 +93,13 @@ export function createRun({ T, d, turbo, motor, view, sound, caps, cfg, ui, fx, 
     timber(n) { if (running()) { add('smash', 60, 'TIMBER'); ev('timber'); } if (n === 10 || n === 40) ui.shout(...(n === 10 ? ['LUMBERJACK', 'THOSE WERE SOMEBODY’S'] : ['THAT WAS A FOREST', 'NOW IT IS A VIEW'])); }, sign() { if (running()) { add('smash', 80, 'ILLITERATE'); ev('sign'); } },
     found(first) { if (running() && once('found')) { add('tricks', first ? 3000 : 800, first ? 'YOU FOUND IT' : 'BACK FOR MORE'); ev('found'); } },
     // the truck's tricks (tricks.js) and the big hill (bigclimb.js)
-    trick(pts, name) { if (running()) add('tricks', pts, name); }, rolled(ball, v) { if (running() && v > 3 && once(ball ? 'ball' : 'barrel')) add('smash', ball ? 400 : 200, ball ? 'KICK-OFF' : 'ROLL OUT THE BARREL'); }, hill(first) { if (running()) { add('tricks', first ? 10000 : 6000, 'TOP OF THE BIG ONE'); ev('top'); } },
+    trick(pts, name) { if (running()) add('tricks', pts, name); },
+    // the tornado (tornado.js). A storm that starts in a run puts one more dare on the list; it is extra, and the bonus does not wait for it
+    storm(what, v = 0, ef = 0) {
+      if (!running()) return; const jolt = (k) => { s.bladder = Math.min(0.995, s.bladder + k * T.run.jolt); ui.jolt(); };
+      if (what === 'begin') { if (out() || s.dares.some((q) => q.bonus)) return; const l = (cfg.storm?.dares || []).filter((q) => (q.peak || 0) <= v && !(q.lift && (d.tank || v < (d.big ? 4 : 2)))), q = l[Math.random() < 0.55 ? 0 : (Math.random() * l.length) | 0]; if (q) { s.dares.push({ ...q, bonus: true, have: 0, done: false, set: new Set() }); ui.list(s.dares); } }
+      else if (what === 'lift') { jolt(0.05); add('tricks', 1500, 'AIRBORNE'); ev('storm:lift'); } else if (what === 'landed') { jolt(0.05); add('tricks', 500, 'RETURNED TO SENDER'); } else if (what === 'close') { add('tricks', 2500, 'TOO CLOSE'); ev('storm:close'); } else if (what === 'probe') { add('tricks', v, 'PROBE LAUNCHED'); ev('storm:probe'); } else if (what === 'nearly') add('tricks', v, 'NEAR MISS');
+    }, rolled(ball, v) { if (running() && v > 3 && once(ball ? 'ball' : 'barrel')) add('smash', ball ? 400 : 200, ball ? 'KICK-OFF' : 'ROLL OUT THE BARREL'); }, hill(first) { if (running()) { add('tricks', first ? 10000 : 6000, 'TOP OF THE BIG ONE'); ev('top'); } },
     dog(what) { if (what === 'out') { ui.shout(...any(cfg.dog?.out, ['DOG!', 'IT WANTS THE TIRES'])); return; } if (!running()) return; if (what === 'bite') { s.bladder += 0.006 * T.run.jolt; ui.jolt(); if (once('bitten')) ui.shout(...any(cfg.dog?.bite, ['CHOMP', 'THAT WAS A TIRE'])); } else if (what === 'lost') { add('tricks', 800, 'OUTRAN THE DOG'); ev('dog'); } }, cat() { if (running()) { add('tricks', 60, 'CAT ASTROPHE'); } },
     rival() { if (running()) { add('smash', 2000, 'KRUSHED THE KRUSHER'); ev('rival'); } },
     sapling(i) { if (running() && once(`sap${i}`)) { add('smash', WORTH.sapling[0], 'SNAP'); ev('smash:sapling'); } }, swing() { if (running()) { add('smash', 50, 'SWING', once('swing')); ev('swing'); } },
@@ -171,7 +177,7 @@ export function createRun({ T, d, turbo, motor, view, sound, caps, cfg, ui, fx, 
   function laundry() { s.mode = 'laundry'; hooks.laundry(s.map); ui.away(null); ui.laundry(); setTimeout(() => { if (s.mode === 'laundry') results(false); }, T.run.laundry * 1000); }
   let noted = -1; const pickNote = () => { const l = out() && cfg.grounds.pool || cfg.pool; let k; do k = (Math.random() * l.length) | 0; while (k === noted && l.length > 1); noted = k; return l[k]; };
   function results(ok) {
-    const c = s.cats, list = s.dares.filter((q) => q.done).length, of = s.dares.length, all = list === of, key = out() ? 'bestTank' : 'best', listPts = ok ? (all ? T.run.listBonus : 0) : 0, base = c.caps + c.tricks + c.smash + listPts, m = mult(), full = r5(base * m), tot = ok ? full : r5(full * T.run.keep), was = save[key] || 0, best = tot > was;
+    const c = s.cats, core = s.dares.filter((q) => !q.bonus), list = core.filter((q) => q.done).length, of = core.length, all = list === of, key = out() ? 'bestTank' : 'best', listPts = ok ? (all ? T.run.listBonus : 0) : 0, base = c.caps + c.tricks + c.smash + listPts, m = mult(), full = r5(base * m), tot = ok ? full : r5(full * T.run.keep), was = save[key] || 0, best = tot > was;
     save.runs++; if (ok) save.home++; if (best) save[key] = tot; keep(); s.last = { ok, tot }; s.mode = 'results'; ui.away(null); hooks.stage(s.map); view.c.fixed = null;
     if (ok) sound.cheer(0.8, true);
     ui.results({ ok, bottles: s.bottles, secs: s.t, rows: [['BOTTLE CAPS', `${s.capsGot}${s.goldGot ? ` + ${s.goldGot} GOLD` : ''}`, c.caps], ['TRICKS', '', c.tricks], ['SMASHING', '', c.smash], ['THE SMASH LIST', `${list} OF ${of}`, listPts], ['BOTTLES', `x${m}`, r5(base * m) - base], ...(ok ? [] : [['LAUNDRY BILL*', '', tot - full]])], total: tot, best: save[key] || 0, was, map: s.map, record: best && tot > 0, dares: s.dares, line: (out() ? null : ok ? (all ? cfg.lines.done : null) : cfg.lines.missed)?.split('/').map((q) => q.trim()) || null, note: cfg.pool ? pickNote() : null, letters: letters(), keep: Math.round(T.run.keep * 100) });

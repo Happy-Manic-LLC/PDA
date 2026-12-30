@@ -22,6 +22,8 @@ export const BANK = {
   truck: ['truck/', ['truck_engine_idle_loop', 'truck_start', 'truck_engine_mid_loop', 'truck_engine_full_loop', 'truck_engine_pull_loop', 'truck_engine_roar_loop', ...LIST.truckRev, 'truck_start_rough', 'truck_start_fail', 'truck_crowd_rev_big']],
   tank: ['tank/', ['tank_engine_idle_loop', 'tank_start', 'tank_drive_loop', 'tank_drive_fast_loop', 'tank_tracks_loop', 'tank_turret_loop', ...LIST.cannon, 'tank_mg_burst', 'tank_shell_impact', 'tank_stop', 'tank_turret_aim']],
   stadium: ['world/', ['crowd_loop', 'crowd_cheer_swell']],
+  // the tornado (stormsound.js): only fetched once a storm is on its way. See assets/audio/weather/SOURCES.txt
+  weather: ['weather/', ['storm_wind_low_loop', 'storm_rumble_loop', 'thunder_roll_far_01', 'thunder_roll_far_02', 'hail_light_loop', 'hail_loop', 'hail_on_vehicle_loop', 'tornado_far_loop', 'tornado_touchdown', 'tornado_mid_loop', 'storm_wind_high_loop', 'tornado_near_loop', 'tornado_whirl_loop', 'tornado_debris_loop', 'tornado_sub_loop', 'tornado_surge_01', 'tornado_surge_02', 'tornado_surge_03', 'tornado_swell']],
   animals: ['animals/', [...LIST.bark, ...LIST.bigBark, ...LIST.snarl, 'dog_growl', ...LIST.cat, ...LIST.yowl]],
 };
 const MOST = 6, SMALL = 0.08, BIG = 0.25, NEAR = 9, FAR = 130;
@@ -62,9 +64,9 @@ export function buildSfx({ phone = false } = {}) {
   // null = there is no such file here (yet): make do with something else. .skipped = it was too soon, or too much was going on
   // delay, offset, secs: start later, start partway in, stop after so long. rate = pitch. big = one of the big ones.
   // keep = not to be pushed out by others. key = what shares its cooldown. to = which way out
-  function play(what, { volume = 1, pitchJitter = 0.05, position = null, cooldown, to = home, rate = 1, delay = 0, offset = 0, secs = 0, fade = 0, big = false, keep = false, key } = {}) {
+  function play(what, { volume = 1, pitchJitter = 0.05, position = null, cooldown, to = home, rate = 1, delay = 0, offset = 0, secs = 0, fade = 0, big = false, keep = false, reach = 0, key } = {}) {
     if (!ac || ac.state !== 'running') return null; const list = (Array.isArray(what) ? what : [what]).filter((n) => B[n]); if (!list.length) return null; if (volume <= 0.002) return SKIP;
-    const id = key || (Array.isArray(what) ? what[0] : what), t = now(), wait = cooldown ?? (big ? BIG : SMALL); if (t - (at[id] ?? -99) < wait) return SKIP; if (position && away(position) > FAR) return SKIP;
+    const id = key || (Array.isArray(what) ? what[0] : what), t = now(), wait = cooldown ?? (big ? BIG : SMALL); if (t - (at[id] ?? -99) < wait) return SKIP; if (position && away(position) > (reach || FAR)) return SKIP;
     if (voices.length >= MOST) { let v = null, most = big || keep ? -1 : 0.4; for (const q of voices) if (!q.keep && progress(q) > most) { most = progress(q); v = q; } if (!v) return SKIP; end(v, 0.06); }
     const name = list.length > 1 ? any(list.filter((n) => n !== last[id])) : list[0]; at[id] = t; last[id] = name;
     const b = B[name], src = ac.createBufferSource(), g = ac.createGain(), r = rate * (1 + (Math.random() * 2 - 1) * pitchJitter), from = Math.min(typeof offset === 'object' ? offset[name] || 0 : offset, b.duration * 0.95), len = (secs ? Math.min(secs, b.duration - from) : b.duration - from) / r, t0 = t + delay;
@@ -78,8 +80,11 @@ export function buildSfx({ phone = false } = {}) {
   function loop(name, out) {
     let src = null, g = null; return { get on() { return !!src; }, get here() { return !!B[name]; }, get level() { return g ? g.gain.value : 0; }, get rate() { return src ? src.playbackRate.value : 0; },
       turn(rate) { if (src) dial(src.playbackRate, rate, now(), 0.05); },
-      to(v, rate = 1, k = 0.05) { if (!src) { if (v <= 0.001 || !B[name]) return; src = ac.createBufferSource(); g = ac.createGain(); src.buffer = B[name]; src.loop = true; g.gain.value = 0; src.playbackRate.value = rate; src.connect(g).connect(out || home); src.start(0, Math.random() * B[name].duration); } dial(g.gain, v, now(), k); dial(src.playbackRate, rate, now(), 0.03); } };
+      to(v, rate = 1, k = 0.05) { if (!src) { if (v <= 0.001 || !B[name]) return; src = ac.createBufferSource(); g = ac.createGain(); src.buffer = B[name]; src.loop = true; g.gain.value = 0; src.playbackRate.value = rate; src.connect(g).connect(out || home); src.start(0, Math.random() * B[name].duration); } dial(g.gain, v, now(), k); dial(src.playbackRate, rate, now(), 0.03); },
+      stop() { if (!src) return; const s = src, q = g; src = g = null; try { s.stop(); } catch { /* it had ended */ } q.disconnect(); } };
   }
+  // done with a group for now: let go of the memory it is decoded into (it is fetched again, out of the browser's cache, when it is next wanted)
+  function drop(group) { if (!got[group]) return; delete got[group]; for (const n of BANK[group][1]) { delete B[n]; delete raw[n]; } }
 
   // ---------------------------------------------------------------- an engine
   // Three loops of it run together: idling, half open, flat out. rpm (0 to 1) says how much of each, faded so that the loudness
@@ -117,5 +122,5 @@ export function buildSfx({ phone = false } = {}) {
     };
     return api;
   }
-  return { wire, load, queue, soon, has, play, loop, engine, listen, away, log, B, get voices() { return voices.length; }, get ear() { return ear; }, get context() { return ac; } };
+  return { wire, load, drop, queue, soon, has, play, loop, engine, listen, away, log, B, get voices() { return voices.length; }, get ear() { return ear; }, get context() { return ac; } };
 }

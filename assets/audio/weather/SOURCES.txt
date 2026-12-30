@@ -1,0 +1,9 @@
+Storm, hail and tornado recordings, cut from a licensed sound library: 44.1 kHz, 16-bit WAV.
+The beds (storm_*, hail_*) are stereo; the tornado's loops and one-shots are mono. Every loop has its crossfade built in.
+Levels: beds -21 to -24 LUFS, tornado loops -19 to -22, one-shots no higher than -1 dB.
+Before the game is released: confirm that the library's licence covers use in a published game.
+
+thunder_roll_far_01 and 02 are stand-ins (a low-passed volcano rumble).
+The siren, the rain and the drumming on the roof are made in code.
+
+What plays when is in js/kart/stormsound.js. Nothing here is loaded until a storm starts.

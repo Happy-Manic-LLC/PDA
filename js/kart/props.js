@@ -105,7 +105,7 @@ export function buildProps(scene, on = {}) {
   }
   const SQ = new THREE.Matrix4(), draw = (o) => { M.compose(o.p, o.q, o.gone ? SC.set(0, 0, 0) : SC.set(o.sp.sx || 1, 1, 1)); if (o.flat) { M.setPosition(0, 0, 0).premultiply(SQ.makeScale(1.14, 0.13, 1.14)).setPosition(o.p); } meshes[o.kind].setMatrixAt(o.i, M); meshes[o.kind].instanceMatrix.needsUpdate = true; };
   function restore() {
-    for (const o of list) { o.p.set(o.sp.x, heightAt(o.sp.x, o.sp.z) + o.K.com, o.sp.z); o.q.setFromAxisAngle(t.set(0, 1, 0), o.sp.yaw); o.v.set(0, 0, 0); o.w.set(0, 0, 0); o.awake = false; o.still = 0; o.burst = o.gone = o.flat = false; o.holes = 0; if (o.lid) o.lid.on = o; draw(o); }
+    for (const o of list) { o.p.set(o.sp.x, heightAt(o.sp.x, o.sp.z) + o.K.com, o.sp.z); o.q.setFromAxisAngle(t.set(0, 1, 0), o.sp.yaw); o.v.set(0, 0, 0); o.w.set(0, 0, 0); o.awake = o.blown = false; o.still = 0; o.burst = o.gone = o.flat = o.swayed = false; o.aloft = 0; o.holes = 0; if (o.lid) o.lid.on = o; draw(o); }
     laundry.restore(); trash.clear();
   }
   // only some of them back up (the raceway's cones, between laps)
@@ -188,6 +188,11 @@ export function buildProps(scene, on = {}) {
     if (o.kind === 'mailbox' && !o.burst) { o.burst = true; trash.spill(o.p.x, y, o.p.z, nx, nz, v * 0.9, Math.round(24 * T.trash.bits), POST, 0.45); on.mail?.(v, o.p.x, o.p.z); }
     if (o.kind === 'can') { o.flung = 1.25; burst(o, nx, nz, v, true); } const J = v * o.K.m; r.set(-nx * o.K.r + (Math.random() - 0.5) * 0.1, (Math.random() - 0.4) * o.K.hy, -nz * o.K.r + (Math.random() - 0.5) * 0.1); push(o, r, imp.set(nx * J, J * up, nz * J));
   }
+  // ---- the tornado (storm.js): off the ground, out of sight, and a fence rocking on its posts (a = how far over)
+  function wake(o, vx, vy, vz) { o.awake = o.blown = true; o.still = 0; o.v.set(vx, vy, vz); o.w.set((Math.random() - 0.5) * 12, (Math.random() - 0.5) * 12, (Math.random() - 0.5) * 12); }
+  function take(o) { o.gone = true; o.awake = false; if (o.kind === 'can' && o.lid) { o.lid.on = null; o.lid.gone = true; draw(o.lid); } draw(o); }
+  function sway(o, a) { if (o.awake || o.gone) return; o.swayed = a !== 0; o.q.setFromAxisAngle(t.set(0, 1, 0), o.sp.yaw); if (a) o.q.multiply(qi.setFromAxisAngle(t.set(1, 0, 0), a)); o.p.set(o.sp.x + Math.sin(o.sp.yaw) * Math.sin(a) * o.K.com, heightAt(o.sp.x, o.sp.z) + o.K.com * Math.cos(a), o.sp.z + Math.cos(o.sp.yaw) * Math.sin(a) * o.K.com); draw(o); }
+  const calm = () => { for (const o of list) if (o.swayed) sway(o, 0); };
   // how far a point is from it (a fence panel is long, tall and thin)
   function gap(o, x, y, z) { let dx = x - o.p.x, dz = z - o.p.z; if (o.K.half) { t.set(1, 0, 0).applyQuaternion(o.q); const hf = o.K.half * (o.sp.sx || 1), s = Math.max(-hf, Math.min(hf, dx * t.x + dz * t.z)); dx -= t.x * s; dz -= t.z * s; } return Math.hypot(dx, dz, Math.max(0, Math.abs(y - o.p.y) - o.K.hy)); }
   function blast(x, y, z, R, power) { for (const o of list) { if (o.gone || Math.abs(o.p.x - x) > R + 2 || Math.abs(o.p.z - z) > R + 2) continue; const l = gap(o, x, y, z); if (l > R) continue; const f = 1 - l / R; if (o.K.hold && !o.awake && f < 0.25) continue; if (o.K.rider && o.on) continue; const dx = o.p.x - x, dz = o.p.z - z, h = Math.hypot(dx, dz) || 1; smash(o, dx / h, dz / h, power * (0.3 + 0.8 * f) * (0.8 + Math.random() * 0.4), 0.45 + 0.4 * f); } }
@@ -204,15 +209,17 @@ export function buildProps(scene, on = {}) {
   }
   // kinds with nothing near you are not drawn
   let turnN = 0; function cull(k, far) { if (turnN++ % 20) return; const best = {}; for (const o of list) { const q = Math.hypot(o.p.x - k.x, o.p.z - k.z); if (!(best[o.kind] < q)) best[o.kind] = q; } for (const [kind, m] of Object.entries(meshes)) m.visible = best[kind] < far; trash.cull(k, Math.min(55, far)); }
-  let acc = 0;
+  let acc = 0, turnS = 0;
   function update(dt, k) {
     const fx = Math.sin(k.yaw), fz = Math.cos(k.yaw);
     for (const o of list) { o.cool -= dt; kartHit(o, k, fx, fz); }
-    acc = Math.min(acc + dt, 0.05); const h = 1 / 120;
-    while (acc >= h) {
-      acc -= h;
-      for (const o of list) {
-        if (!o.awake) continue;
+    acc = Math.min(acc + dt, 0.05); const h0 = 1 / 120;
+    while (acc >= h0) {
+      acc -= h0; turnS++; let h = h0;
+      for (let i = 0; i < list.length; i++) { const o = list[i];
+        if (!o.awake) continue; h = h0;
+        // what a tornado has thrown (there may be two hundred of them): a quarter of the steps, four times as long, and nothing to bump into up there
+        if (o.blown) { if ((turnS + i) % 4) continue; h = h0 * 4; if (o.p.y > heightAt(o.p.x, o.p.z) + 1.4) { o.v.y -= 12 * h; o.p.addScaledVector(o.v, h); const l = o.w.length(); if (l > 1e-4) { dq.setFromAxisAngle(t.copy(o.w).multiplyScalar(1 / l), l * h); o.q.premultiply(dq).normalize(); } o.still = 0; continue; } }
         o.v.y -= 12 * h; o.p.addScaledVector(o.v, h);
         const wl = o.w.length(); if (wl > 1e-4) { dq.setFromAxisAngle(t.copy(o.w).multiplyScalar(1 / wl), wl * h); o.q.premultiply(dq).normalize(); }
         const drag = o.K.ball ? 0.35 : o.kind === 'can' ? 1.5 : 0.5; if (o.kind === 'can' && o.p.y < heightAt(o.p.x, o.p.z) + 0.45) { o.v.x *= 1 - 0.75 * h; o.v.z *= 1 - 0.75 * h; } o.w.multiplyScalar(Math.exp(-drag * h)); o.v.multiplyScalar(Math.exp(-0.12 * h));
@@ -222,10 +229,10 @@ export function buildProps(scene, on = {}) {
         o.still = still;
         if (Math.abs(o.v.x) + Math.abs(o.v.z) > 0.3) for (const c of collide(o.p.x, o.p.z, Math.max(0.13, o.K.r), hits)) { o.p.x += c.nx * c.depth; o.p.z += c.nz * c.depth; const vn = o.v.x * c.nx + o.v.z * c.nz; if (vn < 0) { o.v.x -= 1.5 * vn * c.nx; o.v.z -= 1.5 * vn * c.nz; if (vn < -1.5 && o.cool <= 0) { o.cool = 0.15; on.sound?.(o.K.snd, Math.min(1, -vn / 9), o.p.x, o.p.z); } } }
         { const g = heightAt(o.p.x, o.p.z); if (o.p.y < g - 1.5) { o.p.y = g + o.K.com; o.v.y = Math.max(0, o.v.y); } }          // (through the floor: back onto it, wherever that is. The stadium's is 22 m down)
-        if (o.v.lengthSq() < 0.012 && o.w.lengthSq() < 0.05) { o.still += h; if (o.still > 0.6) o.awake = false; } else o.still = 0;
+        if (o.v.lengthSq() < 0.012 && o.w.lengthSq() < 0.05) { o.still += h; if (o.still > 0.6) o.awake = o.blown = false; } else o.still = 0;
       }
       // they knock into each other
-      for (const o of list) if (o.awake && o.v.lengthSq() > 0.5) for (const n of list) {
+      for (const o of list) if (o.awake && !o.blown && o.v.lengthSq() > 0.5) for (const n of list) {
         if (n === o || n.gone || (n.K.rider && n.on) || n.flat || (n.K.brk && !n.awake)) continue; const dx = n.p.x - o.p.x, dz = n.p.z - o.p.z, R = o.K.r + n.K.r; if (dx * dx + dz * dz > R * R || Math.abs(n.p.y - o.p.y) > 0.7) continue;
         const d = Math.hypot(dx, dz) || 1, nx = dx / d, nz = dz / d, rel = (o.v.x - n.v.x) * nx + (o.v.z - n.v.z) * nz; if (rel <= 0.1) continue;
         const J = 1.4 * rel / (1 / o.K.m + 1 / n.K.m); push(n, r.set(-nx * n.K.r, 0.05, -nz * n.K.r), imp.set(nx * J, J * 0.12, nz * J)); push(o, r.set(nx * o.K.r, 0, nz * o.K.r), imp.set(-nx * J, 0, -nz * J)); if (n.kind === 'can' && rel > 3) burst(n, nx, nz, rel * 0.8, false); on.sound?.(n.K.snd, Math.min(1, rel / 8), n.p.x, n.p.z);
@@ -239,7 +246,7 @@ export function buildProps(scene, on = {}) {
 
   const laundry = buildLaundry(scene, on);
   restore();
-  return { trash, blast, shot, ray, cull, update, restore, stand, visit(k) { const fx = Math.sin(k.yaw), fz = Math.cos(k.yaw); for (const o of list) kartHit(o, k, fx, fz); }, list, laundry, down: () => list.filter((o) => t.set(0, 1, 0).applyQuaternion(o.q).y < 0.7).length };
+  return { trash, blast, wake, take, sway, calm, tear: smash, shot, ray, cull, update, restore, stand, visit(k) { const fx = Math.sin(k.yaw), fz = Math.cos(k.yaw); for (const o of list) kartHit(o, k, fx, fz); }, list, laundry, down: () => list.filter((o) => t.set(0, 1, 0).applyQuaternion(o.q).y < 0.7).length };
 }
 
 // ---------------------------------------------------------------- the trash

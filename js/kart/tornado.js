@@ -1,0 +1,99 @@
+// Go-kart test: the tornado, put together. storm.js is what it does, stormview.js what it looks like, stormsound.js what it sounds
+// like and probe.js the soda barrel. This file is what goes between them and the rest: the banners, the radio, the camera while it
+// has you, the caps that come down after, the hail on the parked cars, where the animals go, and the map in the panel.
+import * as THREE from 'three';
+import * as W from './world.js';
+import { createStorm } from './storm.js';
+import { buildStormView } from './stormview.js';
+import { buildStormSound } from './stormsound.js';
+import { buildProbe } from './probe.js';
+
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), any = (l, or) => (l?.length ? l[(Math.random() * l.length) | 0] : or), $ = (id) => document.getElementById(id), GLASS = ['glass_01', 'glass_02', 'glass_03', 'glass_04', 'glass_05', 'glass_06'];
+// who the points go to when the tornado breaks something: nobody
+export const NOBODY = new Proxy({}, { get: () => () => {} });
+
+export function buildTornado(scene, { T, d, cfg, phone, renderer, fx, view, sound, run, ui, houses, junk, props, timber, boards, dam, rollers, smash, land, flatten, as, life, pets, beavers, caps, rig, world, light, flag, rumble, put, kick }) {
+  const words = cfg.storm || {}, clock = { warn: false, box: 0, hail: 0, leaves: 0, wild: 0, gap: 0, radio: 0, taught: false, slow: 0, drawn: 0, probed: 0 }; let was = '';
+  const storm = createStorm({ T, d, fx, houses, junk, props, timber, boards, dam, rollers, targets: smash, land, flatten, as, phone, on: {
+    begin(S) { clock.warn = false; clock.gap = 0; clock.taught = false; voice.begin(); warm(); },
+    down(S) { voice.down(S.near); ui.shout(...any(words.down, ['TOUCHDOWN', 'IT IS ON THE GROUND']), 2.6); },
+    rated(n, old, S) { if (n > old && old >= 0) { voice.rated(S.near); pop(); if (S.near < 220) kick(2.4 + n * 0.4); } },
+    rope() {}, lifted(S) { storm.startRain(); say('after'); if (storm.falling) ui.shout(...any(words.rain, ['CAPS', 'FROM THE SKY']), 3); }, over() { voice.stop(); probe.reset(); look.clear(); caps.dry(); let_out(); box(); },
+    branch(x, z) { if (Math.hypot(x - d.x, z - d.z) < 60) as(storm.gale, () => sound.snap(0.4)); }, lift(c) { if (storm.S.near < 90) as(storm.gale, () => sound.crash?.('car', 0.6)); },
+    cap(x, y, z) { caps.rain(x, y, z); },
+    grabbed(S) { view.c.show = { eye: view.cam.position.clone(), at: new THREE.Vector3(d.x, d.y + 1, d.z), fov: 58 }; flight.a = Math.atan2(view.cam.position.x - S.x, view.cam.position.z - S.z); flight.t = 0; ui.shout(...any(words.lifted, ['LIFTED', 'THIS IS NOT A RIDE']), 2.6); rumble(1, 900); run().on.storm('lift'); },
+    thrown() {}, survived() { ui.shout(...any(words.survived, ['STILL HERE', 'IT IS NOT'])); run().on.storm('close'); },
+  } });
+  const S = storm.S, voice = buildStormSound({ T, sound, cam: view.cam, phone }), look = buildStormView(scene, { fx, houses, phone, puddles: world.puddles }), flight = { a: 0, t: 0 }; voice.flash = look.flash;
+  const probe = buildProbe(scene, { T, d, S, storm, fx, sound, phone, mat: world.mat, rig, on: {
+    waiting(where) { clock.probed = 0; }, picked() { ui.shout(...any(words.picked, ['GOT IT', 'NOW PUT IT IN ITS WAY'])); }, pushed() { if (d.tank) ui.shout(...any(words.pushed, ['PUSH IT', 'INTO ITS WAY'])); }, dropped() { ui.shout(...any(words.dropped, ['PROBE DOWN', 'NOW LEAVE'])); }, fast() { ui.shout(...any(words.fast, ['STOP FIRST', 'IT IS GLASS'])); }, bumped() { if (!clock.taught) { clock.taught = true; ui.shout(...any(words.gently, ['SLOWLY', 'IT IS GLASS'])); } },
+    launched(g) { stamp(words.launched || 'PROBE LAUNCHED'); setTimeout(() => print(g), T.storm.cam * 1000 * 0.75); say('launched', 1.4); run().on.storm('probe', g.pts, g.ef); for (let i = 0; i < 3; i++) sound.beep?.(i); },
+    near(m, pts) { say('near'); run().on.storm('nearly', pts); }, missed() { say('missed'); },
+  } });
+
+  // ---------------------------------------------------------------- what it says
+  const cb = $('cb'), eb = $('efbox'), queue = [];
+  const say = (key, wait = 0) => { const l = any(words.radio?.[key]); if (l) queue.push({ l: l.replace('{where}', probe.s.where), wait }); };
+  function radio(dt) { clock.radio -= dt; if (clock.radio > 0 || !queue.length) return; if ((queue[0].wait -= dt) > 0) return; const { l } = queue.shift(); clock.radio = 3 + l.length * 0.045; voice.tone(); cb.querySelector('p').textContent = l; cb.className = 'on'; clearTimeout(cb._t); cb._t = setTimeout(() => { cb.className = ''; }, clock.radio * 1000 - 350); }
+  const pop = () => { eb.classList.remove('pop'); void eb.offsetWidth; eb.classList.add('pop'); };
+  function stamp(t) { const e = $('stampbig'); e.textContent = t; e.className = ''; void e.offsetWidth; e.className = 'on'; sound.stamp(); clearTimeout(e._t); e._t = setTimeout(() => { e.className = ''; }, 2600); }
+  function print(g) { const e = $('printout'); e.innerHTML = `<div class="slip"><b>TWISTER-COLA<br>STORM PROBE</b><i>${words.slip || 'READING NO. 1. ALSO THE LAST'}</i><p><span>STRENGTH</span><u>EF${g.ef}</u></p><p><span>WIND</span><u>${g.mph} MPH</u></p><p><span>CLOSEST</span><u>${g.close < 3 ? 'DIRECT HIT' : g.close + ' M'}</u></p><p class="tot"><span>POINTS</span><u>${g.pts.toLocaleString('en-US')}</u></p></div>`; e.className = 'on'; sound.flip?.(); clearTimeout(e._t); e._t = setTimeout(() => { e.className = ''; }, 7500); }
+  // the little board: how strong it is, how far off, and where the probe is
+  function box() {
+    const on = S.stage === 'down' || (S.stage === 'build' && clock.warn) || S.stage === 'rope'; let h = ''; if (on) { const p = probe.s, far = Math.round(Math.hypot(p.x - d.x, p.z - d.z)); h = S.stage === 'build' ? `<b class="w">TORNADO WARNING</b><span>${words.building || 'IT IS THINKING ABOUT IT'}</span>` : S.stage === 'rope' ? `<b class="w">${words.roping || 'IT IS LEAVING'}</b>` : `<b data-ef="${S.ef}">EF${Math.max(0, S.ef)}</b><span>${storm.mph()} MPH &nbsp; ${Math.round(S.near)} M AWAY</span>`; if (p.st === 'wait') h += `<i>PROBE: ${far} M<br>${p.where}</i>`; else if (p.st === 'ride') h += `<i>${document.documentElement.classList.contains('touch') ? 'GET AHEAD OF IT, STOP, DROP IT' : 'GET AHEAD OF IT, STOP, PRESS B'}</i>`; else if (p.st === 'down') h += `<i>PROBE IS DOWN: ${far} M</i>`; }
+    if (h !== was) { was = h; if (h) eb.innerHTML = h; eb.classList.toggle('on', !!h); document.body.classList.toggle('storming', !!h); } const ride = probe.carrying && on; if (ride !== clock.ride) { clock.ride = ride; $('bDrop').hidden = !ride; }
+  }
+  // every shader it needs, asked for as soon as it is coming: the first drop of rain is ten seconds off
+  function warm() { const r = look.root.visible, t = look.twist.visible, h = look.hail.visible; look.root.visible = look.twist.visible = look.hail.visible = true; look.twist.traverse((o) => { o.userData.v = o.visible; o.visible = true; }); renderer.compileAsync(look.root, view.cam, scene).catch(() => {}); look.root.visible = r; look.twist.traverse((o) => { o.visible = o.userData.v; }); look.twist.visible = t; look.hail.visible = h; }
+
+  // ---------------------------------------------------------------- where the animals go
+  let hidden = false; function take_cover(dt) { hidden = true; clock.wild -= dt; if (clock.wild > 0) return; clock.wild = 0.7; life.shelter(S); pets.shelter(true); beavers.shelter(true); }
+  function let_out() { if (!hidden) return; hidden = false; life.shelter(null); pets.shelter(false); beavers.shelter(false); }
+
+  // ---------------------------------------------------------------- the hail: windshields, roofs, leaves
+  function pelt(dt) {
+    const h = S.hail; if (h < 0.15) return; clock.hail += dt * h * (phone ? 3 : 6); clock.leaves += dt * h * 5; const near = (o, r) => Math.abs(o.x - d.x) < r && Math.abs(o.z - d.z) < r;
+    while (clock.hail >= 1) { clock.hail--; const l = junk.list.filter((c) => c.z > -9000 && !c.drive && !c.gone && near(c, 75)); if (!l.length) break; const c = any(l); if (junk.hail(c)) { const q = Math.hypot(c.x - d.x, c.z - d.z); fx.glass?.(c.x + c.s * 1.2, c.y + 1.1, c.z + c.c * 1.2, 0, 0, 4); if (q < 45) sound.sfx.play(GLASS, { volume: 0.5 * (1 - q / 60), position: { x: c.x, y: c.y + 1, z: c.z }, cooldown: 0.25 }); } }
+    while (clock.leaves >= 1) { clock.leaves--; const l = timber.trees, t = l[(Math.random() * l.length) | 0]; if (t && !t.down && near(t, 40)) fx.leaves(t.x, W.heightAt(t.x, t.z) + 3 * t.s, t.z, look.wind.x * 3, look.wind.z * 3, 4); }
+  }
+
+  // ---------------------------------------------------------------- before the driving: what the wind does to whoever is out in it. true = it has you
+  function before(dt, live, inp, others) {
+    storm.update(dt, live); if (!storm.on) return false; for (const o of others) if (o !== d) storm.shove(o, dt); if (!live) { if (S.hold) { S.hold = null; view.c.show = null; } return false; }
+    if (storm.lifts(d) && !view.c.show && !view.c.fixed) storm.grab(); if (S.hold) { Object.assign(inp, { steer: 0, gas: 0, brake: 0, turbo: false, hand: false }); return storm.ride(dt, landed); } storm.shove(d, dt); return false;
+  }
+  function landed(p) { put(p); view.back(); sound.land(9, d.surf); sound.crash('car', 0.8); fx.burst(d.x, d.y, d.z, W.surfAt(d.x, d.z), 12); kick(8); rumble(1, 420); ui.shout(...any(words.landed, ['RETURNED TO SENDER', 'ON ITS WHEELS, TOO'])); run().on.storm('landed'); }
+  function camera(dt) { const q = view.c.show; if (!S.hold || !q) return; flight.t += dt; const k = 1 - Math.exp(-dt * 2.6), o = S.hold.out, a = flight.a + flight.t * 0.12, l = S.r * 0.4 + 24, x = o ? d.x + Math.sin(a) * 13 : S.x + Math.sin(a) * l, z = o ? d.z + Math.cos(a) * 13 : S.z + Math.cos(a) * l, y = Math.max(W.heightAt(x, z) + 1.6, o ? d.y * 0.6 + 4 : S.y + 5 + (d.y - S.y) * 0.45); q.eye.x += (x - q.eye.x) * k; q.eye.y += (y - q.eye.y) * k; q.eye.z += (z - q.eye.z) * k; q.eye.y = Math.max(q.eye.y, W.heightAt(q.eye.x, q.eye.z) + 1.2); q.at.x += (d.x - q.at.x) * Math.min(1, k * 4); q.at.y += (d.y + 0.8 - q.at.y) * Math.min(1, k * 4); q.at.z += (d.z - q.at.z) * Math.min(1, k * 4); }
+
+  // ---------------------------------------------------------------- after it: everything that shows
+  function after(dt, area, live) {
+    look.update(S, storm, d, view.cam, dt, area); voice.update(S, d, dt, area); probe.update(dt, live, view.cam); const g = world.gust, w = look.wind; clock.slow += dt; g.set(w.x, w.z, storm.on ? w.k : 0, clock.slow); flag.gust.set(w.x, w.z, storm.on ? w.k : 0); houses.wind = storm.alive ? storm.blowing : null;
+    if (!storm.on) { if (was) box(); return; } const t = S.t;
+    if (S.stage === 'build' && !clock.warn && t > S.build * 0.17) { clock.warn = true; ui.shout(...any(words.warning, ['TORNADO WARNING', 'THIS IS NOT A PROMOTION']), 4); say('warning'); probe.begin(); say('call', 0.6); run().on.storm('begin', S.peak); pop(); }
+    if (S.stage === 'clear') { clock.gap += dt; if (clock.gap > 6) let_out(); } else if (S.dark > 0.55) take_cover(dt);
+    pelt(dt); radio(dt); clock.box -= dt; if (clock.box <= 0) { clock.box = 0.15; box(); if (map.on) map.draw(); }
+    if (S.stage === 'down' && S.near < S.r + 45 && live) { const k = clamp(1 - (S.near - S.r * 0.5) / 60) * clamp(0.3 + S.force / 5); view.c.shake = Math.max(view.c.shake || 0, k * 0.42 * T.cam.shake); }
+  }
+
+  // ---------------------------------------------------------------- the picture from inside it, in the corner
+  const cam = { el: $('probecam'), rt: null, scene: new THREE.Scene(), flat: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), n: 0, on: false };
+  function film() {
+    const on = probe.filming; if (on !== cam.on) { cam.on = on; cam.el.classList.toggle('on', on); cam.n = 0; } if (!on) return; if (!cam.rt) { cam.rt = new THREE.WebGLRenderTarget(phone ? 240 : 400, phone ? 180 : 300, { type: THREE.HalfFloatType }); cam.scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: cam.rt.texture, depthTest: false }))); }
+    const auto = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; if (cam.n++ % 2 === 0) { const e = probe.lens(), sky = scene.userData.sky.position.clone(), g = probe.group.visible; probe.group.visible = false; look.put(S, e, true); look.root.children[0].position.copy(e.position); scene.userData.sky.position.copy(e.position); renderer.setRenderTarget(cam.rt); renderer.setClearColor(scene.fog.color, 1); renderer.clear(); renderer.render(scene, e); renderer.setRenderTarget(null); scene.userData.sky.position.copy(sky); look.root.children[0].position.copy(view.cam.position); look.put(S, view.cam); probe.group.visible = g; }
+    const r = cam.el.getBoundingClientRect(), q = 5, w = r.width - q * 2, h = r.height - q * 2; renderer.autoClear = false; renderer.setScissorTest(true); renderer.setViewport(r.left + q, innerHeight - r.bottom + q, w, h); renderer.setScissor(r.left + q, innerHeight - r.bottom + q, w, h); renderer.render(cam.scene, cam.flat); renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight); renderer.autoClear = true; renderer.shadowMap.autoUpdate = auto;
+  }
+
+  // ---------------------------------------------------------------- its path on a map (the panel's STORM folder): where it has been, and where it means to go
+  const map = { on: false, base: null, of: null, k: 0.5, el: null,
+    toggle() { map.on = !map.on; if (!map.el) { map.el = document.createElement('canvas'); map.el.id = 'stormmap'; document.body.append(map.el); } map.el.style.display = map.on ? 'block' : 'none'; if (map.on) map.draw(); return map.on; },
+    paint(R) { const s = 3, w = Math.round((R.x1 - R.x0) / s), h = Math.round((R.z1 - R.z0) / s), c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'), I = x.createImageData(w, h), C = [[126, 146, 78], [173, 131, 86], [112, 80, 52], [196, 190, 178], [92, 90, 88], [120, 150, 158], [165, 124, 80], [130, 116, 62], [98, 140, 156], [176, 164, 140], [150, 140, 124], [128, 98, 62]]; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const q = C[W.surfAt(R.x0 + i * s, R.z0 + j * s)] || C[0], o = (j * w + i) * 4; I.data.set([q[0], q[1], q[2], 255], o); } x.putImageData(I, 0, 0); x.fillStyle = '#8c3b2c'; for (const o of houses.list) x.fillRect((o.x0 - R.x0) / s, (o.z0 - R.z0) / s, Math.max(1, (o.x1 - o.x0) / s), Math.max(1, (o.z1 - o.z0) / s)); map.base = c; map.of = R; },
+    draw() { const R = storm.on ? S.region : d.x > 900 ? storm.place.grounds : storm.place.home; if (map.of !== R) map.paint(R); const k = 2, c = map.el; c.width = map.base.width * k; c.height = map.base.height * k; const x = c.getContext('2d'), at = ([a, b]) => [(a - R.x0) / 3 * k, (b - R.z0) / 3 * k]; x.imageSmoothingEnabled = false; x.drawImage(map.base, 0, 0, c.width, c.height); const line = (l, col, w, dash = []) => { if (l.length < 2) return; x.beginPath(); l.forEach((p, i) => (i ? x.lineTo(...at(p)) : x.moveTo(...at(p)))); x.strokeStyle = col; x.lineWidth = w; x.setLineDash(dash); x.lineJoin = 'round'; x.stroke(); x.setLineDash([]); };
+      if (storm.on || S.trail.length) { line(S.trail, 'rgba(40,26,14,.55)', S.r / 3 * k * 1.6); line(S.trail, '#ffc81e', 2.5); } if (S.stage === 'build' || S.stage === 'down') { line(storm.forecast(), '#fff', 2, [6, 5]); const [a, b] = at([S.x, S.z]); x.beginPath(); x.arc(a, b, S.r / 3 * k, 0, 6.3); x.fillStyle = 'rgba(184,28,28,.45)'; x.fill(); x.strokeStyle = '#17130c'; x.lineWidth = 2; x.stroke(); }
+      const p = probe.s; if (!['none', 'over'].includes(p.st)) { const [a, b] = at([p.x, p.z]); x.fillStyle = '#ff7a1a'; x.strokeStyle = '#17130c'; x.fillRect(a - 5, b - 5, 10, 10); x.strokeRect(a - 5, b - 5, 10, 10); } const [a, b] = at([d.x, d.z]); x.save(); x.translate(a, b); x.rotate(Math.PI - d.yaw); x.beginPath(); x.moveTo(0, -10); x.lineTo(7, 8); x.lineTo(-7, 8); x.closePath(); x.fillStyle = '#2f8fff'; x.fill(); x.strokeStyle = '#fff'; x.stroke(); x.restore(); } };
+
+  const L = { ...light, sky: scene.userData.sky.material, far: world.farMat, renderer };
+  return { storm, S, probe, look, voice, map, before, after, camera, film, print, bus: voice.crash, tint: (area) => look.tint(S, L, area), untint: () => look.untint(L), drop: () => probe.drop(), way: () => (storm.on ? probe.way : null), setScale: look.setScale, get held() { return !!S.hold; },
+    reset() { if (S.hold) { S.hold = null; view.c.show = null; } queue.length = 0; storm.clear(); storm.reset(); S.trail = []; S.wet = 0; cb.className = ''; $('printout').className = $('stampbig').className = ''; },
+    // the panel
+    panel: { start: () => storm.begin(), down: () => { if (!storm.on) storm.begin(); if (S.stage === 'build') { if (!clock.warn) { clock.warn = true; probe.begin(); say('call'); run().on.storm('begin', S.peak); } storm.touchdown(); } }, strength: (n) => storm.strength(n), hunt: () => (S.hunt = !S.hunt), probe: () => { if (!storm.on) storm.begin(); clock.warn = true; probe.here(); box(); }, map: () => map.toggle(), end: () => { if (S.stage === 'down') storm.end(); else if (S.stage === 'build') storm.reset(); } } };
+}

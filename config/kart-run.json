@@ -103,6 +103,31 @@
     "missed": "YOU WERE / SO CLOSE. / TO THE / GARAGE.",
     "gold": "GOLD. / DON'T TELL / MANAGEMENT."
   },
+  "_storm": "The tornado (js/kart/tornado.js). radio = what the announcer reads out, in a flat voice ({where} = where the probe is); the others are the big words on the screen, [big, small]. dares: one of these goes on the smash list when a storm starts in the middle of a run (peak = only if it is going to be that strong).",
+  "storm": {
+    "warning": [["TORNADO WARNING", "THIS IS NOT A PROMOTION"], ["TORNADO WARNING", "THE GOOD KIND OF WARNING IS NONE"]],
+    "building": "IT IS THINKING ABOUT IT", "roping": "IT IS LEAVING",
+    "down": [["TOUCHDOWN", "NOT THE FOOTBALL KIND"], ["IT IS DOWN", "IT IS COMING TO SOMEBODY’S HOUSE"]],
+    "lifted": [["AIRBORNE", "KEEP YOUR HANDS INSIDE THE RIDE"], ["UP", "THAT IS THE WRONG WAY"]],
+    "landed": [["RETURNED TO SENDER", "ON ITS WHEELS, TOO"], ["DELIVERED", "SIGN HERE"]],
+    "survived": [["STILL HERE", "SO IS HALF THE STREET"]],
+    "rain": [["IT IS RAINING CAPS", "GO AND GET THEM"]],
+    "picked": [["PROBE ON BOARD", "NOW GET AHEAD OF IT"]], "pushed": [["THAT WORKS", "PUSH IT INTO ITS WAY"]], "dropped": [["PROBE IS DOWN", "YOU SHOULD NOT BE"]], "fast": [["STOP FIRST", "IT IS MADE OF GLASS"]], "gently": [["SLOWLY", "IT IS MADE OF GLASS"]],
+    "launched": "PROBE LAUNCHED", "slip": "READING NO. 1. ALSO THE LAST ONE",
+    "radio": {
+      "warning": ["THIS IS A TORNADO WARNING FOR THE AREA YOU ARE IN. PLEASE STOP BEING IN IT.", "A TORNADO WARNING IS IN EFFECT. TODAY’S SPONSOR HAS ASKED NOT TO BE NAMED.", "THIS IS A TORNADO WARNING. GO INDOORS. IF YOU ARE A GO-KART, GO FASTER."],
+      "call": ["STORM CHASERS NEED A PROBE IN ITS PATH. IT IS {where}. IT IS MADE OF SODA BOTTLES. SO WAS THE BUDGET.", "STORM CHASERS NEED A PROBE IN ITS PATH. IT WAS LEFT {where}. LOOK FOR THE ORANGE BALLOON."],
+      "launched": ["THE PROBE IS UP. REPEAT, THE PROBE IS UP. SOMEBODY IS CRYING IN THE VAN.", "WE HAVE DATA. IT SAYS WIND."],
+      "near": ["THAT WAS CLOSE. THE PROBE FELL OVER. THE CHASERS SAY PICK IT UP AND TRY AGAIN.", "NEAR MISS. THE PROBE SAW IT GO BY. TRY AGAIN WHILE IT IS STILL ON THE GROUND."],
+      "missed": ["IT MISSED. THE PROBE FELL OVER BY ITSELF. THE CHASERS ARE NOT ANGRY. THEY ARE QUIET.", "THE TORNADO WENT ANOTHER WAY. THE CHASERS SAY IT DOES THAT. PICK IT UP AND TRY AGAIN."],
+      "after": ["THE WARNING IS OVER. PLEASE COUNT YOUR HOUSES.", "THE STORM HAS PASSED. BOTTLE CAPS ARE FALLING. NOBODY AT THIS STATION CAN EXPLAIN THAT."]
+    },
+    "dares": [
+      { "id": "stormprobe", "area": "anywhere", "list": "LAUNCH THE STORM PROBE", "on": "storm:probe" },
+      { "id": "stormclose", "area": "anywhere", "list": "SURVIVE AN EF3 UP CLOSE", "on": "storm:close", "peak": 3 },
+      { "id": "stormlift", "area": "anywhere", "list": "GET LIFTED BY A TORNADO", "on": "storm:lift", "peak": 2, "lift": true }
+    ]
+  },
   "_pool": "What else the cap writer has to say, word for word: one of these is on the results when there is no cap for it.",
   "pool": [
     "The neighbour's dog has filed a complaint with MANAGEMENT. MANAGEMENT sided with the dog. - ME",
@@ -131,7 +156,13 @@
     "You beat the ghost. The ghost was me. Just kidding. The ghost is never me. - ME",
     "Your best lap is saved forever. So is your worst. I have it on a cap. - ME",
     "The mud washes off. The memories don't. - ME",
-    "The pond jump is optional. Landing is not. - ME"
+    "The pond jump is optional. Landing is not. - ME",
+    "The tornado was not part of the promotion. MANAGEMENT is taking credit anyway. - ME",
+    "You put a soda barrel in front of a tornado. On purpose. I respect it. - ME",
+    "The probe saw the inside of the tornado. It looked like my office. - ME",
+    "An EF5 took the bus. The bus never liked it here. - ME",
+    "Caps fell from the sky. MANAGEMENT says they were always there. - ME",
+    "Hail cracked every windshield on the street. I didn't do it. I wanted to. - ME"
   ],
   "_grounds": "The tank's own map, the proving grounds. secs = how long until you burst, for 1, 2 and 3 bottles. brief = the cap before the run. list = the smash list there (locked: true = it only counts after the bunker). words = what is shouted when something goes, as [big line, small line]. shop = the same for the gas station's shop. gate = when the tank tries the quarry. pool = what the cap writer says on the results.",
   "grounds": {

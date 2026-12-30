@@ -13,7 +13,7 @@ export function buildFlag(scene, kart) {
   const fg = new THREE.BufferGeometry(), aF = new THREE.BufferAttribute(fp, 3); fg.setAttribute('position', aF); fg.setIndex(fi);
   const cloth = new THREE.Mesh(fg, new THREE.MeshLambertMaterial({ color: '#ff6a13', emissive: '#7a2600', side: THREE.DoubleSide })); cloth.castShadow = true; cloth.frustumCulled = false; scene.add(cloth);
 
-  const V = () => new THREE.Vector3(), base = V(), up = V(), rest = V(), tip = V(), v = V(), off = V(), t = V(), c = V(), side = V(), fwd = V(), last = V(), top = V(), wind = V();
+  const V = () => new THREE.Vector3(), base = V(), up = V(), rest = V(), tip = V(), v = V(), off = V(), t = V(), c = V(), side = V(), fwd = V(), last = V(), top = V(), wind = V(), gust = V();          // (gust: which way a storm blows, and how hard (z))
   const links = Array.from({ length: LINKS }, () => ({ p: V(), q: V() })); let fresh = true, time = 0;
   const at = (s, o) => o.copy(base).addScaledVector(up, LEN * s * (1 - 0.18 * bend * s)).addScaledVector(off, s * s * (1.35 - 0.35 * s));       // along the pole: it bends more toward the top
   let bend = 0;
@@ -33,12 +33,12 @@ export function buildFlag(scene, kart) {
     // the pennant
     at(0.94, top); if (fresh) { links.forEach((k, i) => { k.p.copy(top).addScaledVector(fwd, -i * FLY / (LINKS - 1)); k.q.copy(k.p); }); last.copy(top); fresh = false; }
     const hh = Math.min(dt, 0.03), seg = FLY / (LINKS - 1), sp = Math.hypot(d.vx, d.vz);
-    links[0].p.copy(top); wind.set(0.7 + 0.5 * Math.sin(time * 0.9), 0, 0.5 * Math.cos(time * 0.7));
+    links[0].p.copy(top); wind.set(0.7 + 0.5 * Math.sin(time * 0.9), 0, 0.5 * Math.cos(time * 0.7)); if (gust.z) { const k = gust.z * (9 + 4 * Math.sin(time * 7)); wind.x += gust.x * k; wind.z += gust.y * k; }
     for (let i = 1; i < LINKS; i++) { const k = links[i]; t.subVectors(k.p, k.q); k.q.copy(k.p); const flap = Math.sin(time * (13 + sp * 1.5) - i * 1.15) * (0.5 + sp * 0.5) * i / LINKS * 3.2; k.p.addScaledVector(t, 0.9).addScaledVector(wind, 5 * hh * hh); k.p.y -= 7 * hh * hh / (1 + sp * 0.25); k.p.addScaledVector(side, flap * hh * hh * 3); }
     for (let q = 0; q < 6; q++) for (let i = 1; i < LINKS; i++) { const a = links[i - 1].p, b = links[i].p; t.subVectors(b, a); const m = t.length() || 1e-4; b.copy(a).addScaledVector(t, seg / m); }
     // the pole's direction at the top is the pennant's height
     at(1, c); t.subVectors(c, top).normalize(); links.forEach((k, i) => { const w = TALL * (1 - i / (LINKS - 1) * 0.94) / 2, o = i * 6; fp[o] = k.p.x + t.x * w; fp[o + 1] = k.p.y + t.y * w; fp[o + 2] = k.p.z + t.z * w; fp[o + 3] = k.p.x - t.x * w; fp[o + 4] = k.p.y - t.y * w; fp[o + 5] = k.p.z - t.z * w; });
     aF.needsUpdate = true; fg.computeVertexNormals();
   }
-  return { update, reset, show(v) { pole.visible = cloth.visible = v; fresh = true; }, get lean() { return { side: off.dot(side), fwd: off.dot(fwd) }; } };
+  return { update, reset, gust, show(v) { pole.visible = cloth.visible = v; fresh = true; }, get lean() { return { side: off.dot(side), fwd: off.dot(fwd) }; } };
 }
