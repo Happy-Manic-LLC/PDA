@@ -15,7 +15,9 @@ const S = 3.3, X0 = -440, Z0 = -512, B = 50, WW = 3600, HH = 2500, HAND = HANDS,
 const X = (x) => B + (x - X0) * S, Y = (z) => B + (z - Z0) * S;
 const clock = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`, num = (n) => Math.round(n).toLocaleString('en-US');
 
-function draw(scale) {
+// (bare = without its fold lines, its frame and its names: that is the minimap's paper)
+export const SHEET = { S, X, Y };
+export function draw(scale, bare = false) {
   const cv = document.createElement('canvas'); cv.width = WW * scale; cv.height = HH * scale; const g = cv.getContext('2d'); g.scale(scale, scale); let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const path = (p, cl) => { g.beginPath(); p.forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](X(q[0]), Y(q[1]))); if (cl) g.closePath(); };
   const line = (p, w, c, o = {}) => { path(p, o.close); g.lineWidth = w; g.strokeStyle = c; g.lineCap = o.cap || 'round'; g.lineJoin = 'round'; g.setLineDash(o.dash || []); g.stroke(); g.setLineDash([]); };
@@ -71,6 +73,7 @@ function draw(scale) {
   line([[-385, HEDGE], [600, HEDGE]], 22, '#3f5a24'); line([[-385, HEDGE], [600, HEDGE]], 12, '#6d8f3a'); { const { x, z, w, d } = barn; rect(x - d / 2, z - w / 2, x + d / 2, z + w / 2, '#b8382c', INK, 4); line([[x - d / 2 + 1, z], [x + d / 2 - 1, z]], 3, 'rgba(30,15,5,.6)'); dot(silo.x, silo.z, 4, '#d9d2c2'); }
   const fence = (p, c = '#4d4a48') => { line(p, 5, c); for (let i = 0; i < p.length - 1; i++) { const a = p[i], b = p[i + 1], n = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 7); for (let k = 0; k <= n; k++) { const x = X(a[0] + (b[0] - a[0]) * k / n), y = Y(a[1] + (b[1] - a[1]) * k / n); g.strokeStyle = c; g.lineWidth = 3; g.beginPath(); g.moveTo(x - 6, y - 6); g.lineTo(x + 6, y + 6); g.moveTo(x + 6, y - 6); g.lineTo(x - 6, y + 6); g.stroke(); } } };
   fence([[230, 58], [230, -120], [530, -120], [530, 120], [230, 120], [230, 70]]); fence([[-57, -93], [-57, -28], [-160, -28]]); fence([[-170, -28], [-330, -28], [-330, -135], [-57, -135], [-57, -101]]); fence([[-56, -136], [5, -136]]); fence([[14, -136], [56, -136]]); g.restore();
+  if (bare) return cv;
   // ---- the fold lines, the frame
   g.save(); g.beginPath(); g.rect(B, B, WW - 2 * B, HH - 2 * B); g.clip(); for (let x = -400; x <= 600; x += 100) { g.strokeStyle = 'rgba(40,30,10,.12)'; g.lineWidth = 2; g.beginPath(); g.moveTo(X(x), B); g.lineTo(X(x), HH); g.stroke(); } for (let z = -500; z <= 200; z += 100) { g.beginPath(); g.moveTo(B, Y(z)); g.lineTo(WW, Y(z)); g.stroke(); }
   const fold = (a, b, up) => { const q = up ? g.createLinearGradient(0, a - 26, 0, a + 26) : g.createLinearGradient(a - 26, 0, a + 26, 0); q.addColorStop(0, 'rgba(80,50,10,0)'); q.addColorStop(0.48, 'rgba(80,50,10,.2)'); q.addColorStop(0.52, 'rgba(255,250,220,.32)'); q.addColorStop(1, 'rgba(255,250,220,0)'); g.fillStyle = q; if (up) g.fillRect(B, a - 26, WW, 52); else g.fillRect(a - 26, B, 52, HH); void b; }; for (let k = 1; k < 6; k++) fold(B + (WW - 2 * B) * k / 6, 0, false); fold(HH / 2, 0, true); g.restore(); g.strokeStyle = INK; g.lineWidth = 10; g.strokeRect(B, B, WW - 2 * B, HH - 2 * B);
@@ -87,7 +90,7 @@ function draw(scale) {
 }
 
 const flat = { stamp: -1, cv: null };
-export function buildWorldMap({ d, caps, phone, traffic, storm, score, bests, can, go, onOpen, onClose, words = {} }) {
+export function buildWorldMap({ d, caps, phone, traffic, storm, score, bests, note = null, can, go, onOpen, onClose, words = {} }) {
   const el = document.getElementById('worldmap'), sheet = el.querySelector('.paper'), top = el.querySelector('canvas'), card = el.querySelector('.card'), g = top.getContext('2d'), v = { s: 1, x: 0, y: 0, min: 0.1 }; let base = null, open = false, t0 = 0, picked = null, raf = 0, tags = {};
   // the places you can tap: where on the sheet, how near counts, and what the card says
   const places = [
@@ -115,7 +118,8 @@ export function buildWorldMap({ d, caps, phone, traffic, storm, score, bests, ca
   }
   function pick(p) { picked = p; card.hidden = !p; if (!p) return; const best = score(p.id), no = p.to ? can(p.id) : words.look || 'NOTHING HERE. IT IS A BARN. SORRY.'; card.innerHTML = `<b></b><span></span><button type="button">TAKE ME THERE</button>`; card.querySelector('b').textContent = p.name; card.querySelector('span').textContent = (no && !tags[p.id] ? no : [best, no].filter(Boolean).join('. ')) || words.place || 'NO SCORE HERE. JUST TREES.'; const b = card.querySelector('button'); b.hidden = !!no; b.addEventListener('click', (e) => { e.stopPropagation(); shut(); go(p.to); }); }
   function tap(x, y) { const wx = ((x - v.x) / v.s - B) / S + X0, wz = ((y - v.y) / v.s - B) / S + Z0; let b = null, q = 1; for (const p of places) { const m = Math.hypot(p.x - wx, p.z - wz) / Math.max(p.r, 15 / (S * v.s)) + (p.sign ? -0.35 : 0) + p.r * 0.001; if (m < q) { q = m; b = p; } } pick(b); }
-  function show() { if (open) return; if (!base) { base = draw(phone ? 0.56 : 0.8); sheet.append(base); } open = true; t0 = performance.now(); el.hidden = false; el.classList.remove('in'); void el.offsetWidth; el.classList.add('in'); tags = bests(); pick(null); fit(); onOpen(); raf = requestAnimationFrame(live); }
+  const slip = document.createElement('div'); slip.className = 'slip'; if (note) el.append(slip);
+  function show() { if (open) return; if (!base) { base = draw(phone ? 0.56 : 0.8); sheet.append(base); } open = true; t0 = performance.now(); el.hidden = false; el.classList.remove('in'); void el.offsetWidth; el.classList.add('in'); tags = bests(); if (note) { slip.innerHTML = note(); } pick(null); fit(); onOpen(); raf = requestAnimationFrame(live); }
   function shut() { if (!open) return; open = false; cancelAnimationFrame(raf); el.hidden = true; pick(null); onClose(); }
   // one finger or the mouse drags it, two pinch it, and a press that goes nowhere is a tap
   const down = new Map(); let moved = 0, gap = 0; top.addEventListener('pointerdown', (e) => { top.setPointerCapture?.(e.pointerId); down.set(e.pointerId, [e.clientX, e.clientY]); if (down.size === 1) moved = 0; gap = 0; });

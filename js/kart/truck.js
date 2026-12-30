@@ -53,7 +53,8 @@ function cap(g, x, y, r, a) {
   g.save(); g.translate(x, y); g.rotate(a); g.scale(1, 0.62); g.beginPath(); for (let i = 0; i <= 84; i++) { const q = i / 84 * Math.PI * 2, w = r * (1 + 0.06 * Math.cos(q * 21)); g.lineTo(Math.cos(q) * w, Math.sin(q) * w); } g.closePath(); g.fillStyle = '#e4e6e8'; g.strokeStyle = '#1b1113'; g.lineWidth = r * 0.16; g.stroke(); g.fill();
   g.beginPath(); g.arc(0, 0, r * 0.72, 0, 7); g.fillStyle = '#a3a8ad'; g.fill(); g.beginPath(); g.arc(-r * 0.06, -r * 0.08, r * 0.58, 0, 7); g.fillStyle = '#c9cdd1'; g.fill(); g.restore();
 }
-function skin() {
+// (chaser = the STORM CHASER paint, for a full STORM PHOTO LIST: white, a red stripe, and none of the flames)
+function skin(chaser = false) {
   return canvasTex(TW, HALF * 2, (g) => {
     for (const right of [false, true]) {
       const Q = rng(31), X = (z) => (right ? z - ZB : ZF - z) * PZ, Y = (y) => (YT - y) * PZ, S = right ? -1 : 1;
@@ -61,6 +62,7 @@ function skin() {
       const path = (pts, close = true) => { g.beginPath(); pts.forEach((p, i) => (p.length === 2 ? g[i ? 'lineTo' : 'moveTo'](X(p[0]), Y(p[1])) : g.bezierCurveTo(X(p[0]), Y(p[1]), X(p[2]), Y(p[3]), X(p[4]), Y(p[5])))); if (close) g.closePath(); };
       // deep red, darker low down
       { const gr = g.createLinearGradient(0, 0, 0, HALF); for (const [t, c] of [[0, '#8f0a15'], [0.45, '#8a0914'], [0.75, '#6c060f'], [1, '#450307']]) gr.addColorStop(t, c); g.fillStyle = gr; g.fillRect(0, 0, TW, HALF); }
+      if (chaser) livery(g, { X, Y, S, path, Q }); else {
       // the plant: a night scene fading out of the paint, windows lit, chimneys smoking, bottles going by on the belt
       { const cx = X(-0.42), cy = Y(2.08), gr = g.createRadialGradient(cx, cy, 20, cx, cy, 400); gr.addColorStop(0, 'rgba(24,6,10,.96)'); gr.addColorStop(0.6, 'rgba(38,6,10,.8)'); gr.addColorStop(1, 'rgba(60,6,10,0)'); g.save(); g.scale(1, 0.5); g.translate(0, cy); g.fillStyle = gr; g.fillRect(cx - 420, cy - 420, 840, 840); g.restore();
         const block = (z, y, w, h, c) => { g.fillStyle = c; g.fillRect(X(z) - w * PZ / 2, Y(y + h), w * PZ, h * PZ); }, lit = (z, y, w, h, nx, ny) => { for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { g.fillStyle = Q() < 0.14 ? '#5a2c10' : ['#ffc552', '#ff9d2c', '#ffdf8a'][(Q() * 3) | 0]; g.fillRect(X(z) - w * PZ / 2 + (i + 0.14) * w * PZ / nx, Y(y + h) + (j + 0.14) * h * PZ / ny, w * PZ / nx * 0.72, h * PZ / ny * 0.7); } };
@@ -77,20 +79,33 @@ function skin() {
         g.lineJoin = 'round'; g.strokeStyle = '#2a0406'; g.lineWidth = 15; for (const t of all) { path(t); g.stroke(); }
         for (const [shrink, near, far] of [[0, '#ff7a10', '#e02a08'], [0.45, '#ffb52a', '#ff6a10'], [0.75, '#ffe98a', '#ffb02a']]) for (const t of all) { const n = t.length, q = t.map(([z, y], i) => { const [mz, my] = t[n - 1 - i]; return [lerp(z, (z + mz) / 2, shrink) - (shrink ? 0.02 : 0), lerp(y, (y + my) / 2, shrink)]; }), gr = g.createLinearGradient(X(t[0][0]), 0, X(t[16][0]), 0); gr.addColorStop(0, near); gr.addColorStop(1, far); g.fillStyle = gr; path(q); g.fill(); } }
       for (const [z, y, r, a] of [[0.42, 1.88, 29, 0.2], [-1.0, 1.77, 24, -0.5], [-0.98, 2.3, 24, -0.6], [-1.3, 2.05, 34, -0.7], [-1.36, 2.36, 27, -0.5], [-1.62, 2.34, 21, -0.3]]) cap(g, X(z), Y(y), r, a * S);
+      }
       // creases: the doors' edges, the rubber round the glass
       g.strokeStyle = 'rgba(30,2,6,.85)'; g.lineWidth = 4; for (const pts of [[[0.86, 2.86], [0.9, 2.5, 0.9, 2.1, 0.86, 1.7]], [[-0.4, 2.85], [-0.4, 2.4, -0.4, 2.1, -0.4, 1.7]], [[-1.23, 2.85], [-1.2, 2.6, -1.1, 2.3, -1.12, 1.7]], [[0.86, 2.86], [0.4, 2.84, -0.6, 2.84, -1.25, 2.85]]]) { path(pts, false); g.stroke(); }
       const glass = (pts) => { g.lineJoin = 'round'; path(pts); g.strokeStyle = '#16060a'; g.lineWidth = 16; g.stroke(); g.save(); path(pts); g.clip(); const gr = g.createLinearGradient(0, Y(3.25), 0, Y(2.85)); gr.addColorStop(0, '#0a0c10'); gr.addColorStop(1, '#22262c'); g.fillStyle = gr; g.fillRect(0, 0, TW, HALF);
-        g.strokeStyle = '#6e5204'; g.lineWidth = 21; const bars = [[[0.42, 2.8], [-0.36, 3.34]], [[-0.36, 2.8], [-0.3, 3.4]], [[-0.44, 3.34], [-1.3, 2.8]], [[-1.24, 3.3], [-1.24, 2.7]], [[0.6, 2.8], [0.22, 3.3]]]; for (const b of bars) { path(b, false); g.stroke(); } g.strokeStyle = YELLOW; g.lineWidth = 13; for (const b of bars) { path(b, false); g.stroke(); }
+        g.strokeStyle = '#6e5204'; g.lineWidth = 21; const bars = [[[0.42, 2.8], [-0.36, 3.34]], [[-0.36, 2.8], [-0.3, 3.4]], [[-0.44, 3.34], [-1.3, 2.8]], [[-1.24, 3.3], [-1.24, 2.7]], [[0.6, 2.8], [0.22, 3.3]]]; for (const b of bars) { path(b, false); g.stroke(); } g.strokeStyle = chaser ? '#c9ccd0' : YELLOW; g.lineWidth = 13; for (const b of bars) { path(b, false); g.stroke(); }
         g.fillStyle = 'rgba(255,255,255,.1)'; path([[0.3, 3.4], [-0.1, 3.4], [-0.5, 2.8], [-0.16, 2.8]]); g.fill(); g.restore(); };
       glass([[0.56, 2.9], [0.42, 3.12, 0.3, 3.22, 0.16, 3.235], [-0.1, 3.25, -0.2, 3.255, -0.34, 3.255], [-0.34, 2.9]]); glass([[-0.46, 2.9], [-0.46, 3.255], [-0.75, 3.25, -0.95, 3.22, -1.06, 3.17], [-1.12, 3.1, -1.14, 3.0, -1.14, 2.9]]); glass([[-1.26, 2.9], [-1.2, 3.1], [-1.36, 3.06, -1.5, 2.98, -1.56, 2.9]]);
       g.fillStyle = '#d6d9dc'; for (const z of [-0.26, -1.0]) { g.beginPath(); g.roundRect(X(z) - 24, Y(2.72), 48, 10, 5); g.fill(); g.fillStyle = '#d6d9dc'; }
-      word(g, 'CAP CRUSHER', X(-0.5), Y(2.56), 150, -0.075 * 1, 735); word(g, '01', X(0.83), Y(2.64), 92, -0.04, 96);
+      if (!chaser) { word(g, 'CAP CRUSHER', X(-0.5), Y(2.56), 150, -0.075 * 1, 735); word(g, '01', X(0.83), Y(2.64), 92, -0.04, 96); }
       // worn, muddy lower edges, and specks everywhere
       for (let i = 0; i < 2600; i++) { const z = ZB + Q() * (ZF - ZB), yb = section(clamp(z, -2.62, 2.98))[2], up = Q() ** 2.6 * 0.24, r = 1 + Q() * 4.4 * (1 - up * 3); g.fillStyle = Q() < 0.72 ? `rgba(122,84,52,${0.5 + Q() * 0.45})` : 'rgba(190,176,160,.75)'; g.beginPath(); g.ellipse(X(z), Y(yb + up), r * 1.3, r, Q() * 3, 0, 7); g.fill(); }
       for (let i = 0; i < 900; i++) { g.fillStyle = Q() < 0.5 ? 'rgba(200,170,150,.4)' : 'rgba(30,6,8,.5)'; const r = 0.6 + Q() * 1.5; g.fillRect(Q() * TW, Q() * HALF, r, r); }
       g.restore();
     }
   });
+}
+const plain = (g, t, x, y, size, width, fill, edge = '') => { g.save(); g.translate(x, y); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.font = `italic 900 ${size}px Impact, "Arial Black", sans-serif`; g.scale(Math.min(1.3, width / g.measureText(t).width), 1); if (edge) { g.strokeStyle = edge; g.lineWidth = size * 0.16; g.strokeText(t, 0, 0); } g.fillStyle = fill; g.fillText(t, 0, 0); g.restore(); };
+function livery(g, { X, Y, S, path, Q }) {
+  { const gr = g.createLinearGradient(0, 0, 0, HALF); for (const [t, c] of [[0, '#fbfaf5'], [0.55, '#f1f0ea'], [0.8, '#dcdad0'], [1, '#aaa598']]) gr.addColorStop(t, c); g.fillStyle = gr; g.fillRect(0, 0, TW, HALF); }
+  // the stripe: down the side, over the fenders, thin line under it
+  for (const [y0, y1, c] of [[2.28, 2.02, '#c4161c'], [1.97, 1.93, '#c4161c'], [2.345, 2.315, '#20242a']]) { path([[3.02, y0 + 0.05], [1.4, y0 + 0.06, 0.4, y0, -0.6, y0], [-1.6, y0, -2.2, y0 + 0.03, -2.68, y0 + 0.08], [-2.68, y1 + 0.08], [-2.2, y1 + 0.03, -1.6, y1, -0.6, y1], [0.4, y1, 1.4, y1 + 0.06, 3.02, y1 + 0.05]]); g.fillStyle = c; g.fill(); }
+  // the badge on the door: a tornado, drawn by somebody in a hurry
+  { const x = X(0.66), y = Y(2.56); g.save(); g.translate(x, y); g.fillStyle = '#20242a'; g.beginPath(); g.arc(0, 0, 56, 0, 7); g.fill(); g.fillStyle = '#ffd23a'; g.beginPath(); g.arc(0, 0, 49, 0, 7); g.fill(); g.strokeStyle = '#20242a'; g.lineCap = 'round'; [[0, -28, 33], [4, -13, 26], [-2, 1, 18], [5, 14, 11], [-1, 26, 6]].forEach(([a, b, w], i) => { g.lineWidth = 10 - i; g.beginPath(); g.ellipse(a, b, w, 4.5, 0.08 * S, 0, 7); g.stroke(); }); g.restore(); }
+  plain(g, 'STORM CHASER', X(-0.62), Y(2.565), 118, 640, '#20242a'); plain(g, 'WE DRIVE TOWARDS IT', X(-0.5), Y(2.15), 56, 560, '#fbfaf5');
+  plain(g, 'NOT A TAXI', X(1.98), Y(2.44), 44, 190, '#20242a'); plain(g, 'EF?', X(-2.02), Y(2.44), 52, 90, '#c4161c');
+  // dents from hail: it has been out a lot
+  for (let i = 0; i < 130; i++) { const x = Q() * TW, y = Q() * HALF * 0.7, r = 3 + Q() * 6; g.fillStyle = 'rgba(60,64,72,.13)'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.6)'; g.beginPath(); g.arc(x + r * 0.3, y + r * 0.35, r * 0.6, 0, 7); g.fill(); }
 }
 const pane = (rear) => canvasTex(512, 160, (g, w, h) => {              // the windscreen, and the window in the back
   g.clearRect(0, 0, w, h); const p = () => { g.beginPath(); g.moveTo(40, h - 12); g.quadraticCurveTo(w / 2, h - 2, w - 40, h - 12); g.lineTo(w - 74, 16); g.quadraticCurveTo(w / 2, 4, 74, 16); g.closePath(); };
@@ -239,16 +254,32 @@ export function buildTruck(renderer) {
   // the glass at each end, and the name across the tail
   const cut = (map) => { const m = std({ map, metalness: 0.4, roughness: 0.12, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2 }); mats.push(m); return m; };
   group.add(patch(0.88, 0.31, 0.84, 0.012, cut(pane(false)))); group.add(patch(-2.06, -1.48, 0.8, 0.012, cut(pane(true))));
-  { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 0.3), cut(canvasTex(720, 192, (g) => { g.clearRect(0, 0, 720, 192); word(g, 'CAP CRUSHER', 360, 98, 138, -0.05, 610); }))); m.position.set(0, 2.17, -2.672); m.rotation.y = Math.PI; group.add(m); }
+  const tag = cut(canvasTex(720, 192, (g) => { g.clearRect(0, 0, 720, 192); word(g, 'CAP CRUSHER', 360, 98, 138, -0.05, 610); })); { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 0.3), tag); m.position.set(0, 2.17, -2.672); m.rotation.y = Math.PI; group.add(m); }
 
   const POINTS = { engine: [0, 3.2, 1.5], mouth: [0.55, 3.75, 1.45], stack0: [-0.6, 3.85, -2.38], stack1: [-0.2, 4.08, -2.42], stack2: [0.2, 4.12, -2.43], stack3: [0.6, 3.9, -2.39] };
   group.visible = false; const shake = { t: 0 }, mud = mudcoat(mats, { tyres: [rubber] });
+  // ---- the STORM CHASER outfit: made the first time it is put on
+  let kit = null; const own = { skin: paint.map, tag: tag.map };
+  function outfit() {
+    const g = new THREE.Group(), P = new Parts(), C = '#e6e9ec', K = '#23262b', y = 3.74, lamp = new THREE.MeshBasicMaterial({ color: '#fff4cf', toneMapped: false });
+    for (const s of [1, -1]) { P.tube([[s * 0.66, y, 0.3], [s * 0.7, y, 0.1], [s * 0.7, y, -1.2], [s * 0.6, y, -1.4]], 0.03, K, false, 14, 6); for (const z of [0.12, -0.5, -1.2]) P.cyl(0.02, 0.026, y - topY(0.7, z) + 0.05, K, [s * 0.69, (y + topY(0.7, z)) / 2, z], 6); } for (const z of [0.3, -0.12, -0.42, -0.72, -1.05, -1.4]) P.cyl(0.022, 0.022, z === 0.3 || z === -1.4 ? 1.3 : 1.4, K, [0, y, z, 0, 0, Math.PI / 2], 6);
+    // six lamps across the front of the rack, two behind
+    const L = new Parts(); for (const x of [-0.55, -0.33, -0.11, 0.11, 0.33, 0.55]) { P.cyl(0.1, 0.075, 0.11, K, [x, y - 0.01, 0.35, Math.PI / 2, 0, 0], 14); L.cyl(0.086, 0.086, 0.02, '#ffffff', [x, y - 0.01, 0.41, Math.PI / 2, 0, 0], 14); } for (const x of [-0.45, 0.45]) { P.cyl(0.08, 0.06, 0.09, K, [x, y - 0.02, -1.45, Math.PI / 2, 0, 0], 12); L.cyl(0.068, 0.068, 0.02, '#ffffff', [x, y - 0.02, -1.5, Math.PI / 2, 0, 0], 12); }
+    // an aerial, a box of something that hums, and the mast
+    P.box(0.42, 0.2, 0.36, '#d9dcdf', [-0.4, y + 0.12, -0.75]); P.box(0.3, 0.03, 0.03, '#c4161c', [-0.4, y + 0.16, -0.56]); P.cyl(0.006, 0.012, 1.25, K, [0.6, y + 0.6, -1.25, -0.1, 0, 0], 5); P.cyl(0.045, 0.06, 0.34, K, [0.14, y + 0.17, -0.95], 10); g.add(P.mesh(hard)); g.add(L.mesh(lamp, { cast: false, receive: false }));
+    // the dish: it goes round. Nobody has looked at what it says
+    const dish = new THREE.Group(), D = new Parts(), bowl = new THREE.LatheGeometry([[0, 0], [0.12, 0.014], [0.24, 0.056], [0.34, 0.12], [0.355, 0.13], [0.34, 0.135], [0.235, 0.075], [0.12, 0.03], [0, 0.016]].map(([a, b]) => new THREE.Vector2(a, b)), 22); bowl.deleteAttribute('uv'); D.add(bowl, '#f2f3f1', place(0, 0.22, 0.04, Math.PI / 2 - 0.3, 0, 0)); D.cyl(0.05, 0.05, 0.12, K, [0, 0.04, 0], 10); D.box(0.07, 0.2, 0.06, K, [0, 0.14, -0.02]); for (const a of [0, 2.1, 4.2]) D.tube([[Math.cos(a) * 0.27, 0.24 + Math.sin(a) * 0.26, 0.14], [0, 0.33, 0.4]], 0.009, C, false, 2, 4); D.add(new THREE.SphereGeometry(0.045, 10, 7), '#c4161c', place(0, 0.33, 0.41)); dish.add(D.mesh(hard)); dish.position.set(0.14, y + 0.32, -0.95); g.add(dish);
+    // the sign, read from the front and from behind
+    const board = canvasTex(1024, 232, (c, w, h) => { c.fillStyle = '#c4161c'; c.fillRect(0, 0, w, h); c.strokeStyle = '#fbfaf5'; c.lineWidth = 12; c.strokeRect(14, 14, w - 28, h - 28); plain(c, 'STORM CHASER', w / 2, h / 2 + 6, 168, 900, '#fbfaf5'); }), sm = std({ map: board, metalness: 0.1, roughness: 0.5, envMapIntensity: 0.6 }); mats.push(sm); for (const s of [1, -1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.28, 0.29), sm); m.position.set(0, y + 0.23, -0.1 + s * 0.022); if (s < 0) m.rotation.y = Math.PI; m.castShadow = true; g.add(m); } { const B = new Parts(); B.box(1.32, 0.33, 0.036, K, [0, y + 0.23, -0.1]); g.add(B.mesh(hard)); }
+    group.add(g); return { g, dish, skin: skin(true), tag: canvasTex(720, 192, (c) => { c.clearRect(0, 0, 720, 192); plain(c, 'STORM CHASER', 360, 98, 128, 610, '#fbfaf5', '#20242a'); }) };
+  }
+  function wear(on) { if (!on && !kit) return; kit ||= outfit(); kit.on = kit.g.visible = !!on; paint.map = on ? kit.skin : own.skin; tag.map = on ? kit.tag : own.tag; }
   return {
-    group, wheels: under.wheels, inside, glows, mats, setShade(k) { for (const m of mats) { m.userData.c ??= m.color.clone(); m.color.copy(m.userData.c).multiplyScalar(k); if (m.envMap) m.userData.e ??= m.envMapIntensity, m.envMapIntensity = m.userData.e * k; } },
+    wear, get dressed() { return !!kit?.on; }, group, wheels: under.wheels, inside, glows, mats, setShade(k) { for (const m of mats) { m.userData.c ??= m.color.clone(); m.color.copy(m.userData.c).multiplyScalar(k); if (m.envMap) m.userData.e ??= m.envMapIntensity, m.envMapIntensity = m.userData.e * k; } },
     point(name, v) { return group.localToWorld(v.set(...(POINTS[name] || POINTS.engine))); },
     // d is the shared driving state (truckdrive.js): d.wheel has each wheel's travel, turn and roll
     update(d, dt, tb = null, on = true) {
-      mud.set(d.mud || 0); shake.t += dt; const n = shake.t, buzz = (on ? 0.0035 + 0.004 * d.revs : 0) + (tb ? tb.near * 0.012 : 0);
+      mud.set(d.mud || 0); shake.t += dt; if (kit?.on) kit.dish.rotation.y += dt * 1.9; const n = shake.t, buzz = (on ? 0.0035 + 0.004 * d.revs : 0) + (tb ? tb.near * 0.012 : 0);
       group.position.set(d.x, d.y + Math.sin(n * 67) * buzz, d.z); group.rotation.set(-d.pitch, d.yaw, d.roll + Math.sin(n * 53) * buzz * 0.6, 'YXZ');
       under.roll(d, dt);
     },

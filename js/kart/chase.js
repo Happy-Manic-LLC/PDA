@@ -1,23 +1,17 @@
 // Go-kart test: going after it. While the tornado is on the ground the storm chasers' panel shows how far, which way, how strong,
 // and a little radar with the hook on it and you in the middle. Every second within reach of it (T.chase.reach) is worth something,
-// more the closer you are, and it is added up when the thing lifts. The chasers on the radio say what it is doing.
-import * as W from './world.js';
+// more the closer you are, and it is added up when the thing lifts.
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), $ = (id) => document.getElementById(id);
 const DIRS = [['N', 'north'], ['NE', 'northeast'], ['E', 'east'], ['SE', 'southeast'], ['S', 'south'], ['SW', 'southwest'], ['W', 'west'], ['NW', 'northwest']];
 // (north is up the paper map: away from you as you leave the garage, less z)
 export const heading = (yaw) => DIRS[((Math.round(Math.atan2(Math.sin(yaw), -Math.cos(yaw)) / (Math.PI / 4)) % 8) + 8) % 8];
-const ROADS = { service: 'service road', mainE: 'main street', mainW: 'main street', backE: 'back street', backW: 'back street', access: 'dirt road by THE BOTTLENECK' };
 
-export function buildChase({ T, d, S, storm, say, run, ui, words = {}, phone }) {
-  const cv = $('radar'), g = cv.getContext('2d'), s = { score: 0, near: 0, sec: 0, said: null, held: 0, quiet: 12, sweep: 0, on: false, best: 1e9 }, R = 48;
-  // the road that will do you most good: the nearest one to where it will be in ten seconds
-  function road() { if (S.region.name === 'grounds') return 'service road'; const x = S.x + S.dirX * S.speed * 10, z = S.z + S.dirZ * S.speed * 10; if (W.atHome(x, z)) return z > 60 ? 'back street' : 'main street'; for (const l of [0, 20, 40]) for (const a of l ? [0, 1.57, 3.14, 4.71] : [0]) { const q = W.COUNTY.near(x + Math.sin(a) * l, z + Math.cos(a) * l); if (q.r && q.d < 44) return ROADS[q.r.name] || 'county road'; } return 'county road'; }
-  function tip(key) { if (say(key, 0, { dir: heading(S.head)[1].toUpperCase(), road: road().toUpperCase() })) s.quiet = 17 + Math.random() * 12; }
+export function buildChase({ T, d, S, run, ui, words = {}, phone }) {
+  const cv = $('radar'), g = cv.getContext('2d'), s = { score: 0, near: 0, sec: 0, sweep: 0, on: false, best: 1e9 }, R = 48;
   function update(dt, live) {
-    const on = S.stage === 'down' && live; if (on !== s.on) { s.on = on; if (on) Object.assign(s, { score: 0, near: 0, sec: 0, said: heading(S.head)[1], held: 0, quiet: 9 }); } if (!on) return;
+    const on = S.stage === 'down' && live; if (on !== s.on) { s.on = on; if (on) Object.assign(s, { score: 0, near: 0, sec: 0, best: 1e9 }); } if (!on) return;
     const far = S.near, reach = T.chase.reach; s.best = Math.min(s.best, far); if (far < reach) { const k = 1 - far / reach; s.score += (12 + 150 * k * k) * dt * T.chase.pay; s.near += dt; if ((s.sec += dt) >= 1) { s.sec--; run().on.did('chase', { v: 1, how: 'add' }); } }
-    s.quiet -= dt; const h = heading(S.head)[1]; s.held = h !== s.said ? s.held + dt : 0; if (s.held > 2.2 && s.quiet < 6) { s.said = h; tip('turning'); } else if (s.quiet <= 0) tip(far < S.r + 50 ? 'tooNear' : far > reach * 0.95 ? 'losing' : S.speed > 11 ? 'fast' : 'keep');
   }
   // it has lifted: what that was worth
   function done() { const v = Math.round(s.score / 10) * 10; if (v < 100) return; run().on.did('chased', { pts: v, name: 'STORM CHASER' }); ui.shout(...(words.chased || ['STORM CHASER', '{n} POINTS']).map((l) => l.replace('{n}', v.toLocaleString('en-US')))); s.last = v; s.score = 0; }
@@ -33,5 +27,5 @@ export function buildChase({ T, d, S, storm, say, run, ui, words = {}, phone }) 
     g.beginPath(); g.moveTo(0, -6); g.lineTo(4, 4); g.lineTo(-4, 4); g.closePath(); g.fillStyle = '#4fb4ff'; g.fill(); g.restore(); g.beginPath(); g.arc(c, c, R, 0, 6.3); g.strokeStyle = '#59616b'; g.lineWidth = 3; g.stroke();
   }
   const text = () => `<u><span>${Math.round(S.near)} M</span><span>${S.speed > 0.5 ? `GOING ${heading(S.head)[0]}` : ''}</span></u><u class="${S.near < T.chase.reach ? 'hot' : ''}"><span>CHASE</span><span>${(Math.round(s.score / 10) * 10).toLocaleString('en-US')}</span></u>`;
-  return { s, update, draw, text, done, road, heading: () => heading(S.head) };
+  return { s, update, draw, text, done, heading: () => heading(S.head) };
 }

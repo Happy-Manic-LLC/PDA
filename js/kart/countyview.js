@@ -120,7 +120,7 @@ export function buildCounty(scene, { T, d, phone, mat, leafMat, geo, grain, heig
   });
 
   // ---------------------------------------------------------------- the far-off trees, always the same way off
-  const haze = canvasTex(1024, 128, (g) => { const Q = rng(5); for (const [y, c, r] of [[62, '#b3b27c', 26], [84, '#98a062', 24]]) { g.fillStyle = c; g.fillRect(0, y + 8, 1024, 128); for (let x = 0; x < 1024 + r; x += 13) { g.beginPath(); g.arc(x % 1024, y + Math.sin(x * 0.7) * 9 + Q() * 12, r * (0.5 + Q() * 0.6), 0, 7); g.fill(); } } }, { repeat: [16, 1] }); haze.wrapT = THREE.ClampToEdgeWrapping;
+  const haze = canvasTex(1024, 128, (g) => { const Q = rng(5); for (const [y, c, r] of [[62, '#9db98f', 26], [84, '#7f9d5e', 24]]) { g.fillStyle = c; g.fillRect(0, y + 8, 1024, 128); for (let x = 0; x < 1024 + r; x += 13) { g.beginPath(); g.arc(x % 1024, y + Math.sin(x * 0.7) * 9 + Q() * 12, r * (0.5 + Q() * 0.6), 0, 7); g.fill(); } } }, { repeat: [16, 1] }); haze.wrapT = THREE.ClampToEdgeWrapping;
   const ring = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 40, 1, true), new THREE.MeshBasicMaterial({ map: haze, alphaTest: 0.5, fog: false, side: THREE.BackSide })); ring.renderOrder = -0.5; ring.frustumCulled = false; scene.add(ring);
 
   // ---------------------------------------------------------------- frame by frame

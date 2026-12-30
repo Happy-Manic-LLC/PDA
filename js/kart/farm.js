@@ -123,7 +123,7 @@ export function buildFarm(scene, { T, d, phone, fx, sound, view, mat, breaks, co
   let coopAt = 4, cluckAt = 3, mooAt = 0, closeAt = 0, near = false; const api = {
     hens, cat, bull, flock, beast, sprint, scatter, scattered: 0, chases: 0, hooves: 0, charge: () => { if (!bull.carry) { bull.cool = 0; angry(); } }, get near() { return near; },
     update(dt, storm, vs, sees) {
-      time += dt; U.uT.value = time; S = storm.S; const cam = view.cam.position, l = Math.hypot(COOP.x - cam.x, COOP.z - cam.z), lb = Math.hypot(bull.x - cam.x, bull.z - cam.z); near = Math.min(l, lb) < 260; if (near || cows.herds.some((h) => h.near < 170)) sfx.load('farm');
+      time += dt; U.uT.value = time; S = storm.S; const cam = view.cam.position, l = Math.hypot(COOP.x - cam.x, COOP.z - cam.z), lb = Math.hypot(bull.x - cam.x, bull.z - cam.z); near = Math.min(l, lb) < 260; if (near || cows.herds.some((h) => h.near < 170)) { sfx.load('farm'); if (l < 260) sfx.load('corn'); }
       // the cows' own voices, when you have stopped right beside one
       if (time > closeAt && d.speed < 0.8 && !d.air) { const o = cows.cows.find((q) => !q.carry && !q.drop && Math.hypot(q.x - d.x, q.z - d.z) < (d.tank ? 7.5 : d.big ? 5.5 : 3.6)); if (o) { closeAt = time + 7 + Math.random() * 6; say(['cow_close_01', 'cow_close_02', 'cow_close_03'], o, 1.1, { big: true, key: 'cowclose' }); } }
       const see = l < Math.min(sees, phone ? 110 : 170) || hens.some((o) => o.carry); root.visible = l < sees; flock.visible = see; const busy = l < (phone ? 75 : 120) || hens.some((o) => o.carry);
@@ -133,6 +133,8 @@ export function buildFarm(scene, { T, d, phone, fx, sound, view, mat, breaks, co
         if (l < 60 && !storm.on) { if ((coopAt -= dt) < 0) { coopAt = 11 + Math.random() * 12; say('chicken_coop_01', COOP, 0.75, { fade: 0.2 }); } if ((cluckAt -= dt) < 0) { cluckAt = 2.5 + Math.random() * 6; const o = any(hens); if (o.st === 'peck' || o.st === 'walk' || o.st === 'perch') say(Math.random() < 0.7 ? ['chicken_cluck_01', 'chicken_cluck_02', 'chicken_cluck_03'] : ['chicken_cackle_01', 'chicken_cackle_02'], o, 0.8, { key: 'cluck' }); } } }
       beast.visible = lb < Math.min(sees + 20, phone ? 130 : 220) || !!bull.carry; if (lb < 150 || bull.carry || bull.st === 'charge') { stepBull(dt, vs, storm); E.set(bull.tilt, bull.yaw, bull.roll); M.compose(P0.set(bull.x, bull.y, bull.z), Q.setFromEuler(E), S1.setScalar(SIZE)); beast.setMatrixAt(0, M); beast.instanceMatrix.needsUpdate = true; bA.setXYZW(0, bull.head, bull.legs, bull.ph, 0); bB.setX(0, bull.st === 'graze' ? 1 : 0); bA.needsUpdate = bB.needsUpdate = true; }
     },
+    // a horn: every hen runs, and the bull takes it personally
+    horn() { api.startle(); const b = bull, l = Math.hypot(b.x - d.x, b.z - d.z); if (l > 80 || b.carry || !['graze', 'watch', 'walk'].includes(b.st)) return; b.cool = Math.min(b.cool, 0); b.riled = (b.riled || 0) + 1; if (l < 60 && Math.random() < T.farm.anger * 0.22 * b.riled) { b.riled = 0; angry(); } else { b.st = 'watch'; b.t = 0; } },
     startle() { if (Math.hypot(COOP.x - d.x, COOP.z - d.z) < 45) scatter(d.x, d.z, 45, 0.6); },
     restore(where) { for (const o of hens) if (!where || (where(COOP.x, COOP.z) && Math.hypot(o.x - COOP.x, o.z - COOP.z) > 14)) settle(o); if (!where || (where(HOME.x, HOME.z) && Math.hypot(bull.x - HOME.x, bull.z - HOME.z) > 26)) stable(); hens.forEach(drawHen); return 0; },
   };

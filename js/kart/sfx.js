@@ -19,7 +19,7 @@ export const BANK = {
   // what the cars say (carsound.js)
   cars: ['cars/', [...n2('car_crush_long', 3), 'car_crush_deep_01', ...n2('car_horn', 3)]], carbits: ['impacts/', ['crash_01', ...n2('glass', 6), 'metal_ping_01', ...n2('squeak', 3)]], carpops: ['', ['pop_03', 'pop_04', 'hiss_01']],
   trees: ['world/', ['tree_branch_snap_small', ...LIST.branches, ...LIST.groan, 'tree_split', ...LIST.fall, 'tree_fall_lean', 'tree_creak_big']],
-  truck: ['truck/', ['truck_engine_idle_loop', 'truck_start', 'truck_engine_mid_loop', 'truck_engine_full_loop', 'truck_engine_pull_loop', 'truck_engine_roar_loop', ...LIST.truckRev, 'truck_start_rough', 'truck_start_fail', 'truck_crowd_rev_big']],
+  truck: ['truck/', ['truck_engine_idle_loop', 'truck_start', 'truck_engine_mid_loop', 'truck_engine_full_loop', 'truck_engine_pull_loop', 'truck_engine_roar_loop', ...LIST.truckRev, 'truck_start_rough', 'truck_start_fail', 'truck_crowd_rev_big', 'truck_horn_toot', 'truck_horn_blast', 'truck_horn_long', 'truck_horn_hold_loop', 'truck_horn_release']],
   tank: ['tank/', ['tank_engine_idle_loop', 'tank_start', 'tank_drive_loop', 'tank_drive_fast_loop', 'tank_tracks_loop', 'tank_turret_loop', ...LIST.cannon, 'tank_mg_burst', 'tank_shell_impact', 'tank_stop', 'tank_turret_aim']],
   stadium: ['world/', ['crowd_loop', 'crowd_cheer_swell']],
   // the tornado (stormsound.js): only fetched once a storm is on its way. See assets/audio/weather/README.txt
@@ -28,6 +28,8 @@ export const BANK = {
   close: ['weather/', ['tornado_close_01_wind_loop', 'tornado_close_02_howl_loop', 'tornado_close_03_debris_light_loop', 'tornado_close_04_debris_heavy_loop']],
   // the farm (farm.js, cows.js): fetched when you are getting near it, or near any herd
   farm: ['farm/', ['chicken_coop_01', ...n2('chicken_cluck', 3), ...n2('chicken_cackle', 2), ...n2('chicken_panic', 2), ...n2('cow_moo', 4), ...n2('cow_close', 3), ...n2('bull_bellow', 3)]],
+  // driving through the corn (noises.js), fetched with the farm; and the four bangs a firework can make
+  corn: ['world/', ['corn_drive_loop', 'corn_drive_exit', ...n2('corn_crunch', 3)]], fireworks: ['fireworks/', n2('firework', 4)],
   animals: ['animals/', [...LIST.bark, ...LIST.bigBark, ...LIST.snarl, 'dog_growl', ...LIST.cat, ...LIST.yowl]],
 };
 const MOST = 6, SMALL = 0.08, BIG = 0.25, NEAR = 9, FAR = 130;
@@ -67,16 +69,16 @@ export function buildSfx({ phone = false } = {}) {
   const progress = (v) => (now() - v.t) / v.len, end = (v, secs) => { if (v.over) return; v.over = true; const t = now(), i = voices.indexOf(v); if (i >= 0) voices.splice(i, 1); v.g.gain.cancelScheduledValues(t); v.g.gain.setTargetAtTime(0, t, Math.max(0.008, secs / 4)); try { v.src.stop(t + secs * 1.3 + 0.02); } catch { /* it had ended */ } };
   // null = there is no such file here (yet): make do with something else. .skipped = it was too soon, or too much was going on
   // delay, offset, secs: start later, start partway in, stop after so long. rate = pitch. big = one of the big ones.
-  // keep = not to be pushed out by others. key = what shares its cooldown. to = which way out
-  function play(what, { volume = 1, pitchJitter = 0.05, position = null, cooldown, to = home, rate = 1, delay = 0, offset = 0, secs = 0, fade = 0, big = false, keep = false, reach = 0, key } = {}) {
+  // pool = a crowd of its own, this many at most, not counted among the six (fireworks). keep = not to be pushed out by others. key = what shares its cooldown. to = which way out
+  function play(what, { volume = 1, pitchJitter = 0.05, position = null, cooldown, to = home, rate = 1, delay = 0, offset = 0, secs = 0, fade = 0, big = false, keep = false, reach = 0, pool = 0, key } = {}) {
     if (!ac || ac.state !== 'running') return null; const list = (Array.isArray(what) ? what : [what]).filter((n) => B[n]); if (!list.length) return null; if (volume <= 0.002) return SKIP;
     const id = key || (Array.isArray(what) ? what[0] : what), t = now(), wait = cooldown ?? (big ? BIG : SMALL); if (t - (at[id] ?? -99) < wait) return SKIP; if (position && away(position) > (reach || FAR)) return SKIP;
-    if (voices.length >= MOST) { let v = null, most = big || keep ? -1 : 0.4; for (const q of voices) if (!q.keep && progress(q) > most) { most = progress(q); v = q; } if (!v) return SKIP; end(v, 0.06); }
+    if (pool ? voices.filter((q) => q.pool).length >= pool : voices.filter((q) => !q.pool).length >= MOST) { let v = null, most = big || keep ? -1 : 0.4; for (const q of voices) if (!q.keep && !!q.pool === !!pool && progress(q) > most) { most = progress(q); v = q; } if (!v) return SKIP; end(v, 0.06); }
     const name = list.length > 1 ? any(list.filter((n) => n !== last[id])) : list[0]; at[id] = t; last[id] = name;
     const b = B[name], src = ac.createBufferSource(), g = ac.createGain(), r = rate * (1 + (Math.random() * 2 - 1) * pitchJitter), from = Math.min(typeof offset === 'object' ? offset[name] || 0 : offset, b.duration * 0.95), len = (secs ? Math.min(secs, b.duration - from) : b.duration - from) / r, t0 = t + delay;
     src.buffer = b; src.playbackRate.value = r; if (fade || from) { g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(volume, t0 + (fade || 0.01)); } else g.gain.value = volume; if (secs && secs < b.duration - from) { g.gain.setValueAtTime(volume, Math.max(t0 + (fade || 0.01), t0 + len - 0.14)); g.gain.linearRampToValueAtTime(0, t0 + len); }
     src.connect(g).connect(position ? place(position, to) : to); src.start(t0, from); if (secs) src.stop(t0 + len + 0.03);
-    const v = { name, src, g, t: t0, len, keep, big, over: false, stop(s = 0.1) { end(v, s); }, get left() { return v.over ? 0 : Math.max(0, v.t + v.len - now()); } }; voices.push(v); src.onended = () => { v.over = true; const i = voices.indexOf(v); if (i >= 0) voices.splice(i, 1); }; log.push([+t.toFixed(2), name, +volume.toFixed(2)]); if (log.length > 400) log.shift(); return v;
+    const v = { name, src, g, t: t0, len, keep, big, pool, over: false, stop(s = 0.1) { end(v, s); }, get left() { return v.over ? 0 : Math.max(0, v.t + v.len - now()); } }; voices.push(v); src.onended = () => { v.over = true; const i = voices.indexOf(v); if (i >= 0) voices.splice(i, 1); }; log.push([+t.toFixed(2), name, +volume.toFixed(2)]); if (log.length > 400) log.shift(); return v;
   }
 
   // ---------------------------------------------------------------- loops
@@ -133,5 +135,5 @@ export function buildSfx({ phone = false } = {}) {
     };
     return api;
   }
-  return { wire, load, drop, queue, soon, has, play, loop, together, engine, listen, away, log, B, get voices() { return voices.length; }, get ear() { return ear; }, get context() { return ac; } };
+  return { get out() { return home; }, wire, load, drop, queue, soon, has, play, loop, together, engine, listen, away, log, B, get voices() { return voices.length; }, get ear() { return ear; }, get context() { return ac; } };
 }

@@ -9,6 +9,7 @@
 import { buildTruckSound } from './trucksound.js';
 import { buildTankSound } from './tanksound.js';
 import { buildSfx, LIST, BANK, dial as set } from './sfx.js';
+import { buildHorn, buildBangs, buildCornSound } from './noises.js';
 
 // real recordings for the hits, the water and the animals, cut by tools/kart-sfx.mjs. One is picked at random each time, never
 // the same one twice running. A name with no file, or the panel's "Use the real crashes and animals" off = the ones made in code.
@@ -23,7 +24,7 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), sstep = (a, b, x
 
 export function buildSound(T, { phone = false } = {}) {
   let roll = null, wasMud = false, slapAt = 0, motor, over, rest, birdAt = 0, scrape, echo = {}; let ac = null, out, engine, scrub, dirt, whine, noise, muted = false, code = null, drawn = null;
-  const sfx = buildSfx({ phone }); let kart = null, starter = null, burnout = null, ground = null, crowd = null, cheering = null, revUp = null;
+  const sfx = buildSfx({ phone }), trainHorn = buildHorn(sfx, () => T.sound.hits), bangs = buildBangs(sfx, () => T.sound.hits), stalks = buildCornSound(sfx, () => T.sound.nature * 0.9); let kart = null, starter = null, burnout = null, ground = null, crowd = null, cheering = null, revUp = null;
   const now = () => ac.currentTime;
 
   // fetch the recordings while the page loads; any missing one means the engine made in code
@@ -65,7 +66,7 @@ export function buildSound(T, { phone = false } = {}) {
     code = Object.fromEntries(Object.entries(drawn || madeUp()).map(([k, d]) => { const b = ac.createBuffer(1, d.length, 44100); b.copyToChannel(d, 0); return [k, b]; })); code.chainLoop = loop(code.chain); code.gravelLoop = loop(code.gravel); code.mudLoop = loop(code.mud); code.crunchLoop = loop(code.crunch); code.brookLoop = loop(code.brook);
     sfx.wire(ac, out); kart = sfx.engine({ loops: ['kart_engine_idle_loop', 'kart_engine_mid_loop', 'kart_engine_full_loop'], out: motor, blips: LIST.kartBlip, blipGain: 1.25, hot: [{ name: 'kart_engine_full_loop', rate: [0.56, 1.2] }], belly: 0.35 }); burnout = sfx.loop('kart_burnout_loop', motor); ground = sfx.loop('tyre_mud_roll_loop', out); crowd = sfx.loop('crowd_loop', out);
     // what is wanted soonest comes first; until each one is here its made-up stand-in plays
-    sfx.queue(['kart', 'hits', 'world', 'cars', 'carbits', 'carpops', 'trees', ...(truck ? [truck] : []), 'truck', 'animals']);
+    sfx.queue(['kart', 'hits', 'world', 'cars', 'carbits', 'carpops', 'trees', ...(truck ? [truck] : []), 'truck', 'animals', 'fireworks']);
     document.addEventListener('visibilitychange', () => { if (document.hidden) ac.suspend(); else ac.resume(); });
   }
 
@@ -305,17 +306,18 @@ export function buildSound(T, { phone = false } = {}) {
     // a fence: the crack, boards splitting, then the bits landing
     fence(v) { if (!ok()) return; const h = T.sound.hits, hit = play(LIST.woodHit, (1.15 + 0.6 * v) * h, { big: true, cooldown: 0.14, key: 'woodBreak', rate: 0.92 }); if (hit) { if (hit.skipped) return; play('tree_split', (0.75 + 0.5 * v) * h, { rate: 1.12 + Math.random() * 0.2, cooldown: 0.12, key: 'split' }); real(v > 0.45 ? 'woodBig' : 'wood', (0.6 + 0.45 * v) * h); tone(120, 56, 0.45 * v * h, 0.12); return; }          // (boards struck, boards splitting, boards coming down)
       if (real(v > 0.5 ? 'woodBig' : 'wood', (0.65 + 0.5 * v) * T.sound.hits)) { tone(120, 56, 0.45 * v * T.sound.hits, 0.12); return; } shot(code.crack, 0.7 + 0.5 * v, 0.62 + Math.random() * 0.12); shot(code.crack, 0.5 * v, 0.95 + Math.random() * 0.2); tone(150, 62, 0.7 * v, 0.13); hiss(1200, 400, 0.8, 0.5 * v, 0.12); for (let i = 0; i < 5; i++) { const f = 210 + Math.random() * 190; tone(f, f * 0.7, 0.24 * v, 0.06, 'triangle', 0.3 + Math.random() * 0.6); } },
-    // CAP CRUSHER's air horn, for as long as you lean on it: trumpets in a chord, the pitch swelling up as the air comes and sagging as it runs out
+    // CAP CRUSHER's horn came off a train (noises.js). This is what the tank has, and what the truck makes do with until that is here: trumpets in a chord, the pitch swelling up as the air comes and sagging as it runs out
     horn(on) {
+      if (trainHorn.on && !on) return void trainHorn.let_go(); if (on && truck === 'truck' && T.sound.real && ok() && trainHorn.here) return void trainHorn.press();
       if (horn) { const h = horn, t = now(); horn = null; h.g.gain.cancelScheduledValues(t); h.g.gain.setTargetAtTime(0, t + 0.03, 0.05); for (const o of h.o) { o.detune.cancelScheduledValues(t); o.detune.setTargetAtTime(-190, t, 0.08); o.stop(t + 0.5); } hiss(2600, 900, 0.7, 0.12 * T.sound.hits, 0.25); }
       if (!on || !ok()) return; const t = now(), g = ac.createGain(), low = ac.createBiquadFilter(), mid = ac.createBiquadFilter(), o = []; low.type = 'lowpass'; low.frequency.setValueAtTime(700, t); low.frequency.linearRampToValueAtTime(3600, t + 0.09); low.Q.value = 0.5; mid.type = 'peaking'; mid.frequency.value = 1150; mid.Q.value = 0.9; mid.gain.value = 7;
       g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.85 * T.sound.hits, t + 0.05); g.gain.setTargetAtTime(0.74 * T.sound.hits, t + 0.2, 0.2); low.connect(mid).connect(g).connect(out);
       for (const [f, a] of [[155.6, 0.2], [311.1, 0.24], [370, 0.22], [415.3, 0.2], [493.9, 0.18], [622.3, 0.12]]) for (const side of [-1, 1]) { const q = ac.createOscillator(), v = ac.createGain(); q.type = 'sawtooth'; q.frequency.value = f; q.detune.setValueAtTime(-120, t); q.detune.linearRampToValueAtTime(side * (3 + Math.random() * 4), t + 0.08 + Math.random() * 0.04); v.gain.value = a * 0.5; q.connect(v).connect(low); q.start(t); o.push(q); }
       horn = { g, o };
-    }, get honking() { return !!horn; },
+    }, get honking() { return !!horn || trainHorn.on; }, bigHorn: trainHorn, bangs, stalks,
     // the fireworks: one going up, one going off, and a fountain
     rise(secs) { if (!ok()) return; const v = T.sound.hits, f = 1500 + Math.random() * 700; tone(f, f * 1.9, 0.045 * v, secs + 0.05, 'sine'); hiss(1800, 5200, 0.9, 0.14 * v, secs + 0.1); }, fizz(wait, secs) { if (ok()) hiss(4200, 6400, 0.6, 0.045 * T.sound.hits, secs, 'bandpass', wait); },
-    bang(big, type) { if (!ok()) return; const v = T.sound.hits * Math.min(1.2, 0.55 + big * 0.4); tone(150, 38, 0.6 * v, 0.34); hiss(1700, 110, 0.5, 0.7 * v, 0.42, 'lowpass'); hiss(4200, 1500, 0.7, 0.2 * v, 0.13); const n = type === 'willow' ? 26 : type === 'cap' ? 20 : 11; for (let i = 0; i < n; i++) hiss(3200 + Math.random() * 3600, 1900, 1.6, (0.05 + Math.random() * 0.12) * v * (1 - i / n * 0.6), 0.028, 'bandpass', 0.22 + Math.random() * (type === 'willow' ? 1.1 : 0.75)); },
+    bang(big, type, x, y, z) { if (!ok()) return; if (T.sound.real && x !== undefined && bangs.go(big, x, y, z)) return; const v = T.sound.hits * Math.min(1.2, 0.55 + big * 0.4); tone(150, 38, 0.6 * v, 0.34); hiss(1700, 110, 0.5, 0.7 * v, 0.42, 'lowpass'); hiss(4200, 1500, 0.7, 0.2 * v, 0.13); const n = type === 'willow' ? 26 : type === 'cap' ? 20 : 11; for (let i = 0; i < n; i++) hiss(3200 + Math.random() * 3600, 1900, 1.6, (0.05 + Math.random() * 0.12) * v * (1 - i / n * 0.6), 0.028, 'bandpass', 0.22 + Math.random() * (type === 'willow' ? 1.1 : 0.75)); },
     // a house: a wall going, the roof coming down on top of you, and the bits landing
     wall(v, { brick, inner, glass, burst } = {}) { if (burst && ok()) { const b = T.sound.hits; tone(74, 27, 0.55 * b, 0.42); hiss(2600, 180, 0.5, 0.4 * b, 0.38, 'lowpass'); shot(code.crack, 0.45 * b, 0.45); if (brick) for (let i = 1; i < 4; i++) setTimeout(() => shot(code.clatter, 0.3 * b, 0.5 + Math.random() * 0.25), i * 130); } if (!ok()) return; const q = (inner ? 0.55 : burst ? 0.75 : 1) * (0.55 + 0.5 * v) * T.sound.hits; if (!real(inner ? 'wood' : 'woodBig', 0.95 * q, 0.78 + Math.random() * 0.14)) { shot(code.crack, q, 0.6); hiss(1200, 300, 0.7, 0.5 * q, 0.2); } if (!inner) { if (brick) shot(code.clatter, 0.6 * q, 0.62); tone(92, 38, 0.6 * q, 0.24); hiss(700, 90, 0.6, 0.42 * q, 0.4, 'lowpass'); } if (glass) v8?.glass(); },
     rubble(v) { if (!ok()) return; v *= T.sound.hits; if (Math.random() < 0.3) real('wood', 0.3 * v, 0.7 + Math.random() * 0.3); else { const f = 150 + Math.random() * 190; tone(f, f * 0.66, 0.24 * v, 0.07, 'triangle'); hiss(900 + Math.random() * 500, 300, 0.8, 0.2 * v, 0.07); } },

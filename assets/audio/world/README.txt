@@ -54,3 +54,14 @@ tyre_screech_short_04.wav | 0.73s | -18.0 | -5.9 | driving/Tire_screech_short_04
 tyre_screech_short_05.wav | 0.62s | -18.0 | -5.5 | driving/Tire_screech_short_05.wav
 tyre_screech_short_06.wav | 0.81s | -18.0 | -6.5 | driving/Tire_screech_short_06.wav
 tyre_skid.wav | 1.97s | -18.0 | -4.7 | driving/Mountain Audio - Tire Skid.wav
+
+Corn field (added later, from sfx/impacts/cornfield_drivethrough.mp3, which was exported about 3 dB over full scale and has been turned down):
+- corn_drive_loop: while driving through standing corn, volume and pitch by speed.
+- corn_crunch_01-03: random extra stalk snaps on top, more often at speed and for the truck and tank.
+- corn_drive_exit: once, when you burst out of the corn.
+
+corn_drive_loop.wav | 4.3s | -21.2 | -1.0 | impacts/cornfield_drivethrough.mp3 0-4.3s
+corn_drive_exit.wav | 2.05s | -18.0 | -2.0 | impacts/cornfield_drivethrough.mp3 3.9-6.0s
+corn_crunch_01.wav | 0.55s | -18.0 | -1.0 | impacts/cornfield_drivethrough.mp3 0.4-0.95s
+corn_crunch_02.wav | 0.45s | -18.5 | -1.0 | impacts/cornfield_drivethrough.mp3 0.95-1.4s
+corn_crunch_03.wav | 0.55s | -18.0 | -1.6 | impacts/cornfield_drivethrough.mp3 3.55-4.1s

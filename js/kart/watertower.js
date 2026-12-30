@@ -52,7 +52,7 @@ export function buildTower(scene, { phone, mat, fx, d, houses, on }) {
     { const [X, Z] = far(AT.foot + T + Hh + 5); on.under(X, Z, R, sx, sz); } flood.start(x + sx * 4, z + sz * 4, sx, sz); on.down(st.by, x, y, z, sx, sz);
   }
   const api = {
-    st, root, flood, body, wreck, topple: (k, by) => go(k, by),
+    at: AT, st, root, flood, body, wreck, topple: (k, by) => go(k, by),
     // is something at x, y, z in the tank, up there? (a shell going past asks)
     probe(x, y, z) { if (st.dir || y < y0 + T - 0.6 || y > y0 + T + Hh + 2 || Math.abs(x - AT.x) > R + 0.4 || Math.abs(z - AT.z) > R + 0.4) return null; const l = Math.hypot(x - AT.x, z - AT.z); return l > R + 0.4 ? null : { kind: 'thing', what: 'metal', c: belly, nx: (x - AT.x) / (l || 1), nz: (z - AT.z) / (l || 1) }; },
     // one that went off at the foot of a leg
