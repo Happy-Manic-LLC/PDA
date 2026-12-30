@@ -34,6 +34,7 @@ export function buildTimber({ T, d, trees, heightAt, on }) {
   }
   const crush = (t, v) => { t.down = true; t.lean = 0.02; t.v = 0; live.add(t); on.crush(t, v); };
   return {
+    laid: (t) => draw(t),          // (one that is drawn anew while it is lying down: countyview.js)
     hit, trees,
     // the tornado (storm.js). quiet = too far off, or one of too many, to say so
     blow(t, dx, dz, quiet) { if (t.down) return; if (t.shed) { crush(t, 9); return; } Object.assign(t, { dx, dz, down: true, hit: quiet, lean: 0.06, v: 1.2 + Math.random() }); t.on = quiet ? null : caught(t); live.add(t); down++; if (!quiet) on.snap(t, 9); },

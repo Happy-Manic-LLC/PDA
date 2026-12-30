@@ -30,7 +30,6 @@ export function buildHoodView(scene, { R, mat, far, near, canopy, slab, asphalt,
   const cx = CROSS.map((c) => [c - CW, c + CW]), dr = (f) => H.drives.filter(f).map((r) => [r.x0 - 0.3, r.x1 + 0.3]);
   curb(-WIDE, WIDE, S2.curbN - 0.12, true, [...cx, ...dr((r) => r.z1 === S2.curbN)]); curb(-WIDE, WIDE, S2.curbF + 0.12, true, dr((r) => r.z0 === S2.curbF));
   for (const c of CROSS) for (const s of [-1, 1]) curb(H.Z0, S2.curbN, c + s * (CW + 0.1), false, [[ALLEY.z - 3.4, ALLEY.z + 3.4]]);
-  for (const sx of [-WIDE + 2, WIDE - 2]) for (let z = S2.curbN + 0.8; z < S2.curbF; z += 2.1) { far.box(0.12, 0.9, 1.6, '#f2f0ea', [sx, 0.45, z]); for (let k = 0; k < 3; k++) far.box(0.13, 0.12, 1.62, k % 2 ? '#f2f0ea' : '#e8642a', [sx, 0.25 + k * 0.22, z]); }
 
   // ---------------------------------------------------------------- dirt that is bent to shape. xs = where it has a corner to keep
   const bumpy = (r, xs, height, paint, step = 0.5) => {
@@ -90,7 +89,7 @@ export function buildHoodView(scene, { R, mat, far, near, canopy, slab, asphalt,
   // the back fences along the alley (through them is a way in, like everywhere), and some life in the yards
   for (const c of H.rowC) fence(near, c - 6, 71.6, c + 6, 71.6, R); for (const c of [-98, -10, 70, 114]) fence(near, c - 3.6, 56.4, c + 3.6, 56.4, R);
   for (const [x, z, a] of [[-9.6, 58.4, 0.3], [-2.4, 58.3, -0.4], [-12.2, 63, 1.6], [66, 57, 2.8], [-72, 57.6, 3]]) prop('chair', x, z, a); prop('ball', 48, 70.2, 0); prop('ball', -94, 57, 0);
-  hedge(-WIDE, END, WIDE, END + 2); hedge(-WIDE - 1.6, 44.7, -WIDE, S2.curbN - 1); hedge(WIDE, 44.7, WIDE + 1.6, S2.curbN - 1); hedge(-WIDE - 1.6, S2.curbF + 1, -WIDE, END); hedge(WIDE, S2.curbF + 1, WIDE + 1.6, END); for (const s of [-1, 1]) box(s * (WIDE - 1.4), C2, 0.6, 6, 0, 'wood');
+  hedge(-WIDE, END, WIDE, END + 2); hedge(-WIDE - 1.6, 44.7, -WIDE, S2.curbN - 1); hedge(WIDE, 44.7, WIDE + 1.6, 58.5); hedge(WIDE, 69.5, WIDE + 1.6, S2.curbN - 1); hedge(-WIDE - 1.6, S2.curbF + 1, -WIDE, END); hedge(WIDE, S2.curbF + 1, WIDE + 1.6, END);
   for (let x = -152; x <= 152; x += 19) { const free = (q, far1) => !H.onCross(q, 3) && !H.drives.some((r) => (far1 ? r.z0 === S2.curbF : r.z1 === S2.curbN) && q > r.x0 - 2 && q < r.x1 + 2); if (free(x)) treeAt(near, canopy, x, 95.45, 0.85 + R() * 0.3); if (free(x + 8, true)) treeAt(far, canopy, x + 8, 105.55, 0.85 + R() * 0.3); }
   for (const [x, z] of [[-107, 70.6], [-64, 57.4], [-21, 70.4], [80, 57.3], [104, 70.7], [22, 117], [24, 131], [34, 122], [44, 133], [142, 116], [146, 130], [-88, 133], [-52, 124], [-148, 80], [-150, 56], [154, 78], [-146, 124]]) treeAt(near, canopy, x, z, 0.95 + R() * 0.4);
   return out;

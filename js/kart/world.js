@@ -18,13 +18,19 @@ import { wet as pondWet, waterY } from './pond.js';
 import { planHouse, windowBoxes, doorBoxes } from './houses.js';
 import * as HOOD from './hood.js';
 import { buildHoodView, cut, holes, roads } from './hoodview.js';
+import * as COUNTY from './county.js';
+import { atHome, inGrounds, junctions, measure, road as ROAD } from './roads.js';
 
 export const GRASS = 0, DIRT = 1, MUD = 2, CONCRETE = 3, STREET = 4, PUDDLE = 5;
 export const SURF_NAMES = ['grass', 'dirt', 'mud', 'concrete', 'street', 'puddle', 'trail', 'leaves', 'creek', 'gravel', 'rock', 'roots'];
-export { ARENA, VALLEY, HOOD, RACE };
-export const areaOf = (z, x = 0) => (GROUNDS.inGrounds(x) ? 'grounds' : RACE.inRace(x, z) ? 'race' : ARENA.inArena(x, z) ? ARENA.placeOf(x) : z < NORTH.z0 ? 'valley' : areaN(z));
+export { ARENA, VALLEY, HOOD, RACE, COUNTY, inGrounds, atHome, measure };
+export const areaOf = (z, x = 0) => (inGrounds(x, z) ? 'grounds' : COUNTY.inCounty(x, z) ? 'county' : RACE.inRace(x, z) ? 'race' : ARENA.inArena(x, z) ? ARENA.placeOf(x) : z < NORTH.z0 ? 'valley' : areaN(z));
 // where RESET puts you: the start of whichever area you are in
-export const startOf = (z, x = 0) => (GROUNDS.inGrounds(x) && GROUNDS.START) || (RACE.inRace(x, z) && RACE.starts.start) || (z > 45 && !ARENA.inArena(x, z) && HOOD.start(x)) || (nearBig(x, z) && bigAt(x, z) && bigStart) || starts[areaOf(z, x)] || VALLEY.starts[areaOf(z, x)] || ARENA.starts[areaOf(z, x)] || L.start;
+export const startOf = (z, x = 0) => (inGrounds(x, z) && (x > GROUNDS.AT.x - GROUNDS.HX ? GROUNDS.START : GROUNDS.GATE)) || (COUNTY.inCounty(x, z) && onRoad(x, z)) || (RACE.inRace(x, z) && RACE.starts.start) || (z > 45 && !ARENA.inArena(x, z) && HOOD.start(x)) || (nearBig(x, z) && bigAt(x, z) && bigStart) || starts[areaOf(z, x)] || VALLEY.starts[areaOf(z, x)] || ARENA.starts[areaOf(z, x)] || L.start;
+
+// the nearest bit of road, on the right-hand side of it, facing the way that is nearer home
+export function onRoad(x, z) { let b = null, m = 1e9; for (const r of Object.values(ROAD)) if (r.kind === 'road') for (const p of r.p) { const q = (p.x - x) ** 2 + (p.z - z) ** 2; if (q < m) { m = q; b = p; } } const s = (6 - b.x) * b.tx + (25.7 - b.z) * b.tz >= 0 ? 1 : -1; return { x: b.x - b.tz * s * 2, z: b.z + b.tx * s * 2, yaw: Math.atan2(b.tx * s, b.tz * s) }; }
+export { junctions };
 
 const lead = trail.filter((p) => p.z > -30);               // the first bit of the trail, from the loop out through the gap in the back fence
 const PX = (px, py) => [(px - 768) / 20, (py - 512) / 20];
@@ -155,7 +161,8 @@ for (const cx of nearHouses) drives.push({ x0: cx + 2.2, x1: cx + 6.2, z0: 8.0, 
 for (const cx of farHouses) drives.push({ x0: cx + 2.2, x1: cx + 6.2, z0: L.curbF, z1: 44 });
 
 export function surfAt(x, z) {
-  if (x > 900) return GROUNDS.surfG(x, z); if (RACE.inRace(x, z)) return RACE.surfR(x, z);
+  if (!atHome(x, z)) { const q = COUNTY.near(x, z); if (q.d < 0) return COUNTY.surfOf[q.r.kind]; if (inGrounds(x, z)) return GROUNDS.surfG(x, z); if (COUNTY.inCounty(x, z)) return COUNTY.surfC(x, z); }
+  if (RACE.inRace(x, z)) return RACE.surfR(x, z);
   if (z < NORTH.z0) return ARENA.inArena(x, z) ? ARENA.surfA(x, z) : VALLEY.surfV(x, z);
   if (z < NORTH.z1) { const s = surfN(x, z); return s !== 8 && pondWet(x, z) > 0.06 ? 8 : s; }          // (under the beavers' pond it is all creek)
   if (z > L.curbN && z < L.curbF) return Math.abs(x) < L.streetX + 1 ? STREET : GRASS;
@@ -181,8 +188,9 @@ function jumpProfile(u) {
   if (u < 0.9) { const t = (u + 4.2) / 5.1; return Math.pow(t, 1.6) * (1 - 0.15 * (1 - t)); }         // the run-up: a curve that gets steeper toward the lip
   const t = (u - 0.9) / 1.4; return 1 - t * t * (3 - 2 * t);                                       // a short steep back side
 }
-export function heightAt(x, z) {
-  if (x > 900) return GROUNDS.heightG(x, z); if (RACE.inRace(x, z)) return RACE.heightR(x, z);
+export function heightAt(x, z) { return atHome(x, z) ? lieAt(x, z) : COUNTY.top(x, z, inGrounds(x, z) ? GROUNDS.heightG(x, z) : COUNTY.inCounty(x, z) ? COUNTY.heightC(x, z) : lieAt(x, z)); }
+function lieAt(x, z) {
+  if (RACE.inRace(x, z)) return RACE.heightR(x, z);
   if (z < NORTH.z0) return ARENA.inArena(x, z) ? ARENA.heightA(x, z) : VALLEY.heightV(x, z);
   if (z < NORTH.z1) return heightN(x, z);
   if (z >= L.curbF) return HOOD.heightH(x, z);
@@ -237,7 +245,7 @@ export { looseAt, bigAt, GROUNDS };
 export const wet = (x, z) => (z < -28 && z > -75 && x < 60 ? pondWet(x, z) : 0), waterTop = (x, z) => Math.max(heightAt(x, z), (z < -28 && z > -90 && x < 60 && waterY(x, z)) || -99);
 export function dropCollider(c) { colliders.splice(colliders.indexOf(c), 1); for (const l of hash.values()) { const i = l.indexOf(c); if (i >= 0) l.splice(i, 1); } }
 export const onClimb = (x, z) => z < NORTH.gateZ && climbing(x, z);
-export const bermAt = (x, z) => (x > 900 ? null : RACE.inRace(x, z) ? RACE.bermAt(x, z) : z < NORTH.z0 ? VALLEY.bermV(x, z) : z < NORTH.z1 ? northBerm(x, z) : null);
+export const bermAt = (x, z) => (inGrounds(x, z) || COUNTY.inCounty(x, z) ? null : RACE.inRace(x, z) ? RACE.bermAt(x, z) : z < NORTH.z0 ? VALLEY.bermV(x, z) : z < NORTH.z1 ? northBerm(x, z) : null);
 // what a circle at x, z with radius r runs into: [{ nx, nz, depth, kind }] (n points away from the thing)
 const _seen = new Set();
 export function collide(x, z, r, out = [], y) {
@@ -267,7 +275,8 @@ export function collide(x, z, r, out = [], y) {
         }
       }
     }
-  if (y !== undefined && z < NORTH.gateZ && z > NORTH.z0) cliff(x, z, r, y, out);           // the quarry's rock faces
+  if (y !== undefined && z < NORTH.gateZ && z > NORTH.z0 && x > NORTH.x0 && x < NORTH.x1) cliff(x, z, r, y, out);           // the quarry's rock faces
+  if (!atHome(x, z)) COUNTY.edge(x, z, r, out);
   return out;
 }
 
@@ -317,10 +326,9 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
     g.computeVertexNormals();
     const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: tex })); m.receiveShadow = true; scene.add(m); return m;
   };
-  const SX = L.streetX + 2, FAR = 200, gx1 = G.x0 + G.w, gz1 = G.z0 + G.d;
-  slab(cut([{ x0: -FAR, x1: NORTH.x0, z0: NORTH.z0, z1: RACE.F.z0 }, { x0: NORTH.x1, x1: FAR, z0: NORTH.z0, z1: G.z0 }, { x0: -FAR, x1: G.x0, z0: G.z0, z1: gz1 }, { x0: gx1, x1: FAR, z0: G.z0, z1: gz1 }, { x0: -FAR, x1: FAR, z0: L.curbF, z1: 162 },
-    { x0: -FAR, x1: -SX, z0: gz1, z1: L.curbF }, { x0: SX, x1: FAR, z0: gz1, z1: L.curbF }], holes), 0, lawnTex, 9);
-  out.meadow = slab([{ x0: -FAR, x1: RACE.F.x1 - 0.5, z0: RACE.F.z0, z1: G.z0 }], -0.03, lawnTex, 9);          // (plain grass where THE BOTTLENECK is, until somebody goes near it)
+  const SX = L.streetX + 2, FAR = SX, gx1 = G.x0 + G.w, gz1 = G.z0 + G.d;
+  slab(cut([{ x0: NORTH.x1, x1: FAR, z0: -28, z1: G.z0 }, { x0: -FAR, x1: G.x0, z0: G.z0, z1: gz1 }, { x0: gx1, x1: FAR, z0: G.z0, z1: gz1 }, { x0: -FAR, x1: FAR, z0: L.curbF, z1: 140 }], holes), 0, lawnTex, 9);
+  out.meadow = slab([{ x0: RACE.F.x0 - 20, x1: RACE.F.x1 - 0.5, z0: RACE.F.z0, z1: -28 }], -0.03, lawnTex, 9);          // (plain grass where THE BOTTLENECK is, until somebody goes near it)
   slab([{ x0: -SX, x1: SX, z0: L.curbN, z1: L.curbF }], -0.12, asphalt, 6);
   slab([{ x0: -SX, x1: SX, ...L.sidewalk }, ...cut([{ x0: -SX, x1: SX, ...L.sidewalkF }], roads), ...drives.map((r) => ({ ...r, z0: r.z0, z1: r.z1 })), L.walk,
     { x0: -8.9, x1: -6.9, z0: 10.9, z1: 11.6 }], 0.012, concrete, 1.5);
@@ -341,13 +349,7 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
     }
   }
   // the street's ends: a row of striped barriers
-  for (const sx of [-L.streetX, L.streetX]) {
-    for (let z = L.curbN + 0.8; z < L.curbF; z += 2.1) {
-      near.box(0.12, 0.9, 1.6, '#f2f0ea', [sx, 0.45, z]);
-      for (let k = 0; k < 3; k++) near.box(0.13, 0.12, 1.62, k % 2 ? '#f2f0ea' : '#e8642a', [sx, 0.25 + k * 0.22, z]);
-    }
-    boxCollider(sx + Math.sign(sx) * 0.5, (L.curbN + L.curbF) / 2 + 1, 0.6, 20, 0, 'wood');
-  }
+  // (they came down when the county road was joined on: roads.js. The hedges either side of the way out are still there)
 
   // our house, its garage, the front door, the windows, the bushes and the flower beds
   // (its right-hand end is the garage's wall as well: that one does not break)
@@ -427,6 +429,7 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
 
   ARENA.init({ circle: circleCollider, box: boxCollider, prop });
   GROUNDS.init({ circle: circleCollider, box: boxCollider }); for (const t of GROUNDS.trees) t.col.tree = t; home(GROUNDS.SHOP);
+  COUNTY.init({ circle: circleCollider, box: boxCollider }); for (const t of COUNTY.trees) t.col.tree = t;
   RACE.init({ circle: circleCollider, box: boxCollider }); for (const c of RACE.cones) prop('cone', c.x, c.z, 0, { cone: c });
 
   // (baked into the street with everything else, but each still knows its own corners, so the tank can knock it over: timber.js)
@@ -515,11 +518,7 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
     m.rotation.x = -Math.PI / 2; m.renderOrder = 2; m.rotation.z = R() * 3; m.position.set(p.x, heightAt(p.x, p.z) + 0.075, p.z); scene.add(m);
   }
 
-  // a line of far-off trees all the way round, so the world does not just stop
-  { const far = canvasTex(1024, 128, (g) => { for (const [y, c, r] of [[62, '#b3b27c', 26], [84, '#98a062', 24]]) { g.fillStyle = c; g.fillRect(0, y + 8, 1024, 128); for (let x = 0; x < 1024 + r; x += 13) { g.beginPath(); g.arc(x % 1024, y + Math.sin(x * 0.7) * 9 + R() * 12, r * (0.5 + R() * 0.6), 0, 7); g.fill(); } } }, { repeat: [5, 1] });
-    far.wrapT = THREE.ClampToEdgeWrapping;
-    const fm = new THREE.MeshBasicMaterial({ map: far, alphaTest: 0.5, fog: false, side: THREE.DoubleSide });
-    out.farMat = fm; out.horizon = []; for (const [x, z, w, ry] of [[0, -243, 420, 0], [0, 156, 420, 0], [-196, -44, 400, Math.PI / 2], [196, -44, 400, Math.PI / 2]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 15), fm); m.position.set(x, 6.5, z); m.rotation.y = ry; scene.add(m); out.horizon.push(m); } }
+  out.horizon = [];          // (the line of far-off trees goes along with you now: countyview.js)
 
   // leaves right in front of the camera fade, so you can see the kart under a tree (only the green: trunks stay)
   const cmat = new THREE.MeshLambertMaterial({ vertexColors: true });

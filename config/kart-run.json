@@ -2,7 +2,7 @@
   "radio": false,
   "_help": [
     "The go-kart run: the smash list's dares and what the cap writer says. Edit this file and refresh the page; adding a dare never needs a code change.",
-    "A dare: id (its own name), area (yard, street, woods, quarry, raceway or anywhere: each list comes from more than one), cap (what is printed in the cap, a slash is a line break: up to 3 lines of 9 characters prints big, up to 4 lines of 13 prints small), list (the short form on the checklist), on (what counts, see below), n (how many, 1 if left out).",
+    "A dare: id (its own name), area (yard, street, woods, quarry, raceway, stadium, county, grounds or anywhere: each list comes from more than one), cap (what is printed in the cap, a slash is a line break: up to 3 lines of 9 characters prints big, up to 4 lines of 13 prints small), list (the short form on the checklist), on (what counts, see below), n (how many, 1 if left out).",
     "how: count (the usual), most (one go has to reach n: a speed, a time in the air), add (seconds that add up to n), each (n different ones). turbo: true = only with the turbo on.",
     "on: smash:gnome smash:flamingo smash:mailbox smash:can smash:picket smash:chair smash:ball smash:ladder smash:gate smash:sapling smash:stone smash:fence (wooden) smash:link (the quarry's), deer (hitting one), bear (outrunning it), bear:bowled, squirrel (a near miss), laundry (a thing off the line), swing, hit:pool hit:truck hit:conveyor, over:creek over:pond over:shed (in the air), jump:yard jump:log jump:quarry jump:small, berm (any), berm:big left, top (the top of a hill climb), pile (a gravel pile), in:creek in:pond, mud (how dirty the kart is, 0 to 1), air (seconds), speed (mph), speed:street, drift drift:street drift:clearing (seconds), cap, gold, combo (the multiplier), soda, blow (overheating the engine), car (one crushed or worse), flat (one flattened), bus:flat, rv:burst, rv:through, hubcap (driving over one), dam (breaking the beavers' dam), pond:cross (driving across their pond once the dam is at its biggest), and at THE BOTTLENECK race:gold, race:medal (1 bronze, 2 silver, 3 gold, how: most), race:lap, race:beat (the DIOKO ghost), race:wall (seconds in one wall ride, how: most), race:slalom (clean), race:drift (points in one drift zone, how: most). needs: kart = it only turns up when you set out in the go-kart. needs: truck = it only turns up when you set out in the monster truck.",
     "lines: what the cap writer says at certain moments. first = before the very first run, done = all three dares finished, missed = you did not make it home, gold = the first gold cap. houses: what is shouted when the truck goes into a house (in), out the other side (through) and when most of the roof is down (down), as big line, small line, for the neighbours' (theirs) and your own (ours). A dare can listen for: house. bear: what is shouted when it turns up (under BEAR!) and when it catches you (big line, small line)."
@@ -162,8 +162,21 @@
     "The probe saw the inside of the tornado. It looked like my office. - ME",
     "An EF5 took the bus. The bus never liked it here. - ME",
     "Caps fell from the sky. MANAGEMENT says they were always there. - ME",
-    "Hail cracked every windshield on the street. I didn't do it. I wanted to. - ME"
+    "Hail cracked every windshield on the street. I didn't do it. I wanted to. - ME",
+    "MANAGEMENT says the world is bigger now. MANAGEMENT has never left the plant. - ME",
+    "Everything is connected. The roads, the quarry, you, me. Mostly you and me. - ME",
+    "The map is free with purchase. The purchase was your whole life. - ME",
+    "You can drive the tank to work now. Please don't. - ME",
+    "There are signs at every crossroads. I painted them. Nobody asked me to. - ME"
   ],
+  "_map": "The paper map (M). run: when you tap a place while on a run. unseen: the stadium, before you have ever been there. look: the barn. none: a place with a best score, before you have one. place: anywhere else.",
+  "map": {
+    "run": "YOU'RE ON A RUN, CHEATER. DRIVE THERE. SORRY.",
+    "unseen": "DRIVE THERE ONCE FIRST. I WANT TO SEE YOUR FACE.",
+    "look": "IT'S A BARN. WHAT DID YOU THINK IT WAS. SORRY.",
+    "none": "NO BEST YET. EMBARRASSING. FOR BOTH OF US.",
+    "place": "NOBODY KEEPS SCORE HERE."
+  },
   "_grounds": "The tank's own map, the proving grounds. secs = how long until you burst, for 1, 2 and 3 bottles. brief = the cap before the run. list = the smash list there (locked: true = it only counts after the bunker). words = what is shouted when something goes, as [big line, small line]. shop = the same for the gas station's shop. gate = when the tank tries the quarry. pool = what the cap writer says on the results.",
   "grounds": {
     "title": "PLEASE DRINK AGAIN PROVING GROUNDS",
@@ -179,6 +192,9 @@
       { "id": "tower", "list": "THE WATER TOWER", "locked": true }
     ],
     "words": {
+      "gate": [["PROVING GROUNDS", "CAN'T READ A GATE, CAN YOU. SORRY. COME IN."], ["PROVING GROUNDS", "GRAND PRIZE WINNERS ONLY. YOU'LL DO. SORRY."]],
+      "start": [["PROVING GROUNDS", "BREAK IT ALL, YOU ANIMAL. SORRY. PLEASE."], ["PROVING GROUNDS", "THE LIST IS LONG. SO IS THE GUN."]],
+      "out": [["LEAVING SO SOON", "QUITTER. SORRY. IT WAS JUST GETTING LOUD."], ["OUT YOU GO", "I HAVE TO SWEEP THAT NOW. THANKS. SORRY."]],
       "locked": [["NOT YET", "THE BUNKER FIRST. I HAVE A LIST. SORRY."], ["NOT YET", "BUNKER. HILL. BIG. YOU SAW IT."]],
       "legs": [["AIM LOWER", "THE LEGS, GENIUS. TWO ON ONE SIDE. SORRY."]],
       "pump": [["NO SMOKING", "IT SAID SO ON THE PUMP. SORRY ABOUT YOUR EYEBROWS."]],
@@ -205,6 +221,14 @@
     ]
   },
   "dares": [
+    { "id": "signposts", "area": "county", "cap": "I PAINTED / THOSE SIGNS. / FLATTEN 2. / I'M FINE.", "list": "KNOCK DOWN 2 SIGNPOSTS", "on": "smash:post", "n": 2 },
+    { "id": "rails", "area": "county", "cap": "THAT FIELD / IS TOO / FENCED.", "list": "BREAK 6 FIELD RAILS", "on": "smash:rail", "n": 6 },
+    { "id": "countyspeed", "area": "county", "cap": "FLOOR IT / ON THE / COUNTY / ROAD.", "list": "42 MPH ON THE COUNTY ROAD", "on": "speed:county", "how": "most", "n": 42 },
+    { "id": "pgate", "area": "grounds", "cap": "TOUCH THE / GATE. YOU'RE / NOT ALLOWED. / SORRY.", "list": "REACH THE PROVING GROUNDS GATE", "on": "gate:grounds" },
+    { "id": "bowllap", "area": "stadium", "cap": "ONE LAP OF / THE BOWL. / THEN HOME. / HURRY.", "list": "ONE LAP AT THE STADIUM", "on": "lap", "needs": "truck" },
+    { "id": "pgstation", "area": "grounds", "cap": "FILL HER / UP. WITH / A SHELL.", "list": "BLOW UP THE GAS STATION", "on": "pg:station", "how": "each", "n": 2, "needs": "tank" },
+    { "id": "pgclowns", "area": "grounds", "cap": "4 CLOWN / TARGETS. / THEY KNOW / WHAT.", "list": "SHOOT 4 CLOWN TARGETS", "on": "pg:clown", "n": 4, "needs": "tank" },
+    { "id": "pgstacks", "area": "grounds", "cap": "TIRES. / STACKED. / UNSTACK / THEM.", "list": "KNOCK OVER 3 TIRE STACKS", "on": "pg:stack", "n": 3, "needs": "tank" },
     { "id": "laundry", "area": "yard", "cap": "STEAL THE / LAUNDRY.", "list": "TAKE 2 THINGS OFF THE LINE", "on": "laundry", "n": 2 },
     { "id": "chair", "area": "yard", "cap": "THAT CHAIR / LOOKED AT / ME.", "list": "HIT THE LAWN CHAIR", "on": "smash:chair" },
     { "id": "ball", "area": "yard", "cap": "KICK THE / BALL. WITH / THE KART.", "list": "HIT THE SOCCER BALL", "on": "smash:ball" },
@@ -249,9 +273,9 @@
     { "id": "hoodjumps", "area": "alley", "cap": "4 JUMPS IN / THE ALLEY. / DIFFERENT / ONES.", "list": "4 ALLEY JUMPS", "on": "jump:hood", "how": "each", "n": 4 },
     { "id": "dog", "area": "alley", "cap": "THERE IS / A DOG. IT / HATES / TIRES.", "list": "OUTRUN THE DOG", "on": "dog" },
     { "id": "flat5", "area": "street", "cap": "FLATTEN 5 / CARS. ANY / CARS. SORRY, / OWNERS.", "list": "FLATTEN 5 CARS", "on": "flat", "n": 5, "needs": "truck" },
-    { "id": "rvburst", "area": "street", "cap": "BURST / THE RV.", "list": "BURST THE RV", "on": "rv:burst", "needs": "truck" },
-    { "id": "rvthrough", "area": "street", "cap": "DRIVE THROUGH / THE RV. NOT / AROUND. / THROUGH.", "list": "DRIVE THROUGH THE RV", "on": "rv:through", "needs": "truck" },
-    { "id": "busflat", "area": "street", "cap": "PANCAKE / THE BUS.", "list": "PANCAKE THE BUS", "on": "bus:flat", "needs": "truck" },
+    { "id": "rvburst", "area": "county", "cap": "BURST / THE RV.", "list": "BURST THE RV", "on": "rv:burst", "needs": "truck" },
+    { "id": "rvthrough", "area": "county", "cap": "DRIVE THROUGH / THE RV. NOT / AROUND. / THROUGH.", "list": "DRIVE THROUGH THE RV", "on": "rv:through", "needs": "truck" },
+    { "id": "busflat", "area": "county", "cap": "PANCAKE / THE BUS.", "list": "PANCAKE THE BUS", "on": "bus:flat", "needs": "truck" },
     { "id": "hubcaps", "area": "anywhere", "cap": "BRING ME 10 / HUBCAPS. I / WANT TO SEE / MY FACE.", "list": "COLLECT 10 HUBCAPS", "on": "hubcap", "n": 10, "needs": "truck" },
     { "id": "racegold", "area": "raceway", "cap": "GOLD AT / THE / BOTTLE- / NECK.", "list": "GOLD AT THE BOTTLENECK", "on": "race:gold", "needs": "kart" },
     { "id": "raceghost", "area": "raceway", "cap": "BEAT THE / DIOKO / GHOST. HE / CHEATS. SORRY.", "list": "BEAT THE DIOKO GHOST", "on": "race:beat", "needs": "kart" },

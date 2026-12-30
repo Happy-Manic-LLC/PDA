@@ -7,12 +7,14 @@
 import * as THREE from 'three';
 import { bermOn, groundN } from './north.js';
 import { ends, spot } from './wallride.js';
+import { off } from './roads.js';
 
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), sst = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, lerp = (a, b, t) => a + (b - a) * t;
 const GRASS = 0, DIRT = 1, MUD = 2, CONCRETE = 3, STREET = 4, PUDDLE = 5, GRAVEL = 9;
 export const X0 = -80, ZC = -82, F = { x0: -330, x1: -57, z0: -135, z1: -28 };                    // where u = 0 and v = 0 are; the field, fence to fence
 export const at = (u, v) => ({ x: X0 - u, z: ZC + v }), uv = (x, z) => ({ u: X0 - x, v: z - ZC }), inRace = (x, z) => x < F.x1 && x > F.x0 - 20 && z > F.z0 && z < F.z1;
 export const GATE = { x: F.x1, z: -97, w: 7.4 };                                                  // the way in from the woods
+export const GATE2 = { x: -165, z: F.z1 - 0.6, w: 8 };                                              // and the one in from the street
 export const tune = { jumps: 1, wall: 1 };                                                        // (the tuning panel's; main.js keeps it up to date)
 export const rider = { y: -99 };                                                                  // how high the kart is: on the bridge or under it
 
@@ -195,14 +197,14 @@ export const trees = [];
 for (const c of cones) c.yaw = 0;
 
 // the gate is only for karts: nobody else gets past it (main.js has the truck and the tank ask here)
-export const shut = (x, z, r, out) => { if (Math.abs(x - GATE.x) < r + 0.3 && Math.abs(z - GATE.z) < GATE.w / 2 + r) { const s = x > GATE.x ? 1 : -1; out.push({ nx: s, nz: 0, depth: r + 0.3 - Math.abs(x - GATE.x), kind: 'gate' }); return true; } return false; };
+export const shut = (x, z, r, out) => { if (Math.abs(x - GATE.x) < r + 0.3 && Math.abs(z - GATE.z) < GATE.w / 2 + r) { const s = x > GATE.x ? 1 : -1; out.push({ nx: s, nz: 0, depth: r + 0.3 - Math.abs(x - GATE.x), kind: 'gate' }); return true; } if (Math.abs(z - GATE2.z) < r + 0.3 && Math.abs(x - GATE2.x) < GATE2.w / 2 + r) { const s = z > GATE2.z ? 1 : -1; out.push({ nx: 0, nz: s, depth: r + 0.3 - Math.abs(z - GATE2.z), kind: 'gate' }); return true; } return false; };
 // what is solid
 export function init({ circle, box }) {
   const seg = (ax, az, bx, bz, t, kind, top) => { const dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz); return box((ax + bx) / 2, (az + bz) / 2, l / 2 + 0.05, t / 2, Math.atan2(dz, dx), kind, top); };
   for (const b of barriers) for (let i = 1; i < b.pts.length; i++) { const [ax, az] = b.pts[i - 1], [bx, bz] = b.pts[i], y = heightR((ax + bx) / 2, (az + bz) / 2, -99); seg(ax, az, bx, bz, b.kind === 'tyres' ? 0.9 : 0.3, b.kind === 'tyres' ? 'tyre' : b.kind === 'pit' ? 'curbstone' : 'wood', y + (b.kind === 'pit' ? 0.7 : 0.95)); }
   // the fence round the field
-  for (const [a, b, c, d] of [[F.x0, F.z0 + 1, F.x1, F.z0 + 1], [F.x0, F.z1 - 0.6, F.x1, F.z1 - 0.6], [F.x0, F.z0, F.x0, F.z1]]) seg(a, b, c, d, 0.5, 'chain', 40);
-  for (const s of [-1, 1]) circle(GATE.x, GATE.z + s * GATE.w / 2, 0.28, 'wood');
+  for (const [a, b, c, d] of [[F.x0, F.z0 + 1, F.x1, F.z0 + 1], [F.x0, F.z1 - 0.6, GATE2.x - GATE2.w / 2, F.z1 - 0.6], [GATE2.x + GATE2.w / 2, F.z1 - 0.6, F.x1, F.z1 - 0.6], [F.x0, F.z0, F.x0, F.z1]]) seg(a, b, c, d, 0.5, 'chain', 40);
+  for (const s of [-1, 1]) { circle(GATE.x, GATE.z + s * GATE.w / 2, 0.28, 'wood'); circle(GATE2.x + s * GATE2.w / 2, GATE2.z, 0.28, 'wood'); }
   // the rails up on the bridge, and the walls that hold the earth back underneath it
   for (const s of [-1, 1]) { const o = s * (BR.hw + 0.35), P = (m) => [BR.x + BR.tx * m - BR.tz * o, BR.z + BR.tz * m + BR.tx * o]; for (let m = 13; m < BR.l - 13; m += 3) { const e = Math.min(m + 3, BR.l - 13), y = Math.max(rampH(m), rampH(e)); const c = seg(...P(m), ...P(e), 0.2, 'wood', y + 0.85); c.low = Math.min(rampH(m), rampH(e)) - 0.55; } }
   for (const w of held) for (let i = 2; i < w.length; i += 2) { const a = w[i - 2], b = w[i]; if (a.y - a.y0 > 0.7 || b.y - b.y0 > 0.7) seg(a.x, a.z, b.x, b.z, 0.3, 'rock', Math.min(a.y, b.y) - 0.35); }
@@ -214,7 +216,7 @@ export function init({ circle, box }) {
   for (const w of walls) { const [a0, a1] = ends(w), n = Math.max(2, Math.round((a1 - a0) / 2.5)); for (let i = 0; i < n; i++) { const p = spot(w, a0 + (a1 - a0) * i / n, w.len), q = spot(w, a0 + (a1 - a0) * (i + 1) / n, w.len); seg(p.x + p.A.dx * 0.35, p.z + p.A.dz * 0.35, q.x + q.A.dx * 0.35, q.z + q.A.dz * 0.35, 0.3, 'wood', p.up - 0.3); } }
   // trees round the edge, outside of everything
   const R = ((s) => () => { s = (s + 0x6D2B79F5) >>> 0; let t = Math.imul(s ^ (s >>> 15), s | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; })(912);
-  for (let u = -18; u < 246; u += 5.6) for (const side of [-1, 1]) { const uu = u + R() * 3, v = side * (wide(clamp(uu, 1, 236)) + 7 + R() * 6), lim = side < 0 ? 50.4 : 52, w = Math.abs(v); if (w > lim || uu < 2 && w < 30 || stands.some((s) => { const q = at(uu, v); return Math.abs(q.x - s.x) < s.w / 2 + 2 && Math.abs(q.z - s.z) < 9; }) || (uu > 236 && w < 30)) continue; const p = at(uu, v), s = 0.8 + R() * 0.45; if (p.x < F.x0 + 1.5 || line.some((q) => (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < 49)) continue; trees.push({ ...p, s, a: R() * 6.28, c: R() }); circle(p.x, p.z, 0.4 * s, 'tree'); }
+  for (let u = -18; u < 246; u += 5.6) for (const side of [-1, 1]) { const uu = u + R() * 3, v = side * (wide(clamp(uu, 1, 236)) + 7 + R() * 6), lim = side < 0 ? 50.4 : 52, w = Math.abs(v); if (w > lim || uu < 2 && w < 30 || stands.some((s) => { const q = at(uu, v); return Math.abs(q.x - s.x) < s.w / 2 + 2 && Math.abs(q.z - s.z) < 9; }) || (uu > 236 && w < 30)) continue; const p = at(uu, v), s = 0.8 + R() * 0.45; if (p.x < F.x0 + 1.5 || line.some((q) => (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < 49)) continue; if (off(p.x, p.z) < 2.4) { R(); R(); continue; } trees.push({ ...p, s, a: R() * 6.28, c: R() }); circle(p.x, p.z, 0.4 * s, 'tree'); }
 }
 // the earth held back on each side of the label where the bank of the bridge comes up to it: its foot and its top, all along
 export const held = [-1, 1].map((side) => { const out = []; for (let i = K.label + 2; i < K.labelEnd - 4; i++) { const p = line[i], o = side * (CUT + 0.03), x = p.x - p.tz * o, z = p.z + p.tx * o, { s, q } = onBridge(x, z), over = Math.abs(q) - BR.hw - 0.7, y0 = heightR(p.x - p.tz * o * 0.98, p.z + p.tx * o * 0.98, -99); if (s < 0 || s > BR.l) continue; const y = over < 0 ? rampH(s) : rampH(s) - over * 0.95; if (y > y0 + 0.02) out.push({ x, z, y, y0, nx: p.tz * side, nz: -p.tx * side, i }); } return out; });

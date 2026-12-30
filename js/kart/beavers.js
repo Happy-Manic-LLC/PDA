@@ -163,7 +163,7 @@ export function buildBeavers(scene, { T, d, phone, dam, timber, treeGeo, leafMat
   }
 
   let tidyAt = 0; function update(dt, live) {
-    time += dt; const near = Math.hypot(d.x - C.x, d.z - C.z) < 140 && d.x < 900; root.visible = near && T.beavers.on; if (!T.beavers.on) { for (const o of them) voice.gnaw(o.n, null); return; }
+    time += dt; const near = Math.hypot(d.x - C.x, d.z - C.z) < 140; root.visible = near && T.beavers.on; if (!T.beavers.on) { for (const o of them) voice.gnaw(o.n, null); return; }
     for (const o of them) { o.gnaw = 0; step(o, dt, live); voice.gnaw(o.n, o.gnaw && near ? o : null, o.gnaw); }
     if ((tidyAt -= dt) < 0) { tidyAt = 0.5; tidy(); }
     for (const o of [...chopped.values()]) { const t = o.t; if (t.down && o.k < 1) waist(o, 1, true); if (!t.down) { continue; } o.age += dt; if (o.lands > 0 && (o.lands -= dt) <= 0 && o.log) { o.log.g.gone = false; }

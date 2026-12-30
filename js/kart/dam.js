@@ -174,7 +174,7 @@ export function buildDam(scene, { T, d, phone, others, fx, mat, sound, bits, on 
 
   let drip = 0, sticks = 0; const wetOnes = new Map();
   function update(dt, live, cam) {
-    const near = Math.hypot(d.x - C.x, d.z - C.z), show = near < 130 && d.x < 900; P.time += dt; uni.uTime.value = P.time; root.visible = show;
+    const near = Math.hypot(d.x - C.x, d.z - C.z), show = near < 130; P.time += dt; uni.uTime.value = P.time; root.visible = show;
     // it grows
     if (s.broken > 0) { s.broken -= dt; if (s.broken <= 0) { s.broken = 0; s.stage = 0; setStage(1); on.again?.(); } }
     else if (live) { if (!s.stage) setStage(1); s.age += dt * T.beavers.build * (api.hurry || 1); const n = Math.min(4, 1 + Math.floor(s.age / SECS)); if (n > s.stage) { setStage(n); on.grew?.(n); } }

@@ -14,7 +14,7 @@ const ZERO = new THREE.Matrix4().makeScale(0, 0, 0), M = new THREE.Matrix4(), Q 
 // a beam from a to b
 const beam = (P, a, b, w, color) => { const d = B.subVectors(b, a), l = d.length(); Q.setFromUnitVectors(UP, d.divideScalar(l)); P.add(new THREE.BoxGeometry(w, l, w), color, new THREE.Matrix4().compose(A.addVectors(a, b).multiplyScalar(0.5).clone(), Q, S.set(1, 1, 1))); };
 
-export function buildSmash(scene, { T, d, phone, mat, words, fx, tankFx, land, junk, audio, sound, on }) {
+export async function buildSmash(scene, { breathe = async () => {}, T, d, phone, mat, words, fx, tankFx, land, junk, audio, sound, on }) {
   const root = new THREE.Group(); root.visible = false; scene.add(root); const O = [], jobs = [], fires = [], falls = [], R = rng(4141), far = (x, z) => Math.hypot(x - d.x, z - d.z), later = (t, fn) => jobs.push({ t, fn }), burstMat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
   const st = { time: 0, run: 0, clowns: 0, hitsAt: [], locked: true, down: false, chain: 0, chainAt: -9, cool: 0, lean: 0, spin: 0 };
   const thing = (o) => { o.x += AT.x; o.y ??= heightG(o.x, o.z); o.up = true; O.push(o); return o; }, solid = (o, c, more = {}) => { c.g = { o, kind: o.kind, gone: false, ...more }; (o.cs ||= []).push(c); return c; }, gone = (o, v = true) => { for (const c of o.cs || []) c.g.gone = v; };
@@ -62,6 +62,7 @@ export function buildSmash(scene, { T, d, phone, mat, words, fx, tankFx, land, j
   // everything within r of x, z
   function area(x, y, z, r, but) { for (const o of O) if (o !== but && o.up && Math.hypot(o.x - x, o.z - z) - (o.r || 0) < (o.reach ?? r)) o.hurt({ how: 'near', x, y, z, nx: (o.x - x) / (Math.hypot(o.x - x, o.z - z) || 1), nz: (o.z - z) / (Math.hypot(o.x - x, o.z - z) || 1) }); for (const o of bits) { if (o.keep) continue; const dx = o.p.x - x, dz = o.p.z - z, l = Math.hypot(dx, dz); if (l < r * 1.3) { const k = 1 - l / (r * 1.3); o.rest = false; o.lie = 0; o.v.x += dx / (l + 0.2) * 9 * k; o.v.y += 8 * k; o.v.z += dz / (l + 0.2) * 9 * k; o.w.set(rnd(9), rnd(9), rnd(9)); if (o.kind === 'tyre') { o.h = Math.atan2(o.v.x, o.v.z); o.sp = Math.hypot(o.v.x, o.v.z); o.over = o.lean = 0; o.t = 1; } } } }
 
+  await breathe();
   // ---------------------------------------------------------------- 1. the gas station
   const face = (map) => new THREE.MeshLambertMaterial({ map }), ST = { blown: false };
   { const y = 0, cx = AT.x + CANOPY.x, P = new Parts(), W = CANOPY.w, D = CANOPY.d, roof = ST.roof = new THREE.Group(); P.box(W, 0.5, D, '#e9dfc6', [0, 0, 0]); P.box(W - 0.6, 0.06, D - 0.6, '#cfc4a8', [0, -0.27, 0]); for (const s of [1, -1]) { P.box(W + 0.1, 0.16, 0.06, '#c3201c', [0, -0.12, s * D / 2]); P.box(0.06, 0.16, D + 0.1, '#c3201c', [s * W / 2, -0.12, 0]); for (const x of [-4, 4]) P.box(1.3, 0.05, 0.4, '#fff3cf', [x, -0.31, s * 1.6]); } roof.add(P.mesh(mat));
@@ -82,6 +83,7 @@ export function buildSmash(scene, { T, d, phone, mat, words, fx, tankFx, land, j
     const g = heightG(r.position.x, r.position.z); A.set(0, 1, 0).applyQuaternion(r.quaternion); const lean = Math.sqrt(1 - A.y * A.y), rest = 0.3 + lean * 3.4; if (r.position.y < g + rest && f.v.y < 0) { if (f.v.y < -3) { sound.collapse(1, clamp(1 - far(r.position.x, r.position.z) / 70)); sound.crash('metal', 1.2); on.shake(0.7 * clamp(1 - far(r.position.x, r.position.z) / 80)); puff(26, r.position.x, g + 0.4, r.position.z, 9, 1.4, 1.7, 2, 0.35); f.v.y *= -0.22; f.v.x *= 0.5; f.v.z *= 0.5; f.w.multiplyScalar(0.3); } else { f.v.set(0, 0, 0); f.w.multiplyScalar(Math.exp(-8 * dt)); B.set(0, A.y < 0 ? -1 : 1, 0); Q.setFromUnitVectors(A, B); r.quaternion.premultiply(Q2.identity().slerp(Q, Math.min(1, dt * 3))); r.position.y += (g + rest - r.position.y) * Math.min(1, dt * 9); if (lean < 0.06 && f.burn <= 0) f.done = true; } }
   }
 
+  await breathe();
   // ---------------------------------------------------------------- 8. tire stacks and oil drums
   const PER = [[-0.5, -0.29], [0.5, -0.29], [0, 0.57]], HIGH = [4, 4, 3], stackI = inst(tyreG, pool.tyre.material, STACKS.length * 11), LIE = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, Math.PI / 2));
   STACKS.forEach(([x, z], n) => {
@@ -108,6 +110,7 @@ export function buildSmash(scene, { T, d, phone, mat, words, fx, tankFx, land, j
     solid(o, boxCollider(o.x, o.z, w / 2, D / 2, 0, 'wood', o.y + 8.4));
   }
 
+  await breathe();
   // ---------------------------------------------------------------- the target range: DIOKO clowns that pop up, and gongs
   const CL = { list: [], wait: 1, up: 0 };
   { const P = new Parts(); P.box(0.13, 1.2, 0.13, '#5a4632', [0, 0.5, 0]); P.box(1.05, 1.05, 0.5, '#2f7de0', [0, 1.6, 0]); P.box(1.1, 0.12, 0.55, '#1d4f9a', [0, 1.1, 0]); P.box(1.1, 0.12, 0.55, '#1d4f9a', [0, 2.1, 0]); for (const [x, y, a] of [[0.06, 1.75, 0.5], [-0.06, 1.47, 0.5]]) P.box(0.16, 0.42, 0.06, '#ffd23a', [x, y, 0.27, 0, 0, -a]); P.box(0.34, 0.1, 0.06, '#ffd23a', [0, 1.6, 0.27, 0, 0, 0.35]); P.cyl(0.13, 0.16, 0.16, '#e7e2d4', [0, 2.2, 0], 10); for (const s of [-1, 1]) P.ball(0.15, '#ff4fa0', [s * 0.56, 1.98, 0], 1); const body = P.bake();
@@ -137,6 +140,7 @@ export function buildSmash(scene, { T, d, phone, mat, words, fx, tankFx, land, j
   GONGS.forEach(([x, z, r], i) => { const o = thing({ kind: 'gong', x, z, r: 0.5, size: r, reach: 1.6, a: 0, v: 0, tip: 0, n: 0, live: true, hurt(h) { if (o.tip > 0.3) return; o.v += h.how === 'mg' ? 4 : 11; o.live = true; o.n += h.how === 'mg' ? 1 : 6; audio.gong(o.x, o.y + 1.2, o.z, o.size, h.how === 'mg' ? 0.7 : 1); fx.scrap(o.x, o.y + 1.3, o.z, 0, 0, 2); on.ev('gong', o); if (h.how === 'ram' || o.n > 12) { o.fallen = 7; gone(o); } }, mend() { Object.assign(o, { up: true, a: 0, v: 0, tip: 0, n: 0, fallen: 0, live: true }); gone(o, false); } }); o.faces = Math.atan2(5 - x, 63 - z) * 0.6; solid(o, boxCollider(o.x, o.z, 0.7, 0.16, -o.faces, 'metal', o.y + 1.9)); GO.list.push(o); });
   function gongs(dt) { let any = false; GO.list.forEach((o, i) => { if (!o.live) return; any = true; o.v += (-32 * Math.sin(o.a) - 0.9 * o.v) * dt; o.a += o.v * dt; if (o.fallen > 0) { o.fallen -= dt; o.tip = Math.min(1.5, o.tip + dt * (1 + o.tip * 6)); if (o.fallen <= 0) o.n = 0; } else if (o.tip > 0) { o.tip = Math.max(0, o.tip - dt * 1.6); if (!o.tip) gone(o, false); } if (Math.abs(o.a) + Math.abs(o.v) < 0.004 && !o.tip && !o.fallen) o.live = false; const b = place(o.x, o.y, o.z, -o.tip, o.faces, 0); GO.frame.setMatrixAt(i, b); GO.disc.setMatrixAt(i, M.multiplyMatrices(b, place(0, 1.84, 0, -o.a, 0, 0, o.size * 1.15, 1, 1))); }); if (any) GO.frame.instanceMatrix.needsUpdate = GO.disc.instanceMatrix.needsUpdate = true; }
 
+  await breathe();
   // ---------------------------------------------------------------- 10. the firing line
   const PILE = [[-1.35, 0], [-0.45, 0], [0.45, 0], [1.35, 0], [-0.9, 1], [0, 1], [0.9, 1], [-0.45, 2], [0.45, 2]], bagI = inst(bagG, burstMat, BAGS.length * 9), SAND = ['#c8ab74', '#b99a63', '#d3b985', '#ad8f5a'], BS = [0.95, 0.36, 0.55];
   BAGS.forEach(([x, z], n) => {
@@ -149,6 +153,7 @@ export function buildSmash(scene, { T, d, phone, mat, words, fx, tankFx, land, j
   const blockG = (() => { const P = new Parts(); P.box(1.7, 0.85, 0.85, '#b9b3a6', [0, 0.42, 0]); P.box(1.72, 0.1, 0.5, '#e8642a', [0, 0.7, 0.19]); for (const s of [-0.4, 0.4]) P.box(0.08, 0.14, 0.3, '#6b6e72', [s, 0.88, 0]); return P.bake(); })(), blockI = inst(blockG, mat, BLOCKS.length);
   BLOCKS.forEach(([x, z], i) => { const o = thing({ kind: 'block', x, z, r: 0.8, reach: 1.8, a: rnd(0.12), hurt(h) { if (!o.up || h.how === 'mg' || (h.how === 'ram' && h.v < 1.6)) return; o.up = false; gone(o); blockI.setMatrixAt(i, ZERO); blockI.instanceMatrix.needsUpdate = true; sound.rubble(1); sound.knock('rock', 1); puff(14, o.x, o.y + 0.4, o.z, 4.5, 1.4, 1.1, 1.4, 0.05); slab(phone ? 4 : 7, o.x, o.y + 0.5, o.z, 3.5, 4, CONC, () => [0.3 + Math.random() * 0.4, 0.25 + Math.random() * 0.2, 0.3 + Math.random() * 0.3], { vx: h.how === 'ram' ? d.vx * 0.5 : (h.nx || 0) * 3, vz: h.how === 'ram' ? d.vz * 0.5 : (h.nz || 0) * 3 }); on.ev('block', o); }, mend() { o.up = true; gone(o, false); blockI.setMatrixAt(i, place(o.x, o.y - 0.03, o.z, 0, o.a, 0)); blockI.instanceMatrix.needsUpdate = true; } }); solid(o, boxCollider(o.x, o.z, 0.85, 0.43, -o.a, 'concrete', o.y + 0.9)); });
 
+  await breathe();
   // ---------------------------------------------------------------- the bunker on the hill
   const BK = thing({ kind: 'bunker', x: BUNKER.x, z: BUNKER.z, r: 5, reach: 1.4, hits: 0, set: [], cracks: [], domes: [], hurt(h) { if (h.how !== 'shell' && !(h.how === 'near' && h.gun)) return; if (!BK.up || st.time - (BK.last ?? -9) < 0.4) return; BK.last = st.time; BK.hits++; knockBunker(h); }, mend() { BK.up = true; BK.hits = 0; gone(BK, false); for (const c of BK.domes) c.g.gone = true; for (const [m, p, e] of BK.set) { m.position.set(...p); m.rotation.set(...e, 'YXZ'); } BK.cracks.forEach((c) => { c.visible = false; }); BK.last = -9; } });
   { const g = BK.group = new THREE.Group(); g.position.set(BK.x, BK.y - 0.05, BK.z); root.add(g); const RAD = 4.7, w = 2 * RAD * Math.tan(Math.PI / 8) + 0.36, H = 2.9, add = (P, p, e) => { const m = P.mesh(mat); m.rotation.order = 'YXZ'; m.position.set(...p); m.rotation.set(...e, 'YXZ'); g.add(m); BK.set.push([m, p, e]); return m; };
@@ -168,6 +173,7 @@ export function buildSmash(scene, { T, d, phone, mat, words, fx, tankFx, land, j
     swing(BK.mast, V(-1.6, 1.1, 0.6), [1.52, 0.5, 0.1], 1.9, 0.5, () => { sound.crash('metal', 0.8); sound.knock('chain', 0.8); }); swing(BK.whip, V(2.8, 1, 0.4), [1.4, -0.9, 0], 1.3, 0.3); later(1.5, () => audio.dioko('reaction', BK.x, BK.y + 1, BK.z, true)); st.locked = false; on.ev('bunker', BK);
   }
 
+  await breathe();
   // ---------------------------------------------------------------- the billboard at the entrance
   const BB = thing({ kind: 'board', x: BOARD.x, z: BOARD.z, r: 1, reach: -99, hurt(h) { if (!BB.up) return; if (h.how === 'ram') return drop(h); tear(h, h.how === 'mg' ? 0.2 : 2.9); }, mend() { BB.up = true; gone(BB, false); BB.on.fill(1); BB.shots.fill(0); BB.g.index.needsUpdate = true; board(); BB.frame.position.set(0, 0, 0); BB.frame.rotation.set(0, 0, 0); } });
   { const { w, h } = BOARD, NX = 8, NY = 4, base = 2.7, tex = tin(1024, 482, (g, W, Hh) => {
@@ -189,6 +195,7 @@ export function buildSmash(scene, { T, d, phone, mat, words, fx, tankFx, land, j
   }
   function drop(h) { BB.up = false; gone(BB); for (let k = 0; k < 32; k++) if (BB.on[k] && k % 3 === 0) rip(k, h, 0.5); board(); sound.fence(1); sound.crack(0.8, false); swing(BB.frame, V(0, 0.3, 0), [-1.42, 0, 0.04], 1.3, 0, () => { sound.collapse(1, clamp(0.8 - far(BB.x, BB.z) / 90)); puff(24, BB.x, BB.y + 0.4, BB.z, 9, 1.4, 1.6, 1.8, 0.2); on.shake(0.5 * clamp(1 - far(BB.x, BB.z) / 60)); }); on.ev('boarddown', BB); }
 
+  await breathe();
   // ---------------------------------------------------------------- the bottle on its tower
   const TH = 11, BH = 9.4, FOOT = 3.3, HEAD = 2.3, CUT = 4.2, SIDES = [[0, 1, 0, 1], [1, 2, -1, 0], [2, 3, 0, -1], [3, 0, 1, 0]], CORNER = [[1, 1], [-1, 1], [-1, -1], [1, -1]], TW = { legs: [], ang: 0, v: 0, tilt: [0, 0], lean: 0 }, corner = (i, y) => { const k = lerp(FOOT, HEAD, y / TH); return V(CORNER[i][0] * k, y, CORNER[i][1] * k); };
   { const x = AT.x + TOWER.x, z = TOWER.z, y = heightG(x, z), g = TW.g = new THREE.Group(), body = TW.body = new THREE.Group(); TW.x = x; TW.y = y; TW.z = z; g.add(body); root.add(g); const P = new Parts(), paint = (i) => (i % 2 ? '#c3201c' : '#ece6d8');

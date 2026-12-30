@@ -22,7 +22,7 @@ export function createGun({ T, d, W, tank, fx, view, houses, junk, timber, props
     near.cars = junk.list.filter((c) => by(c.x, c.z, c.S.HL + 1.2)); near.homes = houses.list.filter((o) => by((o.x0 + o.x1) / 2, (o.z0 + o.z1) / 2, Math.hypot(o.x1 - o.x0, o.z1 - o.z0) / 2 + 1)); near.rolls = rollers.list.filter((o) => by(o.p.x, o.p.z, o.K.R + 0.6)); const r = rival(); near.him = r?.live && by(r.s.x, r.s.z, 4) ? r.s : null;
   }
   function probe(x, y, z, r) {
-    const g = W.heightAt(x, z); if (y < g) return { kind: 'ground', what: surf(x, z), y: g }; if (y > g + (x > 900 ? 26 : 16)) return null;
+    const g = W.heightAt(x, z); if (y < g) return { kind: 'ground', what: surf(x, z), y: g }; if (y > g + (x > 204 ? 26 : 16)) return null;
     for (const h of W.collide(x, z, r, hits, y)) { const c = h.c, up = y - g; if (!c) return { kind: 'rock', what: 'stone' }; if (c.type === 'circle' && c.r < 0.13 || c.g && (c.g.thru || c.g.hole?.(x, y, z))) continue; if (c.soft && !(c.kind === 'pool' && up < 1.1)) continue; if (c.lip || (c.kind === 'bush' && up > 2.6) || (c.kind === 'wood' && c.top === 40 && up > 1.4)) continue;
       if ((c.tree && !c.tree.shed || c.kind === 'tree') && up > 6 * Math.min(1.5, c.tree?.s || 1) || c.bay && y > c.bay.house.H + 0.15) continue;          // (over the top of it)
       if (c.bay) return { kind: 'house', what: 'brick', bay: c.bay, o: c.bay.house }; return { kind: c.tree || c.kind === 'tree' ? 'tree' : 'thing', what: c.g?.bounce ? 'hard' : WHAT[c.kind] || 'hard', c, nx: h.nx, nz: h.nz }; }
@@ -70,7 +70,7 @@ export function createGun({ T, d, W, tank, fx, view, houses, junk, timber, props
   }
   function boom(h, n) {
     const C = T.tank, R = 3.5 * C.blast, { x, y, z } = h, g = W.heightAt(x, z), up = y - g, what = h.what === 'water' ? 'soil' : h.what || surf(x, z); fx.blast(x, y, z, what, 0.8 + 0.2 * C.blast, -n.x, -n.z); if (h.what === 'water') on.splash(x, g, z); else if (up < 1.6) fx.crater(x, z, (up < 0.4 ? 2.1 : 1.6) * C.blast ** 0.6);
-    on.boom(x, y, z, h); if (x > 900) smash()?.blast(x, y, z, R, n.x, n.z, h.c?.g); houses.blast(x, y, z, R * C.houses ** 0.5, n.x, n.z, C.houses, d); junk.blast(x, y, z, R, n.x, n.z, h.car, d); timber.blast(x, z, R * 0.95, n.x, n.z, y); props.blast(x, y, z, R * 1.7, 13, d); boards.blast(x, z, R * 1.3, n.x, n.z);
+    on.boom(x, y, z, h); if (x > 190 && z > -245) smash()?.blast(x, y, z, R, n.x, n.z, h.c?.g); houses.blast(x, y, z, R * C.houses ** 0.5, n.x, n.z, C.houses, d); junk.blast(x, y, z, R, n.x, n.z, h.car, d); timber.blast(x, z, R * 0.95, n.x, n.z, y); props.blast(x, y, z, R * 1.7, 13, d); boards.blast(x, z, R * 1.3, n.x, n.z);
     for (const c of W.softs) if (!c.flat && Math.hypot(Math.max(0, Math.abs(c.x - x) - (c.half || 0)), c.z - z) < R + (c.kind === 'pool' ? W.L.pool.r : 0.3) && up < 3) flatten(c, (c.x - x) * 3, (c.z - z) * 3);
     for (const o of rollers.list) { const dx = o.p.x - x, dy = o.p.y - y + 0.6, dz = o.p.z - z, l = Math.hypot(dx, dy, dz), f = 1 - (l - o.K.R) / (R * 1.6); if (f > 0) { const v = f * 30 / Math.max(1, o.K.m ** 0.4); o.awake = true; o.still = 0; o.by = d; o.v.x += (dx / l + n.x * 0.5) * v; o.v.y += (Math.abs(dy) / l + 0.35) * v * 0.7; o.v.z += (dz / l + n.z * 0.5) * v; o.w.set(rnd(9), rnd(9), rnd(9)); } }
     const r = rival(); if (r?.live) { const dx = r.s.x - x, dz = r.s.z - z, l = Math.hypot(dx, dz); if (l < R + 3) r.shot(h.kind === 'rival' ? 1 : clamp(1.2 - l / (R + 3)), dx / (l || 1), dz / (l || 1)); }
@@ -79,7 +79,7 @@ export function createGun({ T, d, W, tank, fx, view, houses, junk, timber, props
     for (const q of s.shells) {
       if (!q.live) continue; q.t += dt; const v = q.v.length(), n = Math.max(1, Math.ceil(v * dt / 0.4)), h = dt / n; N.copy(q.v).multiplyScalar(1 / v); gather(q.p.x, q.p.z, N.x, N.z, v * dt + 2); let hit = null; for (let i = 0; i < n && !hit; i++) { q.v.y -= DROP * h; q.p.addScaledVector(q.v, h); hit = probe(q.p.x, q.p.y, q.p.z, 0.12); if (i % 2 === 0) props.shot(q.p.x, q.p.y, q.p.z, 0.45, N.x, N.z, 26, d); }
       if ((q.puff += v * dt) > 2.4) { q.puff = 0; fx.trail(q.p); } if (hit?.c?.g?.bounce && !q.hop) { q.hop = true; const k = 2 * (q.v.x * hit.nx + q.v.z * hit.nz); if (k < 0) { q.v.x -= k * hit.nx; q.v.z -= k * hit.nz; } q.v.multiplyScalar(0.5); q.v.y = Math.abs(q.v.y) + 5 + Math.random() * 5; q.p.x += hit.nx * 0.9; q.p.z += hit.nz * 0.9; on.bounce(q.p.x, q.p.y, q.p.z); hit = null; }
-      if (hit) { q.live = false; q.mesh.visible = false; hit.x = q.p.x; hit.y = hit.kind === 'ground' ? hit.y : q.p.y; hit.z = q.p.z; boom(hit, D.copy(N)); } else if (q.t > 4 || (q.p.x > 900 ? Math.abs(q.p.x - 1500) > 340 : Math.abs(q.p.x) > 520) || q.p.z > 320 || q.p.z < -560) { q.live = false; q.mesh.visible = false; } else { q.mesh.position.copy(q.p); q.mesh.lookAt(Q.copy(q.p).add(N)); }
+      if (hit) { q.live = false; q.mesh.visible = false; hit.x = q.p.x; hit.y = hit.kind === 'ground' ? hit.y : q.p.y; hit.z = q.p.z; boom(hit, D.copy(N)); } else if (q.t > 4 || q.p.x > 760 || q.p.x < -560 || q.p.z > 320 || q.p.z < -560) { q.live = false; q.mesh.visible = false; } else { q.mesh.position.copy(q.p); q.mesh.lookAt(Q.copy(q.p).add(N)); }
     }
   }
 

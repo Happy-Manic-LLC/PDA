@@ -8,7 +8,7 @@ export function buildLap({ d, el, on, words }) {
   const s = { t: 0, on: false, next: 0, last: 0, laps: 0, get best() { return best; }, welcomed: false }, now = el.querySelector('b'), sub = el.querySelector('span'); let was = null, shown = '';
   const stop = () => { s.on = false; s.next = 0; s.t = 0; s.laps = 0; };
   function update(dt, live) {
-    const here = live && inArena(d.x, d.z); el.classList.toggle('on', here && (s.on || best > 0 || placeOf(d.x) !== 'arena')); if (!here) { if (s.on) stop(); was = null; if (d.z > -200) s.welcomed = false; return; }
+    const here = live && inArena(d.x, d.z); el.classList.toggle('on', here && (s.on || best > 0 || placeOf(d.x) !== 'arena')); if (!here) { if (s.on) stop(); was = null; if (d.z > -200 || d.x < 40) s.welcomed = false; return; }
     if (!s.welcomed && d.x > arch.x + 16) { s.welcomed = true; on.shout(...words.welcome); }
     if (s.on) { s.t += dt; const g = gates[s.next]; if (g && Math.hypot(g.x - d.x, g.z - d.z) < g.r) s.next++; }
     // over the line, the right way, near enough to it (and not by being put there: a step is never this long)

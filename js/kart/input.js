@@ -1,7 +1,7 @@
 // Go-kart test: keyboard (arrows or WASD, Space = handbrake), a game controller, and thumbs: the left thumb steers from
 // wherever it lands, the right side has gas, brake and handbrake. (In the tank the left thumb does all the driving, and the right side
 // aims: drag anywhere on it, or on the FIRE and GUN buttons while you hold them. With a mouse the gun follows the pointer.) Whatever is pushing hardest wins.
-export function buildInput({ onCamera, onReset, onPanel, onMute, onStand, onEngine, onSoda, onSkip, onSwap, onRear, onShow, onDrop, onFirst, radio = false }) {
+export function buildInput({ onCamera, onReset, onPanel, onMute, onMap, onStand, onEngine, onSoda, onSkip, onSwap, onRear, onShow, onDrop, onFirst, radio = false }) {
   const inp = { steer: 0, gas: 0, brake: 0, hand: false, turbo: false, horn: false, look: false, tank: false, fire: false, mg: false, aim: {}, pad: false, touch: false, script: null };
   let kSteer = 0;
   // a key is all or nothing, a steering wheel is not: a tap turns it a little, holding it winds it on, letting go snaps it back
@@ -15,7 +15,7 @@ export function buildInput({ onCamera, onReset, onPanel, onMute, onStand, onEngi
     if (USED.includes(e.code)) e.preventDefault();
     document.documentElement.classList.remove('touch'); inp.touch = false;           // a keyboard is in use: put the thumb controls away (a touch brings them back)
     first(); keys.add(e.code); if (e.repeat) return;
-    if (e.code === 'KeyC') onCamera(); else if (e.code === 'KeyR') onReset(); else if (e.code === 'KeyM') onMute(); else if (e.code === 'KeyT') onStand(); else if (e.code === 'KeyE') onEngine(); else if (e.code === 'KeyX') onSoda(); else if (e.code === 'KeyN') onSkip(); else if (e.code === 'KeyV') onSwap(); else if (e.code === 'KeyF') { if (!inp.tank) onRear(); } else if (e.code === 'KeyK') onShow(); else if (e.code === 'KeyB') onDrop?.();
+    if (e.code === 'KeyC') onCamera(); else if (e.code === 'KeyR') onReset(); else if (e.code === 'KeyM') onMap?.(); else if (e.code === 'Escape') onMap?.(true); else if (e.code === 'KeyU') onMute(); else if (e.code === 'KeyT') onStand(); else if (e.code === 'KeyE') onEngine(); else if (e.code === 'KeyX') onSoda(); else if (e.code === 'KeyN') onSkip(); else if (e.code === 'KeyV') onSwap(); else if (e.code === 'KeyF') { if (!inp.tank) onRear(); } else if (e.code === 'KeyK') onShow(); else if (e.code === 'KeyB') onDrop?.();
   });
   addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
   addEventListener('pointerdown', first);

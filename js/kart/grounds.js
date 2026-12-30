@@ -2,13 +2,19 @@
 // what it is made of, and where everything stands. Laid out from ../reference/tank/proving-grounds-map.png (1 the gas station,
 // 3 the mud, 8 the junkyard, 10 the firing line, and the hill in the middle; 2, 4, 5, 6 and 7 are shut, for a later drop).
 // groundsview.js draws the land and what is round it, smash.js is everything in it that breaks.
-// It is in the same world as the yard, a long way off to the right: AT is its middle. Here x runs right and z towards you, as on the map.
+// It is out past the end of the service road, to the right of the neighborhood: AT is its middle. Here x runs right and z towards you, as on the map.
 import { rng } from './mesh.js';
+import { inGrounds, PG, off } from './roads.js';
+import { land } from './county.js';
 
-export const AT = { x: 1500, z: 0 }, HX = 150, HZ = 120;                       // its middle; half its width and depth, fence to fence
+export { inGrounds };
+export const AT = { x: PG.x, z: 0 }, HX = 150, HZ = 120;                       // its middle; half its width and depth, fence to fence
 const X0 = -176, Z0 = -148, NX = 353, NZ = 297;                              // the grid of heights, one metre a step, a bit past the fence
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), lerp = (a, b, t) => a + (b - a) * t, sst = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
-export const inGrounds = (x) => x > 900;
+// the way in, from the service road: the only gap in the fence that is a gate
+export const GATE = { x: AT.x - HX - 14, z: 64, yaw: Math.PI / 2 }, WAYIN = { x: -HX, z: 64, w: 6 };
+// at its left and far edges the land goes over into the country's own (county.js)
+const meet = (x, z, h) => { const k = Math.min(sst(PG.west - AT.x + 3, -HX - 3, x), sst(PG.north + 1, PG.north + 22, z)); return k >= 1 ? h : lerp(land(AT.x + x, z), h, k); };
 
 // ---------------------------------------------------------------- the roads
 function curve(P, closed) {
@@ -22,7 +28,7 @@ export const STUBS = [
   { n: 2, name: 'trenches', p: [[-65, -26], [-92, -30], [-122, -30], [-176, -30]] }, { n: 4, name: 'river', p: [[-22, -93], [-26, -108], [-27, -148]] }, { n: 5, name: 'climb', p: [[24, -93], [27, -108], [30, -148]] },
   { n: 6, name: 'quarry', p: [[66, -77], [84, -100], [92, -120], [98, -148]] }, { n: 7, name: 'forest', p: [[84, -40], [112, -52], [150, -56], [176, -56]] },
 ].map((s) => ({ ...s, c: curve(s.p, false) }));
-const WAYS = [{ c: LOOP, w: 6 }, ...STUBS.map((s) => ({ c: s.c, w: 4.6 })), { c: curve([[-73, 62], [-84, 62], [-96, 62]], false), w: 5 }, { c: curve([[86, 40], [100, 38], [122, 32], [134, 16]], false), w: 7 }, { c: curve([[86, 6], [100, 6], [116, 4]], false), w: 6 }, { c: curve([[2, 99], [3, 84], [4, 74]], false), w: 4 },
+const WAYS = [{ c: LOOP, w: 6 }, ...STUBS.map((s) => ({ c: s.c, w: 4.6 })), { c: curve([[-73, 62], [-84, 62], [-96, 62]], false), w: 5 }, { c: curve([[-178, 64], [-150, 64], [-122, 64]], false), w: 3.8 }, { c: curve([[86, 40], [100, 38], [122, 32], [134, 16]], false), w: 7 }, { c: curve([[86, 6], [100, 6], [116, 4]], false), w: 6 }, { c: curve([[2, 99], [3, 84], [4, 74]], false), w: 4 },
   { c: curve([[60, -80], [46, -70], [30, -62], [14, -52], [5, -44]], false), w: 3.6 }, { c: curve([[-58, -60], [-72, -70], [-98, -78], [-122, -70], [-116, -48], [-90, -36], [-66, -22]], false), w: 4 }];
 
 // ---------------------------------------------------------------- the zones
@@ -61,13 +67,13 @@ for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
   { const f = box(x, z, YARD.x0, YARD.x1 + 8, YARD.z0, YARD.z1, 7); h = lerp(h, 0.3 + 3 * sst(YARD.x0 - 4, YARD.x1 + 6, x) + 0.05 * Math.sin(x * 0.9) * Math.sin(z * 0.8), f); if (f > 0.6) s = 1; }
   { const f = inMud(x, z); if (f > 0) { const q = ruts(x, z); h = lerp(h, -0.35 + q, f); if (f > 0.4) s = 2; WET[k] = f * sst(-0.3, -0.46, q); if (WET[k] > 0.5) s = 5; } }
   { const f = box(x, z, PAD.x0, PAD.x1, PAD.z0, PAD.z1, 7); h = lerp(h, 0, f); if (f >= 1) s = 3; }
-  H[k] = h; SU[k] = s;
+  H[k] = meet(x, z, h); SU[k] = s;
 }
 const bil = (g, x, z) => { const fx = clamp(x - X0, 0, NX - 1.001), fz = clamp(z - Z0, 0, NZ - 1.001), i = fx | 0, j = fz | 0, a = fx - i, b = fz - j, k = j * NX + i; return (g[k] * (1 - a) + g[k + 1] * a) * (1 - b) + (g[k + NX] * (1 - a) + g[k + NX + 1] * a) * b; };
 const out = (x, z) => x < X0 || x > X0 + NX - 1 || z < Z0 || z > Z0 + NZ - 1;
 // beyond the fence: the hill climb, the pit and the river, as plain shapes. The tank may go and look: REACH is how far (either way from the middle)
 export const CL = { x: 34, z: -222, h: 46, r: 62 }, QU = { x: 122, z: -196 }, LAKE = { x: 250, z: -330 }, REACH = { x: 246, z: 214 };
-export const farG = (X, z) => { const x = X - AT.x, k = Math.hypot((x - CL.x) / 1.15, z - CL.z), q = Math.hypot((x - QU.x) / 1.3, z - QU.z), l = Math.hypot((x - LAKE.x) / 2.2, z - LAKE.z); let h = out(x, z) ? wild(x, z) + roll(x, z) : bil(H, x, z); if (k < CL.r) h += CL.h * (1 - sst(4, CL.r, k)) * 0.95; if (q < 56) h = h * sst(40, 56, q) + (7 - 15 * (1 - sst(0, 1, Math.floor(q / 9) * 9 / 40))) * (1 - sst(40, 56, q)); if (l < 60) h *= sst(34, 60, l); if (z < -HZ - 4 && Math.abs(x + 27) < 16) h = Math.min(h, h * 0.25 + 0.15 * (-z - HZ) * 0.35) - 1.4 * sst(14, 7, Math.abs(x + 27)); return h; };
+export const farG = (X, z) => { const x = X - AT.x, k = Math.hypot((x - CL.x) / 1.15, z - CL.z), q = Math.hypot((x - QU.x) / 1.3, z - QU.z), l = Math.hypot((x - LAKE.x) / 2.2, z - LAKE.z); const inn = !out(x, z); let h = inn ? bil(H, x, z) : wild(x, z) + roll(x, z); if (k < CL.r) h += CL.h * (1 - sst(4, CL.r, k)) * 0.95; if (q < 56) h = h * sst(40, 56, q) + (7 - 15 * (1 - sst(0, 1, Math.floor(q / 9) * 9 / 40))) * (1 - sst(40, 56, q)); if (l < 60) h *= sst(34, 60, l); if (z < -HZ - 4 && Math.abs(x + 27) < 16) h = Math.min(h, h * 0.25 + 0.15 * (-z - HZ) * 0.35) - 1.4 * sst(14, 7, Math.abs(x + 27)); return inn ? h : meet(x, z, h); };
 // what is drawn out there is a net of four-metre squares, each cut into two triangles: stand on exactly that
 const FX = 256, FZ = 224, FS = 4, FN = FX * 2 / FS + 1; let net = null;
 function onNet(x, z) {
@@ -85,7 +91,8 @@ export const deep = (x, z) => inMud(x - AT.x, z);                              /
 export const fence = [], gaps = [];
 { const c = 14, P = [[-HX + c, -HZ], [HX - c, -HZ], [HX, -HZ + c], [HX, HZ - c], [HX - c, HZ], [-HX + c, HZ], [-HX, HZ - c], [-HX, -HZ + c], [-HX + c, -HZ]];
   for (const s of STUBS) { const q = s.c.findIndex(([x, z]) => Math.abs(x) >= HX || Math.abs(z) >= HZ), a = s.c[q - 1], b = s.c[q + 1], side = Math.abs(b[0]) >= HX - 1; s.at = side ? [Math.sign(b[0]) * HX, b[1]] : [b[0], -HZ]; s.a = Math.atan2(b[0] - a[0], b[1] - a[1]); gaps.push({ x: s.at[0], z: s.at[1], a: s.a, n: s.n, side, w: 6.6 }); }
-  for (let i = 0; i + 1 < P.length; i++) { const [ax, az] = P[i], [bx, bz] = P[i + 1], l = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l; let cuts = gaps.filter((g) => Math.abs((g.x - ax) * uz - (g.z - az) * ux) < 0.5).map((g) => (g.x - ax) * ux + (g.z - az) * uz).filter((u) => u > 0 && u < l).sort((a, b) => a - b), from = 0; for (const u of [...cuts, l + 6.6]) { const to = Math.min(l, u - 6.6); if (to - from > 1) fence.push({ x0: ax + ux * from, z0: az + uz * from, ux, uz, l: to - from }); from = u + 6.6; } } }
+  const all = [...gaps, { ...WAYIN, open: true }];
+  for (let i = 0; i + 1 < P.length; i++) { const [ax, az] = P[i], [bx, bz] = P[i + 1], l = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l; let cuts = all.filter((g) => Math.abs((g.x - ax) * uz - (g.z - az) * ux) < 0.5).map((g) => (g.x - ax) * ux + (g.z - az) * uz).filter((u) => u > 0 && u < l).sort((a, b) => a - b), from = 0; for (const u of [...cuts, l + 6.6]) { const to = Math.min(l, u - 6.6); if (to - from > 1) fence.push({ x0: ax + ux * from, z0: az + uz * from, ux, uz, l: to - from }); from = u + 6.6; } } }
 
 // ---------------------------------------------------------------- what grows and lies about
 export const trees = [], rocks = [], bushes = [];
@@ -96,9 +103,10 @@ export function init({ circle, box }) {
   for (let k = 0; k < 900 && rocks.length < 44; k++) { const a = R() * 6.28, l = 14 + R() * 34, on = k % 3, x = on ? HILL.x + Math.cos(a) * l * 1.1 : (R() - 0.5) * 2 * (HX - 8), z = on ? HILL.z + Math.sin(a) * l : (R() - 0.5) * 2 * (HZ - 8), s = on ? 0.7 + R() * 1.5 : 0.5 + R() * 0.8; if (!clear(x, z, 1.6 + s) || !far(rocks, x, z, 3.4) || !far(trees, x, z, 2.4)) continue; const o = { x: x + AT.x, z, s, a: R() * 6.28, sq: 0.55 + R() * 0.35, c: R() }; circle(o.x, z, s * 0.86, 'rock', heightG(o.x, z) + s); rocks.push(o); }
   for (let k = 0; k < 900 && bushes.length < 90; k++) { const x = (R() - 0.5) * 2 * (HX - 4), z = (R() - 0.5) * 2 * (HZ - 4); if (!clear(x, z, 1.5) || !far(trees, x, z, 2)) continue; bushes.push({ x: x + AT.x, z, s: 0.5 + R() * 0.6, a: R() * 6.28, c: R() }); }
   // more trees, out past the fence
-  for (let k = 0, n = trees.length; k < 5000 && trees.length < n + 330; k++) { const x = (R() - 0.5) * 2 * (REACH.x + 6), z = (R() - 0.5) * 2 * (REACH.z + 8), o = Math.max(Math.abs(x) - HX, Math.abs(z) - HZ), s = 0.9 + R() * 0.75; if (o < 6 || Math.sin(x * 0.05) * Math.sin(z * 0.06 + 1) < -0.25 || Math.hypot((x - QU.x) / 1.3, z - QU.z) < 56 || roadG(AT.x + x, z) < 5 || (Math.abs(x + 27) < 14 && z < -HZ) || Math.hypot(x - CL.x, z - CL.z) < 60 || (x < -HX && Math.abs(z + 30) < 36) || !far(trees, x, z, 5)) continue; const t = { x: x + AT.x, z, s, a: R() * 6.28, big: false, c: R(), pg: true, wild: true }; t.col = circle(t.x, z, 0.4 * s, 'tree'); trees.push(t); }
+  for (let k = 0, n = trees.length; k < 5000 && trees.length < n + 330; k++) { const x = (R() - 0.5) * 2 * (REACH.x + 6), z = (R() - 0.5) * 2 * (REACH.z + 8), o = Math.max(Math.abs(x) - HX, Math.abs(z) - HZ), s = 0.9 + R() * 0.75; if (o < 6 || Math.sin(x * 0.05) * Math.sin(z * 0.06 + 1) < -0.25 || Math.hypot((x - QU.x) / 1.3, z - QU.z) < 56 || roadG(AT.x + x, z) < 5 || (Math.abs(x + 27) < 14 && z < -HZ) || Math.hypot(x - CL.x, z - CL.z) < 60 || (x < -HX && Math.abs(z + 30) < 36) || x < -HX - 22 || z < PG.north + 6 || off(AT.x + x, z) < 5 || !far(trees, x, z, 5)) continue; const t = { x: x + AT.x, z, s, a: R() * 6.28, big: false, c: R(), pg: true, wild: true }; t.col = circle(t.x, z, 0.4 * s, 'tree'); trees.push(t); }
   // the fence, two metres at a time: it bends and gives a bit, and something heavy enough goes through it (smash.js)
   for (const f of fence) { f.secs = []; for (let a = 0; a < f.l - 0.1; a += 24) { const l = Math.min(24, f.l - a), n = Math.max(1, Math.round(l / 2)); for (let i = 0; i < n; i++) { const u = a + l * (i + 0.5) / n, c = box(AT.x + f.x0 + f.ux * u + f.uz * 0.5, f.z0 + f.uz * u - f.ux * 0.5, l / n / 2 + 0.05, 0.5, Math.atan2(f.uz, f.ux), 'link'); c.g = { kind: 'fence', thru: true, solid: true, x: AT.x + f.x0 + f.ux * u, z: f.z0 + f.uz * u, gone: false }; f.secs.push(c.g); } } }
   for (const q of gaps) { const c = box(AT.x + q.x, q.z, 6.9, 0.42, q.side ? Math.PI / 2 : 0, 'wall', heightG(AT.x + q.x, q.z) + 1.25); c.g = { kind: 'barrier', solid: true, bounce: true }; }
+  for (const s of [-1, 1]) circle(AT.x + WAYIN.x, WAYIN.z + s * WAYIN.w, 0.32, 'gate');
   box(TOILET.x, TOILET.z, 0.65, 0.65, 0, 'machine', 2.6);
 }

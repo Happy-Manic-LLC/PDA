@@ -113,7 +113,8 @@ export async function buildRival(scene, { T, W, d, phone, renderer, ground, even
   function gone() { visit.here = false; visit.leaving = visit.wait = visit.show = 0; visit.out = 0; visit.kos = 0; b.out = b.boot = b.roll = b.rollTo = 0; note('gone'); }
   function come(why) { Object.assign(visit, { here: true, t: 0, kos: 0, leaving: 0, wait: 0, show: 0, why }); visit.came++; note(`comes: ${why}`); b.out = b.boot = b.roll = b.rollTo = 0; b.fresh = true; live = false; coming?.(); }
   function visits(dt) {
-    if (d.x > 900 || W.RACE.inRace(d.x, d.z)) { if (visit.here) gone(); visit.out = 0; return; }          // (the proving grounds have enough of him already, and the raceway is for karts)
+    if (W.COUNTY.inCounty(d.x, d.z)) { if (visit.here && !visit.leaving) bye(false); if (!visit.here) return; }          // (he does not do country roads)
+    if (W.inGrounds(d.x, d.z) || W.RACE.inRace(d.x, d.z)) { if (visit.here) gone(); visit.out = 0; return; }          // (the proving grounds have enough of him already, and the raceway is for karts)
     const bowl = W.ARENA.inArena(d.x, d.z), about = run.s.mode === 'run' || run.s.mode === 'free'; if (bowl && !visit.bowl) { if (!visit.here || visit.leaving || Math.hypot(r.x - d.x, r.z - d.z) > 60) { come('stadium'); visit.wait = 25; } } if (!bowl && visit.bowl) { visit.sulk = false; visit.t = 0; } visit.bowl = bowl;
     if (!visit.here) { visit.out += dt; if (about && visit.out > 20 && !bowl && Math.random() < dt * T.rival.visits / 60) come('chance'); return; }
     visit.t += dt; if (visit.show > 0) visit.show -= dt; if (visit.leaving) { visit.leaving += dt; 

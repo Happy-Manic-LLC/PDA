@@ -5,7 +5,7 @@ import * as A from './arena.js';
 
 export const AT = { x: -60, y: -22, z: -392 };
 const here = (p) => ({ ...p, x: p.x + AT.x, z: p.z + AT.z });
-export const X0 = A.A.x0 + AT.x, NORTHWARD = -244;                       // its land begins right of X0, and only beyond the quarry's rim
+export const X0 = A.A.x0 + AT.x, NORTHWARD = -296;                       // its land begins right of X0, at the foot of the ridge
 export const inArena = (x, z) => x > X0 && z < NORTHWARD;
 export const heightA = (x, z) => AT.y + A.heightA(x - AT.x, z - AT.z), surfA = () => A.DIRTY;
 // on the floor, in one of the tunnels, or on the course outside

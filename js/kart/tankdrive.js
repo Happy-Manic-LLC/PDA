@@ -52,7 +52,7 @@ export function createTank(T, world, on, s) {
     const S = SURF[s.rearSurf], grip = (T.grip[GRIP[s.surf]] + T.grip[GRIP[s.rearSurf]]) / 2;
 
     // ---- the turbine takes its time, and so does everything after it
-    pull += (gas - pull) * ease(gas > pull ? 4.2 : 6, dt); const easy = 1 - (1 - S.power) * 0.16, topS = top * (1 - (1 - S.top) * 0.08) * (s.x > 900 ? 1 - 0.5 * deep(s.x, s.z) : 1), slope = Math.atan2(rise(1) - rise(-1), 6.48);
+    pull += (gas - pull) * ease(gas > pull ? 4.2 : 6, dt); const easy = 1 - (1 - S.power) * 0.16, topS = top * (1 - (1 - S.top) * 0.08) * (s.x > 204 ? 1 - 0.5 * deep(s.x, s.z) : 1), slope = Math.atan2(rise(1) - rise(-1), 6.48);
     if (feet > 0) {
       s.landed += dt; let a = 0; if (gas > 0) a += vf < -0.3 ? 6 * gas : pull * C.power / W * (1 + 0.6 * boost) * easy * clamp(1.1 - (Math.max(0, vf) / topS) ** 2.2) * (1 + 0.3 * clamp(1 - vf / 4));
       if (inp.brake > 0) { if (vf > 0.4) { a -= C.brake / Math.sqrt(W) * inp.brake; s.braking = inp.brake; } else if (!inp.dead) a -= inp.brake * C.power * 0.6 / W * clamp(1 + vf / C.reverse); }

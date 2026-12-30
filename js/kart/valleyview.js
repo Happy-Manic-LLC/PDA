@@ -7,7 +7,9 @@ import { hill, TOP } from './north.js';
 import { V, HWY, heightV, wild, roadDist, bermV, surfV, trees, rocks, flags, lamps, lot, vJumps } from './valley.js';
 import { AT, X0, middle } from './bowl.js';
 import { S } from './arena.js';
-import { bigH, bigAt, lineAt, uv, near as nearBig } from './bighill.js';
+import { bigAt, lineAt, uv, near as nearBig } from './bighill.js';
+import { land, inCounty } from './county.js';
+import { off, PG } from './roads.js';
 
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), sst = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 export function buildValley(scene, { phone, mat, leafMat, geo, grain }) {
@@ -34,20 +36,18 @@ export function buildValley(scene, { phone, mat, leafMat, geo, grain }) {
     sheet(x0, z0, x1, z1, st, heightV, (x, z, s, c) => { colour(x, z, s, c); let ao = 1; for (const t of mine) { const d = (t.x - x) ** 2 + (t.z - z) ** 2, r = 1.7 * t.s; if (d < r * r) ao = Math.min(ao, 0.55 + 0.45 * Math.sqrt(d) / r); } c.multiplyScalar(ao); });
   });
   // the same ridge carries on past the grounds: nobody goes there, but you can see it from everywhere
-  const far = (x, z) => { const k = sst(X0, X0 + 40, x), t = clamp((V.z1 - 2 - z) / (66 - 18 * k)); return wild(X0, z) * (1 - k) + k * (TOP + (AT.y - 0.6 - TOP) * t * t * (3 - 2 * t) + 2.4 * Math.sin(x * 0.05) * Math.sin(t * Math.PI) + 3 * Math.sin(x * 0.021 + 1) ** 2 * (1 - t)); };
-  jobs.push(() => { sheet(X0, -318, X0 + 200, V.z1, 4, far, (x, z, s, c) => c.copy(col.grass).lerp(col.dry, clamp(0.4 + noise(x, z))).lerp(col.leaf2, 0.35)); }, () => { sheet(X0 + 200, -318, X0 + 480, V.z1, 8, far, (x, z, s, c) => c.copy(col.grass).lerp(col.dry, clamp(0.4 + noise(x, z))).lerp(col.leaf2, 0.35)); });
+  jobs.push(() => { sheet(X0 + 226, -318, X0 + 480, PG.north, 8, land, (x, z, s, c) => c.copy(col.grass).lerp(col.dry, clamp(0.4 + noise(x, z))).lerp(col.leaf2, 0.35)); });          // (the near end of it is countyview.js's)
 
   // and either side of the quarry: the back of the ridge, where the rim runs out
-  const rimX = 64, back = (x, z) => { const o = x > 0 ? x - rimX : -96 - x; return -0.3 + Math.max(TOP * sst(-196, -240, z), TOP * sst(-158, -176, z) * sst(42, 2, o)) + (x > X0 ? 3 * Math.sin(x * 0.021 + 1) ** 2 * sst(X0, X0 + 40, x) * sst(-212, V.z1, z) : 0); }, west = (x, z) => bigH(x, z, wild(V.x0, z) + (V.x0 - x) * 0.03), plain = (x, z, s, c) => c.copy(col.grass).lerp(col.dry, clamp(0.4 + noise(x, z))).lerp(col.leaf2, 0.35);
-  jobs.push(() => { sheet(rimX, V.z1, rimX + 184, -156, 4, back, plain); }, () => { sheet(-216, V.z1, V.x0, -156, 4, (x, z) => bigH(x, z, back(x, z)), plain); sheet(-216, V.z0 - 2, V.x0, V.z1, 6, west, plain); });
+  const rimX = 64;
 
   // ---------------------------------------------------------------- trees and rocks, a square at a time
   const at = (t, y) => place(t.x, y - 0.05, t.z, 0, t.a, 0, t.s), stand = (g, list, fn, m) => { const im = new THREE.InstancedMesh(g, m, list.length); list.forEach((t, i) => { im.setMatrixAt(i, fn(t)); const v = 0.84 + (t.c ?? 0.5) * 0.3; im.setColorAt(i, C.setRGB(v * 1.04, v, v * 0.92)); }); im.computeBoundingSphere(); return im; };
   for (let z = V.z0; z < V.z1; z += 38) for (let x = V.x0; x < V.x1; x += 40) { const inn = (l) => l.filter((t) => t.x >= x && t.x < x + 40 && t.z >= z && t.z < z + 38), tr = inn(trees), ro = inn(rocks); if (tr.length + ro.length) jobs.push(() => {
     const c = { x: x + 20, z: z + 19, hi: new THREE.Group(), lo: new THREE.Group() }; if (tr.length) for (const [g, to] of [[geo.tree, c.hi], [geo.treeLo, c.lo]]) { const im = stand(g, tr, (t) => at(t, heightV(t.x, t.z)), leafMat); tr.forEach((t, i) => { (t.ims ||= []).push([im, i]); }); to.add(im); }
     if (ro.length) { const im = stand(geo.rock, ro, (t) => place(t.x, heightV(t.x, t.z) + t.s * 0.16, t.z, 0, t.a, 0, t.s, t.s * t.sq, t.s * 0.92), mat); im.castShadow = im.receiveShadow = true; root.add(im); } c.hi.visible = false; root.add(c.hi, c.lo); cells.push(c); }); }
-  jobs.push(() => { const l = []; for (let k = 0; k < 230; k++) { const x = X0 + 4 + R() ** 1.4 * 330, z = V.z1 - 5 - R() * 44; l.push({ x, z, s: 1 + R() * 0.7, a: R() * 6.28, c: R() }); } root.add(stand(geo.treeLo, l, (t) => at(t, far(t.x, t.z)), leafMat)); });
-  jobs.push(() => { const l = []; for (let k = 0; k < 150; k++) { const e = R() < 0.4, x = e ? rimX + 3 + R() * 110 : -100 - R() * 60, z = e || R() < 0.3 ? V.z1 + 3 + R() * 62 : V.z1 - R() * 220; l.push({ x, z, s: 1 + R() * 0.6, a: R() * 6.28, c: R() }); } root.add(stand(geo.treeLo, l, (t) => at(t, (t.z > V.z1 ? back : west)(t.x, t.z)), leafMat)); });
+  jobs.push(() => { const l = []; for (let k = 0; k < 230; k++) { const x = X0 + 4 + R() ** 1.4 * 330, z = V.z1 - 5 - R() * 44; l.push({ x, z, s: 1 + R() * 0.7, a: R() * 6.28, c: R() }); } root.add(stand(geo.treeLo, l.filter((t) => off(t.x, t.z) > 9), (t) => at(t, land(t.x, t.z)), leafMat)); });
+  jobs.push(() => { const l = []; for (let k = 0; k < 150; k++) { const e = R() < 0.4, x = e ? rimX + 3 + R() * 110 : -100 - R() * 60, z = e || R() < 0.3 ? V.z1 + 3 + R() * 62 : V.z1 - R() * 220; l.push({ x, z, s: 1 + R() * 0.6, a: R() * 6.28, c: R() }); } root.add(stand(geo.treeLo, l.filter((t) => off(t.x, t.z) > 9 && inCounty(t.x, t.z)), (t) => at(t, land(t.x, t.z)), leafMat)); });
 
   // ---------------------------------------------------------------- the road's lamps and flags, and arrows on the ramps
   const glowTex = canvasTex(64, 64, (g) => { const q = g.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(0.2, 'rgba(255,226,160,.7)'); q.addColorStop(1, 'rgba(255,180,80,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); });
@@ -68,7 +68,7 @@ export function buildValley(scene, { phone, mat, leafMat, geo, grain }) {
     root, get left() { return jobs.length; }, finish() { while (jobs.length) jobs.shift()(); },
     update(dt, d, cam) {
       time += dt; const p = cam.position; if (jobs.length && (d.z < -75 || time > 14)) { if (d.z < -75 || n % 14 === 0) jobs.shift()(); if (d.z < -190) for (let k = 0; k < 2 && jobs.length; k++) jobs.shift()(); }
-      root.visible = p.z < -138; for (const m of list) { const q = m.userData.p; m.rotation.set(0.34 * Math.sin(time * 0.31 + q) + 0.12, 0, 0.42 * Math.sin(time * 0.23 + q * 2.1)); }
+      root.visible = !(p.z > (p.x > 110 ? (phone ? -110 : -20) : p.x < -96 ? -90 : -138) || p.x > 330 || p.x < (phone ? -300 : -420)); for (const m of list) { const q = m.userData.p; m.rotation.set(0.34 * Math.sin(time * 0.31 + q) + 0.12, 0, 0.42 * Math.sin(time * 0.23 + q * 2.1)); }
       // further off than the camera sees, they are drawn nearer and smaller, so they look the same
       const dx = middle.x - p.x, dz = middle.z - p.z, l = Math.hypot(dx, dz), k = Math.min(1, 235 / l); beams.scale.setScalar(k); beams.position.set(p.x + dx * k, p.y + (AT.y - p.y) * k, p.z + dz * k); beams.visible = l > 70; bm.uniforms.uA.value = p.z > V.z1 ? 0.6 : 0.4;          // (by daylight they need to be stronger)
       if (n++ % 6) return; for (const c of cells) { const q = Math.hypot(Math.max(0, Math.abs(c.x - p.x) - 20), Math.max(0, Math.abs(c.z - p.z) - 19)); c.hi.visible = q < HI; c.lo.visible = !c.hi.visible; }

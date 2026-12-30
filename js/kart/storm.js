@@ -18,7 +18,7 @@ const at = (list, f) => { const i = clamp(Math.floor(f), 0, 5), n = Math.min(5, 
 export function regions() {
   const G = W.GROUNDS, X = G.AT.x;
   return {
-    home: { name: 'home', x0: -330, x1: 215, z0: -470, z1: 165, siren: [20, 7, 60], edge: [[-300, 40], [-210, 140], [-60, 158], [110, 158], [205, 100], [205, -20], [150, -150], [-110, -230], [-320, -120], [60, -460]],
+    home: { name: 'home', x0: -380, x1: 203, z0: -455, z1: 165, siren: [20, 7, 60], edge: [[-300, 40], [-210, 140], [-60, 158], [110, 158], [205, 100], [205, -20], [150, -150], [-110, -230], [-320, -120], [60, -460]],
       by: [[0, 25], [-90, 60], [95, 60], [-20, 100], [60, 100], [-4, -20], [0, -85], [-8, -190], [-190, -84], [-110, -90], [280, -385], [30, -330], [120, 20]],
       probe: [[151, 34, 'AT THE END OF THE STREET'], [-152, 33, 'AT THE FAR END OF THE STREET'], [143, 112, 'AT THE END OF THE SECOND STREET'], [-146, 101, 'WHERE THE SECOND STREET GIVES UP'], [W.L.shed.x + 6, -17, 'BEHIND THE SHED'], [104, 133, 'IN THE LOT WITH THE CONTAINERS'], [-31, -206, 'IN THE QUARRY'], [-22, 66, 'IN THE ALLEY, BY THE EMPTY POOL'], [-52, 44, 'ON THE CROSS STREET']] },
     grounds: { name: 'grounds', x0: X - G.HX, x1: X + G.HX, z0: -G.HZ, z1: G.HZ, siren: [X - 96, 8, 60], edge: [[X - 140, -100], [X - 140, 20], [X + 140, -100], [X + 140, 90], [X, -112], [X + 20, 112]],
@@ -34,7 +34,7 @@ export function createStorm({ T, d, fx, houses, junk, props, timber, boards, dam
   const S = { stage: 'calm', t: 0, build: 75, life: 150, ropes: 11, peak: 2, force: 0, ef: -1, r: 15, v: 0, x: 0, y: 0, z: 0, head: 0, speed: 0, region: place.home, dark: 0, gust: 0, rain: 0, hail: 0, cloud: 0, fun: 0, thin: 0, way: [], trail: [], near: 1e9, dirX: 1, dirZ: 0, wet: 0, dust: 0, white: 0, picked: 0, storms: 0, hold: null, hunt: false, forced: -1, seed: [0, 0, 0, 0] };
   let driven = 0, since = 1e9, due = 0, frame = 0, falls = 0, lofted = 0, wasEf = -1, close3 = 0, survived = false, thrownAt = -99, clock = 0, nextRain = 0; const tint = { r: 0.36, g: 0.27, b: 0.18 };
   const schedule = () => { due = T.storm.every * 60 * lerp(0.73, 1.36, Math.random()); }; schedule();
-  const regionOf = (o) => (o.x > 900 ? place.grounds : place.home), inside = (R, x, z, m = 0) => x > R.x0 + m && x < R.x1 - m && z > R.z0 + m && z < R.z1 - m;
+  const regionOf = (o) => (W.inGrounds(o.x, o.z) ? place.grounds : place.home), inside = (R, x, z, m = 0) => x > R.x0 + m && x < R.x1 - m && z > R.z0 + m && z < R.z1 - m;
 
   // ---------------------------------------------------------------- how strong this one gets
   function roll() { if (S.forced >= 0) return S.forced; if (T.storm.strength >= 0) return Math.round(T.storm.strength); const q = Math.random(); return q < 0.05 ? 5 : q < 0.05 + 1 / 6 ? 4 : 1 + ((Math.random() * 3) | 0); }
