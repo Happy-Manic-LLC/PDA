@@ -22,8 +22,10 @@ export const BANK = {
   truck: ['truck/', ['truck_engine_idle_loop', 'truck_start', 'truck_engine_mid_loop', 'truck_engine_full_loop', 'truck_engine_pull_loop', 'truck_engine_roar_loop', ...LIST.truckRev, 'truck_start_rough', 'truck_start_fail', 'truck_crowd_rev_big']],
   tank: ['tank/', ['tank_engine_idle_loop', 'tank_start', 'tank_drive_loop', 'tank_drive_fast_loop', 'tank_tracks_loop', 'tank_turret_loop', ...LIST.cannon, 'tank_mg_burst', 'tank_shell_impact', 'tank_stop', 'tank_turret_aim']],
   stadium: ['world/', ['crowd_loop', 'crowd_cheer_swell']],
-  // the tornado (stormsound.js): only fetched once a storm is on its way. See assets/audio/weather/SOURCES.txt
+  // the tornado (stormsound.js): only fetched once a storm is on its way. See assets/audio/weather/README.txt
   weather: ['weather/', ['storm_wind_low_loop', 'storm_rumble_loop', 'thunder_roll_far_01', 'thunder_roll_far_02', 'hail_light_loop', 'hail_loop', 'hail_on_vehicle_loop', 'tornado_far_loop', 'tornado_touchdown', 'tornado_mid_loop', 'storm_wind_high_loop', 'tornado_near_loop', 'tornado_whirl_loop', 'tornado_debris_loop', 'tornado_sub_loop', 'tornado_surge_01', 'tornado_surge_02', 'tornado_surge_03', 'tornado_swell']],
+  // right beside the funnel: four stereo layers of one sound, made to run together
+  close: ['weather/', ['tornado_close_01_wind_loop', 'tornado_close_02_howl_loop', 'tornado_close_03_debris_light_loop', 'tornado_close_04_debris_heavy_loop']],
   // the farm (farm.js, cows.js): fetched when you are getting near it, or near any herd
   farm: ['farm/', ['chicken_coop_01', ...n2('chicken_cluck', 3), ...n2('chicken_cackle', 2), ...n2('chicken_panic', 2), ...n2('cow_moo', 4), ...n2('cow_close', 3), ...n2('bull_bellow', 3)]],
   animals: ['animals/', [...LIST.bark, ...LIST.bigBark, ...LIST.snarl, 'dog_growl', ...LIST.cat, ...LIST.yowl]],
@@ -85,6 +87,13 @@ export function buildSfx({ phone = false } = {}) {
       to(v, rate = 1, k = 0.05) { if (!src) { if (v <= 0.001 || !B[name]) return; src = ac.createBufferSource(); g = ac.createGain(); src.buffer = B[name]; src.loop = true; g.gain.value = 0; src.playbackRate.value = rate; src.connect(g).connect(out || home); src.start(0, Math.random() * B[name].duration); } dial(g.gain, v, now(), k); dial(src.playbackRate, rate, now(), 0.03); },
       stop() { if (!src) return; const s = src, q = g; src = g = null; try { s.stop(); } catch { /* it had ended */ } q.disconnect(); } };
   }
+  // several loops of the same length that belong together: they all start at the same instant, at nothing, and stay in step. to(which, how loud, how quickly)
+  function together(names, out) {
+    let l = null; return { get on() { return !!l; }, get here() { return names.every((n) => B[n]); }, get levels() { return l ? l.map((q) => q.g.gain.value) : []; }, get started() { return l ? l.t : 0; },
+      start() { if (l || !names.every((n) => B[n])) return false; const t = now() + 0.04; l = names.map((n) => { const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = B[n]; src.loop = true; g.gain.value = 0; src.connect(g).connect(out || home); src.start(t, 0); return { src, g }; }); l.t = t; return true; },
+      to(i, v, k = 0.12) { if (l) dial(l[i].g.gain, v, now(), k); },
+      stop() { if (!l) return; for (const { src, g } of l) { try { src.stop(); } catch { /* it had ended */ } g.disconnect(); } l = null; } };
+  }
   // done with a group for now: let go of the memory it is decoded into (it is fetched again, out of the browser's cache, when it is next wanted)
   function drop(group) { if (!got[group]) return; delete got[group]; for (const n of BANK[group][1]) { delete B[n]; delete raw[n]; } }
 
@@ -124,5 +133,5 @@ export function buildSfx({ phone = false } = {}) {
     };
     return api;
   }
-  return { wire, load, drop, queue, soon, has, play, loop, engine, listen, away, log, B, get voices() { return voices.length; }, get ear() { return ear; }, get context() { return ac; } };
+  return { wire, load, drop, queue, soon, has, play, loop, together, engine, listen, away, log, B, get voices() { return voices.length; }, get ear() { return ear; }, get context() { return ac; } };
 }

@@ -73,5 +73,5 @@ export function init({ circle, box }) {
   // a post and rail fence round each field, with a gap to drive in by. It is only sticks: anything goes through it
   fields.forEach((f, n) => { if (f.corn) return; const c = [[f.x0, f.z0], [f.x1, f.z0], [f.x1, f.z1], [f.x0, f.z1]]; for (let i = 0; i < 4; i++) { const [ax, az] = c[i], [bx, bz] = c[(i + 1) % 4], l = Math.hypot(bx - ax, bz - az), m = Math.round(l / 3.2); for (let k = 0; k < m; k++) { const t = (k + 0.5) / m, x = ax + (bx - ax) * t, z = az + (bz - az) * t; if (Math.abs(t - 0.5) * l < 4 || off(x, z) < 2.2) continue; rails.push({ x, z, yaw: -Math.atan2(bz - az, bx - ax), l: l / m, field: n, st: 0, t: 0 }); } } });
   for (let k = 0; k < 14; k++) { const f = fields[k % 2 ? 2 : 0], x = f.x0 + 8 + R() * (f.x1 - f.x0 - 16), z = f.z0 + 8 + R() * (f.z1 - f.z0 - 16); if (Math.hypot(x - barn.x, z - barn.z) < 20 || taken(x, z, 2)) continue; hay.push({ x, z, yaw: R() * 3 }); hay[hay.length - 1].y = land(x, z); }
-  box(barn.x, barn.z, barn.d / 2, barn.w / 2, barn.yaw, 'wall', barn.h + 4); circle(silo.x, silo.z, silo.r, 'wall', 14);
+  barn.c = box(barn.x, barn.z, barn.d / 2, barn.w / 2, barn.yaw, 'wall', barn.h + 5);          // (barn.js builds it) circle(silo.x, silo.z, silo.r, 'wall', 14);
 }

@@ -3,6 +3,7 @@
 // billboard, and the bottle on its tower with forty thousand gallons in it. The cars and the bus are junk.js's, the shop is houses.js's.
 // Each thing here has colliders that carry it (c.g.o); the gun (tankgun.js) and the hull (tankdrive.js) say what touched them.
 import * as THREE from 'three';
+import { buildBarn } from './barn.js';
 import { Parts, place, canvasTex, rng } from './mesh.js';
 import { tin, words as write } from './groundsview.js';
 import { boxCollider, circleCollider } from './world.js';
@@ -98,16 +99,11 @@ export async function buildSmash(scene, { breathe = async () => {}, T, d, phone,
     solid(o, circleCollider(o.x, o.z, 0.32, 'metal', o.y + 0.95));
   });
 
-  // the barn: four walls hinged at their feet, and a roof in two halves
-  const RED = ['#a33424', '#96301f', '#ad3b29', '#8d2b1c']; {
-    const { w, d: D, h } = BARN, rise = 3.8, o = thing({ kind: 'barn', x: BARN.x, z: BARN.z, r: 7, reach: 1.5, hurt(k) { if (!o.up || k.how === 'mg') return; fall(k); }, mend() { o.up = true; gone(o, false); for (const [m, p, e] of o.set) { m.position.set(...p); m.rotation.set(...e, 'YXZ'); } } }), g = new THREE.Group(); g.position.set(o.x, o.y, o.z); root.add(g); o.set = []; const top = (x) => h + rise * (1 - Math.abs(x) / (w / 2));
-    const add = (P, p, e) => { const m = P.mesh(mat); m.rotation.order = 'YXZ'; m.position.set(...p); m.rotation.set(...e, 'YXZ'); g.add(m); o.set.push([m, p, e]); return m; };
-    const end = (front) => { const P = new Parts(), n = 15, pw = w / n; for (let i = 0; i < n; i++) { const x = -w / 2 + (i + 0.5) * pw, y = top(x) - 0.12; P.box(pw - 0.03, y, 0.14, RED[(i * 7) % 4], [x, y / 2, 0]); } P.box(w + 0.1, 0.2, 0.2, '#f3ead8', [0, h, 0.02]); for (const s of [-1, 1]) P.box(0.24, h, 0.22, '#f3ead8', [s * w / 2, h / 2, 0.02]); if (front) for (const s of [-1, 1]) { P.box(2.6, 3.9, 0.1, '#8d2b1c', [s * 1.35, 1.98, 0.1]); for (const y of [0.12, 3.84]) P.box(2.6, 0.2, 0.08, '#f3ead8', [s * 1.35, y, 0.18]); for (const q of [-1.2, 1.2]) P.box(0.2, 3.9, 0.08, '#f3ead8', [s * 1.35 + q, 1.98, 0.18]); for (const q of [-1, 1]) P.box(0.17, 4.35, 0.07, '#f3ead8', [s * 1.35, 1.98, 0.17, 0, 0, q * 0.56]); } if (front) { P.box(1.7, 1.7, 0.12, '#3a1a12', [0, h + 1.5, 0.05]); for (const s of [-0.85, 0.85]) { P.box(0.15, 1.8, 0.1, '#f3ead8', [s, h + 1.5, 0.13]); P.box(1.8, 0.15, 0.1, '#f3ead8', [0, h + 1.5 + s, 0.13]); } } return P; };
-    const long = () => { const P = new Parts(), n = 12; for (let i = 0; i < n; i++) P.box(D / n - 0.03, h, 0.14, RED[(i * 5 + 1) % 4], [-D / 2 + (i + 0.5) * D / n, h / 2, 0]); P.box(D, 0.2, 0.2, '#f3ead8', [0, h - 0.1, 0.03]); for (const x of [-3, 3]) { P.box(1.2, 1.2, 0.18, '#f3ead8', [x, 2.6, 0.02]); P.box(0.95, 0.95, 0.2, '#22282c', [x, 2.6, 0.02]); } return P; };
-    const len = Math.hypot(w / 2, rise) + 0.5, tilt = Math.atan2(rise, w / 2), slope = (s) => { const P = new Parts(); for (let i = 0; i < 9; i++) P.box(len, 0.16, (D + 1.4) / 9 - 0.03, ['#6d6f72', '#626468', '#77797b'][i % 3], [0, 0, -(D + 1.4) / 2 + (i + 0.5) * (D + 1.4) / 9]); P.box(len, 0.12, D + 1, '#7a5a3a', [0, -0.13, 0]); return P; };
-    const F = add(end(true), [0, 0, D / 2], [0, 0, 0]), K = add(end(false), [0, 0, -D / 2], [0, Math.PI, 0]), L = add(long(), [-w / 2, 0, 0], [0, -Math.PI / 2, 0]), Rr = add(long(), [w / 2, 0, 0], [0, Math.PI / 2, 0]), r1 = add(slope(1), [w / 4 + 0.1, h + rise / 2 + 0.12, 0], [0, 0, -tilt]), r2 = add(slope(-1), [-w / 4 - 0.1, h + rise / 2 + 0.12, 0], [0, 0, tilt]);
-    const fall = (k) => { o.up = false; gone(o); const near = clamp(1 - far(o.x, o.z) / 80); sound.fence(1); sound.crack(1, false); swing(F, V(0, 0.05, D / 2), [-1.5, 0, 0], 0.95, 0.05); swing(K, V(0, 0.2, -D / 2), [-1.46, Math.PI, 0], 0.95, 0.12); swing(L, V(-w / 2, 0.1, 0), [-1.44, -Math.PI / 2, 0], 1.05, 0.2); swing(Rr, V(w / 2, 0.15, 0), [-1.42, Math.PI / 2, 0], 1.05, 0.16); swing(r1, V(w / 4 + 0.6, 0.75, 0.6), [0.03, 0.1, -0.1], 1.0, 0.18, () => { sound.collapse(1, near); on.shake(0.8 * near); puff(40, o.x, o.y + 0.6, o.z, 13, 2, 2.3, 2.6, 0.25); for (let i = 0; i < (phone ? 5 : 12); i++) fx.plaster(o.x + rnd(w / 2), o.z + rnd(D / 2), rnd(6), rnd(6), 8, false); }); swing(r2, V(-w / 4 - 0.4, 0.95, -0.4), [-0.04, -0.07, 0.13], 1.1, 0.24); slab(phone ? 10 : 18, o.x, o.y + 3, o.z + D / 2 * (k.nz < 0 ? 1 : 0), 7, 6, [...RED, '#f3ead8'], () => [0.3, 0.07, 1.2 + Math.random() * 1.6], { vx: (k.nx || 0) * 3, vz: (k.nz || 0) * 3 }); on.ev('barn', o); };
-    solid(o, boxCollider(o.x, o.z, w / 2, D / 2, 0, 'wood', o.y + 8.4));
+  // the barn (barn.js): four walls hinged at their feet, and a roof in two halves
+  const RED = ['#a33424', '#96301f', '#ad3b29', '#8d2b1c'], barn = buildBarn(BARN, mat); {
+    const { w, d: D } = BARN, o = thing({ kind: 'barn', x: BARN.x, z: BARN.z, r: 7, reach: 1.5, hurt(k) { if (!o.up || k.how === 'mg') return; fall(k); }, mend() { o.up = true; gone(o, false); barn.stand(); } }); barn.g.position.set(o.x, o.y, o.z); root.add(barn.g); barn.ready();
+    const fall = (k) => { o.up = false; gone(o); const near = clamp(1 - far(o.x, o.z) / 80); sound.fence(1); sound.crack(1, false); barn.fall(() => { sound.collapse(1, near); on.shake(0.8 * near); puff(40, o.x, o.y + 0.6, o.z, 13, 2, 2.3, 2.6, 0.25); for (let i = 0; i < (phone ? 5 : 12); i++) fx.plaster(o.x + rnd(w / 2), o.z + rnd(D / 2), rnd(6), rnd(6), 8, false); }); slab(phone ? 10 : 18, o.x, o.y + 3, o.z + D / 2 * (k.nz < 0 ? 1 : 0), 7, 6, [...RED, '#f3ead8'], () => [0.3, 0.07, 1.2 + Math.random() * 1.6], { vx: (k.nx || 0) * 3, vz: (k.nz || 0) * 3 }); on.ev('barn', o); };
+    solid(o, boxCollider(o.x, o.z, w / 2, D / 2, 0, 'wood', o.y + barn.top));
   }
 
   await breathe();
@@ -273,7 +269,7 @@ export async function buildSmash(scene, { breathe = async () => {}, T, d, phone,
     update(dt, go) {
       root.visible = go; if (!go) return; st.time += dt; for (let i = jobs.length; i--;) if ((jobs[i].t -= dt) <= 0) jobs.splice(i, 1)[0].fn(); for (let i = fires.length; i--;) { const f = fires[i]; f.t -= dt; if (f.t <= 0) { fires.splice(i, 1); continue; } tankFx.burning(f.x, f.y, f.z, clamp(f.t / f.T * 1.4), f.size, dt); }
       for (let i = falls.length; i--;) { const f = falls[i]; f.t += dt; if (f.t < 0) continue; const k = clamp(f.t / f.secs), e = k * k * (1.0 + 0.0 * k), b = k >= 1 ? 1 : e; f.obj.position.lerpVectors(f.p0, f.p1, b); f.obj.quaternion.slerpQuaternions(f.q0, f.q1, b); if (k >= 1) { falls.splice(i, 1); f.then?.(); } }
-      flood.update(dt); for (let i = bits.length; i--;) if (!stepBit(bits[i], dt)) bits.splice(i, 1); drawBits(); roofStep(dt); clowns(dt); gongs(dt); slumps(dt); tower(dt); raining(dt);
+      barn.update(dt); flood.update(dt); for (let i = bits.length; i--;) if (!stepBit(bits[i], dt)) bits.splice(i, 1); drawBits(); roofStep(dt); clowns(dt); gongs(dt); slumps(dt); tower(dt); raining(dt);
     },
   };
   return api;

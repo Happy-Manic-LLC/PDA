@@ -1,11 +1,11 @@
 // Go-kart test: draws the country between the places (county.js has the numbers, roads.js the roads). It is cut into 40 m squares.
 // The ones in the haze ahead of you are put on a list and built one small job a frame; the ones out of sight are switched off, and
 // the ones far behind you are thrown away again, so it never holds more than what is round you. Also here: the river, the field
-// fences and the signposts at the junctions (all three only sticks and paint: whatever you drive goes through them), the barn, and
+// fences and the signposts at the junctions (all three only sticks and paint: whatever you drive goes through them), the silo, and
 // the line of far-off trees that goes wherever you go.
 import * as THREE from 'three';
 import { Parts, canvasTex, rng, place } from './mesh.js';
-import { BOUNDS, HEDGE, CLIFF, WIDE, river, waterAt, land, inCounty, fields, fieldAt, trees, rocks, rails, barn, silo, riverOff } from './county.js';
+import { BOUNDS, HEDGE, CLIFF, WIDE, river, waterAt, land, inCounty, fields, fieldAt, trees, rocks, rails, silo, riverOff } from './county.js';
 import { roads, near, off, junctions, measure, LIFT, PG } from './roads.js';
 import { V } from './valley.js';
 import { X0, arch, front } from './bowl.js';
@@ -80,9 +80,7 @@ export function buildCounty(scene, { T, d, phone, mat, leafMat, geo, grain, heig
     water = canvasTex(128, 512, (c, W, H) => { c.fillStyle = '#54808f'; c.fillRect(0, 0, W, H); for (let i = 0; i < 150; i++) { c.strokeStyle = `rgba(${RR() < 0.6 ? '196,222,226' : '40,72,84'},${0.12 + RR() * 0.35})`; c.lineWidth = 1 + RR() * 3; const x = RR() * W, y = RR() * H; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 6 * (RR() - 0.5), y + 20, x + 8 * (RR() - 0.5), y + 30 + RR() * 40); c.stroke(); } }); water.wrapT = THREE.RepeatWrapping; root.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: water, emissive: '#22353c' })));
   });
   perm.push(() => {
-    const P = new Parts(), { x, z, yaw, w, d: l, h } = barn, M = place(x, 0, z, 0, yaw, 0), at = (...a) => M.clone().multiply(place(...a)); P.add(new THREE.BoxGeometry(l, h, w), '#a63a2b', at(0, h / 2, 0)); for (let k = -4; k <= 4; k++) for (const s of [-1, 1]) P.add(new THREE.BoxGeometry(0.1, h, 0.06), '#8c2e22', at(k * l / 9.4, h / 2, s * (w / 2 + 0.02)));
-    { const g = new THREE.CylinderGeometry(1, 1, l + 1.2, 3, 1).rotateZ(Math.PI / 2).rotateX(Math.PI / 2); g.computeBoundingBox(); const b = g.boundingBox; g.translate(0, -b.min.y, -(b.min.z + b.max.z) / 2).scale(1, 4.6 / (b.max.y - b.min.y), (w + 1.4) / (b.max.z - b.min.z)); P.add(g, '#6b6d70', at(0, h - 0.1, 0)); }
-    for (const s of [-1, 1]) { P.add(new THREE.BoxGeometry(0.12, 4, 4.4), '#7e2a20', at(s * (l / 2 + 0.05), 2, 0)); for (const [a, b, e] of [[4.4, 0.24, 0], [4.4, 0.24, 0.74], [4.4, 0.24, -0.74]]) P.add(new THREE.BoxGeometry(0.1, b, a * (e ? 1.28 : 1)), '#efe9da', at(s * (l / 2 + 0.13), e ? 2 : 3.9, 0, e, 0, 0)); }
+    const P = new Parts();          // (the barn beside it is barn.js)
     P.cyl(silo.r, silo.r, 11, '#c7c4ba', [silo.x, 5.5, silo.z], 18); P.ball(silo.r, '#a9a79e', [silo.x, 11, silo.z], 2); for (let k = 1; k < 6; k++) P.cyl(silo.r + 0.05, silo.r + 0.05, 0.12, '#8f8d84', [silo.x, k * 2, silo.z], 18); root.add(P.mesh(mat));
   });
 
