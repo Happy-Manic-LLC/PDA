@@ -10,18 +10,29 @@ import { Parts, place } from './mesh.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, rnd = (k = 1) => (Math.random() * 2 - 1) * k, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (k, dt) => 1 - Math.exp(-k * dt);
 // where the herds are: x, z, how many, how far they stray
-const HERDS = [[-306, 120, 7, 24], [-184, -290, 5, 20], [-300, -250, 6, 22], [128, -92, 7, 24], [-200, -165, 5, 20], [225, 122, 5, 15], [-60, -384, 5, 16], [60, 150, 4, 9]];
+const HERDS = [[-243, 62, 7, 17], [-184, -290, 5, 20], [-300, -250, 6, 22], [128, -92, 7, 24], [-200, -165, 5, 20], [225, 122, 5, 15], [-60, -384, 5, 16], [60, 150, 4, 9]];
 
-function shape() {
-  const P = new Parts(), W1 = '#f3efe6', B1 = '#25211f', part = [], add = (id, fn) => { const from = P.list.length; fn(); for (let i = from; i < P.list.length; i++) part.push(id); };
+export function shape({ w = '#f3efe6', b = '#25211f', nose = '#eab3a8', bull = false } = {}) {
+  const P = new Parts(), W1 = w, B1 = b, part = [], add = (id, fn) => { const from = P.list.length; fn(); for (let i = from; i < P.list.length; i++) part.push(id); };
   // 0 body, 1 head, 2 to 5 legs, 6 tail. Everything stands with its feet at 0 and faces +z
-  add(0, () => { P.box(0.92, 0.84, 1.75, W1, [0, 1.14, 0]); P.box(0.8, 0.16, 1.6, W1, [0, 1.6, 0]); P.box(0.78, 0.2, 1.4, W1, [0, 0.68, -0.05]); P.box(0.95, 0.5, 0.62, B1, [0, 1.3, 0.36]); P.box(0.82, 0.12, 0.6, B1, [0, 1.63, 0.36]); P.box(0.95, 0.36, 0.42, B1, [0, 1.08, -0.55]); P.box(0.5, 0.17, 0.4, B1, [0.12, 1.62, -0.6]); P.box(0.36, 0.2, 0.36, '#e8a7a0', [0, 0.56, -0.5]); for (const [x, z] of [[-0.09, -0.42], [0.09, -0.42], [-0.09, -0.58], [0.09, -0.58]]) P.box(0.05, 0.1, 0.05, '#d98f88', [x, 0.42, z]); P.box(0.5, 0.52, 0.4, B1, [0, 1.42, 0.98, -0.5, 0, 0]); });
-  add(1, () => { P.box(0.42, 0.44, 0.56, B1, [0, 1.72, 1.32]); P.box(0.15, 0.38, 0.5, W1, [0, 1.78, 1.38]); P.box(0.44, 0.3, 0.22, '#eab3a8', [0, 1.6, 1.68]); for (const s of [-1, 1]) { P.box(0.06, 0.07, 0.03, '#7b4a44', [s * 0.11, 1.64, 1.8]); P.box(0.26, 0.1, 0.13, B1, [s * 0.33, 1.84, 1.12, 0, 0, s * -0.3]); P.box(0.1, 0.11, 0.03, '#ffffff', [s * 0.15, 1.82, 1.605]); P.box(0.05, 0.07, 0.03, '#0d0b0b', [s * 0.15, 1.81, 1.622]); P.box(0.06, 0.15, 0.06, '#d9cba6', [s * 0.15, 2.01, 1.12, 0, 0, s * -0.35]); } P.box(0.11, 0.07, 0.03, '#f2c84a', [0.38, 1.76, 1.19]); });
-  add(7, () => { P.box(0.36, 0.09, 0.36, '#d79b91', [0, 1.45, 1.58]); });                                   // the jaw: it goes round and round
+  add(0, () => { P.box(0.92, 0.84, 1.75, W1, [0, 1.14, 0]); P.box(0.8, 0.16, 1.6, W1, [0, 1.6, 0]); P.box(0.78, 0.2, 1.4, W1, [0, 0.68, -0.05]); P.box(0.95, 0.5, 0.62, B1, [0, 1.3, 0.36]); P.box(0.82, 0.12, 0.6, B1, [0, 1.63, 0.36]); P.box(0.95, 0.36, 0.42, B1, [0, 1.08, -0.55]); P.box(0.5, 0.17, 0.4, B1, [0.12, 1.62, -0.6]); if (bull) { P.box(1.02, 0.56, 0.72, B1, [0, 1.5, 0.5]); P.box(0.7, 0.24, 0.6, B1, [0, 1.86, 0.52]); P.box(0.98, 0.3, 0.6, B1, [0, 0.98, 0.45]); } else P.box(0.36, 0.2, 0.36, '#e8a7a0', [0, 0.56, -0.5]); if (!bull) for (const [x, z] of [[-0.09, -0.42], [0.09, -0.42], [-0.09, -0.58], [0.09, -0.58]]) P.box(0.05, 0.1, 0.05, '#d98f88', [x, 0.42, z]); P.box(0.5, 0.52, 0.4, B1, [0, 1.42, 0.98, -0.5, 0, 0]); });
+  add(1, () => { P.box(0.42, 0.44, 0.56, B1, [0, 1.72, 1.32]); if (bull) { P.box(0.52, 0.34, 0.3, B1, [0, 1.92, 1.16]); P.add(new THREE.TorusGeometry(0.075, 0.018, 5, 12), '#e2b23a', [0, 1.47, 1.8]); for (const s of [-1, 1]) P.tube([[s * 0.2, 1.98, 1.14], [s * 0.46, 2.02, 1.18], [s * 0.6, 2.14, 1.34], [s * 0.58, 2.32, 1.5]], 0.05, '#e6dcc2', false, 8, 5); } else P.box(0.15, 0.38, 0.5, W1, [0, 1.78, 1.38]); P.box(0.44, 0.3, 0.22, nose, [0, 1.6, 1.68]); for (const s of [-1, 1]) { P.box(0.06, 0.07, 0.03, '#7b4a44', [s * 0.11, 1.64, 1.8]); P.box(0.26, 0.1, 0.13, B1, [s * 0.33, 1.84, 1.12, 0, 0, s * -0.3]); P.box(0.1, 0.11, 0.03, '#ffffff', [s * 0.15, 1.82, 1.605]); P.box(0.05, 0.07, 0.03, '#0d0b0b', [s * 0.15, 1.81, 1.622]); if (!bull) P.box(0.06, 0.15, 0.06, '#d9cba6', [s * 0.15, 2.01, 1.12, 0, 0, s * -0.35]); } if (!bull) P.box(0.11, 0.07, 0.03, '#f2c84a', [0.38, 1.76, 1.19]); });
+  add(7, () => { P.box(0.36, 0.09, 0.36, bull ? '#3a2820' : '#d79b91', [0, 1.45, 1.58]); });                                   // the jaw: it goes round and round
   [[-0.3, 0.62], [0.3, 0.62], [-0.3, -0.64], [0.3, -0.64]].forEach(([x, z], i) => add(2 + i, () => { P.box(0.24, 0.62, 0.26, i === 1 || i === 2 ? B1 : W1, [x, 0.52, z]); P.box(0.2, 0.2, 0.22, W1, [x, 0.2, z]); P.box(0.22, 0.12, 0.25, '#3a332e', [x, 0.06, z + 0.01]); }));
   add(6, () => { P.box(0.07, 0.72, 0.07, W1, [0, 1.16, -0.92]); P.box(0.13, 0.22, 0.12, B1, [0, 0.74, -0.92]); });
   const n = P.list.map((q) => (q.geo.index ? q.geo.index.count : q.geo.attributes.position.count)), g = P.bake(), a = new Float32Array(g.attributes.position.count); let o = 0; n.forEach((c, i) => { a.fill(part[i], o, o + c); o += c; }); g.setAttribute('aPart', new THREE.BufferAttribute(a, 1)); return g;
 }
+
+// (the bull in farm.js walks the same way)
+export const walker = (U) => (sh) => { sh.uniforms.uT = U.uT; sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+    attribute float aPart; attribute vec4 aA; attribute vec2 aB; uniform float uT;
+    vec3 swing(vec3 p, vec3 c, float a) { float s = sin(a), k = cos(a); p -= c; return vec3(p.x, p.y * k - p.z * s, p.y * s + p.z * k) + c; }
+    vec3 cow(vec3 p, bool n) { vec3 z = n ? vec3(0.0) : vec3(1.0); float id = floor(aPart + 0.5);
+      if (id == 7.0) { if (!n) { float q = uT * 6.5 + aB.y * 7.0; p.x += sin(q) * 0.055 * aB.x; p.y += cos(q) * 0.035 * aB.x - 0.01; } id = 1.0; }
+      if (id == 1.0) { float side = sin(uT * 0.4 + aB.y * 5.0) * 0.12; p = swing(p, vec3(0.0, 1.55, 1.05) * z, aA.x * 1.25); if (!n) { p.y -= aA.x * 0.62; p.z += aA.x * 0.12; p.x += side * (p.z - 1.0) * 0.5; } }
+      if (id == 6.0) { float a = sin(uT * 1.9 + aB.y * 9.0) * (0.25 + 0.75 * smoothstep(0.2, 1.0, sin(uT * 0.37 + aB.y * 4.0))); vec3 c = vec3(0.0, 1.5, -0.92) * z; float s = sin(a * 0.8), k = cos(a * 0.8); vec3 q = p - c; p = vec3(q.x * k - q.y * s, q.x * s + q.y * k, q.z) + c; }
+      if (id > 1.5 && id < 5.5) { float leg = id - 2.0, f = (leg == 0.0 || leg == 3.0) ? 0.0 : 3.1416, front = leg < 1.5 ? 1.0 : 0.0; p = swing(p, vec3(0.0, 0.84, front > 0.5 ? 0.62 : -0.64) * z, sin(aA.z + f) * aA.y * 0.62); if (!n) { p.y = mix(p.y, max(p.y * 0.3, 0.0) + 0.62, aA.w); p.z = mix(p.z, p.z + (front > 0.5 ? 0.18 : 0.12), aA.w); } }
+      if (!n) p.y -= aA.w * 0.56; return p; }`).replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = cow(objectNormal, true);').replace('#include <begin_vertex>', 'vec3 transformed = cow(position, false);'); };
 
 export function buildCows(scene, { T, d, phone, fx, sound, view, on }) {
   const herds = [], cows = [], hits = [], NIL = new THREE.Matrix4().makeScale(0, 0, 0), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), P0 = new THREE.Vector3(), S1 = new THREE.Vector3();
@@ -31,21 +42,15 @@ export function buildCows(scene, { T, d, phone, fx, sound, view, on }) {
   const N = cows.length, geo = shape(), aA = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4), aB = new THREE.InstancedBufferAttribute(new Float32Array(N * 2), 2); aA.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('aA', aA); geo.setAttribute('aB', aB);
   const U = { uT: { value: 0 } }, mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   // aA: head (0 up, 1 in the grass), how far the legs swing, how far through the step, lying down. aB: chewing, and its own number
-  const move = (sh) => { sh.uniforms.uT = U.uT; sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-    attribute float aPart; attribute vec4 aA; attribute vec2 aB; uniform float uT;
-    vec3 swing(vec3 p, vec3 c, float a) { float s = sin(a), k = cos(a); p -= c; return vec3(p.x, p.y * k - p.z * s, p.y * s + p.z * k) + c; }
-    vec3 cow(vec3 p, bool n) { vec3 z = n ? vec3(0.0) : vec3(1.0); float id = floor(aPart + 0.5);
-      if (id == 7.0) { if (!n) { float q = uT * 6.5 + aB.y * 7.0; p.x += sin(q) * 0.055 * aB.x; p.y += cos(q) * 0.035 * aB.x - 0.01; } id = 1.0; }
-      if (id == 1.0) { float side = sin(uT * 0.4 + aB.y * 5.0) * 0.12; p = swing(p, vec3(0.0, 1.55, 1.05) * z, aA.x * 1.25); if (!n) { p.y -= aA.x * 0.62; p.z += aA.x * 0.12; p.x += side * (p.z - 1.0) * 0.5; } }
-      if (id == 6.0) { float a = sin(uT * 1.9 + aB.y * 9.0) * (0.25 + 0.75 * smoothstep(0.2, 1.0, sin(uT * 0.37 + aB.y * 4.0))); vec3 c = vec3(0.0, 1.5, -0.92) * z; float s = sin(a * 0.8), k = cos(a * 0.8); vec3 q = p - c; p = vec3(q.x * k - q.y * s, q.x * s + q.y * k, q.z) + c; }
-      if (id > 1.5 && id < 5.5) { float leg = id - 2.0, f = (leg == 0.0 || leg == 3.0) ? 0.0 : 3.1416, front = leg < 1.5 ? 1.0 : 0.0; p = swing(p, vec3(0.0, 0.84, front > 0.5 ? 0.62 : -0.64) * z, sin(aA.z + f) * aA.y * 0.62); if (!n) { p.y = mix(p.y, max(p.y * 0.3, 0.0) + 0.62, aA.w); p.z = mix(p.z, p.z + (front > 0.5 ? 0.18 : 0.12), aA.w); } }
-      if (!n) p.y -= aA.w * 0.56; return p; }`).replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = cow(objectNormal, true);').replace('#include <begin_vertex>', 'vec3 transformed = cow(position, false);'); };
+  const move = walker(U);
   mat.onBeforeCompile = move; const mesh = new THREE.InstancedMesh(geo, mat, N); mesh.frustumCulled = false; mesh.castShadow = !phone; mesh.receiveShadow = false; if (!phone) { const dm = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); dm.onBeforeCompile = move; mesh.customDepthMaterial = dm; } scene.add(mesh); cows.forEach((o) => aB.setXY(o.i, 1, o.seed));
 
   // ---------------------------------------------------------------- what they say
   let ac = null; const FAR = 95;
   function moo(o, v = 1, big = false) {
     ac = sound.context; if (!ac || ac.state !== 'running' || !sound.out || sound.muted) return; const e = view.cam.matrixWorld.elements, dx = o.x - e[12], dy = o.y - e[13], dz = o.z - e[14], l = Math.hypot(dx, dy, dz) || 1, g1 = clamp(1 - l / FAR) ** 1.3 * v * T.sound.nature * (sound.lull ?? 1); if (g1 < 0.01) return;
+    // (a real one, once it has been fetched)
+    if (T.sound.real && sound.sfx.has('cow_moo_01')) { sound.sfx.play(big ? ['cow_close_01', 'cow_close_02', 'cow_close_03'] : ['cow_moo_01', 'cow_moo_02', 'cow_moo_03', 'cow_moo_04'], { volume: Math.min(1.8, v * 1.5) * T.sound.nature * (sound.lull ?? 1), rate: lerp(0.9, 1.1, o.seed % 1), position: { x: o.x, y: o.y + 1, z: o.z }, reach: FAR, big: true, key: big ? 'cowclose' : 'moo', cooldown: 0.3 }); api.last = { t: performance.now(), big, v: +g1.toFixed(2), real: true }; return; }
     const t = ac.currentTime + 0.02, T1 = (big ? 1.9 : 1.15) * lerp(0.85, 1.2, Math.random()), f0 = (big ? 104 : 126) * lerp(0.88, 1.16, (o.seed % 1)), out = ac.createGain(), pan = ac.createStereoPanner ? ac.createStereoPanner() : null; out.gain.setValueAtTime(0.0001, t); out.gain.linearRampToValueAtTime(g1 * (big ? 0.95 : 0.55), t + 0.13); out.gain.setValueAtTime(g1 * (big ? 0.95 : 0.55), t + T1 * 0.62); out.gain.exponentialRampToValueAtTime(0.0008, t + T1);
     if (pan) { pan.pan.value = clamp((dx * e[0] + dy * e[1] + dz * e[2]) / l * 0.8, -1, 1); out.connect(pan).connect(sound.out); } else out.connect(sound.out);
     // a throat (two saws and some breath), and a mouth that opens: mmm, then ooo

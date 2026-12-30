@@ -5,13 +5,14 @@
 // the line of far-off trees that goes wherever you go.
 import * as THREE from 'three';
 import { Parts, canvasTex, rng, place } from './mesh.js';
-import { BOUNDS, HEDGE, CLIFF, WIDE, river, waterAt, land, inCounty, fields, fieldAt, trees, rocks, rails, hay, barn, silo, riverOff } from './county.js';
+import { BOUNDS, HEDGE, CLIFF, WIDE, river, waterAt, land, inCounty, fields, fieldAt, trees, rocks, rails, barn, silo, riverOff } from './county.js';
 import { roads, near, off, junctions, measure, LIFT, PG } from './roads.js';
 import { V } from './valley.js';
 import { X0, arch, front } from './bowl.js';
 import { N, trail, gate } from './north.js';
 import { F, GATE, GATE2 } from './raceway.js';
 import { tin, words as write } from './groundsview.js';
+import { dist as wetOff, at as creekAt } from './creek.js';
 
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), sst = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, S = 40;
 // the land that is nobody's, as rectangles (they fit round the places without a gap)
@@ -20,12 +21,12 @@ export const HANDS = '"Segoe Print", "Ink Free", "Bradley Hand", "Comic Sans MS"
 
 export function buildCounty(scene, { T, d, phone, mat, leafMat, geo, grain, heightAt, on }) {
   const root = new THREE.Group(); scene.add(root); const R = rng(1903), C = new THREE.Color(), squares = [], jobs = [], perm = [];
-  const lam = new THREE.MeshLambertMaterial({ vertexColors: true, map: grain }), col = Object.fromEntries(Object.entries({ grass: '#7d9440', dry: '#a59d55', lush: '#66832f', bank: '#a08a5e', rock: '#8f867a', rock2: '#6f685f', sand: '#9c8a66', verge: '#99905a' }).map(([k, v]) => [k, new THREE.Color(v)]));
+  const lam = new THREE.MeshLambertMaterial({ vertexColors: true, map: grain }), col = Object.fromEntries(Object.entries({ grass: '#7d9440', dry: '#a59d55', lush: '#66832f', bank: '#a08a5e', rock: '#8f867a', rock2: '#6f685f', sand: '#9c8a66', verge: '#99905a', silt: '#7d6a4c', gravel: '#ada28c' }).map(([k, v]) => [k, new THREE.Color(v)]));
   const noise = (x, z) => Math.sin(x * 0.31 + z * 0.17) * Math.sin(z * 0.23 - x * 0.12) * 0.5 + Math.sin(x * 1.31 + z * 0.7) * Math.sin(z * 1.77 - x * 0.4) * 0.25 + (R() - 0.5) * 0.3;
   function colour(x, z, y, slope, c) {
     const q = noise(x, z), big = Math.sin(x * 0.021 + 2) * Math.sin(z * 0.026), o = off(x, z); c.copy(col.grass).lerp(col.dry, clamp(0.22 + q * 0.5 + big * 0.4 + (z < -150 ? 0.22 : 0))).lerp(col.lush, clamp(0.2 - q * 0.4 - big * 0.3));
     if (o < 6) c.lerp(col.verge, 0.6 * sst(6, 1, o)); if (o < 26 && slope > 0.25) c.lerp(col.bank, sst(0.25, 0.5, slope) * 0.8);
-    c.lerp(C.copy(col.rock).lerp(col.rock2, clamp(0.5 + 0.5 * Math.sin(y * 1.9 + Math.sin(x * 0.3)) + q * 0.4)), sst(0.8, 1.3, slope)); const r = riverOff(x, z); if (r < 20) c.lerp(col.sand, sst(17, 9, r) * 0.9); return c;
+    c.lerp(C.copy(col.rock).lerp(col.rock2, clamp(0.5 + 0.5 * Math.sin(y * 1.9 + Math.sin(x * 0.3)) + q * 0.4)), sst(0.8, 1.3, slope)); const r = riverOff(x, z); if (r < 20) c.lerp(col.sand, sst(17, 9, r) * 0.9); const w = wetOff(x, z); if (w < 5) { const g = creekAt(x, z), ford = g.d < 9 && g.dp < 0.24; c.lerp(ford ? C.copy(col.gravel) : C.copy(col.silt), sst(ford ? 4.2 : 2.6, 0.2, w + q * 0.8) * 0.9); } return c;
   }
   // a square of land, with a skirt round it so no light shows between two that do not quite meet
   function sheet(x0, z0, x1, z1, st) {
@@ -54,10 +55,11 @@ export function buildCounty(scene, { T, d, phone, mat, leafMat, geo, grain, heig
 
   // ---------------------------------------------------------------- the squares
   const inn = (c, l) => l.filter((t) => t.x >= c.x0 && t.x < c.x1 && t.z >= c.z0 && t.z < c.z1), add = (x0, z0, x1, z1, make) => { const c = { x0, z0, x1, z1, make, on: false, st: 'none', left: null, g: null, trees: null }; squares.push(c); return c; };
+  const wetBy = (c) => { for (let i = c.x0; i <= c.x1; i += 5) for (let j = c.z0; j <= c.z1; j += 5) if (wetOff(i, j) < 8) return true; return false; };
   const pose = (t, y) => place(t.x, y - 0.05, t.z, 0, t.a, 0, t.s), stand = (g, list, fn, m) => { const im = new THREE.InstancedMesh(g, m, list.length); list.forEach((t, i) => { im.setMatrixAt(i, fn(t)); const v = 0.86 + (t.c ?? 0.5) * 0.3; im.setColorAt(i, C.setRGB(v * 1.03, v * 1.01, v * 0.88)); }); im.computeBoundingSphere(); return im; };
   for (const [x0, z0, x1, z1] of RECTS) for (let x = x0; x < x1 - 0.5; x += S) for (let z = z0; z < z1 - 0.5; z += S) {
     const c = add(x, z, Math.min(x1, x + S), Math.min(z1, z + S), (c) => {
-      let by = false; for (let i = c.x0; i <= c.x1 && !by; i += 8) for (let j = c.z0; j <= c.z1; j += 8) if (near(i, j, true).d < 27 || riverOff(i, j) < 22) { by = true; break; } const st = c.z1 <= CLIFF - 1 || c.z0 >= HEDGE + 4 || c.x0 >= 230 ? 5 : by ? 2 : 4, out = [() => c.g.add(sheet(c.x0, c.z0, c.x1, c.z1, st))];
+      let by = false; for (let i = c.x0; i <= c.x1 && !by; i += 8) for (let j = c.z0; j <= c.z1; j += 8) if (near(i, j, true).d < 27 || riverOff(i, j) < 22) { by = true; break; } const st = c.z1 <= CLIFF - 1 || c.z0 >= HEDGE + 4 || c.x0 >= 230 ? 5 : wetBy(c) ? 1.25 : by ? 2 : 4, out = [() => c.g.add(sheet(c.x0, c.z0, c.x1, c.z1, st))];
       const tr = inn(c, trees), ro = inn(c, rocks); if (tr.length + ro.length) out.push(() => {
         if (tr.length) { c.hi = new THREE.Group(); c.lo = new THREE.Group(); c.trees = tr; for (const [g, to] of [[geo.tree, c.hi], [geo.treeLo, c.lo]]) { const im = stand(g, tr, (t) => pose(t, heightAt(t.x, t.z)), leafMat); im.castShadow = to === c.hi; tr.forEach((t, i) => { (t.ims ||= []).push([im, i]); }); to.add(im); } c.g.add(c.hi, c.lo); for (const t of tr) if (t.down || t.lean) on.laid(t); }
         if (ro.length) { const im = stand(geo.rock, ro, (t) => place(t.x, heightAt(t.x, t.z) + t.s * 0.16, t.z, 0, t.a, 0, t.s, t.s * t.sq, t.s * 0.92), mat); im.castShadow = im.receiveShadow = true; c.g.add(im); } });
@@ -68,9 +70,9 @@ export function buildCounty(scene, { T, d, phone, mat, leafMat, geo, grain, heig
   for (const j of junctions) if (off(j.x, j.z) < 0) add(j.x - 6, j.z - 6, j.x + 6, j.z + 6, (c) => [() => { const g = new THREE.CircleGeometry(j.id === 'B' || j.id === 'F' ? 0.1 : 4.6, 20).rotateX(-Math.PI / 2), p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) { uv.setXY(i, p.getX(i) / 5, p.getZ(i) / 5); p.setY(i, near(j.x, j.z).y + LIFT + 0.012); } const m = new THREE.Mesh(g, plate); m.position.set(j.x, 0, j.z); m.receiveShadow = true; c.g.add(m); }]).road = true;
   // the fields: rows ploughed or rows growing
   const rows = (c0, crop) => canvasTex(256, 256, (g, W, H) => { g.fillStyle = c0; g.fillRect(0, 0, W, H); for (let x = 0; x < W; x += 32) { const q = g.createLinearGradient(x, 0, x + 32, 0), a = crop ? 'rgba(74,84,26,.6)' : 'rgba(70,42,20,.6)'; q.addColorStop(0, a); q.addColorStop(0.4, 'rgba(255,244,190,.16)'); q.addColorStop(1, a); g.fillStyle = q; g.fillRect(x, 0, 32, H); } bits(g, W, H, 3200, crop ? ['#8e9a3c', '#e4cf7c', '#a4a04a', '#6f7d30'] : ['#7f5c36', '#a57f50', '#6d4d2c', '#c19a68'], 3.4); }, { repeat: [1, 1] });
-  fields.forEach((f) => { f.mat = null; for (let x = f.x0; x < f.x1 - 1; x += 48) for (let z = f.z0; z < f.z1 - 1; z += 48) { const x1 = Math.min(f.x1, x + 48), z1 = Math.min(f.z1, z + 48); add(x, z, x1, z1, (c) => [() => {
+  fields.forEach((f) => { if (f.grass) return; f.mat = null; for (let x = f.x0; x < f.x1 - 1; x += 48) for (let z = f.z0; z < f.z1 - 1; z += 48) { const x1 = Math.min(f.x1, x + 48), z1 = Math.min(f.z1, z + 48); add(x, z, x1, z1, (c) => [() => {
     f.mat ||= new THREE.MeshLambertMaterial({ map: rows(f.c, f.crop), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }); const w = Math.round((x1 - x) / 4), h = Math.round((z1 - z) / 4), g = new THREE.PlaneGeometry(1, 1, w, h), p = g.attributes.position, uv = g.attributes.uv, k = Math.cos(f.a), s = Math.sin(f.a); for (let i = 0; i < p.count; i++) { const a = x + (p.getX(i) + 0.5) * (x1 - x), b = z + (0.5 - p.getY(i)) * (z1 - z); p.setXYZ(i, a, land(a, b) + 0.09, b); uv.setXY(i, (a * k + b * s) / 9, (b * k - a * s) / 9); } g.computeVertexNormals(); const m = new THREE.Mesh(g, f.mat); m.receiveShadow = true; c.g.add(m);
-    const ha = inn(c, hay); if (ha.length) { const P = new Parts(); for (const o of ha) P.cyl(0.9, 0.9, 1.5, '#d8bd6a', [o.x, land(o.x, o.z) + 0.88, o.z, Math.PI / 2, o.yaw, 0], 14, 0.06); c.g.add(P.mesh(mat)); } }]); } });
+ }]); } });
   // the river, all of it at once: it is only a strip
   let water = null; perm.push(() => {
     const q = new THREE.CatmullRomCurve3(river.map(([x, z]) => new THREE.Vector3(x, 0, z))).getSpacedPoints(90), P = [], U = [], I = []; q.forEach((p, i) => { const a = q[Math.max(0, i - 1)], b = q[Math.min(90, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z), tx = (b.x - a.x) / l, tz = (b.z - a.z) / l; for (const v of [-1, 1]) { P.push(p.x - tz * v * (WIDE + 5), waterAt(p.z), p.z + tx * v * (WIDE + 5)); U.push((v + 1) / 2, i * 0.55); } if (i) { const e = i * 2; I.push(e - 2, e - 1, e, e, e - 1, e + 1); } });
@@ -88,7 +90,7 @@ export function buildCounty(scene, { T, d, phone, mat, leafMat, geo, grain, heig
   const loose = []; const V3 = new THREE.Vector3(), Q3 = new THREE.Quaternion(), M3 = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1), AX = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), Q4 = new THREE.Quaternion();
   const railGeo = (() => { const P = new Parts(); P.box(0.14, 1.25, 0.14, '#7d6243', [-1.6, 0.5, 0]); for (const y of [0.42, 0.88]) P.box(3.3, 0.11, 0.07, y > 0.5 ? '#8f7350' : '#86694a', [0, y, 0.08, 0, 0, 0.012]); return P.bake(); })();
   const lay = (o) => { const k = Math.min(1, o.t / 0.45), a = o.st ? k * k * 1.5 : 0, y = o.y + (o.st ? Math.sin(k * Math.PI) * 0.35 * o.v : 0); Q3.setFromAxisAngle(AX.set(o.dz || 0, 0, -(o.dx || 0)), a); M3.compose(V3.set(o.x + (o.dx || 0) * k * o.v, y, o.z + (o.dz || 0) * k * o.v), Q3.multiply(Q4.setFromAxisAngle(up, o.yaw + (o.st ? k * o.w : 0))), ONE); if (o.im) { o.im.setMatrixAt(o.i, M3); o.im.instanceMatrix.needsUpdate = true; } else { o.g.matrix.copy(M3); o.g.matrixWorldNeedsUpdate = true; } };
-  fields.forEach((f, n) => { const list = rails.filter((o) => o.field === n); perm.push(() => { const im = new THREE.InstancedMesh(railGeo, mat, list.length); list.forEach((o, i) => { Object.assign(o, { im, i, y: land(o.x, o.z), st: 0, t: 0, v: 0, w: 0, r: 1.7, kind: 'rail' }); lay(o); loose.push(o); }); im.computeBoundingSphere(); im.castShadow = !phone; root.add(im); f.im = im; }); });
+  fields.forEach((f, n) => { const list = rails.filter((o) => o.field === n); if (list.length) perm.push(() => { const im = new THREE.InstancedMesh(railGeo, mat, list.length); list.forEach((o, i) => { Object.assign(o, { im, i, y: land(o.x, o.z), st: 0, t: 0, v: 0, w: 0, r: 1.7, kind: 'rail' }); lay(o); loose.push(o); }); im.computeBoundingSphere(); im.castShadow = !phone; root.add(im); f.im = im; }); });
   // the signposts. Which way, and how far, comes from the roads themselves
   const GO = [['HOME', [[158, 25.7, 147], [-158, 25.7, 169]]], ['PROVING GROUNDS', [[230, 64]]], ['THE BOTTLENECK', [[-165, -28]]], ['STADIUM', [[81, -366, 20]]]].map(([name, ends]) => ({ name, m: measure(ends) })), spots = [];
   // (in the woods, along the trail)
@@ -141,12 +143,13 @@ export function buildCounty(scene, { T, d, phone, mat, leafMat, geo, grain, heig
     update(dt, cam, sees, open) {
       const p = cam.position, inside = !open; root.visible = open || api.all; ring.visible = open && !api.all; if (ring.visible) { const r = cam.far * 0.88, h = r * 0.078; ring.position.set(p.x, p.y * 0.86 + h * 0.36, p.z); ring.scale.set(r, h, r); }
       if (perm.length) { perm.shift()(); } else if (!inside || n % 8 === 0) {          // one job a frame, the nearest first, and the ones you are heading for before the ones behind
-        let best = null, q = sees + 70; const s = Math.sin(d.yaw), k = Math.cos(d.yaw), v = Math.min(60, d.speed * 3); if (api.next?.st === 'building') best = api.next; else for (const c of squares) if (c.st !== 'built') { const x = Math.max(c.x0 - d.x, 0, d.x - c.x1), z = Math.max(c.z0 - d.z, 0, d.z - c.z1), l = Math.hypot(x, z) - (((c.x0 + c.x1) / 2 - d.x) * s + ((c.z0 + c.z1) / 2 - d.z) * k > 0 ? v : 0) - (c.road ? 20 : 0); if (l < q) { q = l; best = c; } } api.next = best; if (best) { step(best); if (best.st === 'built') { built++; api.next = null; } }
+        let best = null, q = Math.max(sees + 70, 300); const s = Math.sin(d.yaw), k = Math.cos(d.yaw), v = Math.min(60, d.speed * 3); if (api.next?.st === 'building') best = api.next; else for (const c of squares) if (c.st !== 'built') { const x = Math.max(c.x0 - d.x, 0, d.x - c.x1), z = Math.max(c.z0 - d.z, 0, d.z - c.z1), l = Math.hypot(x, z) - (((c.x0 + c.x1) / 2 - d.x) * s + ((c.z0 + c.z1) / 2 - d.z) * k > 0 ? v : 0) - (c.road ? 20 : 0); if (l < q) { q = l; best = c; } } api.next = best; if (best) { step(best); if (best.st === 'built') { built++; api.next = null; } }
       }
       if (water) water.offset.y = (water.offset.y + dt * 0.32) % 1; if (boom) { const go = !d.big && Math.hypot(d.x - GATE2.x, d.z - GATE2.z) < 15 ? 1 : 0; lifted += (go - lifted) * Math.min(1, dt * 5); boom.rotation.z = lifted * 1.35; }
       for (const o of loose) { if (o.st === 1) { o.t += dt; lay(o); if (o.t > 0.45) o.st = 2; continue; } if (o.st) continue; const dx = o.x - d.x, dz = o.z - d.z; if (dx > 6 || dx < -6 || dz > 6 || dz < -6 || d.speed < 0.7 || d.y > o.y + 1.4) continue; const s = Math.sin(d.yaw), k = Math.cos(d.yaw), u = Math.abs(dx * s + dz * k), v = Math.abs(dx * k - dz * s), L = d.tank ? 4.6 : d.big ? 2.7 : 1.1, W = d.tank ? 2.1 : d.big ? 1.6 : 0.7; if (u < L + o.r * 0.5 && v < W + o.r * 0.6) api.knock(o, d.vx, d.vz, d.speed); }
       if (n++ % 5) return; for (const f of fields) if (f.im) f.im.visible = api.all || Math.hypot(Math.max(f.x0 - p.x, 0, p.x - f.x1), Math.max(f.z0 - p.z, 0, p.z - f.z1)) < Math.min(sees, phone ? 90 : 170); for (const s of spots) if (s.g) s.g.visible = Math.hypot(s.x - p.x, s.z - p.z) < Math.min(sees, 160);
-      if (api.all) return; for (const c of squares) { const l = Math.hypot(Math.max(c.x0 - p.x, 0, p.x - c.x1), Math.max(c.z0 - p.z, 0, p.z - c.z1)); if (c.st === 'built') { c.on = l < sees; c.g.visible = c.on; if (c.hi) { c.hi.visible = l < (phone ? 22 : 55); c.lo.visible = !c.hi.visible; } if (l > sees + 190) { drop(c); c.on = false; dropped++; } } }
+      if (api.all) return; for (const c of squares) { const l = Math.hypot(Math.max(c.x0 - p.x, 0, p.x - c.x1), Math.max(c.z0 - p.z, 0, p.z - c.z1)); if (c.st === 'built') { c.on = l < sees; c.g.visible = c.on; if (c.hi) { c.hi.visible = l < (phone ? 22 : 55); c.lo.visible = !c.hi.visible; } if (l > Math.max(sees + 190, 430) && Math.hypot(Math.max(c.x0 - d.x, 0, d.x - c.x1), Math.max(c.z0 - d.z, 0, d.z - c.z1)) > 430) {          // (from the camera AND from you: just after a jump the camera is still where you were)
+          drop(c); c.on = false; dropped++; } } }
     },
   };
   return api;

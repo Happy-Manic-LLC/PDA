@@ -15,6 +15,8 @@ import { near as nearBig, bigAt, looseAt, start as bigStart } from './bighill.js
 import * as GROUNDS from './grounds.js';
 import * as RACE from './raceway.js';
 import { wet as pondWet, waterY } from './pond.js';
+import * as CREEK from './creek.js';
+import { taken } from './sites.js';
 import { planHouse, windowBoxes, doorBoxes } from './houses.js';
 import * as HOOD from './hood.js';
 import { buildHoodView, cut, holes, roads } from './hoodview.js';
@@ -24,7 +26,7 @@ import { atHome, inGrounds, junctions, measure, road as ROAD } from './roads.js'
 export const GRASS = 0, DIRT = 1, MUD = 2, CONCRETE = 3, STREET = 4, PUDDLE = 5;
 export const SURF_NAMES = ['grass', 'dirt', 'mud', 'concrete', 'street', 'puddle', 'trail', 'leaves', 'creek', 'gravel', 'rock', 'roots'];
 export { ARENA, VALLEY, HOOD, RACE, COUNTY, inGrounds, atHome, measure };
-export const areaOf = (z, x = 0) => (inGrounds(x, z) ? 'grounds' : COUNTY.inCounty(x, z) ? 'county' : RACE.inRace(x, z) ? 'race' : ARENA.inArena(x, z) ? ARENA.placeOf(x) : z < NORTH.z0 ? 'valley' : areaN(z));
+export const areaOf = (z, x = 0) => (inGrounds(x, z) ? 'grounds' : COUNTY.inCounty(x, z) ? 'county' : RACE.inRace(x, z) ? 'race' : ARENA.inArena(x, z) ? ARENA.placeOf(x, z) : z < NORTH.z0 ? 'valley' : areaN(z));
 // where RESET puts you: the start of whichever area you are in
 export const startOf = (z, x = 0) => (inGrounds(x, z) && (x > GROUNDS.AT.x - GROUNDS.HX ? GROUNDS.START : GROUNDS.GATE)) || (COUNTY.inCounty(x, z) && onRoad(x, z)) || (RACE.inRace(x, z) && RACE.starts.start) || (z > 45 && !ARENA.inArena(x, z) && HOOD.start(x)) || (nearBig(x, z) && bigAt(x, z) && bigStart) || starts[areaOf(z, x)] || VALLEY.starts[areaOf(z, x)] || ARENA.starts[areaOf(z, x)] || L.start;
 
@@ -160,11 +162,11 @@ drives.push(L.driveway, { x0: L.garage.x0, x1: L.garage.x1, z0: L.garage.z0, z1:
 for (const cx of nearHouses) drives.push({ x0: cx + 2.2, x1: cx + 6.2, z0: 8.0, z1: L.curbN });
 for (const cx of farHouses) drives.push({ x0: cx + 2.2, x1: cx + 6.2, z0: L.curbF, z1: 44 });
 
-export function surfAt(x, z) {
-  if (!atHome(x, z)) { const q = COUNTY.near(x, z); if (q.d < 0) return COUNTY.surfOf[q.r.kind]; if (inGrounds(x, z)) return GROUNDS.surfG(x, z); if (COUNTY.inCounty(x, z)) return COUNTY.surfC(x, z); }
+export function surfAt(x, z) { if (spill.surf) { const s = spill.surf(x, z); if (s > 0) return s; }
+  if (!atHome(x, z)) { const q = COUNTY.near(x, z); if (q.d < 0) { if (!q.r.drape) return COUNTY.surfOf[q.r.kind]; const w = CREEK.surf(x, z); return w === 8 ? 8 : COUNTY.surfOf[q.r.kind]; } if (CREEK.deck(x, z)) return 6; { const w = CREEK.surf(x, z); if (w >= 0) return w; } if (inGrounds(x, z)) return GROUNDS.surfG(x, z); if (COUNTY.inCounty(x, z)) return COUNTY.surfC(x, z); }
   if (RACE.inRace(x, z)) return RACE.surfR(x, z);
   if (z < NORTH.z0) return ARENA.inArena(x, z) ? ARENA.surfA(x, z) : VALLEY.surfV(x, z);
-  if (z < NORTH.z1) { const s = surfN(x, z); return s !== 8 && pondWet(x, z) > 0.06 ? 8 : s; }          // (under the beavers' pond it is all creek)
+  if (z < NORTH.z1) { if (CREEK.deck(x, z)) return 6; const s = surfN(x, z); return s !== 8 && pondWet(x, z) > 0.06 ? 8 : s; }          // (under the beavers' pond it is all creek)
   if (z > L.curbN && z < L.curbF) return Math.abs(x) < L.streetX + 1 ? STREET : GRASS;
   if (z >= L.curbF) { const s = HOOD.surfH(x, z); if (s >= 0) return s; }
   if (z >= L.curbN - 0.25 && z <= L.curbN) return CONCRETE;
@@ -188,7 +190,10 @@ function jumpProfile(u) {
   if (u < 0.9) { const t = (u + 4.2) / 5.1; return Math.pow(t, 1.6) * (1 - 0.15 * (1 - t)); }         // the run-up: a curve that gets steeper toward the lip
   const t = (u - 0.9) / 1.4; return 1 - t * t * (3 - 2 * t);                                       // a short steep back side
 }
-export function heightAt(x, z) { return atHome(x, z) ? lieAt(x, z) : COUNTY.top(x, z, inGrounds(x, z) ? GROUNDS.heightG(x, z) : COUNTY.inCounty(x, z) ? COUNTY.heightC(x, z) : lieAt(x, z)); }
+export { CREEK };
+// (over = without the planks: what is under the dock and the little bridge)
+export function heightAt(x, z) { const o = CREEK.deck(x, z), h = lieOf(x, z); return o ? Math.max(h, CREEK.deckY(o, x, z)) : h; }
+export function lieOf(x, z) { return atHome(x, z) ? lieAt(x, z) : COUNTY.top(x, z, inGrounds(x, z) ? GROUNDS.heightG(x, z) : COUNTY.inCounty(x, z) ? COUNTY.heightC(x, z) : lieAt(x, z)); }
 function lieAt(x, z) {
   if (RACE.inRace(x, z)) return RACE.heightR(x, z);
   if (z < NORTH.z0) return ARENA.inArena(x, z) ? ARENA.heightA(x, z) : VALLEY.heightV(x, z);
@@ -242,7 +247,10 @@ function lineCollider(ax, az, bx, bz, t, kind) {
 // the berm under a point, if there is one (north.js)
 export { looseAt, bigAt, GROUNDS };
 // how deep the pond is at a point, and the top of the water there
-export const wet = (x, z) => (z < -28 && z > -75 && x < 60 ? pondWet(x, z) : 0), waterTop = (x, z) => Math.max(heightAt(x, z), (z < -28 && z > -90 && x < 60 && waterY(x, z)) || -99);
+export const wet = (x, z) => { if (CREEK.deck(x, z)) return 0; const p = z < -28 && z > -75 && x < 56 && x > 9 ? pondWet(x, z) : 0; if (p > 0) return p; const y = CREEK.level(x, z); return y === null ? 0 : Math.max(0, y - heightAt(x, z)); }, waterTop = (x, z) => Math.max(heightAt(x, z), (z < -28 && z > -90 && x < 60 && waterY(x, z)) || -99, CREEK.level(x, z) ?? -99);
+export function moveCollider(c, x, z) { dropCollider(c); c.x = x; c.z = z; addCollider(c); }
+// water lying about where it should not be (flood.js): its own say about what is underfoot
+export const spill = { surf: null };
 export function dropCollider(c) { colliders.splice(colliders.indexOf(c), 1); for (const l of hash.values()) { const i = l.indexOf(c); if (i >= 0) l.splice(i, 1); } }
 export const onClimb = (x, z) => z < NORTH.gateZ && climbing(x, z);
 export const bermAt = (x, z) => (inGrounds(x, z) || COUNTY.inCounty(x, z) ? null : RACE.inRace(x, z) ? RACE.bermAt(x, z) : z < NORTH.z0 ? VALLEY.bermV(x, z) : z < NORTH.z1 ? northBerm(x, z) : null);
@@ -256,6 +264,7 @@ export function collide(x, z, r, out = [], y) {
       for (const c of list) {
         if (_seen.has(c)) continue; _seen.add(c);
         if (y !== undefined && y > c.top) continue;            // flying over it
+        if (c.kind === 'bush') continue;                       // (you go through those: brush.js, northview.js)
         if (c.soft?.flat || c.bay?.open || c.tree?.down || c.g?.gone) continue;          // (squashed flat, a hole in a wall, a tree lying down, or blown up)
         if (y !== undefined && y < c.low) continue;            // passing under it
         if (c.type === 'circle') {
@@ -394,7 +403,8 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
   for (const z of [F.side + 0.05, 18.05]) near.box(0.12, 1.1, 0.12, '#f1efe8', [F.left - 0.05, 0.55, z]);
 
   // with the fences gone there is nothing to stop you at the back of the neighbours' yards but these: tall hedges, right round
-  const hedge = (x0, z0, x1, z1) => { for (let x = x0; x < x1 - 0.1; x += 12) { const w = Math.min(12, x1 - x); for (let z = z0; z < z1 - 0.1; z += 12) { const q = Math.min(12, z1 - z); far.box(w, 2.5 + R() * 0.3, q, '#4f7a30', [x + w / 2, 1.2, z + q / 2], 0.06); } } boxCollider((x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2, 0, 'bush'); };
+  // (brush.js draws them, two metres at a time, and lets you through. The dice are still thrown, so nothing after them moves)
+  out.hedges = []; const spare = new Parts(), hedge = (x0, z0, x1, z1) => { for (let x = x0; x < x1 - 0.1; x += 12) { const w = Math.min(12, x1 - x); for (let z = z0; z < z1 - 0.1; z += 12) { const q = Math.min(12, z1 - z); spare.box(w, 2.5 + R() * 0.3, q, '#4f7a30', [x + w / 2, 1.2, z + q / 2], 0.06); } } out.hedges.push({ x0, z0, x1, z1 }); };
   hedge(-SX, -28, NORTH.wx0 - 2, -26); hedge(NORTH.wx1 + 2, -28, SX, -26); hedge(-SX - 1.6, -28, -SX, L.curbN - 1); hedge(SX, -28, SX + 1.6, L.curbN - 1);
 
   // the neighbours: houses down our side and across the street, each with its driveway, mailbox and trash cans
@@ -430,7 +440,10 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
   ARENA.init({ circle: circleCollider, box: boxCollider, prop });
   GROUNDS.init({ circle: circleCollider, box: boxCollider }); for (const t of GROUNDS.trees) t.col.tree = t; home(GROUNDS.SHOP);
   COUNTY.init({ circle: circleCollider, box: boxCollider }); for (const t of COUNTY.trees) t.col.tree = t;
-  RACE.init({ circle: circleCollider, box: boxCollider }); for (const c of RACE.cones) prop('cone', c.x, c.z, 0, { cone: c });
+  RACE.init({ circle: circleCollider, box: boxCollider });
+  // nothing grows in the creek, on the corn or under the water tower
+  for (const [l, m] of [[COUNTY.trees, 2.4], [COUNTY.rocks, 1.2], [COUNTY.rails, 1], [GROUNDS.trees, 2.2], [GROUNDS.rocks, 1.2], [GROUNDS.bushes, 0.8], [RACE.trees, 0.9]]) for (let i = l.length; i--;) { const t = l[i]; if (CREEK.clears(t.x, t.z, m) && !taken(t.x, t.z)) continue; if (t.col) dropCollider(t.col); l.splice(i, 1); }
+  for (const c of RACE.cones) prop('cone', c.x, c.z, 0, { cone: c });
 
   // (baked into the street with everything else, but each still knows its own corners, so the tank can knock it over: timber.js)
   out.baked = []; const grown = (t, lists, make) => { const at = lists.map((P) => P.list.length); make(); lists.forEach((P, i) => P.tag(at[i], t)); Object.assign(t, { baked: true, a: 0, bits: [] }); out.baked.push(t); return t; };

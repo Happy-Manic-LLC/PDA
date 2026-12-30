@@ -81,7 +81,9 @@ export function heightA(x, z) { const fx = clamp(x - A.x0, 0, nx - 1.001), fz = 
 export const surfA = (x, z) => (x < 166 && z > 21.4 && z < 30 ? STREETY : DIRTY);
 export const inArena = (x) => x > A.x0;
 // inside: on the floor or in one of the tunnels
-export const placeOf = (x) => (x > DOOR.x1 ? 'stadium' : x > DOOR.x0 ? 'tunnel' : 'arena');
+// (round the outside of the bowl, behind the stands, is outdoors)
+export const inBowl = (x, z, m = 0) => x > S.x - S.a - S.deep - m && x < S.x + S.a + S.deep + m && Math.abs(z - S.z) < S.b + S.deep + m;
+export const placeOf = (x, z = S.z) => (!inBowl(x, z) ? 'arena' : x > DOOR.x1 ? 'stadium' : 'tunnel');
 export const starts = { arena: { x: 172, z: 25.7, yaw: Math.PI / 2 }, stadium: { x: 343, z: 30, yaw: Math.PI / 2 }, tunnel: { x: 343, z: 30, yaw: Math.PI / 2 } };
 
 // ---------------------------------------------------------------- what stands on it
@@ -118,7 +120,10 @@ export function init({ circle, box, prop }) {
   // round the floor: straight sides, and the corners in short pieces
   wall(S.x - S.a, S.z - S.b - 1, S.x + S.a, S.z - S.b - 1); wall(S.x - S.a, S.z + S.b + 1, S.x + S.a, S.z + S.b + 1); wall(S.x + S.a + 1, S.z - S.b, S.x + S.a + 1, S.z + S.b);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (let k = 0; k < 4; k++) { const a = (k + 0.5) / 4 * Math.PI / 2, x = S.x + sx * (S.a - S.r + Math.cos(a) * (S.r + 1)), z = S.z + sz * (S.b - S.r + Math.sin(a) * (S.r + 1)); box(x, z, 1, 2.2, Math.atan2(sz * Math.sin(a), sx * Math.cos(a)), 'wall'); }
-  for (const [x0, x1, z] of tubes) box((x0 + x1) / 2, z, (x1 - x0) / 2, 1.1, 0, 'wall', 2.1); for (const [x, z, a] of boxes) box(x, z, 3.1, 1.25, a, 'machine', 2.7);
+  for (const [x0, x1, z] of tubes) box((x0 + x1) / 2, z, (x1 - x0) / 2, 1.1, 0, 'wall', 2.1);
+  // the back of the stands, from the outside
+  { const o = S.deep, R0 = S.r + o; wall(S.x - S.a + S.r, S.z - S.b - o, S.x + S.a - S.r, S.z - S.b - o); wall(S.x - S.a + S.r, S.z + S.b + o, S.x + S.a - S.r, S.z + S.b + o); wall(S.x + S.a + o, S.z - S.b + S.r, S.x + S.a + o, S.z + S.b - S.r); for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (let k = 0; k < 8; k++) { const a = (k + 0.5) / 8 * Math.PI / 2; box(S.x + sx * (S.a - S.r + Math.cos(a) * R0), S.z + sz * (S.b - S.r + Math.sin(a) * R0), 1, 5.2, Math.atan2(sz * Math.sin(a), sx * Math.cos(a)), 'wall'); } }
+  for (const [x, z, a] of boxes) box(x, z, 3.1, 1.25, a, 'machine', 2.7);
   for (const [x, z] of [[170.5, 17.6], [170.5, 33.8]]) circle(x, z, 1.5, 'wall'); for (const [x, z] of lights) circle(x, z, 0.5, 'machine');
   for (const [x, z] of tyres) prop('tyres', x, z, (x * 7 + z) % 6);
 }

@@ -155,9 +155,9 @@ export function buildNorth(scene, { phone, leafMat, mat, on }) {
     brush = Math.max(0, brush - dt * 3);
     if (d.z > -24 && Math.abs(sw.ax) + Math.abs(sw.az) < 0.01) return;
     const sp = d.speed, ux = sp > 0.3 ? d.vx / sp : 0, uz = sp > 0.3 ? d.vz / sp : 0;
-    for (const b of L.bushes) {
-      if (!b.im || b.wall) continue; const dx = d.x - b.x, dz = d.z - b.z, r = b.s * 1.1 + 0.45, in_ = (d.big ? under(dx, dz, b.s * 0.8) : dx * dx + dz * dz < r * r) && d.y < L.groundN(b.x, b.z) + 1; if (b.flat) continue;
-      if (in_ && sp > 0.8) { const k = d.big ? 1 : Math.exp(-1.5 * dt); d.vx *= k; d.vz *= k; if (!b.shake || b.shake < 0.3) { on.rustle(clamp(sp / 9, 0.25, 1)); fx.leaves(b.x, L.groundN(b.x, b.z) + b.s * 0.8, b.z, d.vx * 0.35, d.vz * 0.35, 6 + sp * 1.6); } b.shake = Math.min(1, 0.3 + sp / 9); b.ux = ux; b.uz = uz; b.in = 1; brush = Math.min(1, sp / 8); if (Math.random() < dt * sp * 2) fx.leaves(d.x, d.y + 0.5, d.z, d.vx * 0.3, d.vz * 0.3, 2); }
+    let thick = false; for (const b of L.bushes) {
+      if (!b.im) continue; const dx = d.x - b.x, dz = d.z - b.z, r = b.s * 1.1 + 0.45, in_ = (d.big ? under(dx, dz, b.s * 0.8) : dx * dx + dz * dz < r * r) && d.y < L.groundN(b.x, b.z) + 1; if (b.flat) continue;
+      if (in_ && sp > 0.8) { const k = d.big || thick ? 1 : Math.exp(-1.2 * dt); thick = true; d.vx *= k; d.vz *= k; if (!b.shake || b.shake < 0.3) { on.rustle(clamp(sp / 9, 0.25, 1)); fx.leaves(b.x, L.groundN(b.x, b.z) + b.s * 0.8, b.z, d.vx * 0.35, d.vz * 0.35, 6 + sp * 1.6); } b.shake = Math.min(1, 0.3 + sp / 9); b.ux = ux; b.uz = uz; b.in = 1; brush = Math.min(1, sp / 8); if (Math.random() < dt * sp * 2) fx.leaves(d.x, d.y + 0.5, d.z, d.vx * 0.3, d.vz * 0.3, 2); }
       if (d.big && in_ && sp > 0.8 && !d.air) { b.flat = 1; b.im.setMatrixAt(b.i, M.compose(pos.set(b.x, L.groundN(b.x, b.z), b.z), q.setFromAxisAngle(UP, b.a), scl.set(b.s * 1.6, b.s * 0.22, b.s * 1.6))); b.im.instanceMatrix.needsUpdate = true; continue; }
       if (b.shake > 0.01) { b.shake *= Math.exp(-(in_ ? 0.5 : 2.3) * dt); const w = Math.sin(uTime.value * 27 + b.a) * b.shake, l = (in_ ? 0.45 : 0) * b.shake + w * 0.24; b.im.setMatrixAt(b.i, M.compose(pos.set(b.x, L.groundN(b.x, b.z), b.z), q.setFromAxisAngle(ax.set(b.uz, 0, -b.ux), l).multiply(q2.setFromAxisAngle(UP, b.a)), scl.set(b.s * 1.25 * (1 + w * 0.05), b.s * 1.25 * (1 - (in_ ? 0.25 : 0) * b.shake), b.s * 1.25))); b.im.instanceMatrix.needsUpdate = true; }
     }
@@ -183,7 +183,7 @@ export function buildNorth(scene, { phone, leafMat, mat, on }) {
     const x = cam.position.x, z = cam.position.z; let next = null, nd = 1e9;
     for (const ch of chunks) {
       const dx = Math.max(0, Math.abs(ch.cx - x) - CELL / 2), dz = Math.max(0, Math.abs(ch.cz - z) - CELL / 2), q = Math.hypot(dx, dz); ch.group.visible = q < far + 4;
-      if (ch.hi) { ch.hi.visible = q < HI; ch.lo.visible = !ch.hi.visible; } for (const m of ch.fine) m.visible = q < MID; for (const m of ch.coarse) m.visible = q >= MID; if (!ch.state && q < Math.min(far + 14, 100) && q < nd) { nd = q; next = ch; }
+      if (ch.hi) { ch.hi.visible = q < HI; ch.lo.visible = !ch.hi.visible; } for (const m of ch.fine) m.visible = q < MID; for (const m of ch.coarse) m.visible = q >= MID; if (!ch.state && q < far + 14 && q < nd) { nd = q; next = ch; }
     }
     if (next && jobs.length < 3) make(next);
     if (!quarryBuilt && d.z < -88) jobs.push([null, buildQuarry]), quarryBuilt = true;

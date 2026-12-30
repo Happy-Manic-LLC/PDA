@@ -1,0 +1,3 @@
+Chickens, cows and the bull, cut from a licensed sound library: short WAV files, played through js/kart/sfx.js.
+Before the game is released: confirm that the library's licence covers use in a published game.
+The bull's hooves, the rustle of the corn and the reversing beep are made in code.

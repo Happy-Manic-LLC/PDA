@@ -7,9 +7,12 @@ export const AT = { x: -60, y: -22, z: -392 };
 const here = (p) => ({ ...p, x: p.x + AT.x, z: p.z + AT.z });
 export const X0 = A.A.x0 + AT.x, NORTHWARD = -296;                       // its land begins right of X0, at the foot of the ridge
 export const inArena = (x, z) => x > X0 && z < NORTHWARD;
+// all of it, corner to corner, in the world's own metres, and how far outside that a point is (0 = standing in it). Whoever switches
+// things on and off measures from here: the stadium goes on a long way past where the valley stops
+export const LAND = { x0: X0, x1: A.A.x1 + AT.x, z0: A.A.z0 + AT.z, z1: NORTHWARD }, gap = (x, z) => Math.hypot(Math.max(LAND.x0 - x, 0, x - LAND.x1), Math.max(LAND.z0 - z, 0, z - LAND.z1));
 export const heightA = (x, z) => AT.y + A.heightA(x - AT.x, z - AT.z), surfA = () => A.DIRTY;
 // on the floor, in one of the tunnels, or on the course outside
-export const placeOf = (x) => A.placeOf(x - AT.x);
+export const placeOf = (x, z) => A.placeOf(x - AT.x, z === undefined ? undefined : z - AT.z), inBowl = (x, z, m) => A.inBowl(x - AT.x, z - AT.z, m);
 export const DOOR = { ...A.DOOR, x0: A.DOOR.x0 + AT.x, x1: A.DOOR.x1 + AT.x }, DOORS = A.DOORS.map((d) => ({ ...d, z: d.z + AT.z }));
 export const lap = A.lap.map(here), gates = A.gates.map(here), line = here(A.line), cars = A.cars.map(here), jumps = A.jumps.map(here);
 export const starts = Object.fromEntries(Object.entries(A.starts).map(([k, v]) => [k, here(v)]));

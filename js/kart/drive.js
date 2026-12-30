@@ -167,8 +167,8 @@ export function createDrive(T, world, on = {}) {
     for (const o of [FRONT, REAR]) {
       const list = world.collide(s.x + fx * o, s.z + fz * o, R_KART, hits, s.y + Math.sin(s.pitch) * o);
       for (const c of list) {
+        const vn = s.vx * c.nx + s.vz * c.nz; if (c.c?.g && on.ram?.(c.c.g, c, s)) { s.hv += Math.min(0.4, -vn * 0.03); continue; }          // (it went through it)
         s.x += c.nx * c.depth; s.z += c.nz * c.depth;
-        const vn = s.vx * c.nx + s.vz * c.nz;
         if (vn < 0) {
           const e = c.kind === 'bush' ? 0.05 : c.kind === 'pool' ? 0.75 : 0.35;
           s.vx -= (1 + e) * vn * c.nx; s.vz -= (1 + e) * vn * c.nz;

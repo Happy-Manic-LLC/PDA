@@ -1,7 +1,7 @@
 // Go-kart test: keyboard (arrows or WASD, Space = handbrake), a game controller, and thumbs: the left thumb steers from
 // wherever it lands, the right side has gas, brake and handbrake. (In the tank the left thumb does all the driving, and the right side
 // aims: drag anywhere on it, or on the FIRE and GUN buttons while you hold them. With a mouse the gun follows the pointer.) Whatever is pushing hardest wins.
-export function buildInput({ onCamera, onReset, onPanel, onMute, onMap, onEngine, onSoda, onSkip, onSwap, onRear, onShow, onDrop, onFirst, onRebuild, film = null, radio = false }) {
+export function buildInput({ onCamera, onReset, onPanel, onMute, onMap, onEngine, onSoda, onSkip, onSwap, onRear, onShow, onDrop, onFirst, onRebuild, onMenu, film = null, radio = false }) {
   const inp = { steer: 0, gas: 0, brake: 0, hand: false, turbo: false, horn: false, look: false, tank: false, fire: false, mg: false, aim: {}, pad: false, touch: false, script: null };
   let kSteer = 0;
   // a key is all or nothing, a steering wheel is not: a tap turns it a little, holding it winds it on, letting go snaps it back
@@ -17,7 +17,7 @@ export function buildInput({ onCamera, onReset, onPanel, onMute, onMap, onEngine
     first(); keys.add(e.code); if (e.repeat) return;
     // (the camcorder is out: P or ENTER takes the picture, held down it films; Z zooms)
     if (film?.on && (e.code === 'KeyP' || e.code === 'Enter')) { film.down(); return; } if (film?.on && e.code === 'KeyZ') { film.zoom(); return; }
-    if (e.code === 'KeyC') onCamera(); else if (e.code === 'KeyR') onRebuild?.(); else if (e.code === 'KeyM') onMap?.(); else if (e.code === 'Escape') onMap?.(true); else if (e.code === 'KeyU') onMute(); else if (e.code === 'KeyT') onReset(); else if (e.code === 'KeyE') onEngine(); else if (e.code === 'KeyX') onSoda(); else if (e.code === 'KeyN') onSkip(); else if (e.code === 'KeyV') onSwap(); else if (e.code === 'KeyF') { if (!inp.tank) onRear(); } else if (e.code === 'KeyK') onShow(); else if (e.code === 'KeyB') onDrop?.();
+    if (e.code === 'KeyC') onCamera(); else if (e.code === 'KeyR') onRebuild?.(); else if (e.code === 'KeyM') onMap?.(); else if (e.code === 'Escape') onMenu?.('Escape'); else if (/^Digit[1-8]$/.test(e.code)) onMenu?.(e.code); else if (e.code === 'KeyU') onMute(); else if (e.code === 'KeyT') onReset(); else if (e.code === 'KeyE') onEngine(); else if (e.code === 'KeyX') onSoda(); else if (e.code === 'KeyN') onSkip(); else if (e.code === 'KeyV') onSwap(); else if (e.code === 'KeyF') { if (!inp.tank) onRear(); } else if (e.code === 'KeyK') onShow(); else if (e.code === 'KeyB') onDrop?.();
   });
   addEventListener('keyup', (e) => { keys.delete(e.code); if (e.code === 'KeyP' || e.code === 'Enter') film?.up(); }); addEventListener('blur', () => keys.clear());
   addEventListener('pointerdown', first);

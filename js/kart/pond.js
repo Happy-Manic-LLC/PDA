@@ -2,6 +2,7 @@
 // any point in the woods. dam.js moves the water and draws it; world.js asks here what is under a wheel; the vehicles ask how
 // deep they are in.
 import { N, creek, creekDist, creekY, groundN } from './north.js';
+import * as CREEK from './creek.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), sst = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 
@@ -31,19 +32,21 @@ export const inside = (x, z) => x > G.x0 && x < G.x0 + (G.nx - 1) * G.st && z > 
 // how deep the pond is here (0 = dry, or not reached by it)
 export function wet(x, z) { if (!inside(x, z)) return 0; const f = fill[Math.round((z - G.z0) / G.st) * G.nx + Math.round((x - G.x0) / G.st)]; return P.level > f ? Math.max(0, P.level - groundN(x, z)) : 0; }
 // the top of whatever water is here, pond or creek; null = none
-export function waterY(x, z) { if (wet(x, z) > 0.02) return P.level; if (x > -58 && x < 54 && z > -86 && z < -30 && creekDist(x, z) < 2) { const y = creekY(x, z); if (y > groundN(x, z) + 0.05) return y; } return null; }
+export function waterY(x, z) { if (x < -59 || x > 57) return CREEK.level(x, z); if (wet(x, z) > 0.02) return P.level; if (x > -58 && x < 54 && z > -86 && z < -30 && creekDist(x, z) < 2) { const y = creekY(x, z); if (y > groundN(x, z) + 0.05) return y; } return null; }
 // a kart is mostly tyres and hope: past about 0.6 m it stops touching the bottom
 export const DRAFT = 0.45, DEEP = 0.6;
 export function afloat(x, z, ground) { const w = wet(x, z); if (w < 0.5) return ground; return ground + (P.level - DRAFT + 0.018 * Math.sin(P.time * 2.3 + x * 0.6) - ground) * sst(0.5, 0.72, w); }
 export const levelOf = (stage, rise = 1) => LOW + RISE[stage] * rise;
 
 // ---------------------------------------------------------------- the burst: a wave that runs down the creek from the gap
-export const wave = { on: false, s: 0, t: 0, amp: 0, power: 0 }, S0 = AT * 0.9;
+// (it goes on past the woods, all the way to the river: s runs on along creek.js's west half)
+export const wave = { on: false, s: 0, t: 0, amp: 0, power: 0 }, S0 = AT * 0.9, LAST = CREEK.west[CREEK.west.length - 1].s; CREEK.wave.from = creek[creek.length - 1].s;
 export const hump = (s) => { if (!wave.on) return 0; const q = s - wave.s; return wave.amp * (q > 0 ? Math.exp(-q * q / 1.6) : Math.exp(q / 6.5)); };
 // which way the water is pulling at x, z, and how hard (metres a second, a second)
 const pull = { x: 0, z: 0, k: 0 };
 export function current(x, z) {
-  pull.k = 0; if (!wave.on || x > 48 || z < -90 || z > -28 || x < -60) return pull;
+  pull.k = 0; if (wave.on && x < -59) { const q = CREEK.at(x, z); if (q.d < q.w + 1.4 && q.id === 1) { const h = hump(q.s + CREEK.wave.from); if (h > 0.05) { pull.x = q.tx; pull.z = q.tz; pull.k = 30 * h; } } return pull; }
+  if (!wave.on || x > 48 || z < -90 || z > -28 || x < -60) return pull;
   if (wave.t < 4.2 && wet(x, z) > 0.06) { const p = line(0, 0.5), dx = p.x - x, dz = p.z - z, l = Math.hypot(dx, dz) || 1; pull.x = dx / l; pull.z = dz / l; pull.k = 9 * clamp(1.25 - l / 24) * sst(4.2, 2.6, wave.t); return pull; }
   if (creekDist(x, z) < 3.2) { let b = 9e9, q = null; for (let i = AT - 2; i < creek.length; i += 2) { const c = creek[i], e = (c.x - x) ** 2 + (c.z - z) ** 2; if (e < b) { b = e; q = c; } } if (!q || q.s < S0 - 2) return pull; const h = hump(q.s); if (h > 0.05) { pull.x = q.tx; pull.z = q.tz; pull.k = 30 * h; } }
   return pull;

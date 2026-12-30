@@ -71,7 +71,6 @@ export function init({ circle, box }) {
   for (let k = 0; k < 300 && rocks.length < 34; k++) { const x = V.x0 + 6 + R() * 180, z = -262 - R() * 190, s = 0.45 + R() * 0.6; if (roadDist(x, z) < HWY + 1.6 + s || open(x, z) || (x > 74 && z < -340) || (bermV(x, z)?.h || 0) > 0.01 || taken.some((t) => (t.x - x) ** 2 + (t.z - z) ** 2 < 5) || keepOff(x, z, 1) || off(x, z) < 2 + s) continue; rocks.push({ x, z, s, a: R() * 6.28, sq: 0.6 + R() * 0.35, c: R() }); circle(x, z, s * 0.86, 'rock'); }
   // the edges: up on the far hills, along the top beyond the quarry, and beside the arch; and the stand, from behind
   const wall = (x0, z0, x1, z1, kind = 'bush') => box((x0 + x1) / 2, (z0 + z1) / 2, Math.max(0.6, Math.abs(x1 - x0) / 2), Math.max(0.6, Math.abs(z1 - z0) / 2), 0, kind);
-  // (with a gap where the county road comes in, and where it goes out)
-  const gapped = (x, z0, z1) => { let a = null; for (let z = z0; z <= z1; z += 1) { const open1 = off(x, z) < 2.6 || z + 1 > z1; if (!open1 && a === null) a = z; if (open1 && a !== null) { wall(x, a, x, z); a = null; } } };
-  gapped(V.x0 + 1.5, V.z0, V.z1); wall(V.x0, V.z0 + 2, X0, V.z0 + 2); wall(N.x1 - 1.5, V.z1, X0, V.z1); gapped(X0 - 1.5, arch.z + 5.7, V.z1); wall(X0 - 1.5, V.z0, X0 - 1.5, arch.z - 5.5); wall(154 - 15.5 + AT.x, -14 - 26.5 + AT.z, 154 + AT.x, -14 + 26.5 + AT.z, 'wall');
+  // (only the far one: on the other three sides the county goes on)
+  wall(V.x0, V.z0 + 2, X0, V.z0 + 2, 'thicket'); wall(154 - 15.5 + AT.x, -14 - 26.5 + AT.z, 154 + AT.x, -14 + 26.5 + AT.z, 'wall');
 }

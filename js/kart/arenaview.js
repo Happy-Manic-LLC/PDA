@@ -4,7 +4,7 @@
 // drawn when you are near enough to see it.
 import * as THREE from 'three';
 import { Parts, place, canvasTex, rng } from './mesh.js';
-import { AT } from './bowl.js';
+import { AT, gap, inBowl } from './bowl.js';
 import { A, S, DOORS, DOOR, YARD, HW, lap, line, jumps, bank, cars, tubes, boxes, stands, lights, heightA, laneDist } from './arena.js';
 import { drawTop, pic, BRANDS } from './caps.js';
 
@@ -24,7 +24,7 @@ export function paintCrowd(g, W, R) {
 }
 
 export function buildArena(scene, { phone, mat }) {
-  const root = new THREE.Group(), outdoor = new THREE.Group(), indoor = new THREE.Group(), tunnel = new THREE.Group(), front = new THREE.Group(); root.add(outdoor, indoor, tunnel, front); root.position.set(AT.x, AT.y, AT.z); scene.add(root);           // (everything below is in the grounds' own metres)
+  const root = new THREE.Group(), outdoor = new THREE.Group(), indoor = new THREE.Group(), tunnel = new THREE.Group(), front = new THREE.Group(), shell = new THREE.Group(); root.add(outdoor, indoor, tunnel, front, shell); root.position.set(AT.x, AT.y, AT.z); scene.add(root);           // (everything below is in the grounds' own metres)
   const R = rng(777), jobs = [], tick = [], keep = {}, V = new THREE.Vector3(), Q = phone ? 0.5 : 1, tex = (w, h, f, o) => canvasTex(Math.round(w * Q), Math.round(h * Q), (g) => { g.scale(Q, Q); f(g, w, h); }, o);
   const lam = (o) => new THREE.MeshLambertMaterial(o), bas = (o) => new THREE.MeshBasicMaterial(o), still = (g, m, to, { cast = false, receive = true } = {}) => { const q = new THREE.Mesh(g, m); q.castShadow = cast; q.receiveShadow = receive; to.add(q); return q; };
   // a sheet of quads: [a, b, c, d] corners (going round), each with its picture's corners [u0, v0, u1, v1]
@@ -120,6 +120,11 @@ export function buildArena(scene, { phone, mat }) {
     // the ribbon boards, and a strip of high windows with the evening in them
     const led = sheet(); for (const k of [0, 1]) wall(led, LV[k].to - 1.3, LV[k].y1 + 0.3, LV[k].to - 1.3, LV[k].y1 + 1.7, (a, b) => [b[4] / 44, 0, a[4] / 44, 1]); still(led.bake(), keep.led, indoor, { receive: false });
     const win = sheet(); for (let i = 0; i < ring.length - 1; i++) if (i % 3) { const a = ring[i], b = ring[i + 1], P = (p, q, t, y) => [p[0] + (q[0] - p[0]) * t + (p[2] + (q[2] - p[2]) * t) * 39, y, p[1] + (q[1] - p[1]) * t + (p[3] + (q[3] - p[3]) * t) * 39]; win.quad(P(b, a, 0.12, 36), P(b, a, 0.88, 36), P(b, a, 0.88, 40), P(b, a, 0.12, 40)); } still(win.bake(), bas({ color: '#f7cf9a', side: THREE.DoubleSide, fog: false }), indoor, { receive: false });
+  });
+  // from the outside: tall concrete panels right round the back of the stands, and the top of the roof (there is only sky and hill up there to see it from)
+  jobs.push(() => {
+    const ring = ringAt(40), sh = sheet(); for (let i = 0; i < ring.length - 1; i++) { const a = ring[i], b = ring[i + 1]; if (a[2] < -0.99 && b[2] < -0.99) continue; const P = (p, y, d = 40) => [p[0] + p[2] * d, y, p[1] + p[3] * d], q = i % 2 ? 0.5 : 0.47; sh.quad(P(a, -3), P(b, -3), P(b, 11), P(a, 11), [0, 0, 1, 1], [q * 0.86, q * 0.8, q * 0.78]); sh.quad(P(a, 11), P(b, 11), P(b, S.roof + 0.9), P(a, S.roof + 0.9), [0, 0, 1, 1], [q * 1.12, q, q * 0.95]); sh.quad(P(a, 30, 40.12), P(b, 30, 40.12), P(b, 32, 40.12), P(a, 32, 40.12), [0, 0, 1, 1], [0.62, 0.1, 0.09]); }
+    still(sh.bake(), lam({ vertexColors: true, side: THREE.DoubleSide }), shell, { receive: false }); const g = new THREE.PlaneGeometry(2 * (S.a + 40), 2 * (S.b + 40)); g.rotateX(-Math.PI / 2); g.translate(S.x, S.roof + 0.95, S.z); still(g, lam({ color: '#5d6470' }), shell, { receive: false });
   });
   LV.forEach((L, k) => jobs.push(() => { const ring = ringAt((L.from + L.to) / 2), s = { slope: sheet(), people: sheet() }; tiers(ring, { ...L, dark: [1, 0.86, 0.7][k] }, s, k ? null : door); still(s.slope.bake(), keep.crowd, indoor, { receive: false }); still(s.people.bake(), keep.people, indoor, { receive: false }); }));
   jobs.push(() => {
@@ -223,8 +228,8 @@ export function buildArena(scene, { phone, mat }) {
   api.finish = async () => { await load; while (jobs.length) work(); };
   api.update = (dt, d, cam, far) => {
     // (made a piece at a time: slowly while you are at home, one a frame once you are heading there)
-    const p = cam.position, off = (p.z > (p.x > 110 ? (phone ? -110 : -20) : p.x < -96 ? -90 : -170) || p.x > 330 || p.x < (phone ? -110 : -230)), x = off ? -999 : cam.position.x - AT.x, near = (d.z < -178 && d.x > -240) || (d.x > 150 && d.x < 210 && d.z < -20), inside = x > DOOR.x1 - 1; wait += dt; if (ready && jobs.length && (near || wait > (started ? 0.25 : 5))) { wait = 0; started = true; work(); if (d.z < -236) { for (let k = 0; k < 4 && jobs.length; k++) work(); } }
-    root.visible = !off; front.visible = !off && x < DOOR.x0 + 4; outdoor.visible = !off && x < DOOR.x1 + 14; tunnel.visible = x > 215; indoor.visible = x > DOOR.x0 - 45; if (inside && x > DOOR.x1 + 14) outdoor.visible = false;
+    const p = cam.position, off = gap(p.x, p.z) > (phone ? 90 : 150) && (p.z > (p.x > 110 ? (phone ? -110 : -20) : p.x < -96 ? -90 : -170) || p.x < (phone ? -110 : -230) || gap(p.x, p.z) > (phone ? 330 : 430)), x = off ? -999 : cam.position.x - AT.x, near = (d.z < -178 && d.x > -240) || (d.x > 150 && d.x < 210 && d.z < -20), bowl = !off && inBowl(p.x, p.z), inside = bowl && x > DOOR.x1 - 1; wait += dt; if (ready && jobs.length && (near || wait > (started ? 0.25 : 5))) { wait = 0; started = true; work(); if (d.z < -236) { for (let k = 0; k < 4 && jobs.length; k++) work(); } }
+    root.visible = !off; shell.visible = !off && !bowl; front.visible = !off && (!bowl || x < DOOR.x0 + 4); outdoor.visible = !off && !(inside && x > DOOR.x1 + 14); tunnel.visible = x > 215 && (bowl || x < DOOR.x0); indoor.visible = bowl || (x > DOOR.x0 - 45 && x < DOOR.x0);
     if (off) return; joy.uTime.value += dt; api.cheer = Math.max(0, api.cheer - dt * 0.45); joy.uJoy.value += (Math.min(1, api.cheer) - joy.uJoy.value) * Math.min(1, dt * 5); if (tx.led) tx.led.offset.x = (tx.led.offset.x + dt * 0.035) % 1; for (const f of tick) f(dt);
   };
   return api;

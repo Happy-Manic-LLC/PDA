@@ -20,7 +20,7 @@ function dogShapes() {                                                       // 
   return Object.fromEntries(Object.entries({ body, head, jaw, leg, tail }).map(([k, p]) => [k, p.bake()]));
 }
 // a cat, in this one's colours: standing, sitting and folded up like a loaf are three different bodies with one head
-function catShapes({ a: A, b: B, w: W }) {
+export function catShapes({ a: A, b: B, w: W }) {
   const stand = new Parts(), sit = new Parts(), loaf = new Parts(), head = new Parts(), leg = new Parts(), tail = new Parts();
   oval(stand, A, 0, 0, 0, 0.075, 0.08, 0.2); oval(stand, A, 0, 0.015, 0.12, 0.07, 0.08, 0.09); oval(stand, W, 0, -0.035, 0.06, 0.055, 0.055, 0.15); for (let k = 0; k < 4; k++) oval(stand, B, 0, 0.045, -0.12 + k * 0.07, 0.062, 0.042, 0.015); stand.cyl(0.045, 0.06, 0.1, A, [0, 0.05, 0.19, 0.7, 0, 0], 8);
   oval(sit, A, 0, 0.12, -0.06, 0.095, 0.12, 0.12); oval(sit, A, 0, 0.22, 0.0, 0.07, 0.14, 0.075, 0.15); oval(sit, W, 0, 0.21, 0.045, 0.048, 0.11, 0.045); for (const [y, z, rx, rz] of [[0.15, -0.095, 0.07, 0.08], [0.2, -0.07, 0.055, 0.07], [0.27, -0.02, 0.05, 0.052]]) oval(sit, B, 0, y, z, rx, 0.012, rz); for (const s of [-1, 1]) { sit.cyl(0.022, 0.02, 0.2, W, [s * 0.035, 0.1, 0.075], 6); oval(sit, W, s * 0.035, 0.018, 0.095, 0.024, 0.018, 0.035); oval(sit, A, s * 0.085, 0.07, -0.02, 0.035, 0.065, 0.085); oval(sit, W, s * 0.085, 0.02, 0.06, 0.024, 0.018, 0.045); }

@@ -4,7 +4,7 @@
     "The go-kart run: the smash list's dares and what the cap writer says. Edit this file and refresh the page; adding a dare never needs a code change.",
     "A dare: id (its own name), area (yard, street, woods, quarry, raceway, stadium, county, grounds or anywhere: each list comes from more than one), cap (what is printed in the cap, a slash is a line break: up to 3 lines of 9 characters prints big, up to 4 lines of 13 prints small), list (the short form on the checklist), on (what counts, see below), n (how many, 1 if left out).",
     "how: count (the usual), most (one go has to reach n: a speed, a time in the air), add (seconds that add up to n), each (n different ones). turbo: true = only with the turbo on.",
-    "on: smash:gnome smash:flamingo smash:mailbox smash:can smash:picket smash:chair smash:ball smash:ladder smash:gate smash:sapling smash:stone smash:fence (wooden) smash:link (the quarry's), deer (hitting one), bear (outrunning it), bear:bowled, squirrel (a near miss), laundry (a thing off the line), swing, hit:pool hit:truck hit:conveyor, over:creek over:pond over:shed (in the air), jump:yard jump:log jump:quarry jump:small, berm (any), berm:big left, top (the top of a hill climb), pile (a gravel pile), in:creek in:pond, mud (how dirty the kart is, 0 to 1), air (seconds), speed (mph), speed:street, drift drift:street drift:clearing (seconds), cap, gold, combo (the multiplier), soda, blow (overheating the engine), car (one crushed or worse), flat (one flattened), bus:flat, rv:burst, rv:through, hubcap (driving over one), dam (breaking the beavers' dam), pond:cross (driving across their pond once the dam is at its biggest), and at THE BOTTLENECK race:gold, race:medal (1 bronze, 2 silver, 3 gold, how: most), race:lap, race:beat (the DIOKO ghost), race:wall (seconds in one wall ride, how: most), race:slalom (clean), race:drift (points in one drift zone, how: most). needs: kart = it only turns up when you set out in the go-kart. needs: truck = it only turns up when you set out in the monster truck.",
+    "on: smash:gnome smash:flamingo smash:mailbox smash:can smash:picket smash:chair smash:ball smash:ladder smash:gate smash:sapling smash:stone smash:fence (wooden) smash:link (the quarry's), deer (hitting one), bear (outrunning it), bear:bowled, squirrel (a near miss), laundry (a thing off the line), swing, hit:pool hit:truck hit:conveyor, over:creek over:pond over:shed (in the air), jump:yard jump:log jump:quarry jump:small, berm (any), berm:big left, top (the top of a hill climb), pile (a gravel pile), in:creek in:pond, mud (how dirty the kart is, 0 to 1), air (seconds), speed (mph), speed:street, drift drift:street drift:clearing (seconds), cap, gold, combo (the multiplier), soda, blow (overheating the engine), car (one crushed or worse), flat (one flattened), bus:flat, rv:burst, rv:through, hubcap (driving over one), dam (breaking the beavers' dam), pond:cross (driving across their pond once the dam is at its biggest), tower (the town's water tower comes down), mill (a wind turbine), mill:blade, circle (a crop circle), bull (outrunning it), hen (a chicken out of the way), and at THE BOTTLENECK race:gold, race:medal (1 bronze, 2 silver, 3 gold, how: most), race:lap, race:beat (the DIOKO ghost), race:wall (seconds in one wall ride, how: most), race:slalom (clean), race:drift (points in one drift zone, how: most). needs: kart = it only turns up when you set out in the go-kart. needs: truck = it only turns up when you set out in the monster truck.",
     "lines: what the cap writer says at certain moments. first = before the very first run, done = all three dares finished, missed = you did not make it home, gold = the first gold cap. houses: what is shouted when the truck goes into a house (in), out the other side (through) and when most of the roof is down (down), as big line, small line, for the neighbours' (theirs) and your own (ours). A dare can listen for: house. bear: what is shouted when it turns up (under BEAR!) and when it catches you (big line, small line)."
   ],
   "bear": { "seen": "DRIVE.", "caught": ["MAULED", "A LITTLE"] },
@@ -199,8 +199,32 @@
     "REBUILD fixes everything. I asked if it works on people. MANAGEMENT laughed. - ME",
     "The fence was there to keep you out. The fence was wrong. - ME",
     "KARTS ONLY was a suggestion. MANAGEMENT says it was a rule. MANAGEMENT says a lot of things. - ME",
-    "Every fence you go through, I have to fill out a form. I have so many forms. - ME"
+    "Every fence you go through, I have to fill out a form. I have so many forms. - ME",
+    "The water tower held a whole town's water. Now it holds a whole town's opinion of you. - ME",
+    "The creek goes all the way to the lake now. MANAGEMENT says it always did. - ME",
+    "Wind turbines make power from nothing. Like me, from complaints. - ME",
+    "You jumped off the bridge into the creek. On purpose. In a go-kart. - ME",
+    "The bushes were never walls. Some of us take longer to learn that. - ME",
+    "The bull has worked here longer than me. It has a better parking spot. - ME",
+    "You made a crop circle. The farmer thinks it was aliens. Let him. - ME",
+    "The cat chases the chickens. The chickens chase the cat. Nobody wins. It's like working here. - ME",
+    "MANAGEMENT asked me to count the chickens. They kept moving. I counted nine. Or twelve. - ME",
+    "Hold to reverse. It works for vehicles. Not for decisions. - ME"
   ],
+  "_country": "Shouted out in the country, as [big, small]: leg (one leg of the water tower gone), tipping (it is coming down), tower (down), mill (a wind turbine hit twice), milled (one down), circle (a crop circle), bull (it charges), outrun (you got away), butt (it hit the tank), tossed (it hit the kart), bullup (the tornado has it).",
+  "country": {
+    "leg": [["IT LEANS NOW","ONE MORE ON THAT SIDE"],["WOBBLY","SO AM I. DO THE NEXT ONE."]],
+    "tipping": [["IT'S GOING","MOVE. I MEAN IT. PLEASE."],["TIMBER","IT'S STEEL. STILL. MOVE."]],
+    "tower": [["WATER TOWER","THE WHOLE TOWN WAS THIRSTY ANYWAY. SORRY."],["WATER TOWER","PLEASANT FALLS. IT SURE DID."]],
+    "mill": [["IT FELT THAT","TWO MORE, BULLY"]],
+    "milled": [["WIND TURBINE","IT WAS SAVING THE PLANET. SORRY."],["NO MORE WIND","YOU KILLED THE WIND. HAPPY?"]],
+    "circle": [["CROP CIRCLE","ROUND. FOR ONCE. SORRY."],["CROP CIRCLE","THE ALIENS WANT CREDIT."]],
+    "bull": [["THE BULL!","YOU LOOKED AT IT. IDIOT. SORRY. DRIVE."],["THE BULL!","IT HAS SEEN YOUR DRIVING."]],
+    "outrun": [["OUTRAN THE BULL","IT WAS TIRED. YOU'RE STILL SLOW."]],
+    "butt": [["BONK","IT'S RETHINKING THINGS. TRY IT."]],
+    "tossed": [["BULLIED","THAT'S THE WORD FOR IT. SORRY."],["TOSSED","LIKE A SALAD. A BAD SALAD."]],
+    "bullup": [["THE BULL IS FLYING","IT WILL REMEMBER THIS"]]
+  },
   "_map": "The paper map (M). run: when you tap a place while on a run. unseen: the stadium, before you have ever been there. look: the barn. none: a place with a best score, before you have one. place: anywhere else.",
   "map": {
     "run": "YOU'RE ON A RUN, CHEATER. DRIVE THERE. SORRY.",
@@ -312,6 +336,9 @@
     { "id": "racegold", "area": "raceway", "cap": "GOLD AT / THE / BOTTLE- / NECK.", "list": "GOLD AT THE BOTTLENECK", "on": "race:gold", "needs": "kart" },
     { "id": "raceghost", "area": "raceway", "cap": "BEAT THE / DIOKO / GHOST. HE / CHEATS. SORRY.", "list": "BEAT THE DIOKO GHOST", "on": "race:beat", "needs": "kart" },
     { "id": "racewall", "area": "raceway", "cap": "WALL RIDE / FOR 2 / SECONDS. NOT / 1. 2.", "list": "WALL RIDE FOR 2 SECONDS", "on": "race:wall", "how": "most", "n": 2, "needs": "kart" },
-    { "id": "raceslalom", "area": "raceway", "cap": "CLEAN / SLALOM. THE / CONES HAVE / FAMILIES.", "list": "CLEAN SLALOM", "on": "race:slalom", "needs": "kart" }
+    { "id": "raceslalom", "area": "raceway", "cap": "CLEAN / SLALOM. THE / CONES HAVE / FAMILIES.", "list": "CLEAN SLALOM", "on": "race:slalom", "needs": "kart" },
+    { "id": "watertower", "area": "county", "cap": "TOPPLE / THE WATER / TOWER.", "list": "TOPPLE THE WATER TOWER", "on": "tower", "needs": "truck" },
+    { "id": "cropcircle", "area": "county", "cap": "MAKE / A CROP / CIRCLE.", "list": "MAKE A CROP CIRCLE", "on": "circle" },
+    { "id": "outrunbull", "area": "county", "cap": "OUTRUN / THE BULL.", "list": "OUTRUN THE BULL", "on": "bull" }
   ]
 }

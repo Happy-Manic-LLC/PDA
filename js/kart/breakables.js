@@ -1,6 +1,6 @@
 // Go-kart test: the fences and gates that used to be the edges of separate maps. THE BOTTLENECK's chain-link, its tyre walls, boards,
 // pit barriers and the fences in front of the stands, both its gates, and the gate of the PROVING GROUNDS. The truck and the tank go
-// through them, a shell blows a piece out, a tornado takes them, and the kart only bends the wire and bounces off.
+// through them, a shell blows a piece out, a tornado takes them, and the kart goes through as well, only slower.
 // Each piece is one collider (raceway.js: c.g = { kind: 'brk', t, ... }) and one drawn piece here. A piece that breaks is hidden, and
 // loose bits of it are thrown from a small pool. The wire round the proving grounds is groundsview.js's own (tear, lean).
 import * as THREE from 'three';
@@ -95,17 +95,27 @@ export function buildBreakables(scene, { phone, fx, grounds, on }) {
     else if (g.t === 'boards') for (const e of [0, 1]) { const q = 0.25 + e * 0.5; Q.setFromAxisAngle(UP, g.yaw); const o = toss(halfP, g.ax + (g.bx - g.ax) * q, y + 0.5, g.az + (g.bz - g.az) * q, Q, vx * (0.5 + Math.random() * 0.6) + side(0.7), up * (0.7 + Math.random() * 0.7), vz * (0.5 + Math.random() * 0.6) + side(0.7), { spin: 7 }); if (o) { halfP.u.setXYZW(o.i, g.u[0] + e * 0.125, g.u[1] + (1 - e) * 0.125, g.u[2], 0.125); halfP.u.needsUpdate = true; } fx.plaster?.(g.x, g.z, vx * 0.4, vz * 0.4, 3, false); }
     else if (g.t === 'pit') { Q.setFromAxisAngle(UP, Math.atan2(g.bx - g.ax, g.bz - g.az)); toss(blockP, g.x, y + 0.4, g.z, Q, vx * (0.7 + Math.random() * 0.5) + side(0.8), up, vz * (0.7 + Math.random() * 0.5) + side(0.8), { color: g.color, spin: 6 }); }
     else if (g.t === 'front') for (let k = 0; k < 6; k++) { const q = (k + 0.5) / 6; Q.setFromAxisAngle(UP, Math.atan2(-(g.bz - g.az), g.bx - g.ax)); toss(plankP, g.ax + (g.bx - g.ax) * q, y + 0.5, g.az + (g.bz - g.az) * q, Q, vx * (0.4 + Math.random() * 0.8) + side(0.8), up * (0.5 + Math.random()), vz * (0.4 + Math.random() * 0.8) + side(0.8), { color: k % 2 ? '#c3201c' : '#f4efe0', spin: 9 }); }
-    else if (g.t === 'chain' && g.chain) { const o = g.chain, way = Math.sign(vx * o.ox + vz * o.oz) || 1; for (const i of [g.k, g.k + 1]) { const both = (i === 0 || o.l[i - 1].gone) && (i === o.n || o.l[i].gone); o.held[i] = 1; o.to[i] = way * (both ? 4.5 : 1.5); o.v[i] += way * 4; } o.live = true; wired(o); if (s && how === 'ram') drag(s); }
+    else if (g.t === 'chain' && g.chain) { const o = g.chain, way = Math.sign(vx * o.ox + vz * o.oz) || 1; for (const i of [g.k, g.k + 1]) { const both = (i === 0 || o.l[i - 1].gone) && (i === o.n || o.l[i].gone); o.held[i] = 1; o.to[i] = way * (both ? 4.5 : 1.5); o.v[i] += way * 4; } o.live = true; wired(o); if (s?.big && how === 'ram') drag(s); }
     else if (g.t === 'boom') g.go?.(s, v);
     if (!st.said && s && how !== 'gale' && on.kart(s)) { st.said = true; on.said(s); paint(true); }
     on.broke(g, s, v, how); return true;
   }
 
   // ---------------------------------------------------------------- the big things: the booms, the gates, and the signs over them
-  const loose = [], swings = [], hung = {};
+  const loose = [], swings = [], hung = {}, shoved = new Set(), things = [];
   // a thing with its own mesh comes off and flies: a copy of it does, so the first one can go back
   function fly(mesh, half, vx, vy, vz, spin) {
     mesh.updateWorldMatrix(true, false); const m = new THREE.Group(), c = mesh.clone(), box = new THREE.Box3().setFromObject(mesh); mesh.matrixWorld.decompose(c.position, m.quaternion, c.scale); box.getCenter(m.position); c.position.sub(m.position).applyQuaternion(Q.copy(m.quaternion).invert()); c.quaternion.identity(); c.matrixAutoUpdate = true; c.visible = true; m.add(c); scene.add(m); mesh.visible = false; const o = { mesh: m, from: mesh, x: m.position.x, y: m.position.y, z: m.position.z, q: m.quaternion.clone(), vx, vy, vz, wx: rnd(spin * 0.4), wy: spin * (Math.random() < 0.5 ? -1 : 1), wz: rnd(spin * 0.4), h: half, s: 1, t: 0, rest: false, big: true }; bits.push(o); loose.push(o); return o; }
+  // anything else that comes apart: railings, planks, signs, the boat. o: x, z, r (how far it reaches), t (what it sounds like), need = how fast
+  // [the kart, the big two] have to be going, slow = what it costs them, parts = [{ im, i, m, half }] or a mesh of its own, c = its collider
+  function thing(o) { o.kind = 'thing'; o.gone = false; o.need ||= [3, 0.6]; o.slow ||= [0.85, 0.99]; if (o.c) o.c.g = o; things.push(o); return o; }
+  function breakThing(o, s, v, how = 'ram') {
+    if (o.gone) return false; o.gone = true; o.made = []; const vx = s?.vx || 0, vz = s?.vz || 0, up = 1.2 + Math.min(5, v * 0.24), few = o.parts && o.parts.length > 14 && phone ? 2 : 1;
+    if (o.mesh) { shoved.add(o); fly(o.mesh, o.half, vx * 0.7 + rnd(1.5), up, vz * 0.7 + rnd(1.5), 1.5 + v * 0.2); }
+    (o.parts || []).forEach((p, i) => { p.im.setMatrixAt(p.i, NONE); p.im.instanceMatrix.needsUpdate = true; if (i % few) return; const m = new THREE.Mesh(p.im.geometry, p.im.material); if (p.im.instanceColor) { m.material = p.im.material.clone(); m.material.color.fromArray(p.im.instanceColor.array, p.i * 3); } p.m.decompose(m.position, m.quaternion, m.scale); m.castShadow = !phone; scene.add(m); const f = 0.35 + Math.random() * 0.7, b = { mesh: m, thing: o, x: m.position.x, y: m.position.y, z: m.position.z, q: m.quaternion.clone(), vx: vx * f + rnd(1.6), vy: up * (0.5 + Math.random() * 0.8), vz: vz * f + rnd(1.6), wx: rnd(4), wy: rnd(4), wz: rnd(4), h: p.half, s: 1, t: 0, rest: false, big: true }; bits.push(b); o.made.push(b); });
+    st.broken++; o.on?.(s, v, how); on.broke(o, s, v, how); return true;
+  }
+  function mendThing(o) { o.gone = false; for (const b of o.made || []) { scene.remove(b.mesh); const k = bits.indexOf(b); if (k >= 0) bits.splice(k, 1); } o.made = []; for (const p of o.parts || []) { p.im.setMatrixAt(p.i, p.m); p.im.instanceMatrix.needsUpdate = true; } if (o.mesh) { shoved.delete(o); back(o.mesh); } o.back?.(); }
   // a sign loses one of its corners, swings from the other, and then that goes too
   function swing(mesh, w, h, wait = 0.1, half) { mesh.updateWorldMatrix(true, false); const m = mesh.clone(); scene.add(m); m.matrixAutoUpdate = true; mesh.getWorldPosition(m.position); mesh.getWorldQuaternion(m.quaternion); m.visible = true; mesh.visible = false; const q = m.quaternion.clone(), side = Math.random() < 0.5 ? -1 : 1, pin = new THREE.Vector3(side * w / 2, h / 2, 0), at = pin.clone().applyQuaternion(q).add(m.position); swings.push({ m, from: mesh, q, pin, at, a: 0, v: 0, side, t: -wait, secs: 1.1 + Math.random() * 0.9, half: half || [w / 2, h / 2, 0.08], w }); }
   function swingStep(dt) { for (let i = swings.length; i--;) { const o = swings[i]; o.t += dt; if (o.t < 0) continue; const L = o.w * 0.6; o.v += (9.8 / L * Math.cos(o.a) * 1.5 - o.v * 0.9) * dt; o.a += o.v * dt; Q.setFromAxisAngle(FZ, o.a * o.side); o.m.quaternion.copy(o.q).multiply(Q); A.copy(o.pin).applyQuaternion(o.m.quaternion); o.m.position.copy(o.at).sub(A); if (o.t > o.secs) { swings.splice(i, 1); const b = { mesh: o.m, from: o.from, x: o.m.position.x, y: o.m.position.y, z: o.m.position.z, q: o.m.quaternion.clone(), vx: rnd(1), vy: 0, vz: rnd(1), wx: rnd(1), wy: rnd(1), wz: o.v * 0.5 * o.side, h: o.half, s: 1, t: 0, rest: false, big: true }; bits.push(b); loose.push(b); } else on.creak?.(o); } }
@@ -125,7 +135,8 @@ export function buildBreakables(scene, { phone, fx, grounds, on }) {
   // ---------------------------------------------------------------- who touches what
   let n = 0; const near = (o) => o.x < RW.F.x1 + 20 && o.x > RW.F.x0 - 20 && o.z > RW.F.z0 - 20 && o.z < RW.F.z1 + 20;
   const api = {
-    root, walls, st, bits, chains, sheets, PG, hang, keepSign, lean, drag, signs, get open() { return boomOf('in').gone || boomOf('back').gone || st.said; },
+    root, walls, st, bits, things, thing, breakThing,
+    hitThing(g, h, s) { const v = -(s.vx * h.nx + s.vz * h.nz) + (s.big ? Math.abs(s.w || 0) : 0), k = s.big ? 1 : 0; if (g.gone) return true; if (v < g.need[k]) return false; breakThing(g, s, Math.max(v, s.speed * 0.7)); s.vx *= g.slow[k]; s.vz *= g.slow[k]; return true; }, chains, sheets, PG, hang, keepSign, lean, drag, signs, get open() { return boomOf('in').gone || boomOf('back').gone || st.said; },
     // the hull of the truck or the tank is against a piece. true = it is not in the way any more
     ram(g, h, s) {
       const v = -(s.vx * h.nx + s.vz * h.nz) + Math.abs(s.w || 0) * 1.5; if (g.gone) return true;
@@ -134,11 +145,17 @@ export function buildBreakables(scene, { phone, fx, grounds, on }) {
       if (g.t === 'chain') { if (v < 2.6) { if (v > 0.3) { lean(s.x - h.nx * (s.tank ? 4.4 : 2.6), s.z - h.nz * (s.tank ? 4.4 : 2.6), v, s.vx, s.vz); if (st.time > st.link) { st.link = st.time + 0.6; on.bent(v); } } return false; } about(g.x, g.z, s.tank ? 2.4 : 1.6, (q) => { if (q.t === 'chain' && q.b === g.b) smash(q, s, v); }); s.vx *= 0.985; s.vz *= 0.985; return true; }
       if (v < 0.8) return false; smash(g, s, Math.max(v, s.speed * 0.6)); const k = g.t === 'tyres' ? 0.975 : 0.985; s.vx *= k; s.vz *= k; return true;
     },
-    // a kart does no more than bend the wire
+    // the kart, if it is going at all fast: one piece, and it costs it some speed. Slower than that it bends the wire and bounces off
+    kart(g, h, s) { const v = -(s.vx * h.nx + s.vz * h.nz), need = { chain: 4, tyres: 3, boards: 3, front: 3, pit: 5 }[g.t]; if (g.gone) return true; if (!need || v < need) return false; smash(g, s, Math.max(v, s.speed * 0.7)); if (g.t === 'chain') about(g.x, g.z, 0.4, (q) => { if (q.t === 'chain' && q.b === g.b) smash(q, s, v); }); const k = { chain: 0.74, tyres: 0.76, boards: 0.86, front: 0.86, pit: 0.55 }[g.t]; s.vx *= k; s.vz *= k; return true; },
+    // something heavy that has a mesh of its own is shoved off (the concrete across the shut roads in the proving grounds)
+    shove(g, s, v) { if (g.gone) return true; g.gone = true; g.off = fly(g.mesh, g.half, (s?.vx || 0) * 0.75 + rnd(1.5), 1.6 + v * 0.16, (s?.vz || 0) * 0.75 + rnd(1.5), 1 + v * 0.16); shoved.add(g); st.broken++; return true; },
     bump(kind, v, x, z, s) { if (kind === 'chain') lean(x, z, v * 1.2, x - s.x, z - s.z); else if (kind === 'link') grounds.lean(x, z, v * 0.8); },
-    blast(x, z, r) { about(x, z, r, (g) => { if (g.t === 'boom') return; const dx = g.x - x, dz = g.z - z, l = Math.hypot(dx, dz) || 1, k = Math.max(4, 13 - l * 2); smash(g, { vx: dx / l * k, vz: dz / l * k, shell: true }, 12, 'shell'); }); for (const name of ['in', 'back']) { const g = boomOf(name); if (Math.hypot(g.x - x, g.z - z) < r + 2) smash(g, { vx: rnd(6), vz: rnd(6), shell: true }, 12, 'shell'); } if (PG.g && Math.hypot(PG.x - x, PG.z - z) < r + 4) pgSmash({ vx: rnd(5), vz: rnd(5), shell: true }, 12, 'shell'); },
+    blast(x, z, r) { for (const o of things) if (!o.gone && Math.hypot(o.x - x, o.z - z) < r + o.r * 0.6) breakThing(o, { vx: (o.x - x) * 2 + rnd(4), vz: (o.z - z) * 2 + rnd(4), shell: true }, 12, 'shell'); about(x, z, r, (g) => { if (g.t === 'boom') return; const dx = g.x - x, dz = g.z - z, l = Math.hypot(dx, dz) || 1, k = Math.max(4, 13 - l * 2); smash(g, { vx: dx / l * k, vz: dz / l * k, shell: true }, 12, 'shell'); }); for (const name of ['in', 'back']) { const g = boomOf(name); if (Math.hypot(g.x - x, g.z - z) < r + 2) smash(g, { vx: rnd(6), vz: rnd(6), shell: true }, 12, 'shell'); } if (PG.g && Math.hypot(PG.x - x, PG.z - z) < r + 4) pgSmash({ vx: rnd(5), vz: rnd(5), shell: true }, 12, 'shell'); },
     update(dt, list, S) {
       st.time += dt; n++; pgStep(dt, list); swingStep(dt);
+      // loose things: whoever is on top of one, and what the tornado is over
+      for (const s of list) if (s.speed > 1.5) { const L = s.tank ? 4.6 : s.big ? 2.6 : 0.9, w = s.tank ? 2.3 : s.big ? 1.6 : 0.5, sn = Math.sin(s.yaw), cs = Math.cos(s.yaw); for (const o of things) { if (o.gone || o.deck) continue; const dx = o.x - s.x, dz = o.z - s.z; if (dx > 8 || dx < -8 || dz > 8 || dz < -8 || s.speed < o.need[s.big ? 1 : 0]) continue; if (Math.abs(dx * cs - dz * sn) < w + (o.c ? 0.2 : o.r * 0.6) && Math.abs(dx * sn + dz * cs) < L && s.y - H(o.x, o.z) < 1.3) breakThing(o, s, s.speed); } }
+      if (S && S.stage === 'down' && S.force > 0.8) for (const o of things) if (!o.gone && (o.x - S.x) ** 2 + (o.z - S.z) ** 2 < (S.r * 0.36) ** 2 && Math.random() < dt * 2) { const dx = o.x - S.x, dz = o.z - S.z, l = Math.hypot(dx, dz) || 1, v = 6 + S.force * 3; breakThing(o, { vx: -dz / l * v, vz: dx / l * v, gale: true }, 14, 'gale'); }
       // what is under the big ones: a tyre wall is no higher than the truck's belly
       for (const s of list) if (s.big && s.speed > 1 && near(s)) { const L = s.tank ? 4.6 : 2.6, w = s.tank ? 2.3 : 1.6, sn = Math.sin(s.yaw), cs = Math.cos(s.yaw); about(s.x, s.z, L + 0.5, (g) => { if (g.gone || g.t === 'chain' || g.t === 'boom') return; const dx = g.x - s.x, dz = g.z - s.z; if (Math.abs(dx * cs - dz * sn) < w + 0.4 && Math.abs(dx * sn + dz * cs) < L && s.y - H(g.x, g.z) < 1.2) smash(g, s, s.speed); }); }
       // and what the tornado takes
@@ -152,8 +169,10 @@ export function buildBreakables(scene, { phone, fx, grounds, on }) {
     restore(where) {
       const all = !where; let k = 0; for (const g of pieces) { if (!g.gone || (!all && !where(g.x, g.z))) continue; k++; g.gone = false; for (const q of g.show) { q.im.setMatrixAt(q.i, q.m); q.im.instanceMatrix.needsUpdate = true; } if (g.chain) { const o = g.chain; o.dirty = true; for (const i of [g.k, g.k + 1]) o.held[i] = o.to[i] = 0; o.live = true; } if (g.t === 'boom') back(hung[`boom:${g.b}`], ...(hung[`signs:${g.b}`] || []), g.b === 'in' ? hung.arch : null); }
       for (const o of chains) if (o.dirty) { o.dirty = false; for (let i = 0; i <= o.n; i++) if ((i && o.l[i - 1].gone) || (i < o.n && o.l[i].gone)) { o.held[i] = 1; o.to[i] ||= 1.5; } wired(o); set(o); }
+      for (const o of things) if (o.gone && (all || where(o.x, o.z))) { mendThing(o); k++; }
+      for (const g of shoved) if (all || where(g.x, g.z)) { shoved.delete(g); g.gone = false; back(g.mesh); k++; }
       if (PG.g?.gone && (all || where(PG.x, PG.z))) { k++; PG.g.gone = false; PG.a = 0; back(...PG.leaves, PG.sign); }
-      for (let i = bits.length; i--;) { const o = bits[i]; if (o.mesh || (!all && !where(o.x, o.z))) continue; o.p.im.setMatrixAt(o.i, NONE); o.p.im.instanceMatrix.needsUpdate = true; o.p.own[o.i] = null; bits.splice(i, 1); }
+      for (let i = bits.length; i--;) { const o = bits[i]; if (o.mesh || !o.p || (!all && !where(o.x, o.z))) continue; o.p.im.setMatrixAt(o.i, NONE); o.p.im.instanceMatrix.needsUpdate = true; o.p.own[o.i] = null; bits.splice(i, 1); }
       for (const s of sheets) if (all || where(s.at.x, s.at.z)) { s.on = false; s.who = null; s.mesh.visible = false; }
       if (all) { for (const o of loose) if (o.mesh.parent) back(o.from); st.said = false; st.broken = 0; paint(false); for (const o of chains) { o.b.fill(0); o.to.fill(0); o.v.fill(0); o.held.fill(0); o.live = false; set(o); } } return k;
     },

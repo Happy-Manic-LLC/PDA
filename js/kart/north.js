@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { rng } from './mesh.js';
 import { bigH, bigAt, keepOff } from './bighill.js';
+import { carve } from './creek.js';
 
 export const MUD = 2, PUDDLE = 5, TRAIL = 6, LEAVES = 7, CREEK = 8, GRAVEL = 9, ROCK = 10, ROOTS = 11, GRASS = 0;
 export const N = { x0: -96, x1: 64, z0: -244, z1: -28, res: 0.5, gateZ: -135, wx0: -56, wx1: 48 };       // wx = how wide the woods are
@@ -131,6 +132,7 @@ const rimAt = (x, z) => { let d = 9; for (const P of RIMS) for (let i = 1; i < P
       h = roll(x, z) - 0.09 * on * sst(-28, -33, z) + (1 - on) * sst(-28, -31, z) * (0.055 * Math.sin(x * 1.7 + z * 0.4) * Math.sin(z * 1.9 - x * 0.5) + 0.05);
       { const q = cutAt(x); h -= sst(3.4 + q * 1.6, 0.9, dc) * (lerp(0.62, 0.4, on) + q); h -= hollow.dip * (1 - on) * sst(hollow.r + 1, 1, Math.hypot(x - hollow.x, z - hollow.z)); }
       if (x > 8 && x < 45 && z > -75 && z < -35) { const d = rimAt(x, z), top = RIM - 0.6 * sst(0.6, 6.5, d); if (d < 6.5) { const k = clamp(0.5 + (top - h) / 0.3) * sst(1.6, 4, dc); h = lerp(h, top, k) + 0.075 * k * (1 - k); } }
+      if (x > 54 && z < -66) h = lerp(h, carve(x, z, h), sst(54, 57, x));          // (the creek comes in from outside here)
       const cl = clearAt(x, z); h -= cl * (1 - on) * 0.05 * Math.sin(x * 1.7 + z * 0.4) * Math.sin(z * 1.9 - x * 0.5);          // (a clearing is smoother)
       const la = laneDist(x, z); if (la < LANE / 2 + 1) h -= (1 - on) * sst(LANE / 2 + 1, LANE / 2 - 0.6, la) * (0.05 + 0.055 * Math.sin(x * 1.7 + z * 0.4) * Math.sin(z * 1.9 - x * 0.5));
       s = dc < 1.75 ? CREEK : dt < TW / 2 || cl > 0.45 || la < LANE / 2 ? TRAIL : LEAVES;
@@ -224,12 +226,13 @@ export function init({ circle, box, line, prop, drop }) {
   for (const s of [-1, 1]) prop('gate', gate.x + s * 1.34, gate.z, 0); prop('sign', gate.x - 0.2, gate.z + 0.12, 0);
 for (const [a, b] of [[N.x0 + 2, gate.x - gate.w / 2], [gate.x + gate.w / 2, N.x1 - 2]]) for (let n = Math.round((b - a) / 3), k = 0; k < n; k++) prop('link', a + (b - a) * (k + 0.5) / n, gate.z, 0, { sx: (b - a) / n / 3 });
   // outside the woods there is only a thicket behind the wire
-  for (const [a, b] of [[N.x0 + 1, N.wx0], [N.wx1, N.x1 - 1]]) { box((a + b) / 2, gate.z + 1.9, (b - a) / 2, 0.9, 0, 'bush'); for (let x = a; x < b; x += 1.7) bushes.push({ x, z: gate.z + 1.9 + (R() - 0.5) * 0.5, s: 1.4 + R() * 0.6, a: R() * 6.28, c: R() * 0.6, wall: true }); }
+  for (const [a, b] of [[N.x0 + 1, N.wx0], [N.wx1, N.x1 - 1]]) { for (let x = a; x < b; x += 1.7) bushes.push({ x, z: gate.z + 1.9 + (R() - 0.5) * 0.5, s: 1.4 + R() * 0.6, a: R() * 6.28, c: R() * 0.6, wall: true }); }
   circle(gate.x - gate.w / 2, gate.z, 0.1, 'chain'); circle(gate.x + gate.w / 2, gate.z, 0.1, 'chain');
+  // (and the creek runs in and out through it)
+  for (let i = bushes.length; i--;) if (bushes[i].wall && creekDist(bushes[i].x, bushes[i].z) < 2.7) bushes.splice(i, 1);
   // (nothing stands on the lane, and there is a gap in the tangle at the end of it)
   { const off = (l, m) => { for (let i = l.length; i--;) { const t = l[i]; if (t.wall ? t.x < -50 && Math.abs(t.z + 97) < 8.4 : laneDist(t.x, t.z) < LANE / 2 + m * (t.s || 1) || (t.x < -45 && Math.abs(t.z + 97) < 8)) { if (t.col) drop(t.col); l.splice(i, 1); } } }; off(trees, 1.15); off(bushes, 0.9); off(saplings, 0.4); }
-  box(N.wx0 - 0.5, -118.35, 0.8, 17.65, 0, 'bush'); box(N.wx0 - 0.5, -59.65, 0.8, 33.65, 0, 'bush'); box(N.wx1 + 0.5, -81, 0.8, 55, 0, 'bush');
-  box(N.x0 + 1.5, -188, 0.6, 55, 0, 'rock'); box(N.x1 - 1.5, -188, 0.6, 55, 0, 'rock'); // (the far side is open: over the edge is the valley)
+  // (none of it is solid: the tangle is only bushes, and beyond the quarry's two ends the county goes on)
   // small trees along the creek and in the hollow, for the beavers (over = one that can come down across the trail)
   for (const [x, z, s, over] of BANK) { const t = { x, z, s, a: x * 7 % 6.28, big: false, c: Math.abs(x * z) % 1, bank: true, over: !!over }; trees.push(t); t.col = circle(x, z, 0.4 * s, 'tree'); }
   // the machines

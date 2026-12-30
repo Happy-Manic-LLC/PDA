@@ -22,7 +22,7 @@ export function createGun({ T, d, W, tank, fx, view, houses, junk, timber, props
     near.cars = junk.list.filter((c) => by(c.x, c.z, c.S.HL + 1.2)); near.homes = houses.list.filter((o) => by((o.x0 + o.x1) / 2, (o.z0 + o.z1) / 2, Math.hypot(o.x1 - o.x0, o.z1 - o.z0) / 2 + 1)); near.rolls = rollers.list.filter((o) => by(o.p.x, o.p.z, o.K.R + 0.6)); const r = rival(); near.him = r?.live && by(r.s.x, r.s.z, 4) ? r.s : null;
   }
   function probe(x, y, z, r, shell) {          // (you can aim through chain-link, but a shell does not fit through it)
-    const g = W.heightAt(x, z); if (y < g) return { kind: 'ground', what: surf(x, z), y: g }; if (y > g + (x > 204 ? 26 : 16)) return null;
+    { const t = on.probe?.(x, y, z); if (t) return t; } const g = W.heightAt(x, z); if (y < g) return { kind: 'ground', what: surf(x, z), y: g }; if (y > g + (x > 204 ? 26 : 16)) return null;
     for (const h of W.collide(x, z, r, hits, y)) { const c = h.c, up = y - g; if (!c) return { kind: 'rock', what: 'stone' }; if (c.type === 'circle' && c.r < 0.13 || c.g && (c.g.thru && !(shell && c.g.t === 'chain' && !c.g.gone && up < 2.5) || c.g.hole?.(x, y, z))) continue; if (c.soft && !(c.kind === 'pool' && up < 1.1)) continue; if (c.lip || (c.kind === 'bush' && up > 2.6) || (c.kind === 'wood' && c.top === 40 && up > 1.4)) continue;
       if ((c.tree && !c.tree.shed || c.kind === 'tree') && up > 6 * Math.min(1.5, c.tree?.s || 1) || c.bay && y > c.bay.house.H + 0.15) continue;          // (over the top of it)
       if (c.bay) return { kind: 'house', what: 'brick', bay: c.bay, o: c.bay.house }; return { kind: c.tree || c.kind === 'tree' ? 'tree' : 'thing', what: c.g?.bounce ? 'hard' : WHAT[c.kind] || 'hard', c, nx: h.nx, nz: h.nz }; }

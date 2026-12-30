@@ -112,6 +112,8 @@ export function createRun({ T, d, turbo, motor, view, sound, caps, cfg, ui, fx, 
     sapling(i) { if (running() && once(`sap${i}`)) { add('smash', WORTH.sapling[0], 'SNAP'); ev('smash:sapling'); } }, swing() { if (running()) { add('smash', 50, 'SWING', once('swing')); ev('swing'); } },
     cloth() { if (running()) { add('smash', 60, 'LAUNDRY'); ev('laundry'); } }, blow() { ev('blow'); bank('stall'); }, soda() { ev('soda'); },
     bumped(kind, v, x) { if (!running()) return; if (kind === 'pool') ev('hit:pool'); if (kind === 'machine') { const t = Math.abs(x - N.TRUCK.x) < 6; ev(t ? 'hit:truck' : 'hit:conveyor'); } if (v > 7 && kind !== 'bush') { s.bladder += 0.008 * T.run.jolt * Math.min(2, v / 8); ui.jolt(); bank('crash'); } },
+    // the bull got to you. Only the kart feels it
+    bull(what) { if (!running() || what !== 'kart') return; s.bladder = Math.min(0.995, s.bladder + 0.02 * T.run.jolt); ui.jolt(); bank('crash'); },
     deer(v) { if (!running()) return; s.bladder += 0.006 * T.run.jolt; ui.jolt(); add('smash', 250, 'OH, DEER'); ev('deer'); }, squirrel() { if (running()) { add('tricks', 60, 'NEAR MISS'); ev('squirrel'); } },
     bear(what) {
       if (what === 'seen') { ui.shout('BEAR!', cfg.bear?.seen || 'DRIVE.'); if (running()) ev('bear:seen'); return; } if (!running()) { if (what === 'caught') ui.shout(...(cfg.bear?.caught || ['MAULED', 'A LITTLE'])); return; }

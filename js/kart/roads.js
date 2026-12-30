@@ -1,7 +1,8 @@
 // Go-kart test: the roads between everything. One county road goes right round the outside; the two streets run out to it at both
 // ends, a gravel service road goes from the back alley to the PROVING GROUNDS, and a dirt one from our street to THE BOTTLENECK.
-// Only numbers, and it imports nothing, so everybody else can ask it: where a road goes, how high it is along its way, and how
+// Only numbers, so everybody else can ask it: where a road goes, how high it is along its way, and how
 // the ground is cut or banked up to meet it (heights in metres; x runs right, z towards you). county.js is the land round them.
+import { hump } from './sites.js';
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), sst = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 export const HOME = { x0: -160, x1: 160, z0: -28, z1: 138 };                    // our two streets, hedge to hedge: no county road comes in here
 export const atHome = (x, z) => x > HOME.x0 && x < HOME.x1 && z > HOME.z0 && z < HOME.z1;
@@ -20,6 +21,8 @@ const DEF = {
   backE: { w: 4.3, kind: 'road', p: [[158, 100.7, -0.12], [170, 100.7, 0], [194, 100.7, 0]] }, backW: { w: 4.3, kind: 'road', p: [[-158, 100.7, -0.12], [-170, 100.7, 0], [-193, 100.7, 0]] },
   service: { w: 3.4, kind: 'gravel', drape: true, p: [[150, 64], [194, 64], [236, 64]] },
   access: { w: 2.7, kind: 'dirt', drape: true, p: [[-180, 25.7], [-181, 5], [-176, -14], [-165, -28], [-150, -39], [-120, -42], [-90, -44], [-68, -56]] },
+  // up to the wind turbines, and along the ridge both ways
+  ridge: { w: 2.9, kind: 'gravel', drape: true, p: [[-163, -399], [-173, -410], [-170, -424], [-154, -435], [-134, -439], [-114, -436]] }, ridgeW: { w: 2.9, kind: 'gravel', drape: true, p: [[-172, -412], [-184, -425], [-204, -429], [-226, -418], [-246, -402]] },
 };
 const STEP = 2;
 function curve(P) {
@@ -29,7 +32,7 @@ function curve(P) {
 }
 export const roads = Object.entries(DEF).map(([name, D]) => {
   const p = curve(D.p), n = p.length; let l = 0; p.forEach((q, i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(n - 1, i + 1)], m = Math.hypot(b.x - a.x, b.z - a.z); q.tx = (b.x - a.x) / m; q.tz = (b.z - a.z) / m; if (i) l += Math.hypot(q.x - a.x, q.z - a.z); q.s = l; });
-  if (!D.drape) { let a = 0; const raw = new Float64Array(n); for (let i = 1; i < n; i++) if (p[i].key !== undefined) { for (let k = a; k <= i; k++) raw[k] = p[a].key + (p[i].key - p[a].key) * (p[k].s - p[a].s) / (p[i].s - p[a].s); a = i; } p.forEach((q, i) => { const r = Math.min(14, i, n - 1 - i); let s = 0; for (let k = -r; k <= r; k++) s += raw[i + k]; q.y = s / (2 * r + 1); }); } else p.forEach((q) => { q.y = 0; });
+  if (!D.drape) { let a = 0; const raw = new Float64Array(n); for (let i = 1; i < n; i++) if (p[i].key !== undefined) { for (let k = a; k <= i; k++) raw[k] = p[a].key + (p[i].key - p[a].key) * (p[k].s - p[a].s) / (p[i].s - p[a].s); a = i; } p.forEach((q, i) => { const r = Math.min(14, i, n - 1 - i); let s = 0; for (let k = -r; k <= r; k++) s += raw[i + k]; q.y = s / (2 * r + 1) + hump(name, q.x, q.z); }); } else p.forEach((q) => { q.y = 0; });
   return { name, w: D.w, kind: D.kind, drape: !!D.drape, p, l };
 });
 export const road = Object.fromEntries(roads.map((r) => [r.name, r]));

@@ -24,6 +24,8 @@ export const BANK = {
   stadium: ['world/', ['crowd_loop', 'crowd_cheer_swell']],
   // the tornado (stormsound.js): only fetched once a storm is on its way. See assets/audio/weather/SOURCES.txt
   weather: ['weather/', ['storm_wind_low_loop', 'storm_rumble_loop', 'thunder_roll_far_01', 'thunder_roll_far_02', 'hail_light_loop', 'hail_loop', 'hail_on_vehicle_loop', 'tornado_far_loop', 'tornado_touchdown', 'tornado_mid_loop', 'storm_wind_high_loop', 'tornado_near_loop', 'tornado_whirl_loop', 'tornado_debris_loop', 'tornado_sub_loop', 'tornado_surge_01', 'tornado_surge_02', 'tornado_surge_03', 'tornado_swell']],
+  // the farm (farm.js, cows.js): fetched when you are getting near it, or near any herd
+  farm: ['farm/', ['chicken_coop_01', ...n2('chicken_cluck', 3), ...n2('chicken_cackle', 2), ...n2('chicken_panic', 2), ...n2('cow_moo', 4), ...n2('cow_close', 3), ...n2('bull_bellow', 3)]],
   animals: ['animals/', [...LIST.bark, ...LIST.bigBark, ...LIST.snarl, 'dog_growl', ...LIST.cat, ...LIST.yowl]],
 };
 const MOST = 6, SMALL = 0.08, BIG = 0.25, NEAR = 9, FAR = 130;

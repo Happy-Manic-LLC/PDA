@@ -5,6 +5,7 @@
 //
 // It is laid out in the bottle's own metres: u runs from the cap (0) to the bottom (about 230), v across it (- = north).
 import * as THREE from 'three';
+import { carve } from './creek.js';
 import { bermOn, groundN } from './north.js';
 import { ends, spot } from './wallride.js';
 import { off } from './roads.js';
@@ -146,7 +147,7 @@ export function heightR(x, z, y = rider.y) {
   { const b = bermAt(x, z); if (b) h += b.h; }
   // the bank up to the bridge
   if (!label) { const { s, q } = onBridge(x, z); if (s > 0 && s < BR.l && Math.abs(q) < 9) { const r = rampH(s), over = Math.abs(q) - BR.hw - 0.7; if (r > 0.02) h = Math.max(h, over < 0 ? r + (h - field(x, z)) * 0.3 : r - over * 0.95 - 0.02); } }
-  return h;
+  return z > -46 ? carve(x, z, h) : h;
 }
 export const LABEL = (K.labelEnd - K.label) * STEP;
 export function surfR(x, z, y = rider.y) {
