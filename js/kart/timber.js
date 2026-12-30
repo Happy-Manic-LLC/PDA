@@ -54,6 +54,6 @@ export function buildTimber({ T, d, trees, heightAt, on }) {
         if (t.lean >= flat) { t.lean = flat; if (t.v > 1.1) { if (!t.hit) on.thump(t, Math.min(1, t.v / 4)); t.hit = true; t.v *= -0.16; } else live.delete(t); } draw(t);
       }
     },
-    restore() { for (const t of trees) if (t.down) { t.down = t.hit = false; t.on = null; t.lean = t.v = t.dx = t.dz = 0; draw(t); } live.clear(); hung.clear(); down = 0; },
+    restore(where) { if (where) { for (const t of trees) if (t.down && where(t.x, t.z)) { live.delete(t); hung.delete(t); t.down = t.hit = false; t.on = null; t.lean = t.v = t.dx = t.dz = 0; draw(t); down = Math.max(0, down - 1); } return; } for (const t of trees) if (t.down) { t.down = t.hit = false; t.on = null; t.lean = t.v = t.dx = t.dz = 0; draw(t); } live.clear(); hung.clear(); down = 0; },
   };
 }

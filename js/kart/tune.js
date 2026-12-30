@@ -160,7 +160,10 @@ export const DEFAULTS = {
   wash: { rate: 1 },                    // how fast the creek, the sprinkler and the tunnels wash it off
   // the tornado: one about every so many minutes of driving; how strong (-1 = it decides); how wide (1 = 15 m at an EF0 to 60 at an EF5); how fast it travels (m/s);
   // how hard its wind takes hold of each vehicle; how loud, the siren too; and how long the picture from inside it stays up (s)
-  storm: { on: true, every: 11, strength: -1, wide: 1, travel: 6.2, pullKart: 1, pullTruck: 1, pullTank: 1, sound: 1, siren: 1, cam: 6 },
+  storm: { on: true, every: 11, strength: -1, wide: 1, travel: 8.4, pullKart: 1, pullTruck: 1, pullTank: 1, sound: 1, siren: 1, cam: 6 },
+  film: { close: 4500, fill: 1800, base: 700, ef: 320, bonus: 1, blur: 0.5 },      // the camcorder (stormcam.js): the most each part of a photo is worth, x the bonuses, and how much a blur costs (0 to 1)
+  chase: { reach: 300, pay: 1 },        // chasing it (chase.js): how near counts (m), and x the points
+  power: { live: 30, stall: 1.5, birds: true },      // the power lines (powerlines.js): how long a wire that is down goes on sparking (s), how long it stops the kart's engine (s), and the birds on them
   world: { squares: false, frames: false },          // the WORLD folder's two pictures: the squares coming and going, and how long the frames take
   race: { bronze: 70, silver: 60, gold: 52, dioko: 62, ghostMe: true, ghostD: true, wall: 1, jumps: 1, drift: 1 },      // THE BOTTLENECK: medal times and DIOKO's lap (seconds), the ghosts, how well the walls hold you, how high its jumps are, how drifting scores
   rival: { on: true, visits: 0.6, stay: 80, speed: 1, aggression: 0.5, mistakes: 0.5, engine: 0.8, voice: 1 },      // DIOKO-KRUSHER. speed = x the other truck's; aggression = how often he comes for you; mistakes = how often he makes one
@@ -268,6 +271,9 @@ export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onSk
   mu.add(T.mud, 'build', 0, 4, 0.05).name('How fast it builds up'); mu.add(T.mud, 'dry', 0, 600, 5).name('Dries off in (s, 0 = never)'); mu.add(T.wash, 'rate', 0, 4, 0.1).name('How fast water washes it off');
   const st = f('STORM'), EF = { 'It decides': -1, EF0: 0, EF1: 1, EF2: 2, EF3: 3, EF4: 4, EF5: 5 }, pick = { ef: -1 }; st.add({ go: () => storm?.start() }, 'go').name('Start a storm now'); st.add({ go: () => storm?.down() }, 'go').name('Skip straight to touchdown'); st.add(pick, 'ef', EF).name('Strength of this one').onChange((v) => storm?.strength(+v < 0 ? null : +v)); const hunts = st.add({ go: () => { hunts.name(storm?.hunt() ? 'Stop steering it at me' : 'Steer it toward me'); } }, 'go').name('Steer it toward me');
   st.add({ go: () => storm?.probe() }, 'go').name('Put the probe in front of me'); const maps = st.add({ go: () => { maps.name(storm?.map() ? 'Hide the map' : 'Show its path on a map'); } }, 'go').name('Show its path on a map'); st.add({ go: () => storm?.end() }, 'go').name('That will do (it lifts)');
+  { const near = st.addFolder('Chasing and filming it'); near.add({ go: () => storm?.here() }, 'go').name('Put a tornado 100 m in front of me'); near.add({ go: () => storm?.kaboom() }, 'go').name('Blow up the nearest power line now'); near.add({ go: () => storm?.herd() }, 'go').name('Send the herd into the funnel'); near.add({ go: () => storm?.book() }, 'go').name('Open the scrapbook'); near.add({ go: () => storm?.forget() }, 'go').name('Empty the scrapbook');
+    near.add(T.storm, 'travel', 1, 16, 0.1).name('How fast the tornado goes (m/s)').listen(); near.add(T.chase, 'reach', 50, 600, 10).name('Chasing counts within (m)'); near.add(T.chase, 'pay', 0, 4, 0.1).name('Chase points: x'); near.add(T.power, 'live', 0, 120, 1).name('Downed lines spark for (s)'); near.add(T.power, 'stall', 0, 5, 0.1).name('A zap stops the kart for (s)'); near.add(T.power, 'birds').name('Birds on the wires');
+    near.add(T.film, 'close', 0, 9000, 100).name('Photo: how close, at most'); near.add(T.film, 'fill', 0, 5000, 100).name('Photo: how much it fills, at most'); near.add(T.film, 'base', 0, 3000, 50).name('Photo: its foot in the shot'); near.add(T.film, 'ef', 0, 1500, 10).name('Photo: each EF step'); near.add(T.film, 'bonus', 0, 4, 0.1).name('Photo: extras, x'); near.add(T.film, 'blur', 0, 1, 0.05).name('Photo: what a blur costs'); }
   st.add(T.storm, 'every', 1, 40, 0.5).name('One every (minutes of driving)'); st.add(T.storm, 'strength', EF).name('How strong they get'); st.add(T.storm, 'wide', 0.4, 2, 0.05).name('How wide'); st.add(T.storm, 'travel', 1, 16, 0.1).name('How fast it travels (m/s)'); st.add(T.storm, 'pullKart', 0, 3, 0.05).name('Wind on the kart'); st.add(T.storm, 'pullTruck', 0, 3, 0.05).name('Wind on the truck'); st.add(T.storm, 'pullTank', 0, 3, 0.05).name('Wind on the tank'); st.add(T.storm, 'sound', 0, 2, 0.05).name('Storm sounds'); st.add(T.storm, 'siren', 0, 2, 0.05).name('Siren'); st.add(T.storm, 'on').name('Storms come by themselves');
   const wd = f('WORLD'); wd.add(T.world, 'squares').name('Show the squares loading'); wd.add(T.world, 'frames').name('Show the frame time'); wd.add({ go: () => tour?.forget() }, 'go').name('Start the frame time again'); for (const [id, name] of tour?.names || []) wd.add({ go: () => tour.go(id) }, 'go').name(`Take me to ${id}: ${name}`); wd.add({ go: () => tour?.picture() }, 'go').name('Picture of the whole world from above');
   const rc = f('BOTTLENECK'); for (const [k, n] of [['start', 'the start'], ['neck', 'the neck'], ['body', 'the body'], ['label', 'the label'], ['base', 'the base'], ['yard', 'the stunt yard'], ['outside', 'the gate']]) rc.add({ go: () => race?.go(k) }, 'go').name('Take me to ' + n);
@@ -409,8 +415,8 @@ export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onSk
   };
   gui.add(acts, 'save').name('SAVE these settings to config/go-kart.json');
   const stat = gui.add(info, 'status').name('').disable();
-  gui.add(acts, 'reset').name('Reset the kart to the driveway  (R)');
-  gui.add(acts, 'stand').name('Stand everything back up  (T)');
+  gui.add(acts, 'reset').name('Reset the kart to the driveway  (T)');
+  gui.add(acts, 'stand').name('Stand everything back up, at once (R rebuilds)');
   gui.add(acts, 'engine').name('Engine on or off  (E)');
   gui.add(acts, 'camera').name('Switch camera  (C)');
   gui.add(acts, 'defaults').name('Back to the built-in numbers');

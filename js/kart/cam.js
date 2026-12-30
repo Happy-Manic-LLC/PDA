@@ -61,6 +61,8 @@ export function buildCam(T, canopyFade) {
     if (c.show) { cam.position.copy(c.show.eye); cam.position.x += jx * 1.4; cam.position.y += Math.sin(time * 73) * c.shake * 0.07; cam.up.set(0, 1, 0); cam.lookAt(c.show.at); cam.fov = c.show.fov * (tall ? 1.55 : 1); }
     // you really need to go: the whole view squirms. And a fixed shot, for the clothesline
     if (c.sway > 0 && !c.show) cam.rotateZ(Math.sin(time * 4.3) * 0.02 * (0.4 + c.sway));
+    // the camcorder (stormcam.js): out of the window, pointed where you point it
+    if (c.film) { const f = c.film, k = Math.cos(f.pitch); cam.position.copy(f.eye); cam.up.set(0, 1, 0); cam.lookAt(f.eye.x + Math.sin(f.yaw) * k, f.eye.y + Math.sin(f.pitch), f.eye.z + Math.cos(f.yaw) * k); cam.rotateZ(f.roll); cam.fov = f.fov * (tall ? 1.35 : 1); }
     if (c.fixed) { const f = c.fixed; f.t = (f.t || 0) + dt; cam.position.set(f.eye[0] + f.t * f.move[0], f.eye[1] + f.t * f.move[1], f.eye[2] + f.t * f.move[2]); cam.up.set(0, 1, 0); cam.lookAt(...f.at); cam.fov = f.fov * (tall ? 1.45 : 1); }
     cam.aspect = aspect; cam.updateProjectionMatrix(); if (tank) cam.updateMatrixWorld();          // (the gun is aimed through it before it is next drawn)
     // leaves right in front of the camera fade

@@ -31,7 +31,7 @@ export function buildBoards(scene, { posts, closed, words, heightAt, mat, d, on 
     list,
     // a shell going off near it, or a bullet through it
     blast(x, z, R, nx, nz) { for (const o of list) { if (o.st) continue; const dx = o.x - x, dz = o.z - z, ux = Math.cos(o.yaw), uz = -Math.sin(o.yaw), a = Math.max(-o.w / 2, Math.min(o.w / 2, dx * ux + dz * uz)), l = Math.hypot(dx - ux * a, dz - uz * a); if (l > R) continue; const v = Math.min(16, 4 + R * 2), h = Math.hypot(dx, dz) || 1; o.st = 1; o.t = 0; o.v.set((dx / h * 0.6 + nx * 0.7) * v, 3 + v * 0.5 * Math.random(), (dz / h * 0.6 + nz * 0.7) * v); o.s.set((Math.random() - 0.5) * 12, (Math.random() - 0.5) * 8, (Math.random() - 0.5) * 12); on.hit(o, v); } },
-    restore() { for (const o of list) { o.st = 0; o.mesh.position.copy(o.home); o.mesh.quaternion.copy(o.turn); } },
+    restore(where) { for (const o of list) { if (where && (!o.st || !where(o.home.x, o.home.z))) continue; o.st = 0; o.mesh.position.copy(o.home); o.mesh.quaternion.copy(o.turn); } },
     update(dt, far) {
       const s = Math.sin(d.yaw), c = Math.cos(d.yaw), L = d.tank ? 5 : d.big ? 2.9 : 1, W = d.tank ? 2.4 : d.big ? 1.7 : 0.65, reach = d.tank ? 9 : 7;
       for (const o of list) {

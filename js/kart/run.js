@@ -5,7 +5,7 @@ import * as N from './north.js';
 
 const SAVE = 'pda.kart', clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), r5 = (v) => Math.round(v / 5) * 5;
 // points for the first hit on each thing in a run, and what it is called when it goes
-const WORTH = { gnome: [60, 'SMASH'], flamingo: [60, 'SMASH'], mailbox: [120, 'MAIL BURST'], can: [150, 'TRASH BURST'], picket: [70, 'SMASH'], chair: [60, 'SMASH'], ball: [40, 'SMASH'], ladder: [120, 'SMASH'], gate: [400, 'SMASH'], fence: [50, 'FENCE'], link: [80, 'FENCE'], stone: [10, 'SMASH'], tyres: [80, 'TYRES'], cone: [20, 'CONE'], sapling: [40, 'SNAP'], post: [120, 'WHO NEEDS SIGNS'], rail: [30, 'FENCE'] };
+const WORTH = { gnome: [60, 'SMASH'], flamingo: [60, 'SMASH'], mailbox: [120, 'MAIL BURST'], can: [150, 'TRASH BURST'], picket: [70, 'SMASH'], chair: [60, 'SMASH'], ball: [40, 'SMASH'], ladder: [120, 'SMASH'], gate: [400, 'SMASH'], fence: [50, 'FENCE'], link: [80, 'FENCE'], stone: [10, 'SMASH'], tyres: [80, 'TYRES'], cone: [20, 'CONE'], sapling: [40, 'SNAP'], post: [120, 'WHO NEEDS SIGNS'], rail: [30, 'FENCE'], pole: [150, 'POWER LINE'], chain: [80, 'FENCE'], tyre: [40, 'TYRES'], board: [60, 'FENCE'], block: [50, 'SMASH'], gates: [400, 'SMASH'] };
 export const LETTERS = 'FIGHTER JET';
 
 export function loadProgress() { let p = {}; try { p = JSON.parse(localStorage.getItem(SAVE) || '{}') || {}; } catch { /* private mode */ } return { gold: [], best: 0, runs: 0, home: 0, said: {}, ...p }; }
@@ -99,10 +99,12 @@ export function createRun({ T, d, turbo, motor, view, sound, caps, cfg, ui, fx, 
     found(first) { if (running() && once('found')) { add('tricks', first ? 3000 : 800, first ? 'YOU FOUND IT' : 'BACK FOR MORE'); ev('found'); } },
     // the truck's tricks (tricks.js) and the big hill (bigclimb.js)
     trick(pts, name) { if (running()) add('tricks', pts, name); },
-    // the tornado (tornado.js). A storm that starts in a run puts one more dare on the list; it is extra, and the bonus does not wait for it
+    // anything with a word of its own: what = the word, pts and name = what it is worth, v and how as in ev()
+    did(what, { pts = 0, name = '', cat = 'tricks', v = 1, how = 'count', key = null } = {}) { if (!running()) return; if (pts) add(cat, pts, name); ev(what, v, how, key); },
+    // the tornado (tornado.js). A storm that starts in a run puts two more dares on the list; they are extra, and the bonus does not wait for them
     storm(what, v = 0, ef = 0) {
       if (!running()) return; const jolt = (k) => { s.bladder = Math.min(0.995, s.bladder + k * T.run.jolt); ui.jolt(); };
-      if (what === 'begin') { if (out() || s.dares.some((q) => q.bonus)) return; const l = (cfg.storm?.dares || []).filter((q) => (q.peak || 0) <= v && !(q.lift && (d.tank || v < (d.big ? 4 : 2)))), q = l[Math.random() < 0.55 ? 0 : (Math.random() * l.length) | 0]; if (q) { s.dares.push({ ...q, bonus: true, have: 0, done: false, set: new Set() }); ui.list(s.dares); } }
+      if (what === 'begin') { if (out() || s.dares.some((q) => q.bonus)) return; const l = (cfg.storm?.dares || []).filter((q) => (q.peak || 0) <= v && !(q.lift && (d.tank || v < (d.big ? 4 : 2)))), two = l.sort(() => Math.random() - 0.5).slice(0, 2); for (const q of two) s.dares.push({ ...q, bonus: true, have: 0, done: false, set: new Set() }); if (two.length) ui.list(s.dares); }
       else if (what === 'lift') { jolt(0.05); add('tricks', 1500, 'AIRBORNE'); ev('storm:lift'); } else if (what === 'landed') { jolt(0.05); add('tricks', 500, 'RETURNED TO SENDER'); } else if (what === 'close') { add('tricks', 2500, 'TOO CLOSE'); ev('storm:close'); } else if (what === 'probe') { add('tricks', v, 'PROBE LAUNCHED'); ev('storm:probe'); } else if (what === 'nearly') add('tricks', v, 'NEAR MISS');
     }, rolled(ball, v) { if (running() && v > 3 && once(ball ? 'ball' : 'barrel')) add('smash', ball ? 400 : 200, ball ? 'KICK-OFF' : 'ROLL OUT THE BARREL'); }, hill(first) { if (running()) { add('tricks', first ? 10000 : 6000, 'TOP OF THE BIG ONE'); ev('top'); } },
     dog(what) { if (what === 'out') { ui.shout(...any(cfg.dog?.out, ['DOG!', 'IT WANTS THE TIRES'])); return; } if (!running()) return; if (what === 'bite') { s.bladder += 0.006 * T.run.jolt; ui.jolt(); if (once('bitten')) ui.shout(...any(cfg.dog?.bite, ['CHOMP', 'THAT WAS A TIRE'])); } else if (what === 'lost') { add('tricks', 800, 'OUTRAN THE DOG'); ev('dog'); } }, cat() { if (running()) { add('tricks', 60, 'CAT ASTROPHE'); } },

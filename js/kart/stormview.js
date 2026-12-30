@@ -17,20 +17,20 @@ export function buildStormView(scene, { fx, houses, phone, puddles }) {
   const noise = (() => { const n = 128, R = rng(77), out = new Uint8Array(n * n * 4), oct = [[8, 0.5], [16, 0.27], [32, 0.15], [64, 0.08]].map(([k, a]) => ({ k, a, g: Array.from({ length: k * k }, () => R()) })), s = (t) => t * t * (3 - 2 * t);
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { let v = 0; for (const { k, a, g } of oct) { const u = x / n * k, w = y / n * k, i = u | 0, j = w | 0, p = s(u - i), q = s(w - j), G = (a1, b1) => g[(b1 % k) * k + (a1 % k)]; v += a * lerp(lerp(G(i, j), G(i + 1, j), p), lerp(G(i, j + 1), G(i + 1, j + 1), p), q); } const o = (y * n + x) * 4; out[o] = out[o + 1] = out[o + 2] = v * 255; out[o + 3] = 255; }
     const t = new THREE.DataTexture(out, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; })();
-  const U = { uT: { value: 0 }, uN: { value: noise }, uDark: { value: 0 }, uCloud: { value: 0 }, uHaze: { value: new THREE.Color() }, uTint: { value: new THREE.Color() }, uTo: { value: new THREE.Vector2(0, 1) }, uFlash: { value: new THREE.Vector4(0, 1, 0, 0) }, uScale: { value: 500 }, uVis: { value: 760 } };
+  const U = { uT: { value: 0 }, uN: { value: noise }, uDark: { value: 0 }, uCloud: { value: 0 }, uHaze: { value: new THREE.Color() }, uTint: { value: new THREE.Color() }, uTo: { value: new THREE.Vector2(0, 1) }, uFlash: { value: new THREE.Vector4(0, 1, 0, 0) }, uHue: { value: new THREE.Color(0.72, 0.8, 1) }, uScale: { value: 500 }, uVis: { value: 760 } };
 
   // ---------------------------------------------------------------- the sky: only where nothing else has been drawn (it sits at the very back)
   const dome = new THREE.Mesh(new THREE.SphereGeometry(200, 24, 12), new THREE.ShaderMaterial({
     side: THREE.BackSide, transparent: true, depthWrite: false, uniforms: U,
     vertexShader: 'varying vec3 vD; void main() { vD = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); p.z = p.w * 0.99999; gl_Position = p; }',
-    fragmentShader: `varying vec3 vD; uniform sampler2D uN; uniform float uT, uDark, uCloud; uniform vec2 uTo; uniform vec4 uFlash; uniform vec3 uHaze;
+    fragmentShader: `varying vec3 vD; uniform sampler2D uN; uniform float uT, uDark, uCloud; uniform vec2 uTo; uniform vec4 uFlash; uniform vec3 uHaze, uHue;
       void main() {
         vec3 d = normalize(vD); float up = max(d.y, 0.0); vec2 p = d.xz / (up + 0.16); vec2 wind = vec2(0.012, 0.007) * uT;
         float a = texture2D(uN, p * 0.05 + wind * 0.5).r, b = texture2D(uN, p * 0.16 + wind + a * 0.12).r, c = clamp((a * 0.65 + b * 0.45 - 0.36) * 3.0, 0.0, 1.0);
         vec3 col = mix(vec3(0.026, 0.036, 0.032), vec3(0.135, 0.168, 0.128), c); float low = exp(-up * 7.0); col = mix(col, vec3(0.30, 0.355, 0.235), low * 0.8);
         vec2 f = normalize(d.xz + 1e-5); float at = dot(f, uTo); col *= 1.0 - 0.6 * uCloud * smoothstep(0.55, 0.98, at) * exp(-up * 2.4) * (0.6 + 0.4 * c);
         col = mix(col, uHaze, smoothstep(0.045, -0.02, d.y));
-        float g = max(dot(f, uFlash.xy), 0.0); col += vec3(0.72, 0.8, 1.0) * uFlash.z * (pow(g, 7.0) * (0.25 + 1.5 * c * c) * exp(-abs(up - 0.22) * 3.0) + 0.05);
+        float g = max(dot(f, uFlash.xy), 0.0); col += uHue * uFlash.z * (pow(g, 7.0) * (0.25 + 1.5 * c * c) * exp(-abs(up - 0.22) * 3.0) + 0.05);
         if (uFlash.w > 0.0) { float side = (f.x * uFlash.y - f.y * uFlash.x), j = (texture2D(uN, vec2(uFlash.w, up * 1.6)).r - 0.5) * 0.3 + (texture2D(uN, vec2(uFlash.w + 0.3, up * 7.0)).r - 0.5) * 0.06; float w = abs(side - j); if (g > 0.5 && up < 0.42) col += vec3(1.0, 0.97, 1.0) * uFlash.z * (smoothstep(0.0042, 0.0, w) * 3.0 + smoothstep(0.05, 0.0, w) * 0.3); }
         gl_FragColor = vec4(col, uDark * 0.97);${TONE}
       }` })); dome.renderOrder = -10; dome.frustumCulled = false; root.add(dome);
@@ -46,10 +46,10 @@ export function buildStormView(scene, { fx, houses, phone, puddles }) {
         float wide(float h, float tip) { float r = mix(uR, uR * 2.3 + 13.0, pow(h, 1.7)); r *= mix(1.0, 0.2 + 0.55 * h, uThin); r *= mix(smoothstep(-0.02, 0.26, h - tip), 1.0, smoothstep(0.93, 1.0, uFun)); r = max(r, 0.12); return r + smoothstep(0.74, 0.97, h) * 62.0 * uCloud; }
         void main() { float tip = mix(0.8, 0.0, uFun), h = mix(tip, 1.0, position.y), a = position.x * 6.28318, r = wide(h, tip), r2 = wide(h + 0.02, tip); float calm = 1.0 - smoothstep(0.62, 0.82, h); r *= 1.0 + (0.07 * sin(a * 2.0 + h * 11.0 + uT * 2.1) + 0.045 * sin(a * 5.0 - h * 23.0 + uT * 3.4)) * (0.25 + 0.75 * calm);
           vec2 c = bend(h); vec3 p = vec3(c.x + sin(a) * r, h * ${HIGH.toFixed(1)} + (1.0 - uCloud) * 14.0 * smoothstep(0.7, 1.0, h), c.y + cos(a) * r); vec4 m = modelViewMatrix * vec4(p, 1.0); vN2 = normalize(normalMatrix * vec3(sin(a), -(r2 - r) / ${(HIGH * 0.02).toFixed(2)}, cos(a))); vH = h; vA = position.x; vE = abs(dot(vN2, normalize(m.xyz))); vD = length(m.xyz) / max(0.02, length(modelMatrix[0].xyz)); gl_Position = projectionMatrix * m; }`,
-      fragmentShader: `varying float vH, vA, vE, vD; varying vec3 vN2; uniform sampler2D uN; uniform float uT, uDark, uCloud, uFun, uForce, uVis; uniform vec3 uHaze, uTint; uniform vec4 uFlash;
+      fragmentShader: `varying float vH, vA, vE, vD; varying vec3 vN2; uniform sampler2D uN; uniform float uT, uDark, uCloud, uFun, uForce, uVis; uniform vec3 uHaze, uTint, uHue; uniform vec4 uFlash;
         void main() { float sp = uT * mix(0.42, 0.05, smoothstep(0.7, 0.9, vH)); float n = texture2D(uN, vec2(vA * 2.0 - sp - vH * 1.6, vH * 1.1 + uT * 0.05)).r, q = texture2D(uN, vec2(vA * 5.0 - sp * 2.2 - vH * 4.0, vH * 2.6 - uT * 0.11)).r, s = clamp((n * 0.62 + q * 0.5 - 0.3) * 2.0, 0.0, 1.0);
           float wall = smoothstep(0.7, 0.86, vH); vec3 col = mix(vec3(0.012, 0.014, 0.013), mix(vec3(0.105, 0.112, 0.098), vec3(0.062, 0.076, 0.062), wall), s) * (0.7 + 0.5 * vN2.x * vN2.x); float foot = smoothstep(0.34, 0.0, vH) * smoothstep(0.9, 1.0, uFun); col = mix(col, uTint * uTint * (0.35 + 0.75 * s), foot * 0.75);
-          float hz = 1.0 - exp(-vD / uVis); col = mix(col, uHaze, min(0.45, hz)); col += vec3(0.5, 0.56, 0.7) * uFlash.z * 0.12 * s; float a = mix(smoothstep(0.02, 0.5, vE), 0.5 + 0.7 * s, wall) * (0.72 + 0.35 * s); a *= 1.0 - smoothstep(0.88, 1.0, vH) * 0.96; a *= mix(1.0, uCloud, smoothstep(0.68, 0.78, vH)); if (a < 0.01) discard; gl_FragColor = vec4(col, min(0.97, a));${TONE}
+          float hz = 1.0 - exp(-vD / uVis); col = mix(col, uHaze, min(0.45, hz)); col += uHue * uFlash.z * 0.085 * s; float a = mix(smoothstep(0.02, 0.5, vE), 0.5 + 0.7 * s, wall) * (0.72 + 0.35 * s); a *= 1.0 - smoothstep(0.88, 1.0, vH) * 0.96; a *= mix(1.0, uCloud, smoothstep(0.68, 0.78, vH)); if (a < 0.01) discard; gl_FragColor = vec4(col, min(0.97, a));${TONE}
         }` })); m.frustumCulled = false; m.renderOrder = 3; twist.add(m); twist.userData.funnel = m; }
 
   // ---------------------------------------------------------------- the dust at its foot: every puff works out for itself where it is
@@ -113,11 +113,11 @@ export function buildStormView(scene, { fx, houses, phone, puddles }) {
   function untint(L) { if (!was.on) return; was.on = false; scene.fog.color.copy(was.fog); L.sky2.color.copy(was.sky2); L.sun.color.copy(was.sun); L.sky.color.copy(was.sky); L.far.color.copy(was.far); }
   function tint(S, L, area) {
     const k = S.dark * (area === 'tunnel' ? 0.15 : 1), f = U.uFlash.value.z; if (k <= 0.001 && f <= 0) { if (S.wet > 0.01) L.sun.intensity *= 1 + 0.1 * S.wet; return; } was.on = true; was.fog.copy(scene.fog.color); was.sky2.copy(L.sky2.color); was.sun.copy(L.sun.color); was.sky.copy(L.sky.color); was.far.copy(L.far.color);
-    scene.fog.color.lerp(C.fog, k * 0.92); L.sky2.color.lerp(C.top, k); L.sun.color.lerp(C.sun, k); L.sky.color.lerp(C.sky, k); L.far.color.lerp(C.far, k); scene.fog.near *= 1 - 0.35 * k; scene.fog.far *= 1 - 0.1 * k; L.sun.intensity *= 1 - 0.8 * k; L.sky2.intensity *= 1 + 0.12 * k; L.renderer.toneMappingExposure *= 1 - 0.08 * k; if (f > 0) { L.sky2.intensity += f * 1.5; scene.fog.color.addScalar(f * 0.05); }
+    scene.fog.color.lerp(C.fog, k * 0.92); L.sky2.color.lerp(C.top, k); L.sun.color.lerp(C.sun, k); L.sky.color.lerp(C.sky, k); L.far.color.lerp(C.far, k); scene.fog.near *= 1 - 0.35 * k; scene.fog.far *= 1 - 0.1 * k; L.sun.intensity *= 1 - 0.8 * k; L.sky2.intensity *= 1 + 0.12 * k; L.renderer.toneMappingExposure *= 1 - 0.08 * k; if (f > 0) { L.sky2.intensity += f * 1.5; if (strike.power) { L.sky2.color.lerp(POWER, Math.min(0.5, f * 0.5)); scene.fog.color.g += f * 0.07; scene.fog.color.b += f * 0.06; } else scene.fog.color.addScalar(f * 0.05); }
   }
 
   // ---------------------------------------------------------------- lightning: it flickers, two or three times, and goes. bolt = one you can see
-  const strike = { t: 9, n: 0, k: 1 }; function flash(a, k = 1, bolt = false) { strike.t = 0; strike.k = k; U.uFlash.value.set(Math.sin(a), Math.cos(a), k, bolt ? 0.05 + Math.random() * 0.9 : 0); }
+  const strike = { t: 9, n: 0, k: 1 }; const PALE = new THREE.Color(0.72, 0.8, 1), POWER = new THREE.Color(0.16, 1.05, 0.9); function flash(a, k = 1, bolt = false, power = false) { U.uHue.value.copy(power ? POWER : PALE); strike.power = power; strike.bolt = bolt; strike.t = 0; strike.k = k; U.uFlash.value.set(Math.sin(a), Math.cos(a), k, bolt ? 0.05 + Math.random() * 0.9 : 0); }
   function flicker(dt) { strike.t += dt; const t = strike.t, v = U.uFlash.value; v.z = t > 0.75 ? 0 : strike.k * Math.max(Math.exp(-t * 16), t > 0.13 ? 0.8 * Math.exp(-(t - 0.13) * 13) : 0, t > 0.31 ? 0.55 * Math.exp(-(t - 0.31) * 8) : 0); }
 
   let blown = 0; const LV = ['#7d6a34', '#9a7434', '#6f7d34', '#8c5a2c'], TR = ['#e9e3d3', '#d8d2c2', '#c5392c', '#2f6fae', '#e3b23a'];
@@ -134,6 +134,6 @@ export function buildStormView(scene, { fx, houses, phone, puddles }) {
   }
   // near enough to be drawn, and as much smaller as it is nearer. (whole: where it really is, for the picture from inside it)
   function put(S, cam, whole) { const l = Math.hypot(S.x - cam.position.x, S.z - cam.position.z), far = cam.far * 0.76, s = whole ? 1 : Math.min(1, far / Math.max(1, l)), p = cam.position; twist.position.set(p.x + (S.x - p.x) * s, p.y + (S.y - p.y) * s, p.z + (S.z - p.z) * s); twist.scale.setScalar(s); twist.updateMatrixWorld(true); orbit.visible = l < 420; }
-  const api = { update, tint, untint, flash, put, root, twist, U, F, hail, wind: { x: 1, z: 0, k: 0 }, setScale(v) { U.uScale.value = v; }, get bits() { return bits.filter((b) => b.on).length; }, CAP, clear() { laid = 0; hail.visible = false; hs.fill(-999); aS.clearUpdateRanges(); aS.needsUpdate = true; for (const b of bits) if (b.on) { b.on = false; orbit.setVisibleAt(b.id, false); } F.uDust.value = 0; strike.t = 9; U.uFlash.value.z = 0; } };
+  const api = { strike, update, tint, untint, flash, put, root, twist, U, F, hail, wind: { x: 1, z: 0, k: 0 }, setScale(v) { U.uScale.value = v; }, get bits() { return bits.filter((b) => b.on).length; }, CAP, clear() { laid = 0; hail.visible = false; hs.fill(-999); aS.clearUpdateRanges(); aS.needsUpdate = true; for (const b of bits) if (b.on) { b.on = false; orbit.setVisibleAt(b.id, false); } F.uDust.value = 0; strike.t = 9; U.uFlash.value.z = 0; } };
   return api;
 }

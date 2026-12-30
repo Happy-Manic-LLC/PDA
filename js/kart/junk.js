@@ -121,7 +121,7 @@ export function buildJunk(scene, { T, on = {}, phone = false }) {
     Object.assign(c, { dead: false, x: c.spot.x, z: c.spot.z, yaw: c.spot.yaw, vx: 0, vz: 0, w: 0, tip: 0, tipV: 0, jam: [0, 0], by: null, done: false, awake: false, cool: 0, flip: 0, flipV: 0, over: 0, hop: 0, hopV: 0, burn: 0, char: false, shots: 0, shells: 0, bend: 0, bendTo: 0, stage: 0, knocks: 0, met: -9, dents: [], gone: 0, squash: 0, burst: [0, 0], through: null, thru: null, packed: 0, drip: 0, steam: 0, haz: false, spin: Math.random() * 6, flap: 0, fell: 0, folded: false, dirty: false, carry: null, fly: false, blown: -99, hopLag: 0, told: false, rode: false, pass: 0, wave: false, part: { door: [0, 0], bump: [0, 0], wheel: [0, 0, 0, 0], lamp: [0, 0], crack: 0, glass: 0, hood: 0 } });
     for (let k = 0; k < c.H.length; k++) c.H[k] = c.S.REST[(k / NV) | 0]; c.goal.set(c.H); crush.fresh(c, rng(190 + c.n)); lose(c); turn(c); stand(c); show(c);
   }
-  function restore() { bits.clear(); for (const c of list) mend(c); }
+  function restore(where) { if (!where) bits.clear(); for (const c of list) if (!where || (!c.drive && (c.stage || c.dirty || c.dead || c.shells || c.shots || c.awake || c.flip || Math.hypot(c.x - c.spot.x, c.z - c.spot.z) > 0.06) && where(c.spot.x, c.spot.z))) mend(c); }
   // somebody is driving it (traffic.js): here, pointing there, leaning so much
   function pose(c, x, z, yaw, tip = 0) { c.x = x; c.z = z; c.yaw = yaw; c.tip = tip; turn(c); stand(c); show(c); }
 

@@ -20,6 +20,8 @@ export function regions() {
   return {
     home: { name: 'home', x0: -380, x1: 203, z0: -455, z1: 165, siren: [20, 7, 60], edge: [[-300, 40], [-210, 140], [-60, 158], [110, 158], [205, 100], [205, -20], [150, -150], [-110, -230], [-320, -120], [60, -460]],
       by: [[0, 25], [-90, 60], [95, 60], [-20, 100], [60, 100], [-4, -20], [0, -85], [-8, -190], [-190, -84], [-110, -90], [280, -385], [30, -330], [120, 20]],
+      // (open country, and across the county road and the service road: at least two of these every time, so there is a road to keep up with it on)
+      open: [[-300, 118], [-205, 62], [186, 82], [186, 44], [186, -40], [128, -95], [150, -200], [-262, -62], [-190, -300], [-300, -240], [-70, 150], [100, 152], [-225, 8]],
       probe: [[151, 34, 'AT THE END OF THE STREET'], [-152, 33, 'AT THE FAR END OF THE STREET'], [143, 112, 'AT THE END OF THE SECOND STREET'], [-146, 101, 'WHERE THE SECOND STREET GIVES UP'], [W.L.shed.x + 6, -17, 'BEHIND THE SHED'], [104, 133, 'IN THE LOT WITH THE CONTAINERS'], [-31, -206, 'IN THE QUARRY'], [-22, 66, 'IN THE ALLEY, BY THE EMPTY POOL'], [-52, 44, 'ON THE CROSS STREET']] },
     grounds: { name: 'grounds', x0: X - G.HX, x1: X + G.HX, z0: -G.HZ, z1: G.HZ, siren: [X - 96, 8, 60], edge: [[X - 140, -100], [X - 140, 20], [X + 140, -100], [X + 140, 90], [X, -112], [X + 20, 112]],
       by: [[X - 96, 60], [X, 0], [X + 124, -20], [X + 120, 20], [X - 90, -76], [X + 20, 60], [X - 30, -40]],
@@ -44,17 +46,18 @@ export function createStorm({ T, d, fx, houses, junk, props, timber, boards, dam
   // It heads for one place after another and never quite straight: it weaves, dawdles, hurries, and turns when it gets there.
   function route() {
     const R = S.region, far = R.edge.filter((p) => Math.hypot(p[0] - d.x, p[1] - d.z) > (R === place.home ? 130 : 90)), e = any(far.length ? far : R.edge); S.x = e[0] + rnd(12); S.z = e[1] + rnd(12); S.y = W.heightAt(S.x, S.z); S.seed = [0, 1, 2, 3].map(() => Math.random() * 6.28);
-    const by = R.by.slice().sort(() => Math.random() - 0.5).slice(0, 5), a = Math.random() * 6.28, mine = [clamp(d.x + Math.cos(a) * 45, R.x0 + 20, R.x1 - 20), clamp(d.z + Math.sin(a) * 45, R.z0 + 20, R.z1 - 20)];
+    const mixed = (l) => l.slice().sort(() => Math.random() - 0.5), by = R.open ? [...mixed(R.open).slice(0, 2), ...mixed(R.by).slice(0, 3)] : mixed(R.by).slice(0, 5), a = Math.random() * 6.28, mine = [clamp(d.x + Math.cos(a) * 45, R.x0 + 20, R.x1 - 20), clamp(d.z + Math.sin(a) * 45, R.z0 + 20, R.z1 - 20)];
     // (it goes by somewhere near you, more often than not; the rest in the order it comes to them)
     const l = Math.random() < 0.8 ? [mine, ...by.slice(0, 4)] : by; let x = S.x, z = S.z; S.way = []; while (l.length) { l.sort((p, q) => Math.hypot(p[0] - x, p[1] - z) - Math.hypot(q[0] - x, q[1] - z)); const p = l.shift(); S.way.push(p); [x, z] = p; }
     S.head = Math.atan2(S.way[0][0] - S.x, S.way[0][1] - S.z); S.trail = [];
   }
   const steer = { t: 0 };
   function advance(o, dt, live) {
-    const q = S.seed; o.t += dt; let to = o.way[0]; if (live && S.hunt) to = [d.x, d.z]; else if (!to) { to = any(S.region.by); o.way.push(to); }
+    const q = S.seed; o.t += dt; let to = o.way[0]; if (live && S.hunt) to = [d.x, d.z]; else if (!to) { to = any(S.region.open && Math.random() < 0.6 ? S.region.open : S.region.by); o.way.push(to); }
     if (Math.hypot(to[0] - o.x, to[1] - o.z) < 14 && !(live && S.hunt)) o.way.shift();
     const weave = (0.55 * Math.sin(o.t * 0.21 + q[1]) + 0.35 * Math.sin(o.t * 0.53 + q[2])) * (live && S.hunt ? 0.25 : 1), want = Math.atan2(to[0] - o.x, to[1] - o.z) + weave; o.head += clamp(wrap(want - o.head), -1, 1) * Math.min(1, dt * 0.75);
-    o.speed = T.storm.travel * (1 + 0.42 * Math.sin(o.t * 0.13 + q[3]) + 0.24 * Math.sin(o.t * 0.37 + q[0])); o.x += Math.sin(o.head) * o.speed * dt; o.z += Math.cos(o.head) * o.speed * dt;
+    o.speed = T.storm.travel * (1 + 0.42 * Math.sin(o.t * 0.13 + q[3]) + 0.24 * Math.sin(o.t * 0.37 + q[0])); if (o.speed > 15.4 && T.storm.travel < 12) o.speed = 15.4;          // (the truck does 17.4 flat out: it can always be caught)
+    o.x += Math.sin(o.head) * o.speed * dt; o.z += Math.cos(o.head) * o.speed * dt;
   }
   // where it will be, for the map in the panel
   function forecast() { const o = { t: steer.t, x: S.x, z: S.z, head: S.head, way: S.way.slice(), speed: 0 }, out = [[o.x, o.z]], left = S.stage === 'down' ? S.life - S.t : S.stage === 'build' ? S.life : 0; for (let t = 0; t < left; t += 0.5) { advance(o, 0.5, false); if ((t * 2) % 4 === 0) out.push([o.x, o.z]); } return out; }

@@ -56,7 +56,7 @@
   "ball": { "words": ["DO NOT PUSH", "I MEAN IT", "OK ONCE", "SORRY"] },
   "_race": "THE BOTTLENECK, the kart raceway. karts: when the truck or the tank gets to the gate. welcome: going in. start: on the clock before a lap. first: your first lap ever, best: a new best, gold: a gold lap, beat: you beat the DIOKO ghost, over: three laps done, lap: under the time of any other lap. slalom, wall, stunt, pit: a clean slalom, two seconds on the wall, a big stunt score, stopping in the pit box. (Each is a list of [big line, small line], except lap and start.)",
   "race": {
-    "karts": ["KARTS ONLY", "MANAGEMENT MEANS IT."],
+    "karts": ["KARTS ONLY", "MANAGEMENT MEANS IT."], "anyway": ["WE SAID KARTS ONLY", "IT WAS ON THE SIGN."],
     "welcome": [["THE BOTTLENECK", "IT'S A BOTTLE. YOU'RE THE CORK. SORRY."], ["THE BOTTLENECK", "SHAPED LIKE A BOTTLE. PRICED LIKE ONE."]],
     "start": "CROSS THE LINE",
     "first": [["A LAP!", "SLOWEST EVER. FASTEST EVER. ONLY EVER."]],
@@ -103,7 +103,12 @@
     "missed": "YOU WERE / SO CLOSE. / TO THE / GARAGE.",
     "gold": "GOLD. / DON'T TELL / MANAGEMENT."
   },
-  "_storm": "The tornado (js/kart/tornado.js). radio = what the announcer reads out, in a flat voice ({where} = where the probe is); the others are the big words on the screen, [big, small]. dares: one of these goes on the smash list when a storm starts in the middle of a run (peak = only if it is going to be that strong).",
+  "_rebuild": "The REBUILD button (js/kart/rebuild.js): what it says at the start and at the end, [big, small].",
+  "rebuild": {
+    "begin": [["REBUILDING...", "NOBODY SAW ANYTHING"], ["REBUILDING...", "MIND THE LADDER"]],
+    "done": [["GOOD AS NEW.", "MANAGEMENT PAID FOR NOTHING."]]
+  },
+  "_storm": "The tornado (js/kart/tornado.js). radio = what the announcer reads out, in a flat voice ({where} = where the probe is, {dir} and {road} = which way it is going and the best road); the others are the big words on the screen, [big, small]. dares: two of these go on the smash list when a storm starts in the middle of a run (peak = only if it is going to be that strong).",
   "storm": {
     "warning": [["TORNADO WARNING", "THIS IS NOT A PROMOTION"], ["TORNADO WARNING", "THE GOOD KIND OF WARNING IS NONE"]],
     "building": "IT IS THINKING ABOUT IT", "roping": "IT IS LEAVING",
@@ -120,12 +125,30 @@
       "launched": ["THE PROBE IS UP. REPEAT, THE PROBE IS UP. SOMEBODY IS CRYING IN THE VAN.", "WE HAVE DATA. IT SAYS WIND."],
       "near": ["THAT WAS CLOSE. THE PROBE FELL OVER. THE CHASERS SAY PICK IT UP AND TRY AGAIN.", "NEAR MISS. THE PROBE SAW IT GO BY. TRY AGAIN WHILE IT IS STILL ON THE GROUND."],
       "missed": ["IT MISSED. THE PROBE FELL OVER BY ITSELF. THE CHASERS ARE NOT ANGRY. THEY ARE QUIET.", "THE TORNADO WENT ANOTHER WAY. THE CHASERS SAY IT DOES THAT. PICK IT UP AND TRY AGAIN."],
-      "after": ["THE WARNING IS OVER. PLEASE COUNT YOUR HOUSES.", "THE STORM HAS PASSED. BOTTLE CAPS ARE FALLING. NOBODY AT THIS STATION CAN EXPLAIN THAT."]
+      "after": ["THE WARNING IS OVER. PLEASE COUNT YOUR HOUSES.", "THE STORM HAS PASSED. BOTTLE CAPS ARE FALLING. NOBODY AT THIS STATION CAN EXPLAIN THAT."],
+      "turning": ["IT’S TURNING {dir}. GET ON THE {road}.", "IT HAS CHANGED ITS MIND. {dir} NOW. THE {road} WILL GET YOU THERE.", "HEADING {dir}. THE CHASERS SAY TAKE THE {road}. THE CHASERS ARE IN A DITCH."],
+      "keep": ["STAY ON THE {road}. IT IS GOING {dir}. SO ARE YOU.", "THE CHASERS HAVE LOST THEIR MAP. IT IS GOING {dir}. THEY THINK.", "IT IS CROSSING OPEN GROUND. THE {road} IS FASTER THAN THE GRASS."],
+      "losing": ["YOU ARE LOSING IT. TRY THE {road}. GO {dir}.", "IT IS GETTING AWAY. IT DOES NOT HAVE BRAKES EITHER. {road}, {dir}."],
+      "fast": ["IT IS SPEEDING UP. IT HAS NO LICENSE. TAKE THE {road} {dir}."],
+      "tooNear": ["YOU ARE VERY CLOSE. THE CHASERS ARE NOT. THINK ABOUT THAT.", "THAT IS CLOSE ENOUGH. TAKE THE PICTURE. THEN LEAVE."]
+    },
+    "zapped": [["ZAPPED", "THAT ONE WAS STILL ON"], ["LIVE WIRE", "IT SAID SO. IN SPARKS."]],
+    "chased": ["STORM CHASER", "{n} POINTS FOR POOR JUDGMENT"],
+    "cow": [["A COW", "GOING UP"], ["THAT WAS A COW", "IT IS STILL CHEWING"]],
+    "film": {
+      "tags": { "base": "ITS FOOT IS IN IT", "flash": "POWER FLASH", "bolt": "LIGHTNING", "debris": "DEBRIS", "cow": "A COW", "house": "A HOUSE LEAVING", "blur": "BLURRY" },
+      "notes": { "great": ["THAT IS THE COVER.", "YOU ARE NOT WELL. IT IS A GREAT PHOTO."], "good": ["MANAGEMENT MIGHT BLINK AT THIS ONE."], "poor": ["IT IS IN THERE SOMEWHERE.", "A LOVELY PICTURE OF WEATHER."], "none": ["THAT IS NOT IT. THE LOUD THING IS IT."] },
+      "first": ["STORM SCRAPBOOK", "THE FIRST PAGE IS TAKEN"], "empty": "NOTHING YET. IT HAS TO BE A TORNADO. SOMEBODY CHECKS."
     },
     "dares": [
       { "id": "stormprobe", "area": "anywhere", "list": "LAUNCH THE STORM PROBE", "on": "storm:probe" },
       { "id": "stormclose", "area": "anywhere", "list": "SURVIVE AN EF3 UP CLOSE", "on": "storm:close", "peak": 3 },
-      { "id": "stormlift", "area": "anywhere", "list": "GET LIFTED BY A TORNADO", "on": "storm:lift", "peak": 2, "lift": true }
+      { "id": "stormlift", "area": "anywhere", "list": "GET LIFTED BY A TORNADO", "on": "storm:lift", "peak": 2, "lift": true },
+      { "id": "stormphoto", "area": "anywhere", "list": "PHOTO WITHIN 50 M", "on": "photo:close" },
+      { "id": "stormfilm", "area": "anywhere", "list": "FILM AN EF3 OR STRONGER", "on": "film:strong", "peak": 3 },
+      { "id": "stormcow", "area": "anywhere", "list": "COW IN THE SHOT", "on": "shot:cow", "peak": 2 },
+      { "id": "stormchase", "area": "anywhere", "list": "CHASE IT FOR 60 SECONDS", "on": "chase", "how": "add", "n": 60 },
+      { "id": "stormmoo", "area": "anywhere", "list": "SEE A COW FLY", "on": "cow:fly", "peak": 2 }
     ]
   },
   "_pool": "What else the cap writer has to say, word for word: one of these is on the results when there is no cap for it.",
@@ -167,7 +190,16 @@
     "Everything is connected. The roads, the quarry, you, me. Mostly you and me. - ME",
     "The map is free with purchase. The purchase was your whole life. - ME",
     "You can drive the tank to work now. Please don't. - ME",
-    "There are signs at every crossroads. I painted them. Nobody asked me to. - ME"
+    "There are signs at every crossroads. I painted them. Nobody asked me to. - ME",
+    "You drove toward the tornado. MANAGEMENT calls that initiative. I call it you. - ME",
+    "Your best photo is on my fridge. I don't have a fridge. I have a cap. - ME",
+    "The cow came down fine. The cow always comes down fine. Don't ask about the cow. - ME",
+    "Blue lightning is not lightning. It's the power company having a bad day. Like me. - ME",
+    "The birds left before the storm. Smarter than both of us. - ME",
+    "REBUILD fixes everything. I asked if it works on people. MANAGEMENT laughed. - ME",
+    "The fence was there to keep you out. The fence was wrong. - ME",
+    "KARTS ONLY was a suggestion. MANAGEMENT says it was a rule. MANAGEMENT says a lot of things. - ME",
+    "Every fence you go through, I have to fill out a form. I have so many forms. - ME"
   ],
   "_map": "The paper map (M). run: when you tap a place while on a run. unseen: the stadium, before you have ever been there. look: the barn. none: a place with a best score, before you have one. place: anywhere else.",
   "map": {

@@ -1,7 +1,7 @@
 // Go-kart test: keyboard (arrows or WASD, Space = handbrake), a game controller, and thumbs: the left thumb steers from
 // wherever it lands, the right side has gas, brake and handbrake. (In the tank the left thumb does all the driving, and the right side
 // aims: drag anywhere on it, or on the FIRE and GUN buttons while you hold them. With a mouse the gun follows the pointer.) Whatever is pushing hardest wins.
-export function buildInput({ onCamera, onReset, onPanel, onMute, onMap, onStand, onEngine, onSoda, onSkip, onSwap, onRear, onShow, onDrop, onFirst, radio = false }) {
+export function buildInput({ onCamera, onReset, onPanel, onMute, onMap, onEngine, onSoda, onSkip, onSwap, onRear, onShow, onDrop, onFirst, onRebuild, film = null, radio = false }) {
   const inp = { steer: 0, gas: 0, brake: 0, hand: false, turbo: false, horn: false, look: false, tank: false, fire: false, mg: false, aim: {}, pad: false, touch: false, script: null };
   let kSteer = 0;
   // a key is all or nothing, a steering wheel is not: a tap turns it a little, holding it winds it on, letting go snaps it back
@@ -15,9 +15,11 @@ export function buildInput({ onCamera, onReset, onPanel, onMute, onMap, onStand,
     if (USED.includes(e.code)) e.preventDefault();
     document.documentElement.classList.remove('touch'); inp.touch = false;           // a keyboard is in use: put the thumb controls away (a touch brings them back)
     first(); keys.add(e.code); if (e.repeat) return;
-    if (e.code === 'KeyC') onCamera(); else if (e.code === 'KeyR') onReset(); else if (e.code === 'KeyM') onMap?.(); else if (e.code === 'Escape') onMap?.(true); else if (e.code === 'KeyU') onMute(); else if (e.code === 'KeyT') onStand(); else if (e.code === 'KeyE') onEngine(); else if (e.code === 'KeyX') onSoda(); else if (e.code === 'KeyN') onSkip(); else if (e.code === 'KeyV') onSwap(); else if (e.code === 'KeyF') { if (!inp.tank) onRear(); } else if (e.code === 'KeyK') onShow(); else if (e.code === 'KeyB') onDrop?.();
+    // (the camcorder is out: P or ENTER takes the picture, held down it films; Z zooms)
+    if (film?.on && (e.code === 'KeyP' || e.code === 'Enter')) { film.down(); return; } if (film?.on && e.code === 'KeyZ') { film.zoom(); return; }
+    if (e.code === 'KeyC') onCamera(); else if (e.code === 'KeyR') onRebuild?.(); else if (e.code === 'KeyM') onMap?.(); else if (e.code === 'Escape') onMap?.(true); else if (e.code === 'KeyU') onMute(); else if (e.code === 'KeyT') onReset(); else if (e.code === 'KeyE') onEngine(); else if (e.code === 'KeyX') onSoda(); else if (e.code === 'KeyN') onSkip(); else if (e.code === 'KeyV') onSwap(); else if (e.code === 'KeyF') { if (!inp.tank) onRear(); } else if (e.code === 'KeyK') onShow(); else if (e.code === 'KeyB') onDrop?.();
   });
-  addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
+  addEventListener('keyup', (e) => { keys.delete(e.code); if (e.code === 'KeyP' || e.code === 'Enter') film?.up(); }); addEventListener('blur', () => keys.clear());
   addEventListener('pointerdown', first);
   // the mouse: where it points on the picture, left button = cannon, right button = machine gun
   const mouse = { on: false, moved: false, x: 0, y: 0, l: false, r: false }, sight = document.getElementById('view'), drag = { dx: 0, dy: 0, fire: false, mg: false };
@@ -69,7 +71,7 @@ export function buildInput({ onCamera, onReset, onPanel, onMute, onMap, onStand,
     if (pad) {
       const b = (i) => pad.buttons[i]?.value || 0, x = dead(pad.axes[0] || 0) + b(15) - b(14); if (Math.abs(x) > Math.abs(steer)) steer = Math.max(-1, Math.min(1, x));
       gas = Math.max(gas, b(7), b(0) > 0.5 ? 1 : 0); brake = Math.max(brake, b(6)); turbo = turbo || b(T1 ? 10 : 4) > 0.5; hand = hand || b(1) > 0.5; if (T1) { fire = fire || b(5) > 0.5; mg = mg || b(4) > 0.5; aim.sx = dead(pad.axes[2] || 0, 0.14); aim.sy = dead(pad.axes[3] || 0, 0.14); aim.sx *= Math.abs(aim.sx); aim.sy *= Math.abs(aim.sy); } else look = look || b(5) > 0.5 || (pad.axes[3] || 0) > 0.7; if (gas > 0.2 || Math.abs(x) > 0.4) first();
-      const edge = (i, fn) => { const on = b(i) > 0.5; if (on && !was[i]) { first(); fn(); } was[i] = on; }; edge(3, onCamera); edge(0, () => onDrop?.()); edge(9, onReset); edge(8, onPanel); edge(13, onEngine); edge(2, onSoda); if (radio) edge(12, onSkip); else horn = horn || b(12) > 0.5; if (!T1) edge(10, onRear); edge(11, onSwap);
+      const edge = (i, fn) => { const on = b(i) > 0.5; if (on && !was[i]) { first(); fn(); } was[i] = on; }; edge(3, onCamera); edge(0, () => onDrop?.()); edge(9, onReset); edge(8, onPanel); edge(13, onEngine); edge(2, onSoda); if (radio) edge(12, onSkip); else horn = horn || b(12) > 0.5; if (!T1) edge(10, onRear); edge(11, onSwap); { const on = !!film?.on && b(5) > 0.5; if (film?.on) { look = k('KeyQ'); fire = false; } if (on !== !!was.shot) { was.shot = on; if (on) film.down(); else film?.up(); } }
     }
     if (turbo) gas = 1;                                     // (the turbo is flat out by itself: one thumb is enough)
     Object.assign(inp, { steer, gas, brake, hand, turbo, horn, look, fire, mg, aim }); return inp;

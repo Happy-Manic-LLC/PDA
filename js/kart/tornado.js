@@ -7,6 +7,7 @@ import { createStorm } from './storm.js';
 import { buildStormView } from './stormview.js';
 import { buildStormSound } from './stormsound.js';
 import { buildProbe } from './probe.js';
+import { buildChase } from './chase.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), any = (l, or) => (l?.length ? l[(Math.random() * l.length) | 0] : or), $ = (id) => document.getElementById(id), GLASS = ['glass_01', 'glass_02', 'glass_03', 'glass_04', 'glass_05', 'glass_06'];
 // who the points go to when the tornado breaks something: nobody
@@ -18,7 +19,7 @@ export function buildTornado(scene, { T, d, cfg, phone, renderer, fx, view, soun
     begin(S) { clock.warn = false; clock.gap = 0; clock.taught = false; voice.begin(); warm(); },
     down(S) { voice.down(S.near); ui.shout(...any(words.down, ['TOUCHDOWN', 'IT IS ON THE GROUND']), 2.6); },
     rated(n, old, S) { if (n > old && old >= 0) { voice.rated(S.near); pop(); if (S.near < 220) kick(2.4 + n * 0.4); } },
-    rope() {}, lifted(S) { storm.startRain(); say('after'); if (storm.falling) ui.shout(...any(words.rain, ['CAPS', 'FROM THE SKY']), 3); }, over() { voice.stop(); probe.reset(); look.clear(); caps.dry(); let_out(); box(); },
+    rope() {}, lifted(S) { storm.startRain(); chase.done(); say('after'); if (storm.falling) ui.shout(...any(words.rain, ['CAPS', 'FROM THE SKY']), 3); }, over() { voice.stop(); probe.reset(); look.clear(); caps.dry(); let_out(); box(); },
     branch(x, z) { if (Math.hypot(x - d.x, z - d.z) < 60) as(storm.gale, () => sound.snap(0.4)); }, lift(c) { if (storm.S.near < 90) as(storm.gale, () => sound.crash?.('car', 0.6)); },
     cap(x, y, z) { caps.rain(x, y, z); },
     grabbed(S) { view.c.show = { eye: view.cam.position.clone(), at: new THREE.Vector3(d.x, d.y + 1, d.z), fov: 58 }; flight.a = Math.atan2(view.cam.position.x - S.x, view.cam.position.z - S.z); flight.t = 0; ui.shout(...any(words.lifted, ['LIFTED', 'THIS IS NOT A RIDE']), 2.6); rumble(1, 900); run().on.storm('lift'); },
@@ -32,16 +33,17 @@ export function buildTornado(scene, { T, d, cfg, phone, renderer, fx, view, soun
   } });
 
   // ---------------------------------------------------------------- what it says
-  const cb = $('cb'), eb = $('efbox'), queue = [];
-  const say = (key, wait = 0) => { const l = any(words.radio?.[key]); if (l) queue.push({ l: l.replace('{where}', probe.s.where), wait }); };
+  const cb = $('cb'), eb = $('efbox'), et = eb.querySelector('.tx'), queue = [];
+  const say = (key, wait = 0, fill = {}) => { const l = any(words.radio?.[key]); if (!l || (fill.dir && (queue.length || clock.radio > 0))) return false; queue.push({ l: l.replace('{where}', probe.s.where).replace('{dir}', fill.dir).replace('{road}', fill.road), wait }); return true; };
+  const chase = buildChase({ T, d, S, storm, say, run, ui, words, phone });
   function radio(dt) { clock.radio -= dt; if (clock.radio > 0 || !queue.length) return; if ((queue[0].wait -= dt) > 0) return; const { l } = queue.shift(); clock.radio = 3 + l.length * 0.045; voice.tone(); cb.querySelector('p').textContent = l; cb.className = 'on'; clearTimeout(cb._t); cb._t = setTimeout(() => { cb.className = ''; }, clock.radio * 1000 - 350); }
   const pop = () => { eb.classList.remove('pop'); void eb.offsetWidth; eb.classList.add('pop'); };
   function stamp(t) { const e = $('stampbig'); e.textContent = t; e.className = ''; void e.offsetWidth; e.className = 'on'; sound.stamp(); clearTimeout(e._t); e._t = setTimeout(() => { e.className = ''; }, 2600); }
   function print(g) { const e = $('printout'); e.innerHTML = `<div class="slip"><b>TWISTER-COLA<br>STORM PROBE</b><i>${words.slip || 'READING NO. 1. ALSO THE LAST'}</i><p><span>STRENGTH</span><u>EF${g.ef}</u></p><p><span>WIND</span><u>${g.mph} MPH</u></p><p><span>CLOSEST</span><u>${g.close < 3 ? 'DIRECT HIT' : g.close + ' M'}</u></p><p class="tot"><span>POINTS</span><u>${g.pts.toLocaleString('en-US')}</u></p></div>`; e.className = 'on'; sound.flip?.(); clearTimeout(e._t); e._t = setTimeout(() => { e.className = ''; }, 7500); }
   // the little board: how strong it is, how far off, and where the probe is
   function box() {
-    const on = S.stage === 'down' || (S.stage === 'build' && clock.warn) || S.stage === 'rope'; let h = ''; if (on) { const p = probe.s, far = Math.round(Math.hypot(p.x - d.x, p.z - d.z)); h = S.stage === 'build' ? `<b class="w">TORNADO WARNING</b><span>${words.building || 'IT IS THINKING ABOUT IT'}</span>` : S.stage === 'rope' ? `<b class="w">${words.roping || 'IT IS LEAVING'}</b>` : `<b data-ef="${S.ef}">EF${Math.max(0, S.ef)}</b><span>${storm.mph()} MPH &nbsp; ${Math.round(S.near)} M AWAY</span>`; if (p.st === 'wait') h += `<i>PROBE: ${far} M<br>${p.where}</i>`; else if (p.st === 'ride') h += `<i>${document.documentElement.classList.contains('touch') ? 'GET AHEAD OF IT, STOP, DROP IT' : 'GET AHEAD OF IT, STOP, PRESS B'}</i>`; else if (p.st === 'down') h += `<i>PROBE IS DOWN: ${far} M</i>`; }
-    if (h !== was) { was = h; if (h) eb.innerHTML = h; eb.classList.toggle('on', !!h); document.body.classList.toggle('storming', !!h); } const ride = probe.carrying && on; if (ride !== clock.ride) { clock.ride = ride; $('bDrop').hidden = !ride; }
+    const on = S.stage === 'down' || (S.stage === 'build' && clock.warn) || S.stage === 'rope'; let h = ''; if (on) { const p = probe.s, far = Math.round(Math.hypot(p.x - d.x, p.z - d.z)); h = S.stage === 'build' ? `<b class="w">TORNADO WARNING</b><span>${words.building || 'IT IS THINKING ABOUT IT'}</span>` : S.stage === 'rope' ? `<b class="w">${words.roping || 'IT IS LEAVING'}</b>` : `<b data-ef="${S.ef}">EF${Math.max(0, S.ef)}</b><span>${storm.mph()} MPH</span>${chase.text()}`; if (p.st === 'wait') h += `<i>PROBE: ${far} M<br>${p.where}</i>`; else if (p.st === 'ride') h += `<i>${document.documentElement.classList.contains('touch') ? 'GET AHEAD OF IT, STOP, DROP IT' : 'GET AHEAD OF IT, STOP, PRESS B'}</i>`; else if (p.st === 'down') h += `<i>PROBE IS DOWN: ${far} M</i>`; }
+    const hunt = S.stage === 'down'; if (hunt !== clock.hunt) { clock.hunt = hunt; eb.classList.toggle('hunt', hunt); } if (hunt) chase.draw(); if (h !== was) { was = h; if (h) et.innerHTML = h; eb.classList.toggle('on', !!h); document.body.classList.toggle('storming', !!h); } const ride = probe.carrying && on; if (ride !== clock.ride) { clock.ride = ride; $('bDrop').hidden = !ride; }
   }
   // every shader it needs, asked for as soon as it is coming: the first drop of rain is ten seconds off
   function warm() { const r = look.root.visible, t = look.twist.visible, h = look.hail.visible; look.root.visible = look.twist.visible = look.hail.visible = true; look.twist.traverse((o) => { o.userData.v = o.visible; o.visible = true; }); renderer.compileAsync(look.root, view.cam, scene).catch(() => {}); look.root.visible = r; look.twist.traverse((o) => { o.visible = o.userData.v; }); look.twist.visible = t; look.hail.visible = h; }
@@ -71,7 +73,7 @@ export function buildTornado(scene, { T, d, cfg, phone, renderer, fx, view, soun
     if (!storm.on) { if (was) box(); return; } const t = S.t;
     if (S.stage === 'build' && !clock.warn && t > S.build * 0.17) { clock.warn = true; ui.shout(...any(words.warning, ['TORNADO WARNING', 'THIS IS NOT A PROMOTION']), 4); say('warning'); probe.begin(); say('call', 0.6); run().on.storm('begin', S.peak); pop(); }
     if (S.stage === 'clear') { clock.gap += dt; if (clock.gap > 6) let_out(); } else if (S.dark > 0.55) take_cover(dt);
-    pelt(dt); radio(dt); clock.box -= dt; if (clock.box <= 0) { clock.box = 0.15; box(); if (map.on) map.draw(); }
+    pelt(dt); chase.update(dt, live); radio(dt); clock.box -= dt; if (clock.box <= 0) { clock.box = 0.15; box(); if (map.on) map.draw(); }
     if (S.stage === 'down' && S.near < S.r + 45 && live) { const k = clamp(1 - (S.near - S.r * 0.5) / 60) * clamp(0.3 + S.force / 5); view.c.shake = Math.max(view.c.shake || 0, k * 0.42 * T.cam.shake); }
   }
 
@@ -92,8 +94,10 @@ export function buildTornado(scene, { T, d, cfg, phone, renderer, fx, view, soun
       const p = probe.s; if (!['none', 'over'].includes(p.st)) { const [a, b] = at([p.x, p.z]); x.fillStyle = '#ff7a1a'; x.strokeStyle = '#17130c'; x.fillRect(a - 5, b - 5, 10, 10); x.strokeRect(a - 5, b - 5, 10, 10); } const [a, b] = at([d.x, d.z]); x.save(); x.translate(a, b); x.rotate(Math.PI - d.yaw); x.beginPath(); x.moveTo(0, -10); x.lineTo(7, 8); x.lineTo(-7, 8); x.closePath(); x.fillStyle = '#2f8fff'; x.fill(); x.strokeStyle = '#fff'; x.stroke(); x.restore(); } };
 
   const L = { ...light, sky: scene.userData.sky.material, far: world.farMat, renderer };
-  return { storm, S, probe, look, voice, map, before, after, camera, film, print, bus: voice.crash, tint: (area) => look.tint(S, L, area), untint: () => look.untint(L), drop: () => probe.drop(), way: () => (storm.on ? probe.way : null), setScale: look.setScale, get held() { return !!S.hold; },
+  return { storm, S, probe, chase, say, look, voice, map, before, after, camera, film, print, bus: voice.crash, tint: (area) => look.tint(S, L, area), untint: () => look.untint(L), drop: () => probe.drop(), way: () => (storm.on ? probe.way : null), setScale: look.setScale, get held() { return !!S.hold; },
     reset() { if (S.hold) { S.hold = null; view.c.show = null; } queue.length = 0; storm.clear(); storm.reset(); S.trail = []; S.wet = 0; cb.className = ''; $('printout').className = $('stampbig').className = ''; },
     // the panel
-    panel: { start: () => storm.begin(), down: () => { if (!storm.on) storm.begin(); if (S.stage === 'build') { if (!clock.warn) { clock.warn = true; probe.begin(); say('call'); run().on.storm('begin', S.peak); } storm.touchdown(); } }, strength: (n) => storm.strength(n), hunt: () => (S.hunt = !S.hunt), probe: () => { if (!storm.on) storm.begin(); clock.warn = true; probe.here(); box(); }, map: () => map.toggle(), end: () => { if (S.stage === 'down') storm.end(); else if (S.stage === 'build') storm.reset(); } } };
+    panel: { start: () => storm.begin(), down: () => { if (!storm.on) storm.begin(); if (S.stage === 'build') { if (!clock.warn) { clock.warn = true; probe.begin(); say('call'); run().on.storm('begin', S.peak); } storm.touchdown(); } }, strength: (n) => storm.strength(n), hunt: () => (S.hunt = !S.hunt), probe: () => { if (!storm.on) storm.begin(); clock.warn = true; probe.here(); box(); },
+      // on the ground, this far in front of you, and going across in front rather than over you
+      here(m = 100) { if (!storm.on) storm.begin(); if (S.stage === 'build') { clock.warn = true; run().on.storm('begin', S.peak); storm.touchdown(); } if (S.stage !== 'down') return; const R = S.region; S.x = Math.max(R.x0 + 10, Math.min(R.x1 - 10, d.x + Math.sin(d.yaw) * m)); S.z = Math.max(R.z0 + 10, Math.min(R.z1 - 10, d.z + Math.cos(d.yaw) * m)); S.y = W.heightAt(S.x, S.z); S.head = d.yaw + 0.9; S.way = [[S.x + Math.sin(S.head) * 160, S.z + Math.cos(S.head) * 160]]; S.near = Math.hypot(S.x - d.x, S.z - d.z); S.trail = [[S.x, S.z]]; if (S.t < S.life * 0.3) S.t = S.life * 0.3; }, map: () => map.toggle(), end: () => { if (S.stage === 'down') storm.end(); else if (S.stage === 'build') storm.reset(); } } };
 }

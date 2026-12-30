@@ -103,10 +103,12 @@ export function buildProps(scene, on = {}) {
     l.on = null; l.awake = true; l.still = 0; l.v.set(dx * v * 0.45 + (Math.random() - 0.5) * 2.6, 3.6 + v * 0.26 + (turbo ? 2 : 0), dz * v * 0.45 + (Math.random() - 0.5) * 2.6); l.w.set((Math.random() - 0.5) * 16, (Math.random() - 0.5) * 26, (Math.random() - 0.5) * 16);
     trash.spill(o.p.x, heightAt(o.p.x, o.p.z), o.p.z, dx, dz, v * k * (turbo ? 1.25 : 1), Math.round((7 + v * 1.05 + (turbo ? 5 : 0)) * on.T.trash.bits)); on.bin?.(v, o.p.x, o.p.z);
   }
-  const SQ = new THREE.Matrix4(), draw = (o) => { M.compose(o.p, o.q, o.gone ? SC.set(0, 0, 0) : SC.set(o.sp.sx || 1, 1, 1)); if (o.flat) { M.setPosition(0, 0, 0).premultiply(SQ.makeScale(1.14, 0.13, 1.14)).setPosition(o.p); } meshes[o.kind].setMatrixAt(o.i, M); meshes[o.kind].instanceMatrix.needsUpdate = true; };
-  function restore() {
-    for (const o of list) { o.p.set(o.sp.x, heightAt(o.sp.x, o.sp.z) + o.K.com, o.sp.z); o.q.setFromAxisAngle(t.set(0, 1, 0), o.sp.yaw); o.v.set(0, 0, 0); o.w.set(0, 0, 0); o.awake = o.blown = false; o.still = 0; o.burst = o.gone = o.flat = o.swayed = false; o.aloft = 0; o.holes = 0; if (o.lid) o.lid.on = o; draw(o); }
-    laundry.restore(); trash.clear();
+  const SQ = new THREE.Matrix4(), draw = (o) => { M.compose(o.p, o.q, o.gone ? SC.set(0, 0, 0) : SC.set(o.sp.sx || 1, 1, 1).multiplyScalar(o.pop ?? 1)); if (o.flat) { M.setPosition(0, 0, 0).premultiply(SQ.makeScale(1.14, 0.13, 1.14)).setPosition(o.p); } meshes[o.kind].setMatrixAt(o.i, M); meshes[o.kind].instanceMatrix.needsUpdate = true; };
+  // (where: only what is at a place it says yes to, and only what has moved: rebuild.js)
+  const popping = [], pops = (dt) => { for (let i = popping.length; i--;) { const o = popping[i]; o.popT += dt; const k = Math.min(1, o.popT / 0.32), b = k - 1; o.pop = k >= 1 ? undefined : Math.max(0.02, 1 + 2.7 * b * b * b + 1.7 * b * b); if (k >= 1) popping.splice(i, 1); if (!o.gone) draw(o); } };
+  function restore(where) {
+    for (const o of list) { if (where) { if (!(o.awake || o.burst || o.gone || o.flat || o.swayed || o.holes || (o.lid && o.lid.on !== o) || Math.hypot(o.p.x - o.sp.x, o.p.z - o.sp.z) > 0.04) || !where(o.sp.x, o.sp.z)) continue; if (!popping.includes(o)) popping.push(o); o.popT = 0; o.pop = 0.02; } else o.pop = undefined; o.p.set(o.sp.x, heightAt(o.sp.x, o.sp.z) + o.K.com, o.sp.z); o.q.setFromAxisAngle(t.set(0, 1, 0), o.sp.yaw); o.v.set(0, 0, 0); o.w.set(0, 0, 0); o.awake = o.blown = false; o.still = 0; o.burst = o.gone = o.flat = o.swayed = false; o.aloft = 0; o.holes = 0; if (o.lid) o.lid.on = o; draw(o); }
+    if (where) return; popping.length = 0; laundry.restore(); trash.clear();
   }
   // only some of them back up (the raceway's cones, between laps)
   function stand(which) { for (const o of list) if (which(o) && (o.awake || o.gone || o.flat || Math.hypot(o.p.x - o.sp.x, o.p.z - o.sp.z) > 0.05)) { o.p.set(o.sp.x, heightAt(o.sp.x, o.sp.z) + o.K.com, o.sp.z); o.q.setFromAxisAngle(t.set(0, 1, 0), o.sp.yaw); o.v.set(0, 0, 0); o.w.set(0, 0, 0); o.awake = o.gone = o.flat = false; o.still = 0; draw(o); } }
@@ -246,7 +248,7 @@ export function buildProps(scene, on = {}) {
 
   const laundry = buildLaundry(scene, on);
   restore();
-  return { trash, blast, wake, take, sway, calm, tear: smash, shot, ray, cull, update, restore, stand, visit(k) { const fx = Math.sin(k.yaw), fz = Math.cos(k.yaw); for (const o of list) kartHit(o, k, fx, fz); }, list, laundry, down: () => list.filter((o) => t.set(0, 1, 0).applyQuaternion(o.q).y < 0.7).length };
+  return { trash, blast, wake, take, sway, calm, tear: smash, shot, ray, cull, update, restore, pops, stand, visit(k) { const fx = Math.sin(k.yaw), fz = Math.cos(k.yaw); for (const o of list) kartHit(o, k, fx, fz); }, list, laundry, down: () => list.filter((o) => t.set(0, 1, 0).applyQuaternion(o.q).y < 0.7).length };
 }
 
 // ---------------------------------------------------------------- the trash

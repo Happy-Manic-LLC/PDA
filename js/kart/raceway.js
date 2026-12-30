@@ -196,15 +196,21 @@ export const flags = []; for (const [u, v] of [[-22, -21], [-22, -9], [-8, -22],
 export const trees = [];
 for (const c of cones) c.yaw = 0;
 
-// the gate is only for karts: nobody else gets past it (main.js has the truck and the tank ask here)
-export const shut = (x, z, r, out) => { if (Math.abs(x - GATE.x) < r + 0.3 && Math.abs(z - GATE.z) < GATE.w / 2 + r) { const s = x > GATE.x ? 1 : -1; out.push({ nx: s, nz: 0, depth: r + 0.3 - Math.abs(x - GATE.x), kind: 'gate' }); return true; } if (Math.abs(z - GATE2.z) < r + 0.3 && Math.abs(x - GATE2.x) < GATE2.w / 2 + r) { const s = z > GATE2.z ? 1 : -1; out.push({ nx: 0, nz: s, depth: r + 0.3 - Math.abs(z - GATE2.z), kind: 'gate' }); return true; } return false; };
-// what is solid
+// the gate is only for karts: nobody else gets past it without breaking it (main.js has the truck and the tank ask here)
+const bars = { in: { gone: false }, back: { gone: false } }; export const shut = (x, z, r, out) => { if (!bars.in.gone && Math.abs(x - GATE.x) < r + 0.3 && Math.abs(z - GATE.z) < GATE.w / 2 + r) { const s = x > GATE.x ? 1 : -1; out.push({ nx: s, nz: 0, depth: r + 0.3 - Math.abs(x - GATE.x), kind: 'gate', c: { g: bars.in, top: 40 } }); return true; } if (!bars.back.gone && Math.abs(z - GATE2.z) < r + 0.3 && Math.abs(x - GATE2.x) < GATE2.w / 2 + r) { const s = z > GATE2.z ? 1 : -1; out.push({ nx: 0, nz: s, depth: r + 0.3 - Math.abs(z - GATE2.z), kind: 'gate', c: { g: bars.back, top: 40 } }); return true; } return false; };
+// what is solid. Everything that can be broken (breakables.js) is a piece: { kind: 'brk', t = what of, b = which run of it, from a to b }
+export const pieces = [];
 export function init({ circle, box }) {
   const seg = (ax, az, bx, bz, t, kind, top) => { const dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz); return box((ax + bx) / 2, (az + bz) / 2, l / 2 + 0.05, t / 2, Math.atan2(dz, dx), kind, top); };
-  for (const b of barriers) for (let i = 1; i < b.pts.length; i++) { const [ax, az] = b.pts[i - 1], [bx, bz] = b.pts[i], y = heightR((ax + bx) / 2, (az + bz) / 2, -99); seg(ax, az, bx, bz, b.kind === 'tyres' ? 0.9 : 0.3, b.kind === 'tyres' ? 'tyre' : b.kind === 'pit' ? 'curbstone' : 'wood', y + (b.kind === 'pit' ? 0.7 : 0.95)); }
+  const piece = (t, b, ax, az, bx, bz, c) => { const g = { kind: 'brk', t, b, i: pieces.length, ax, az, bx, bz, x: (ax + bx) / 2, z: (az + bz) / 2, l: Math.hypot(bx - ax, bz - az), gone: false, thru: t === 'chain' }; if (c) c.g = g; pieces.push(g); return g; }, split = (t, b, ax, az, bx, bz, step, make) => { const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / step)), P = (i) => [ax + (bx - ax) * i / n, az + (bz - az) * i / n]; for (let i = 0; i < n; i++) piece(t, b, ...P(i), ...P(i + 1), make(...P(i), ...P(i + 1))); };
+  for (const b of barriers) for (let i = 1; i < b.pts.length; i++) { const [ax, az] = b.pts[i - 1], [bx, bz] = b.pts[i], y = heightR((ax + bx) / 2, (az + bz) / 2, -99); split(b.kind, barriers.indexOf(b), ax, az, bx, bz, b.kind === 'pit' ? 1.6 : 9, (...q) => seg(...q, b.kind === 'tyres' ? 0.9 : 0.3, b.kind === 'tyres' ? 'tyre' : b.kind === 'pit' ? 'curbstone' : 'wood', y + (b.kind === 'pit' ? 0.7 : 0.95))); }
   // the fence round the field
-  for (const [a, b, c, d] of [[F.x0, F.z0 + 1, F.x1, F.z0 + 1], [F.x0, F.z1 - 0.6, GATE2.x - GATE2.w / 2, F.z1 - 0.6], [GATE2.x + GATE2.w / 2, F.z1 - 0.6, F.x1, F.z1 - 0.6], [F.x0, F.z0, F.x0, F.z1]]) seg(a, b, c, d, 0.5, 'chain', 40);
-  for (const s of [-1, 1]) { circle(GATE.x, GATE.z + s * GATE.w / 2, 0.28, 'wood'); circle(GATE2.x + s * GATE2.w / 2, GATE2.z, 0.28, 'wood'); }
+  for (const [a, b, c, d] of [[F.x0, F.z0 + 1, F.x1, F.z0 + 1], [F.x0, F.z1 - 0.6, GATE2.x - GATE2.w / 2, F.z1 - 0.6], [GATE2.x + GATE2.w / 2, F.z1 - 0.6, F.x1, F.z1 - 0.6], [F.x0, F.z0, F.x0, F.z1]]) split('chain', `${a} ${b}`, a, b, c, d, 3, (...q) => seg(...q, 0.5, 'chain', 40));
+  // the fences in front of the stands
+  for (const s of stands) { const z = s.z + (s.yaw ? -0.95 : 0.95); split('front', s.x, s.x - s.w / 2, z, s.x + s.w / 2, z, 2, (...q) => seg(...q, 0.16, 'wood', heightR(s.x, z, -99) + 1)); }
+  // the two booms: nobody runs into those but the truck and the tank (shut, above)
+  bars.in = piece('boom', 'in', GATE.x, GATE.z - GATE.w / 2, GATE.x, GATE.z + GATE.w / 2); bars.back = piece('boom', 'back', GATE2.x - GATE2.w / 2, GATE2.z, GATE2.x + GATE2.w / 2, GATE2.z);
+  for (const s of [-1, 1]) { circle(GATE.x, GATE.z + s * GATE.w / 2, 0.28, 'wood').g = bars.in; circle(GATE2.x + s * GATE2.w / 2, GATE2.z, 0.28, 'wood').g = bars.back; }          // (a post goes with its boom)
   // the rails up on the bridge, and the walls that hold the earth back underneath it
   for (const s of [-1, 1]) { const o = s * (BR.hw + 0.35), P = (m) => [BR.x + BR.tx * m - BR.tz * o, BR.z + BR.tz * m + BR.tx * o]; for (let m = 13; m < BR.l - 13; m += 3) { const e = Math.min(m + 3, BR.l - 13), y = Math.max(rampH(m), rampH(e)); const c = seg(...P(m), ...P(e), 0.2, 'wood', y + 0.85); c.low = Math.min(rampH(m), rampH(e)) - 0.55; } }
   for (const w of held) for (let i = 2; i < w.length; i += 2) { const a = w[i - 2], b = w[i]; if (a.y - a.y0 > 0.7 || b.y - b.y0 > 0.7) seg(a.x, a.z, b.x, b.z, 0.3, 'rock', Math.min(a.y, b.y) - 0.35); }
