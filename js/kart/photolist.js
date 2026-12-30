@@ -29,7 +29,7 @@ export function buildPhotoList({ T, d, S, cam, inFrame, clear, look, power, cows
   // a thing w across, h high, standing at x, y, z: its outline as the camera sees it
   const thing = (name, x, y, z, w, h) => { const e = cam.matrixWorld.elements, rx = e[0], rz = e[2], l = Math.hypot(rx, rz) || 1, u = rx / l * w / 2, v = rz / l * w / 2; return box(name, [[x - u, y, z - v], [x + u, y, z + v], [x - u, y + h, z - v], [x + u, y + h, z + v]], [[x, y + h * 0.25, z], [x, y + h * 0.55, z], [x, y + h * 0.9, z]]); };
   function funnel(thin = 1) {
-    if (S.stage !== 'down' && S.stage !== 'rope') return null; const w = Math.max(3, S.r * 0.255) * thin, e = cam.matrixWorld.elements, rx = e[0], rz = e[2], l = Math.hypot(rx, rz) || 1, pts = [], mid = []; for (const h of [1, 10, 22, 38]) { const x = S.x + S.dirX * h * 0.1, z = S.z + S.dirZ * h * 0.1, k = w * (1 + h / 38 * 0.9); pts.push([x - rx / l * k, S.y + h, z - rz / l * k], [x + rx / l * k, S.y + h, z + rz / l * k]); mid.push([x, S.y + h + 2, z]); } return box('FUNNEL', pts, mid);
+    if (S.stage !== 'down' && S.stage !== 'rope') return null; const e = cam.matrixWorld.elements, rx = e[0], rz = e[2], l = Math.hypot(rx, rz) || 1, pts = [], mid = []; for (const h of [1, 10, 22, 38]) { const x = S.x + S.dirX * h * 0.1, z = S.z + S.dirZ * h * 0.1, k = Math.max(3, S.girth(h)) * thin; pts.push([x - rx / l * k, S.y + h, z - rz / l * k], [x + rx / l * k, S.y + h, z + rz / l * k]); mid.push([x, S.y + h + 2, z]); } return box('FUNNEL', pts, mid);
   }
   // the bow is not anywhere: it is a way to look. Seven places along it, a long way off
   function bow() {

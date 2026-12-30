@@ -1,5 +1,7 @@
 // Go-kart test: the sky. One dome, drawn last and only where nothing is in front of it, with everything in it worked out by the graphics card:
-// blue, a sun, two rows of heaped white clouds that drift at different speeds, thin ones high up, and the storm that comes in over all of it.
+// blue, a sun, two rows of heaped white clouds that drift at different speeds, thin ones high up, and the storm that comes in over all of it:
+// a flat dark ceiling HIGH metres up, worked out as a real ceiling is (each bit of sky is a place on it), so that it goes away over your head and to the
+// horizon as you drive, and what is on it is where the tornado is: ragged lines of low cloud streaming in, the tail, and the bright gap behind the wall cloud.
 // The heaped clouds are one picture made here when the page loads: every cloud is a pile of balls on balls on balls, and what is kept of it is
 // which way each bit faces, so that the sun can light them from wherever it is.
 //
@@ -39,12 +41,13 @@ function heaps(w, h) {
   const t = new THREE.DataTexture(out, w, h); t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 2; t.needsUpdate = true; return t;
 }
 
+const HIGH = 92;
 export function buildSky(scene, { phone, SUN, T }) {
   const noise = noiseMap(), anti = new THREE.Vector3(-SUN.x, 0, -SUN.z).normalize().multiplyScalar(0.965).setY(-0.26).normalize();          // (a rainbow this high up needs a lower sun than this one. Nobody has complained)
-  const U = { uT: { value: 0 }, uN: { value: noise }, uC: { value: heaps(phone ? 1024 : 2048, phone ? 256 : 512) }, uStorm: { value: 0 }, uBreak: { value: 0 }, uCloud: { value: 0 }, uCover: { value: 1 }, uBow: { value: 0 }, uDrift: { value: new THREE.Vector3() }, uFrom: { value: new THREE.Vector2(0, 1) }, uTo: { value: new THREE.Vector2(0, 1) }, uFlash: { value: new THREE.Vector4(0, 1, 0, 0) }, uHue: { value: new THREE.Color(0.72, 0.8, 1) }, uHaze: { value: new THREE.Color('#cfe2ee') }, uAir: { value: new THREE.Color('#ffffff') }, uSun: { value: SUN.clone() }, uAnti: { value: anti } };
+  const U = { uT: { value: 0 }, uN: { value: noise }, uC: { value: heaps(phone ? 1024 : 2048, phone ? 256 : 512) }, uStorm: { value: 0 }, uBreak: { value: 0 }, uCloud: { value: 0 }, uCover: { value: 1 }, uBow: { value: 0 }, uDrift: { value: new THREE.Vector3() }, uFrom: { value: new THREE.Vector2(0, 1) }, uTo: { value: new THREE.Vector2(0, 1) }, uFlash: { value: new THREE.Vector4(0, 1, 0, 0) }, uHue: { value: new THREE.Color(0.72, 0.8, 1) }, uHaze: { value: new THREE.Color('#cfe2ee') }, uAir: { value: new THREE.Color('#ffffff') }, uSun: { value: SUN.clone() }, uAnti: { value: anti }, uSt: { value: new THREE.Vector4(0, 400, 90, 36) }, uIn: { value: new THREE.Vector2(1, 0) }, uSl: { value: new THREE.Vector3(0, 1, 0.8) }, uHow: { value: new THREE.Vector3() }, uCam: { value: new THREE.Vector2() } };
   const mat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: U,
     vertexShader: 'varying vec3 vD; varying float vU; void main() { vD = position; vU = uv.x; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); p.z = p.w * 0.99999; gl_Position = p; }',
-    fragmentShader: `varying vec3 vD; varying float vU; uniform sampler2D uN, uC; uniform float uT, uStorm, uBreak, uCloud, uCover, uBow; uniform vec2 uFrom, uTo; uniform vec3 uDrift, uSun, uAnti, uHaze, uAir, uHue; uniform vec4 uFlash;
+    fragmentShader: `varying vec3 vD; varying float vU; uniform sampler2D uN, uC; uniform float uT, uStorm, uBreak, uCloud, uCover, uBow; uniform vec2 uFrom, uTo; uniform vec3 uDrift, uSun, uAnti, uHaze, uAir, uHue; uniform vec4 uFlash, uSt; uniform vec2 uIn, uCam; uniform vec3 uSl, uHow;
       // one row of heaped clouds: how many times round the sky, from how high to how high, and how thick
       vec4 row(vec3 d, vec2 f, float rep, float off, float lo, float hi, float th, float n) {
         vec4 c = texture2D(uC, vec2(-vU * rep + off, (d.y - lo) / (hi - lo))); float a = smoothstep(th, th + 0.2, c.a + (n - 0.5) * 0.16); if (a < 0.004) return vec4(0.0);
@@ -60,12 +63,22 @@ export function buildSky(scene, { phone, SUN, T }) {
         col = mix(col, vec3(1.2, 1.24, 1.3) * mix(1.0, 0.25, s), smoothstep(0.47, 0.8, thin * 0.7 + n2 * 0.34) * 0.5 * min(1.4, uCover) * smoothstep(0.1, 0.4, up));
         // the heaped ones: a far row and a near row. They swell, sink and go dark as it comes
         float th = mix(0.8, 0.42, clamp(uCover * 0.5 + 0.16, 0.0, 1.0)) - 0.34 * s, sink = 0.05 * s; vec3 dim = mix(vec3(1.0), vec3(0.115, 0.13, 0.105), smoothstep(0.0, 0.8, s));
-        vec4 c = row(d, f, 5.0, uDrift.y, 0.022 - sink, 0.25 - sink, th + 0.02, n2); c.rgb = mix(c.rgb, uHaze * 1.12, 0.34 * (1.0 - s)); col = mix(col, c.rgb * dim, c.a * 0.94);
-        c = row(d, f, 3.0, uDrift.z, 0.085 - sink * 1.6, 0.60 - sink * 2.0, th, n2); col = mix(col, c.rgb * dim, c.a);
+        vec4 c; if (s < 0.97 || uBreak > 0.01) { c = row(d, f, 5.0, uDrift.y, 0.022 - sink, 0.25 - sink, th + 0.02, n2); c.rgb = mix(c.rgb, uHaze * 1.12, 0.34 * (1.0 - s)); col = mix(col, c.rgb * dim, c.a * 0.94);
+        c = row(d, f, 3.0, uDrift.z, 0.085 - sink * 1.6, 0.60 - sink * 2.0, th, n2); col = mix(col, c.rgb * dim, c.a); }
         // the storm: a dark base, in from one side. As it goes it breaks up, and there is blue in the holes
         if (s > 0.001) { float k = dot(p, uFrom) * 0.2 + s * 2.9 - 1.45 + (n1 - 0.5) * mix(0.55, 2.4, uBreak) + (n2 - 0.5) * 0.28, st = smoothstep(-0.13, 0.17, k); float cl = clamp((n1 * 0.65 + n2 * 0.45 - 0.36) * 3.0, 0.0, 1.0);
-          vec3 b = mix(vec3(0.026, 0.036, 0.032), vec3(0.135, 0.168, 0.128), cl); b = mix(b, vec3(0.30, 0.355, 0.235), exp(-up * 7.0) * 0.8 * smoothstep(0.6, 1.0, s)); b *= 1.0 - 0.45 * smoothstep(0.55, 0.0, abs(k - 0.12) * 2.6) * (1.0 - uBreak); b += vec3(0.5, 0.48, 0.42) * uBreak * (1.0 - st) * 1.2;
-          b *= 1.0 - 0.6 * uCloud * smoothstep(0.55, 0.98, dot(f, uTo)) * exp(-up * 2.4) * (0.6 + 0.4 * cl); col = mix(col, b, st * 0.985);
+          // the ceiling: q = the place on it, g2 = from the storm, r = how far from that. It goes round the storm, slowly, and more the nearer it is
+          float wayOff = uSt.z / max(up, 0.012); vec2 q = d.xz / max(up, 0.012) * uSt.z, g2 = q - uSt.xy; float r = length(g2) + 0.01, tw = 34.0 / (r + 70.0) + uT * 0.012 * smoothstep(420.0, 60.0, r), cs = cos(tw), sn = sin(tw); vec2 g3 = vec2(g2.x * cs - g2.y * sn, g2.x * sn + g2.y * cs), wp = q + uCam;
+          float m1 = texture2D(uN, wp * 0.0013 + uDrift.x * vec2(1.6, 1.0)).r, m2 = texture2D(uN, wp * 0.0052 + uDrift.x * vec2(3.0, 2.0) + m1 * 0.06).r; if (uCloud > 0.0 && r < 330.0) m2 = mix(m2, texture2D(uN, g3 * 0.0062 + m1 * 0.06).r, smoothstep(330.0, 150.0, r) * uCloud); float lump = clamp((m1 * 0.5 + m2 * 0.5 - 0.48) * 3.2 + 0.5, 0.0, 1.0);
+          vec3 b = mix(vec3(0.022, 0.030, 0.026), vec3(0.108, 0.134, 0.104), lump); b *= mix(1.0, mix(0.42, 1.0, smoothstep(40.0, 420.0, r)), uCloud); b = mix(b, vec3(0.30, 0.355, 0.235), smoothstep(420.0, 1900.0, wayOff) * 0.9 * smoothstep(0.6, 1.0, s));
+          if (uCloud > 0.0) { vec2 o = g2 / r;
+            // the gap: clear air come round behind the wall cloud, bright, with torn edges
+            if (uHow.y > 0.0) { float w = smoothstep(uSl.z - 0.22, uSl.z + 0.30, dot(o, uSl.xy) + (m2 - 0.48) * 0.8) * smoothstep(uSt.w * 1.05, uSt.w * 1.45, r + (m2 - 0.48) * 40.0) * smoothstep(uSt.w * 1.6 + 78.0, uSt.w * 1.5 + 40.0, r + (m2 - 0.48) * 70.0) * uHow.y; b = mix(b, mix(vec3(0.17, 0.205, 0.165), vec3(0.28, 0.37, 0.40), smoothstep(0.45, 1.0, w)), w * 0.9); }
+            // lower than that: lines of ragged cloud going in, and the tail they go along, thicker the nearer the wall cloud
+            vec2 l2 = q * 0.70 - uSt.xy; float al = dot(l2, uIn), la = l2.y * uIn.x - l2.x * uIn.y, rag = texture2D(uN, vec2(al * 0.0040 + uT * 0.022, la * 0.017)).r * 0.62 + texture2D(uN, vec2(al * 0.0135 + uT * 0.05, la * 0.045 + 0.3)).r * 0.38, band = smoothstep(20.0, 60.0, al) * smoothstep(620.0, 330.0, al) * smoothstep(1.0, 0.45, abs(la) / (46.0 + al * 0.42)), tail = smoothstep(10.0, 34.0, al) * smoothstep(290.0, 90.0, al) * smoothstep(1.0, 0.35, abs(la) / (13.0 + al * 0.05)) * uHow.z;
+            float low = smoothstep(1300.0, 500.0, wayOff) * max(smoothstep(0.50, 0.62, rag) * band * uHow.x * 0.9, smoothstep(0.30, 0.52, rag + tail * 0.22) * tail); b *= 1.0 + 0.9 * max(band * uHow.x, tail) * smoothstep(1300.0, 500.0, wayOff); b = mix(b, vec3(0.012, 0.017, 0.014) + 0.05 * rag * rag, low); }
+          b *= 1.0 - 0.45 * smoothstep(0.55, 0.0, abs(k - 0.12) * 2.6) * (1.0 - uBreak); b += vec3(0.5, 0.48, 0.42) * uBreak * (1.0 - st) * 1.2;
+          col = mix(col, b, st * 0.985);
           // the light that gets through the holes
           if (uBreak > 0.0) { vec3 e = normalize(cross(uSun, vec3(0.0, 1.0, 0.0))), v = cross(e, uSun); float an = atan(dot(d, e), dot(d, v)), ray = texture2D(uN, vec2(an * 0.64, uT * 0.006)).r; col += vec3(0.55, 0.5, 0.36) * uBreak * pow(g, 2.2) * smoothstep(0.45, 0.72, ray) * s * (1.0 - s) * 1.7; } }
         col = mix(col, uHaze, smoothstep(0.075, -0.015, d.y) * mix(0.96, 1.0, s));
@@ -85,7 +98,7 @@ export function buildSky(scene, { phone, SUN, T }) {
   // S = the storm (storm.js), or nothing
   function update(dt, cam, S) {
     s.t += dt; U.uT.value += dt; const Q = T.sky, k = Math.max(S ? S.dark : 0, Q.storm), blow = Q.wind * (1 + 5 * k) * dt; s.k = k; U.uStorm.value = k; U.uCover.value = Q.cover; U.uCloud.value = S ? S.cloud : 0; U.uHaze.value.copy(scene.fog.color); const D = U.uDrift.value; D.x += 0.0016 * blow; D.y += 0.00042 * blow; D.z += 0.00085 * blow; for (const c of 'xyz') if (D[c] > 100) D[c] -= 100;
-    if (S) { const dx = S.x - cam.position.x, dz = S.z - cam.position.z, l = Math.hypot(dx, dz) || 1; if (S.stage !== 'calm') U.uTo.value.set(dx / l, dz / l); if (S.stage !== s.was) { if (S.stage === 'build') U.uFrom.value.set(dx / l, dz / l); if (S.stage === 'clear') { s.wait = s.owed || Math.random() < Q.rainbow ? 13 : 0; s.owed = false; } s.was = S.stage; if (S.stage === 'build') s.bowT = -1; } }
+    if (S) { const dx = S.x - cam.position.x, dz = S.z - cam.position.z, l = Math.hypot(dx, dz) || 1; if (S.stage !== 'calm') { U.uTo.value.set(dx / l, dz / l); U.uSt.value.set(dx, dz, Math.max(30, S.y + HIGH - cam.position.y), Math.max(34, S.r1 * 1.32)); U.uIn.value.set(Math.sin(S.inA), Math.cos(S.inA)); U.uSl.value.set(Math.sin(S.slotA), Math.cos(S.slotA), Math.cos(S.slotW)); U.uHow.value.set(S.inflow, S.slot * (S.stage === 'clear' ? 1 : 0.95), S.stage === 'build' ? S.inflow * S.cloud : S.inflow * S.wall); } U.uCam.value.set(cam.position.x, cam.position.z); if (S.stage !== s.was) { if (S.stage === 'build') U.uFrom.value.set(dx / l, dz / l); if (S.stage === 'clear') { s.wait = s.owed || Math.random() < Q.rainbow ? 13 : 0; s.owed = false; } s.was = S.stage; if (S.stage === 'build') s.bowT = -1; } }
     const going = S && S.stage === 'clear'; U.uBreak.value += ((going ? 1 : 0) - U.uBreak.value) * Math.min(1, dt * (going ? 0.5 : 2)); if (going) U.uFrom.value.set(-SUN.x, -SUN.z).normalize();
     // the rainbow: once it has started to clear, for about 40 seconds
     if (s.wait > 0 && (s.wait -= dt) <= 0) s.bowT = 0; if (s.bowT >= 0) { s.bowT += dt; s.bow = sst(0, 7, s.bowT) * (1 - sst(33, 41, s.bowT)); if (s.bowT > 41) { s.bowT = -1; s.bow = 0; } } else s.bow = Math.max(0, s.bow - dt); U.uBow.value = s.bow;

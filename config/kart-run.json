@@ -120,10 +120,13 @@
     "begin": [["REBUILDING...", "NOBODY SAW ANYTHING"], ["REBUILDING...", "MIND THE LADDER"]],
     "done": [["GOOD AS NEW.", "MANAGEMENT PAID FOR NOTHING."]]
   },
-  "_storm": "The tornado (js/kart/tornado.js). radio = what the announcer reads out, one short line when something happens and at most one every 30 seconds: warning, down (touchdown), up (it got stronger, {n} = its number), coming (it is heading for you), lifts; the others are the big words on the screen, [big, small]. dares: two of these go on the smash list when a storm starts in the middle of a run (peak = only if it is going to be that strong), for = only in that vehicle, photo = one shot from the photo list; at most one of those at a time). clean = CLEAN CHASE (js/kart/clean.js); {n} = the points. film.list = the STORM PHOTO LIST (js/kart/photolist.js).",
+  "_storm": "The tornado (js/kart/tornado.js). radio = what the announcer reads out, one short line when something happens and at most one every 30 seconds: warning, down (touchdown), up (it got stronger, {n} = its number), coming (it is heading for you), another (a second tornado is forming), lifts; signs = the line under TORNADO WARNING in the storm panel for each stage; phases = the big words when a stage starts; the others are the big words on the screen, [big, small]. dares: two of these go on the smash list when a storm starts in the middle of a run (peak = only if it is going to be that strong), for = only in that vehicle, photo = one shot from the photo list; at most one of those at a time). clean = CLEAN CHASE (js/kart/clean.js); {n} = the points. film.list = the STORM PHOTO LIST (js/kart/photolist.js).",
   "storm": {
     "warning": [["TORNADO WARNING", "THIS IS NOT A PROMOTION"], ["TORNADO WARNING", "THE GOOD KIND OF WARNING IS NONE"]],
     "building": "IT IS THINKING ABOUT IT", "roping": "IT IS LEAVING",
+    "signs": { "building": "THE SKY IS FILLING IN", "wall": "WALL CLOUD. IT IS TURNING", "gust": "WIND FIRST. THEN THE BAD PART", "funnel": "FUNNEL. LOOK AT THE GROUND", "another": "THERE'S ANOTHER ONE" },
+    "phases": { "wall": [["WALL CLOUD", "THE LOW DARK PART. IT IS TURNING"]], "gust": [["HOLD ON", "THE WIND COMES FIRST"]], "funnel": [["FUNNEL", "THE DUST UNDER IT IS ALREADY GOING ROUND"]] },
+    "another": [["THERE'S ANOTHER ONE", "THE FIRST ONE TOLD ITS FRIENDS"]],
     "down": [["TOUCHDOWN", "NOT THE FOOTBALL KIND"], ["IT IS DOWN", "IT IS COMING TO SOMEBODY’S HOUSE"]],
     "lifted": [["AIRBORNE", "KEEP YOUR HANDS INSIDE THE RIDE"], ["UP", "THAT IS THE WRONG WAY"]],
     "landed": [["RETURNED TO SENDER", "ON ITS WHEELS, TOO"], ["DELIVERED", "SIGN HERE"]],
@@ -135,6 +138,7 @@
     "radio": {
       "warning": ["THIS IS A TORNADO WARNING FOR THE AREA YOU ARE IN. PLEASE STOP BEING IN IT.", "A TORNADO WARNING IS IN EFFECT. GO INDOORS. IF YOU ARE A GO-KART, GO FASTER.", "TORNADO WARNING. THAT IS ALL. BACK TO THE MUSIC."],
       "down": ["IT IS DOWN. MANAGEMENT’S INSURANCE SAYS CHASE IT. DON’T TOUCH ANYTHING.", "TOUCHDOWN. MANAGEMENT’S INSURANCE WANTS IT CHASED. TOUCH NOTHING."],
+      "another": ["THERE'S ANOTHER ONE."],
       "up": ["IT IS AN EF{n} NOW. SOMEBODY FED IT.", "EF{n}. IT IS GROWING. NOBODY IS PROUD."],
       "coming": ["IT IS HEADING YOUR WAY. YES. YOU.", "IT IS COMING TOWARD YOU. THIS IS NOT ABOUT YOU. MOVE."],
       "lifts": ["IT HAS LIFTED. PLEASE COUNT YOUR HOUSES.", "IT IS GONE. BOTTLE CAPS ARE FALLING. WE DON’T KNOW EITHER."]
@@ -229,6 +233,10 @@
     "You can drive the tank to work now. Please don't. - ME",
     "There are signs at every crossroads. I painted them. Nobody asked me to. - ME",
     "You drove toward the tornado. MANAGEMENT calls that initiative. I call it you. - ME",
+    "The wall cloud came first. Then the wind. Then the bad part. Like a meeting with MANAGEMENT. - ME",
+    "You can't see the big ones. You can hear them. Like MANAGEMENT. - ME",
+    "There's another one. There's always another one. - ME",
+    "A wedge is a tornado that has stopped pretending. - ME",
     "They raised the bridge. MANAGEMENT says it was always that high. - ME",
     "The monster truck has a lap time now. It's not good. Neither is mine. - ME",
     "TANK TIME is not a time. It's a feeling. - ME",

@@ -62,7 +62,7 @@ export function buildProbe(scene, { T, d, S, storm, fx, sound, phone, mat, rig, 
       return;
     }
     // ---- in it: round and round, up out of sight
-    s.a += 2.9 * dt; s.up = Math.min(1, s.up + dt / 6.5); const e = s.up * s.up * (3 - 2 * s.up), r = lerp(s.r0, S.r * 0.2 + 4, clamp(s.t * 0.8)); s.x = S.x + Math.sin(s.a) * r; s.z = S.z + Math.cos(s.a) * r; s.y = S.y + 1 + e * 46; g.position.set(s.x, s.y, s.z); g.rotation.set(Math.sin(s.t * 2.1) * 0.7, s.t * 5, Math.cos(s.t * 1.7) * 0.7); g.visible = true; sky.visible = false; if (s.up >= 1 || S.stage !== 'down') { s.st = 'over'; g.visible = false; }
+    s.a += 2.9 * dt; s.up = Math.min(1, s.up + dt / 6.5); const e = s.up * s.up * (3 - 2 * s.up), r = lerp(s.r0, Math.max(S.r * 0.2 + 4, S.girth(e * 46) + 2.5), clamp(s.t * 0.8)); s.x = S.x + Math.sin(s.a) * r; s.z = S.z + Math.cos(s.a) * r; s.y = S.y + 1 + e * 46; g.position.set(s.x, s.y, s.z); g.rotation.set(Math.sin(s.t * 2.1) * 0.7, s.t * 5, Math.cos(s.t * 1.7) * 0.7); g.visible = true; sky.visible = false; if (s.up >= 1 || S.stage !== 'down') { s.st = 'over'; g.visible = false; }
   }
   // what it sees in there: turning, looking across the funnel and a little down
   function lens() { const a = s.a, w = s.t; eye.position.set(s.x - Math.sin(a) * 1.2, s.y + 1.4, s.z - Math.cos(a) * 1.2); eye.up.set(Math.sin(w * 1.3) * 0.5, 1, Math.cos(w * 1.1) * 0.5).normalize(); const q = a + 2.5 + Math.sin(w * 0.9) * 0.6; eye.lookAt(s.x + Math.sin(q) * 10, s.y - 4.5 + Math.sin(w * 1.7) * 3, s.z + Math.cos(q) * 10); eye.updateMatrixWorld(); return eye; }

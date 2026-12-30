@@ -1,12 +1,12 @@
 // Go-kart test: the storm radio. One alert tone and one line when the warning starts; then it goes back to its music, which is faint and
 // crackles. After that the announcer only speaks when something has happened: it has touched down, it has got stronger, it is coming your
-// way, it has lifted. One short line each, never two within GAP seconds, and never while the tornado is within HUSH metres of you.
+// way, it has lifted, there is another one. One short line each, never two within GAP seconds, and never while the tornado is within HUSH metres of you.
 // Something it could not say in time it does not say later: old news is nagging. RADIO in the menu switches all of it off.
 import { prefs } from './prefs.js';
 
 const GAP = 30, HUSH = 100, $ = (id) => document.getElementById(id), any = (l) => (l?.length ? l[(Math.random() * l.length) | 0] : null);
 // how long each kind of news stays news (seconds), and which goes first when there are two
-const STALE = { warning: 6, down: 20, up: 12, coming: 9, lifts: 25 }, FIRST = { warning: 5, lifts: 4, down: 3, coming: 2, up: 1 };
+const STALE = { warning: 6, another: 40, down: 20, up: 12, coming: 9, lifts: 25 }, FIRST = { warning: 5, another: 4.5, lifts: 4, down: 3, coming: 2, up: 1 };
 
 export function buildStormRadio({ d, S, storm, words = {}, voice }) {
   const box = $('cb'), s = { since: 1e9, left: 0, next: null, warned: false, cool: 0, look: 0, sure: 0, said: [], t: 0 };

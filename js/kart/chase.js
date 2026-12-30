@@ -7,6 +7,7 @@ const DIRS = [['N', 'north'], ['NE', 'northeast'], ['E', 'east'], ['SE', 'southe
 // (north is up the paper map: away from you as you leave the garage, less z)
 export const heading = (yaw) => DIRS[((Math.round(Math.atan2(Math.sin(yaw), -Math.cos(yaw)) / (Math.PI / 4)) % 8) + 8) % 8];
 
+// (while it builds, the hook comes in bit by bit: S.hook, 0 to 1)
 export function buildChase({ T, d, S, run, ui, words = {}, phone }) {
   const cv = $('radar'), g = cv.getContext('2d'), s = { score: 0, near: 0, sec: 0, sweep: 0, on: false, best: 1e9 }, R = 48;
   function update(dt, live) {
@@ -21,8 +22,8 @@ export function buildChase({ T, d, S, run, ui, words = {}, phone }) {
     // (the screen turns with you. Up is where you are going)
     const dx = S.x - d.x, dz = S.z - d.z, sn = Math.sin(d.yaw), cs = Math.cos(d.yaw), rx = -(dx * cs - dz * sn), ry = -(dx * sn + dz * cs), l = Math.hypot(rx, ry) * k, m = l > R - 5 ? (R - 5) / l : 1, x = rx * k * m, y = ry * k * m, a = wrap(S.head - d.yaw);
     g.save(); g.translate(x, y); g.rotate(-a); const z = 0.62 + 0.1 * clamp(S.force, 0, 5);
-    const blob = (col, w, pts) => { g.beginPath(); g.moveTo(...pts[0]); for (let i = 1; i + 1 < pts.length; i += 2) g.quadraticCurveTo(...pts[i], ...pts[i + 1]); g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; g.stroke(); }; g.scale(z, z); const hook = [[26, -46], [20, -20], [2, -10], [-15, 0], [-8, 10], [0, 15], [7, 7]]; blob('rgba(70,190,70,.8)', 24, hook.slice(0, 5)); blob('#e8d02c', 13, hook); blob('#e2571f', 7, hook); blob('#c81e4a', 3, hook.slice(2)); g.restore();
-    const p = 3.4 + Math.sin(s.sweep * 2) * 0.8; g.beginPath(); g.moveTo(x, y + p + 1.5); g.lineTo(x - p, y - p); g.lineTo(x + p, y - p); g.closePath(); g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.fill(); g.stroke();
+    const blob = (col, w, pts) => { g.beginPath(); g.moveTo(...pts[0]); for (let i = 1; i + 1 < pts.length; i += 2) g.quadraticCurveTo(...pts[i], ...pts[i + 1]); g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; g.stroke(); }; g.scale(z, z); const hook = [[26, -46], [20, -20], [2, -10], [-15, 0], [-8, 10], [0, 15], [7, 7]]; const Q = S.stage === 'build' ? clamp(S.hook) : 1, bit = (n) => Math.max(3, 1 + 2 * Math.round(n / 2)); if (Q > 0.03) { g.globalAlpha = Math.min(1, Q * 3); blob('rgba(70,190,70,.8)', 24 * (0.5 + 0.5 * Q), hook.slice(0, Q < 0.45 ? 3 : 5)); if (Q > 0.2) blob('#e8d02c', 13 * Math.min(1, 0.3 + Q), hook.slice(0, bit(6 * Q))); if (Q > 0.45) blob('#e2571f', 7, hook.slice(0, bit(6 * Q))); if (Q > 0.85) blob('#c81e4a', 3, hook.slice(2)); g.globalAlpha = 1; } g.restore(); if (S.next) { const X = S.next.x - d.x, Z = S.next.z - d.z, u = -(X * cs - Z * sn) * k, v = -(X * sn + Z * cs) * k, n = Math.min(1, (R - 5) / (Math.hypot(u, v) || 1)); g.beginPath(); g.arc(u * n, v * n, 5 + 3 * S.next.wall, 0.4, 5.2); g.strokeStyle = '#e8d02c'; g.lineWidth = 4; g.stroke(); g.strokeStyle = '#c81e4a'; g.lineWidth = 1.6; g.stroke(); }
+    const p = 3.4 + Math.sin(s.sweep * 2) * 0.8; if (S.stage !== 'build') { g.beginPath(); g.moveTo(x, y + p + 1.5); g.lineTo(x - p, y - p); g.lineTo(x + p, y - p); g.closePath(); g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.fill(); g.stroke(); }
     const q = g.createConicGradient ? g.createConicGradient(s.sweep, 0, 0) : null; if (q) { q.addColorStop(0, 'rgba(120,255,160,0)'); q.addColorStop(0.86, 'rgba(120,255,160,0)'); q.addColorStop(1, 'rgba(120,255,160,.4)'); g.fillStyle = q; g.fillRect(-R, -R, R * 2, R * 2); }
     g.beginPath(); g.moveTo(0, -6); g.lineTo(4, 4); g.lineTo(-4, 4); g.closePath(); g.fillStyle = '#4fb4ff'; g.fill(); g.restore(); g.beginPath(); g.arc(c, c, R, 0, 6.3); g.strokeStyle = '#59616b'; g.lineWidth = 3; g.stroke();
   }

@@ -86,7 +86,7 @@ export function buildMinimap({ d, phone, storm, probe, rival, run, props, loose,
     const S = storm.S, live = [];
     if (S.stage === 'build' || S.stage === 'down') { const p = path(T); g.fillStyle = '#17130c'; for (let i = 1; i < p.length; i++) { const [x, y] = to(p[i][0], p[i][1]); if (near(x, y)) { g.fillStyle = PALE; g.beginPath(); g.arc(x, y, 2.7 * u, 0, TAU); g.fill(); g.fillStyle = '#b81c1c'; g.beginPath(); g.arc(x, y, 1.7 * u, 0, TAU); g.fill(); } } }
     for (const p of targets) if (!p.first) { const [x, y] = to(p.x, p.z); if (near(x, y)) pic('aim', x, y, T, false); } else live.push(['aim', p.x, p.z, T, true]);
-    if (probe.s.st !== 'none' && probe.s.st !== 'gone') live.push(['probe', probe.s.x, probe.s.z]); if (rival()) live.push(['krusher', rival().x, rival().z]); if (S.stage === 'build' || S.stage === 'down' || S.stage === 'rope') live.push(['twist', S.x, S.z, T]);
+    if (probe.s.st !== 'none' && probe.s.st !== 'gone') live.push(['probe', probe.s.x, probe.s.z]); if (rival()) live.push(['krusher', rival().x, rival().z]); if (S.stage === 'build' || S.stage === 'down' || S.stage === 'rope') live.push(['twist', S.x, S.z, T]); if (S.next) live.push(['twist', S.next.x, S.next.z, T]);
     const rimmed = []; for (const [id, x, z, ...o] of live) { const [a, e] = to(x, z), l = Math.hypot(a, e); if (l < r * 0.93) pic(id, a, e, ...o); else rimmed.push([id, Math.atan2(e, a), o]); }
     // you
     g.save(); g.rotate(v.a - d.yaw + Math.PI); g.scale(u, u); g.beginPath(); g.moveTo(0, -9.5); g.lineTo(7, 7.4); g.lineTo(0, 4); g.lineTo(-7, 7.4); g.closePath(); g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = PALE; g.stroke(); g.fillStyle = '#e3301f'; g.fill(); g.lineWidth = 1.3; g.strokeStyle = INK; g.stroke(); g.restore(); g.restore();

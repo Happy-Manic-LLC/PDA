@@ -479,6 +479,7 @@ async function boot() {
   const mini = buildMinimap({ d, phone, storm: tornado.storm, probe: tornado.probe, run, props: () => props.list, loose: () => county.loose, traffic: () => traffic.cars, farm: () => farm, water: () => water, rival: () => (rival?.live ? rival.s : null), open: () => { menu.shut(); unfold(); }, can: () => !run.blocked && !view.c.show && !film.on });
   // (what a tornado did to the ground goes on the paper when it has gone)
   let blew = 'calm'; const scarred = () => { const S = tornado.S; if (S.stage !== blew) { if (blew === 'rope' && S.stage === 'clear' && S.trail?.length > 1) mini.scar(S.trail, S.r * 1.2); blew = S.stage; } };
+  tornado.passed = (l, r) => { if (l?.length > 1) mini.scar(l, r); };
   tornado.filming = () => film.on; tornado.clean.listen(run.on);
   const gates = buildGates({ d, run, ui, words: cfg.grounds?.words, ready: () => !!smash, stock: () => { smash.restore(); smash.audio.stock(); }, on: { enter() { makeGrounds(); }, leave() {} } });
   outback.laid = (t) => timber.laid(t); outback.hit = (o, v) => { const post = o.kind === 'post'; sound.fence(Math.min(1, 0.25 + v / 16)); kick((post ? 3 : 1.6) + v * 0.05); rum(Math.min(0.7, 0.2 + v / 30), 90); fx.burst(o.x, o.y + 0.5, o.z, post ? 2 : 1, 3); run.on.struck({ kind: o.kind, i: county.loose.indexOf(o) }, Math.max(2, v)); };

@@ -1,7 +1,12 @@
 // Go-kart test: the tornado. When it comes, where it goes, how strong it is, and what the wind does to everything in its way.
 //
-// One storm is: it builds up (build, 60 to 90 s), touches down far off and travels (down, 2 to 3 minutes), thins out and lifts
-// (rope), and the sky clears (clear, 30 s). S is all of that as numbers; stormview.js draws it, stormsound.js plays it, probe.js
+// One storm is about four minutes, in four stages (S.stage) with parts to them (S.phase); how long each lasts is T.storm.times:
+//   build   building (the sky goes, ragged cloud streams in), wall (a block of cloud drops and turns), gust (a clear gap opens behind it, and a straight
+//           wind hits the ground near you: the first damage, and the warning), funnel (it comes down, with dust already going round under it)
+//   down    organize (thin, getting stronger), mature (as strong and as wide as it gets)
+//   rope    decay (it thins, leans over and breaks). One time in five another one is coming down by then (S.next), and takes over from it
+//   clear   the sky clears (30 s)
+// S is all of that as numbers; stormview.js draws it, stormsound.js plays it, probe.js
 // is the soda barrel you put in its way. Strength is one number, S.force: 3.4 is an EF3, nearly half way to an EF4.
 // Nothing here breaks anything itself: houses, cars, trees, fences and cans each do that in their own files, as they do for the
 // truck and the tank. The wind has a name of its own when it does (gale), so that you get no points for what it wrecks.
@@ -10,7 +15,9 @@ import { C as DAM, P as POND } from './pond.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, sst = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, rnd = (k = 1) => (Math.random() * 2 - 1) * k, any = (l) => l[(Math.random() * l.length) | 0], wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // for each strength: how wide (metres from the middle), how hard it blows here (metres a second in the game), and what the printout says (mph)
-export const RADIUS = [15, 22, 30, 40, 50, 60], BLOW = [9, 12, 16, 21, 27, 33], MPH = [[65, 85], [86, 110], [111, 135], [136, 165], [166, 200], [201, 262]];
+export const RADIUS = [15, 22, 30, 40, 50, 60], BLOW = [9, 12, 16, 21, 27, 33],
+  // how wide the funnel you see is, from the middle, at the ground and up under the cloud: a rope, a thin cone, a cone, a stovepipe, a wedge, a bigger wedge
+  BASE = [0.9, 2, 4.6, 12, 25, 38], CROWN = [3, 7.5, 16, 16.5, 32, 46], MPH = [[65, 85], [86, 110], [111, 135], [136, 165], [166, 200], [201, 262]];
 const at = (list, f) => { const i = clamp(Math.floor(f), 0, 5), n = Math.min(5, i + 1); return lerp(list[i], list[n], clamp(f - i)); };
 
 // ---------------------------------------------------------------- the places it can be in
@@ -33,14 +40,18 @@ export function createStorm({ T, d, fx, houses, junk, props, timber, boards, dam
   const place = regions(), hits = [];
   // who did it, when nobody did. It is asked for a position and a speed like any driver
   const gale = { gale: true, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, w: 0, speed: 0, big: false, tank: false, air: false, wheel: [], mud: 0, pv: 0, rv: 0, hv: 0, surf: 0, rearSurf: 0, ox: 0, oy: 0, oz: 0 };
-  const S = { stage: 'calm', t: 0, build: 75, life: 150, ropes: 13, low: 15, foot: 0, many: 0, peak: 2, force: 0, ef: -1, r: 15, v: 0, x: 0, y: 0, z: 0, head: 0, speed: 0, region: place.home, dark: 0, gust: 0, rain: 0, hail: 0, cloud: 0, fun: 0, thin: 0, way: [], trail: [], near: 1e9, dirX: 1, dirZ: 0, wet: 0, dust: 0, white: 0, picked: 0, storms: 0, hold: null, hunt: false, forced: -1, seed: [0, 0, 0, 0] };
+  const S = { stage: 'calm', t: 0, build: 75, life: 150, ropes: 13, low: 15, foot: 0, many: 0, peak: 2, force: 0, ef: -1, r: 15, v: 0, x: 0, y: 0, z: 0, head: 0, speed: 0, region: place.home, phase: 'calm', org: 20, starts: [60, 85, 100], wall: 0, slot: 0, slotW: 0.5, slotA: 0, inA: 0, inflow: 0, hook: 0, wrap: 0, blast: 0, front: null, short: 0, r0: 0.7, r1: 5, mood: null, next: null, again: false, twin: false, turn: 0, dark: 0, gust: 0, rain: 0, hail: 0, cloud: 0, fun: 0, thin: 0, way: [], trail: [], near: 1e9, dirX: 1, dirZ: 0, wet: 0, dust: 0, white: 0, picked: 0, storms: 0, hold: null, hunt: false, forced: -1, seed: [0, 0, 0, 0] };
   let driven = 0, since = 1e9, due = 0, frame = 0, falls = 0, lofted = 0, wasEf = -1, close3 = 0, survived = false, thrownAt = -99, clock = 0, nextRain = 0; const tint = { r: 0.36, g: 0.27, b: 0.18 };
   const schedule = () => { due = T.storm.every * 60 * lerp(0.73, 1.36, Math.random()); }; schedule();
   const regionOf = (o) => (W.inGrounds(o.x, o.z) ? place.grounds : place.home), inside = (R, x, z, m = 0) => x > R.x0 + m && x < R.x1 - m && z > R.z0 + m && z < R.z1 - m;
 
   // ---------------------------------------------------------------- how strong this one gets
   function roll() { if (S.forced >= 0) return S.forced; if (T.storm.strength >= 0) return Math.round(T.storm.strength); const q = Math.random(); return q < 0.05 ? 5 : q < 0.05 + 1 / 6 ? 4 : 1 + ((Math.random() * 3) | 0); }
-  const shape = (u) => sst(-0.03, 0.4, u) * (1 - sst(0.7, 1.02, u)) * (0.94 + 0.06 * Math.sin(u * 31 + S.seed[0]));
+  S.girth = (h) => girth(h); S.straight = (x, z) => straight(x, z);
+  // (t = seconds since it touched down)
+  const shape = (t) => { const m = Math.max(1, S.life - S.org); return (0.06 + 0.46 * sst(0, S.org, t) + 0.48 * sst(S.org * 0.8, S.org + m * 0.28, t)) * (1 - 0.6 * sst(S.org + m * 0.84, S.org + m * 1.02, t)) * (0.95 + 0.05 * Math.sin(t * 0.23 + S.seed[0])); };
+  // how wide the funnel is (what you see of it) this far up
+  const girth = (h = 0) => lerp(S.r0, S.r1, Math.pow(clamp(h / 92), 1.12));
 
   // ---------------------------------------------------------------- where it goes
   // It heads for one place after another and never quite straight: it weaves, dawdles, hurries, and turns when it gets there.
@@ -55,12 +66,19 @@ export function createStorm({ T, d, fx, houses, junk, props, timber, boards, dam
   function advance(o, dt, live) {
     const q = S.seed; o.t += dt; let to = o.way[0]; if (live && S.hunt) to = [d.x, d.z]; else if (!to) { to = any(S.region.open && Math.random() < 0.6 ? S.region.open : S.region.by); o.way.push(to); }
     if (Math.hypot(to[0] - o.x, to[1] - o.z) < 14 && !(live && S.hunt)) o.way.shift();
-    const weave = (0.55 * Math.sin(o.t * 0.21 + q[1]) + 0.35 * Math.sin(o.t * 0.53 + q[2])) * (live && S.hunt ? 0.25 : 1), want = Math.atan2(to[0] - o.x, to[1] - o.z) + weave; o.head += clamp(wrap(want - o.head), -1, 1) * Math.min(1, dt * 0.75);
-    o.speed = T.storm.travel * (1 + 0.42 * Math.sin(o.t * 0.13 + q[3]) + 0.24 * Math.sin(o.t * 0.37 + q[0])); if (o.speed > 15.4 && T.storm.travel < 12) o.speed = 15.4;          // (the truck does 17.4 flat out: it can always be caught)
+    if (live) moods(o, dt); const q1 = live && S.mood ? S.mood.kind : '';
+    const weave = (0.55 * Math.sin(o.t * 0.21 + q[1]) + 0.35 * Math.sin(o.t * 0.53 + q[2])) * (live && S.hunt ? 0.25 : 1), want = Math.atan2(to[0] - o.x, to[1] - o.z) + weave; o.head += clamp(wrap(want - o.head), -1, 1) * Math.min(1, dt * (q1 === 'turn' ? 2.6 : q1 === 'dash' ? 1.7 : 0.75));
+    o.speed = T.storm.travel * (1 + 0.42 * Math.sin(o.t * 0.13 + q[3]) + 0.24 * Math.sin(o.t * 0.37 + q[0])); if (o.speed > 15.4 && T.storm.travel < 12) o.speed = 15.4; if (q1 === 'dash') o.speed = Math.min(T.storm.travel < 12 ? 15.4 : 99, T.storm.travel * 1.8); else if (q1 === 'stall') o.speed *= 0.1; if (live) o.speed = S.speed + clamp(o.speed - S.speed, -9 * dt, 9 * dt);          // (the truck does 17.4 flat out: it can always be caught)
     o.x += Math.sin(o.head) * o.speed * dt; o.z += Math.cos(o.head) * o.speed * dt;
   }
+  // it does not keep to its road: every so often it turns hard, comes straight at you for a few seconds, or stops over something and thinks about it
+  let moody = 14; function moods(o, dt) {
+    if (S.mood) { S.mood.t -= dt; if (S.mood.kind === 'dash') { S.mood.to[0] = d.x; S.mood.to[1] = d.z; } if (S.mood.t <= 0) { const i = S.way.indexOf(S.mood.to); if (i >= 0) S.way.splice(i, 1); S.mood = null; } return; }
+    if (S.hunt || !T.storm.moods || S.stage !== 'down' || S.t < S.org * 0.6 || S.t > S.life - 6 || (moody -= dt) > 0) return; moody = 8 + Math.random() * 9; mood(Math.random() < 0.36 ? 'turn' : Math.random() < 0.55 && S.near < 280 ? 'dash' : 'stall', o);
+  }
+  function mood(kind, o = S) { const a = o.head + (Math.random() < 0.5 ? -1 : 1) * (1 + Math.random() * 0.9), R = S.region, to = kind === 'turn' ? [clamp(o.x + Math.sin(a) * 75, R.x0 + 12, R.x1 - 12), clamp(o.z + Math.cos(a) * 75, R.z0 + 12, R.z1 - 12)] : kind === 'dash' ? [d.x, d.z] : null; S.mood = { kind, to, t: kind === 'turn' ? 7 : kind === 'dash' ? 4 + Math.random() * 2.5 : 4 + Math.random() * 4 }; if (to) S.way.unshift(to); }
   // where it will be, for the map in the panel
-  function forecast() { const o = { t: steer.t, x: S.x, z: S.z, head: S.head, way: S.way.slice(), speed: 0 }, out = [[o.x, o.z]], left = S.stage === 'down' ? S.life - S.t : S.stage === 'build' ? S.life : 0; for (let t = 0; t < left; t += 0.5) { advance(o, 0.5, false); if ((t * 2) % 4 === 0) out.push([o.x, o.z]); } return out; }
+  function forecast() { const o = { t: steer.t, x: S.x, z: S.z, head: S.head, way: S.way.slice(), speed: 0 }, out = [[o.x, o.z]], left = S.stage === 'down' ? S.life - S.t : S.stage === 'build' ? S.life : 0; if (S.mood?.kind === 'stall') o.x += 0.01; for (let t = 0; t < left; t += 0.5) { advance(o, 0.5, false); if ((t * 2) % 4 === 0) out.push([o.x, o.z]); } return out; }
 
   // ---------------------------------------------------------------- the wind at a place: round it, in towards it, along with it, and up
   const wind = { x: 0, z: 0, up: 0, s: 0, r: 0 };
@@ -71,24 +89,35 @@ export function createStorm({ T, d, fx, houses, junk, props, timber, boards, dam
 
   // ---------------------------------------------------------------- the stages
   function begin({ peak = null, region = null } = {}) {
-    if (S.stage !== 'calm') return false; S.region = region || regionOf(d); S.peak = peak ?? roll(); S.stage = 'build'; S.t = 0; S.build = lerp(60, 90, Math.random()); S.low = lerp(11, 20, Math.random()); S.foot = S.many = 0; S.life = lerp(120, 180, Math.random()); S.force = 0; S.ef = wasEf = -1; S.hold = null; S.white = 0; S.picked = 0; S.storms++; survived = false; close3 = 0; steer.t = 0; nextRain = 0; route(); on.begin?.(S); return true;
+    if (S.stage !== 'calm') return false; S.region = region || regionOf(d); S.peak = peak ?? roll(); S.stage = 'build'; S.t = 0; const Q = T.storm.times; S.starts = [Q.building, Q.building + Q.wall, Q.building + Q.wall + Q.gust]; S.build = S.starts[2] + Q.funnel; S.org = Q.organize; S.life = Q.organize + Q.mature * lerp(0.8, 1.2, Math.random()); S.ropes = Q.decay; S.foot = S.many = 0; tidy(); S.force = 0; S.ef = wasEf = -1; S.hold = null; S.white = 0; S.picked = 0; S.storms++; survived = false; close3 = 0; steer.t = 0; nextRain = 0; route(); { const a = Math.atan2(S.x - d.x, S.z - d.z), side = Math.random() < 0.5 ? -1 : 1; S.slotA = a - side * 1.1; S.sideA = side; S.inA = a + side * 1.75; } on.begin?.(S); return true;
   }
-  function touchdown() { if (S.stage === 'calm') begin(); if (S.stage !== 'build') return; S.stage = 'down'; S.t = 0; S.dark = S.cloud = 1; S.foot = 0; S.fun = Math.max(S.fun, 0.86); S.trail = [[S.x, S.z]]; on.down?.(S); }
-  function end() { S.stage = 'rope'; S.t = 0; on.rope?.(S); }
+  const tidy = () => { was = ''; Object.assign(S, { phase: 'building', wall: 0, slot: 0, slotW: 0.5, inflow: 0, hook: 0, wrap: 0, blast: 0, front: null, mood: null, next: null, again: false, twin: false, r0: 0.7, r1: 5, speed: 0, short: (S.peak <= 1 && Math.random() < 0.55) ? 1 : 0 }); };
+  function touchdown() { if (S.stage === 'calm') begin(); if (S.stage !== 'build') return; S.stage = 'down'; S.t = 0; S.dark = S.cloud = 1; S.foot = 0; S.fun = Math.max(S.fun, 0.86); S.phase = 'organize'; S.wall = S.slot = S.inflow = S.hook = 1; S.front = null; S.blast = 0; moody = 6 + Math.random() * 8; S.trail = [[S.x, S.z]]; on.down?.(S); }
+  function end() { S.stage = 'rope'; S.phase = 'decay'; S.t = 0; S.mood = null; thin0 = [S.r0, S.r1]; if (S.again || (!S.twin && Math.random() < T.storm.second)) another(); on.rope?.(S); }
+  // ---- another one: a new wall cloud somewhere near, while the first is going. It touches down as that one lifts, and from then on it is the tornado
+  let thin0 = [1, 5]; function another() {
+    const R = S.region; let best = null, m = -1e9; for (let i = 0; i < 60; i++) { const a = Math.random() * 6.283, l = 95 + Math.random() * 75, x = S.x + Math.sin(a) * l, z = S.z + Math.cos(a) * l; if (!inside(R, x, z, 25)) continue; const q = Math.hypot(x - d.x, z - d.z), v = -Math.abs(q - 150) - (q < 85 ? 200 : 0) + Math.random() * 20; if (v > m) { m = v; best = [x, z]; } } if (!best) return;
+    S.again = false; S.next = { stage: 'build', t: 0, x: best[0], z: best[1], y: W.heightAt(...best), head: Math.random() * 6.28, dirX: 0, dirZ: 1, speed: 0, r: RADIUS[0], r0: 0.7, r1: 6, fun: 0, thin: 0, force: 0, foot: 0, wall: 0, many: 0, wrap: 0, cloud: 1, rain: S.rain, hail: 0, ropes: S.ropes }; on.another?.(S.next, S);
+  }
+  function takeover() { const N = S.next, peak = clamp(Math.min(S.peak, roll()), 1, 5); on.passed?.(S); Object.assign(S, { stage: 'down', phase: 'organize', t: 0, x: N.x, y: N.y, z: N.z, head: N.head, speed: 0, peak: S.forced >= 0 ? S.forced : peak, life: S.org + Math.max(20, T.storm.times.mature * 0.7), force: 0, ef: -1, fun: Math.max(0.86, N.fun), thin: 0, foot: 0, wall: 1, slot: 1, slotW: 0.5, r0: N.r0, r1: N.r1, next: null, twin: true, short: 0, trail: [[N.x, N.z]], many: 0, wrap: 0 }); S.turn++; wasEf = -1; survived = false; close3 = 0; steer.t = 0; S.seed = S.seed.map(() => Math.random() * 6.28); S.way = [[clamp(d.x, S.region.x0 + 20, S.region.x1 - 20), clamp(d.z, S.region.z0 + 20, S.region.z1 - 20)]]; S.slotA = Math.atan2(S.x - d.x, S.z - d.z) + 1.1; S.near = Math.hypot(d.x - S.x, d.z - S.z); on.down?.(S); }
   // called off: a new run, or somebody has had enough
-  function reset() { if (S.stage !== 'calm') since = 0; Object.assign(S, { stage: 'calm', t: 0, force: 0, ef: -1, dark: 0, gust: 0, rain: 0, hail: 0, cloud: 0, fun: 0, thin: 0, foot: 0, many: 0, near: 1e9, wet: 0, v: 0, hold: null, white: 0, picked: 0 }); wasEf = -1; for (const c of junk.list) { c.carry = null; c.fly = false; } props.calm(); on.over?.(true); }
+  function reset() { if (S.stage !== 'calm') since = 0; Object.assign(S, { stage: 'calm', t: 0, force: 0, ef: -1, dark: 0, gust: 0, rain: 0, hail: 0, cloud: 0, fun: 0, thin: 0, foot: 0, many: 0, near: 1e9, wet: 0, v: 0, hold: null, white: 0, picked: 0 }); tidy(); S.phase = 'calm'; wasEf = -1; for (const c of junk.list) { c.carry = null; c.fly = false; } props.calm(); on.over?.(true); }
 
   function update(dt, live) {
     clock += dt; frame++; const go = S.stage;
     if (go === 'calm') { S.wet = Math.max(0, S.wet - dt / 70); since += dt; if (live && d.speed > 0.6) driven += dt; if (live && T.storm.on && driven > Math.max(240, due) && since > 360) { begin(); driven = 0; schedule(); } return; }
     S.t += dt;
     if (go === 'build') {
-      const t = S.t, b = S.build, h0 = b * 0.46; S.dark = sst(0, 30, t); S.gust = 0.75 * sst(3, 40, t); S.rain = 0.85 * sst(b * 0.3, b * 0.45, t); S.hail = sst(h0, h0 + 3, t) * (1 - sst(h0 + 17, h0 + 21, t)); S.cloud = sst(b * 0.32, b - S.low - 2, t); S.fun = 0.9 * sst(b - S.low, b + 1, t); S.foot = sst(b - S.low * 0.5, b - S.low * 0.15, t); S.wet = Math.min(1, S.wet + dt * S.rain / 30); if (t >= b) touchdown();
+      const t = S.t, b = S.build, [a1, a2, a3] = S.starts, lf = Math.max(0.1, b - a3), h0 = a1 * 0.62; S.phase = t < a1 ? 'building' : t < a2 ? 'wall' : t < a3 ? 'gust' : 'funnel'; if (S.phase !== was) { was = S.phase; on.phase?.(was, S); if (was === 'gust') blow(); }
+      S.dark = sst(0, a1 * 0.5, t); S.gust = 0.75 * sst(a1 * 0.05, a1 * 0.66, t); S.rain = 0.85 * sst(a1 * 0.4, a1 * 0.62, t) * (1 - 0.35 * sst(a1, a2, t)); S.hail = sst(h0, h0 + 3, t) * (1 - sst(h0 + 17, h0 + 21, t)); S.cloud = sst(a1 * 0.2, a1 * 0.9, t); S.inflow = sst(a1 * 0.3, a1 * 0.75, t); S.hook = sst(a1 * 0.3, a2, t);
+      S.wall = sst(a1, a1 + (a2 - a1) * 0.75, t); S.slot = sst(a2 - 1, a2 + (a3 - a2) * 0.35, t); S.slotW = 0.5; S.fun = 0.9 * sst(a3, b + 0.5, t); S.foot = sst(a3 + lf * 0.22, a3 + lf * 0.6, t); S.r1 = lerp(4, 7, sst(a3, b, t)); S.r0 = 0.7; gusting(dt); S.wet = Math.min(1, S.wet + dt * S.rain / 30); if (t >= b) touchdown();
     } else if (go === 'down') {
-      const u = S.t / S.life; S.force = clamp((S.peak + 0.62) * shape(u), 0, 5.99); S.gust = 1; S.rain += (0.55 - S.rain) * dt * 0.2; S.hail = Math.max(0, S.hail - dt * 0.3); S.fun = Math.min(1, S.fun + dt * 0.5); S.many = sst(3.9, 4.5, S.force); S.thin = sst(0.9, 1.05, u); let n = Math.floor(S.force); if (n < wasEf && S.force > wasEf - 0.15) n = wasEf;
+      const u = S.t / S.life; S.phase = S.t < S.org ? 'organize' : 'mature'; S.force = clamp((S.peak + 0.62) * shape(S.t), 0, 5.99); S.gust = 1; S.rain += (0.55 - S.rain) * dt * 0.2; S.hail = Math.max(0, S.hail - dt * 0.3); { const to = S.short && S.force < 1.9 ? 0.86 + 0.03 * Math.sin(S.t * 0.7) : 1; S.fun += clamp(to - S.fun, -0.12 * dt, 0.5 * dt); } S.many = sst(3.9, 4.5, S.force); S.wrap = sst(4, 4.7, S.force); S.slotW = lerp(0.5, 0.75, u); S.inflow = 1 - 0.4 * u; S.thin = 0.4 * sst(0.93, 1.02, u); { const w = T.storm.wide, k = Math.min(1, dt * 1.2); S.r0 += (at(BASE, S.force) * w - S.r0) * k; S.r1 += (at(CROWN, S.force) * w - S.r1) * k; } let n = Math.floor(S.force); if (n < wasEf && S.force > wasEf - 0.15) n = wasEf;
       if (n !== wasEf) { on.rated?.(n, wasEf, S); wasEf = n; } S.ef = n; if (u >= 1) end();
-    } else if (go === 'rope') { const u = S.t / S.ropes; S.force = Math.max(0, S.force - dt * 0.3); S.thin = Math.min(1, S.thin + dt * 0.4); S.many = 0; S.fun = 1; S.gust = lerp(1, 0.6, u); S.rain = Math.max(0.2, S.rain - dt * 0.03); if (u >= 1) { S.stage = 'clear'; S.t = 0; S.ef = -1; S.force = 0; S.v = 0; since = 0; on.lifted?.(S); } }
-    else { const u = S.t / 30; S.dark = 1 - sst(0, 1, u); S.gust = 0.6 * (1 - sst(0, 0.7, u)); S.rain = Math.max(0, S.rain - dt * 0.03); S.cloud = Math.max(0, S.cloud - dt / 14); S.fun = S.thin = S.many = 0; if (u >= 1) { S.stage = 'calm'; S.t = 0; S.dark = S.gust = S.rain = S.cloud = 0; since = 0; props.calm(); on.over?.(false); return; } }
+    } else if (go === 'rope') { const u = S.t / S.ropes; S.force = Math.max(0, S.force - dt * 0.3); S.thin = Math.max(S.thin, sst(0, 0.4, u)); S.many = 0; S.wrap = 0; S.fun = 1; S.slotW = lerp(0.75, 2.6, sst(0, 0.6, u)); S.inflow = 0.6 * (1 - u); S.wall = 1 - sst(0.45, 1, u); S.r0 = lerp(thin0[0], 0.8, sst(0, 0.45, u)); S.r1 = lerp(thin0[1], 3, sst(0.05, 0.6, u));
+      if (S.next) { const N = S.next; N.t += dt; N.wall = sst(0.04, 0.4, u); N.foot = sst(0.6, 0.82, u); N.fun = 0.9 * sst(0.45, 1.02, u); N.r1 = lerp(4, 7, u); N.rain = S.rain; if (u >= 1) return takeover(); }
+      S.gust = lerp(1, 0.6, u); S.rain = Math.max(0.2, S.rain - dt * 0.03); if (u >= 1) { S.stage = 'clear'; S.t = 0; S.ef = -1; S.force = 0; S.v = 0; since = 0; on.lifted?.(S); } }
+    else { const u = S.t / 30; S.dark = 1 - sst(0, 1, u); S.gust = 0.6 * (1 - sst(0, 0.7, u)); S.rain = Math.max(0, S.rain - dt * 0.03); S.cloud = Math.max(0, S.cloud - dt / 14); S.phase = 'clear'; S.slot = S.cloud; S.slotW = 2.6; S.inflow = S.hook = 0; S.wall = 0; S.fun = S.thin = S.many = 0; if (u >= 1) { S.stage = S.phase = 'calm'; S.t = 0; S.dark = S.gust = S.rain = S.cloud = 0; since = 0; props.calm(); on.over?.(false); return; } }
     // where it is
     if (S.stage === 'down' || S.stage === 'rope') { advance2(dt); S.r = at(RADIUS, S.force) * T.storm.wide * (S.stage === 'rope' ? 0.6 : 1); S.v = at(BLOW, S.force) * (S.stage === 'rope' ? 1 - S.t / S.ropes : 1); }
     else if (S.stage === 'build') { S.y += (W.heightAt(S.x, S.z) - S.y) * Math.min(1, dt); S.r = RADIUS[0] * T.storm.wide; S.v = 0; }
@@ -97,6 +126,26 @@ export function createStorm({ T, d, fx, houses, junk, props, timber, boards, dam
     if (S.stage === 'down' && S.v > 0) as(gale, () => wreckage(dt)); colours(dt); carried(dt); rainCaps(dt); alongside(dt, live);
   }
   function advance2(dt) { const o = { t: steer.t, x: S.x, z: S.z, head: S.head, way: S.way, speed: S.speed }; advance(o, dt, true); steer.t = o.t; const R = S.region; S.x = clamp(o.x, R.x0 + 4, R.name === 'home' && o.z < -260 ? 440 : R.x1 - 4); S.z = clamp(o.z, R.z0 + 4, R.z1 - 4); S.head = o.head; S.speed = o.speed; const h = W.heightAt(S.x, S.z); S.y += (h - S.y) * Math.min(1, dt * 1.6); const l = S.trail[S.trail.length - 1]; if (!l || Math.hypot(l[0] - S.x, l[1] - S.z) > 5) { S.trail.push([S.x, S.z]); } }
+
+  // ---------------------------------------------------------------- the gust: a straight wind out of the back of the storm, before there is any funnel. It comes over the ground
+  // from the storm's side, across where you are and on past, as a front with sixty metres of wind behind it
+  let was = '', due2 = 0; const LONG = 60, SIDE = 70;
+  function blow(x = d.x, z = d.z) { const a = Math.atan2(x - S.x, z - S.z) + rnd(0.25), R = S.region; S.slotA = Math.atan2(S.x - d.x, S.z - d.z) - (S.sideA || 1) * 1.1; S.front = { x: clamp(x + rnd(14), R.x0 + 30, R.x1 - 30), z: clamp(z + rnd(14), R.z0 + 30, R.z1 - 30), dx: Math.sin(a), dz: Math.cos(a), t: 0, T: Math.max(4, S.starts[2] - S.starts[1]), at: -80, k: 0, broke: 0 }; due2 = 0; on.gust?.(S.front, S); }
+  function straight(x, z) { const F = S.front; if (!F) return 0; const l = (x - F.x) * F.dx + (z - F.z) * F.dz, q = Math.abs((x - F.x) * F.dz - (z - F.z) * F.dx); return F.k * sst(F.at + 6, F.at - 6, l) * sst(F.at - LONG - 25, F.at - LONG + 10, l) * sst(SIDE, SIDE * 0.6, q); }
+  function gusting(dt) {
+    const F = S.front; if (!F) { S.blast = 0; return; } F.t += dt; const u = F.t / F.T; F.k = sst(0, 0.08, u) * (1 - sst(0.72, 1, u)); F.at = -80 + 24 * Math.min(F.t, F.T * 0.8); S.blast = straight(d.x, d.z); if (u >= 1) { S.front = null; S.blast = 0; return; } as(gale, () => gustwork(dt, F));
+  }
+  // what it does: loose things go along with it, fences lean over and some of them go (the other fences are breakables.js), the trees bend (main.js) and drop leaves
+  function gustwork(dt, F) {
+    const vx = F.dx * 13, vz = F.dz * 13; Object.assign(gale, { vx, vz, speed: 13 });
+    for (const o of props.list) {
+      if (o.gone || o.flat) continue; if (Math.abs(o.p.x - F.x) > 150 || Math.abs(o.p.z - F.z) > 150) continue; const w = straight(o.p.x, o.p.z), K = o.K; if (w < 0.1) { if (o.swayed && K.brk) props.sway(o, 0); continue; } if (K.rider && o.on) continue;
+      if (K.hold && !o.awake) { if (K.brk) props.sway(o, w * (0.2 + 0.08 * Math.sin(clock * 11 + o.p.x * 0.7 + o.p.z))); if (o.kind !== 'stone' && F.broke < 26 && chance(0.13 * w, dt)) { F.broke++; props.tear(o, F.dx, F.dz, 7, 0.5); } continue; }
+      if (o.kind === 'stone' || o.kind === 'tyres') continue; if (!o.awake) { if (!chance(1.6 * w, dt)) continue; props.wake(o, vx * 0.45, 2.6 + Math.random() * 1.5, vz * 0.45); o.aloft = 0.7; }
+      const k = clamp(3 / Math.sqrt(K.m), 0.3, 2.2) * dt * w; o.v.x += (vx - o.v.x) * k; o.v.z += (vz - o.v.z) * k; o.still = 0; if (o.aloft > 0) { o.aloft -= dt; o.v.y += 9 * dt; }
+    }
+    due2 += dt * (phone ? 5 : 12); while (due2 >= 1) { due2--; const t = timber.trees[(Math.random() * timber.trees.length) | 0]; if (!t || t.down || Math.hypot(t.x - d.x, t.z - d.z) > 90 || straight(t.x, t.z) < 0.3) continue; fx.leaves(t.x, W.heightAt(t.x, t.z) + 3.4 * t.s, t.z, vx, vz, 6); if (Math.random() < 0.3) on.branch?.(t.x, t.z); }
+  }
 
   // ---------------------------------------------------------------- what it does to things
   const chance = (rate, dt) => Math.random() < 1 - Math.exp(-rate * dt), MOVING = phone ? 14 : 34, CARRY = phone ? 3 : 5;
@@ -144,7 +193,7 @@ export function createStorm({ T, d, fx, houses, junk, props, timber, boards, dam
   // ---- cars that are up in it: round and round, higher, and then let go
   function carried(dt) {
     for (const c of junk.list) {
-      const q = c.carry; if (!q) continue; q.t += dt; c.gust = clock; const k = clamp(q.t / q.T), e = k * k * (3 - 2 * k), big = c.S.big; q.a += (1.3 + S.v * 0.045) * dt * (big ? 0.8 : 1); const r = lerp(q.r, S.r * 0.34 + q.top * 0.3, clamp(q.t * 0.8)), x = S.x + Math.sin(q.a) * r, z = S.z + Math.cos(q.a) * r, hop = lerp(q.hop, q.top, e) + Math.sin(q.t * 3) * 0.6 * e;
+      const q = c.carry; if (!q) continue; q.t += dt; c.gust = clock; const k = clamp(q.t / q.T), e = k * k * (3 - 2 * k), big = c.S.big; q.a += (1.3 + S.v * 0.045) * dt * (big ? 0.8 : 1); const r = lerp(q.r, Math.max(S.r * 0.34 + q.top * 0.3, girth(c.hop || 0) + (big ? 5 : 3)), clamp(q.t * 0.8)), x = S.x + Math.sin(q.a) * r, z = S.z + Math.cos(q.a) * r, hop = lerp(q.hop, q.top, e) + Math.sin(q.t * 3) * 0.6 * e;
       const g0 = W.heightAt(c.x, c.z), g1 = W.heightAt(x, z); c.hopLag = (c.hopLag || 0) + (g0 - g1); c.hopLag *= Math.exp(-1.5 * dt); junk.fly(c, x, z, Math.max(0.05, hop + clamp(c.hopLag, -5, 20)), c.yaw + q.spin * 0.6 * dt, c.flip + q.sp * q.spin * dt);
       if (q.t < q.T && (S.stage === 'down' || S.stage === 'rope')) continue;
       c.carry = null; c.hopLag = 0; const a = q.a + Math.PI / 2 * 0.8, sp = (8 + S.v * 0.45) * (big ? 0.75 : 1); let vx = Math.sin(a) * sp, vz = Math.cos(a) * sp; const R = S.region, T1 = 1.2 + Math.sqrt(Math.max(1, c.hop) * 2 / 13), tx = c.x + vx * T1, tz = c.z + vz * T1; if (!inside(R, tx, tz, 12)) { const mx = clamp(tx, R.x0 + 20, R.x1 - 20), mz = clamp(tz, R.z0 + 20, R.z1 - 20); vx = (mx - c.x) / T1; vz = (mz - c.z) / T1; }
@@ -158,8 +207,10 @@ export function createStorm({ T, d, fx, houses, junk, props, timber, boards, dam
   // ---------------------------------------------------------------- you
   // The wind on whatever you drive: it is pushed along and slowed down. (Before the driving each frame.) The tank only feels an EF5
   function shove(o, dt) {
+    if (S.front && S.stage === 'build') { const w = straight(o.x, o.z); if (w < 0.05 || o.tank) return 0; const s = (o.big ? 1.1 : 2.4) * w; o.vx += S.front.dx * s * dt; o.vz += S.front.dz * s * dt; o.w += rnd(1.2) * w * (o.big ? 0.2 : 1) * dt; return w * 12; }
     if (S.hold || S.v <= 0 || S.stage !== 'down') return 0; const P = T.storm, tank = !!o.tank, big = !!o.big, r = Math.hypot(o.x - S.x, o.z - S.z), reach = S.r * 3.4; if (r > reach) return 0; const w = blowing(o.x, o.z); let k = tank ? P.pullTank * clamp((S.force - 4.4) * 1.6) * (r < S.r ? 1 : 0.2) : big ? P.pullTruck : P.pullKart; if (k <= 0) return 0;
-    const s = tank ? 0.2 : big ? 0.42 : 1; o.vx += w.x * s * k * dt; o.vz += w.z * s * k * dt; const slow = Math.min(0.5, clamp(w.s / 22) * (tank ? 0.5 : big ? 0.45 : 0.8) * k) * dt; o.vx -= o.vx * slow; o.vz -= o.vz * slow; const drift = (tank ? 0.07 : big ? 0.09 : 0.17) * k; o.x += w.x * drift * dt; o.z += w.z * drift * dt; o.w += (tank ? 0.5 * clamp(w.s / 25) : rnd(1.5) * clamp(w.s / 14) * (big ? 0.35 : 1)) * k * dt; return w.s;
+    const s = tank ? 0.2 : big ? 0.42 : 1; { const q = clamp(1 - (r - S.r * 0.7) / (S.r * 2.7)), g = S.v * 0.34 * q * q * (r > S.r * 0.3 ? 1 : 0); w.x += (S.x - o.x) / r * g; w.z += (S.z - o.z) / r * g; }          // (in toward it, and more the nearer you are)
+    o.vx += w.x * s * k * dt; o.vz += w.z * s * k * dt; const slow = Math.min(0.5, clamp(w.s / 22) * (tank ? 0.5 : big ? 0.45 : 0.8) * k) * dt; o.vx -= o.vx * slow; o.vz -= o.vz * slow; const drift = (tank ? 0.07 : big ? 0.09 : 0.17) * k; o.x += w.x * drift * dt; o.z += w.z * drift * dt; o.w += (tank ? 0.5 * clamp(w.s / 25) : rnd(1.5) * clamp(w.s / 14) * (big ? 0.35 : 1)) * k * dt; return w.s;
   }
   // can it pick this up, right now?
   const lifts = (o) => S.stage === 'down' && !S.hold && !o.tank && clock - thrownAt > 9 && S.force >= (o.big ? 4 : 2) && S.near < S.r * (o.big ? 0.4 : 0.46) && (o.big ? T.storm.pullTruck : T.storm.pullKart) > 0;
@@ -175,7 +226,7 @@ export function createStorm({ T, d, fx, houses, junk, props, timber, boards, dam
   function ride(dt, land) {
     const q = S.hold; if (!q) return false; q.t += dt; const x0 = d.x, y0 = d.y, z0 = d.z, big = d.big;
     if (!q.out) {
-      const k = clamp(q.t / q.T), e = k * k * (3 - 2 * k); q.a += (1.5 + 1.1 * e) * dt; const r = lerp(q.r, S.r * 0.3 + 7, clamp(q.t * 0.7)); d.x = S.x + Math.sin(q.a) * r; d.z = S.z + Math.cos(q.a) * r; const g = W.heightAt(d.x, d.z); d.y = lerp(q.y0, Math.max(g, S.y) + q.top, e) + Math.sin(q.t * 2.6) * 0.5 * e; d.y = Math.max(d.y, g + 0.3);
+      const k = clamp(q.t / q.T), e = k * k * (3 - 2 * k); q.a += (1.5 + 1.1 * e) * clamp(26 / Math.max(1, girth(d.y - S.y)), 0.5, 1) * dt; const r = lerp(q.r, Math.max(S.r * 0.3 + 7, girth(d.y - S.y) + 6), clamp(q.t * 0.7)); d.x = S.x + Math.sin(q.a) * r; d.z = S.z + Math.cos(q.a) * r; const g = W.heightAt(d.x, d.z); d.y = lerp(q.y0, Math.max(g, S.y) + q.top, e) + Math.sin(q.t * 2.6) * 0.5 * e; d.y = Math.max(d.y, g + 0.3);
       d.yaw += (1.2 + 3.2 * e) * dt; d.pitch = Math.sin(q.t * 2.1) * 0.55 * e; d.roll = Math.sin(q.t * 1.7 + 1) * 0.75 * e;
       if (q.t >= q.T || S.stage !== 'down') { const to = spotNear() || (() => { const p = W.startOf(d.z, d.x); return { x: p.x, z: p.z, y: W.heightAt(p.x, p.z) }; })(), l = Math.hypot(to.x - d.x, to.z - d.z), G = 13, T1 = clamp(l / 24, 1.5, 3.2); q.out = { ...to, t: 0, T: T1, x0: d.x, y0: d.y, z0: d.z, vy: (to.y - d.y + 0.5 * G * T1 * T1) / T1, G, p0: d.pitch, r0: d.roll, w0: d.yaw, yaw: Math.atan2(to.x - d.x, to.z - d.z) }; q.out.turn = wrap(q.out.yaw - d.yaw) + 6.283; on.thrown?.(q.out); }
     } else {
@@ -193,10 +244,10 @@ export function createStorm({ T, d, fx, houses, junk, props, timber, boards, dam
   function rainCaps(dt) { if (!falling.length) return; nextRain += dt; while (falling.length && falling[0].t < nextRain) { const p = falling.shift(); on.cap?.(p.x, W.heightAt(p.x, p.z) + 26 + Math.random() * 8, p.z); } }
 
   return {
-    get now() { return clock; }, S, gale, tint, place, begin, touchdown, end, reset, update, blowing, forecast, shove, lifts, grab, ride, startRain, spotNear,
+    get now() { return clock; }, S, gale, tint, place, begin, touchdown, end, reset, update, blowing, forecast, girth, straight, mood, another() { S.again = true; if (S.stage === 'down') end(); else if (S.stage === 'rope' && !S.next && S.t < S.ropes * 0.3) another(); }, shove, lifts, grab, ride, startRain, spotNear,
     get on() { return S.stage !== 'calm'; }, get alive() { return S.stage === 'down'; }, get driven() { return driven; }, get due() { return due; }, set driven(v) { driven = v; }, get falling() { return falling.length; },
     // for the panel: this strong, from now on (null = let it decide). While it is down it goes there at once
-    strength(n) { S.forced = n ?? -1; if (n === null) return; S.peak = n; if (S.stage === 'down') { const u = S.t / S.life; if (u < 0.42 || u > 0.68) S.t = S.life * 0.45; } },
+    strength(n) { S.forced = n ?? -1; if (n === null) return; S.peak = n; if (S.stage === 'down') { S.short = 0; const m = S.life - S.org; if (S.t < S.org + m * 0.28 || S.t > S.org + m * 0.8) S.t = S.org + m * 0.4; } },
     mph: () => { const [a, b] = MPH[clamp(S.ef, 0, 5)]; return Math.round(lerp(a, b, clamp(S.force - S.ef))); },
     clear() { falling = []; }, gone() { return S.stage === 'rope' || S.stage === 'clear' || S.stage === 'calm'; },
   };
