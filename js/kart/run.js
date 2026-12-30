@@ -34,7 +34,7 @@ export function createRun({ T, d, turbo, motor, view, sound, caps, cfg, ui, fx, 
   // three dares, from two or three different places; with three bottles in you, only one of them is out in the quarry
   const FAR = ['quarry', 'stadium', 'grounds', 'county'];
   function pick() {
-    const last = new Set((save.lastDares || [])), pool = cfg.dares.filter((q) => !last.has(q.id) && (!q.needs || (q.needs === 'tank' ? hooks.wants?.() === 'tank' : (q.needs === 'kart') === (hooks.wants?.() === 'kart')))), out = [];
+    const last = new Set((save.lastDares || [])), pool = cfg.dares.filter((q) => !last.has(q.id) && (!q.needs || (q.needs === 'tank' ? hooks.wants?.() === 'tank' : (q.needs === 'kart') === (hooks.wants?.() === 'kart'))) && (!q.only || q.only === hooks.wants?.()) && (!q.after || hooks.after?.(q.after))), out = [];
     for (let k = 0; k < 200 && out.length < 3; k++) { const q = pool[(Math.random() * pool.length) | 0]; if (!q || out.includes(q) || out.some((o) => o.area === q.area && (q.area !== 'anywhere')) && k < 150) continue; if (FAR.includes(q.area) && out.filter((o) => FAR.includes(o.area)).length > (s.bottles === 3 ? 0 : 1)) continue; out.push(q); }
     if (new Set(out.map((q) => q.area)).size < 2) return pick(); save.lastDares = out.map((q) => q.id); keep(); return out.map((q) => ({ ...q, have: 0, done: false, set: new Set() }));
   }
@@ -77,7 +77,8 @@ export function createRun({ T, d, turbo, motor, view, sound, caps, cfg, ui, fx, 
   const on = {
     struck(o, rel) { if (!running() || rel < 1.4) return; const k = o.kind; if (k === 'lid' || k === 'sign') return; const key = k === 'gate' ? 'gate' : `${k}${o.i}`; if (!once(key)) return; const w = WORTH[k]; if (!w) return; add('smash', w[0] * (turbo.s.boost > 0.35 ? 1.5 : 1), turbo.s.boost > 0.35 && k === 'can' ? 'TURBO TRASH BURST' : w[1], k !== 'stone', k === 'stone'); ev(`smash:${k}`); },
     // THE BOTTLENECK (trial.js). v = which medal, or seconds. (Plain air is counted below, like everywhere else)
-    race(kind, pts, name, v = 1) { if (!running()) return; if (pts > 0 && !(kind === 'stunt' && /^(BIG )?AIR$/.test(name))) add('tricks', pts, name); if (kind === 'medal') { ev(`race:medal`, v, 'most'); if (v === 3) ev('race:gold'); } else if (kind === 'wall') ev('race:wall', v, 'most'); else if (kind === 'drift') ev('race:drift', pts, 'most'); else ev(`race:${kind}`); },
+    // (by = what in. The kart's gold is one dare and the truck's another)
+    race(kind, pts, name, v = 1, by = 'kart') { if (!running()) return; if (pts > 0 && !(kind === 'stunt' && /^(BIG )?AIR$|FLIP/.test(name))) add('tricks', pts, name); if (kind === 'medal') { ev(`race:medal`, v, 'most'); if (v === 3) ev(by === 'kart' ? 'race:gold' : `race:gold:${by}`); } else if (kind === 'wall') ev('race:wall', v, 'most'); else if (kind === 'drift') ev('race:drift', pts, 'most'); else ev(`race:${kind}`); },
     lap() { if (running()) { add('tricks', 1500, 'LAP OF THE BOWL'); ev('lap'); } },
     // a car (junk.js). n: 1 = hit, 2 = crushed, 3 = flattened; the bus is worth double. What counts as a wreck counts once
     car(c, n) { if (!running()) return; const bus = c.spot.bus, out1 = c.spot.pg === 'bus' && n === 2; if (out1) add('smash', 1500, 'SCHOOL IS OUT'); else add('smash', [0, 100, 300, 500][n] * (bus ? 2 : 1), bus ? ['', 'BUS DENTED', 'BUS CRUSHED', 'BUS PANCAKE'][n] : ['', 'FENDER BENDER', 'CAR CRUSHED', 'FLATTENED'][n]); if (n > 1) counted(c); if (n === 3) { ev('flat'); if (bus) ev('bus:flat'); } },

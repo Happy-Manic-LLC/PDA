@@ -101,7 +101,7 @@ export function createTank(T, world, on, s) {
     for (let i = 0; i < OUT.length; i++) {
       const [lx, lz] = OUT[i]; if (i > 2 && i < 9 && (i & 1) !== side) continue; const px = s.x + fz * lx + fx * lz, pz = s.z - fx * lx + fz * lz, low = s.y + lz * sp; world.collide(px, pz, RIM, hits); if (i % 3 === 1 || i < 3) cliffs(px, pz, low, hits);
       for (const h of hits) {
-        const q = h.c; if (q && (low + 0.55 > q.top || (h.kind === 'rock' && q.type === 'circle' && q.r < 1.25) || (q.type === 'circle' && q.r < 0.13))) continue; if (q?.soft) { on.flatten?.(q.soft, s.vx, s.vz); continue; } if (q?.tree && on.fell?.(q.tree, h, s)) continue; if (q?.bay && on.breach?.(q.bay, h, s)) continue; if (q?.g && on.ram?.(q.g, h, s)) continue; if (q?.lip) continue;
+        const q = h.c; if (q && (low + 0.55 > q.top || low + 0.55 < q.low || (h.kind === 'rock' && q.type === 'circle' && q.r < 1.25) || (q.type === 'circle' && q.r < 0.13))) continue; if (q?.soft) { on.flatten?.(q.soft, s.vx, s.vz); continue; } if (q?.tree && on.fell?.(q.tree, h, s)) continue; if (q?.bay && on.breach?.(q.bay, h, s)) continue; if (q?.g && on.ram?.(q.g, h, s)) continue; if (q?.lip) continue;
         const d = Math.min(h.depth, 0.5); s.x += h.nx * d; s.z += h.nz * d; const vn = s.vx * h.nx + s.vz * h.nz; if (vn >= 0) { s.w *= Math.exp(-3 * dt); continue; } s.vx -= 1.04 * vn * h.nx; s.vz -= 1.04 * vn * h.nz; s.w += clamp(((px - s.x) * h.nz - (pz - s.z) * h.nx) * vn * 0.02, -0.5, 0.5); if (vn < -0.8) { s.pv += clamp((fx * h.nx + fz * h.nz) * -vn * 0.03, -0.35, 0.35); on.hit?.(h.kind, -vn, px - h.nx * RIM, pz - h.nz * RIM); }
       }
     }

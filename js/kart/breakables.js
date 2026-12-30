@@ -97,7 +97,7 @@ export function buildBreakables(scene, { phone, fx, grounds, on }) {
     else if (g.t === 'front') for (let k = 0; k < 6; k++) { const q = (k + 0.5) / 6; Q.setFromAxisAngle(UP, Math.atan2(-(g.bz - g.az), g.bx - g.ax)); toss(plankP, g.ax + (g.bx - g.ax) * q, y + 0.5, g.az + (g.bz - g.az) * q, Q, vx * (0.4 + Math.random() * 0.8) + side(0.8), up * (0.5 + Math.random()), vz * (0.4 + Math.random() * 0.8) + side(0.8), { color: k % 2 ? '#c3201c' : '#f4efe0', spin: 9 }); }
     else if (g.t === 'chain' && g.chain) { const o = g.chain, way = Math.sign(vx * o.ox + vz * o.oz) || 1; for (const i of [g.k, g.k + 1]) { const both = (i === 0 || o.l[i - 1].gone) && (i === o.n || o.l[i].gone); o.held[i] = 1; o.to[i] = way * (both ? 4.5 : 1.5); o.v[i] += way * 4; } o.live = true; wired(o); if (s?.big && how === 'ram') drag(s); }
     else if (g.t === 'boom') g.go?.(s, v);
-    if (!st.said && s && how !== 'gale' && on.kart(s)) { st.said = true; on.said(s); paint(true); }
+    if (!st.said && s && g.t === 'boom' && how !== 'gale' && on.kart(s)) { st.said = true; on.said(s); paint(true); }
     on.broke(g, s, v, how); return true;
   }
 

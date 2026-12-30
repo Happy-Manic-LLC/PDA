@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { carve } from './creek.js';
 import { bermOn, groundN } from './north.js';
-import { ends, spot } from './wallride.js';
+import { against, ends, spot } from './wallride.js';
 import { off } from './roads.js';
 
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), sst = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, lerp = (a, b, t) => a + (b - a) * t;
@@ -55,18 +55,24 @@ for (const p of line) {
 { const w = line.map((p) => p.hw); for (const p of line) { let a = 0; for (let k = -6; k <= 6; k++) a += w[(p.i + k + M) % M]; p.hw = a / 13; } }
 export const pit = { u: -3.6, hw: 2.2, v0: 15, v1: -14, box: { u: -3.6, v: 1, r: 4.6 } };           // the pit lane, on the woods' side of the start
 
-// ---------------------------------------------------------------- the bridge: a straight bank of earth, a wooden deck over the label, and down again
-export const BR = (() => { const a = at(210, -28), b = at(177.8, 29.1), l = Math.hypot(b.x - a.x, b.z - a.z), tx = (b.x - a.x) / l, tz = (b.z - a.z) / l, p = at(192.5, 3); return { x: a.x, z: a.z, tx, tz, l, sx: (p.x - a.x) * tx + (p.z - a.z) * tz, hw: 3.6, h: 3.5, half: 8.4 }; })();
+// ---------------------------------------------------------------- the bridge: a bank of earth, a long wooden trestle over the label, and down again.
+// It has to clear one and a half monster trucks, stacks and all. s0 and s1 = where the ramps start and stop, foot = how far they take to
+// bend up, crest = how far each side of the top takes to bend over (shorter = more air), half = how far each way the trestle goes
+export const BR = (() => { const a = at(210, -28), b = at(177.8, 29.1), l = Math.hypot(b.x - a.x, b.z - a.z), tx = (b.x - a.x) / l, tz = (b.z - a.z) / l, p = at(192.5, 3); return { x: a.x, z: a.z, tx, tz, l, sx: (p.x - a.x) * tx + (p.z - a.z) * tz, hw: 3.6, h: 7.8, half: 19, s0: -1.5, s1: 72, foot: 6, crest: 3.7 }; })();
 export const onBridge = (x, z) => { const dx = x - BR.x, dz = z - BR.z; return { s: dx * BR.tx + dz * BR.tz, q: -dx * BR.tz + dz * BR.tx }; };
-export const rampH = (s) => BR.h * sst(2, 24, s) * sst(BR.l - 2, BR.l - 24, s);
+export const rampH = (s) => { const L = s < BR.sx ? BR.sx - BR.s0 : BR.s1 - BR.sx, e = Math.abs(s - BR.sx), t = L - e, m = BR.h / (L - (BR.foot + BR.crest) / 2); return t <= 0 ? 0 : t < BR.foot ? m * t * t / (2 * BR.foot) : e > BR.crest ? m * (t - BR.foot / 2) : BR.h - m * e * e / (2 * BR.crest); };
+// the earth under the road up: as high as the ramp out to where the trestle starts, and then it falls away under it
+const END = 0.6, bankH = (s) => { const e = Math.abs(s - BR.sx), k = BR.half - END - e; return k <= 0 ? rampH(s) : Math.max(0, rampH(BR.sx + Math.sign(s - BR.sx) * (BR.half - END)) - k * 1.05); };
+// the frames that hold it up. The two nearest the road stand along it, the others more and more square to the bridge
+export const bents = (() => { const p = line[mark(192.5, 3, K.label)], nx = -p.tz, nz = p.tx, a = BR.tx * nx + BR.tz * nz, b = -BR.tz * nx + BR.tx * nz, off = (BR.x + BR.tx * BR.sx - p.x) * nx + (BR.z + BR.tz * BR.sx - p.z) * nz, out = []; for (const d of [-1, 1]) [[6.1, 1], [10.1, 0.5], [13.9, 0]].forEach(([w, k], n) => { const at0 = (Math.sign(a) * d * w - off * k) / a, sk = -b / a * k; out.push({ d, n, s: (q) => BR.sx + at0 + q * sk }); }); return out; })();
 export const deckAt = (x, z, m = 0.5) => { const { s, q } = onBridge(x, z); return Math.abs(q) < BR.hw + m && Math.abs(s - BR.sx) < BR.half ? rampH(s) : null; };
-const CUT = 5.1;                                                                                  // how far each side of the label's middle the earth is held back by a wall
+const CUT = 5.1;                                                                                  // how far each side of the label's middle the road is dug in
 
 // ---------------------------------------------------------------- which bit of the line is nearest, on a grid (the bridge's deck is not on it: that is up in the air)
 const GX = F.x0 - 20, GZ = F.z0, nx = F.x1 - GX + 1, nz = F.z1 - GZ + 1, NEAR = new Int16Array(nx * nz).fill(-1);
 {
   const best = new Float32Array(nx * nz).fill(18 * 18);
-  for (const p of line) { if (p.i >= K.bridge && p.i < K.bridgeEnd && Math.abs(onBridge(p.x, p.z).s - BR.sx) < 9.5) continue; const i0 = Math.round(p.x - GX), j0 = Math.round(p.z - GZ); for (let j = Math.max(0, j0 - 18); j <= Math.min(nz - 1, j0 + 18); j++) for (let i = Math.max(0, i0 - 18); i <= Math.min(nx - 1, i0 + 18); i++) { const d = (i + GX - p.x) ** 2 + (j + GZ - p.z) ** 2, k = j * nx + i; if (d < best[k]) { best[k] = d; NEAR[k] = p.i; } } }
+  for (const p of line) { if (p.i >= K.bridge && p.i < K.bridgeEnd && Math.abs(onBridge(p.x, p.z).s - BR.sx) < BR.half + 0.4) continue; const i0 = Math.round(p.x - GX), j0 = Math.round(p.z - GZ); for (let j = Math.max(0, j0 - 18); j <= Math.min(nz - 1, j0 + 18); j++) for (let i = Math.max(0, i0 - 18); i <= Math.min(nx - 1, i0 + 18); i++) { const d = (i + GX - p.x) ** 2 + (j + GZ - p.z) ** 2, k = j * nx + i; if (d < best[k]) { best[k] = d; NEAR[k] = p.i; } } }
 }
 const T0 = { p: null, d: 0, a: 0, s: 0, far: 99 };
 // off = metres right of the middle (the driver's right), s = how far round; null = nowhere near
@@ -111,8 +117,8 @@ function yardH(u, v) {
 // the curved walls (wallride.js): one round the end of the long straight, and the quarter pipe at the end of the yard.
 // foot = how far from the middle (or along the way in) the floor starts to curl up
 export const walls = [
-  { name: 'wall', c: at(165, -18), r: 24.1, a0: -0.08, a1: 1.69, len: 4.4, bend: 1.9, most: 1.34 },
-  { name: 'quarter', p: at(113.5, -8), nx: 1, nz: 0, half: 11, len: 3.5, bend: 2.4, most: 1.42 }];
+  { name: 'wall', foot: 1.6, c: at(165, -18), r: 24.1, a0: -0.08, a1: 1.69, len: 4.4, bend: 1.9, most: 1.34 },
+  { name: 'quarter', foot: 2, p: at(113.5, -8), nx: 1, nz: 0, half: 11, len: 3.5, bend: 2.4, most: 1.42 }];
 
 // ---------------------------------------------------------------- the ground
 const HILL = 3;                                                                                   // the cap and the neck stand on a rise
@@ -127,11 +133,11 @@ const wave = (x, z) => 0.09 * Math.sin(x * 0.31 + z * 0.12) * Math.sin(z * 0.27 
 export const puddles = [[9, 1.5, 1.5], [17, -1.7, 1.25], [27, 0.5, 1.6], [37, -1.3, 1.4], [44, 1.6, 1.3], [51, -0.4, 1.5]].map(([m, off, r]) => { const p = line[K.label + Math.round(m / STEP)]; return { x: p.x - p.tz * off, z: p.z + p.tx * off, r }; });
 export function heightR(x, z, y = rider.y) {
   const dk = deckAt(x, z); if (dk !== null && y > dk - 1.3) return dk;
-  const { u, v } = uv(x, z), t = trackAt(x, z); let h = field(x, z), rough = 1, label = false;
+  const { u, v } = uv(x, z), t = trackAt(x, z); let h = field(x, z), rough = 1;
   if (t) {
     const { p, far } = t, on = sst(p.hw + 2.6, p.hw + 0.5, far), i = p.i; rough = 1 - on;
     if (i >= K.label - 6 && i < K.base) {
-      const m = t.s - K.label * STEP, k = sst(-4, 4, m) * sst(LABEL + 5, LABEL - 5, m); label = far < CUT && i > K.label;
+      const m = t.s - K.label * STEP, k = sst(-4, 4, m) * sst(LABEL + 5, LABEL - 5, m);
       h -= 0.6 * sst(12, 6, Math.hypot(u - 192.5, v - 3)) * sst(CUT + 2.5, CUT - 0.4, far);
       // (bumps all the way across it, two ruts, and the puddles sit in hollows)
       if (k > 0) { const w = sst(p.hw + 1, p.hw - 0.6, far); h += k * w * (0.055 * Math.sin(m * 2.1 + Math.sin(t.d * 1.3)) + 0.05 * Math.sin(m * 0.83 + t.d * 0.9) - 0.075 * (Math.exp(-(((t.d + 0.75) / 0.34) ** 2)) + Math.exp(-(((t.d - 0.85) / 0.34) ** 2))) * (0.6 + 0.4 * Math.sin(m * 0.4))); for (const q of puddles) { const d = Math.hypot(x - q.x, z - q.z); if (d < q.r + 0.4) h -= 0.1 * k * sst(q.r + 0.4, q.r - 0.5, d); } }
@@ -146,7 +152,7 @@ export function heightR(x, z, y = rider.y) {
   if (inYard > 0) h += yardH(u, v);
   { const b = bermAt(x, z); if (b) h += b.h; }
   // the bank up to the bridge
-  if (!label) { const { s, q } = onBridge(x, z); if (s > 0 && s < BR.l && Math.abs(q) < 9) { const r = rampH(s), over = Math.abs(q) - BR.hw - 0.7; if (r > 0.02) h = Math.max(h, over < 0 ? r + (h - field(x, z)) * 0.3 : r - over * 0.95 - 0.02); } }
+  { const { s, q } = onBridge(x, z); if (s > BR.s0 && s < BR.s1 && Math.abs(q) < 9) { const r = bankH(s), over = Math.abs(q) - BR.hw - 0.7; if (r > 0.02) h = Math.max(h, over < 0 ? r + (h - field(x, z)) * 0.3 : r - over * 0.95 - 0.02); } }
   return z > -46 ? carve(x, z, h) : h;
 }
 export const LABEL = (K.labelEnd - K.label) * STEP;
@@ -160,7 +166,7 @@ export function surfR(x, z, y = rider.y) {
     if (p.surf === STREET && far < p.hw + 0.7) return CONCRETE; if (p.surf !== STREET && far < p.hw + 1.2) return p.surf === MUD ? MUD : DIRT;
     if (p.i > K.hair1 - 6 && p.i < K.out && far < p.hw + 2.4) return GRAVEL;                     // run-off
   }
-  { const { s, q } = onBridge(x, z); if (s > 0 && s < BR.l && Math.abs(q) < BR.hw + 1) return DIRT; }
+  { const { s, q } = onBridge(x, z); if (s > BR.s0 && s < BR.s1 && Math.abs(q) < BR.hw + 1) return DIRT; }
   if (Math.abs(u - pit.u) < pit.hw && v < pit.v0 && v > pit.v1) return CONCRETE; if (u < 1 && u > -26 && v > -23 && v < 17) return GRAVEL;
   if (bermAt(x, z)?.h > 0.05) return DIRT;
   if (u > YARD.u0 && u < YARD.u1 && v > YARD.v0 && v < YARD.v1) { const l = Math.hypot(x - YARD.circle.x, z - YARD.circle.z); return l < YARD.circle.r && l > 0 ? STREET : DIRT; }
@@ -197,8 +203,11 @@ export const flags = []; for (const [u, v] of [[-22, -21], [-22, -9], [-8, -22],
 export const trees = [];
 for (const c of cones) c.yaw = 0;
 
-// the gate is only for karts: nobody else gets past it without breaking it (main.js has the truck and the tank ask here)
-const bars = { in: { gone: false }, back: { gone: false } }; export const shut = (x, z, r, out) => { if (!bars.in.gone && Math.abs(x - GATE.x) < r + 0.3 && Math.abs(z - GATE.z) < GATE.w / 2 + r) { const s = x > GATE.x ? 1 : -1; out.push({ nx: s, nz: 0, depth: r + 0.3 - Math.abs(x - GATE.x), kind: 'gate', c: { g: bars.in, top: 40 } }); return true; } if (!bars.back.gone && Math.abs(z - GATE2.z) < r + 0.3 && Math.abs(x - GATE2.x) < GATE2.w / 2 + r) { const s = z > GATE2.z ? 1 : -1; out.push({ nx: 0, nz: s, depth: r + 0.3 - Math.abs(z - GATE2.z), kind: 'gate', c: { g: bars.back, top: 40 } }); return true; } return false; };
+// the gates: the boom goes up for anybody who comes up to it like a person. At speed, in something big, it has no time to, and breaks
+// (main.js has the truck and the tank ask here). at = how far up it is by now
+export const lifts = (d, g, at) => { const l = Math.hypot(d.x - g.x, d.z - g.z); return l < (d.big ? 20 : 15) && (!d.big || d.speed < 8 || at > 0.3); };
+const bars = { in: { gone: false }, back: { gone: false } }; export const raised = (name, yes) => { bars[name].up = yes; }; const curls = (x, z, r, out) => { for (const w of walls) { const q = against(w, x, z, CO); if (!q.on || q.q < -3 || q.q > 4) continue; const k = q.q + r - w.foot; if (k > 0) out.push({ nx: -q.dx, nz: -q.dz, depth: k, kind: 'wood' }); } }, CO = {};
+export const shut = (x, z, r, out) => { curls(x, z, r, out); if (!bars.in.gone && !bars.in.up && Math.abs(x - GATE.x) < r + 0.3 && Math.abs(z - GATE.z) < GATE.w / 2 + r) { const s = x > GATE.x ? 1 : -1; out.push({ nx: s, nz: 0, depth: r + 0.3 - Math.abs(x - GATE.x), kind: 'gate', c: { g: bars.in, top: 40 } }); return true; } if (!bars.back.gone && !bars.back.up && Math.abs(z - GATE2.z) < r + 0.3 && Math.abs(x - GATE2.x) < GATE2.w / 2 + r) { const s = z > GATE2.z ? 1 : -1; out.push({ nx: 0, nz: s, depth: r + 0.3 - Math.abs(z - GATE2.z), kind: 'gate', c: { g: bars.back, top: 40 } }); return true; } return false; };
 // what is solid. Everything that can be broken (breakables.js) is a piece: { kind: 'brk', t = what of, b = which run of it, from a to b }
 export const pieces = [];
 export function init({ circle, box }) {
@@ -212,9 +221,9 @@ export function init({ circle, box }) {
   // the two booms: nobody runs into those but the truck and the tank (shut, above)
   bars.in = piece('boom', 'in', GATE.x, GATE.z - GATE.w / 2, GATE.x, GATE.z + GATE.w / 2); bars.back = piece('boom', 'back', GATE2.x - GATE2.w / 2, GATE2.z, GATE2.x + GATE2.w / 2, GATE2.z);
   for (const s of [-1, 1]) { circle(GATE.x, GATE.z + s * GATE.w / 2, 0.28, 'wood').g = bars.in; circle(GATE2.x + s * GATE2.w / 2, GATE2.z, 0.28, 'wood').g = bars.back; }          // (a post goes with its boom)
-  // the rails up on the bridge, and the walls that hold the earth back underneath it
-  for (const s of [-1, 1]) { const o = s * (BR.hw + 0.35), P = (m) => [BR.x + BR.tx * m - BR.tz * o, BR.z + BR.tz * m + BR.tx * o]; for (let m = 13; m < BR.l - 13; m += 3) { const e = Math.min(m + 3, BR.l - 13), y = Math.max(rampH(m), rampH(e)); const c = seg(...P(m), ...P(e), 0.2, 'wood', y + 0.85); c.low = Math.min(rampH(m), rampH(e)) - 0.55; } }
-  for (const w of held) for (let i = 2; i < w.length; i += 2) { const a = w[i - 2], b = w[i]; if (a.y - a.y0 > 0.7 || b.y - b.y0 > 0.7) seg(a.x, a.z, b.x, b.z, 0.3, 'rock', Math.min(a.y, b.y) - 0.35); }
+  // the rails up on the bridge, and the frames underneath it (you go between the two in the middle, and nowhere else)
+  for (const s of [-1, 1]) { const o = s * (BR.hw + 0.35), P = (m) => [BR.x + BR.tx * m - BR.tz * o, BR.z + BR.tz * m + BR.tx * o]; for (let m = RAIL[0]; m < RAIL[1] - 0.1; m += 2) { const e = Math.min(m + 2, RAIL[1]), y = Math.max(rampH(m), rampH(e)); const c = seg(...P(m), ...P(e), 0.2, 'wood', y + 0.85); c.low = Math.min(rampH(m), rampH(e)) - 0.55; } }
+  { const P = (s, q) => [BR.x + BR.tx * s - BR.tz * q, BR.z + BR.tz * s + BR.tx * q], wall = (s0, q0, s1, q1) => seg(...P(s0, q0), ...P(s1, q1), 0.36, 'wood', Math.min(rampH(s0), rampH(s1)) - 0.45), Q = BR.hw; for (const b of bents) { wall(b.s(-Q), -Q, b.s(Q), Q); const c = bents.find((o) => o.d === b.d && o.n === b.n + 1), end = BR.sx + b.d * (BR.half - 0.3); for (const q of [-Q, Q]) wall(b.s(q), q, c ? c.s(q) : end, q); } }
   for (const s of stands) { const y = heightR(s.x, s.z, -99), c = Math.cos(s.yaw), n = Math.sin(s.yaw); box(s.x - n * 3.2, s.z - c * 3.2, s.w / 2 + 0.2, 3.4, 0, 'wall', y + 5); }
   for (const s of [-1, 1]) { circle(sign.x, sign.z + s * 7.6, 0.4, 'wood'); } { const p = at(-0.6, 0), q = at(10.6, 0); circle(p.x, p.z, 0.3, 'gate'); circle(q.x, q.z, 0.3, 'gate'); }
   { const p = at(-10.5, 6); box(p.x, p.z, 2.4, 5, 0, 'wall', heightR(p.x, p.z, -99) + 3.2); }           // the garage behind the pits
@@ -225,5 +234,5 @@ export function init({ circle, box }) {
   const R = ((s) => () => { s = (s + 0x6D2B79F5) >>> 0; let t = Math.imul(s ^ (s >>> 15), s | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; })(912);
   for (let u = -18; u < 246; u += 5.6) for (const side of [-1, 1]) { const uu = u + R() * 3, v = side * (wide(clamp(uu, 1, 236)) + 7 + R() * 6), lim = side < 0 ? 50.4 : 52, w = Math.abs(v); if (w > lim || uu < 2 && w < 30 || stands.some((s) => { const q = at(uu, v); return Math.abs(q.x - s.x) < s.w / 2 + 2 && Math.abs(q.z - s.z) < 9; }) || (uu > 236 && w < 30)) continue; const p = at(uu, v), s = 0.8 + R() * 0.45; if (p.x < F.x0 + 1.5 || line.some((q) => (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < 49)) continue; if (off(p.x, p.z) < 2.4) { R(); R(); continue; } trees.push({ ...p, s, a: R() * 6.28, c: R() }); circle(p.x, p.z, 0.4 * s, 'tree'); }
 }
-// the earth held back on each side of the label where the bank of the bridge comes up to it: its foot and its top, all along
-export const held = [-1, 1].map((side) => { const out = []; for (let i = K.label + 2; i < K.labelEnd - 4; i++) { const p = line[i], o = side * (CUT + 0.03), x = p.x - p.tz * o, z = p.z + p.tx * o, { s, q } = onBridge(x, z), over = Math.abs(q) - BR.hw - 0.7, y0 = heightR(p.x - p.tz * o * 0.98, p.z + p.tx * o * 0.98, -99); if (s < 0 || s > BR.l) continue; const y = over < 0 ? rampH(s) : rampH(s) - over * 0.95; if (y > y0 + 0.02) out.push({ x, z, y, y0, nx: p.tz * side, nz: -p.tx * side, i }); } return out; });
+// where the railings start and stop
+export const RAIL = [BR.s0 + 9, BR.s1 - 9];

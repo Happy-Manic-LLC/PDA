@@ -48,7 +48,10 @@ export function draw(scale, bare = false) {
   for (const [x0, x1, z] of [[153, 227, -466], [123, 149, -466], [130, 222, -326]]) rect(x0, z, x1, z + 8, '#c9372c', '#241a14', 3); rect(79, -432, 91, -380, '#c9372c', '#241a14', 3);
   // ---- THE BOTTLENECK
   const F = W.RACE.F; rect(F.x0, F.z0, F.x1, F.z1, '#b6cf72', '#4a5a2a', 4); { const l = [], r = []; for (let u = 0; u <= 240; u += 5) { const w = W.RACE.wide(u); if (w > 0 || u === 0) { l.push([W.RACE.X0 - u, W.RACE.ZC - w]); r.unshift([W.RACE.X0 - u, W.RACE.ZC + w]); } } poly([...l, ...r], '#d8eab0', '#c22f25', 9); }
-  { const p = P(W.RACE.line, 8); line(p, 23, '#2c2a2c', { close: true }); line(p, 17, '#6a666b', { close: true }); line(p, 3, '#f4ecd8', { close: true, dash: [14, 14] }); } rect(-80, -112, -59, -54, '#cbb58c', '#5a4527', 3); for (const s of W.RACE.stands) rect(s.x - s.w / 2, s.z - 4, s.x + s.w / 2, s.z + 4, '#c9372c', '#241a14', 3);
+  { const p = P(W.RACE.line, 8); line(p, 23, '#2c2a2c', { close: true }); line(p, 17, '#6a666b', { close: true }); line(p, 3, '#f4ecd8', { close: true, dash: [14, 14] }); }
+  // (the bridge goes over the mud: planks, two railings, and its shadow on the road below)
+  { const b = W.RACE.BR, q = (s, o) => [b.x + b.tx * (b.sx + s) - b.tz * o, b.z + b.tz * (b.sx + s) + b.tx * o], e = b.half - 2, o = 4.6; line([q(-e, 0), q(e, 0)], o * 2 * S + 14, 'rgba(30,18,8,.35)', { cap: 'butt' }); poly([q(-e, -o), q(e, -o), q(e, o), q(-e, o)], '#b98a56', INK, 3); for (let s = -e + 1.6; s < e; s += 1.6) line([q(s, -o), q(s, o)], 1.6, 'rgba(70,42,18,.55)', { cap: 'butt' }); for (const k of [-o, o]) line([q(-e - 1, k), q(e + 1, k)], 5, '#7a4a22', { cap: 'butt' }); }
+  rect(-80, -112, -59, -54, '#cbb58c', '#5a4527', 3); for (const s of W.RACE.stands) rect(s.x - s.w / 2, s.z - 4, s.x + s.w / 2, s.z + 4, '#c9372c', '#241a14', 3);
   // ---- home: the yard, two streets, the houses
   rect(-160, -26, 160, 140, '#a9c766'); rect(-31, -25, 34, 21, '#bcd87a', '#7b4d22', 5); line(P(W.track, 3), 14, '#c4935a', { close: true });
   const house = (x, z, w, d, c) => { rect(x - w / 2, z - d / 2, x + w / 2, z + d / 2, c, INK, 3); line([[x - w / 2 + 2, z], [x + w / 2 - 2, z]], 3, 'rgba(30,15,5,.6)'); }, roofs = ['#a7553a', '#7d6a58', '#8f4a3c', '#6d7580', '#b07a45'];

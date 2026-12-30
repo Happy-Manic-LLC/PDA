@@ -2,6 +2,7 @@
 // wheel. Both lean a little into turns, open up with speed, and jolt on hard landings.
 import * as THREE from 'three';
 import { collide, heightAt } from './world.js';
+import { BR, onBridge, rampH } from './raceway.js';
 
 const ease = (rate, dt) => 1 - Math.exp(-rate * dt), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const turn = (a, b, t) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return a + d * t; };
@@ -35,6 +36,8 @@ export function buildCam(T, canopyFade) {
       eye.set(c.x - fx * dist * near, c.y + h * (1 + (1 - near) * 0.35) + jy, c.z - fz * dist * near); eye.y = Math.max(eye.y, heightAt(eye.x, eye.z) + 0.7);
       // something as tall as a truck right where the camera is (DIOKO on your tail): go up and look over it
       const o = c.over, l = o ? Math.hypot(o.x - eye.x, o.z - eye.z) : 99, up1 = l < 7.5 ? Math.max(0, o.y + 5.5 - eye.y) * (1 - Math.max(0, l - 4.4) / 3.1) : 0; c.lift += (up1 - c.lift) * ease(up1 > c.lift ? 9 : 2.5, dt); eye.y += c.lift;
+      // under THE BOTTLENECK's bridge: it ducks below the beams as you do, and comes up again beyond the railing
+      { const { s, q } = onBridge(eye.x, eye.z), deck = Math.abs(s - BR.sx) < BR.half + 3 && Math.abs(q) < BR.hw + 11 ? rampH(s) : 0; if (deck > c.y + 2.5) { const w = clamp((BR.hw + 11 - Math.abs(q)) / 9.5, 0, 1) * clamp((BR.half + 3 - Math.abs(s - BR.sx)) / 3, 0, 1), roof = Math.max(heightAt(eye.x, eye.z) + 0.9, deck - 1.5); eye.y -= Math.max(0, eye.y - roof) * w * w * (3 - 2 * w); } }
       const look = big ? 3 + c.fast * 3 : 1.5 + c.fast * 1.2; at.set(c.x + fx * look, c.y + (big ? 1.95 : 0.42) + jy * 0.6, c.z + fz * look); up.set(0, 1, 0);
       // (the tank: over its roof and well down the road, so there is something to aim at)
       if (tank) { const far = 26, p = c.aim ? c.aim.pitch * (1 - round) : 0; at.set(c.x + fx * far, eye.y - (h - 1.3) * 0.98 + Math.tan(p) * (far + dist) + jy * 0.6, c.z + fz * far); eye.y = Math.max(heightAt(eye.x, eye.z) + 0.9, eye.y - Math.max(0, p) * 6); }
