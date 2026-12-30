@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { Parts, place, canvasTex, rng } from './mesh.js';
 import { AT, gap, inBowl } from './bowl.js';
-import { A, S, DOORS, DOOR, YARD, HW, lap, line, jumps, bank, cars, tubes, boxes, stands, lights, heightA, laneDist } from './arena.js';
+import { A, S, DOORS, DOOR, YARD, HW, lap, line, jumps, bank, cars, tubes, boxes, stands, lights, heightA, laneDist, inLane } from './arena.js';
 import { drawTop, pic, BRANDS } from './caps.js';
 
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), sst = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -149,12 +149,12 @@ export function buildArena(scene, { phone, mat }) {
     let shown = ''; api.board = (big, small, hot) => { const key = big + small + hot; if (key === shown) return; shown = key; g.fillStyle = hot ? '#7a0c12' : '#0a1430'; g.fillRect(0, 0, 512, 384); g.strokeStyle = '#ffc81e'; g.lineWidth = 12; g.strokeRect(10, 10, 492, 364); text(g, 'BOTTLE BOWL', 256, 62, 58, 440, '#ff5fa8'); text(g, big, 256, 190, 150, 450, '#ffc81e', '#17130c'); text(g, small, 256, 318, 50, 450, '#ffffff'); t.needsUpdate = true; }; api.board('CAP CRUSHER', 'PLEASE DRINK AGAIN');
   });
   jobs.push(() => {
-    // on the floor: the long blue inflatables, the containers, and concrete blocks round the far bend
+    // on the floor: the long blue inflatables, the containers, and concrete blocks round the far bend, where no ramp's lane goes through
     const g = tex(256, 128, (q, W, H) => { const l = q.createLinearGradient(0, 0, 0, H); l.addColorStop(0, '#0f7fc4'); l.addColorStop(0.5, '#35c0f2'); l.addColorStop(1, '#0f7fc4'); q.fillStyle = l; q.fillRect(0, 0, W, H); for (let x = 0; x < W; x += 32) { q.fillStyle = 'rgba(0,50,110,.35)'; q.fillRect(x, 0, 3, H); q.fillStyle = 'rgba(255,255,255,.25)'; q.fillRect(x + 4, H * 0.3, 9, H * 0.4); } }, { repeat: [1, 1] }), m = lam({ map: g, emissive: '#0a4f80', emissiveIntensity: 0.5 });
     for (const [x0, x1, z] of tubes) { const l = x1 - x0, q = new THREE.CapsuleGeometry(1.35, l - 2.7, 6, 14, 1); const uv = q.attributes.uv, p = q.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getY(i) / 6, Math.atan2(p.getX(i), p.getZ(i)) / 6.2832 * 2); q.rotateZ(Math.PI / 2); q.translate((x0 + x1) / 2, 0.85, z); still(q, m, indoor, { cast: true }); }
     const box = tex(512, 256, (q, W, H) => { q.fillStyle = '#d8d8d8'; q.fillRect(0, 0, W, H); for (let x = 0; x < W; x += 16) { q.fillStyle = 'rgba(0,0,0,.25)'; q.fillRect(x, 0, 6, H); q.fillStyle = 'rgba(255,255,255,.35)'; q.fillRect(x + 8, 0, 3, H); } for (let i = 0; i < 90; i++) { q.fillStyle = 'rgba(110,60,25,.35)'; q.fillRect(R() * W, R() * H, 2 + R() * 12, 2 + R() * 26); } cap(q, 0, W / 2, H / 2, 190); });
     for (const [x, z, a, k] of boxes) { const b = new THREE.BoxGeometry(6.2, 2.7, 2.5); b.rotateY(-a); b.translate(x, 1.35, z); still(b, lam({ map: box, color: k ? '#dfe3e6' : '#2f5fb8' }), indoor, { cast: true }); }
-    const P = new Parts(); for (let i = 0; i < lap.length; i += 4) { const p = lap[i]; if (p.x < 446 || p.x > 480) continue; const o = HW + 1, x = p.x + p.tz * o, z = p.z - p.tx * o; if (x > 480 || Math.abs(z - S.z) > 40) continue; const a = Math.atan2(p.tx, p.tz); P.box(1, 0.75, 2.4, i % 8 ? '#cdd0d2' : '#aab0b5', [x, 0.37, z, 0, a, 0]); if (i % 12 === 0) P.cyl(0.42, 0.42, 1.2, '#2f5fb8', [x, 1.3, z], 10); } still(P.bake(), mat, indoor, { cast: true });
+    const P = new Parts(); for (let i = 0; i < lap.length; i += 4) { const p = lap[i]; if (p.x < 446 || p.x > 480) continue; const o = HW + 1, x = p.x + p.tz * o, z = p.z - p.tx * o; if (x > 480 || Math.abs(z - S.z) > 40 || inLane(x, z, 1.4)) continue; const a = Math.atan2(p.tx, p.tz); P.box(1, 0.75, 2.4, i % 8 ? '#cdd0d2' : '#aab0b5', [x, 0.37, z, 0, a, 0]); if (i % 12 === 0) P.cyl(0.42, 0.42, 1.2, '#2f5fb8', [x, 1.3, z], 10); } still(P.bake(), mat, indoor, { cast: true });
   });
 
   // ---------------------------------------------------------------- the tunnels

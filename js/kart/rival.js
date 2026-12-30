@@ -1,8 +1,8 @@
 // Go-kart test: DIOKO-KRUSHER, a monster truck with nobody in it and a faulty mind. He wants your caps, your things to smash,
 // and now and then you. This file is the mind, and what happens when he runs into you or you run into him. What he looks like:
 // diokomodel.js; his screen: diokoscreen.js; his voice and engine: diokosound.js; his faces and words: config/dioko-krusher.json.
-// He comes and goes: now and then he turns up from somewhere out of sight (T.rival.visits, the chance of it each minute), and after
-// a while, or once he has been knocked out twice, he goes off again. At the stadium he is always there first, waiting.
+// He lives in the BOTTLE BOWL and is never anywhere else: he is there, waiting, each time you drive in, and once you are out of the
+// doors he is gone. Knock him out twice and he goes off in a sulk until the next time you come in.
 // He drives by the same rules as CAP CRUSHER (truckdrive.js), with a state of his own, `r`; main.js's as() puts his name on what he does.
 import { createTruck } from './truckdrive.js';
 import { buildDioko } from './diokomodel.js';
@@ -109,17 +109,18 @@ export async function buildRival(scene, { T, W, d, phone, renderer, ground, even
   // ---------------------------------------------------------------- once a frame: what he makes of it all
   let shown = false;
   // his comings and goings
-  const WAIT = { x: W.ARENA.AT.x + 205, z: W.ARENA.AT.z + 29, yaw: -Math.PI / 2 }, bye = (sulk) => { if (visit.leaving) return; visit.leaving = 0.01; visit.walk = 0; visit.sulk = sulk; b.fault = null; b.goal = 'follow'; b.path = null; b.planAt = 0; feel('leaving'); note('leaves'); };
+  const HOME = { x: W.ARENA.middle.x, z: W.ARENA.middle.z }, WAIT = { x: W.ARENA.AT.x + 353, z: W.ARENA.AT.z + 14, yaw: -0.68 }, inside = (o, m = 0) => W.ARENA.inBowl(o.x, o.z, m), floor = (x, z) => W.ARENA.placeOf(x, z) === 'stadium' && Math.abs(z - HOME.z) < 40 && Math.abs(x - HOME.x) < 67, bye = (sulk) => { if (visit.leaving) return; visit.leaving = 0.01; visit.walk = 0; visit.sulk = sulk; b.fault = null; b.goal = 'follow'; b.path = null; b.planAt = 0; feel('leaving'); note('leaves'); };
   function gone() { visit.here = false; visit.leaving = visit.wait = visit.show = 0; visit.out = 0; visit.kos = 0; b.out = b.boot = b.roll = b.rollTo = 0; note('gone'); }
   function come(why) { Object.assign(visit, { here: true, t: 0, kos: 0, leaving: 0, wait: 0, show: 0, why }); visit.came++; note(`comes: ${why}`); b.out = b.boot = b.roll = b.rollTo = 0; b.fresh = true; live = false; coming?.(); }
+  const poof = () => as(r, () => { voice.backfire(1); for (let k = 0; k < 4; k++) fx.steam(r.x + rnd(-1.5, 1.5), r.y + 1 + k * 0.5, r.z + rnd(-1.5, 1.5), 0, 0, 22, 1.6); fx.bang(r.x, r.y + 2, r.z, 0, 0); party.burst(r.x, r.y + 2, r.z, 0, 0, 0.5); });
   function visits(dt) {
-    if (W.COUNTY.inCounty(d.x, d.z)) { if (visit.here && !visit.leaving) bye(false); if (!visit.here) return; }          // (he does not do country roads)
-    if (W.inGrounds(d.x, d.z) || W.RACE.inRace(d.x, d.z)) { if (visit.here) gone(); visit.out = 0; return; }          // (the proving grounds have enough of him already, and the raceway is for karts)
-    const bowl = W.ARENA.inArena(d.x, d.z), about = run.s.mode === 'run' || run.s.mode === 'free'; if (bowl && !visit.bowl) { if (!visit.here || visit.leaving || Math.hypot(r.x - d.x, r.z - d.z) > 60) { come('stadium'); visit.wait = 25; } } if (!bowl && visit.bowl) { visit.sulk = false; visit.t = 0; } visit.bowl = bowl;
-    if (!visit.here) { visit.out += dt; if (about && visit.out > 20 && !bowl && Math.random() < dt * T.rival.visits / 60) come('chance'); return; }
+    const bowl = inside(d, visit.bowl ? 3 : -4);
+    if (bowl && !visit.bowl && (!visit.here || visit.leaving)) { come('stadium'); visit.wait = 25; } if (!bowl && visit.bowl) visit.sulk = false; visit.bowl = bowl;
+    if (!visit.here) { visit.out += dt; return; }
+    if (!bowl) { visit.off = (visit.off || 0) + dt; if (visit.off < 0.1 && live && dist < 60) feel('leaving'); if (!live || !seen() || dist > 45 || visit.off > 1.6 || !inside(r)) { if (live && dist < 90 && seen()) poof(); gone(); } return; } visit.off = 0; if (live && !b.out && !inside(r)) enter(true);          // (out of the doors: he stays behind, and by the time you look round he is not there)
     visit.t += dt; if (visit.show > 0) visit.show -= dt; if (visit.leaving) { visit.leaving += dt; 
-      if (live && !b.out && !(b.boot > 0)) { visit.walk = (visit.walk || 0) + dt; if (dist > 42 && !seen() || dist > 120) gone(); else if (visit.walk > 16) { if (dist < 130) as(r, () => { voice.backfire(1); for (let k = 0; k < 4; k++) fx.steam(r.x + rnd(-1.5, 1.5), r.y + 1 + k * 0.5, r.z + rnd(-1.5, 1.5), 0, 0, 22, 1.6); fx.bang(r.x, r.y + 2, r.z, 0, 0); party.burst(r.x, r.y + 2, r.z, 0, 0, 0.5); }); gone(); } } return; }          // (nowhere to go where you can not see him: he goes off with a bang, like everything else he owns)
-    if (!b.out && !(b.boot > 0) && (visit.kos >= 2 || (!bowl && visit.t > T.rival.stay && b.goal !== 'ram'))) bye(visit.kos >= 2);
+      if (live && !b.out && !(b.boot > 0)) { visit.walk = (visit.walk || 0) + dt; if (dist > 42 && !seen() || dist > 120) gone(); else if (visit.walk > 16) { if (dist < 130) poof(); gone(); } } return; }          // (nowhere to go where you can not see him: he goes off with a bang, like everything else he owns)
+    if (!b.out && !(b.boot > 0) && visit.kos >= 2) bye(true);
   }
   function think(dt) {
     if (T.rival.on) visits(dt); else if (visit.here) gone();
@@ -137,7 +138,7 @@ export async function buildRival(scene, { T, W, d, phone, renderer, ground, even
     if (b.out) return down(dt);
     // sat at the stadium with his engine running, looking at the gate, until you are nearly there (or drive past him)
     if (visit.wait > 0) { visit.wait -= dt; mood.chase = dist < 60; inp.brake = 1; inp.dead = false; if (dist < 27 || d.speed > 3 && s < -4 && dist < 60 || visit.wait <= 0) { visit.wait = 0; feel('spotted'); b.lurch = 0.7; b.t = 0; } screen.base(cfg.moments.chase?.face || 'idle'); return; }
-    if (visit.leaving) { if (!b.off || visit.leaving < 0.1) { const a = Math.atan2(r.x - d.x, r.z - d.z); b.off = null; for (let k = 0; k < 24 && !b.off; k++) { const q = a + (Math.random() - 0.5) * (0.6 + k * 0.2), l = 70 + Math.random() * 40, x = d.x + Math.sin(q) * l, z = d.z + Math.cos(q) * l; if (way.of(x, z) !== 255 && Math.abs(W.heightAt(x, z) - r.y) < 14) b.off = { x, z }; } b.off ||= { x: r.x + Math.sin(a) * 60, z: r.z + Math.cos(a) * 60 }; b.path = null; b.planAt = 0; }
+    if (visit.leaving) { if (!b.off || visit.leaving < 0.1) { const a = Math.atan2(r.x - d.x, r.z - d.z); b.off = null; for (let k = 0; k < 24 && !b.off; k++) { const q = a + (Math.random() - 0.5) * (0.6 + k * 0.2), l = 70 + Math.random() * 40, x = d.x + Math.sin(q) * l, z = d.z + Math.cos(q) * l; if (floor(x, z) && way.of(x, z) !== 255) b.off = { x, z }; } b.off ||= { x: HOME.x + (d.x > HOME.x ? -55 : 55), z: HOME.z + rnd(-12, 12) }; b.path = null; b.planAt = 0; }
       if (b.back > 0) { b.back -= dt; inp.brake = 1; } else go(b.off.x, b.off.z, mine.topSpeed * 1.1, dt); if (dist > 20) b.wantBoost = 0.5; if (Math.hypot(b.off.x - r.x, b.off.z - r.z) < 10) b.off = null; unstick(dt); screen.base('smug'); return; }
     if (b.lurch > 0) { b.lurch -= dt; inp.gas = 1; b.wantBoost = 0.7; inp.steer = Math.sin(b.clock * 7) * 0.5; }
     else if (b.back > 0) { b.back -= dt; inp.brake = 1; inp.steer = b.turn || (b.turn = Math.random() < 0.5 ? 1 : -1); if (b.back <= 0) { b.path = null; b.planAt = 0; b.turn = 0; } }
@@ -181,7 +182,7 @@ export async function buildRival(scene, { T, W, d, phone, renderer, ground, even
   }
   const seen = () => { const c = view.cam, m = c.matrixWorld.elements, x = r.x - c.position.x, z = r.z - c.position.z, l = Math.hypot(x, z) || 1; return l < 150 && (-(x * m[8] + z * m[10]) / l > 0.45); };
   // he comes in from somewhere you are not looking
-  function enter(quiet) { b.fresh = false; b.backs = b.lost = 0; b.back = b.lurch = b.stuck = 0; b.fault = null; b.goal = 'follow'; b.path = null; b.planAt = 0; const p = visit.wait > 0 ? WAIT : way.spot(d, view.cam); truck.reset({ ...p, speed: visit.wait > 0 ? 0 : 6 }); dist = Math.hypot(r.x - d.x, r.z - d.z); b.t = 0; note('comes in'); if (!quiet) { voice.start(); b.seen = false; b.far = 0; setFault(); b.ramAt = rnd(9, 16); if (!(visit.wait > 0)) { visit.show = 7; b.seen = true; if (dist < 90) { feel('spotted'); cough(0.7); } b.wantBoost = 0.6; } } }
+  function enter(quiet) { b.fresh = false; b.backs = b.lost = 0; b.back = b.lurch = b.stuck = 0; b.fault = null; b.goal = 'follow'; b.path = null; b.planAt = 0; const p = visit.wait > 0 ? WAIT : way.spot(d, view.cam, floor); truck.reset({ ...p, speed: visit.wait > 0 ? 0 : 6 }); dist = Math.hypot(r.x - d.x, r.z - d.z); b.t = 0; note('comes in'); if (!quiet) { voice.start(); b.seen = false; b.far = 0; setFault(); b.ramAt = rnd(9, 16); if (!(visit.wait > 0)) { visit.show = 7; b.seen = true; if (dist < 90) { feel('spotted'); cough(0.7); } b.wantBoost = 0.6; } } }
   // caps: his if he touches them. (Never a gold one.) Just driving about, they grow back once you are not looking
   function eat() {
     if (b.out) return; for (const c of caps.list) { if (c.got || c.gold) continue; const x = c.x - r.x, z = c.z - r.z, y = c.y - r.y; if (x * x + z * z > 5.8 || y < -1 || y > 3.4) continue; const yours = after(c) || Math.hypot(c.x - d.x, c.z - d.z) < 12; c.got = true; c.pop = 0.16; b.taken.push([c, b.clock]); if (dist < 70) { fx.spark(c.x, c.y, c.z, 10, '#ff3da8'); as(r, () => sound.cap(false, 0)); } gain(T.run.capPoints); feel(yours ? 'stole' : 'cap'); if (b.goal === 'cap') choose(); }
@@ -211,7 +212,7 @@ export async function buildRival(scene, { T, W, d, phone, renderer, ground, even
   }
   // ask for something from the panel
   function ask(k) {
-    if (k === 'toggle') { T.rival.on = !T.rival.on; if (T.rival.on) { come('asked'); } return; } if (k === 'near') { T.rival.on = true; come('asked'); return; } if (!live) return; if (k === 'leave') { bye(false); return; } if (k === 'jump') { r.vy = 11; return; } if (k === 'ram') { b.fault = null; b.goal = 'ram'; b.t = 0; b.path = null; feel('chasing'); return; } if (k === 'out') { knockOut(Math.random() < 0.5 ? 1 : -1); return; } if (FAULTS.includes(k)) mistake(k);
+    if (k === 'toggle') { T.rival.on = !T.rival.on; if (T.rival.on && inside(d)) come('asked'); return; } if (k === 'near') { T.rival.on = true; if (inside(d)) come('asked'); return; } if (!live) return; if (k === 'leave') { bye(false); return; } if (k === 'jump') { r.vy = 11; return; } if (k === 'ram') { b.fault = null; b.goal = 'ram'; b.t = 0; b.path = null; feel('chasing'); return; } if (k === 'out') { knockOut(Math.random() < 0.5 ? 1 : -1); return; } if (FAULTS.includes(k)) mistake(k);
   }
   return {
     s: r, b, visit, party, inp, model, voice, screen, cfg, way, truck, on, bus: voice.bus, ask, think, step, after: after2, get live() { return live; }, get dist() { return dist; }, get near() { return near; }, bogged() {}, meet,

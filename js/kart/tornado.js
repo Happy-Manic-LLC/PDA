@@ -18,7 +18,7 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), any = (l, or) =>
 // who the points go to when the tornado breaks something: nobody
 export const NOBODY = new Proxy({}, { get: () => () => {} });
 
-export function buildTornado(scene, { T, d, cfg, phone, renderer, fx, view, sound, run, ui, houses, junk, props, timber, boards, dam, rollers, smash, land, flatten, as, life, pets, beavers, caps, rig, world, light, sky, flag, rumble, put, kick }) {
+export function buildTornado(scene, { T, d, cfg, phone, renderer, fx, view, sound, run, ui, houses, junk, props, timber, boards, dam, rollers, smash, land, flatten, as, life, pets, beavers, caps, rig, world, light, sky, flag, rumble, put, kick, zap }) {
   const words = cfg.storm || {}, clock = { warn: false, box: 0, hail: 0, leaves: 0, wild: 0, gap: 0, radio: 0, taught: false, slow: 0, drawn: 0, probed: 0 }; let was = '';
   const storm = createStorm({ T, d, fx, houses, junk, props, timber, boards, dam, rollers, targets: smash, land, flatten, as, phone, on: {
     // each part of it has a sign of its own, and says so once
@@ -37,7 +37,7 @@ export function buildTornado(scene, { T, d, cfg, phone, renderer, fx, view, soun
     grabbed(S) { view.c.show = { eye: view.cam.position.clone(), at: new THREE.Vector3(d.x, d.y + 1, d.z), fov: 58 }; flight.a = Math.atan2(view.cam.position.x - S.x, view.cam.position.z - S.z); flight.t = 0; ui.shout(...any(words.lifted, ['LIFTED', 'THIS IS NOT A RIDE']), 2.6); rumble(1, 900); run().on.storm('lift'); },
     thrown() {}, survived() { ui.shout(...any(words.survived, ['STILL HERE', 'IT IS NOT'])); run().on.storm('close'); },
   } });
-  const S = storm.S, voice = buildStormSound({ T, sound, cam: view.cam, phone }), look = buildStormView(scene, { T, fx, houses, phone, puddles: world.puddles, sky }), flight = { a: 0, t: 0 }; voice.flash = look.flash;
+  const S = storm.S, voice = buildStormSound({ T, sound, cam: view.cam, phone }), look = buildStormView(scene, { T, fx, houses, phone, puddles: world.puddles, sky }), flight = { a: 0, t: 0 }; voice.flash = look.flash; look.zap = (S) => zap?.(S); look.thud = (p, near, heavy) => { if (near < 110) as(storm.gale, () => sound.crash?.('car', (heavy === 3 ? 0.75 : 0.5) * (1 - near / 150))); };
   const say = (k, or, t) => ui.shout(...any(words[k], or), t), gear = buildGearSound({ T, sound, cam: view.cam });
   const probe = buildProbe(scene, { T, d, S, storm, fx, phone, mat: world.mat, junk, gear, on: {
     waiting() { clock.probed = 0; }, hitched() { say('picked', ['HITCHED', 'NOW GET AHEAD OF IT']); }, pushed() { say('pushed', ['PUSH IT', 'INTO ITS WAY']); }, fast() { say('fast', ['STOP FIRST', 'THEN UNHITCH']); }, kart() { if (clock.slow - (clock.ton ?? -99) > 6) { clock.ton = clock.slow; say('ton', ['NOT WITH THAT', 'FOR VEHICLES OVER 1 TON']); } },
@@ -99,7 +99,7 @@ export function buildTornado(scene, { T, d, cfg, phone, renderer, fx, view, soun
     if (S.stage === 'build' && !clock.warn && t > S.build * 0.17) { clock.warn = true; ui.shout(...any(words.warning, ['TORNADO WARNING', 'THIS IS NOT A PROMOTION']), 4); talk.warn(); probe.begin(); run().on.storm('begin', S.peak); pop(); }
     if (S.stage === 'clear') { clock.gap += dt; if (clock.gap > 6) let_out(); } else if (S.dark > 0.55) take_cover(dt);
     pelt(dt); chase.update(dt, live); clean.update(dt, live); talk.update(dt); clock.box -= dt; if (clock.box <= 0) { clock.box = 0.15; box(); if (map.on) map.draw(); }
-    if (S.stage === 'down' && S.near < S.R * 1.5 + 70 && live) { const k = clamp(1 - (S.near - S.R * 0.5) / (S.R + 70)) ** 1.6 * clamp(0.25 + S.force / 5); view.c.shake = Math.max(view.c.shake || 0, k * 0.48 * T.cam.shake * T.storm.look.shake); }
+    if (S.stage === 'down' && S.near < S.R * 1.5 + 70 && live) { const k = clamp(1 - (S.near - S.R * 0.5) / (S.R + 70)) ** 1.6 * clamp(0.25 + S.force / 5) * (T.storm.showcase ? 0.8 + 0.17 * S.force : 1); view.c.shake = Math.max(view.c.shake || 0, k * 0.48 * T.cam.shake * T.storm.look.shake); }
   }
 
   // ---------------------------------------------------------------- the picture from inside it, in the corner

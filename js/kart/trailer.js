@@ -8,7 +8,7 @@ import { Parts, canvasTex } from './mesh.js';
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), rnd = (k = 1) => (Math.random() * 2 - 1) * k, ease = (r, dt) => 1 - Math.exp(-r * dt);
 export const wrap = (a) => a - 6.283185 * Math.round(a / 6.283185);
 export const LEN = 2.55, BALL = { y: 0.92, z: -2.78 };        // axle to coupler; where the ball sits on the truck
-const CG = 0.25, HW = 0.95, HC = 1.05, M = 900, I = 1150, TM = 4300, TI = 9500, FOLD = 1.32, R = 0.41;
+const CG = 0.25, HW = 0.95, HC = 1.05, M = 900, I = 1150, TM = 4300, TI = 9500, FOLD = 1.32, LEAN = 0.4, R = 0.41;
 
 // ---------------------------------------------------------------- what it looks like
 export function buildTrailer(mat) {
@@ -77,7 +77,11 @@ export function createTrailer({ T, ground, collide, surf, on = {} }) {
     b.vy += (up - G) * h; b.y += b.vy * h; const lean = lat * HC * 1.42 * C.tip; b.rv += (tq + lean) / 1.15 * h + (wind?.rock || 0) * h; b.rv *= Math.exp(-(b.over ? 5 : 1) * h); b.roll += b.rv * h; if (Math.abs(b.roll) > 1.5) { b.roll = Math.sign(b.roll) * 1.5; b.rv *= -0.2; }
     // (standing on its legs it rocks, and that is all the wind can do. Somebody running into it is another matter)
     b.shoved = Math.max(0, (b.shoved || 0) - h); if (!d && b.legs > 0.5 && !b.over && !b.shoved && Math.abs(b.roll) > 0.24) { b.roll = Math.sign(b.roll) * 0.24; if (b.rv * b.roll > 0) b.rv *= -0.35; }
-    if (!b.over && Math.abs(b.roll) > 0.95) { b.over = true; on.over?.(); }
+    // It is very hard to put on its side. Curbs, bumps, jumps, a jackknife, a knock: it leans, rocks and drops back. Only sliding sideways hard, at speed, for over a second, takes it past that
+    // (bank: how the ground lies under it, so that a hillside is not a lean)
+    const bank = Math.atan2(clamp(gl - gr, -1.6, 1.6), 2 * HW), q = b.roll - bank, fast = Math.hypot(b.vx, b.vz); b.risk = clamp((b.risk || 0) + (d && Math.abs(lat) > 6.2 && fast > 13 && Math.abs(q) > 0.2 ? h * C.tip : -2.5 * h), 0, 1.4);
+    if (!b.over && b.risk < 1.15 && !(b.shoved > 0 && !d)) { b.rv -= q * 9 * h; if (Math.abs(q) > LEAN) { b.roll = bank + Math.sign(q) * LEAN; if (b.rv * q > 0) b.rv *= -0.25; } }
+    if (!b.over && Math.abs(b.roll - bank) > 0.95) { b.over = true; b.risk = 0; on.over?.(); }
     fx = Math.sin(b.yaw); fz = Math.cos(b.yaw); if (d) {
       ball(d); for (let i = 0; i < 2; i++) { const tx = b.x + fx * LEN, tz = b.z + fz * LEN, ex = H.x - tx, ez = H.z - tz, rx = fx * (LEN - CG), rz = fz * (LEN - CG), k11 = 1 / M + rz * rz / I, k22 = 1 / M + rx * rx / I, k12 = -rx * rz / I, det = k11 * k22 - k12 * k12, px = (k22 * ex - k12 * ez) / det, pz = (k11 * ez - k12 * ex) / det; if (!i) b.stretch = Math.hypot(ex, ez); const t = (rz * px - rx * pz) / I; b.x += px / M + (Math.sin(b.yaw) - Math.sin(b.yaw + t)) * CG; b.z += pz / M + (Math.cos(b.yaw) - Math.cos(b.yaw + t)) * CG; b.yaw += t; fx = Math.sin(b.yaw); fz = Math.cos(b.yaw); }
       b.pitch += (Math.asin(clamp((H.y - BALL.y - b.y) / LEN, -0.7, 0.7)) - b.pitch) * ease(40, h);
@@ -89,6 +93,6 @@ export function createTrailer({ T, ground, collide, surf, on = {} }) {
   // ---- off the ground, all of it: it goes over and over, and comes down on its side
   function toss(vx, vy, vz) { b.fly = { p: rnd(4) + 3, r: rnd(5), y: rnd(3), t: 0 }; b.vx = vx; b.vy = vy; b.vz = vz; }
   function tumble(h, G) { const f = b.fly; f.t += h; if (f.free !== false) { b.vy -= G * h; b.x += b.vx * h; b.y += b.vy * h; b.z += b.vz * h; } b.pitch += f.p * h; b.roll += f.r * h; b.yaw += f.y * h; const g = ground(b.x, b.z); if (f.free !== false && b.y < g + 0.5 && b.vy < 0) { on.hit?.(-b.vy); if (b.vy < -5 && !f.bounced) { f.bounced = true; b.y = g + 0.5; b.vy *= -0.32; b.vx *= 0.55; b.vz *= 0.55; f.p *= 0.6; return; } b.fly = null; b.y = g + 0.2; b.vy = 0; b.pitch = 0; b.roll = Math.random() < 0.5 ? 1.5 : -1.5; b.rv = 0; b.over = true; } }
-  const right = () => { b.roll = b.rv = b.pitch = b.vy = 0; b.over = false; b.fly = null; b.y = ground(b.x, b.z); b.w = 0; };
+  const right = () => { b.risk = b.shoved = 0; b.roll = b.rv = b.pitch = b.vy = 0; b.over = false; b.fly = null; b.y = ground(b.x, b.z); b.w = 0; };
   return { b, H, ball, tip, set, behind, step, toss, right };
 }
