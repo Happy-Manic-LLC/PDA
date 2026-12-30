@@ -11,7 +11,7 @@ const KEY = 'pda.kart.photolist', clamp = (v, a = 0, b = 1) => Math.max(a, Math.
 export const SHOTS = [
   ['touchdown', 'TOUCHDOWN', 0.02, 'THE FUNNEL MEETING THE GROUND'], ['inside', 'INSIDE THE TORNADO', 0, 'GET LIFTED. OR ALMOST'], ['cow', 'COW IN THE AIR', 0.03, 'GO CLOSE, OR ZOOM. THE COW WENT CLOSE'], ['house', 'HOUSE TORN APART', 0.03, 'JUST AS THE ROOF GOES'],
   ['flash', 'POWER FLASH', 0.004, 'A TRANSFORMER, WITH THE TORNADO IN IT'], ['vehicle', 'FLYING VEHICLE', 0.004, 'A CAR, THE BUS OR THE RV. UP THERE'], ['bolt', 'LIGHTNING AND FUNNEL', 0.02, 'BOTH. AT ONCE. GOOD LUCK'], ['many', 'MULTIPLE VORTICES', 0.03, 'EF4 OR MORE. IT BRINGS FRIENDS'],
-  ['tower', 'THE WATER TOWER FALLING', 0.02, 'EITHER ONE. OR WHAT COMES OUT OF IT'], ['rope', 'ROPE-OUT', 0.006, 'WHEN IT GOES THIN'], ['probe', 'PROBE LAUNCH', 0.0004, 'THE BARREL, GOING UP'], ['bull', 'BULL VS TORNADO', 0.002, 'BOTH OF THEM ANGRY'], ['big', 'THE BIG ONE', 0.03, 'AN EF5. ANY SHOT. RUN'], ['rainbow', 'AFTER THE STORM', 0.02, 'WAIT FOR IT'],
+  ['tower', 'THE WATER TOWER FALLING', 0.02, 'EITHER ONE. OR WHAT COMES OUT OF IT'], ['rope', 'ROPE-OUT', 0.006, 'WHEN IT GOES THIN'], ['probe', 'PROBE LAUNCH', 0.0004, 'BOTTLE CAPS, GOING UP'], ['bull', 'BULL VS TORNADO', 0.002, 'BOTH OF THEM ANGRY'], ['big', 'THE BIG ONE', 0.03, 'AN EF5. ANY SHOT. RUN'], ['rainbow', 'AFTER THE STORM', 0.02, 'WAIT FOR IT'],
 ].map(([id, name, share, hint]) => ({ id, name, share, hint }));
 
 export function buildPhotoList({ T, d, S, cam, inFrame, clear, look, power, cows, houses, junk, probe, sky, water, bottle, farm, words = {}, run, ui, sound, on = {} }) {
@@ -43,7 +43,7 @@ export function buildPhotoList({ T, d, S, cam, inFrame, clear, look, power, cows
   const near = (o, m) => Math.hypot(o.x - d.x, o.z - d.z) < m, best = (l) => l.filter(Boolean).sort((a, b) => b.share * b.vis - a.share * a.vis)[0] || null, ok = (b, min = 0.01) => b && b.share > min && b.vis >= 0.5;
   const ASK = {
     touchdown: (f) => (S.stage === 'down' && S.t < 5 && f && inFrame(S.x, S.y + 1.5, S.z) && Math.abs(inFrame(S.x, S.y + 1.5, S.z).y) < 1 && Math.abs(inFrame(S.x, S.y + 1.5, S.z).x) < 1 ? f : null),
-    inside: () => (S.stage === 'down' && (S.hold || Math.hypot(S.x - d.x, S.z - d.z) < 15) ? { name: 'INSIDE', x0: -1, x1: 1, y0: -1, y1: 1, share: 1, whole: 1, vis: 1 } : null),
+    inside: () => (S.stage === 'down' && (S.hold || Math.hypot(S.x - d.x, S.z - d.z) < Math.max(15, S.girth(2) + 5)) ? { name: 'INSIDE', x0: -1, x1: 1, y0: -1, y1: 1, share: 1, whole: 1, vis: 1 } : null),
     cow: () => best(cows.cows.filter((o) => (o.carry || o.drop) && near(o, 160)).map((o) => thing('COW', o.x, o.y, o.z, 2.5, 1.9))),
     house: () => best(houses.list.filter((o) => broke.has(o) && s.t - broke.get(o).t < 2).map((o) => { const H = o.H + 2, l = []; for (const x of [o.x0, o.x1]) for (const z of [o.z0, o.z1]) for (const y of [0.3, H]) l.push([x, y, z]); const cx = (o.x0 + o.x1) / 2, cz = (o.z0 + o.z1) / 2; return box('HOUSE', l, [[cx, H + 1, cz], [cx, H - 0.5, cz]]); })),
     flash: (f) => { const q = power.state.flash; return power.time - q.t < 0.95 && ok(f, 0.004) ? thing('POWER FLASH', q.x, q.y - 2, q.z, 4, 4) : null; },
@@ -51,7 +51,7 @@ export function buildPhotoList({ T, d, S, cam, inFrame, clear, look, power, cows
     bolt: (f, q) => (q.tags.includes('bolt') ? f : null), many: (f) => (S.ef >= 4 && S.many > 0.35 && look.cone.many > 0.15 ? f : null),
     tower() { const l = [], a = water?.(), b = bottle?.(); if (a) { const st = a.st, C = a.at; if (st.dir && !st.fallen) { const [, , sx, sz] = st.dir, u = Math.min(1.5, st.ang), k = Math.sin(u) * (C.tank + C.h / 2) + C.foot * (1 - Math.cos(u)); l.push(thing('WATER TOWER', C.x + sx * k, W.lieOf(C.x, C.z) + Math.max(0, Math.cos(u) * (C.tank + C.h / 2) - C.h / 2), C.z + sz * k, C.r * 2, C.h)); } wave(l, a.flood); }
       if (b) { if (b.dir && !b.fallen) { const [, , sx, sz] = b.dir, k = Math.sin(Math.min(1.5, b.ang)) * 15, h = Math.cos(Math.min(1.5, b.ang)) * 14; l.push(thing('WATER TOWER', b.x + sx * k, b.y + Math.max(0, h - 4), b.z + sz * k, 6, 9)); } wave(l, b.flood); } return best(l); },
-    rope: () => (S.stage === 'rope' && S.thin > 0.4 ? funnel(0.4) : null), probe: () => (probe.s.st === 'up' ? thing('PROBE', probe.s.x, probe.s.y, probe.s.z, 1.5, 1.6) : null),
+    rope: () => (S.stage === 'rope' && S.thin > 0.4 ? funnel(0.4) : null), probe: () => { const p = probe.shot; return p ? thing('PROBE', p.x, p.y - 3, p.z, 9, 8) : null; },
     bull: (f) => { const b = farm?.()?.bull; return b && ok(f) ? thing('BULL', b.x, b.y, b.z, 3, 2.4) : null; }, big: (f) => (S.ef >= 5 ? f : null), rainbow: () => bow(),
   };
   // everything there is to see in the picture just now. q = what the camera's own judge made of it

@@ -2,10 +2,14 @@
 //   the wall cloud   a lower, darker block of cloud that drops out of the base and turns, with rags of cloud rising into it
 //   the funnel       ONE mesh, solid: a column of cloud whose sides billow and go round. Only its very edge is soft. storm.js says how wide it is at the ground and at the top
 //                    (BASE and CROWN there): a rope, a cone, a stovepipe or a wedge are all the same mesh
+//   the shell        a wider, paler layer of soft cloud round the funnel that you can partly see it through. It ripples and drifts at its own speed and takes the light at its edge
+//   the haze         wider again and only at the bottom: thin dust and spray, running into the skirt. (Not on a phone)
+//   the rags         bits of cloud and dust that come off the edge, hang there and are pulled back in higher up
 //   the skirt        what it is tearing up: a dense collar of dirt round its foot, wider than it is and darker, with soft dust at the edge
 //   the small ones   (EF4 and up) thin ropes going round it inside the skirt, coming and going. A phone gets fewer, with fewer corners
 //   the rain         hanging to one side of the weaker ones; wrapped most of the way round an EF4 or EF5
 //   the end          it thins to a rope, bends over sideways, comes apart in the middle, and the top half goes back up
+// None of it turns as one piece: what is on its surface climbs and goes round faster near the ground than up under the cloud (FLOW), and each layer has a speed of its own.
 // The graphics card does the bending (BEND: the same bend for every part, and again below in plain numbers for what goes round it).
 import * as THREE from 'three';
 import { rng } from './mesh.js';
@@ -16,10 +20,19 @@ export const HIGH = 92, UNDER = 63, TONE = `
   #include <colorspace_fragment>`;          // (HIGH: how far up the flat base of the storm is. UNDER: the bottom of the wall cloud)
 
 export function buildFunnel(twist, { U, phone, T, SUN }) {
-  const F = { uFun: { value: 0 }, uThin: { value: 0 }, uR: { value: 1 }, uTop: { value: 5 }, uSeed: { value: 0 }, uLean: { value: new THREE.Vector2() }, uForce: { value: 0 }, uTurn: { value: 0 }, uRise: { value: 0 }, uWave: { value: 0 }, uAside: { value: new THREE.Vector2() }, uCut: { value: new THREE.Vector4(-1, -1, 1, 1) }, uBack: { value: 0 }, uDust: { value: 0 }, uWide: { value: 5 }, uSkirt: { value: 0 }, uTall: { value: 4 }, uMany: { value: 0 }, uFall: { value: 0 }, uIce: { value: 0 }, uWall: { value: 0 }, uWallR: { value: 36 }, uWrap: { value: 0 }, uWrapR: { value: 70 }, uGap: { value: 0 }, uFine: { value: 1 }, uSunV: { value: new THREE.Vector2(SUN?.x ?? 0.6, SUN?.z ?? 0.8).normalize() } };
+  const F = { uFun: { value: 0 }, uThin: { value: 0 }, uR: { value: 1 }, uTop: { value: 5 }, uSeed: { value: 0 }, uLean: { value: new THREE.Vector2() }, uForce: { value: 0 }, uTurn: { value: 0 }, uRise: { value: 0 }, uWave: { value: 0 }, uAside: { value: new THREE.Vector2() }, uCut: { value: new THREE.Vector4(-1, -1, 1, 1) }, uBack: { value: 0 }, uDust: { value: 0 }, uWide: { value: 5 }, uSkirt: { value: 0 }, uTall: { value: 4 }, uMany: { value: 0 }, uFall: { value: 0 }, uIce: { value: 0 }, uWall: { value: 0 }, uWallR: { value: 36 }, uWrap: { value: 0 }, uWrapR: { value: 70 }, uGap: { value: 0 }, uFine: { value: 1 }, uLate: { value: 0 }, uShell: { value: 1 }, uSunV: { value: new THREE.Vector2(SUN?.x ?? 0.6, SUN?.z ?? 0.8).normalize() } };
   const all = { ...U, ...F }, mat = (o) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: all, ...o }), put = (g, m, order) => { const q = new THREE.Mesh(g, m); q.frustumCulled = false; q.renderOrder = order; twist.add(q); return q; };
   const BEND = `uniform float uT, uThin, uSeed, uR, uCloud, uWave, uTurn; uniform vec2 uLean, uAside; uniform sampler2D uN;
     vec2 bend(float h) { float s = uT * 0.4 + uSeed, k = mix(1.0, 2.6, uThin), q = 1.0 - h, R = min(uR, 9.0); return uLean * h * h * 26.0 + vec2(sin(s + h * 3.6), cos(s * 0.83 + h * 3.1)) * (R * 0.3 + 1.8) * k * h * (1.25 - h) + vec2(sin(h * 13.0 - uT * 1.7), cos(h * 11.0 - uT * 1.4)) * (uThin * 3.0 + uWave * 1.2) * (1.0 - h * 0.6) + vec2(sin(uT * 0.61 + uSeed * 2.0), cos(uT * 0.47 + uSeed)) * R * 0.2 * q * q * q + uAside * sin(3.14159 * min(1.0, h * 1.04)); }`;
+  // Faster at the bottom than at the top, for ever, would wind the pattern up like string. So there are two of it, each wound up for a while and then let go while the other one is showing
+  // (flowA, flowB: how far round each is at this height; flowK: how much of B to show). h: 0 the ground, 1 the cloud
+  const FLOW = `float flowA(float h) { return (fract(uTurn * 0.87) - 0.5) * 0.72 * (1.0 - h * 1.5); } float flowB(float h) { return (fract(uTurn * 0.87 + 0.5) - 0.5) * 0.72 * (1.0 - h * 1.5) + 0.37; } float flowK() { return abs(1.0 - 2.0 * fract(uTurn * 0.87)); }`;
+  // how wide the funnel is at a height, and the billows on it: big slow ones and smaller ones, climbing and going round
+  const SHAPE = `uniform float uFun, uTop, uRise; ${FLOW}
+      float wide(float h, float tip) { float r = mix(uR, uTop, pow(h, 1.12)) * (1.0 + 0.14 * smoothstep(0.62, 0.95, h)); r *= mix(smoothstep(-0.02, 0.5, h - tip) * 0.94 + 0.06, 1.0, smoothstep(0.93, 1.0, uFun)); return max(r, 0.3); }
+      float lumps(float x, float h) { float A = flowA(h), B = flowB(h), k = flowK(); float a = x - uTurn * 0.8 - h * 0.5;
+        float n = mix(textureLod(uN, vec2((a - A) * 2.0, h * 0.9 - uRise * 0.30), 1.0).r, textureLod(uN, vec2((a - B) * 2.0, h * 0.9 - uRise * 0.30), 1.0).r, k) - 0.48, q = textureLod(uN, vec2((x - uTurn * 1.15 - h * 0.9 - A * 0.3) * 4.0, h * 1.9 - uRise * 1.05), 1.0).r - 0.48; return n * 0.78 + q * 0.36; }
+      float body(float x, float h, float tip) { float r = wide(h, tip); return r * (1.0 + min(r, 16.0) / max(r, 0.01) * lumps(x, h) * smoothstep(0.0, 1.5, r) + 0.05 * sin(h * 17.0 - uT * 1.5 + uSeed) + 0.035 * sin(h * 6.0 + uT * 0.55 + uSeed * 3.0) + 0.03 * sin(x * 12.566 + h * 8.0 - uTurn * 7.0)); }`;
   // the lines of a grid: `across` round by `up` high, as (share of the way round, share of the way up)
   const grid = (across, up, pow = 1) => { const p = [], ix = []; for (let j = 0; j <= up; j++) for (let i = 0; i <= across; i++) { p.push(i / across, Math.pow(j / up, pow), 0); if (j && i) { const a = j * (across + 1) + i, b = a - across - 1; ix.push(b - 1, b, a, b - 1, a, a - 1); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); return g; };
   // lightning behind it draws its outline; everything else only lights it up a little
@@ -29,35 +42,63 @@ export function buildFunnel(twist, { U, phone, T, SUN }) {
   // ---------------------------------------------------------------- the funnel: one solid shape
   // (it writes how far off it is, so that the near side always covers the far side and whatever is inside it)
   const core = put(grid(phone ? 36 : 72, phone ? 30 : 52, 1.1), mat({ side: THREE.DoubleSide, forceSinglePass: true, depthWrite: true, defines: phone ? {} : { FINE: 1 },
-    vertexShader: `${BEND} uniform float uFun, uTop, uRise; varying float vH, vA, vD, vT; varying vec3 vN2, vP2; varying vec2 vO;
-      float wide(float h, float tip) { float r = mix(uR, uTop, pow(h, 1.12)) * (1.0 + 0.14 * smoothstep(0.62, 0.95, h)); r *= mix(smoothstep(-0.02, 0.5, h - tip) * 0.94 + 0.06, 1.0, smoothstep(0.93, 1.0, uFun)); return max(r, 0.3); }
-      void main() { float tip = mix(0.70, 0.0, uFun), h = mix(tip, 1.0, position.y), a = position.x * 6.28318, r = wide(h, tip), r2 = wide(h + 0.02, tip);
-        // big slow billows and smaller ones on them, going round and climbing; and a slow swell that runs up it
-        float n = textureLod(uN, vec2(position.x * 2.0 - uTurn * 2.0 - h * 0.7, h * 0.9 - uRise * 0.35), 1.0).r - 0.48, q = textureLod(uN, vec2(position.x * 4.0 - uTurn * 3.7 - h * 1.6, h * 1.9 - uRise * 0.8), 1.0).r - 0.48;
-        float big = min(r, 16.0) / max(r, 0.01); r *= 1.0 + big * (n * 0.62 + q * 0.34) * smoothstep(0.0, 1.5, r) + 0.045 * sin(h * 17.0 - uT * 1.5 + uSeed) + 0.03 * sin(a * 2.0 + h * 8.0 - uTurn * 12.566);
+    vertexShader: `${BEND} ${SHAPE} varying float vH, vA, vD, vT; varying vec3 vN2, vP2; varying vec2 vO;
+      void main() { float tip = mix(0.70, 0.0, uFun), h = mix(tip, 1.0, position.y), a = position.x * 6.28318, r = body(position.x, h, tip), r2 = wide(h + 0.02, tip);
         vec2 c = bend(h); vec3 p = vec3(c.x + sin(a) * r, h * ${H1} - 0.5, c.y + cos(a) * r); vec4 m = modelViewMatrix * vec4(p, 1.0); vO = vec2(sin(a), cos(a)); vN2 = normalize(normalMatrix * vec3(sin(a), -(r2 - wide(h, tip)) / ${(HIGH * 0.02).toFixed(2)}, cos(a))); vP2 = m.xyz; vH = h; vT = position.y; vA = position.x; vD = ${DIST}; gl_Position = projectionMatrix * m; }`,
-    fragmentShader: `varying float vH, vA, vD, vT; varying vec3 vN2, vP2; varying vec2 vO; uniform sampler2D uN; uniform float uT, uTurn, uRise, uFun, uForce, uThin, uFine, uWall; uniform vec4 uCut; ${LIT}
-      float puff(vec2 u) { float n = texture2D(uN, vec2(u.x * 2.0 - uTurn * 2.0, u.y * 0.8 - uRise * 0.35)).r, q = texture2D(uN, vec2(u.x * 5.0 - uTurn * 4.6, u.y * 1.9 * uFine - uRise * 0.9)).r; return n * 0.56 + q * 0.44; }
+    fragmentShader: `varying float vH, vA, vD, vT; varying vec3 vN2, vP2; varying vec2 vO; uniform sampler2D uN; uniform float uT, uTurn, uRise, uFun, uForce, uThin, uShell, uFine, uWall, uLate; uniform vec4 uCut; ${LIT} ${FLOW}
+      // the lumps go round slower than the streaks do, and both of them faster the nearer the ground
+      float puff(vec2 u, float o) { float n = texture2D(uN, vec2((u.x - uTurn * 0.8 - o) * 2.0, u.y * 0.8 - uRise * 0.30)).r, q = texture2D(uN, vec2((u.x - uTurn * 1.1 - o * 1.2) * 5.0, u.y * 1.9 * uFine - uRise * 1.1)).r; return n * 0.50 + q * 0.50; }
       void main() {
-        float k = 1.0 + uThin * 1.5; vec2 u = vec2(vA - vH * 0.42, vH * k); float side = dot(vec2(vO.y, -vO.x), uSunV), s = puff(u), l = puff(u + vec2(0.022 * side, 0.035));
+        float k = 1.0 + uThin * 1.5; vec2 u = vec2(vA - vH * 0.42, vH * k); float side = dot(vec2(vO.y, -vO.x), uSunV), oA = flowA(vH), oB = flowB(vH), oK = flowK();
         #ifdef FINE
-        float f = texture2D(uN, vec2(u.x * 13.0 - uTurn * 11.4, u.y * 4.4 * uFine - uRise * 1.9)).r;
+        float s = 0.48 + (mix(puff(u, oA), puff(u, oB), oK) - 0.48) * 1.25, l = 0.48 + (mix(puff(u + vec2(0.022 * side, 0.035), oA), puff(u + vec2(0.022 * side, 0.035), oB), oK) - 0.48) * 1.25;
+        vec2 w = vec2(vA - vH * 0.9, vH * k); float f = 0.48 + (mix(texture2D(uN, vec2((w.x - uTurn * 1.45 - oA * 1.3) * 13.0, w.y * 2.6 * uFine - uRise * 2.3)).r, texture2D(uN, vec2((w.x - uTurn * 1.45 - oB * 1.3) * 13.0, w.y * 2.6 * uFine - uRise * 2.3)).r, oK) - 0.48) * 1.35;
         #else
-        float f = s;
+        float o = mix(oA, 0.0, 0.4), s = puff(u, o), l = puff(u + vec2(0.022 * side, 0.035), o), f = s;
         #endif
-        float c = clamp((s * 0.8 + f * 0.2 - 0.48) * 2.6 + 0.5, 0.0, 1.0), e = clamp((s - l) * 4.2, -0.5, 0.5), sun = dot(vO, uSunV), lit = smoothstep(-0.85, 1.0, sun + e * 0.9);
+        float c = clamp((s * 0.66 + f * 0.34 - 0.48) * 2.8 + 0.5, 0.0, 1.0), e = clamp((s - l) * 4.2, -0.5, 0.5), sun = dot(vO, uSunV), lit = smoothstep(-0.85, 1.0, sun + e * 0.9);
         float str = clamp(uForce / 5.0, 0.0, 1.0); vec3 dark = vec3(0.014, 0.018, 0.016), pale = mix(vec3(0.205, 0.225, 0.190), vec3(0.120, 0.136, 0.112), str); vec3 col = mix(dark, pale, clamp(lit * (0.42 + 0.58 * c) + e * 0.30, 0.0, 1.0));
         // browner near the ground, where the dirt goes up into it; darker up under the wall cloud
         float foot = smoothstep(0.42, 0.02, vH) * smoothstep(0.88, 1.0, uFun); vec3 dirt = MUD * (0.16 + 0.62 * lit * (0.4 + 0.6 * c)); col = mix(col, dirt, foot * 0.78); col = mix(col, vec3(0.016, 0.021, 0.018) + 0.018 * c, 0.94 * smoothstep(0.26, 0.60, vH) * uWall);
+        col *= mix(1.0, 0.74, uShell);
         vec3 eye = normalize(vP2); float face = max(abs(dot(normalize(vN2), eye)), 0.9 * abs(dot(normalize(cross(dFdx(vP2), dFdy(vP2))), eye))), rim = 1.0 - face;          // (how squarely it faces you: the billows count, not only the round of it)
         if (!gl_FrontFacing) col *= 0.45;
         // from inside the rain round it, it is only a shape
         col = far2(col, vD, 0.30 * (1.0 - 0.75 * smoothstep(0.35, 0.68, vH) * uWall)); col = mix(col, uHaze * 0.19, uWrap * smoothstep(8.0, 55.0, vD) * 0.84);
-        col += uHue * uFlash.z * (0.05 * c * (1.0 - uBack) + 0.5 * uBack * pow(rim, 5.0));
+        col += uHue * (uLate * 0.05 * c * (1.0 - uBack) + uFlash.z * 0.5 * uBack * pow(rim, 5.0));
         float a = smoothstep(0.0, 0.17, face + (f - 0.5) * 0.16 + (s - 0.5) * 0.12); a *= mix(1.0, smoothstep(0.0, 0.10, vT + (s - 0.5) * 0.12), 1.0 - smoothstep(0.95, 1.0, uFun)); a *= 1.0 - smoothstep(0.86, 0.99, vH + (s - 0.5) * 0.08);
         // coming apart: nothing between the two ends
         a *= max(uCut.z * smoothstep(uCut.x + 0.03, uCut.x - 0.05, vH), smoothstep(uCut.y - 0.03, uCut.y + 0.06, vH)); if (a < 0.30) discard; gl_FragColor = vec4(col, a);${TONE}
       }` }), 3);
+
+  // ---------------------------------------------------------------- the shell: soft cloud round the funnel, a fifth wider at the ground and less further up. Thick here, thin there, and in no hurry to agree with
+  // what is inside it. (Seen edge on there is more of it to look through, so that is where the light gets caught)
+  const shell = put(grid(phone ? 30 : 64, phone ? 16 : 34, 1.1), mat({ side: phone ? THREE.FrontSide : THREE.DoubleSide, forceSinglePass: true, defines: phone ? {} : { FINE: 1 },
+    vertexShader: `${BEND} ${SHAPE} varying float vH, vA, vD; varying vec3 vN2, vP2; varying vec2 vO; void main() { float tip = mix(0.70, 0.0, uFun), h = mix(tip, 0.80, position.y), a = position.x * 6.28318, r0 = wide(h, tip), n = textureLod(uN, vec2((position.x - uTurn * 0.42) * 2.0 - h * 0.6, h * 1.3 - uRise * 0.22 + 0.3), 1.0).r - 0.48, q = textureLod(uN, vec2((position.x - uTurn * 0.62) * 5.0 - h * 1.2, h * 2.6 - uRise * 0.55 + 0.7), 1.0).r - 0.48;
+        float thick = r0 * mix(0.29, 0.09, smoothstep(0.0, 0.62, h)) + 0.7, r = mix(body(position.x, h, tip), r0, 0.35) + thick * (1.0 + 1.7 * n + 1.0 * q); vec2 c = bend(h); vec4 m = modelViewMatrix * vec4(c.x + sin(a) * r, h * ${H1} - 0.5, c.y + cos(a) * r, 1.0);
+        vO = vec2(sin(a), cos(a)); vN2 = normalize(normalMatrix * vec3(sin(a), -0.15, cos(a))); vP2 = m.xyz; vH = h; vA = position.x; vD = ${DIST}; gl_Position = projectionMatrix * m; }`,
+    fragmentShader: `varying float vH, vA, vD; varying vec3 vN2, vP2; varying vec2 vO; uniform sampler2D uN; uniform float uT, uTurn, uRise, uFun, uForce, uThin, uFine, uWall; uniform vec4 uCut; ${LIT} ${FLOW} void main() {
+        float o = flowA(vH) * 0.7, o2 = flowB(vH) * 0.7, fk = flowK(); vec2 u = vec2(vA - vH * 0.55, vH);
+        #ifdef FINE
+        float n = 0.48 + (mix(texture2D(uN, vec2((u.x - uTurn * 0.42 - o) * 3.0, u.y * 1.5 - uRise * 0.26)).r, texture2D(uN, vec2((u.x - uTurn * 0.42 - o2) * 3.0, u.y * 1.5 - uRise * 0.26)).r, fk) - 0.48) * 1.3, q = texture2D(uN, vec2((u.x - uTurn * 0.66 - vH * 0.4) * 9.0, u.y * 3.4 * uFine - uRise * 0.8)).r;
+        #else
+        float n = texture2D(uN, vec2((u.x - uTurn * 0.42 - o) * 3.0, u.y * 1.5 - uRise * 0.26)).r, q = n;
+        #endif
+        float face = abs(dot(normalize(vN2), normalize(vP2))), rim = 1.0 - face, sun = dot(vO, uSunV), body = smoothstep(0.34, 0.74, n * 0.62 + q * 0.38);
+        float a = (0.26 + 0.74 * body) * mix(0.40, 1.15, smoothstep(0.30, 0.80, rim)) * smoothstep(0.0, 0.42, face - 0.14 + (q - 0.52) * 0.55 + (n - 0.5) * 0.45) * smoothstep(0.03, 0.22, face); a *= smoothstep(0.74, 0.50, vH + (n - 0.5) * 0.12) * smoothstep(0.80, 1.0, uFun) * (1.0 - 0.6 * uThin) * smoothstep(2.0, 11.0, vD) * (gl_FrontFacing ? 1.0 : 0.55);
+        float str = clamp(uForce / 5.0, 0.0, 1.0), lit = smoothstep(-0.9, 1.0, sun + (n - 0.5)); vec3 pale = mix(vec3(0.270, 0.292, 0.250), vec3(0.180, 0.200, 0.168), str), col = pale * (0.30 + 0.62 * lit * (0.55 + 0.45 * q)) * (0.8 + 0.75 * rim * rim * (0.35 + 0.65 * lit)); col = mix(col, MUD * (0.30 + 0.75 * lit * q), smoothstep(0.30, 0.0, vH) * 0.72); col = mix(col, vec3(0.03, 0.037, 0.032), 0.8 * smoothstep(0.34, 0.62, vH) * uWall);
+        col = far2(col, vD, 0.34); col = mix(col, uHaze * 0.24, uWrap * smoothstep(8.0, 55.0, vD) * 0.76); col += uHue * uFlash.z * (0.10 + 0.10 * body + (0.16 + 0.42 * uBack) * rim * rim);
+        a *= max(uCut.z * smoothstep(uCut.x + 0.03, uCut.x - 0.05, vH), smoothstep(uCut.y - 0.03, uCut.y + 0.06, vH)); if (a < 0.012) discard; gl_FragColor = vec4(col, min(0.86, a));${TONE} }` }), 3.1);
+  // dust and spray, wide and low and thin. It goes round slowest of all
+  const haze = phone ? null : put(grid(44, 8), mat({ side: THREE.DoubleSide, forceSinglePass: true,
+    vertexShader: `${BEND} uniform float uWide, uTall, uSkirt, uRise; varying float vT, vA, vK2; varying vec3 vN2, vP2; varying vec2 vO; void main() { float t = position.y, a = position.x * 6.28318, n = textureLod(uN, vec2((position.x - uTurn * 0.22) * 2.0, t * 0.6 - uRise * 0.12), 1.0).r - 0.48, r = uWide * mix(1.42, 1.08, t) * (1.0 + 0.7 * n), h = t * uTall * (1.7 + 2.2 * n) - 1.5; vec2 c = bend(max(0.0, h) / ${H1}); vec4 m = modelViewMatrix * vec4(c.x + sin(a) * r, h, c.y + cos(a) * r, 1.0); vN2 = normalize(normalMatrix * vec3(sin(a), 0.35, cos(a))); vP2 = m.xyz; vO = vec2(sin(a), cos(a)); vT = t; vA = position.x; vK2 = ${DIST}; gl_Position = projectionMatrix * m; }`,
+    fragmentShader: `varying float vT, vA, vK2; varying vec3 vN2, vP2; varying vec2 vO; uniform sampler2D uN; uniform float uTurn, uRise, uSkirt; ${LIT} void main() { float n = texture2D(uN, vec2((vA - uTurn * 0.22 - vT * 0.10) * 3.0, vT * 0.55 - uRise * 0.14)).r, q = texture2D(uN, vec2((vA - uTurn * 0.34 - vT * 0.16) * 8.0, vT * 1.1 - uRise * 0.4)).r, face = abs(dot(normalize(vN2), normalize(vP2))), lit = smoothstep(-1.0, 1.0, dot(vO, uSunV));
+      float a = 0.44 * min(1.0, uSkirt) * smoothstep(0.30, 0.72, n * 0.6 + q * 0.4) * smoothstep(1.0, 0.15, vT + (0.5 - q) * 0.5) * smoothstep(1.0, 0.7, vT) * smoothstep(0.0, 0.55, face - 0.06 + (n - 0.5) * 0.4) * smoothstep(0.0, 0.2, face) * smoothstep(8.0, 34.0, vK2) * (1.0 - 0.6 * uWrap); if (a < 0.01) discard; vec3 col = far2(mix(MUD, uTint * uTint * 0.8, 0.35) * (0.30 + 0.55 * lit * q), vK2, 0.42) + uHue * uFlash.z * 0.07 * q; gl_FragColor = vec4(col, a);${TONE} }` }), 3.9);
+  // bits that come off the edge: out a little way, slower than what they came off, and then back in and up. The low ones are dust
+  const rags = (() => { const N = phone ? 12 : 34, R = rng(91), s = new Float32Array(N * 4); for (let i = 0; i < N * 4; i++) s[i] = R(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3)); g.setAttribute('aS', new THREE.BufferAttribute(s, 4));
+    const m = new THREE.Points(g, mat({ vertexShader: `attribute vec4 aS; ${BEND} ${SHAPE} uniform float uScale; varying float vA, vS, vK, vH; void main() { float p = fract(aS.x + uT * (0.10 + 0.07 * aS.w)), h = min(0.62, 0.02 + 0.44 * aS.z * aS.z + p * p * 0.10), r0 = wide(h, 0.0), out1 = sin(p * 3.14159), r = r0 * (0.98 + (0.20 + 0.34 * aS.w) * out1) + 1.6 * out1, a = (aS.y + uTurn * (0.62 - 0.22 * aS.w) + p * 0.18) * 6.28318, k = max(0.02, length(modelMatrix[0].xyz)); vec2 c = bend(h); vec4 m = modelViewMatrix * vec4(c.x + sin(a) * r, h * ${H1} + 1.5 * out1, c.y + cos(a) * r, 1.0);
+        vA = smoothstep(0.0, 0.22, p) * smoothstep(1.0, 0.62, p) * smoothstep(0.9, 1.0, uFun) * (1.0 - uThin) * 0.9 * smoothstep(4.0, 14.0, -m.z / k); vS = aS.w + aS.y; vH = h; vK = min(0.3, 0.5 * (1.0 - exp(-length(m.xyz) / k / uVis))); gl_PointSize = min(${phone ? '110.0' : '260.0'}, (2.2 + r0 * (0.22 + 0.30 * aS.w)) * (0.7 + 0.6 * p) * k * uScale / max(0.5, -m.z)); gl_Position = projectionMatrix * m; }`.replace('uniform float uScale;', 'uniform float uScale, uVis;'),
+      fragmentShader: `varying float vA, vS, vK, vH; uniform sampler2D uN; uniform float uT; ${LIT} void main() { vec2 q = (gl_PointCoord - 0.5) * vec2(1.0, 1.5); float d = length(q) * 2.0, n = texture2D(uN, gl_PointCoord * vec2(0.5, 0.36) + vS * 3.0 + uT * 0.012).r, e = texture2D(uN, gl_PointCoord * 1.1 + vS * 7.0).r, a = vA * smoothstep(0.34, 0.78, (1.0 - d) * 0.7 + n * 0.85 + e * 0.62 - 0.72) * smoothstep(1.0, 0.7, length(gl_PointCoord - 0.5) * 2.0); if (a < 0.012) discard; vec3 col = mix(vec3(0.085, 0.097, 0.082) * (0.5 + n), MUD * (0.18 + 0.6 * n * n), smoothstep(0.20, 0.02, vH)); col = mix(col, uHaze * 0.26, uWrap * 0.8); gl_FragColor = vec4(mix(col, uHaze, vK) + uHue * uFlash.z * 0.16, a * (1.0 - 0.35 * uWrap));${TONE} }` })); m.frustumCulled = false; m.renderOrder = 3.3; twist.add(m); return m; })();
 
   // ---------------------------------------------------------------- the wall cloud: a block of it, lower and darker than the rest, going round
   // (position.y: 0 the middle of its underside, 0.45 the edge, 1 where its side meets the base)
@@ -113,7 +154,7 @@ export function buildFunnel(twist, { U, phone, T, SUN }) {
   function bend(h) { const t = U.uT.value, s = t * 0.4 + F.uSeed.value, th = F.uThin.value, k = lerp(1, 2.6, th), R = Math.min(9, F.uR.value), q = (R * 0.3 + 1.8) * k * h * (1.25 - h), l = F.uLean.value, w = (th * 3 + F.uWave.value * 1.2) * (1 - h * 0.6), e = R * 0.2 * (1 - h) ** 3, g = Math.sin(Math.PI * Math.min(1, h * 1.04)), A = F.uAside.value, sd = F.uSeed.value; return [l.x * h * h * 26 + Math.sin(s + h * 3.6) * q + Math.sin(h * 13 - t * 1.7) * w + Math.sin(t * 0.61 + sd * 2) * e + A.x * g, l.y * h * h * 26 + Math.cos(s * 0.83 + h * 3.1) * q + Math.cos(h * 11 - t * 1.4) * w + Math.cos(t * 0.47 + sd) * e + A.y * g]; }
 
   const sm = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, to = (u, v, k) => { u.value += (v - u.value) * k; };
-  let popped = 0; const api = { F, bend, twist, core, wall, scud, curtain, wrap, skirt, dust, small, MANY,
+  let popped = 0; const api = { F, bend, twist, core, shell, haze, rags, wall, scud, curtain, wrap, skirt, dust, small, MANY,
     // how much there is of the extra ones, 0 to 1
     get many() { return small.visible ? F.uMany.value : 0; }, pop() { popped = 1; },
     seed() { F.uSeed.value = Math.random() * 6; F.uTurn.value = Math.random(); F.uRise.value = 0; F.uGap.value = Math.random() * 6; F.uMany.value = F.uWrap.value = F.uSkirt.value = F.uDust.value = F.uWall.value = 0; F.uR.value = 0.6; F.uTop.value = 5; },
@@ -133,6 +174,7 @@ export function buildFunnel(twist, { U, phone, T, SUN }) {
       const u = rope ? S.t / S.ropes : 0, side = 46 * sm(0.05, 0.7, u), a = S.head + 1.9; F.uAside.value.set(Math.sin(a) * side, Math.cos(a) * side); if (rope) F.uCut.value.set(lerp(0.36, 0.02, sm(0.56, 0.9, u)) + (u < 0.5 ? 1.2 : 0), u < 0.5 ? -1 : lerp(0.3, 1.1, sm(0.5, 0.94, u)), 1 - sm(0.62, 0.9, u), 0); else F.uCut.value.set(-1, -1, 1, 1);
       // is the lightning behind it, from here?
       const f = U.uFlash.value, dx = S.x - cam.position.x, dz = S.z - cam.position.z, l = Math.hypot(dx, dz) || 1; F.uBack.value = clamp((f.x * dx / l + f.y * dz / l - 0.55) / 0.35) * (l > r0 ? 1 : 0.3);
+      F.uLate.value += (f.z - F.uLate.value) * Math.min(1, dt * 11); F.uShell.value = L.shell ? 1 : 0; shell.visible = !!L.shell && S.fun > 0.8; if (haze) haze.visible = !!L.haze && down && !low && F.uSkirt.value > 0.05; rags.visible = !!L.rags && S.fun > 0.9 && !rope;
       core.visible = S.fun > 0.005; wall.visible = L.wall && F.uWall.value > 0.01; scud.visible = L.scud && F.uWall.value > 0.12; curtain.visible = L.curtain && F.uFall.value > 0.02; wrap.visible = F.uWrap.value > 0.02; dust.visible = F.uDust.value > 0.01; skirt.visible = L.skirt && F.uSkirt.value > 0.01; small.visible = F.uMany.value > 0.01;
     } };
   return api;

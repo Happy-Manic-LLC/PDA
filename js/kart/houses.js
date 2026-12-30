@@ -299,7 +299,8 @@ export function buildHouses(scene, list, { T, d: you, mat, phone, on }) {
     for (let i = slice; i < M.list.length && n < most; i += parts) {
       const p = M.list[i]; if (p.fixed || p.pile || p.st > 0 && !(p.st === 2 && ef > 2 && p.small && Math.random() < 0.05)) continue; if (Math.random() > q) continue; const glassy = p.kind === 'window' || p.kind === 'door' || p.glass;
       if (ef < 2 ? !(p.kind === 'roof' && p.rag < top || ef > 0 && p.glass) : ef < 3 ? !(p.loft && !p.keep || glassy && !p.bay?.solid) : ef < 4 ? p.bay?.solid || p.bay?.inner && p.rag > 0.4 || p.kind === 'stack' || p.kind === 'thing' && p.rag > 0.4 : false) continue;
-      const x = p.st ? p.x : p.cx, z = p.st ? p.z : p.cz; if (Math.hypot(x - S.x, z - S.z) > S.r * 1.08) continue; const w = blowing(x, z), m = Math.max(0.7, Math.min(2.4, Math.sqrt(p.hx * p.hy * p.hz * 30))), k = (0.45 + Math.random() * 0.4) / m;
+      const x = p.st ? p.x : p.cx, z = p.st ? p.z : p.cz; const away = Math.hypot(x - S.x, z - S.z) / S.r; if (away > 1.08) { if (p.st || away > 2.1) continue; const k = 2.15 - away; if (!(p.kind === 'roof' && !p.keep && p.rag < 0.13 * k || p.glass && S.ef >= 1 && p.rag < 0.5 * k)) continue; }          // (further out: a few shingles and the windows, fewer the further)
+      const w = blowing(x, z), m = Math.max(0.7, Math.min(2.4, Math.sqrt(p.hx * p.hy * p.hz * 30))), k = (0.45 + Math.random() * 0.4) / m;
       o.by = by; loose(o, p, w.x * k + rnd(2), 3 + (2 + w.up * 0.35) * Math.random() * 1.6 / m, w.z * k + rnd(2), 7); p.aloft = 0.8 + Math.random() * (p.small ? 2.6 : 1.6); n++; if (p.glass) { glass++; if (glass < 3) on.glass(x, p.cy, z, w.x * 0.3, w.z * 0.3); } if (p.loft) roofs++;
       const b = p.bay; if (b && !b.open && !p.loft && p.kind === 'wall' && ef > 2) { b.open = true; if (!b.inner) wall = b; } if (p.kind === 'stack' && o.stack) o.stack.open = true;
     }

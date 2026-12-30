@@ -75,7 +75,7 @@ export function buildFarmBarn(scene, { at, c, mat, W, phone, d, on }) {
     ram(h, s) { if (!b.up) return true; const v = -(s.vx * h.nx + s.vz * h.nz); if (!s.big || v < (s.tank ? 1.2 : 4)) return false; fall(s, -h.nx, -h.nz); s.vx *= 0.7; s.vz *= 0.7; return true; },
     update(dt, cam, sees, storm) {
       const l = Math.hypot(at.x - cam.x, at.z - cam.z); g.visible = l - 14 < sees; if (l < 90 && (t += dt) > 0.5) { t = -1e9; b.ready(); } b.update(dt);
-      const S = storm?.S; if (b.up && storm?.alive && S.ef >= 3 && Math.hypot(at.x - S.x, at.z - S.z) < S.r * 0.8) { const x = at.x - S.x, z = at.z - S.z, q = Math.hypot(x, z) || 1; fall(null, z / q, -x / q); }
+      const S = storm?.S; if (b.up && storm?.alive && S.ef >= 3 && Math.hypot(at.x - S.x, at.z - S.z) < S.r + 4) { const x = at.x - S.x, z = at.z - S.z, q = Math.hypot(x, z) || 1; fall(null, z / q, -x / q); }
     },
     restore() { if (b.up) return 0; b.stand(); return 1; } };
 }

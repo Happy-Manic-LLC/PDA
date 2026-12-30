@@ -38,7 +38,7 @@ export function buildStormSound({ T, sound, cam, phone }) {
   // they start together, silent, at START, and are let go again past STOP. Back: how far up each of the four is, 0 to 1
   const START = 80, STOP = 100, up = [0, 0, 0, 0];
   function around(S, l, down, under) {
-    const C = T.storm.close, e = Math.max(0, l - S.r * 0.25), debris = 0.2 + 0.8 * clamp(S.force / 3); if (down > 0 && l < (phone ? 320 : 1e9)) sfx.load('close');
+    const C = T.storm.close, e = Math.max(0, l - S.R * 0.3), debris = 0.2 + 0.8 * clamp(S.force / 3); if (down > 0 && l < (phone ? 320 : 1e9)) sfx.load('close');
     if (!ring.on && down > 0 && e < START) ring.start(); if (ring.on && (down <= 0 || e > STOP)) ring.stop();
     for (let i = 0; i < 4; i++) { const from = C[`at${i + 1}`], k = ring.on ? sst(from, from * 0.4, e) * down * (i > 1 ? debris : 1) : 0; up[i] = k; const v = k * 0.85 * C[`vol${i + 1}`] * under; levels[`close${i + 1}`] = v; ring.to(i, v, 0.18); }
     if (lean.pan) dial(lean.pan, side(S.x, S.z) * 0.4 * clamp(e / 12), ac.currentTime, 0.12); return Math.max(up[0] * 0.5, up[1] * 0.7, up[2], up[3]);

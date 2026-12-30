@@ -6,7 +6,7 @@ import { prefs } from './prefs.js';
 
 const GAP = 30, HUSH = 100, $ = (id) => document.getElementById(id), any = (l) => (l?.length ? l[(Math.random() * l.length) | 0] : null);
 // how long each kind of news stays news (seconds), and which goes first when there are two
-const STALE = { warning: 6, another: 40, down: 20, up: 12, coming: 9, lifts: 25 }, FIRST = { warning: 5, another: 4.5, lifts: 4, down: 3, coming: 2, up: 1 };
+const STALE = { warning: 6, another: 40, down: 20, up: 12, coming: 9, lifts: 25, missed: 25 }, FIRST = { warning: 5, another: 4.5, lifts: 4, down: 3, missed: 2.5, coming: 2, up: 1 };
 
 export function buildStormRadio({ d, S, storm, words = {}, voice }) {
   const box = $('cb'), s = { since: 1e9, left: 0, next: null, warned: false, cool: 0, look: 0, sure: 0, said: [], t: 0 };
@@ -18,7 +18,7 @@ export function buildStormRadio({ d, S, storm, words = {}, voice }) {
   // is it coming over here? Where it means to be over the next half a minute, against where you are
   function coming(dt) {
     s.cool -= dt; s.look -= dt; if (S.stage !== 'down' || s.look > 0) return; s.look = 1; if (S.near < HUSH + 20 || S.near > 520) { s.sure = 0; return; }
-    const l = storm.forecast(), n = Math.min(l.length, 16); let hit = false; for (let i = 1; i < n; i++) if (Math.hypot(l[i][0] - d.x, l[i][1] - d.z) < S.r + 45) { hit = true; break; } s.sure = hit ? s.sure + 1 : 0; if (s.sure >= 3 && s.cool <= 0) { s.cool = 75; s.sure = 0; news('coming'); }
+    const l = storm.forecast(), n = Math.min(l.length, 16); let hit = false; for (let i = 1; i < n; i++) if (Math.hypot(l[i][0] - d.x, l[i][1] - d.z) < S.R + 45) { hit = true; break; } s.sure = hit ? s.sure + 1 : 0; if (s.sure >= 3 && s.cool <= 0) { s.cool = 75; s.sure = 0; news('coming'); }
   }
   function update(dt) {
     s.t += dt; s.since += dt; coming(dt); if (!prefs.radio) { if (s.left > 0) hide(); s.next = null; voice.music(0); return; }

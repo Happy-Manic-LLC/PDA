@@ -22,29 +22,33 @@ export function buildTimber({ T, d, trees, heightAt, on }) {
       for (const A of [P, N]) { if (A.updateRanges.length > 40) A.clearUpdateRanges(); else A.addUpdateRange(s, e); A.needsUpdate = true; } }
   }
   const draw = (t) => { if (t.baked) return bend(t);
-    const y = heightAt(t.x, t.z), k = Math.min(1, t.lean / 1.45), w = t.big ? 0.8 : 1; q.setFromAxisAngle(ax.set(t.dz || 0, 0, -(t.dx || 0)), t.lean || 0); q2.setFromAxisAngle(UP, t.a);
+    const y = heightAt(t.x, t.z), k = Math.min(1, t.lean / 1.45), w = (t.big ? 0.8 : 1) * (t.bare ? 0.42 : 1); q.setFromAxisAngle(ax.set(t.dz || 0, 0, -(t.dx || 0)), t.lean || 0); q2.setFromAxisAngle(UP, t.a);
     M.compose(pos.set(t.x + (t.dx || 0) * 0.3 * k, y - 0.05 + 0.34 * t.s * k, t.z + (t.dz || 0) * 0.3 * k), q.multiply(q2), scl.set(t.s * w * (1 - 0.12 * k), t.s * (t.big ? 0.85 : 1), t.s * w * (1 - 0.12 * k)));
     for (const [im, i] of t.ims || []) { im.setMatrixAt(i, M); im.instanceMatrix.needsUpdate = true; }
   };
   // the truck has run into something solid (truckdrive.js): is it a tree, and does it go down?
   function hit(t, h, s) {
     const v = -(s.vx * h.nx + s.vz * h.nz) + (s.tank ? Math.abs(s.w) * 3.5 : 0); if (s.tank ? v < 0.2 : t.big || t.baked || v < 2.2 || !(T.truck.timber > 0)) return false; if (t.shed) { crush(t, v); return true; }
-    const sp = Math.hypot(s.vx, s.vz) || 1, w = Math.random() - 0.5; t.down = true; t.lean = 0.05; let dx = s.vx / sp - h.nx * 0.5 + -s.vz / sp * w * 0.5, dz = s.vz / sp - h.nz * 0.5 + s.vx / sp * w * 0.5; const l = Math.hypot(dx, dz) || 1; t.dx = dx / l; t.dz = dz / l; t.v = 0.5 + v * 0.11; t.on = caught(t); live.add(t); down++;
+    const sp = Math.hypot(s.vx, s.vz) || 1, w = Math.random() - 0.5; t.down = true; t.lean = Math.max(0.05, t.tilt || 0); let dx = s.vx / sp - h.nx * 0.5 + -s.vz / sp * w * 0.5, dz = s.vz / sp - h.nz * 0.5 + s.vx / sp * w * 0.5; const l = Math.hypot(dx, dz) || 1; t.dx = dx / l; t.dz = dz / l; t.v = 0.5 + v * 0.11; t.on = caught(t); live.add(t); down++;
     const k = s.tank ? 1 - Math.min(0.2, 0.014 * t.s * (t.big ? 3 : 1) / Math.max(0.3, T.tank.weight)) : 1 - Math.min(0.5, 0.07 * t.s / T.truck.timber); s.vx *= k; s.vz *= k; s.pv += s.tank ? 0.02 : 0.12; on.snap(t, v); return true;
   }
   const crush = (t, v) => { t.down = true; t.lean = 0.02; t.v = 0; live.add(t); on.crush(t, v); };
+  // the edge of a tornado's path: still standing, but it leans now. And one that was nearer: its leaves and most of its branches are gone
+  const tilting = new Set();
   return {
+    tilt(t, dx, dz, lean) { if (t.down || t.shed) return; Object.assign(t, { dx, dz, tilt: lean }); tilting.add(t); }, strip(t) { if (t.down || t.shed || t.baked) { t.bare = !t.baked && !t.shed; return; } t.bare = true; draw(t); },
     laid: (t) => draw(t),          // (one that is drawn anew while it is lying down: countyview.js)
     hit, trees,
     // the tornado (storm.js). quiet = too far off, or one of too many, to say so
-    blow(t, dx, dz, quiet) { if (t.down) return; if (t.shed) { crush(t, 9); return; } Object.assign(t, { dx, dz, down: true, hit: quiet, lean: 0.06, v: 1.2 + Math.random() }); t.on = quiet ? null : caught(t); live.add(t); down++; if (!quiet) on.snap(t, 9); },
+    blow(t, dx, dz, quiet) { if (t.down) return; if (t.shed) { crush(t, 9); return; } Object.assign(t, { dx, dz, down: true, hit: quiet, lean: Math.max(0.06, t.lean || 0), v: 1.2 + Math.random() }); t.on = quiet ? null : caught(t); live.add(t); down++; if (!quiet) on.snap(t, 9); },
     // a shell went off at x, z (y = how high): the ones close by go over, away from it
     blast(x, z, R, nx, nz, y) { for (const t of trees) { if (t.down) continue; const dx = t.x - x, dz = t.z - z, l = Math.hypot(dx, dz); if (l > R * (t.shed ? 1.15 : t.big ? 0.7 : 1) || y > heightAt(t.x, t.z) + 7) continue; if (t.shed) { crush(t, 9); continue; } const ux = dx / (l + 0.3) + nx * 0.6, uz = dz / (l + 0.3) + nz * 0.6, m = Math.hypot(ux, uz) || 1; t.dx = ux / m; t.dz = uz / m; t.down = true; t.lean = 0.08; t.v = 1.3 + 1.2 * (1 - l / R); t.on = caught(t); live.add(t); down++; on.snap(t, 10, true); } },
     // the beavers' own (beavers.js): over it goes, dx dz the way. clear = nothing catches it. And one stood up again on its own
-    fell(t, dx, dz, clear) { if (t.down) return; Object.assign(t, { dx, dz, down: true, hit: false, lean: 0.05, v: 0.3 }); t.on = clear ? null : caught(t); live.add(t); }, stand(t) { live.delete(t); hung.delete(t); Object.assign(t, { down: false, hit: false, on: null, lean: 0, v: 0, dx: 0, dz: 0 }); draw(t); },
+    fell(t, dx, dz, clear) { if (t.down) return; Object.assign(t, { dx, dz, down: true, hit: false, lean: 0.05, v: 0.3 }); t.on = clear ? null : caught(t); live.add(t); }, stand(t) { live.delete(t); hung.delete(t); Object.assign(t, { down: false, hit: false, bare: false, tilt: 0, on: null, lean: 0, v: 0, dx: 0, dz: 0 }); draw(t); },
     get down() { return down; }, get moving() { return live.size; },
     get hung() { return hung.size; },
     update(dt) {
+      for (const t of tilting) { if (t.down) { tilting.delete(t); continue; } t.lean = (t.lean || 0) + (t.tilt - (t.lean || 0)) * Math.min(1, dt * 2.5); if (t.tilt - t.lean < 0.006) { t.lean = t.tilt; tilting.delete(t); } draw(t); }
       // one that is leaning on another groans, and comes the rest of the way down when its neighbour goes, or something big drives under it
       for (const t of hung) { t.hang += dt; if (t.hang > 0.9 && !t.groaned) { t.groaned = true; on.lean?.(t); } const x = d.x - t.x, z = d.z - t.z, a = x * t.dx + z * t.dz, under = d.big && t.hang > 0.7 && a > -1 && a < 7 * t.s && Math.abs(x * t.dz - z * t.dx) < 2; if (t.on.down || under) { hung.delete(t); t.on = null; t.v = 0.4; live.add(t); } }
       for (const t of live) {
@@ -54,6 +58,6 @@ export function buildTimber({ T, d, trees, heightAt, on }) {
         if (t.lean >= flat) { t.lean = flat; if (t.v > 1.1) { if (!t.hit) on.thump(t, Math.min(1, t.v / 4)); t.hit = true; t.v *= -0.16; } else live.delete(t); } draw(t);
       }
     },
-    restore(where) { if (where) { for (const t of trees) if (t.down && where(t.x, t.z)) { live.delete(t); hung.delete(t); t.down = t.hit = false; t.on = null; t.lean = t.v = t.dx = t.dz = 0; draw(t); down = Math.max(0, down - 1); } return; } for (const t of trees) if (t.down) { t.down = t.hit = false; t.on = null; t.lean = t.v = t.dx = t.dz = 0; draw(t); } live.clear(); hung.clear(); down = 0; },
+    restore(where) { if (where) { for (const t of trees) if ((t.down || t.tilt || t.bare) && where(t.x, t.z)) { live.delete(t); hung.delete(t); if (t.down) down = Math.max(0, down - 1); t.down = t.hit = t.bare = false; t.on = null; t.tilt = t.lean = t.v = t.dx = t.dz = 0; tilting.delete(t); draw(t); } return; } tilting.clear(); for (const t of trees) if (t.down || t.tilt || t.bare) { t.down = t.hit = t.bare = false; t.tilt = 0; t.on = null; t.lean = t.v = t.dx = t.dz = 0; draw(t); } live.clear(); hung.clear(); down = 0; },
   };
 }

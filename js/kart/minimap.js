@@ -27,7 +27,7 @@ export function buildMinimap({ d, phone, storm, probe, rival, run, props, loose,
   const hurt = document.createElement('canvas'), HK = 0.5, X0 = -440, Z0 = -512; hurt.width = 1064 * HK; hurt.height = 728 * HK; const hc = hurt.getContext('2d'), scars = [];
   function redraw() {
     hc.clearRect(0, 0, hurt.width, hurt.height); hc.lineCap = hc.lineJoin = 'round';
-    for (const s of scars) { hc.beginPath(); s.p.forEach(([x, z], i) => { const p = s.p[i - 1]; hc[i && Math.hypot(x - p[0], z - p[1]) < 45 ? 'lineTo' : 'moveTo']((x - X0) * HK, (z - Z0) * HK); }); hc.strokeStyle = 'rgba(74,52,24,.55)'; hc.lineWidth = s.w * HK; hc.stroke(); hc.strokeStyle = 'rgba(58,38,16,.6)'; hc.lineWidth = s.w * HK * 0.4; hc.stroke(); }
+    scars.forEach((s, n) => { const old = n < scars.length - 1 || running(); hc.beginPath(); s.p.forEach(([x, z], i) => { const p = s.p[i - 1]; hc[i && Math.hypot(x - p[0], z - p[1]) < 45 ? 'lineTo' : 'moveTo']((x - X0) * HK, (z - Z0) * HK); }); hc.strokeStyle = old ? 'rgba(150,112,66,.42)' : 'rgba(98,62,24,.6)'; hc.lineWidth = Math.max(5, s.w * 0.6) * HK; hc.stroke(); hc.strokeStyle = old ? 'rgba(140,100,56,.55)' : 'rgba(74,42,14,.85)'; hc.lineWidth = Math.max(5, s.w * 0.6) * HK * 0.42; hc.stroke(); });
     if (pressed.any) { const im = hc.createImageData(pressed.NX, pressed.NZ), n = pressed.NX * pressed.NZ, c = document.createElement('canvas'); for (let i = 0; i < n; i++) if (pressed.data[i * 4] > 110) im.data.set([233, 214, 140, 255], i * 4); c.width = pressed.NX; c.height = pressed.NZ; c.getContext('2d').putImageData(im, 0, 0); hc.drawImage(c, (BOX.x0 - X0) * HK, (BOX.z0 - Z0) * HK, (BOX.x1 - BOX.x0) * HK, (BOX.z1 - BOX.z0) * HK); }
     stamp = pressed.stamp;
   }
@@ -63,7 +63,11 @@ export function buildMinimap({ d, phone, storm, probe, rival, run, props, loose,
     coop(c) { c.fillStyle = PALE; c.beginPath(); c.ellipse(-0.6, 1.6, 5, 3.9, 0, 0, TAU); c.fill(); c.stroke(); c.beginPath(); c.arc(4, -3, 2.5, 0, TAU); c.fill(); c.stroke(); c.fillStyle = '#d3201a'; c.beginPath(); c.arc(4, -5.6, 1.3, 0, TAU); c.fill(); c.fillStyle = '#f0a51c'; c.beginPath(); c.moveTo(6.2, -3.6); c.lineTo(8.4, -2.6); c.lineTo(6.2, -2); c.fill(); },
     bull(c) { c.fillStyle = '#4a2c1a'; c.beginPath(); c.moveTo(-4, -3); c.lineTo(4, -3); c.lineTo(2.6, 5); c.quadraticCurveTo(0, 6.8, -2.6, 5); c.closePath(); c.fill(); c.stroke(); c.lineWidth = 2; c.strokeStyle = PALE; c.beginPath(); c.moveTo(-3.6, -3); c.quadraticCurveTo(-7.4, -3, -7, -7); c.moveTo(3.6, -3); c.quadraticCurveTo(7.4, -3, 7, -7); c.stroke(); c.fillStyle = '#e9b59a'; c.beginPath(); c.ellipse(0, 4, 2.3, 1.5, 0, 0, TAU); c.fill(); },
     twist(c, T) { c.lineWidth = 2; c.lineCap = 'round'; for (const [w, h] of [['#fff4d8', 4.4], ['#343b45', 2.1]]) { c.strokeStyle = w; c.lineWidth = h; for (let i = 0; i < 5; i++) { const r = 1.8 + i * 1.75, a = T * 7 + i; c.beginPath(); c.ellipse(Math.sin(T * 5 + i * 0.9) * 1.5, 7 - i * 3.7, r, r * 0.36, 0, a, a + 4.9); c.stroke(); } } },
-    probe(c) { c.fillStyle = '#e8e9ea'; c.beginPath(); c.arc(0, 0, 4.4, 0, TAU); c.fill(); c.stroke(); c.fillStyle = '#ff7a1c'; c.fillRect(-4.4, -1.1, 8.8, 2.2); },
+    // where one came down, and what it got to be
+    down(c, n, old) { c.globalAlpha = old ? 0.62 : 1; c.lineCap = 'round'; for (const [w, h] of [[PALE, 4], ['#5e3510', 2]]) { c.strokeStyle = w; c.lineWidth = h; for (let i = 0; i < 4; i++) { const r = 1.2 + i * 1.7; c.beginPath(); c.moveTo(-r + (i % 2) * 0.8, 4 - i * 3.2); c.lineTo(r + (i % 2) * 0.8, 4 - i * 3.2); c.stroke(); } } c.globalAlpha = 1; },
+    // the trailer from above: a drum, a wheel each side, and the drawbar
+    probe(c) { c.fillStyle = '#17130c'; c.fillRect(-6.6, -2, 2.4, 4.6); c.fillRect(4.2, -2, 2.4, 4.6); c.beginPath(); c.moveTo(-3, -3); c.lineTo(0, -8.4); c.lineTo(3, -3); c.stroke(); c.fillStyle = '#ffc81e'; c.beginPath(); c.arc(0, 0.4, 4.7, 0, TAU); c.fill(); c.stroke(); c.fillStyle = '#ff7a1c'; c.beginPath(); c.arc(0, 0.4, 2.1, 0, TAU); c.fill(); c.stroke(); },
+    sensor(c) { c.fillStyle = '#ffd23a'; c.beginPath(); c.arc(0, 0, 2.5, 0, TAU); c.fill(); c.stroke(); },
     aim(c, T, first) { const r = first ? 6.4 + Math.sin(T * 5) * 0.8 : 4; c.strokeStyle = PALE; c.lineWidth = first ? 4.6 : 3.4; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.stroke(); c.strokeStyle = '#d3201a'; c.lineWidth = first ? 2.5 : 1.8; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.stroke(); c.fillStyle = '#d3201a'; c.beginPath(); c.arc(0, 0, first ? 2 : 1.2, 0, TAU); c.fill(); },
     krusher(c) { c.fillStyle = '#ff2fa6'; c.beginPath(); c.arc(0, -1, 5.6, 0, TAU); c.fill(); c.stroke(); c.fillStyle = '#17101a'; for (const x of [-2.2, 2.2]) { c.beginPath(); c.arc(x, -1.6, 1.5, 0, TAU); c.fill(); } c.beginPath(); c.moveTo(-2.8, 2); c.lineTo(-1.4, 1); c.lineTo(0, 2.2); c.lineTo(1.4, 1); c.lineTo(2.8, 2); c.stroke(); },
   };
@@ -78,6 +82,9 @@ export function buildMinimap({ d, phone, storm, probe, rival, run, props, loose,
     g.restore(); g.save(); g.rotate(v.a); g.scale(k, k); g.translate(-d.x, -d.z); g.setLineDash([5 / k * q, 4 / k * q]); g.lineWidth = 1.5 * q / k; g.strokeStyle = 'rgba(96,30,18,.6)'; for (const a of AREAS) g.strokeRect(a.x0, a.z0, a.x1 - a.x0, a.z1 - a.z0); g.restore();
     const pic = (id, x, y, ...o) => { g.save(); g.translate(x, y); g.scale(u, u); g.lineWidth = 1.3; g.strokeStyle = INK; g.lineJoin = 'round'; ico[id](g, ...o); g.restore(); }, near = (x, y, m = 1) => x * x + y * y < (r * m) ** 2;
     for (const [id, x, z] of still) { const [a, b] = to(x, z); if (near(a, b, 1.06)) pic(id, a, b, id === 'tower' && x === tower.x && !!water()?.st.fallen); }
+    // the paths: each with its rating on it, and a small one of it where it touched down
+    for (const s of trails()) { if (s.live) { g.beginPath(); s.p.forEach(([x, z], i) => { const [a, b] = to(x, z), o = s.p[i - 1]; g[i && Math.hypot(x - o[0], z - o[1]) < 45 ? 'lineTo' : 'moveTo'](a, b); }); { const [a, b] = to(storm.S.x, storm.S.z); g.lineTo(a, b); } g.lineCap = g.lineJoin = 'round'; for (const [c, w] of [['rgba(98,62,24,.6)', 1], ['rgba(74,42,14,.85)', 0.42]]) { g.strokeStyle = c; g.lineWidth = Math.max(5, s.w * 0.6) * k * w; g.stroke(); } }
+      const [a, b] = to(...s.p[0]); if (near(a, b, 1.04)) pic('down', a, b, s.ef, s.old); const [x, y] = to(...s.p[(s.p.length * 0.5) | 0]); if (s.ef >= 0 && s.p.length > 5 && near(x, y, 0.92)) { g.font = `${10 * u}px Impact, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 3 * u; g.strokeStyle = 'rgba(255,244,216,.92)'; g.fillStyle = s.old ? '#a5794c' : '#5e3510'; g.strokeText(`EF${s.ef}`, x, y); g.fillText(`EF${s.ef}`, x, y); } }
     { const b = farm()?.bull; if (b && !b.carry) { const [x, y] = to(b.x, b.z); if (near(x, y, 1.04)) pic('bull', x, y); } }
     // the names: each where its place is, but pulled in so that it can be read while any of the place is showing. Not the one you are in: that is on the strip below
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; const f = 10.5 * u * (phone ? 1.02 : 1.12);
@@ -86,7 +93,7 @@ export function buildMinimap({ d, phone, storm, probe, rival, run, props, loose,
     const S = storm.S, live = [];
     if (S.stage === 'build' || S.stage === 'down') { const p = path(T); g.fillStyle = '#17130c'; for (let i = 1; i < p.length; i++) { const [x, y] = to(p[i][0], p[i][1]); if (near(x, y)) { g.fillStyle = PALE; g.beginPath(); g.arc(x, y, 2.7 * u, 0, TAU); g.fill(); g.fillStyle = '#b81c1c'; g.beginPath(); g.arc(x, y, 1.7 * u, 0, TAU); g.fill(); } } }
     for (const p of targets) if (!p.first) { const [x, y] = to(p.x, p.z); if (near(x, y)) pic('aim', x, y, T, false); } else live.push(['aim', p.x, p.z, T, true]);
-    if (probe.s.st !== 'none' && probe.s.st !== 'gone') live.push(['probe', probe.s.x, probe.s.z]); if (rival()) live.push(['krusher', rival().x, rival().z]); if (S.stage === 'build' || S.stage === 'down' || S.stage === 'rope') live.push(['twist', S.x, S.z, T]); if (S.next) live.push(['twist', S.next.x, S.next.z, T]);
+    for (const q of probe.lying()) if ((T * 1.6 + q.i / 7) % 1 < 0.6) { const [x, y] = to(q.x, q.z); if (near(x, y, 0.95)) pic('sensor', x, y, q); } if (['wait', 'ride', 'down'].includes(probe.s.st)) live.push(['probe', probe.s.x, probe.s.z]); if (rival()) live.push(['krusher', rival().x, rival().z]); if (S.stage === 'build' || S.stage === 'down' || S.stage === 'rope') live.push(['twist', S.x, S.z, T]); if (S.next) live.push(['twist', S.next.x, S.next.z, T]);
     const rimmed = []; for (const [id, x, z, ...o] of live) { const [a, e] = to(x, z), l = Math.hypot(a, e); if (l < r * 0.93) pic(id, a, e, ...o); else rimmed.push([id, Math.atan2(e, a), o]); }
     // you
     g.save(); g.rotate(v.a - d.yaw + Math.PI); g.scale(u, u); g.beginPath(); g.moveTo(0, -9.5); g.lineTo(7, 7.4); g.lineTo(0, 4); g.lineTo(-7, 7.4); g.closePath(); g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = PALE; g.stroke(); g.fillStyle = '#e3301f'; g.fill(); g.lineWidth = 1.3; g.strokeStyle = INK; g.stroke(); g.restore(); g.restore();
@@ -98,6 +105,9 @@ export function buildMinimap({ d, phone, storm, probe, rival, run, props, loose,
     else { g.rotate(v.a); g.beginPath(); g.moveTo(0, -R + 2.4 * q); g.lineTo(4.2 * u, -R * 0.875); g.lineTo(-4.2 * u, -R * 0.875); g.closePath(); g.fillStyle = '#d3201a'; g.fill(); g.lineWidth = 1 * q; g.strokeStyle = INK; g.stroke(); }
     g.restore();
   }
+  // every path there is: the ones that are over (the last of them the darkest), and the one that is going
+  const running = () => { const S = storm.S; return (S.stage === 'down' || S.stage === 'rope') && S.trail.length > 1; }; let wasOn = false;
+  const trails = () => { const on = running(), l = scars.map((s, i) => ({ ...s, old: on || i < scars.length - 1 })); if (on) l.push({ p: storm.S.trail, w: storm.across(storm.S.top), ef: storm.S.top, live: true, old: false }); if (on !== wasOn) { wasOn = on; redraw(); } return l; };
   let way = [], wayT = -9; const path = (T) => { if (T - wayT > 1.2 || T < wayT) { wayT = T; way = storm.forecast().filter((_, i) => i % 2 === 0).slice(0, 34); } return way; };
 
   // ---- a tap, or a hold
@@ -111,7 +121,7 @@ export function buildMinimap({ d, phone, storm, probe, rival, run, props, loose,
   return {
     el, v, aims, get base() { return base; }, get name() { return name; }, get targets() { return targets; }, load, hurt,
     // a tornado has been: its path goes on the paper; everything has been put back: it comes off again
-    scar(p, w) { if (p.length > 1) scars.push({ p: p.map((o) => [o[0], o[1]]), w }); redraw(); }, clear() { scars.length = 0; redraw(); }, fresh: redraw,
+    get trails() { return trails(); }, scar(p, ef) { if (p.length > 1) scars.push({ p: p.map((o) => [o[0], o[1]]), w: storm.across(ef), ef }); redraw(); }, clear() { scars.length = 0; redraw(); }, fresh: redraw,
     update(dt) {
       t += dt; const on = prefs.minimap && can(); if (on !== v.on) { v.on = on; el.classList.toggle('on', on); document.body.classList.toggle('mapped', on); if (on) { load(); fit(); } } if (!on) return;
       const kmh = Math.hypot(d.vx || 0, d.vz || 0), want = 62 + Math.min(1, kmh / 34) * 96; v.r += (want - v.r) * Math.min(1, dt * 0.9); let a = prefs.north ? 0 : d.yaw - Math.PI; a = Math.atan2(Math.sin(a - v.a), Math.cos(a - v.a)); v.a += a * Math.min(1, dt * 9);

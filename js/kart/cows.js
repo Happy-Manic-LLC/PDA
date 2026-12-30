@@ -95,13 +95,13 @@ export function buildCows(scene, { T, d, phone, fx, sound, view, on }) {
   function flying(o, dt, S) {
     const q = o.carry, f = o.drop; o.ph += dt * 2.4; o.legs += (0.55 - o.legs) * ease(3, dt); o.head += (0.12 + 0.12 * Math.sin(time + o.seed) - o.head) * ease(2, dt); o.lie *= Math.exp(-4 * dt);
     if (q) {
-      q.t += dt; const k = clamp(q.t / (q.T * 0.7)), e = k * k * (3 - 2 * k); q.a += (0.75 + S.v * 0.022) * dt; const r = lerp(q.r, Math.max(S.r * 0.32 + 5 + q.top * 0.25, S.girth(q.top * e) + 4), clamp(q.t * 0.5)); o.x = S.x + Math.sin(q.a) * r; o.z = S.z + Math.cos(q.a) * r; const g = W.heightAt(o.x, o.z); o.y = Math.max(g + 0.2, lerp(q.y0, Math.max(g, S.y) + q.top, e) + Math.sin(q.t * 1.4 + q.h0) * 0.9 * e); o.yaw += q.spin * dt; o.roll = Math.sin(q.t * 0.8 + q.h0) * q.tz * e; o.tilt = Math.sin(q.t * 0.6) * q.tx * e;
+      q.t += dt; const k = clamp(q.t / (q.T * 0.7)), e = k * k * (3 - 2 * k); q.a += (0.75 + S.v * 0.022) * dt; const r = lerp(q.r, Math.max(S.R * 0.32 + 5 + q.top * 0.25, S.girth(q.top * e) + 4), clamp(q.t * 0.5)); o.x = S.x + Math.sin(q.a) * r; o.z = S.z + Math.cos(q.a) * r; const g = W.heightAt(o.x, o.z); o.y = Math.max(g + 0.2, lerp(q.y0, Math.max(g, S.y) + q.top, e) + Math.sin(q.t * 1.4 + q.h0) * 0.9 * e); o.yaw += q.spin * dt; o.roll = Math.sin(q.t * 0.8 + q.h0) * q.tz * e; o.tilt = Math.sin(q.t * 0.6) * q.tx * e;
       if (q.t < q.T && S.stage === 'down') return true; const to = landing(o, S), l = Math.hypot(to.x - o.x, to.z - o.z), T1 = clamp(l / 13, 1.8, 3.6), G = 9; o.carry = null; o.drop = { t: 0, T: T1, x0: o.x, y0: o.y, z0: o.z, ...to, vy: (to.y - o.y + 0.5 * G * T1 * T1) / T1, G, roll: o.roll, tilt: o.tilt, spin: q.spin }; return true;
     }
     if (f) { f.t += dt; const k = clamp(f.t / f.T); o.x = lerp(f.x0, f.x, k); o.z = lerp(f.z0, f.z, k); o.y = Math.max(W.heightAt(o.x, o.z), f.y0 + f.vy * f.t - 0.5 * f.G * f.t * f.t); o.yaw += f.spin * dt * (1 - k); const u = 1 - clamp(k * 1.35); o.roll = f.roll * u; o.tilt = f.tilt * u; if (k < 1) return true; o.drop = null; o.y = f.y; o.st = 'wobble'; o.t = 0; o.squash = 1; o.roll = o.tilt = 0; const l = Math.hypot(o.x - d.x, o.z - d.z); if (l < 90) { fx.burst(o.x, o.y + 0.1, o.z, W.surfAt(o.x, o.z), 4); } if (l < 34) moo(o, 1.5, true); else moo(o, 0.8); on.land(o, l); return true; }
     return false;
   }
-  function landing(o, S) { let b = null, m = 1e9; for (let i = 0; i < 50; i++) { const a = Math.random() * 6.28, l = S.r + 8 + Math.random() * 38, x = S.x + Math.sin(a) * l, z = S.z + Math.cos(a) * l; if (!good(x, z, 1.4)) continue; const w = l + Math.random() * 20 + (Math.sin(a) * S.dirX + Math.cos(a) * S.dirZ > 0.5 ? 40 : 0) + Math.abs(Math.hypot(x - d.x, z - d.z) - 18) * 0.35; if (w < m) { m = w; b = { x, z, y: W.heightAt(x, z) }; } } return b || { x: o.hx, z: o.hz, y: W.heightAt(o.hx, o.hz) }; }
+  function landing(o, S) { let b = null, m = 1e9; for (let i = 0; i < 50; i++) { const a = Math.random() * 6.28, l = S.R + 8 + Math.random() * 38, x = S.x + Math.sin(a) * l, z = S.z + Math.cos(a) * l; if (!good(x, z, 1.4)) continue; const w = l + Math.random() * 20 + (Math.sin(a) * S.dirX + Math.cos(a) * S.dirZ > 0.5 ? 40 : 0) + Math.abs(Math.hypot(x - d.x, z - d.z) - 18) * 0.35; if (w < m) { m = w; b = { x, z, y: W.heightAt(x, z) }; } } return b || { x: o.hx, z: o.hz, y: W.heightAt(o.hx, o.hz) }; }
 
   // ---------------------------------------------------------------- all of them
   let time = 0, slow = 0; cows.forEach(home);
@@ -110,7 +110,7 @@ export function buildCows(scene, { T, d, phone, fx, sound, view, on }) {
     if (slow <= 0) { slow = 0.3; for (const h of herds) { h.near = Math.hypot(h.x - d.x, h.z - d.z); } }
     for (const h of herds) { if (h.near < 80) { h.moo -= dt; if (h.moo <= 0) { h.moo = 6 + Math.random() * 14; const o = h.list[(Math.random() * h.list.length) | 0]; if (o && !o.carry) moo(o, storm.on ? 0.9 : 0.6); } } }
     for (const o of cows) {
-      if (o.carry || o.drop) { up++; flying(o, dt, S); draw(o); any = true; continue; } if (storm.alive && S.ef >= 2 && api.aloft < (phone ? 4 : 7) && o.st !== 'wobble') { const r = Math.hypot(o.x - S.x, o.z - S.z); if (r < S.r * 0.95 && Math.random() < dt * 1.1) { lift(o, S); continue; } }
+      if (o.carry || o.drop) { up++; flying(o, dt, S); draw(o); any = true; continue; } if (storm.alive && S.ef >= 2 && api.aloft < (phone ? 4 : 7) && o.st !== 'wobble') { const r = Math.hypot(o.x - S.x, o.z - S.z); if (r < S.R * 0.8 && Math.random() < dt * 1.1) { lift(o, S); continue; } }
       const l = Math.hypot(o.x - d.x, o.z - d.z), show = l < reach + 40 || o.st === 'wobble'; if (!show) { if (o.shown) { o.shown = false; mesh.setMatrixAt(o.i, NIL); any = true; } continue; } o.shown = true; any = true; if (l < reach || o.st === 'wobble') think(o, dt, S, storm, vs); draw(o);
     }
     api.aloft = up; mesh.visible = any; if (any) { mesh.instanceMatrix.needsUpdate = true; aA.needsUpdate = true; aB.needsUpdate = true; }
@@ -119,7 +119,7 @@ export function buildCows(scene, { T, d, phone, fx, sound, view, on }) {
     restore(near = null) { for (const o of cows) if (!near || Math.hypot(o.x - o.hx, o.z - o.hz) > 3 && near(o.hx, o.hz)) { home(o); o.shown = false; } },
     startle() { for (const o of cows) if (!o.carry && !o.drop && (o.st === 'graze' || o.st === 'lie') && Math.hypot(o.x - d.x, o.z - d.z) < 60) { o.st = 'stare'; o.t = 0; o.cool = 0; } },
     // the panel: the nearest herd, all of it, now
-    send(S) { let b = null, m = 1e9; for (const h of herds) { const l = Math.hypot(h.x - S.x, h.z - S.z); if (l < m) { m = l; b = h; } } if (!b) return; b.list.forEach((o, i) => { if (o.carry || o.drop) return; const a = i / b.list.length * 6.28, r = S.r * 0.5 + 4; o.x = S.x + Math.sin(a) * r; o.z = S.z + Math.cos(a) * r; o.y = W.heightAt(o.x, o.z); setTimeout(() => { if (!o.carry && !o.drop) lift(o, S); }, i * 280); }); },
+    send(S) { let b = null, m = 1e9; for (const h of herds) { const l = Math.hypot(h.x - S.x, h.z - S.z); if (l < m) { m = l; b = h; } } if (!b) return; b.list.forEach((o, i) => { if (o.carry || o.drop) return; const a = i / b.list.length * 6.28, r = S.R * 0.5 + 3; o.x = S.x + Math.sin(a) * r; o.z = S.z + Math.cos(a) * r; o.y = W.heightAt(o.x, o.z); setTimeout(() => { if (!o.carry && !o.drop) lift(o, S); }, i * 280); }); },
   };
   return api;
 }
