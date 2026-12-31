@@ -8,7 +8,7 @@ import { Parts, canvasTex } from './mesh.js';
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), rnd = (k = 1) => (Math.random() * 2 - 1) * k, ease = (r, dt) => 1 - Math.exp(-r * dt);
 export const wrap = (a) => a - 6.283185 * Math.round(a / 6.283185);
 export const LEN = 2.55, BALL = { y: 0.92, z: -2.78 };        // axle to coupler; where the ball sits on the truck
-const CG = 0.25, HW = 0.95, HC = 1.05, M = 900, I = 1150, TM = 4300, TI = 9500, FOLD = 1.32, LEAN = 0.4, R = 0.41;
+const STD = { LEN, BALL, CG: 0.25, HW: 0.95, HC: 1.05, M: 900, I: 1150 }, TM = 4300, TI = 9500, FOLD = 1.32, LEAN = 0.4, R = 0.41;
 
 // ---------------------------------------------------------------- what it looks like
 export function buildTrailer(mat) {
@@ -43,7 +43,9 @@ export function buildTrailer(mat) {
 }
 
 // ---------------------------------------------------------------- how it drives
-export function createTrailer({ T, ground, collide, surf, on = {} }) {
+// (size: another trailer, with numbers of its own: boats.js has a longer one)
+export function createTrailer({ T, ground, collide, surf, on = {}, size = {} }) {
+  let { LEN, BALL, CG, HW, HC, M, I } = { ...STD, ...size }; const weigh = (m, i) => { M = m; I = i; };
   const b = { x: 0, z: 0, y: 0, yaw: 0, vx: 0, vz: 0, w: 0, vy: 0, pitch: 0, roll: 0, rv: 0, spin: 0, legs: 1, over: false, slip: 0, fold: 0, held: false, stretch: 0, load: 1, fly: null, knock: 0 }, hits = [], H = { x: 0, y: 0, z: 0, ox: 0, oz: 0 };
   // the ball on the back of the truck, as it stands now
   function ball(d) { const lx = 0, ly = BALL.y, lz = BALL.z, sy = Math.sin(d.yaw), cy = Math.cos(d.yaw), sp = Math.sin(d.pitch), cp = Math.cos(d.pitch), sr = Math.sin(d.roll), cr = Math.cos(d.roll), x = lx * cr - ly * sr, y1 = lx * sr + ly * cr, z = -y1 * sp + lz * cp; H.ox = x * cy + z * sy; H.oz = -x * sy + z * cy; H.x = d.x + H.ox; H.z = d.z + H.oz; H.y = d.y + y1 * cp + lz * sp; return H; }
@@ -94,5 +96,5 @@ export function createTrailer({ T, ground, collide, surf, on = {} }) {
   function toss(vx, vy, vz) { b.fly = { p: rnd(4) + 3, r: rnd(5), y: rnd(3), t: 0 }; b.vx = vx; b.vy = vy; b.vz = vz; }
   function tumble(h, G) { const f = b.fly; f.t += h; if (f.free !== false) { b.vy -= G * h; b.x += b.vx * h; b.y += b.vy * h; b.z += b.vz * h; } b.pitch += f.p * h; b.roll += f.r * h; b.yaw += f.y * h; const g = ground(b.x, b.z); if (f.free !== false && b.y < g + 0.5 && b.vy < 0) { on.hit?.(-b.vy); if (b.vy < -5 && !f.bounced) { f.bounced = true; b.y = g + 0.5; b.vy *= -0.32; b.vx *= 0.55; b.vz *= 0.55; f.p *= 0.6; return; } b.fly = null; b.y = g + 0.2; b.vy = 0; b.pitch = 0; b.roll = Math.random() < 0.5 ? 1.5 : -1.5; b.rv = 0; b.over = true; } }
   const right = () => { b.risk = b.shoved = 0; b.roll = b.rv = b.pitch = b.vy = 0; b.over = false; b.fly = null; b.y = ground(b.x, b.z); b.w = 0; };
-  return { b, H, ball, tip, set, behind, step, toss, right };
+  return { b, H, ball, tip, set, behind, step, toss, right, weigh };
 }

@@ -20,6 +20,7 @@ import { taken } from './sites.js';
 import { planHouse, windowBoxes, doorBoxes } from './houses.js';
 import * as HOOD from './hood.js';
 import * as BUN from './bunplan.js';
+import * as JOB from './jobplan.js';
 import { buildHoodView, cut, holes, roads } from './hoodview.js';
 import * as COUNTY from './county.js';
 import { atHome, inGrounds, junctions, measure, road as ROAD } from './roads.js';
@@ -29,7 +30,7 @@ export const SURF_NAMES = ['grass', 'dirt', 'mud', 'concrete', 'street', 'puddle
 export { ARENA, VALLEY, HOOD, RACE, COUNTY, inGrounds, atHome, measure };
 export const areaOf = (z, x = 0) => (inGrounds(x, z) ? 'grounds' : COUNTY.inCounty(x, z) ? 'county' : RACE.inRace(x, z) ? 'race' : ARENA.inArena(x, z) ? ARENA.placeOf(x, z) : z < NORTH.z0 ? 'valley' : areaN(z));
 // where RESET puts you: the start of whichever area you are in
-export const startOf = (z, x = 0) => (inGrounds(x, z) && (x > GROUNDS.AT.x - GROUNDS.HX ? GROUNDS.START : GROUNDS.GATE)) || (COUNTY.inCounty(x, z) && onRoad(x, z)) || (RACE.inRace(x, z) && RACE.starts.start) || (z > 45 && !ARENA.inArena(x, z) && HOOD.start(x)) || (nearBig(x, z) && bigAt(x, z) && bigStart) || starts[areaOf(z, x)] || VALLEY.starts[areaOf(z, x)] || ARENA.starts[areaOf(z, x)] || L.start;
+export const startOf = (z, x = 0) => (JOB.inLot(x, z, 6) && { ...JOB.HITCH, speed: 0 }) || (inGrounds(x, z) && (x > GROUNDS.AT.x - GROUNDS.HX ? GROUNDS.START : GROUNDS.GATE)) || (COUNTY.inCounty(x, z) && onRoad(x, z)) || (RACE.inRace(x, z) && RACE.starts.start) || (z > 45 && !ARENA.inArena(x, z) && HOOD.start(x)) || (nearBig(x, z) && bigAt(x, z) && bigStart) || starts[areaOf(z, x)] || VALLEY.starts[areaOf(z, x)] || ARENA.starts[areaOf(z, x)] || L.start;
 
 // the nearest bit of road, on the right-hand side of it, facing the way that is nearer home
 export function onRoad(x, z) { let b = null, m = 1e9; for (const r of Object.values(ROAD)) if (r.kind === 'road') for (const p of r.p) { const q = (p.x - x) ** 2 + (p.z - z) ** 2; if (q < m) { m = q; b = p; } } const s = (6 - b.x) * b.tx + (25.7 - b.z) * b.tz >= 0 ? 1 : -1; return { x: b.x - b.tz * s * 2, z: b.z + b.tx * s * 2, yaw: Math.atan2(b.tx * s, b.tz * s) }; }
@@ -164,7 +165,7 @@ for (const cx of nearHouses) drives.push({ x0: cx + 2.2, x1: cx + 6.2, z0: 8.0, 
 for (const cx of farHouses) drives.push({ x0: cx + 2.2, x1: cx + 6.2, z0: L.curbF, z1: 44 });
 
 export function surfAt(x, z) { if (spill.surf) { const s = spill.surf(x, z); if (s > 0) return s; }
-  if (!atHome(x, z)) { if (x < -160 && z > 25) { const s = BUN.surf(x, z); if (s >= 0) return s; } const q = COUNTY.near(x, z); if (q.d < 0) { if (!q.r.drape) return COUNTY.surfOf[q.r.kind]; const w = CREEK.surf(x, z); return w === 8 ? 8 : COUNTY.surfOf[q.r.kind]; } if (CREEK.deck(x, z)) return 6; { const w = CREEK.surf(x, z); if (w >= 0) return w; } if (inGrounds(x, z)) return GROUNDS.surfG(x, z); if (COUNTY.inCounty(x, z)) return COUNTY.surfC(x, z); }
+  if (!atHome(x, z)) { { const s = JOB.surf(x, z); if (s >= 0) return s; } if (x < -160 && z > 25) { const s = BUN.surf(x, z); if (s >= 0) return s; } const q = COUNTY.near(x, z); if (q.d < 0) { if (!q.r.drape) return COUNTY.surfOf[q.r.kind]; const w = CREEK.surf(x, z); return w === 8 ? 8 : COUNTY.surfOf[q.r.kind]; } if (CREEK.deck(x, z)) return 6; { const w = CREEK.surf(x, z); if (w >= 0) return w; } if (inGrounds(x, z)) return GROUNDS.surfG(x, z); if (COUNTY.inCounty(x, z)) return COUNTY.surfC(x, z); }
   if (RACE.inRace(x, z)) return RACE.surfR(x, z);
   if (z < NORTH.z0) return ARENA.inArena(x, z) ? ARENA.surfA(x, z) : VALLEY.surfV(x, z);
   if (z < NORTH.z1) { if (CREEK.deck(x, z)) return 6; const s = surfN(x, z); return s !== 8 && pondWet(x, z) > 0.06 ? 8 : s; }          // (under the beavers' pond it is all creek)
@@ -194,7 +195,7 @@ function jumpProfile(u) {
 export { CREEK };
 // (over = without the planks: what is under the dock and the little bridge)
 export function heightAt(x, z) { const o = CREEK.deck(x, z), h = lieOf(x, z); return o ? Math.max(h, CREEK.deckY(o, x, z)) : h; }
-export function lieOf(x, z) { return atHome(x, z) ? lieAt(x, z) : COUNTY.top(x, z, inGrounds(x, z) ? GROUNDS.heightG(x, z) : COUNTY.inCounty(x, z) ? COUNTY.heightC(x, z) : lieAt(x, z)); }
+export function lieOf(x, z) { return atHome(x, z) ? lieAt(x, z) : JOB.launch(x, z, COUNTY.top(x, z, inGrounds(x, z) ? GROUNDS.heightG(x, z) : COUNTY.inCounty(x, z) ? COUNTY.heightC(x, z) : lieAt(x, z))); }
 function lieAt(x, z) {
   if (RACE.inRace(x, z)) return RACE.heightR(x, z);
   if (z < NORTH.z0) return ARENA.inArena(x, z) ? ARENA.heightA(x, z) : VALLEY.heightV(x, z);
@@ -443,7 +444,7 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
   COUNTY.init({ circle: circleCollider, box: boxCollider }); for (const t of COUNTY.trees) t.col.tree = t;
   RACE.init({ circle: circleCollider, box: boxCollider });
   // nothing grows in the creek, on the corn or under the water tower
-  for (const [l, m] of [[COUNTY.trees, 2.4], [COUNTY.rocks, 1.2], [COUNTY.rails, 1], [GROUNDS.trees, 2.2], [GROUNDS.rocks, 1.2], [GROUNDS.bushes, 0.8], [RACE.trees, 0.9]]) for (let i = l.length; i--;) { const t = l[i]; if (CREEK.clears(t.x, t.z, m) && !taken(t.x, t.z)) continue; if (t.col) dropCollider(t.col); l.splice(i, 1); }
+  for (const [l, m] of [[COUNTY.trees, 2.4], [COUNTY.rocks, 1.2], [COUNTY.rails, 1], [GROUNDS.trees, 2.2], [GROUNDS.rocks, 1.2], [GROUNDS.bushes, 0.8], [RACE.trees, 0.9]]) for (let i = l.length; i--;) { const t = l[i]; if (CREEK.clears(t.x, t.z, m) && !taken(t.x, t.z) && !JOB.taken(t.x, t.z, 1)) continue; if (t.col) dropCollider(t.col); l.splice(i, 1); }
   for (const c of RACE.cones) prop('cone', c.x, c.z, 0, { cone: c });
 
   // (baked into the street with everything else, but each still knows its own corners, so the tank can knock it over: timber.js)
@@ -556,6 +557,7 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
         vec2 c = floor(gl_FragCoord.xy); if (fract((c.x + c.y * 2.0) / 4.0) < k * 1.0 || (k > 0.6 && mod(c.x + c.y, 2.0) < 1.0)) discard; }`)
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vec3(leaf * 1.06, leaf, leaf * 0.85);');
   };
+  home(JOB.BAKERY.house);          // (last, so that it changes nothing about how the rest came out)
   out.canopyFade = fade; out.gust = fade.uGust.value; out.puddles = pmat; out.leafMat = cmat; out.mat = mat;
   // squashing them, and standing them up again
   out.squash = (dt, x, z, far) => { for (const s of softs) { s.mesh.visible = Math.hypot(s.x - x, s.z - z) < far; if (!s.flat || s.k <= 0.1) continue; s.k = Math.max(0.1, s.k - dt * 7); s.mesh.scale.y = s.k; if (s.water) s.water.visible = false; } };

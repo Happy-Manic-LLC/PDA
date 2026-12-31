@@ -14,7 +14,7 @@ export function buildCam(T, canopyFade) {
   const c = { mode: 'A', show: null, yaw: 0, pitch: 0, x: 0, y: 0, z: 0, fixed: null, sway: 0, roll: 0, bank: 0, fast: 0, jolt: 0, joltV: 0, shake: 0, boost: 0, blend: 1, look: 0, aim: null, gun: null, back: false, over: null, lift: 0, seat: null, hold: 0, turnV: 0 };          // (seat = puts the eye where the driver's is, in the trucks; hold = a donut: the chase camera keeps looking the way it was)
            // (back: you are holding the look-back button; look = how far round the camera has got)
   const eye = new THREE.Vector3(), at = new THREE.Vector3(), up = new THREE.Vector3(), eye0 = new THREE.Vector3(), fov0 = { v: 60 }, q0 = new THREE.Quaternion(), hits = [];
-  let near = 1, time = 0;
+  let near = 1, time = 0, high = 0, hb = 7;
   // looking around (look.js): how far you have turned it, how far up, and how far away it is. Let go and it waits, then swings back if you are moving
   const orb = { yaw: 0, pitch: 0, zoom: 1, z: 1, idle: 0, k: 0, held: false, back: 0 }, WAIT = 1.5, HEAD = 2.1; c.orb = orb;
   function around(v, d, dt) {
@@ -59,6 +59,8 @@ export function buildCam(T, canopyFade) {
       // under THE BOTTLENECK's bridge: it ducks below the beams as you do, and comes up again beyond the railing
       { const { s, q } = onBridge(eye.x, eye.z), deck = Math.abs(s - BR.sx) < BR.half + 3 && Math.abs(q) < BR.hw + 11 ? rampH(s) : 0; if (deck > c.y + 2.5) { const w = clamp((BR.hw + 11 - Math.abs(q)) / 9.5, 0, 1) * clamp((BR.half + 3 - Math.abs(s - BR.sx)) / 3, 0, 1), roof = Math.max(heightAt(eye.x, eye.z) + 0.9, deck - 1.5); eye.y -= Math.max(0, eye.y - roof) * w * w * (3 - 2 * w); } }
       const look = (big ? 3 + c.fast * 3 : 1.5 + c.fast * 1.2) * (1 - orb.k); at.set(c.x + fx * look, c.y + (big ? 1.95 : 0.42) + jy * 0.6, c.z + fz * look); up.set(0, 1, 0);
+      // backing a trailer up: from high above, a little behind the far end of it, so you can see where it is going
+      if (c.high) hb = c.high.back; high += ((c.high && orb.k < 0.5 ? 1 : 0) - high) * ease(c.high ? 3.2 : 2.6, dt); if (high < 0.002) high = 0; if (high) { const k = high * high * (3 - 2 * high), sx = Math.sin(d.yaw), sz = Math.cos(d.yaw), up1 = tall ? 19 : 16.5; eye.x = lerp(eye.x, c.x - sx * (hb + 6), k); eye.y = lerp(eye.y, Math.max(heightAt(c.x, c.z), c.y) + up1, k); eye.z = lerp(eye.z, c.z - sz * (hb + 6), k); at.x = lerp(at.x, c.x - sx * (hb - 1.6), k); at.y = lerp(at.y, c.y, k); at.z = lerp(at.z, c.z - sz * (hb - 1.6), k); }
       // (the tank: over its roof and well down the road, so there is something to aim at)
       if (tank && orb.k < 1) { const x1 = at.x, y1 = at.y, z1 = at.z, far = 26, p = c.aim ? c.aim.pitch * (1 - round) : 0; at.set(c.x + fx * far, eye.y - (h - 1.3) * 0.98 + Math.tan(p) * (far + dist) + jy * 0.6, c.z + fz * far); eye.y = Math.max(heightAt(eye.x, eye.z) + 0.9, eye.y - Math.max(0, p) * 6 * (1 - orb.k)); at.x = lerp(at.x, x1, orb.k); at.y = lerp(at.y, y1, orb.k); at.z = lerp(at.z, z1, orb.k); }
       cam.fov = (A.fov + (c.fast * 7 + c.boost * 11 + d.burst * 5) * T.cam.pull) * (tall ? 1.14 : 1);

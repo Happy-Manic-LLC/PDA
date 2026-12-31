@@ -21,6 +21,8 @@ const DEF = {
   backE: { w: 4.3, kind: 'road', p: [[158, 100.7, -0.12], [170, 100.7, 0], [194, 100.7, 0]] }, backW: { w: 4.3, kind: 'road', p: [[-158, 100.7, -0.12], [-170, 100.7, 0], [-193, 100.7, 0]] },
   service: { w: 3.4, kind: 'gravel', drape: true, p: [[150, 64], [194, 64], [236, 64]] },
   access: { w: 2.7, kind: 'dirt', drape: true, p: [[-180, 25.7], [-181, 5], [-176, -14], [-165, -28], [-150, -39], [-120, -42], [-90, -44], [-68, -56]] },
+  // round to WE LAUNCH BOATS, on the far side of the lake (jobplan.js)
+  launch: { w: 3.1, kind: 'gravel', drape: true, p: [[177, 156], [188, 166], [200, 173.5], [213, 177]] },
   // up to the wind turbines, and along the ridge both ways
   ridge: { w: 2.9, kind: 'gravel', drape: true, p: [[-163, -399], [-173, -410], [-170, -424], [-154, -435], [-134, -439], [-114, -436]] }, ridgeW: { w: 2.9, kind: 'gravel', drape: true, p: [[-172, -412], [-184, -425], [-204, -429], [-226, -418], [-246, -402]] },
 };

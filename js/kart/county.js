@@ -10,6 +10,7 @@ import { F, inRace } from './raceway.js';
 import { carve, shore } from './creek.js';
 import { ridgeAt, corn, pasture, taken } from './sites.js';
 import { flat, inLot } from './bunplan.js';
+import * as JOB from './jobplan.js';
 import { near, off, cut, top, atHome, inGrounds, HOME, PG, junctions } from './roads.js';
 
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), sst = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, lerp = (a, b, t) => a + (b - a) * t;
@@ -41,7 +42,7 @@ function lie(x, z) {
   const r = riverOff(x, z); if (r < 46) { const w = waterAt(z); h = lerp(w - 1.1, h, sst(WIDE - 2, WIDE + (h - w > 5 ? 9 : 22), r)); }
   return h;
 }
-export const land = (x, z) => carve(x, z, cut(x, z, flat(x, z, lie(x, z)))), heightC = (x, z) => land(x, z);
+export const land = (x, z) => carve(x, z, JOB.under(x, z, cut(x, z, JOB.flat(x, z, flat(x, z, lie(x, z)))))), heightC = (x, z) => land(x, z);
 // fields: corner to corner, and which way they are ploughed
 // (the first is grass, for the cows. The last two are the corn: corn.js)
 export const fields = [{ ...pasture, c: '#7d9440', a: 0, grass: true }, { x0: -212, z0: -326, x1: -156, z1: -256, c: '#b98f58', a: 1.2 }, { x0: -330, z0: -296, x1: -268, z1: -206, c: '#c9c56e', a: 0.1, crop: 1 }, { x0: 82, z0: -132, x1: 172, z1: -52, c: '#8fae4e', a: 1.4, crop: 1 }, ...corn.map((f) => ({ ...f, c: '#8a6a42', a: 0, corn: true }))];
@@ -54,7 +55,7 @@ export { near, off, top };
 // ---------------------------------------------------------------- the edges of the world: the river, the cliffs, the hedge and the hills
 export function edge(x, z, r, out) {
   const push = (nx, nz, depth, kind) => out.push({ nx, nz, depth, kind, edge: true });
-  if (z > HEDGE - r - 1 && x < PG.west + 20) push(0, -1, z + r + 1 - HEDGE, 'thicket');
+  if (z > HEDGE - r - 1 && x < 204) push(0, -1, z + r + 1 - HEDGE, 'thicket'); else if (z > HEDGE && x < 207 + r && x >= 204) push(1, 0, 207 + r - x, 'thicket');          // (it stops at the gravel lot of WE LAUNCH BOATS)
   if (x < V.x0 && z < CLIFF + r) push(0, 1, CLIFF + r - z, 'rock');
   if (x < -225) { const d = riverOff(x, z), want = WIDE - 1.5 + r; if (d < want) { const e = 0.5, gx = riverOff(x + e, z) - riverOff(x - e, z), gz = riverOff(x, z + e) - riverOff(x, z - e), l = Math.hypot(gx, gz) || 1, s = gx >= -0.001 ? 1 : -1; push(gx / l * s, gz / l * s, want - d, 'thicket'); } }
   // north of the proving grounds: the thicket at the far right of the ridge. (Behind the stadium it is on your left, coming the other way)

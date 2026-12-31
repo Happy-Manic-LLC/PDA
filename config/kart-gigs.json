@@ -1,5 +1,6 @@
 {
   "_help": [
+    "The three odd jobs (js/kart/jobs.js) are kinds with a job: cake, demo or boat. business = who hires you, pay = what the clipboard says, damage = what each thing costs you, first = where to go, fitted = what is said when the gear goes on. cake: each = a tier, all = for all five, sponsor = the wheelie. demo: site (shed, garage, pool, duplex), goal = how much has to be gone, fail = how little may be left of the rest. boat: way (launch, fetch), lot = the part of the pay for a boat that went in by land. mix = how often each sort turns up beside the others. Never the same sort three times running.",
     "The delivery jobs of the go-kart test (js/kart/gigs.js). Edit this file and refresh the page; adding a job never needs a code change.",
     "A job in kinds: id (its own name), title (what the pager says), food (bag, bucket, shake or tray), order (what was ordered, as the clipboard has it), pay in dollars, spill (1 = the usual, 2 = twice as easily), stops (how many houses, 1 if left out), to (near, far, any or stadium), weight (how often it turns up beside the others, 1 = the usual).",
     "Also: bounce (any landing harder than this ruins it, for a milkshake), storm: true (only while a tornado is on the ground, and the pay is multiplied by times), stars (only for somebody whose average is at least that much), notes (what the customer writes).",
@@ -19,8 +20,17 @@
     { "id": "snacks", "title": "STADIUM SNACKS", "food": "tray", "order": "2 hot dogs, for the stands", "pay": 30, "spill": 0.9, "to": "stadium", "weight": 0.8,
       "notes": ["Row 7. I am the one waving. We are all waving.", "Throw it. Security already said no.", "I cannot leave my seat. I am stuck to it."] },
     { "id": "storm", "title": "STORM ORDER", "food": "bag", "order": "whatever is still warm", "pay": 20, "times": 3, "spill": 1, "to": "any", "storm": true, "weight": 1,
-      "notes": ["PLEASE HURRY."] }
+      "notes": ["PLEASE HURRY."] },
+    {"id": "cake", "title": "FIVE-TIER WEDDING CAKE", "job": "cake", "business": "TIERS OF JOY", "food": "cake", "order": "1 cake, 5 tiers, 1 couple on top (plastic)", "pay": 125, "each": 15, "all": 50, "weight": 1, "first": "THE PINK BAKERY BEHIND THE SOGGY BUN", "fitted": ["FIVE TIERS", "DRIVE LIKE YOU ARE WEARING IT"], "lost": ["NOBODY COUNTS TIERS. THEY WILL COUNT TIERS", "IT WAS THE LEMON ONE", "SOMETHING BEHIND YOU IS VERY HAPPY", "IT SLID LIKE IT WANTED TO"], "sponsor": {"share": 0.4, "pay": 100, "by": "MONSTER WEDDINGS MAGAZINE", "notes": ["Sponsored: DO ONE WHEELIE ON THE WAY. The couple does not know about this.", "We need a picture. DO ONE WHEELIE ON THE WAY, $100. The couple does not know about this. Do not tell the couple."]}, "damage": {"reset": 5, "chair": 6, "table": 40, "arch": 25}, "by": ["THE MOTHER OF THE BRIDE", "THE OTHER MOTHER", "THE BEST MAN (SECOND CHOICE)", "THE BRIDE", "THE GROOM, SWEATING"], "notes": ["It took nine days to bake. No pressure. Nine days.", "Please do not let my sister see the back of it.", "They have been engaged for eleven years. The cake must arrive before they think.", "If a tier falls off, do not tell me which one. I will know.", "The last driver put it on the seat. With the belt on. Do not be the last driver."]},
+    {"id": "shed", "title": "BACKYARD SHED", "job": "demo", "business": "MOSTLY GONE", "food": "ball", "goal": 0.9, "fail": 0.4, "damage": {"reset": 5, "gnome": 8, "keep": 0}, "fitted": ["ONE BALL. ONE CHAIN.", "IT IS UP. ONE BUTTON LETS IT DOWN"], "first": "THE YARD WITH THE HUT, BESIDE THE BAKERY", "site": "shed", "order": "1 shed. The fence and the gnome stay", "pay": 25, "weight": 1, "by": ["THE HOUSE WITH NO SHED (SOON)", "NOT THE GNOME"], "notes": ["The shed goes. The gnome has seen enough and stays.", "There is something living in it. I would like it to live somewhere else.", "I lost the key in 1994. This is easier."]},
+    {"id": "garage", "title": "ATTACHED GARAGE", "job": "demo", "business": "MOSTLY GONE", "food": "ball", "goal": 0.9, "fail": 0.4, "damage": {"reset": 5, "gnome": 8, "keep": 0}, "fitted": ["ONE BALL. ONE CHAIN.", "IT IS UP. ONE BUTTON LETS IT DOWN"], "first": "THE YARD WITH THE HUT, BESIDE THE BAKERY", "site": "garage", "order": "1 garage. The house stays. Read that again", "pay": 45, "weight": 1, "by": ["TWO CARS, NO GARAGE", "THE HOUSE NEXT TO THE GARAGE"], "notes": ["The garage is attached. I am attached to the house. You see how this works.", "We never put a car in it. We put everything else in it.", "The orange part. Only the orange part. I bought extra paint."]},
+    {"id": "pool", "title": "SWIMMING POOL", "job": "demo", "business": "MOSTLY GONE", "food": "ball", "goal": 0.9, "fail": 0.4, "damage": {"reset": 5, "gnome": 8, "keep": 0}, "fitted": ["ONE BALL. ONE CHAIN.", "IT IS UP. ONE BUTTON LETS IT DOWN"], "first": "THE YARD WITH THE HUT, BESIDE THE BAKERY", "site": "pool", "order": "1 above-ground pool, full", "pay": 40, "weight": 0.9, "by": ["WET FEET", "THE LIFEGUARD (UNPAID)"], "notes": ["It is full. We could not find the plug. There is no plug.", "The furniture stays. The furniture likes it here.", "My cousin is a strong swimmer but please check first."]},
+    {"id": "duplex", "title": "HALF A DUPLEX", "job": "demo", "business": "MOSTLY GONE", "food": "ball", "goal": 0.9, "fail": 0.4, "damage": {"reset": 5, "gnome": 8, "keep": 0}, "fitted": ["ONE BALL. ONE CHAIN.", "IT IS UP. ONE BUTTON LETS IT DOWN"], "first": "THE YARD WITH THE HUT, BESIDE THE BAKERY", "site": "duplex", "order": "0.5 duplex", "pay": 80, "weight": 0.9, "by": ["THE LEFT HALF", "UNIT A"], "notes": ["Please be extremely careful. We are keeping the other half."], "signs": ["HELLO", "CAREFUL|PLEASE", "THAT WAS|MY WALL", "I LIVE|HERE", "I AM STILL|IN HERE", "TELL MY|MOTHER"]},
+    {"id": "launch", "title": "LAUNCH IT", "job": "boat", "business": "WE LAUNCH BOATS", "food": "boat", "damage": {"reset": 5, "tow": 20, "lot": 0.5, "car": 15}, "first": "THE GRAVEL LOT ON THE FAR SIDE OF THE LAKE", "way": "launch", "order": "1 boat, dry. Make it wet", "pay": 40, "weight": 1, "fitted": ["ONE BOAT. ONE TRAILER.", "DOWN THE RAMP BACKWARDS. YES. BACKWARDS"], "by": ["CAPTAIN (SELF-APPOINTED)", "THE DOCK", "A MAN WITH A HAT. JUST THE HAT WRITES"], "notes": ["Backwards down the ramp until it floats. Then you brake. Then it is my problem.", "It has a name. The name is not important. It is on the back. Look at it.", "Do not get in the boat. You are not a boat person."]},
+    {"id": "fetch", "title": "BRING IT BACK", "job": "boat", "business": "WE LAUNCH BOATS", "food": "boat", "damage": {"reset": 5, "tow": 20, "lot": 0.5, "car": 15}, "first": "THE GRAVEL LOT ON THE FAR SIDE OF THE LAKE", "way": "fetch", "order": "1 boat, wet. Make it dry", "pay": 45, "weight": 1, "fitted": ["ONE EMPTY TRAILER", "PUT IT UNDER THE BOAT. SLOWLY"], "by": ["OUT OF GAS", "STILL ON THE LAKE"], "notes": ["I am out here. I am waving. I have been waving since the morning.", "Back it under me. I will know when. I will make a noise.", "Slowly on the way out. I have a glass of something."]}
   ],
+  "mix": { "food": 3, "cake": 1.1, "demo": 1.3, "boat": 1.2 },
+  "costs": { "reset": "STOOD YOU BACK UP", "chairs": "CHAIRS", "table": "THE TABLE", "arch": "THE FLOWER ARCH", "gnome": "THE GNOME", "keep": "THE PART WE LIKED", "tow": "THE TOW CABLE", "lot": "LAUNCHED IN THE LOT", "car": "A PARKED CAR" },
   "big": { "from": 4.4, "after": 3, "share": 0.45, "title": "DOUBLE", "pay": 1.7, "spill": 1.2 },
   "nervous": [
     "I read about you. Please aim for the porch. Please.",
@@ -48,7 +58,24 @@
     "driveby": ["It landed on the porch and you never even slowed down. I have watched it in my head nine times.", "I opened the door and dinner was already there. I believe in things now."],
     "mat": ["Dead center on the mat. I am having it framed. The mat.", "Right on the mat. I stood there a while."],
     "chair": ["The house is gone. The burger was good. Four walls, five stars.", "I ate it in the chair. There is a lovely view now."],
-    "stands": ["Caught it with one hand. The other one is still waving.", "The whole row stood up. Then the whole row asked for a bite."]
+    "stands": ["Caught it with one hand. The other one is still waving.", "The whole row stood up. Then the whole row asked for a bite."],
+    "demo5": ["The part I wanted gone is gone. The part I wanted is not. I did not know that was possible.", "Clean edge. You could eat off that edge. I did.", "The neighbor waved. It was a nice wave this time."],
+    "demo3": ["Most of what I wanted gone is gone. Some of what I wanted is also gone.", "There is a draft now. The draft is a living room.", "I asked for less house. I got less house."],
+    "demo1": ["I pointed at it. I painted it orange. I do not know what else I could have done.", "They took the wrong part very quickly.", "It is outside now. All of it. We are outside."],
+    "demognome": ["The gnome is gone. The gnome was the point.", "Good work on the shed. I am not ready to talk about the gnome."],
+    "boat5": ["It is wet and it is not mine to worry about any more.", "Smooth. I did not spill. I had a full glass and I did not spill.", "You backed up like somebody who has backed up before."],
+    "boat3": ["The boat is fine. I am told the boat is fine.", "It got there. So did several other things.", "I have seen it done faster. I have seen it done drier."],
+    "boat1": ["I wanted a boat in the water. I did not want a truck in the water. I was not clear enough.", "The fish have asked who that was."],
+    "boatlot": ["It has gravel in it now. It did not have gravel in it before.", "You pushed it. With the truck. Across the lot. It went in, so I am paying. Some."],
+    "boatfly": ["I looked up and there was my boat.", "It went over the truck. It cleared the truck. I am angry, and I am also clapping."],
+    "boatlost": ["I waved. I waved for a very long time. I live out here now."],
+    "quit": ["They stopped halfway. I also stopped halfway, once. It was my marriage.", "The truck left. The job did not.", "I waited. I waved. I sat down."],
+    "cake5": ["Five tiers. I counted them twice and then I hugged the truck.", "It arrived whole. The bride cried. The groom cried. The truck idled.", "Perfect cake. The truck was also invited. It had two plates."],
+    "cake3": ["Most of a cake for most of a wedding.", "We told everybody it is a modern cake.", "The missing tiers are in our prayers."],
+    "cake1": ["It is more of a biscuit now. They are still married.", "One of the uncles went out to look for the rest. He is not back.", "We cut it very, very small."],
+    "cake0": ["They sent the couple. Only the couple. It is plastic. It is on the table. We all looked at it.", "There was no cake. There was a small plastic man looking at me.", "One dollar. I paid one dollar for this. It was fair."],
+    "cakechairs": ["The cake was lovely. My aunt was in one of those chairs.", "Good cake. We are all standing up now."],
+    "cakewreck": ["The cake is on the table. The table is in the hedge.", "I have been to louder weddings. I have not been to flatter ones."]
   },
   "garble": ["KRRSH. WELCOME TO SOGG... KZZT... BUN.", "BZZRT. HI. WHAT. KRRSH.", "KSSH. IS THIS ON. IT IS. OH NO.", "FZZT. TAKE YOUR TI... KRRK... HURRY."],
   "skipped": ["YOU DID NOT ORDER. THAT IS FINE. NOBODY READS THE BOARD.", "THERE WAS A BOARD. I GUESSED FOR YOU."],
@@ -62,10 +89,14 @@
     "down": ["IT IS ON YOU NOW! THE WHOLE THING! WEAR IT!", "FINE! FINE! WE WILL CALL IT A PATIO!"],
     "flat": ["WE ARE STILL OPEN! WHO SAID WE WERE NOT OPEN!"]
   },
+  "boats": { "fishing": "NO REFUNDS", "pontoon": "MEDIUM RARE", "cruiser": "NOT THE PROBLEM" },
+  "boatlines": { "fishing": "A SMALL ONE. NO EXCUSES", "pontoon": "THE BARBECUE IS LIT. DO NOT ASK", "cruiser": "IT DOES NOT FIT. IT NEVER FIT" },
   "dares": [
     { "id": "awning", "text": "DELIVER WITHOUT TOUCHING THE AWNING", "pay": 25 },
     { "id": "mat", "text": "PERFECT DOORMAT TOSS", "pay": 25 },
-    { "id": "driveby", "text": "DRIVE-BY DINNER", "pay": 40 }
+    { "id": "driveby", "text": "DRIVE-BY DINNER", "pay": 40 },
+    { "id": "drylaunch", "text": "LAUNCH A BOAT WITHOUT USING THE WATER", "pay": 50 },
+    { "id": "firsttry", "text": "PARK IT ON THE FIRST TRY", "pay": 30 }
   ],
   "shop": {
     "horn": { "name": "HORN", "items": [ { "id": "train", "name": "OFF A TRAIN", "price": 0 }, { "id": "clown", "name": "SMALL CAR, BIG FEELINGS", "price": 25 }, { "id": "cow", "name": "UPSET COW", "price": 60 }, { "id": "icecream", "name": "ICE CREAM TRUCK, TIRED", "price": 90 }, { "id": "trombone", "name": "SAD TROMBONE", "price": 140 } ] },

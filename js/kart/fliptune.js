@@ -7,7 +7,7 @@ const POWER = [['hp', 600, 2500, 'Horsepower', 10], ['torque', 800, 3000, 'Torqu
 const DRIVE = [ ['topSpeed', 6, 40, 'Top speed (m/s)', 0.1], ['brake', 3, 30, 'Brakes', 0.1], ['lock', 0.2, 0.8, 'Front steering lock'], ['rearSteer', 0, 1.6, 'Rear steering'], ['tip', 0, 2.5, 'Tips over in turns'], ['wheelie', 0, 2, 'Wheelies: how high'], ['wheelieDelay', 0, 3, 'Wheelie delay (s)', 0.05], ['wheelieLift', 0.2, 5, 'Wheelie lift speed', 0.05], ['wheelieNitro', 0, 2, 'Wheelie: nitro adds'], ['air', 0, 3, 'Tipping in the air'], ['flips', 0, 2, 'Flips and rolls', 0.05], ['gravity', 6, 30, 'Gravity', 0.1], ['nitro', 0, 4, 'Nitro power'], ['nitroSpeed', 0, 1.5, 'Nitro extra top speed'], ['crush', 0, 2, 'Crushes cars (1 = CAP CRUSHER)'], ['wreck', 0, 3, 'Breaks houses (0 = no)'], ['timber', 0, 3, 'Knocks trees down (0 = no)'], ['dirt', 0, 2, 'Dirt off the tyres', 0.05]];
 const VIEW = [['camHeight', 2, 12, 'Camera height', 0.05], ['camDistance', 5, 25, 'Camera distance', 0.1], ['camFov', 35, 90, 'Camera angle', 1], ['camShake', 0, 3, 'Camera shake']];
 
-async function copy(text) {
+export async function copy(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch { /* not over plain http on a phone: the old way */ }
   const t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;left:0;top:0;opacity:0'; document.body.append(t); t.select(); let ok = false; try { ok = document.execCommand('copy'); } catch { /* neither */ } t.remove(); if (!ok) window.prompt('Copy this:', text); return ok;
 }

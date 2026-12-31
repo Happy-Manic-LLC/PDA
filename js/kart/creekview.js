@@ -7,6 +7,7 @@ import * as CR from './creek.js';
 import { CREEK_NAME } from './sites.js';
 import { near, road, LIFT } from './roads.js';
 import * as W from './world.js';
+import { taken } from './jobplan.js';
 
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), rnd = (k = 1) => (Math.random() * 2 - 1) * k;
 
@@ -29,7 +30,7 @@ export function buildCreek(scene, { phone, mat, leafMat, fx, d, breaks, dam }) {
   const place1 = new THREE.Matrix4(), stones = [], reeds = []; const H = (x, z) => W.heightAt(x, z);
   for (const P of [CR.east, CR.west]) P.forEach((p, i) => { if (p.dp < 0.24) for (let k = 0; k < (phone ? 2 : 4); k++) { const o = (R() - 0.5) * 2 * (p.w + 1.8), x = p.x - p.tz * o + R(), z = p.z + p.tx * o + R(); if (near(x, z).d > 0.5) stones.push([x, z, 0.09 + R() * 0.17]); } else if (i % 3 === 0 && p.bk > 3) for (const s of [-1, 1]) if (R() < (p.dp > 0.6 ? 0.9 : 0.35)) for (let k = 0; k < 3; k++) { const o = s * (p.w + 0.1 + R() * 0.8), x = p.x - p.tz * o + rnd2(), z = p.z + p.tx * o + rnd2(); if (near(x, z).d > 1.2) reeds.push([x, z, 0.7 + R() * 0.6]); } });
   function rnd2() { return (R() - 0.5) * 1.4; }
-  for (let k = 0; k < (phone ? 120 : 260); k++) { const a = R() * 6.2832, r = rim(a, -0.6 + R() * 1.6), x = L.x + Math.cos(a) * L.rx * r, z = L.z + Math.sin(a) * L.rz * r; if (CR.deck(x, z, 2.2) || Math.sin(a * 4 + 1) < -0.35 || CR.at(x, z).d < 3) continue; reeds.push([x, z, 0.9 + R() * 0.8]); }
+  for (let k = 0; k < (phone ? 120 : 260); k++) { const a = R() * 6.2832, r = rim(a, -0.6 + R() * 1.6), x = L.x + Math.cos(a) * L.rx * r, z = L.z + Math.sin(a) * L.rz * r; if (CR.deck(x, z, 2.2) || taken(x, z, -2.4) || Math.sin(a * 4 + 1) < -0.35 || CR.at(x, z).d < 3) continue; reeds.push([x, z, 0.9 + R() * 0.8]); }
   const cells = (l, geo, m, fn, shadow) => { const by = new Map(); for (const o of l) { const k = `${Math.floor(o[0] / 70)} ${Math.floor(o[1] / 70)}`; if (!by.has(k)) by.set(k, []); by.get(k).push(o); } for (const q of by.values()) { const im = new THREE.InstancedMesh(geo, m, q.length); q.forEach((o, i) => im.setMatrixAt(i, fn(o))); im.computeBoundingSphere(); im.castShadow = !!shadow; im.receiveShadow = true; root.add(im); hide(im, im.boundingSphere.center.x, im.boundingSphere.center.z, im.boundingSphere.radius).userData.cut = shadow ? 0.55 : 0.4; } };
   const pebble = (() => { const p = new Parts(); p.add(new THREE.DodecahedronGeometry(1, 0), '#a59c8b', [0, 0, 0]); return p.bake(); })();
   cells(stones, pebble, mat, ([x, z, s]) => place(x, H(x, z) + s * 0.2, z, R() * 3, R() * 6, 0, s * 1.3, s * 0.7, s));

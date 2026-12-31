@@ -7,6 +7,7 @@ import { rng } from './mesh.js';
 import { carve } from './creek.js';
 import { inGrounds, PG, off } from './roads.js';
 import { land } from './county.js';
+import { under } from './jobplan.js';
 
 export { inGrounds };
 export const AT = { x: PG.x, z: 0 }, HX = 150, HZ = 120;                       // its middle; half its width and depth, fence to fence
@@ -74,7 +75,7 @@ const bil = (g, x, z) => { const fx = clamp(x - X0, 0, NX - 1.001), fz = clamp(z
 const out = (x, z) => x < X0 || x > X0 + NX - 1 || z < Z0 || z > Z0 + NZ - 1;
 // beyond the fence: the hill climb, the pit and the river, as plain shapes. The tank may go and look: REACH is how far (either way from the middle)
 export const CL = { x: 34, z: -222, h: 46, r: 62 }, QU = { x: 122, z: -196 }, LAKE = { x: 250, z: -330 }, REACH = { x: 246, z: 214 };
-export const farG = (X, z) => { const x = X - AT.x, k = Math.hypot((x - CL.x) / 1.15, z - CL.z), q = Math.hypot((x - QU.x) / 1.3, z - QU.z), l = Math.hypot((x - LAKE.x) / 2.2, z - LAKE.z); const inn = !out(x, z); let h = inn ? bil(H, x, z) : wild(x, z) + roll(x, z); if (k < CL.r) h += CL.h * (1 - sst(4, CL.r, k)) * 0.95; if (q < 56) h = h * sst(40, 56, q) + (7 - 15 * (1 - sst(0, 1, Math.floor(q / 9) * 9 / 40))) * (1 - sst(40, 56, q)); if (l < 60) h *= sst(34, 60, l); if (z < -HZ - 4 && Math.abs(x + 27) < 16) h = Math.min(h, h * 0.25 + 0.15 * (-z - HZ) * 0.35) - 1.4 * sst(14, 7, Math.abs(x + 27)); return inn ? h : carve(X, z, meet(x, z, h)); };
+export const farG = (X, z) => { const x = X - AT.x, k = Math.hypot((x - CL.x) / 1.15, z - CL.z), q = Math.hypot((x - QU.x) / 1.3, z - QU.z), l = Math.hypot((x - LAKE.x) / 2.2, z - LAKE.z); const inn = !out(x, z); let h = inn ? bil(H, x, z) : wild(x, z) + roll(x, z); if (k < CL.r) h += CL.h * (1 - sst(4, CL.r, k)) * 0.95; if (q < 56) h = h * sst(40, 56, q) + (7 - 15 * (1 - sst(0, 1, Math.floor(q / 9) * 9 / 40))) * (1 - sst(40, 56, q)); if (l < 60) h *= sst(34, 60, l); if (z < -HZ - 4 && Math.abs(x + 27) < 16) h = Math.min(h, h * 0.25 + 0.15 * (-z - HZ) * 0.35) - 1.4 * sst(14, 7, Math.abs(x + 27)); return inn ? h : carve(X, z, under(X, z, meet(x, z, h))); };
 // what is drawn out there is a net of four-metre squares, each cut into two triangles: stand on exactly that
 const FX = 256, FZ = 224, FS = 4, FN = FX * 2 / FS + 1; let net = null;
 function onNet(x, z) {

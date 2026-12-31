@@ -91,6 +91,7 @@ export function buildHoodView(scene, { R, mat, far, near, canopy, slab, asphalt,
   for (const [x, z, a] of [[-9.6, 58.4, 0.3], [-2.4, 58.3, -0.4], [-12.2, 63, 1.6], [66, 57, 2.8], [-72, 57.6, 3]]) prop('chair', x, z, a); prop('ball', 48, 70.2, 0); prop('ball', -94, 57, 0);
   hedge(-WIDE, END, WIDE, END + 2); hedge(-WIDE - 1.6, 44.7, -WIDE, S2.curbN - 1); hedge(WIDE, 44.7, WIDE + 1.6, 58.5); hedge(WIDE, 69.5, WIDE + 1.6, S2.curbN - 1); hedge(-WIDE - 1.6, S2.curbF + 1, -WIDE, END); hedge(WIDE, S2.curbF + 1, WIDE + 1.6, END);
   for (let x = -152; x <= 152; x += 19) { const free = (q, far1) => !H.onCross(q, 3) && !H.drives.some((r) => (far1 ? r.z0 === S2.curbF : r.z1 === S2.curbN) && q > r.x0 - 2 && q < r.x1 + 2); if (free(x)) treeAt(near, canopy, x, 95.45, 0.85 + R() * 0.3); if (free(x + 8, true)) treeAt(far, canopy, x + 8, 105.55, 0.85 + R() * 0.3); }
-  for (const [x, z] of [[-107, 70.6], [-64, 57.4], [-21, 70.4], [80, 57.3], [104, 70.7], [22, 117], [24, 131], [34, 122], [44, 133], [142, 116], [146, 130], [-88, 133], [-52, 124], [-148, 80], [-150, 56], [154, 78], [-146, 124]]) treeAt(near, canopy, x, z, 0.95 + R() * 0.4);
+  // (where the odd jobs are done nothing grows: jobplan.js)
+  for (const [x, z] of [[-107, 70.6], [-64, 57.4], [-21, 70.4], [80, 57.3], [104, 70.7], [21, 130], [24, 134], [50, 131], [56, 141], [136.6, 133], [157, 131], [-88, 133], [-68, 128], [-157, 70], [-150, 56], [154, 78], [-141, 135]]) treeAt(near, canopy, x, z, 0.95 + R() * 0.4);
   return out;
 }

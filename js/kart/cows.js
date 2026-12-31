@@ -116,6 +116,9 @@ export function buildCows(scene, { T, d, phone, fx, sound, view, on }) {
     api.aloft = up; mesh.visible = any; if (any) { mesh.instanceMatrix.needsUpdate = true; aA.needsUpdate = true; aB.needsUpdate = true; }
   }
   const api = { herds, cows, mesh, update, moo, up: 0, aloft: 0, last: null,
+    // something good on the ground at p: the nearest few come over for it. And how many have got there
+    feed(p, r) { const l = cows.filter((o) => !o.carry && !o.drop && ['graze', 'walk', 'stare', 'lie'].includes(o.st) && Math.hypot(o.x - p.x, o.z - p.z) < r).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)).slice(0, 3); l.forEach((o, i) => { const q = Math.hypot(o.x - p.x, o.z - p.z); if (q > 2.6) { const a = Math.atan2(o.x - p.x, o.z - p.z) + (i - 1) * 0.5; go(o, p.x + Math.sin(a) * 1.9, p.z + Math.cos(a) * 1.9); o.lie = 0; } }); return l.length; },
+    eaters: (x, z) => cows.filter((o) => !o.carry && Math.hypot(o.x - x, o.z - z) < 2.9).length,
     restore(near = null) { for (const o of cows) if (!near || Math.hypot(o.x - o.hx, o.z - o.hz) > 3 && near(o.hx, o.hz)) { home(o); o.shown = false; } },
     startle() { for (const o of cows) if (!o.carry && !o.drop && (o.st === 'graze' || o.st === 'lie') && Math.hypot(o.x - d.x, o.z - d.z) < 60) { o.st = 'stare'; o.t = 0; o.cool = 0; } },
     // the panel: the nearest herd, all of it, now

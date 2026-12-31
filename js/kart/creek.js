@@ -3,6 +3,7 @@
 // the river. Here: where it runs, how wide and how deep, how it cuts the land (every place asks carve() for its own piece), and
 // how much water is over any point. creekview.js draws it. It imports only numbers.
 import { bridges, culvert, lake } from './sites.js';
+import { PIER } from './jobplan.js';
 
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), sst = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, lerp = (a, b, t) => a + (b - a) * t;
 // [x, z, half its width, how deep in the middle, how wide its banks are, how high the water stands (climbs evenly between two that say)]
@@ -57,6 +58,8 @@ export { bridges, culvert, lake };
 // each runs along (ux, uz) from its middle, hl long and hw wide each way, `y(u)` high. up = it is still there
 export const plank = { x: 25.9, z: -61.6, ux: 0.9, uz: 0.436, hl: 4.7, hw: 1.05, up: true, y: (u) => 0.34 - 0.24 * (u / 4.7) ** 2 };
 export const dock = { x: lake.x - lake.rx * 0.93 + 3.4, z: lake.z + 1.5, ux: 1, uz: 0, hl: 6, hw: 1.15, up: true, y: () => 0.42 };
-export const decks = [plank, dock];
-export function deck(x, z, m = 0) { for (const o of decks) { if (!o.up) continue; const dx = x - o.x, dz = z - o.z; if (Math.abs(dx) > 8 || Math.abs(dz) > 8) continue; const u = dx * o.ux + dz * o.uz, v = -dx * o.uz + dz * o.ux; if (Math.abs(u) < o.hl + m && Math.abs(v) < o.hw + m) return o; } return null; }
+// (and the long one by the ramp of WE LAUNCH BOATS: jobplan.js)
+export const pier = { x: PIER.x, z: PIER.z, ux: 0, uz: 1, hl: PIER.hl, hw: PIER.hw, up: true, y: () => PIER.y };
+export const decks = [plank, dock, pier];
+export function deck(x, z, m = 0) { for (const o of decks) { if (!o.up) continue; const dx = x - o.x, dz = z - o.z; if (Math.abs(dx) > 9 || Math.abs(dz) > 9) continue; const u = dx * o.ux + dz * o.uz, v = -dx * o.uz + dz * o.ux; if (Math.abs(u) < o.hl + m && Math.abs(v) < o.hw + m) return o; } return null; }
 export const deckY = (o, x, z) => o.y((x - o.x) * o.ux + (z - o.z) * o.uz);

@@ -31,7 +31,7 @@ export function buildProbe(scene, { T, d, S, storm, fx, phone, mat, junk, gear, 
   let near = [], frame = 0; const M4 = new THREE.Matrix4(), Q = new THREE.Vector3(), E = new THREE.Euler(), QT = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1), col = new THREE.Color(), hits = [], spin = { v: 0 }, up1 = new THREE.Vector3(0, 1, 0);
   const ground = (x, z) => { let h = W.heightAt(x, z); for (const c of near) { const t = c.top(x, z, 0.35); if (t !== null && t > h) h = t; } return h; };
   const tr = createTrailer({ T, ground, collide: W.collide, surf: W.surfAt, on: { over() { s.clean = false; gear.roll(at()); fx.burst(b.x, b.y, b.z, W.surfAt(b.x, b.z), 8); on.flipped?.(); }, fold(v) { gear.knock(at(), clamp(0.4 + v * 0.3)); on.folded?.(); }, hit(v) { if (s.cool <= 0) { s.cool = 0.25; gear.knock(at(), clamp(v / 9)); } } } }), b = tr.b, at = () => ({ x: b.x, y: b.y + 0.8, z: b.z });
-  const clear = (x, z, r) => !W.collide(x, z, r, hits).length && !(W.wet?.(x, z) > 0.1), truck = () => d.big && !d.tank;
+  const clear = (x, z, r) => !W.collide(x, z, r, hits).length && !(W.wet?.(x, z) > 0.1), truck = () => d.big && !d.tank && !s.busy?.();
 
   // only ever where a truck can drive up to it, on level ground (reach.js): not on a step in the quarry
   const reach = buildReach({ heightAt: (x, z) => W.heightAt(x, z), wet: (x, z) => W.wet?.(x, z) || 0 }), fits = (x, z) => clear(x, z, 1.7) && !junk.list.some((c) => c.z > -9000 && Math.hypot(c.x - x, c.z - z) < 4.5);

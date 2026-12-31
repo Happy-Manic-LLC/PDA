@@ -11,7 +11,7 @@ export const bridges = [
   { id: 'river', road: 'top', x: -360.6, z: -34, h: 0.9, l: 14, half: 5.4 }];
 export const hump = (name, x, z) => { let y = 0; for (const b of bridges) if (b.road === name) { const l = Math.hypot(x - b.x, z - b.z); if (l < b.l) y = Math.max(y, b.h * sst(b.l, 2.5, l)); } return y; };
 export const culvert = { x: 177.6, z: 64, half: 3.4 };                         // under the service road, in a pipe
-export const lake = { x: 229, z: 147, rx: 24, rz: 16, y: -0.24, deep: 1.5 };
+export const lake = { x: 229, z: 147, rx: 24, rz: 16, y: -0.24, deep: 2.6 };
 
 // the town's water tower: a tank on four legs, between the back hedge, the woods and the far field
 export const tower = { x: 80, z: -37, foot: 5.2, top: 3.4, tank: 19, r: 5.4, h: 6.6 };          // foot, top = how far out the legs stand; tank = how high it starts
