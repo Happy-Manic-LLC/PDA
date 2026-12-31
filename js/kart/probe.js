@@ -8,6 +8,7 @@ import * as W from './world.js';
 import { Parts, place } from './mesh.js';
 import { BRANDS, BRAND_COLOR } from './caps.js';
 import { buildTrailer, createTrailer, wrap, LEN } from './trailer.js';
+import { buildReach } from './reach.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, rnd = (k = 1) => (Math.random() * 2 - 1) * k, sst = (v) => v * v * (3 - 2 * v), ease = (r, dt) => 1 - Math.exp(-r * dt);
 export const FIRE = [18, 24, 30, 37, 45, 54];                // how far from the funnel it goes off, for each strength (metres; T.trailer.fire is the EF2 one)
@@ -32,10 +33,18 @@ export function buildProbe(scene, { T, d, S, storm, fx, phone, mat, junk, gear, 
   const tr = createTrailer({ T, ground, collide: W.collide, surf: W.surfAt, on: { over() { s.clean = false; gear.roll(at()); fx.burst(b.x, b.y, b.z, W.surfAt(b.x, b.z), 8); on.flipped?.(); }, fold(v) { gear.knock(at(), clamp(0.4 + v * 0.3)); on.folded?.(); }, hit(v) { if (s.cool <= 0) { s.cool = 0.25; gear.knock(at(), clamp(v / 9)); } } } }), b = tr.b, at = () => ({ x: b.x, y: b.y + 0.8, z: b.z });
   const clear = (x, z, r) => !W.collide(x, z, r, hits).length && !(W.wet?.(x, z) > 0.1), truck = () => d.big && !d.tank;
 
+  // only ever where a truck can drive up to it, on level ground (reach.js): not on a step in the quarry
+  const reach = buildReach({ heightAt: (x, z) => W.heightAt(x, z), wet: (x, z) => W.wet?.(x, z) || 0 }), fits = (x, z) => clear(x, z, 1.7) && !junk.list.some((c) => c.z > -9000 && Math.hypot(c.x - x, c.z - z) < 4.5);
+  let hops = 0, flew = false;
+  // it came down somewhere you could never get to: it does not stay there, it goes over the edge to the nearest place you can
+  function settle() {
+    if (b.held || reach.good(S.region, b.x, b.z)) { hops = 0; return; } const q = reach.near(S.region, b.x, b.z, fits); if (!q) return; if (hops++ > 3) { hops = 0; b.x = q[0]; b.z = q[1]; b.y = W.heightAt(b.x, b.z) + 0.2; return; }
+    const G = T.truck.gravity, l = Math.hypot(q[0] - b.x, q[1] - b.z), up = W.heightAt(q[0], q[1]) + 0.5 - b.y, t = 0.9 + l * 0.03 + Math.max(0, up) * 0.06; tr.toss((q[0] - b.x) / t, G * t / 2 + up / t, (q[1] - b.z) / t); b.fly.bounced = true; b.over = false; gear.knock(at(), 0.7);
+  }
   // somewhere flat with room round it, the drawbar pointing where there is most room to back up to it
   function park(x, z, yaw = null) {
-    let q = [x, z]; for (let i = 0; i < 90 && !(clear(q[0], q[1], 1.7) && !junk.list.some((c) => c.z > -9000 && Math.hypot(c.x - q[0], c.z - q[1]) < 4.5)); i++) { const a = i * 2.4, l = 0.8 + i * 0.16; q = [x + Math.cos(a) * l, z + Math.sin(a) * l]; }
-    if (yaw === null) { let m = -1; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283 + rnd(0.1); let n = 0; for (const l of [3.5, 6, 9, 13, 18]) { if (!clear(q[0] + Math.sin(a) * l, q[1] + Math.cos(a) * l, l < 4 ? 1.2 : 2)) break; n++; } n += Math.random() * 0.6 - 0.08 * Math.abs(W.heightAt(q[0] + Math.sin(a) * 6, q[1] + Math.cos(a) * 6) - W.heightAt(...q)); if (n > m) { m = n; yaw = a; } } }
+    let q = [x, z]; for (let i = 0; i < 240 && !(fits(q[0], q[1]) && reach.good(S.region, q[0], q[1])); i++) { const a = i * 2.4, l = 0.8 + i * 0.16; q = [x + Math.cos(a) * l, z + Math.sin(a) * l]; }
+    if (yaw === null) { let m = -1; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283 + rnd(0.1); let n = 0; for (const l of [3.5, 6, 9, 13, 18]) { if (!clear(q[0] + Math.sin(a) * l, q[1] + Math.cos(a) * l, l < 4 ? 1.2 : 2) || !reach.at(S.region, q[0] + Math.sin(a) * l, q[1] + Math.cos(a) * l) || Math.abs(W.heightAt(q[0] + Math.sin(a) * l, q[1] + Math.cos(a) * l) - W.heightAt(...q)) > 0.4 + l * 0.12) break; n++; } n += Math.random() * 0.6 - 0.08 * Math.abs(W.heightAt(q[0] + Math.sin(a) * 6, q[1] + Math.cos(a) * 6) - W.heightAt(...q)); if (n > m) { m = n; yaw = a; } } }
     tr.set(q[0], q[1], yaw); b.legs = 1; sync();
   }
   const sync = () => { s.x = b.x; s.y = b.y; s.z = b.z; };
@@ -100,12 +109,13 @@ export function buildProbe(scene, { T, d, S, storm, fx, phone, mat, junk, gear, 
 
   // ---------------------------------------------------------------- every frame
   function update(dt, live, cam) {
-    frame++; if (s.st === 'none') { if (g.visible) g.visible = false; return; } s.t += dt; s.cool -= dt; s.late -= dt; const held = !!S.hold, l = Math.hypot(b.x - d.x, b.z - d.z), wd = storm.blowing(b.x, b.z);
+    frame++; if (S.stage === 'build' && S.region) reach.tick(S.region); if (s.st === 'none') { if (g.visible) g.visible = false; return; } s.t += dt; s.cool -= dt; s.late -= dt; const held = !!S.hold, l = Math.hypot(b.x - d.x, b.z - d.z), wd = storm.blowing(b.x, b.z);
     if (s.st === 'ride') { if (!truck() || held) loose(false); else if (Math.abs(b.slip) > 1.6 && s.cool <= 0 && b.load > 0.3) { s.cool = 0.5; gear.rattle(at(), clamp(Math.abs(b.slip) / 7), 3); } if (b.load < 0.25) s.hop = true; else if (s.hop) { s.hop = false; gear.knock(at(), 0.45); gear.rattle(at(), 0.5, 2); } }
     if (s.st !== 'ride') {
       if (live && !held) bump(); near = l < 60 || b.fly ? junk.list.filter((c) => c.z > -9000 && Math.abs(c.x - b.x) < 7 && Math.abs(c.z - b.z) < 7 && !c.fly && !c.carry) : [];
       // (standing still with nothing happening to it, it costs nothing)
       if (b.fly || Math.hypot(b.vx, b.vz) > 0.02 || Math.abs(b.rv) > 0.01 || Math.abs(b.w) > 0.01 || wd.s > 3 && S.stage === 'down' || s.t < 2 || frame % 30 === 0) { const n = Math.max(1, Math.round(dt * 120)), w = blow(); for (let i = 0; i < n; i++) tr.step(dt / n, null, w); }
+      if (b.fly) flew = true; else if (flew) { flew = false; settle(); }
       // strong enough, and not standing on its legs: up it goes
       if (!b.fly && S.stage === 'down' && S.force >= 4 && (b.legs < 0.5 || b.over) && wd.r < S.R * 0.42 + 4) { tr.toss(wd.x * 0.8, 13 + S.force * 1.5, wd.z * 0.8); if (s.st === 'down') s.st = 'over'; on.lifted?.(); }
       sync();
@@ -150,7 +160,7 @@ export function buildProbe(scene, { T, d, S, storm, fx, phone, mat, junk, gear, 
     // (from its own edge of the funnel: along the way it is going, a little down and in, rolling as it goes)
     const w = q.t + i * 2, ox = q.x - S.x, oz = q.z - S.z, l = Math.hypot(ox, oz) || 1, ux = ox / l, uz = oz / l, tx = uz, tz = -ux, k = 5; eye.position.set(q.x + ux * k, q.y + 0.5, q.z + uz * k); const f = 0.95 + 0.25 * Math.sin(w * 0.9); passing(q, ux, uz, tx, tz, k, c - s.cam); eye.up.set(Math.sin(w * 1.3) * 0.42, 1, Math.cos(w * 1.1) * 0.42).normalize(); eye.lookAt(q.x + ux * k + (tx * f - ux * (0.34 + 0.24 * Math.sin(w * 0.7))) * 10, q.y - 3.6 + Math.sin(w * 1.7) * 2.6, q.z + uz * k + (tz * f - uz * (0.34 + 0.24 * Math.sin(w * 0.7))) * 10); eye.updateMatrixWorld(); return eye;
   }
-  return { s, b, tr, begin, reset, hitch, upright, follow, tow, update, lens, launch, loose, group: g, extras, get carrying() { return s.st === 'ride'; }, get filming() { return s.cam > 0 && s.st === 'up'; },
+  return { s, reach, park, b, tr, begin, reset, hitch, upright, follow, tow, update, lens, launch, loose, group: g, extras, get carrying() { return s.st === 'ride'; }, get filming() { return s.cam > 0 && s.st === 'up'; },
     get way() { return s.st === 'wait' ? { x: b.x, z: b.z, far: Math.hypot(b.x - d.x, b.z - d.z), show: true, probe: true } : null; },
     // for the radar: every one that is in it, blinking; for the photographs: where they are while they go up; for the maps: the ones that came down
     dots: () => (s.st === 'up' ? s.list.filter((q) => q.st === 'in') : []), get shot() { const l = s.st === 'up' && s.t < 9 ? s.list.filter((q) => q.st === 'up' || q.st === 'in' && q.h < 110) : []; return l.length ? { x: l.reduce((n, q) => n + q.x, 0) / l.length, y: l.reduce((n, q) => n + q.y, 0) / l.length, z: l.reduce((n, q) => n + q.z, 0) / l.length } : null; }, lying: () => (s.st === 'up' ? s.list.filter((q) => q.st === 'lie') : []),

@@ -34,7 +34,7 @@ export function regions() {
       town: { x0: -150, x1: 148, z0: 5, z1: 132 }, cuts: [[[-128, 158], [-84, -34]], [[-60, 158], [-104, -34]], [[-36, 160], [-14, -40]], [[34, 160], [68, -40]], [[104, 158], [70, -36]], [[72, 158], [122, -30]], [[-176, 84], [-92, -36]], [[-178, 60], [-70, 156]], [[176, 60], [88, 156]], [[170, 96], [100, -38]]],
       // (open country, and across the county road and the service road: at least two of these every time, so there is a road to keep up with it on)
       open: [[-300, 118], [-205, 62], [186, 82], [186, 44], [186, -40], [128, -95], [150, -200], [-262, -62], [-190, -300], [-300, -240], [-70, 150], [100, 152], [-225, 8]],
-      probe: [[151, 34, 'AT THE END OF THE STREET'], [-152, 33, 'AT THE FAR END OF THE STREET'], [143, 112, 'AT THE END OF THE SECOND STREET'], [-146, 101, 'WHERE THE SECOND STREET GIVES UP'], [-291, 108, 'BEHIND THE RED BARN'], [104, 133, 'IN THE LOT WITH THE CONTAINERS'], [-31, -206, 'IN THE QUARRY']] },
+      probe: [[151, 34, 'AT THE END OF THE STREET'], [-152, 33, 'AT THE FAR END OF THE STREET'], [143, 112, 'AT THE END OF THE SECOND STREET'], [-146, 101, 'WHERE THE SECOND STREET GIVES UP'], [-291, 108, 'BEHIND THE RED BARN'], [104, 133, 'IN THE LOT WITH THE CONTAINERS'], [-20, -178, 'IN THE QUARRY']] },
     grounds: { name: 'grounds', x0: X - G.HX, x1: X + G.HX, z0: -G.HZ, z1: G.HZ, siren: [X - 96, 8, 60], edge: [[X - 140, -100], [X - 140, 20], [X + 140, -100], [X + 140, 90], [X, -112], [X + 20, 112]],
       by: [[X - 96, 60], [X, 0], [X + 124, -20], [X + 120, 20], [X - 90, -76], [X + 20, 60], [X - 30, -40]],
       probe: [[X - 96, 84, 'BY THE GAS STATION'], [X + 146, -34, 'BEHIND THE BARN'], [X + 121, 66, 'IN THE JUNKYARD'], [X - 40, 95, 'AT THE END OF THE ROAD']] },
