@@ -7,6 +7,7 @@ import { Parts, place, canvasTex, rng } from './mesh.js';
 import { AT, gap, inBowl } from './bowl.js';
 import { A, S, DOORS, DOOR, YARD, HW, lap, line, jumps, bank, cars, tubes, boxes, stands, lights, heightA, laneDist, inLane } from './arena.js';
 import { drawTop, pic, BRANDS } from './caps.js';
+import { buildFloor } from './bowlview.js';
 
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), sst = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const FONT = (s) => `900 ${s}px Impact, "Haettenschweiler", "Arial Black", sans-serif`;
@@ -67,20 +68,21 @@ export function buildArena(scene, { phone, mat }) {
   }
   const cut = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => Math.round(a + (b - a) * i / n));
   { const xs = cut(159, 300, 4), zs = cut(-58, 54, 3); for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) jobs.push(() => ground(xs[i], zs[j], xs[i + 1], zs[j + 1], outdoor)); }
-  jobs.push(() => { for (const d of DOORS) ground(300, d.z - 8, 340, d.z + 8, tunnel, true); }); { const xs = cut(340, 480, 4), zs = cut(-34, 50, 2); for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) jobs.push(() => ground(xs[i], zs[j], xs[i + 1], zs[j + 1], indoor, true)); }
+  jobs.push(() => { for (const d of DOORS) ground(300, d.z - 8, 340, d.z + 8, tunnel, true); });
+  // the stadium's floor (bowlview.js)
+  let floor = null; jobs.push(() => { floor = buildFloor({ to: indoor, dirt: dirt.mat, tex, R, phone, laneDist, HW }); jobs.unshift(...floor.jobs); });
 
   // paint on the ramps and mounds, and the lines on the ground: laid over the dirt, following its shape
   const over = (m, k = -2) => Object.assign(m, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: k, polygonOffsetUnits: k * 2 });
   function cloth(x0, x1, z0, z1, st, m, to, flip) { const nx = Math.max(1, Math.round((x1 - x0) / st)), nz = Math.max(1, Math.round((z1 - z0) / st)), g = new THREE.PlaneGeometry(1, 1, nx, nz), p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) { const u = p.getX(i) + 0.5, v = 0.5 - p.getY(i), x = x0 + u * (x1 - x0), z = z0 + v * (z1 - z0); p.setXYZ(i, x, heightA(x, z) + 0.035, z); uv.setXY(i, flip ? 1 - u : u, flip ? v : 1 - v); } g.computeVertexNormals(); const q = still(g, m, to); q.renderOrder = 1; return q; }
   const worn = (g, W, H, n = 900) => { g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < n; i++) { g.fillStyle = `rgba(0,0,0,${0.15 + R() * 0.5})`; g.beginPath(); g.ellipse(R() * W, R() * H, 2 + R() * 16, 1 + R() * 4, (R() - 0.5) * 0.6, 0, 7); g.fill(); } for (const y of [0.33, 0.67]) { g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(0, H * y - 14, W, 28); } g.globalCompositeOperation = 'source-over'; };
   const PAINTS = {
+    // red and white, only where the ground stops: both edges of the top of THE BIG ONE
+    lips: (g, W, H) => { const L = 35, up = 11, top = 13; for (const [a, b] of [[up - 1, up + 0.15], [up + top - 0.15, up + top + 1]]) for (let i = 0; i < 10; i++) { g.fillStyle = i % 2 ? '#efe8d8' : '#b5282a'; g.fillRect(a / L * W, H * (0.1 + i * 0.08), (b - a) / L * W, H * 0.081); } },
     // (the freestyle ramps: the lettering lies on the way up, so you read it as you wonder whether this is a good idea)
-    send: (g, W, H) => { g.fillStyle = '#b5282a'; g.fillRect(0, 0, W * 0.26, H); g.fillRect(W * 0.64, 0, W * 0.36, H); g.fillStyle = '#efe8d8'; for (const y of [0.06, 0.86]) { g.fillRect(0, H * y, W * 0.26, H * 0.08); g.fillRect(W * 0.64, H * y, W * 0.36, H * 0.08); } g.save(); g.translate(W * 0.13, H / 2); g.rotate(Math.PI / 2); text(g, 'SEND', 0, -46, 104, H * 0.62, '#ffc81e', '#17130c'); text(g, 'IT', 0, 60, 104, H * 0.62, '#ffc81e', '#17130c'); g.restore(); },
-    hazard2: (g, W, H) => { g.fillStyle = '#17130c'; g.fillRect(0, 0, W * 0.27, H); g.fillRect(W * 0.67, 0, W * 0.33, H); g.fillStyle = '#ffc81e'; for (let y = -80; y < H + 80; y += 110) for (const [x, w] of [[0, 0.27], [0.67, 0.33]]) { g.beginPath(); g.moveTo(W * x, y); g.lineTo(W * (x + w), y + 70); g.lineTo(W * (x + w), y + 122); g.lineTo(W * x, y + 52); g.fill(); } },
     wave: (g, W, H) => { const q = g.createLinearGradient(0, 0, W * 0.29, 0); q.addColorStop(0, '#1f5fae'); q.addColorStop(1, '#ff4fa0'); g.fillStyle = q; g.fillRect(0, 0, W * 0.285, H); g.fillStyle = '#1f5fae'; g.fillRect(W * 0.66, 0, W * 0.34, H); g.fillStyle = '#efe8d8'; for (const y of [0.05, 0.88]) g.fillRect(0, H * y, W * 0.285, H * 0.07); g.save(); g.translate(W * 0.13, H / 2); g.rotate(Math.PI / 2); text(g, 'OVER', 0, -46, 100, H * 0.66, '#ffffff', '#17130c'); text(g, 'EASY', 0, 62, 100, H * 0.66, '#ffffff', '#17130c'); g.restore(); },
     arrow: (g, W, H) => { g.fillStyle = '#4c5f2c'; g.fillRect(0, 0, W, H); g.fillStyle = '#e3c21c'; for (const y of [0.05, 0.83]) g.fillRect(0, H * y, W, H * 0.12); g.fillStyle = '#e9e2cf'; for (const x of [0.06, 0.18, 0.74, 0.86]) { g.beginPath(); g.moveTo(W * x, H * 0.24); g.lineTo(W * (x + 0.08), H * 0.5); g.lineTo(W * x, H * 0.76); g.lineTo(W * (x + 0.035), H * 0.76); g.lineTo(W * (x + 0.115), H * 0.5); g.lineTo(W * (x + 0.035), H * 0.24); g.fill(); } },
     blue: (g, W, H) => { g.fillStyle = '#e3c21c'; g.fillRect(0, 0, W * 0.36, H); g.fillRect(W * 0.64, 0, W * 0.36, H); g.fillStyle = '#6b4a30'; g.fillRect(W * 0.36, 0, W * 0.28, H); g.strokeStyle = '#efe8d8'; g.lineWidth = 34; g.beginPath(); g.moveTo(W * 0.4, H * 0.15); g.lineTo(W * 0.6, H * 0.85); g.moveTo(W * 0.6, H * 0.15); g.lineTo(W * 0.4, H * 0.85); g.stroke(); cap(g, 4, W * 0.5, H * 0.5, H * 0.42); },
-    hazard: (g, W, H) => { g.fillStyle = '#17130c'; g.fillRect(0, 0, W, H); g.fillStyle = '#ffc81e'; for (let x = -H; x < W + H; x += 150) { g.beginPath(); g.moveTo(x, H); g.lineTo(x + 75, H); g.lineTo(x + 75 + H * 0.5, 0); g.lineTo(x + H * 0.5, 0); g.fill(); } g.clearRect(W * 0.34, H * 0.18, W * 0.32, H * 0.64); text(g, 'CAP CRUSHER', W / 2, H / 2, 96, W * 0.29, '#efe8d8'); },
     flag: (g, W, H) => { for (let i = 0; i < 9; i++) { g.fillStyle = i % 2 ? '#e9e2cf' : '#b5282a'; g.fillRect(0, i * H / 9, W, H / 9 + 1); } g.fillStyle = '#1f3568'; g.fillRect(0, 0, W * 0.46, H * 5 / 9); for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) cap(g, (i * 3 + j) % 10, W * (0.055 + i * 0.088), H * (0.1 + j * 0.18), 64); },
     camo: (g, W, H) => { g.fillStyle = '#8a6a44'; g.fillRect(0, 0, W, H); for (let x = -80; x < W; x += 170) { g.fillStyle = '#46573a'; g.beginPath(); g.moveTo(x, 0); g.bezierCurveTo(x + 60, H * 0.3, x - 30, H * 0.6, x + 30, H); g.lineTo(x + 115, H); g.bezierCurveTo(x + 60, H * 0.6, x + 150, H * 0.3, x + 85, 0); g.fill(); } },
   };
@@ -154,7 +156,6 @@ export function buildArena(scene, { phone, mat }) {
     for (const [x0, x1, z] of tubes) { const l = x1 - x0, q = new THREE.CapsuleGeometry(1.35, l - 2.7, 6, 14, 1); const uv = q.attributes.uv, p = q.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getY(i) / 6, Math.atan2(p.getX(i), p.getZ(i)) / 6.2832 * 2); q.rotateZ(Math.PI / 2); q.translate((x0 + x1) / 2, 0.85, z); still(q, m, indoor, { cast: true }); }
     const box = tex(512, 256, (q, W, H) => { q.fillStyle = '#d8d8d8'; q.fillRect(0, 0, W, H); for (let x = 0; x < W; x += 16) { q.fillStyle = 'rgba(0,0,0,.25)'; q.fillRect(x, 0, 6, H); q.fillStyle = 'rgba(255,255,255,.35)'; q.fillRect(x + 8, 0, 3, H); } for (let i = 0; i < 90; i++) { q.fillStyle = 'rgba(110,60,25,.35)'; q.fillRect(R() * W, R() * H, 2 + R() * 12, 2 + R() * 26); } cap(q, 0, W / 2, H / 2, 190); });
     for (const [x, z, a, k] of boxes) { const b = new THREE.BoxGeometry(6.2, 2.7, 2.5); b.rotateY(-a); b.translate(x, 1.35, z); still(b, lam({ map: box, color: k ? '#dfe3e6' : '#2f5fb8' }), indoor, { cast: true }); }
-    const P = new Parts(); for (let i = 0; i < lap.length; i += 4) { const p = lap[i]; if (p.x < 446 || p.x > 480) continue; const o = HW + 1, x = p.x + p.tz * o, z = p.z - p.tx * o; if (x > 480 || Math.abs(z - S.z) > 40 || inLane(x, z, 1.4)) continue; const a = Math.atan2(p.tx, p.tz); P.box(1, 0.75, 2.4, i % 8 ? '#cdd0d2' : '#aab0b5', [x, 0.37, z, 0, a, 0]); if (i % 12 === 0) P.cyl(0.42, 0.42, 1.2, '#2f5fb8', [x, 1.3, z], 10); } still(P.bake(), mat, indoor, { cast: true });
   });
 
   // ---------------------------------------------------------------- the tunnels
@@ -230,7 +231,8 @@ export function buildArena(scene, { phone, mat }) {
     // (made a piece at a time: slowly while you are at home, one a frame once you are heading there)
     const p = cam.position, off = gap(p.x, p.z) > (phone ? 90 : 150) && (p.z > (p.x > 110 ? (phone ? -110 : -20) : p.x < -96 ? -90 : -170) || p.x < (phone ? -110 : -230) || gap(p.x, p.z) > (phone ? 330 : 430)), x = off ? -999 : cam.position.x - AT.x, near = (d.z < -178 && d.x > -240) || (d.x > 150 && d.x < 210 && d.z < -20), bowl = !off && inBowl(p.x, p.z), inside = bowl && x > DOOR.x1 - 1; wait += dt; if (ready && jobs.length && (near || wait > (started ? 0.25 : 5))) { wait = 0; started = true; work(); if (d.z < -236) { for (let k = 0; k < 4 && jobs.length; k++) work(); } }
     root.visible = !off; shell.visible = !off && !bowl; front.visible = !off && (!bowl || x < DOOR.x0 + 4); outdoor.visible = !off && !(inside && x > DOOR.x1 + 14); tunnel.visible = x > 215 && (bowl || x < DOOR.x0); indoor.visible = bowl || (x > DOOR.x0 - 45 && x < DOOR.x0);
-    if (off) return; joy.uTime.value += dt; api.cheer = Math.max(0, api.cheer - dt * 0.45); joy.uJoy.value += (Math.min(1, api.cheer) - joy.uJoy.value) * Math.min(1, dt * 5); if (tx.led) tx.led.offset.x = (tx.led.offset.x + dt * 0.035) % 1; for (const f of tick) f(dt);
+    if (off) return; joy.uTime.value += dt; api.cheer = Math.max(0, api.cheer - dt * 0.45); joy.uJoy.value += (Math.min(1, api.cheer) - joy.uJoy.value) * Math.min(1, dt * 5); if (tx.led) tx.led.offset.x = (tx.led.offset.x + dt * 0.035) % 1; for (const f of tick) f(dt); floor?.update(dt);
   };
+  api.resteep = () => floor?.walls();
   return api;
 }

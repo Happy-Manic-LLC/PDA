@@ -92,7 +92,7 @@ export const DEFAULTS = {
     grips: { pavement: 1, grass: 1, dirt: 1, mud: 1 },     // x: how well the tires bite on each (lower = they spin sooner)
     donutSpeed: 1, donutTight: 1,       // floor it with the wheel over: how fast it goes round, and how close to on the spot
     topSpeed: 19.4, brake: 12, lock: 0.52, rearSteer: 1.0, softness: 0.74, travel: 0.85, damping: 0.34,
-    wheelie: 1.2, wheelieDelay: 0.08, wheelieLift: 1.5, wheelieNitro: 1.3, air: 1.15, flips: 1.12, bigAir: 1.3, roof: 1.6, dirt: 1.0, hillPull: 1.3, hillLoose: 1.0, gravity: 14.6, nitro: 1.35, nitroSpeed: 0.4,
+    wheelie: 1.2, wheelieDelay: 0.08, wheelieLift: 1.5, wheelieNitro: 1.3, air: 1.15, flips: 1.12, bigAir: 1.3, roof: 9, dirt: 1.0, hillPull: 1.3, hillLoose: 1.0, gravity: 14.6, nitro: 1.35, nitroSpeed: 0.4,
     wreck: 1.0, loseSlow: 0.77, loseMedium: 0.53, loseFast: 0.14, debrisWeight: 1.0, debrisGrip: 1.0, timber: 1.0, camHeight: 5.6, camDistance: 10.8, camFov: 62, camShake: 0.8, engineSound: 1.0,
     crush: 1.0,           // how hard it presses on a car (1 = as CAP CRUSHER)
     tip: 1.25,            // how easily a hard turn leans it over onto two wheels
@@ -108,7 +108,7 @@ export const DEFAULTS = {
   shaken: {
     hp: 1500, torque: 1950, lbs: 12000, gear: 20, grips: { pavement: 1, grass: 1, dirt: 1, mud: 1 }, donutSpeed: 0.81, donutTight: 0.62,
     topSpeed: 18.8, brake: 11.5, lock: 0.5, rearSteer: 0.92, softness: 0.76, travel: 0.85, damping: 0.36,
-    wheelie: 1.1, wheelieDelay: 0.1, wheelieLift: 1.35, wheelieNitro: 1.25, air: 1.05, flips: 1.05, bigAir: 1.3, roof: 1.6, dirt: 1.15, hillPull: 1.35, hillLoose: 1.0, gravity: 14.6, nitro: 1.35, nitroSpeed: 0.4,
+    wheelie: 1.1, wheelieDelay: 0.1, wheelieLift: 1.35, wheelieNitro: 1.25, air: 1.05, flips: 1.05, bigAir: 1.3, roof: 9, dirt: 1.15, hillPull: 1.35, hillLoose: 1.0, gravity: 14.6, nitro: 1.35, nitroSpeed: 0.4,
     wreck: 1.5, loseSlow: 0.62, loseMedium: 0.4, loseFast: 0.09, debrisWeight: 0.85, debrisGrip: 1.1, timber: 1.35, camHeight: 5.6, camDistance: 10.8, camFov: 62, camShake: 0.9, engineSound: 1.0,
     crush: 1.4, tip: 0.95, bump: 0.3, droop: 0.8, lean: 0.9, squat: 0.95, heave: 1.1, rock: 0.22, tyreSoft: 1, wrinkle: 1, grow: 0.07, shrink: 0.08,
   },
@@ -141,6 +141,8 @@ export const DEFAULTS = {
     camHeight: 8.2, camDistance: 16.5, camFov: 60, camShake: 1, gunFov: 26,         // gunFov: how far the gun view zooms in (smaller = closer)
     engineSound: 1, trackSound: 1, gunSound: 1, turretSound: 1,
   },
+  // the floor of the BOTTLE BOWL (bowlfloor.js) and the help you get with a flip or on two wheels (stunt.js): 0 = none, 0.5 = medium, 1 = strong
+  stadium: { assist: 0.5, wall: 4.6, steep: 78, wear: 1 },
   show: {                 // the show-off camera: big jumps seen from the side, in slow motion, with fireworks
     on: true, slow: 0.45,  // how slow it goes (1 = not at all)
     air: 0.8,             // how long a jump has to be (seconds in the air) to be worth it
@@ -249,7 +251,7 @@ export async function saveTuning() {
 }
 
 // the panel (lil-gui), hidden until Tab or the TUNE button
-export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onSkip, onShow, onRival, onBow, onMud, race, flip, shaken, tour, car, beaver, storm, farm, debug, onChange }) {
+export function buildPanel({ stadium, onReset, onCamera, onStand, onEngine, onSodas, onSkip, onShow, onRival, onBow, onMud, race, flip, shaken, tour, car, beaver, storm, farm, debug, onChange }) {
   const gui = new GUI({ title: 'DIRT DOG 212 tuning  (Tab)', width: 310 });
   gui.domElement.id = 'tunePanel';
   const info = { fps: '–', surface: '–', speed: '–', status: '' };
@@ -263,6 +265,8 @@ export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onSk
   e.add(T.engine, 'accel', 3, 30, 0.1).name('Acceleration');
   e.add(T.engine, 'brake', 4, 40, 0.1).name('Brakes');
   e.add(T.engine, 'reverse', 1, 10, 0.1).name('Reverse speed');
+  // the floor of the BOTTLE BOWL (bowlfloor.js, stunt.js)
+  if (stadium) { const sd = f('STADIUM'), S = T.stadium, go = sd.addFolder('Put me in front of'); for (const n of stadium.spots) go.add({ go: () => stadium.to(n) }, 'go').name(n); go.close(); sd.add(S, 'assist', 0, 1, 0.05).name('ASSIST: none to strong'); sd.add(S, 'wall', 3, 6.5, 0.1).name('Backflip walls: height (m)').onFinishChange(stadium.walls); sd.add(S, 'steep', 60, 86, 1).name('Backflip walls: steepness').onFinishChange(stadium.walls); sd.add(S, 'wear', 0, 4, 0.1).name('How fast the mounds wear').onChange(stadium.walls); sd.add({ go: () => stadium.fresh() }, 'go').name('Fresh dirt'); }
   const ru = f('The run', true);
   ru.add(T.run, 'time1', 30, 600, 5).name('1 bottle lasts (seconds)');
   ru.add(T.run, 'time2', 30, 600, 5).name('2 bottles last');

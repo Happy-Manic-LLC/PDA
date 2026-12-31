@@ -3,8 +3,9 @@
 // lap. This file is the numbers: where the lap runs, how high the dirt is, where the cars stand and what is solid.
 // arenaview.js draws it. (x runs right, away from the houses; z runs toward the street, as everywhere else.)
 import * as THREE from 'three';
+import * as FLOOR from './bowlfloor.js';
 
-export const DIRTY = 1, STREETY = 4;                           // what is underfoot: dirt, and the bit of road at the way in
+export const DIRTY = 1, MUDDY = 2, STREETY = 4;                           // what is underfoot: dirt, and the bit of road at the way in
 export const A = { x0: 159, x1: 521, z0: -80, z1: 96 };         // the land (metres)
 // the stadium: its middle, half the floor's length and width, how round the corners are, and how deep the stands go
 export const S = { x: 410, z: 8, a: 70, b: 42, r: 10, deep: 40, roof: 45 };
@@ -14,15 +15,15 @@ export const HW = 7;                                            // half the widt
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), sst = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, lerp = (a, b, t) => a + (b - a) * t;
 
 // ---------------------------------------------------------------- the lap
-// in through the lower tunnel, down the floor, round the far end, back, out through the upper tunnel, round outside
+// in through the lower tunnel, out to the wall, along it over the flag ramp, round the far end, back, out through the upper tunnel, round outside. (Inside it is all bowlfloor.js's)
 export const lap = (() => {
-  const pts = [[340, 30], [380, 30], [420, 30], [444, 30], [458, 25.500], [466.5, 16], [468, 6], [464, -5], [454, -12], [440, -14], [400, -14], [340, -14], [300, -14], [276, -14], [258, -17], [241, -26], [225, -36], [207, -41], [190, -36], [180, -23], [177.500, -7], [181, 9], [190, 21.500], [204, 28], [222, 30], [260, 30], [300, 30]];
+  const pts = [[340, 30], [351, 31.500], [363, 36.500], [378, 40], [412, 40], [442, 40], [457, 37], [467.500, 28], [471, 14], [469, 1], [461.500, -9.500], [449, -14.500], [430, -15.500], [400, -15.500], [365, -14.500], [340, -14], [300, -14], [276, -14], [258, -17], [241, -26], [225, -36], [207, -41], [190, -36], [180, -23], [177.500, -7], [181, 9], [190, 21.500], [204, 28], [222, 30], [260, 30], [300, 30]];
   const c = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z)), true, 'centripetal'), n = Math.round(c.getLength()), P = c.getSpacedPoints(n).map((v) => ({ x: v.x, z: v.z })); P.pop();
   P.forEach((p, i) => { const a = P[(i + 1) % P.length], b = P[(i - 1 + P.length) % P.length], l = Math.hypot(a.x - b.x, a.z - b.z) || 1; p.tx = (a.x - b.x) / l; p.tz = (a.z - b.z) / l; }); return P;
 })();
 // the start line, and the points you have to pass (in order) for a lap to count
-export const line = { x: 350, z: 30 };
-export const gates = [{ x: 468, z: 8, r: 24 }, { x: 320, z: -14, r: 9 }, { x: 178, z: -10, r: 20 }, { x: 246, z: 30, r: 11 }];
+export const line = { x: 350, z: 31 };
+export const gates = [{ x: 470, z: 10, r: 17 }, { x: 320, z: -14, r: 9 }, { x: 178, z: -10, r: 20 }, { x: 246, z: 30, r: 11 }];
 
 // ---------------------------------------------------------------- the jumps
 // Each runs along x. at = where its ramp starts, dir = which way it is driven, up = the ramp's length, h = its height,
@@ -31,17 +32,11 @@ export const jumps = [
   { id: 'car row', at: 214, z: 30, dir: 1, up: 9, h: 2.4, top: 9, dip: 1.25, down: 12, hw: 5.4, paint: 'dirt' },
   { id: 'big gap', at: 252, z: 30, dir: 1, up: 11, h: 3.4, top: 13, dip: 1.95, down: 13, hw: 5.4, paint: 'arrow' },
   { id: 'blue table', at: 293, z: -14, dir: -1, up: 10, h: 2.8, top: 8, dip: 0, down: 13, hw: 4.6, paint: 'blue' },
-  { id: 'bus stop', at: 354, z: 30, dir: 1, up: 11, h: 3.7, top: 13.5, dip: 2.05, down: 15, hw: 5.6, paint: 'dirt' },
-  { id: 'the dome', at: 412, z: 30, dir: 1, up: 13, h: 2.4, top: 2, dip: 0, down: 14, hw: 7.4, paint: 'flag', round: true },
-  { id: 'hazard table', at: 440, z: -14, dir: -1, up: 11, h: 3.6, top: 9, dip: 0, down: 15, hw: 5.4, paint: 'hazard' },
-  { id: 'red row', at: 379, z: -14, dir: -1, up: 9, h: 2.4, top: 8.5, dip: 1.25, down: 12, hw: 5.4, paint: 'dirt' },
-  // the freestyle ramps, each with a lane to itself (lanes, below): forty metres to get up speed and forty to stop in. Two lie side by side down
-  // the middle of the floor, driven opposite ways, and one runs along each of the long walls, outside the lap. gap = nothing between its lip and its landing but the floor,
-  // h2 = the landing's height, flat = how long the landing stays up there, curl = it bends up like a wave (the angle at the lip)
-  { id: 'send it', at: 381, z: 12.6, dir: 1, up: 8.5, h: 5.4, top: 13, gap: 2, h2: 3.6, dip: 0, down: 12, hw: 3.8, paint: 'send', mid: true },
-  { id: 'junk row', at: 385, z: 42.9, dir: 1, up: 9, h: 2.8, top: 14, gap: 2, h2: 2.8, dip: 0, down: 11, hw: 3.8, paint: 'hazard2', mid: true },
-  { id: 'the wave', at: 438, z: 2, dir: -1, up: 10, h: 6, top: 13, gap: 2.4, h2: 3, dip: 0, down: 12, hw: 3.8, curl: 1.08, paint: 'wave', mid: true },
-  { id: 'step-up', at: 430, z: -26.8, dir: -1, up: 8.5, h: 3.1, top: 5.5, gap: 2, h2: 4.7, flat: 13, dip: 0, down: 14, hw: 3.8, paint: 'dirt', mid: true },
+  { id: 'flag ramp', at: 412, z: 40, dir: 1, up: 13, h: 2.4, top: 2, dip: 0, down: 14, hw: 7, paint: 'flag', round: true },
+  // on the floor inside the lap: THE BIG ONE, a tabletop that is driven from either end, and OVER EASY along the wall. gap = nothing between its lip and its landing
+  // but the floor, h2 = the landing's height, flat = how long the landing stays up there, curl = it bends up like a wave (the angle at the lip)
+  { id: 'THE BIG ONE', at: 391, z: 12, dir: 1, up: 11, h: 4.3, top: 13, dip: 0, down: 11, hw: 5, paint: 'lips', mid: true },
+  { id: 'OVER EASY', at: 452, z: -27.5, dir: -1, up: 10, h: 6, top: 13, gap: 2.4, h2: 3, dip: 0, down: 12, hw: 3.8, curl: 1.08, paint: 'wave', mid: true },
   // the pile outside, with cars parked on top
   { id: 'the pile', at: 222, z: 5, dir: 1, up: 9, h: 2.2, top: 13, dip: 0, down: 9, hw: 4.6, paint: 'camo', mid: true },
 ];
@@ -75,15 +70,16 @@ for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     if (n > r0 - 4 && n < r0 + 34) { const u = n - r0; h += 0.62 * Math.max(0, Math.sin(u / 5.2 * Math.PI)) ** 2 * sst(-1, 3, u) * sst(31, 26, u) * sst(HW + 1.5, HW - 1.5, d); }
     if (n >= b0 && n <= b1 && side > 0) { const e = sst(b0, b0 + 16, n) * sst(b1, b1 - 16, n), t = (d - HW + 3.2) / 6; h += bank.h * e * (t <= 0 ? 0 : t < 1 ? t * t * (1.4 - 0.4 * t) : 1 - sst(1.15, 2.1, t)); }
   } }
-  for (const J of jumps) h = Math.max(h, jumpH(J, x, z));
+  for (const J of jumps) if (J.x < 340) h = Math.max(h, jumpH(J, x, z));
   // heaps of dirt round the edges of the course, where the lane is not
   if (inYard) { const off = sst(HW + 3, HW + 10, D[k]); if (off > 0 && !(x > 212 && x < 268 && z > -8 && z < 18)) h += off * 0.55 * Math.max(0, Math.sin(x * 0.17 + 1.3) * Math.sin(z * 0.21 + x * 0.05)); }
   if (x < 172 && z > 20 && z < 32) h = lerp(-0.12, h, sst(160, 170, x));                         // the street is a little lower: it comes up to meet the dirt
   H[k] = h;
 }
+FLOOR.lay((x, z) => jumps.reduce((h, J) => (J.x > 340 ? Math.max(h, jumpH(J, x, z)) : h), 0));
 export const laneDist = (x, z) => { const i = clamp(Math.round(x - A.x0), 0, nx - 1), j = clamp(Math.round(z - A.z0), 0, nz - 1); return D[j * nx + i]; };
-export function heightA(x, z) { const fx = clamp(x - A.x0, 0, nx - 1.001), fz = clamp(z - A.z0, 0, nz - 1.001), i = fx | 0, j = fz | 0, a = fx - i, b = fz - j, k = j * nx + i; return (H[k] * (1 - a) + H[k + 1] * a) * (1 - b) + (H[k + nx] * (1 - a) + H[k + nx + 1] * a) * b; }
-export const surfA = (x, z) => (x < 166 && z > 21.4 && z < 30 ? STREETY : DIRTY);
+export function heightA(x, z) { if (FLOOR.onFloor(x, z)) return FLOOR.heightF(x, z); const fx = clamp(x - A.x0, 0, nx - 1.001), fz = clamp(z - A.z0, 0, nz - 1.001), i = fx | 0, j = fz | 0, a = fx - i, b = fz - j, k = j * nx + i; return (H[k] * (1 - a) + H[k + 1] * a) * (1 - b) + (H[k + nx] * (1 - a) + H[k + nx + 1] * a) * b; }
+export const surfA = (x, z) => (x < 166 && z > 21.4 && z < 30 ? STREETY : FLOOR.inPit(x, z) ? MUDDY : DIRTY);
 export const inArena = (x) => x > A.x0;
 // inside: on the floor or in one of the tunnels
 // (round the outside of the bowl, behind the stands, is outdoors)
@@ -99,23 +95,25 @@ export const cars = []; const car = (x, z, yaw, [type, paint], o = {}) => cars.p
 // four abreast, nose to tail with the lane: a line of roofs under each side of the truck
 const abreast = (J, paint) => [-3.5, -1.25, 1.25, 3.5].forEach((z, i) => car(J.x, J.z + z, J.dir * Math.PI / 2 + (i % 2 ? 0.03 : -0.02), paint[i]));
 const J = Object.fromEntries(jumps.map((q) => [q.id, q]));
-abreast(J['car row'], [YEL, GRN, PNK, TAN]); abreast(J['red row'], [RED, PNK, ORG, RED]);
+abreast(J['car row'], [YEL, GRN, PNK, TAN]);
 car(J['big gap'].x, 30, 0.02, BUS); for (const s of [-1, 1]) for (const e of [-1, 1]) car(J['big gap'].x + s * 2.75, 30 + e * 2.25, e > 0 ? 0 : Math.PI, s > 0 ? (e > 0 ? PNK : BLU) : e > 0 ? YEL : TAN);
-car(J['bus stop'].x, 30, Math.PI, BUS); for (const s of [-1, 1]) for (const e of [-1, 1]) car(J['bus stop'].x + s * 2.75, 30 + e * 2.25, e > 0 ? 0.03 : Math.PI, s * e > 0 ? YEL : TAN);
-[YEL, PNK, GRN, BLU, RED].forEach((c, i) => car(J['junk row'].lip + 1.7 + i * 2.15, J['junk row'].z + (i % 2 ? 0.2 : -0.15), i % 2 ? 0.05 : Math.PI - 0.04, c));
+// beside THE BIG ONE, nose to tail, not in anybody's way
+[YEL, PNK, GRN, BLU, RED, TAN].forEach((c, i) => car(394.5 + i * 4.7, J['THE BIG ONE'].z + 8.6, Math.PI / 2 + (i % 2 ? 0.04 : -0.03), c));
+// at the end of OVER EASY's strip: junk vans in a heap and an old RV, behind a mound. Over them or into them
+{ const x = 373; [[-2.6, VAN], [0, BOX], [2.6, VAN]].forEach(([dx, c], i) => car(x + dx, -28.2 + (i % 2 ? 0.3 : -0.2), i % 2 ? Math.PI + 0.05 : -0.04, c)); car(x - 6.2, -28, 0.03, RV); car(x - 1.1, -28, 0.16, BOX, { up: 2.15 }); }
 for (const [dx, dz, c] of [[-2.6, -1.5, RED], [2.4, -1.4, BLU], [0, 1.6, ORG]]) car(J['the pile'].x + dx, 5 + dz, Math.PI / 2 + 0.05, c);
 for (const [x, z, c, a] of [[281, -22.4, YEL, 0.1], [277, -22.2, VAN, 0.1], [281, -4.6, GRN, 0], [277, -4.8, BOX, 0.06], [252, 12, RED, 1.4], [257, 15, BLU, 1.5]]) car(x, z, a, c);
-// buses and two RVs parked tight along the walls, off to the side of every lane, and three red cars nose to tail
-car(440, 48.55, Math.PI / 2 + 0.01, BUS); car(454, 48.55, Math.PI / 2 - 0.02, BUS); car(381, -32.3, Math.PI / 2 + 0.02, BUS); car(428, 48.55, -Math.PI / 2 + 0.02, RV); car(368, -32.3, Math.PI / 2 - 0.02, RV); for (let i = 0; i < 3; i++) car(355 + i * 4.8, 48.6, Math.PI / 2 + 0.03, RED);
+// buses parked tight along the wall, off to the side of the lap
+car(440, 48.55, Math.PI / 2 + 0.01, BUS); car(454, 48.55, Math.PI / 2 - 0.02, BUS); car(428, 48.55, -Math.PI / 2 + 0.02, RV); for (let i = 0; i < 3; i++) car(355 + i * 4.8, 48.6, Math.PI / 2 + 0.03, RED);
 
-// long inflatable walls between the lanes, [x from, x to, z]; stacked containers and concrete blocks round the bends
-export const tubes = [[362, 401, 18.8], [413, 443, 18.8], [384, 440, -4.6]];
-export const boxes = [[342.8, -2.7, Math.PI / 2, 0], [342.8, 4, Math.PI / 2, 1], [356, -32.6, 0, 0]];                  // containers: x, z, turn, colour
+// long inflatable walls, [x from, x to, z] (none now: they were in the way); containers by the doors
+export const tubes = [];
+export const boxes = [[342.8, -2.7, Math.PI / 2, 0], [342.8, 4, Math.PI / 2, 1]];                  // containers: x, z, turn, colour
 export const stands = [{ x: 250, z: -66, w: 74, yaw: 0 }, { x: 196, z: -66, w: 26, yaw: 0 }, { x: 236, z: 62, w: 92, yaw: Math.PI }, { x: 154, z: -14, w: 52, yaw: Math.PI / 2 }];       // outdoor stands: middle of the front edge, facing the course
 export const lights = [[212, -60], [276, -60], [196, 56], [276, 56], [161, -34], [161, 12]];
 export const tyres = []; { const at = (n, off) => { const p = lap[(n + lap.length) % lap.length]; tyres.push([p.x - p.tz * off, p.z + p.tx * off]); }, idx = (x, z) => near(x, z)[0];
-  for (const J of jumps) if (!J.mid) for (const e of [J.at - J.dir * 1, J.at + J.dir * (J.len + 1)]) for (const s of [-1, 1]) tyres.push([e, J.z + s * (J.hw + 2.7)]);
-  for (const [x, z, o] of [[258, -17, -8.4], [241, -26, -8.4], [225, -36, -8.4], [207, -33, -8.6], [186, 2, -8.4], [194, 17, -8.4], [208, 28, -8.4], [462, 8, -10], [456, -2, -9.4], [456, 18, -9.4]]) at(idx(x, z), o); for (let i = tyres.length; i--;) if (inLane(tyres[i][0], tyres[i][1], 1.2)) tyres.splice(i, 1); }
+  for (const J of jumps) if (!J.mid && J.x < 340) for (const e of [J.at - J.dir * 1, J.at + J.dir * (J.len + 1)]) for (const s of [-1, 1]) tyres.push([e, J.z + s * (J.hw + 2.7)]);
+  for (const [x, z, o] of [[258, -17, -8.4], [241, -26, -8.4], [225, -36, -8.4], [207, -33, -8.6], [186, 2, -8.4], [194, 17, -8.4], [208, 28, -8.4]]) at(idx(x, z), o); for (let i = tyres.length; i--;) if (inLane(tyres[i][0], tyres[i][1], 1.2)) tyres.splice(i, 1); }
 
 export function init({ circle, box, prop }) {
   const Y = YARD, wall = (x0, z0, x1, z1, kind = 'wall') => box((x0 + x1) / 2, (z0 + z1) / 2, Math.max(0.5, Math.abs(x1 - x0) / 2), Math.max(0.5, Math.abs(z1 - z0) / 2), 0, kind);

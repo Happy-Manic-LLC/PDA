@@ -7,8 +7,8 @@ export function createDonut({ d, ui, words = {}, on }) {
   function begin() { bank(); s.on = true; s.n = s.turn = s.pot = 0; s.dir = d.donutDir; s.eight = !!s.prev && s.t - s.prev.end < 3 && s.prev.dir !== s.dir; on.start?.(); }
   // out of it, and still on its wheels
   function bank() {
-    if (!s.wait) return; s.wait = 0; if (!s.n) return; let pts = s.pot; on.score(pts, `DONUT x${s.n}`); if (s.eight) { pts = (s.prev.pts + s.pot); on.score(pts, 'FIGURE EIGHT'); ui.shout('FIGURE EIGHT', `+${num(pts * 2)}. ${any(words.eight, 'BOTH WAYS. SORRY.')}`); s.last = { n: s.n, pts: pts * 2, eight: true }; s.prev = null; }
-    else { ui.shout(`+${num(s.pot)}`, any(words.out, 'STRAIGHT OUT OF IT')); s.last = { n: s.n, pts: s.pot, eight: false }; s.prev = { pts: s.pot, dir: s.dir, end: s.ended }; } s.best = Math.max(s.best, s.n); on.banked?.(s.n, s.last.eight);
+    if (!s.wait) return; s.wait = 0; if (!s.n) return; let pts = s.pot, got = on.score(pts, `DONUT x${s.n}`) ?? pts; if (s.eight) { pts = (s.prev.pts + s.pot); got += on.score(pts, 'FIGURE EIGHT') ?? pts; ui.shout('FIGURE EIGHT', `+${num(got)}. ${any(words.eight, 'BOTH WAYS. SORRY.')}`); s.last = { n: s.n, pts: pts * 2, eight: true }; s.prev = null; }
+    else { ui.shout(`+${num(got)}`, any(words.out, 'STRAIGHT OUT OF IT')); s.last = { n: s.n, pts: s.pot, eight: false }; s.prev = { pts: s.pot, dir: s.dir, end: s.ended }; } s.best = Math.max(s.best, s.n); on.banked?.(s.n, s.last.eight);
   }
   function lose() { if (s.n) { ui.shout(...any(words.lost, ['NO DONUT', 'THAT WAS A PANCAKE'])); on.lost?.(); } s.last = { n: s.n, pts: 0, eight: false }; s.on = false; s.n = s.wait = 0; s.prev = null; }
   return {

@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { rideOf } from './tune.js';
 
-const TAU = Math.PI * 2, KINDS = { back: ['BACKFLIP', 1500], front: ['FRONT FLIP', 1800], roll: ['BARREL ROLL', 2000] }, TIMES = ['', '', 'DOUBLE ', 'TRIPLE ', 'QUADRUPLE '];
+const TAU = Math.PI * 2, KINDS = { back: ['BACKFLIP', 1500], front: ['FRONTFLIP', 1800], roll: ['CORKSCREW', 2000] }, TIMES = ['', '', 'DOUBLE ', 'TRIPLE ', 'QUADRUPLE '];
 export function createTricks({ T, d, ui, words, on, right }) {
   const s = { air: false, n: { back: 0, front: 0, roll: 0 }, big: false, wait: 0, list: [], best: 0, last: null, done: 0, told: 0 }, any = (l) => l[(Math.random() * l.length) | 0];
   const fresh = () => { s.n = { back: 0, front: 0, roll: 0 }; s.big = false; s.wait = 0; s.list = []; };
@@ -12,7 +12,7 @@ export function createTricks({ T, d, ui, words, on, right }) {
   const list = () => { const l = []; for (const k in s.n) if (s.n[k]) l.push([call(k, s.n[k]), KINDS[k][1] * s.n[k] * (1 + (s.n[k] - 1) * 0.5)]); return l; };
   function land() {
     const l = list(), a = s.t; if (a > 0.45) l.push([a > rideOf(d).bigAir ? 'BIG AIR' : a > 0.7 ? 'AIR' : 'HOP', Math.round(a * a * 200)]);
-    let sum = 0; for (const [name, pts] of l) { sum += pts; on.score(pts, name); } s.last = { list: l.map((q) => q[0]), sum, ok: true }; s.done++;
+    let sum = 0; for (const [name, pts] of l) sum += on.score(pts, name) ?? pts; s.last = { list: l.map((q) => q[0]), sum, ok: true }; s.done++;
     const flips = s.n.back + s.n.front + s.n.roll; if (flips) { s.best = Math.max(s.best, sum); ui.shout(`+${Math.round(sum / 5) * 5}`, any(words.landed)); on.landed(flips, sum); }
     fresh();
   }
@@ -20,7 +20,7 @@ export function createTricks({ T, d, ui, words, on, right }) {
   return {
     s, fresh,
     // once a visit, on the way to the four big ramps: how it is done
-    how(there) { if (!there || s.told || s.air || d.speed < 1) return; s.told = 1; if (words.how) ui.shout(...words.how[document.documentElement.classList.contains('touch') ? 'touch' : 'keys'], 6); },
+    how(there) { if (!there || s.told || s.air || d.speed < 1) return; s.told = 1; if (words.how) ui.shout(...(d.real && words.bowl || words.how)[document.documentElement.classList.contains('touch') ? 'touch' : 'keys'], 6); },
     update(dt) {
       if (!d.big || d.tank) { if (s.air || s.wait) { s.air = false; fresh(); } return; }
       if (d.over > rideOf(d).roof) { if (s.wait || s.air) fail(); s.air = false; right(); return; }
