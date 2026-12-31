@@ -12,6 +12,7 @@
 // (rubble, below; truckdrive.js does the climbing). It gives way slowly under weight and a spinning wheel. The small bits
 // are kicked about, and once they have lain there a while they are swept into low heaps, the oldest first.
 import * as THREE from 'three';
+import { rideOf } from './tune.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), rnd = (a = 1) => (Math.random() - 0.5) * 2 * a, TH = 0.16;
 const PAPER = ['#d9b98f', '#a9c4b4', '#d8a59b', '#b3b7d6', '#e0cf8c', '#c3a9c9'], WOOD = '#b98f5c', PLASTER = '#e9e2d4';
@@ -134,10 +135,10 @@ export function buildHouses(scene, list, { T, d: you, mat, phone, on }) {
   // One wall is one "crossing": it takes a share of the speed you came with, spread over the couple of metres it takes to get
   // through. X = the crossing going on now.
   let X = null, clock = 0, body = null; const LONG = 1.9;
-  function share(v, b, boost) { const C = T.truck, a = v < 9 ? C.loseSlow + (C.loseMedium - C.loseSlow) * sst(3, 9, v) : C.loseMedium + (C.loseFast - C.loseMedium) * sst(10, 16, v), l = a + (Math.min(a, C.loseFast) - a) * boost; return clamp((b.stack ? Math.max(0.3, l * 1.4) : l * (b.inner ? 0.4 : 1)) / T.truck.wreck, 0, 0.92); }
+  function share(v, b, boost) { const C = rideOf(body), a = v < 9 ? C.loseSlow + (C.loseMedium - C.loseSlow) * sst(3, 9, v) : C.loseMedium + (C.loseFast - C.loseMedium) * sst(10, 16, v), l = a + (Math.min(a, C.loseFast) - a) * boost; return clamp((b.stack ? Math.max(0.3, l * 1.4) : l * (b.inner ? 0.4 : 1)) / T.truck.wreck, 0, 0.92); }
   // the truck pushes on one bay of a wall. true = houses.js deals with it (it never throws you back); false = it is as hard as rock
   function breach(b, h, s) {
-    const o = b.house, k = s.tank ? T.tank.houses : T.truck.wreck; if (b.solid || k <= 0) return false; if (b.open) return true; if (!o.model) make(o); const vn = -(s.vx * h.nx + s.vz * h.nz); body = s;
+    const o = b.house, k = s.tank ? T.tank.houses : rideOf(s).wreck; if (b.solid || k <= 0) return false; if (b.open) return true; if (!o.model) make(o); const vn = -(s.vx * h.nx + s.vz * h.nz); body = s;
     // (sixty tons: it does not so much burst a wall as not notice it. Turning on the spot counts too)
     if (s.tank) { const v = Math.max(vn, Math.abs(s.w) * 3.4); if (v < 0.2) return true; o.by = s; o.hurt = true; if (!X || X.run !== b.run) X = { run: b.run, v0: Math.max(s.speed, vn), d: 0, slow: 0, nx: h.nx, nz: h.nz }; X.until = clock + 0.3; X.lose = Math.max(X.lose || 0, Math.min(0.5, (b.stack ? 0.14 : b.inner ? 0.03 : 0.08) / Math.max(0.3, T.tank.weight))); give(o, b, s, Math.max(6.2, X.v0 * 1.3), v); return true; }
     if (vn <= 0) return true; o.by = s; const boost = s.boost > 0.5 ? 1 : 0;
@@ -223,7 +224,7 @@ export function buildHouses(scene, list, { T, d: you, mat, phone, on }) {
   }
 
   function touch(o, dt) {                                   // whatever is inside the outline of what you drive
-    const M = o.model, s = Math.sin(d.yaw), c = Math.cos(d.yaw), big = !!d.big, tank = !!d.tank, HW = tank ? 2.4 : big ? 1.85 : 0.75, HL = tank ? 4.85 : big ? 2.95 : 1.15, top = d.y + (tank ? 3.35 : big ? 3.45 : 1.2), can = tank ? T.tank.houses > 0 : big && T.truck.wreck > 0; let n = 0, tops = 0;
+    const M = o.model, s = Math.sin(d.yaw), c = Math.cos(d.yaw), big = !!d.big, tank = !!d.tank, HW = tank ? 2.4 : big ? 1.85 : 0.75, HL = tank ? 4.85 : big ? 2.95 : 1.15, top = d.y + (tank ? 3.35 : big ? 3.45 : 1.2), can = tank ? T.tank.houses > 0 : big && rideOf(d).wreck > 0; let n = 0, tops = 0;
     for (const p of M.list) {
       if (p.fixed || p.st === 1 || p.st > 2) continue; const at = p.st || p.set ? p : { x: p.cx, y: p.cy, z: p.cz }, dx = at.x - d.x, dz = at.z - d.z, along = dx * s + dz * c, over = dx * c - dz * s; if (Math.abs(along) > HL + 2.6 || Math.abs(over) > HW + 1.2) continue;
       if (p.st === 0) { if (!(can || p.kind === 'thing') || (p.keep && !o.stack.open) || p.bay?.solid || (p.bay && !p.bay.open && !p.loft && d.y < o.H)) continue;

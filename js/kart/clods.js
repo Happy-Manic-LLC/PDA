@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { canvasTex, rng } from './mesh.js';
 import { R } from './truck.js';
+import { rideOf } from './tune.js';
 
 const SPLATS = 170, TAU = Math.PI * 2, clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), rnd = (a = 1) => (Math.random() - 0.5) * 2 * a, pick = (l) => l[(Math.random() * l.length) | 0];
 const PUFF = 0, GRAIN = 1, SPRAY = 2, BLOB = 3, GOBS = 4, TUFT = 5, CUTS = 6, STICK = 7, CHIPS = 8, BOARD = 9, BRICK = 10, DROP = 11, DROPS = 12;          // the sheet's pictures, left to right, top row first
@@ -88,7 +89,7 @@ export function buildClods(scene, { T, heightAt, phone }) {
     get alive() { return alive; }, N, kindOf: (q) => (q.on ? 'debris' : KIND[q.surf]),
     // one tyre at work. q = the wheel (truckdrive.js), d = its truck, share = how much of a tyre's worth (front ones do less)
     wheel(k, q, d, share, boost, dt) {
-      const on = q.on ? 'debris' : KIND[q.surf], amt = T.truck.dirt; if (amt <= 0) return 0; const sf = Math.sin(d.yaw), cf = Math.cos(d.yaw);
+      const on = q.on ? 'debris' : KIND[q.surf], amt = rideOf(d).dirt; if (amt <= 0) return 0; const sf = Math.sin(d.yaw), cf = Math.cos(d.yaw);
       const slip = Math.max(0, Math.abs(q.spin - d.vf) - 0.5), side = Math.abs(d.vl), dig = d.gas > 0.4 ? Math.max(0, d.longAcc) * 0.32 : 0, work = Math.min(15, slip * 1.15 + side * 0.9 + dig + boost * 3.2 * d.gas), [la, lb, pa, pb] = RATE[on];
       owed[k] = Math.min(24, owed[k] + (work * la + Math.max(0, d.speed - 1.5) * lb) * share * amt * dt); owed[k + 8] = Math.min(4, owed[k + 8] + ((on === 'hard' ? Math.max(0, work - 3.5) : work) * pa + Math.max(0, d.speed - 3) * pb) * share * amt * dt);
       const y = q.g - R, back = q.spin < -0.5 ? -1 : 1, sl = d.vl;

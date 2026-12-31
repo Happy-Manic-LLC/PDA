@@ -1,4 +1,4 @@
-// Go-kart test: how CAP CRUSHER drives. Numbers only, like drive.js, and it writes into the very same state `s` (d in the
+// Go-kart test: how CAP CRUSHER drives, and FLIP TOP on numbers of its own (T.flip). Numbers only, like drive.js, and it writes into the very same state `s` (d in the
 // rest of the code), so the camera, the sounds, the run and the animals need not know which of the two you are in.
 // The body is a heavy box on four springs. Every wheel feels for its own ground (and for the junk cars on it), pushes the
 // body up from its own corner, and hangs down when there is nothing under it; the wallowing, the squat, the bounces and
@@ -21,9 +21,12 @@ const SHELL = [[0.85, 3.3, 0.2], [-0.85, 3.3, 0.2], [0.85, 3.2, -1.2], [-0.85, 3
 export const wrap = (a) => a - TAU * Math.round(a / TAU);
 export const HULL = 1.5, HULLS = [1.2, -1.2];               // what runs into walls: two circles, one over each axle
 
-export function createTruck(T, world, on, s) {
-  Object.assign(s, { steerRear: 0, rearOn: true, big: 0, wheelie: 0, rub: 0, hung: 0, wall: 0, labour: 0, stuck: 0, wheel: Array.from({ length: 4 }, () => ({ trav: 0, comp: 0, cv: 0, g: 0, load: 1, slope: 0, on: null, hit: false, spin: 0, car: null, x: 0, z: 0, y: 0, surf: 3, bump: 0 })) });
-  const W4 = s.wheel, POS = [[AX, AZ], [-AX, AZ], [AX, -AZ], [-AX, -AZ]], hits = [], near = [];
+// whose shape it is. CAP CRUSHER's here; FLIP TOP's is in flip.js (POS = where the wheels are, loose = long travel, and wheels that hang down)
+export const CAP = { AX, AZ, POS: [[AX, AZ], [-AX, AZ], [AX, -AZ], [-AX, -AZ]], PITCH2, ROLL2, BELLY, SHELL, loose: false };
+
+export function createTruck(T, world, on, s, K = CAP) {
+  Object.assign(s, { steerRear: 0, rearOn: true, big: 0, wheelie: 0, rub: 0, hung: 0, wall: 0, labour: 0, stuck: 0, wheel: s.wheel || Array.from({ length: 4 }, () => ({ trav: 0, comp: 0, cv: 0, g: 0, load: 1, slope: 0, on: null, hit: false, spin: 0, car: null, x: 0, z: 0, y: 0, surf: 3, bump: 0 })) });
+  const W4 = s.wheel, POS = K.POS, hits = [], near = [];
   let rb = null, pull = 0, held = 0, launch = false, lit = false, rough = 0, dirY = 1, claw = 0, lastSteer = 0, spinning = 0, ax0 = 0, az0 = 0, hint = 0, heave = 0;
 
   function hubs() {                                         // where each wheel's middle would be with its spring at rest
@@ -48,14 +51,14 @@ export function createTruck(T, world, on, s) {
       h: 0, hv: 0, p: 0, r: 0, rearSpeed: 0, slide: 0, latAcc: 0, longAcc: 0, mud: 0, revs: 0, landed: 9, berm: 0, bermTime: 0, burst: 0, bermHigh: 0, wheelie: 0, big: 1, over: 0, spinP: 0, spinR: 0, ox: 0, oy: 0, oz: 0, ok: 0, tumble: false });
     const v = p.speed || 0; s.vx = Math.sin(s.yaw) * v; s.vz = Math.cos(s.yaw) * v; s.rearSpeed = v; pull = rough = held = spinning = claw = hint = 0; launch = lit = false; s.rub = s.hung = s.wall = s.labour = s.stuck = 0; ax0 = s.x; az0 = s.z;
     s.y = world.heightAt(s.x, s.z); for (const q of W4) Object.assign(q, { trav: 0, comp: 0, cv: 0, car: null, spin: v, hit: true });
-    hubs(); const g = W4.map((q, i) => under(q, Math.sin(s.yaw), Math.cos(s.yaw), i)); s.pitch = Math.atan2((g[0] + g[1] - g[2] - g[3]) / 2, AZ * 2); s.roll = Math.atan2((g[0] + g[2] - g[1] - g[3]) / 2, AX * 2); s.y = (g[0] + g[1] + g[2] + g[3]) / 4 - R; W4.forEach((q, i) => { q.g = g[i]; });
+    hubs(); const g = W4.map((q, i) => under(q, Math.sin(s.yaw), Math.cos(s.yaw), i)); s.pitch = Math.atan2((g[0] + g[1] - g[2] - g[3]) / 2, K.AZ * 2); s.roll = Math.atan2((g[0] + g[2] - g[1] - g[3]) / 2, K.AX * 2); s.y = (g[0] + g[1] + g[2] + g[3]) / 4 - R; W4.forEach((q, i) => { q.g = g[i]; });
   }
 
   function step(dt, inp) {
     const C = T.truck, G = C.gravity, W = C.weight; rb = on.rubble; rb?.step(s, dt, inp.dead ? 0 : Math.max(inp.gas, s.vf < 0.5 ? inp.brake || 0 : 0)); let fx = Math.sin(s.yaw), fz = Math.cos(s.yaw), rx = -fz, rz = fx;
     let vf = s.vx * fx + s.vz * fz, vl = s.vx * rx + s.vz * rz; const vfWas = vf, speed = Math.hypot(s.vx, s.vz);
     const boost = inp.dead ? 0 : inp.boost || 0, gas = inp.dead ? 0 : inp.gas, top = C.topSpeed * (1 + C.nitroSpeed * boost);
-    s.surf = world.surfAt(s.x + fx * AZ, s.z + fz * AZ); s.rearSurf = world.surfAt(s.x - fx * AZ, s.z - fz * AZ);
+    s.surf = world.surfAt(s.x + fx * K.AZ, s.z + fz * K.AZ); s.rearSurf = world.surfAt(s.x - fx * K.AZ, s.z - fz * K.AZ);
     s.gas = gas; s.pGas = inp.gas; s.pBrake = inp.brake || 0; s.hand = inp.hand; s.on = !inp.dead; s.braking = 0;
     const S = SURF[s.rearSurf], grip = (T.grip[GRIP[s.surf]] + T.grip[GRIP[s.rearSurf]]) / 2;
     const feet = W4.reduce((n, q) => n + (q.hit ? 0.25 : 0), 0), rearFeet = (W4[2].hit ? 0.5 : 0) + (W4[3].hit ? 0.5 : 0), frontFeet = feet * 2 - rearFeet;
@@ -68,7 +71,7 @@ export function createTruck(T, world, on, s) {
     const easy = 1 - (1 - S.power) * 0.45, topS = top * (1 - (1 - S.top) * 0.4);       // big tyres: mud and leaves hardly bother it
     // on wreckage the tyres slip and claw: floored, they spin, and a gentle foot grips better. Working the wheel, a burst of nitro, and just sitting there digging all help them bite
     claw += (Math.min(1, Math.abs(inp.steer - lastSteer) / Math.max(dt, 1e-3) * 0.12) - claw) * ease(claw < 0.5 ? 6 : 1.5, dt); lastSteer = inp.steer;
-    const heavy = Math.max(0, C.debrisWeight), bite = clamp((0.64 + 0.45 * (gas > 0.15 ? clamp((0.85 - gas) / 0.4) : 0) + 0.55 * boost + 0.22 * claw + 0.1 * Math.max(0, s.stuck - 1.5)) * C.debrisGrip, 0.05, 1.5), press = clamp((W4[0].load + W4[1].load + W4[2].load + W4[3].load) / 4), steep = sst(0.12, 0.5, Math.atan2((W4[0].g + W4[1].g - W4[2].g - W4[3].g) / 2, AZ * 2)), soft = (world.loose?.(s.x, s.z) || 0) * steep * C.hillLoose, drive = (1 - s.rub * (1 - bite * (0.25 + 0.75 * press))) * (1 - clamp(soft, 0, 0.95));
+    const heavy = Math.max(0, C.debrisWeight), bite = clamp((0.64 + 0.45 * (gas > 0.15 ? clamp((0.85 - gas) / 0.4) : 0) + 0.55 * boost + 0.22 * claw + 0.1 * Math.max(0, s.stuck - 1.5)) * C.debrisGrip, 0.05, 1.5), press = clamp((W4[0].load + W4[1].load + W4[2].load + W4[3].load) / 4), steep = sst(0.12, 0.5, Math.atan2((W4[0].g + W4[1].g - W4[2].g - W4[3].g) / 2, K.AZ * 2)), soft = (world.loose?.(s.x, s.z) || 0) * steep * C.hillLoose, drive = (1 - s.rub * (1 - bite * (0.25 + 0.75 * press))) * (1 - clamp(soft, 0, 0.95));
     s.soft = soft;          // (loose dirt on a steep climb: the tyres dig instead of pulling)
     let a = 0, up4 = 0; for (const q of W4) if (q.hit && q.on) up4 += q.load * q.slope; up4 = clamp(up4, -2.6, 2.6) * -G * 0.095 * (0.4 + 0.6 * heavy); if (up4 * vf > 0) up4 *= 0.3;
     if (feet > 0) {
@@ -77,12 +80,12 @@ export function createTruck(T, world, on, s) {
       if (inp.brake > 0) { if (vf > 0.5) { a -= C.brake * inp.brake * (0.4 + 0.6 * feet); s.braking = inp.brake; } else if (!inp.dead) a -= inp.brake * C.power * 0.7 * clamp(1 + vf / 7) * drive; }
       if (vf > topS) a -= (vf - topS) * 0.8; if (inp.seized) a -= Math.sign(vf) * Math.min(Math.abs(vf), 2.2);
       vf += (a + up4) * dt; const rub = (s.rub * heavy * (0.9 + 0.42 * Math.abs(vf)) + s.hung * heavy * 5) * dt + (0.4 + Math.abs(vf) * (0.05 + S.drag * 0.13) * (gas > 0 ? 0.3 : 1) + (inp.hand ? 6 : 0)) * feet * dt; vf = Math.abs(vf) <= rub && !(gas > 0 || inp.brake > 0) ? 0 : vf - Math.sign(vf) * Math.min(rub, Math.abs(vf)); { const wet = world.wet?.(s.x, s.z) || 0; if (wet > 0.1 && feet) vf *= Math.exp(-Math.min(1, wet) * 0.55 * dt); }          // (a pond: it pushes on through)
-      vf -= Math.sin(clamp(Math.atan2((W4[0].g + W4[1].g - W4[2].g - W4[3].g) / 2, AZ * 2), -0.9, 0.9)) * G * 0.62 * feet * (1 - s.rub) * dt;                                         // hills pull
+      vf -= Math.sin(clamp(Math.atan2((W4[0].g + W4[1].g - W4[2].g - W4[3].g) / 2, K.AZ * 2), -0.9, 0.9)) * G * 0.62 * feet * (1 - s.rub) * dt;                                         // hills pull
     }
     // the big hill (bighill.js) pulls properly: all that weight has to be lifted, and landing on a slope costs what it should
-    s.lipped = Math.max(0, (s.lipped || 0) - dt); const onBig = world.loose?.(s.x, s.z) || 0; if (onBig) { const sl = Math.atan2((W4[0].g + W4[1].g - W4[2].g - W4[3].g) / 2, AZ * 2); if (sl > 0.1) vf -= Math.sin(Math.min(1.1, sl)) * G * C.hillPull * (0.4 + 0.6 * feet) * (feet || s.y < W4[2].g + 1.5 ? 1 : 0.25) * dt; }
+    s.lipped = Math.max(0, (s.lipped || 0) - dt); const onBig = world.loose?.(s.x, s.z) || 0; if (onBig) { const sl = Math.atan2((W4[0].g + W4[1].g - W4[2].g - W4[3].g) / 2, K.AZ * 2); if (sl > 0.1) vf -= Math.sin(Math.min(1.1, sl)) * G * C.hillPull * (0.4 + 0.6 * feet) * (feet || s.y < W4[2].g + 1.5 ? 1 : 0.25) * dt; }
     // ---- turning. Four tyres' worth of grip, and a lot of truck to swing round
-    const hold = Math.min(12.5, grip * 1.02) * (1 - 0.35 * s.rub) * (inp.hand ? 0.5 : 1), roll = vf * (Math.tan(s.steer) * clamp(frontFeet * 2) - Math.tan(s.steerRear) * rearFeet) / (AZ * 2), most = hold * (inp.hand ? 2.3 : 1.06) / Math.max(1.2, Math.abs(vf));
+    const hold = Math.min(12.5, grip * 1.02) * (1 - 0.35 * s.rub) * (inp.hand ? 0.5 : 1), roll = vf * (Math.tan(s.steer) * clamp(frontFeet * 2) - Math.tan(s.steerRear) * rearFeet) / (K.AZ * 2), most = hold * (inp.hand ? 2.3 : 1.06) / Math.max(1.2, Math.abs(vf));
     if (feet > 0) {
       s.w += (clamp(roll * (inp.hand ? 1.35 : 1), -most, most) - s.w) * ease(5.2 / W, dt) * Math.min(1, feet * 1.6);
       const nl = vl * Math.exp(-grip * 0.72 * (inp.hand ? 0.3 : 1) / Math.sqrt(W) * feet * dt), fwd = vf < 0 ? -1 : 1; vf = fwd * Math.sqrt(vf * vf + (vl * vl - nl * nl) * 0.86); vl = nl;
@@ -96,19 +99,19 @@ export function createTruck(T, world, on, s) {
     // (off the ground it turns round its own weight, not round the point it stands on)
     const loft = !s.noFlip && (s.airTime > 0.02 || s.over > 0); if (loft) cog(c0); s.y += s.vy * dt; s.pitch += s.pv * dt; s.roll += s.rv * dt;
     if (loft) { cog(c1); s.x += c0.x - c1.x; s.y += c0.y - c1.y; s.z += c0.z - c1.z; if (s.airTime > 0.02) { s.spinP += s.pv * dt; s.spinR += s.rv * dt; } } hubs(); const upright = dirY > 0.32 || s.noFlip; fx = Math.sin(s.yaw); fz = Math.cos(s.yaw);
-    const k = 64 / (Math.max(0.2, C.softness) * Math.sqrt(W)), c = 2 * C.damping * Math.sqrt(k), up = 0.5 * C.travel, down = Math.min(0.62 * C.travel, G / k * 1.5), was = feet; let az = -G, ap = 0, ar = 0, n = 0, bottom = 0, lift = 0, onIt = 0, jolt = 0;
+    const k = 64 / (Math.max(0.2, C.softness) * Math.sqrt(W)), c = 2 * C.damping * Math.sqrt(k), up = K.loose ? C.bump : 0.5 * C.travel, down = Math.min(K.loose ? C.droop : 0.62 * C.travel, G / k * 1.5), was = feet; let az = -G, ap = 0, ar = 0, n = 0, bottom = 0, lift = 0, onIt = 0, jolt = 0;
     W4.forEach((q, i) => {
       const [lx, lz] = POS[i], g = under(q, fx, fz, i), old = q.g; q.g = Math.min(g, Math.max(old, q.y + q.trav * dirY - 0.02) + (q.on ? 2.6 + 0.45 * Math.abs(s.vf) : q.car ? 2.8 + 0.12 * Math.abs(s.vf) : 11) * dt); if (g < q.g) q.g = g; q.wall = q.car ? g - q.g : 0;
       const comp = (q.g - q.y) / Math.max(0.5, dirY); q.hit = upright && comp > -down; q.surf = world.surfAt(q.x, q.z);
       if (q.hit) {
         const cv = clamp((comp - q.comp) / dt, -9, 9); q.cv += (cv - q.cv) * ease(110, dt); let F = G + k * comp + c * q.cv; const over = comp - up;
         if (over > 0) { F += 700 * over + 16 * Math.max(0, q.cv); bottom = Math.max(bottom, q.cv); if (over > 0.16) lift = Math.max(lift, over - 0.16); }
-        F = Math.max(0, F) / 4; q.load += (Math.min(1.6, F * 4 / G) - q.load) * ease(30, dt); if (q.on) { onIt += 0.25; jolt = Math.max(jolt, Math.abs(q.cv)); rb.grind(q.on, q.load, spinning, dt, fx, fz); } az += F; ap += F * lz / PITCH2; ar += F * lx / ROLL2; n++; q.trav = Math.min(comp, up + 0.16);
-      } else { q.load += (0 - q.load) * ease(30, dt); q.cv = 0; q.trav += (-down - q.trav) * ease(9, dt); }
+        F = Math.max(0, F) / 4; q.load += (Math.min(1.6, F * 4 / G) - q.load) * ease(30, dt); if (q.on) { onIt += 0.25; jolt = Math.max(jolt, Math.abs(q.cv)); rb.grind(q.on, q.load, spinning, dt, fx, fz); } az += F; ap += F * lz / K.PITCH2; ar += F * lx / K.ROLL2; n++; q.trav = Math.min(comp, up + 0.16);
+      } else { q.load += (0 - q.load) * ease(30, dt); q.cv = 0; if (K.loose) { const low = Math.max(-C.droop * (was ? 1 : 0.68), Math.min(comp, up)); q.trav = upright ? Math.max(low, q.trav + (low - q.trav) * ease(11, dt)) : q.trav + (-C.droop * 0.5 - q.trav) * ease(6, dt); } else q.trav += (-down - q.trav) * ease(9, dt); }          // (K.loose: FLIP TOP's wheel goes on down until it finds something)
       q.comp = Math.max(comp, -down - 0.02); q.spin += ((q.hit ? (i > 1 || gas > 0.7 && vf < 5 || q.on ? s.rearSpeed : vf) : s.rearSpeed) - q.spin) * ease(14, dt);
     });
     // the chassis coming to rest on something: it takes the weight off the wheels, and there you sit with them spinning
-    let sat = 0; if (rb?.any && rb.round(4, s.x, s.z, 2.6)) { const sp = Math.sin(s.pitch), cp = Math.cos(s.pitch), sr = Math.sin(s.roll), cr = Math.cos(s.roll); for (const [lx, ly, lz] of BELLY) { const x = lx * cr - ly * sr, y1 = lx * sr + ly * cr, z = -y1 * sp + lz * cp, pen = rb.top(4, s.x + x * fz + z * fx, s.z - x * fx + z * fz) - (s.y + y1 * cp + lz * sp); if (pen <= 0) continue; const F = Math.max(0, 62 * Math.min(0.4, pen) - 2.2 * s.vy) * 0.6; az += F; ap += F * lz / PITCH2; ar += F * lx / ROLL2; sat += F / G; rb.grind(rb.at, Math.min(1.5, F / G * 2), spinning, dt, fx, fz); } }
+    let sat = 0; if (rb?.any && rb.round(4, s.x, s.z, 2.6)) { const sp = Math.sin(s.pitch), cp = Math.cos(s.pitch), sr = Math.sin(s.roll), cr = Math.cos(s.roll); for (const [lx, ly, lz] of K.BELLY) { const x = lx * cr - ly * sr, y1 = lx * sr + ly * cr, z = -y1 * sp + lz * cp, pen = rb.top(4, s.x + x * fz + z * fx, s.z - x * fx + z * fz) - (s.y + y1 * cp + lz * sp); if (pen <= 0) continue; const F = Math.max(0, 62 * Math.min(0.4, pen) - 2.2 * s.vy) * 0.6; az += F; ap += F * lz / K.PITCH2; ar += F * lx / K.ROLL2; sat += F / G; rb.grind(rb.at, Math.min(1.5, F / G * 2), spinning, dt, fx, fz); } }
     s.hung += (clamp(sat) - s.hung) * ease(14, dt); s.rub += (Math.min(1, onIt + clamp(sat) * 0.5) - s.rub) * ease(onIt > s.rub ? 16 : 7, dt);
     if (s.rub > 0.1 && (heave -= dt) <= 0 && (jolt > 0.7 || Math.abs(spinning) > 2.5 || s.hung > 0.3 && s.speed > 0.6)) { heave = 0.13 + Math.random() * 0.1; on.heave?.(clamp(jolt / 4 + s.speed * 0.03), Math.abs(spinning)); }
     // stuck: on the pedals and going nowhere
@@ -116,7 +119,7 @@ export function createTruck(T, world, on, s) {
     s.labour += (clamp(Math.max(s.rub * Math.max(gas, inp.brake || 0) * (1 - s.speed / 9), s.wall * Math.max(gas, 0.3))) - s.labour) * ease(7, dt);
     if (lift) { s.y += lift; s.vy = Math.max(s.vy, 0); }
     // ---- what tips it: pulling away and braking, turning, a wheelie, and in the air your right foot
-    const flat = Math.atan2((W4[0].g + W4[1].g - W4[2].g - W4[3].g) / 2, AZ * 2);
+    const flat = Math.atan2((W4[0].g + W4[1].g - W4[2].g - W4[3].g) / 2, K.AZ * 2);
     // a wheelie builds: floor it from slow, hold it, and after a moment (wheelieDelay) the front starts to come up, all the way
     // over another second or so (wheelieLift). Floored at speed, it only lifts its nose. Nitro throws it up at once.
     if (gas < 0.7 || inp.brake > 0.2) held = 0; else if (gas > 0.9 && rearFeet) { if (!held) launch = vf > -1 && vf < 5.5; held += dt; }
@@ -124,7 +127,7 @@ export function createTruck(T, world, on, s) {
     if (pop) { aim = Math.max(aim, C.wheelieNitro); if (!lit && C.wheelieNitro > 0.05) { s.pv += 0.7 * Math.min(1.5, C.wheelieNitro) * Math.min(1, C.wheelie); on.pop?.(C.wheelieNitro); } } lit = boost > 0.5;
     s.wheelie = aim > s.wheelie ? Math.min(aim, s.wheelie + dt * (pop ? 9 : 1.6 * Math.max(1, C.wheelieLift))) : Math.max(aim, s.wheelie - dt * (gas < 0.5 ? 1.7 : 0.8));
     if (n) {
-      ap += clamp(s.longAcc, -14, 14) * 1.5 / PITCH2 * n / 4; ar -= clamp(side, -13, 13) * 1.3 / ROLL2 * n / 4;
+      ap += clamp(s.longAcc, -14, 14) * 1.5 / K.PITCH2 * n / 4; ar -= clamp(side, -13, 13) * (K.loose ? 1.3 * C.tip : 1.3) / K.ROLL2 * n / 4;
       if (s.wheelie > 0.02 && rearFeet) { const want = 0.44 * C.wheelie * s.wheelie, have = s.pitch - (frontFeet ? flat : 0); if (have < want) ap = Math.max(ap, 0) + clamp((want - have) * 34, 0, 13 * Math.max(0.3, C.wheelie)) * (pop ? 1 : Math.min(1, 0.55 + s.wheelie)) - s.pv * 6.5; else ap -= s.pv * 2; }
       s.pv *= Math.exp(-0.5 * dt); s.rv *= Math.exp(-1.1 * dt);
     } else {
@@ -135,7 +138,7 @@ export function createTruck(T, world, on, s) {
       const flip = F && !enoughP ? (armG ? gas : 0) - (armB ? brake : 0) : 0; holdP = Math.abs(flip) > 0.4 ? holdP + dt : 0;
       if (Math.abs(flip) > 0.4) s.pv += (flip * 3.9 * F - s.pv) * ease(1.2 + 3.4 * Math.min(1, holdP / 0.3), dt);
       else if (F && Math.abs(p) > 1.0 && Math.abs(s.pv) > 0.7) s.pv += (Math.sign(s.pv) * Math.max(2.1, Math.abs(s.pv) * 0.9) - s.pv) * ease(1.5, dt);                    // half way round, it keeps going
-      else { const slope = Math.atan2((W4[0].g + W4[1].g - W4[2].g - W4[3].g) / 2, AZ * 2), soon = s.vy < -1 && s.y - (W4[0].g + W4[2].g) / 2 + R < -s.vy * 0.55, rate = (gas - brake) * 0.95 * C.air - 0.24, edge = rate * p > 0 ? 1 - sst(0.55, 1.0, Math.abs(p)) : 1; s.pv += ((F && ((soon && Math.abs(p) > 0.25) || enoughP) ? clamp(slope - p, -1, 1) * 2.4 : rate * edge) - s.pv) * ease(F && (soon || enoughP) ? 5 : 2.6, dt); }
+      else { const slope = Math.atan2((W4[0].g + W4[1].g - W4[2].g - W4[3].g) / 2, K.AZ * 2), soon = s.vy < -1 && s.y - (W4[0].g + W4[2].g) / 2 + R < -s.vy * 0.55, rate = (gas - brake) * 0.95 * C.air - 0.24, edge = rate * p > 0 ? 1 - sst(0.55, 1.0, Math.abs(p)) : 1; s.pv += ((F && ((soon && Math.abs(p) > 0.25) || enoughP) ? clamp(slope - p, -1, 1) * 2.4 : rate * edge) - s.pv) * ease(F && (soon || enoughP) ? 5 : 2.6, dt); }
       // steering leans it a little; with the hand brake it goes all the way over
       const roll = F && !enoughR && armS && inp.hand && Math.abs(inp.steer) > 0.35 ? Math.sign(inp.steer) : 0; holdR = roll ? holdR + dt : 0;
       if (roll) s.rv += (roll * 4.3 * F - s.rv) * ease(1.5 + 4 * Math.min(1, holdR / 0.25), dt); else if (F && Math.abs(r) > 1.0 && Math.abs(s.rv) > 0.7) s.rv += (Math.sign(s.rv) * Math.max(2.2, Math.abs(s.rv) * 0.9) - s.rv) * ease(1.5, dt); else s.rv += (((F && s.airTime > 0.15 ? inp.steer * 0.38 : 0) - r) * (Math.abs(r) > 0.4 ? 2.6 : 1.6) - s.rv) * ease(Math.abs(r) > 0.4 ? 3.5 : 1.5, dt);
@@ -143,7 +146,7 @@ export function createTruck(T, world, on, s) {
     // on its roof, its side, its nose: the bodywork takes it, and it slides to a stop
     let down1 = 0; if (!s.noFlip && dirY < 0.62) {
       cog(c0); const sp = Math.sin(s.pitch), cp = Math.cos(s.pitch), sr = Math.sin(s.roll), cr = Math.cos(s.roll), cf = -HC * cr * sp, cl = -HC * sr;
-      for (const [lx, ly, lz] of SHELL) { const x = lx * cr - ly * sr, y1 = lx * sr + ly * cr, z = -y1 * sp + lz * cp, pen = world.heightAt(s.x + x * fz + z * fx, s.z - x * fx + z * fz) - (s.y + y1 * cp + lz * sp); if (pen <= 0) continue; const vp = s.vy + s.pv * (z - cf) + s.rv * (x - cl), Q = Math.min(130, Math.max(0, 150 * Math.min(0.5, pen) - 9 * vp)) * 0.42; az += Q; ap += Q * (z - cf) / PITCH2 * 0.55; ar += Q * (x - cl) / ROLL2 * 0.45; down1++; }
+      for (const [lx, ly, lz] of K.SHELL) { const x = lx * cr - ly * sr, y1 = lx * sr + ly * cr, z = -y1 * sp + lz * cp, pen = world.heightAt(s.x + x * fz + z * fx, s.z - x * fx + z * fz) - (s.y + y1 * cp + lz * sp); if (pen <= 0) continue; const vp = s.vy + s.pv * (z - cf) + s.rv * (x - cl), Q = Math.min(130, Math.max(0, 150 * Math.min(0.5, pen) - 9 * vp)) * 0.42; az += Q; ap += Q * (z - cf) / K.PITCH2 * 0.55; ar += Q * (x - cl) / K.ROLL2 * 0.45; down1++; }
       if (down1) { if (!s.over) on.roof?.(Math.max(2, -s.vy), upright); const k = Math.exp(-2.3 * dt), t = Math.exp(-3.2 * dt); s.vx *= k; s.vz *= k; s.pv *= t; s.rv *= t; s.w *= t; }
     }
     s.over = down1 ? s.over + dt : upright && n ? Math.max(0, s.over - dt * 3) : s.over > 0 ? s.over + dt : 0;

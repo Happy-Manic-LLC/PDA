@@ -66,7 +66,7 @@ export function buildSound(T, { phone = false } = {}) {
     code = Object.fromEntries(Object.entries(drawn || madeUp()).map(([k, d]) => { const b = ac.createBuffer(1, d.length, 44100); b.copyToChannel(d, 0); return [k, b]; })); code.chainLoop = loop(code.chain); code.gravelLoop = loop(code.gravel); code.mudLoop = loop(code.mud); code.crunchLoop = loop(code.crunch); code.brookLoop = loop(code.brook);
     sfx.wire(ac, out); kart = sfx.engine({ loops: ['kart_engine_idle_loop', 'kart_engine_mid_loop', 'kart_engine_full_loop'], out: motor, blips: LIST.kartBlip, blipGain: 1.25, hot: [{ name: 'kart_engine_full_loop', rate: [0.56, 1.2] }], belly: 0.35 }); burnout = sfx.loop('kart_burnout_loop', motor); ground = sfx.loop('tyre_mud_roll_loop', out); crowd = sfx.loop('crowd_loop', out);
     // what is wanted soonest comes first; until each one is here its made-up stand-in plays
-    sfx.queue(['kart', 'hits', 'world', 'cars', 'carbits', 'carpops', 'trees', ...(truck ? [truck] : []), 'truck', 'animals', 'fireworks']);
+    sfx.queue(['kart', 'hits', 'world', 'cars', 'carbits', 'carpops', 'trees', ...(truck === 'tank' ? [truck] : []), 'truck', 'animals', 'fireworks']);
     document.addEventListener('visibilitychange', () => { if (document.hidden) ac.suspend(); else ac.resume(); });
   }
 
@@ -157,7 +157,7 @@ export function buildSound(T, { phone = false } = {}) {
   const play = (what, volume, o = {}) => (T.sound.real ? sfx.play(what, { volume, to: out, ...o }) : null);
 
   // ---------------------------------------------------------------- every frame: engine, tyres, chain
-  let load01 = 0, jolt = 0, boost = 0, v8 = null, tk = null, truck = false, alt = null, leftAt = -9, burning = 0, burnt = 0;
+  let load01 = 0, jolt = 0, boost = 0, v8 = null, v16 = null, tk = null, truck = false, alt = null, leftAt = -9, burning = 0, burnt = 0;
   // everything but the cannon gives way for a moment: db down, for so many seconds
   const duck = (db, secs) => { const t = now(), p = rest.gain; p.cancelScheduledValues(t); p.setTargetAtTime(10 ** (db / 20), t, 0.012); p.setTargetAtTime(1, t + secs, 0.09); };
   const kit = () => ({ ac, out, motor, over, noise, hiss, tone, T, sfx, duck, clatter: (v, at = 0) => setTimeout(() => ok() && shot(code.clatter, v, 0.5 + Math.random() * 0.25), at * 1000) });
@@ -178,7 +178,7 @@ export function buildSound(T, { phone = false } = {}) {
     skid.was = wild || (skid.was && slip > 1.2);
   }
   // the big one you are in: the truck's V8 or the tank's turbine
-  const big = () => (truck === 'tank' ? tk ||= buildTankSound(kit()) : v8 ||= buildTruckSound(kit())), hush8 = (dt) => { if (truck !== 'truck') v8?.off(dt); if (truck !== 'tank') tk?.off(dt); };
+  const big = () => (truck === 'tank' ? tk ||= buildTankSound(kit()) : truck === 'flip' ? v16 ||= buildTruckSound({ ...kit(), twin: true }) : v8 ||= buildTruckSound(kit())), hush8 = (dt) => { if (truck !== 'truck') v8?.off(dt); if (truck !== 'flip') v16?.off(dt); if (truck !== 'tank') tk?.off(dt); };
   let spit = 0; const using = () => kart?.ready && T.sound.recorded;
   function update(d, dt, on, tb = null, env = null) {
     if (!ac) return; const t = now(), k = 0.03, S = T.sound; let E = S.engine;
@@ -266,11 +266,11 @@ export function buildSound(T, { phone = false } = {}) {
   // the main game's recordings used on the run's screens
   const CLIPS = { glug: ['glug_01.wav'], burp: ['burp_01.mp3', 'burp_03.mp3', 'burp_05.mp3', 'burp_07.mp3'], pop: ['pop_01.wav', 'pop_02.wav', 'pop_03.wav'], door: ['door_01.mp3'], flush: ['flush_01.mp3', 'flush_02.mp3'], pee: ['pee_01.mp3'], run: ['run_01.mp3'] }, clips = {};
   const api = {
-    get v8() { return alt || (truck && ok() ? (truck === 'tank' ? tk : v8) : null); }, get tank() { return ok() ? tk : null; }, dip: 1, get out() { return out; }, get motor() { return motor; }, kit, sfx, play, pass, rest: null, duck, get engine() { return truck ? big().engine : kart; },
+    get v8() { return alt || (truck && ok() ? (truck === 'tank' ? tk : truck === 'flip' ? v16 : v8) : null); }, get tank() { return ok() ? tk : null; }, dip: 1, get out() { return out; }, get motor() { return motor; }, kit, sfx, play, pass, rest: null, duck, get engine() { return truck ? big().engine : kart; },
     // whatever makes a noise inside fn comes from somewhere else: out of `to`, which is somebody's own place in the speakers (diokosound.js)
     from(to, fn) { if (!ac || !to || !to.out) return fn(); const was = out, w8 = alt; out = to.out; alt = to.v8; try { return fn(); } finally { out = was; alt = w8; } }, 
     // into something else: the one you got out of is switched off behind you, and the one after it is fetched
-    vehicle(v) { const to = v === true ? 'truck' : v || false; if (to === truck) return; if (ac && !truck && kart?.level > 0.05) { leftAt = now(); stopKart(); } else if (ac && truck) leftAt = now(); truck = to; sfx.load(truck || 'kart'); if (truck === 'truck') sfx.load('truck').then(() => sfx.load('tank')); }, load, start, update, tap: null, get recorded() { return !!using(); }, get heard() { return sfx.log; }, get noise() { return noise; }, get muted() { return muted; }, engineTap: null, get context() { return ac; }, get levels() { return kart ? Object.fromEntries([['rpm', +kart.s.rpm.toFixed(2)], ['mix', kart.s.mix.map((q) => +q.toFixed(2)).join('/')], ['engine', +kart.level.toFixed(2)], ['start', starter ? 1 : 0], ['burnout', +burnout.level.toFixed(2)], ['ground', +ground.level.toFixed(2)], ['crowd', +crowd.level.toFixed(2)], ['voices', sfx.voices], ['gravel', +code.gravelLoop.g.value.toFixed(2)], ['mud', +code.mudLoop.g.value.toFixed(2)], ['chain', +code.chainLoop.g.value.toFixed(2)], ['whine', +whine.a.g.value.toFixed(3)], ['whineHz', Math.round(whine.a.f.value)], ['shrill', +whine.c.g.value.toFixed(3)], ['crunch', +code.crunchLoop.g.value.toFixed(2)], ['brook', +code.brookLoop.g.value.toFixed(2)], ['scrape', +scrape.g.gain.value.toFixed(2)], ['echoWoods', +echo.woods.g.gain.value.toFixed(2)], ['echoQuarry', +echo.quarry.g.gain.value.toFixed(2)]]) : null; }, toggle() { muted = !muted; return muted; },
+    vehicle(v) { const to = v === true ? 'truck' : v || false; if (to === truck) return; if (ac && !truck && kart?.level > 0.05) { leftAt = now(); stopKart(); } else if (ac && truck) leftAt = now(); truck = to; sfx.load(truck === 'flip' ? 'truck' : truck || 'kart'); if (truck === 'truck' || truck === 'flip') sfx.load('truck').then(() => sfx.load('tank')); }, load, start, update, tap: null, get recorded() { return !!using(); }, get heard() { return sfx.log; }, get noise() { return noise; }, get muted() { return muted; }, engineTap: null, get context() { return ac; }, get levels() { return kart ? Object.fromEntries([['rpm', +kart.s.rpm.toFixed(2)], ['mix', kart.s.mix.map((q) => +q.toFixed(2)).join('/')], ['engine', +kart.level.toFixed(2)], ['start', starter ? 1 : 0], ['burnout', +burnout.level.toFixed(2)], ['ground', +ground.level.toFixed(2)], ['crowd', +crowd.level.toFixed(2)], ['voices', sfx.voices], ['gravel', +code.gravelLoop.g.value.toFixed(2)], ['mud', +code.mudLoop.g.value.toFixed(2)], ['chain', +code.chainLoop.g.value.toFixed(2)], ['whine', +whine.a.g.value.toFixed(3)], ['whineHz', Math.round(whine.a.f.value)], ['shrill', +whine.c.g.value.toFixed(3)], ['crunch', +code.crunchLoop.g.value.toFixed(2)], ['brook', +code.brookLoop.g.value.toFixed(2)], ['scrape', +scrape.g.gain.value.toFixed(2)], ['echoWoods', +echo.woods.g.gain.value.toFixed(2)], ['echoQuarry', +echo.quarry.g.gain.value.toFixed(2)]]) : null; }, toggle() { muted = !muted; return muted; },
     // the start: plays it and says how long until the engine fires
     pull() {
       if (truck) { starter = null; return ac && ok() ? big().start() : 0.8; } ending?.stop(0.25); ending = null;
@@ -279,7 +279,7 @@ export function buildSound(T, { phone = false } = {}) {
     },
     cut() { if (!ac || now() - leftAt < 0.2) return; if (truck) { if (ok()) big().thud(0.3); return; } stopKart(); },
     // the wheels coming down after a jump: a blip of the throttle on the way
-    blip(v = 1) { if (!ok()) return; if (truck) { if (truck === 'truck') v8?.rev(v); return; } if (using() && !starter && !revUp) kart.blip(v * T.sound.engine); },
+    blip(v = 1) { if (!ok()) return; if (truck) { if (truck !== 'tank') api.v8?.rev(v); return; } if (using() && !starter && !revUp) kart.blip(v * T.sound.engine); },
     // the shove out of a berm: a rush of air and dirt
     burst(k) { if (!ok()) return; hiss(500, 1900, 0.8, 0.4 * k, 0.4); hiss(260, 120, 0.7, 0.5 * k, 0.28, 'lowpass'); },
     // ---- the garage: a drum roll that builds for `secs`, the door going up, and the ta-da
@@ -308,7 +308,7 @@ export function buildSound(T, { phone = false } = {}) {
       if (real(v > 0.5 ? 'woodBig' : 'wood', (0.65 + 0.5 * v) * T.sound.hits)) { tone(120, 56, 0.45 * v * T.sound.hits, 0.12); return; } shot(code.crack, 0.7 + 0.5 * v, 0.62 + Math.random() * 0.12); shot(code.crack, 0.5 * v, 0.95 + Math.random() * 0.2); tone(150, 62, 0.7 * v, 0.13); hiss(1200, 400, 0.8, 0.5 * v, 0.12); for (let i = 0; i < 5; i++) { const f = 210 + Math.random() * 190; tone(f, f * 0.7, 0.24 * v, 0.06, 'triangle', 0.3 + Math.random() * 0.6); } },
     // CAP CRUSHER's horn came off a train (noises.js). This is what the tank has, and what the truck makes do with until that is here: trumpets in a chord, the pitch swelling up as the air comes and sagging as it runs out
     horn(on) {
-      if (trainHorn.on && !on) return void trainHorn.let_go(); if (on && truck === 'truck' && T.sound.real && ok() && trainHorn.here) return void trainHorn.press();
+      if (trainHorn.on && !on) return void trainHorn.let_go(); if (on && truck !== 'tank' && truck && T.sound.real && ok() && trainHorn.here) return void trainHorn.press();
       if (horn) { const h = horn, t = now(); horn = null; h.g.gain.cancelScheduledValues(t); h.g.gain.setTargetAtTime(0, t + 0.03, 0.05); for (const o of h.o) { o.detune.cancelScheduledValues(t); o.detune.setTargetAtTime(-190, t, 0.08); o.stop(t + 0.5); } hiss(2600, 900, 0.7, 0.12 * T.sound.hits, 0.25); }
       if (!on || !ok()) return; const t = now(), g = ac.createGain(), low = ac.createBiquadFilter(), mid = ac.createBiquadFilter(), o = []; low.type = 'lowpass'; low.frequency.setValueAtTime(700, t); low.frequency.linearRampToValueAtTime(3600, t + 0.09); low.Q.value = 0.5; mid.type = 'peaking'; mid.frequency.value = 1150; mid.Q.value = 0.9; mid.gain.value = 7;
       g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.85 * T.sound.hits, t + 0.05); g.gain.setTargetAtTime(0.74 * T.sound.hits, t + 0.2, 0.2); low.connect(mid).connect(g).connect(out);
@@ -345,7 +345,7 @@ export function buildSound(T, { phone = false } = {}) {
     bank(why, big = 0) { if (!ok()) return; if (why === 'crash') { tone(220, 70, 0.45, 0.32, 'sawtooth'); hiss(900, 200, 0.7, 0.4, 0.3, 'lowpass'); return; } if (why === 'stall') { tone(330, 82, 0.3, 0.6, 'triangle'); tone(311, 78, 0.2, 0.6, 'sawtooth', 0.04); return; } if (why === 'stop') { tone(392, 330, 0.22, 0.16, 'triangle'); tone(294, 262, 0.22, 0.24, 'triangle', 0.13); return; } for (let i = 0; i < 3 + big * 4; i++) tone(1568 + i * 190, 1568 + i * 190, 0.13, 0.12, 'sine', i * 0.045); hiss(5200, 7200, 1.6, 0.1, 0.12); },
     // the start lights: a pip for each red one, a long high one for green
     // backing up: the tinny one on a go-kart, the lorry's on the truck, and something lower on the tank
-    backing(what) { if (!ok()) return; const f = what === 'kart' ? 1480 : what === 'truck' ? 1050 : 830; tone(f, f * 0.999, what === 'kart' ? 0.045 : 0.07, 0.34, 'square', 0); tone(f * 2, f * 2, 0.02, 0.3, 'sine', 0); },
+    backing(what) { if (!ok()) return; const f = what === 'kart' ? 1480 : what === 'truck' ? 1050 : what === 'flip' ? 1180 : 830; tone(f, f * 0.999, what === 'kart' ? 0.045 : 0.07, 0.34, 'square', 0); tone(f * 2, f * 2, 0.02, 0.3, 'sine', 0); },
     beep(k, go) { if (!ok()) return; tone(go ? 988 : 494, go ? 988 : 494, go ? 0.6 : 0.16, 0.12, 'square', 0); },
     stamp() { if (!ok()) return; tone(130, 52, 0.95, 0.14); hiss(1300, 320, 0.8, 0.55, 0.09, 'lowpass'); tone(880, 880, 0.12, 0.35, 'triangle', 0.09); tone(1175, 1175, 0.12, 0.45, 'triangle', 0.17); }, allDone() { if (!ok()) return; [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, f, 0.2, 0.24, 'square', 0.28 + i * 0.1)); },
     urgent() { if (!ok()) return; for (let i = 0; i < 3; i++) { tone(740, 740, 0.24, 0.1, 'square', i * 0.2); tone(554, 554, 0.24, 0.1, 'square', i * 0.2 + 0.1); } }, click() { if (ok()) tone(700, 520, 0.12, 0.04, 'triangle'); }, tick(k) { if (ok()) tone(900 + 700 * k, 900 + 700 * k, 0.06, 0.025, 'square'); }, total(good) { if (!ok()) return; (good ? [523, 659, 784, 1047] : [392, 370, 349, 262]).forEach((f, i) => tone(f, f, 0.2, good ? 0.4 : 0.3, 'triangle', 0.75 + i * (good ? 0.07 : 0.16))); },
@@ -365,7 +365,7 @@ export function buildSound(T, { phone = false } = {}) {
     snap(v) { if (!ok()) return; if (v < 0.45 ? play('tree_branch_snap_small', 1.5 * (0.4 + v) * T.sound.nature) : play(LIST.branches, (0.8 + 0.6 * v) * T.sound.nature, { big: true, key: 'branches', secs: 1.7 })) return; if ( !real('snap', 1.1 * v * T.sound.nature, 0.8)) shot(code.crack, 0.9 * v * T.sound.nature, 0.9 + Math.random() * 0.25); }, rustle(v) { if (!ok()) return; if (v > 0.4 && Math.random() < 0.45) play('tree_branch_snap_small', 0.8 * v * T.sound.nature, { cooldown: 0.4 }); v *= T.sound.nature; hiss(2600, 4200, 0.5, 0.36 * v, 0.24); hiss(5200, 2800, 0.6, 0.2 * v, 0.32, 'bandpass', 0.06); },
     stones(v) { if (ok()) shot(code.clatter, 0.55 * v * T.sound.spray, 0.75 + Math.random() * 0.5); }, smash() { if (ok()) shot(code.gate, real('gate', 1.2 * T.sound.hits) ? 0.5 : 1.1); },
     // letting go of the turbo dumps its air: a quick fluttering sneeze
-    release(b) { if (!ok() || b < 0.3) return; if (truck) return v8?.lift(b); const v = b * T.sound.turbo; for (let i = 0; i < 5; i++) hiss(3400 - i * 380, 1500 - i * 130, 1.1, 0.2 * v * (1 - i * 0.15), 0.055, 'bandpass', i * 0.047); hiss(2600, 700, 0.7, 0.12 * v, 0.3, 'bandpass', 0.02); },
+    release(b) { if (!ok() || b < 0.3) return; if (truck) return (truck === 'flip' ? v16 : v8)?.lift(b); const v = b * T.sound.turbo; for (let i = 0; i < 5; i++) hiss(3400 - i * 380, 1500 - i * 130, 1.1, 0.2 * v * (1 - i * 0.15), 0.055, 'bandpass', i * 0.047); hiss(2600, 700, 0.7, 0.12 * v, 0.3, 'bandpass', 0.02); },
     blow() { if (kart) { kart.clear(0.05); starter = revUp = null; } if (!ok()) return; shot(code.bang, real('blow', 1.1 * T.sound.hits) ? 0.7 : 1.15); const E = 0.3 + 0.7 * T.sound.engine, s = shot(code.sputter, 0); s.g.setValueAtTime(0, now()); s.g.setTargetAtTime(1.15 * E, now() + 0.1, 0.03); shot(code.steam, 0.5); },
     soda(heat) { if (!ok()) return; shot(code.fizz, 0.6); if (heat > 0.15) shot(code.steam, 0.12 + 0.4 * heat, 1.15); },
     splash(p, deep) { if (ok() && !real(deep || p > 10 ? 'splashBig' : 'splash', (0.35 + 0.75 * clamp(p / 9)) * (deep || p > 10 ? 1 : 1.5) * T.sound.hits)) shot(code.splash, 0.35 + 0.75 * clamp(p / 9), 0.9 + Math.random() * 0.25); },

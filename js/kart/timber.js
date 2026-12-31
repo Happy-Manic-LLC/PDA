@@ -4,6 +4,7 @@
 // baked into the neighborhood's own meshes (t.bits: which corners are theirs). The trees are drawn many at a time (northview.js, valleyview.js); each knows its
 // place in every picture it is part of (t.ims), so one of them can be laid down on its own. T stands them all up again.
 import * as THREE from 'three';
+import { rideOf } from './tune.js';
 
 const ax = new THREE.Vector3(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), pos = new THREE.Vector3(), scl = new THREE.Vector3(), M = new THREE.Matrix4();
 const LEAN = 1.02;                                       // how far over a tree gets when another one catches it
@@ -28,9 +29,9 @@ export function buildTimber({ T, d, trees, heightAt, on }) {
   };
   // the truck has run into something solid (truckdrive.js): is it a tree, and does it go down?
   function hit(t, h, s) {
-    const v = -(s.vx * h.nx + s.vz * h.nz) + (s.tank ? Math.abs(s.w) * 3.5 : 0); if (s.tank ? v < 0.2 : t.big || t.baked || v < 2.2 || !(T.truck.timber > 0)) return false; if (t.shed) { crush(t, v); return true; }
+    const v = -(s.vx * h.nx + s.vz * h.nz) + (s.tank ? Math.abs(s.w) * 3.5 : 0); if (s.tank ? v < 0.2 : t.big || t.baked || v < 2.2 || !(rideOf(s).timber > 0)) return false; if (t.shed) { crush(t, v); return true; }
     const sp = Math.hypot(s.vx, s.vz) || 1, w = Math.random() - 0.5; t.down = true; t.lean = Math.max(0.05, t.tilt || 0); let dx = s.vx / sp - h.nx * 0.5 + -s.vz / sp * w * 0.5, dz = s.vz / sp - h.nz * 0.5 + s.vx / sp * w * 0.5; const l = Math.hypot(dx, dz) || 1; t.dx = dx / l; t.dz = dz / l; t.v = 0.5 + v * 0.11; t.on = caught(t); live.add(t); down++;
-    const k = s.tank ? 1 - Math.min(0.2, 0.014 * t.s * (t.big ? 3 : 1) / Math.max(0.3, T.tank.weight)) : 1 - Math.min(0.5, 0.07 * t.s / T.truck.timber); s.vx *= k; s.vz *= k; s.pv += s.tank ? 0.02 : 0.12; on.snap(t, v); return true;
+    const k = s.tank ? 1 - Math.min(0.2, 0.014 * t.s * (t.big ? 3 : 1) / Math.max(0.3, T.tank.weight)) : 1 - Math.min(0.5, 0.07 * t.s / rideOf(s).timber); s.vx *= k; s.vz *= k; s.pv += s.tank ? 0.02 : 0.12; on.snap(t, v); return true;
   }
   const crush = (t, v) => { t.down = true; t.lean = 0.02; t.v = 0; live.add(t); on.crush(t, v); };
   // the edge of a tornado's path: still standing, but it leans now. And one that was nearer: its leaves and most of its branches are gone

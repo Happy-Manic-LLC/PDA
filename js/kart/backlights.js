@@ -8,9 +8,10 @@ import { Parts } from './mesh.js';
 const AT = {          // where the lamps sit: in from the side, how high, how far back; how big they are; the glow
   kart: { x: 0.2, y: 0.31, z: -0.93, w: 0.085, h: 0.05, glow: 0.42 },
   truck: { x: 0.36, y: 2.04, z: -2.71, w: 0.2, h: 0.1, glow: 0.95 },
+  flip: { x: 0.42, y: 1.69, z: -2.37, w: 0.2, h: 0.075, glow: 0.85 },
   tank: { x: 1.45, y: 1.76, z: -5.07, w: 0.3, h: 0.1, glow: 1.15 },
 };
-const BACK = { kart: 0.35, truck: 0.45, tank: 0.35 };
+const BACK = { kart: 0.35, truck: 0.45, flip: 0.45, tank: 0.35 };
 
 export function buildBacklights({ d, rigs, sound, input, on }) {
   const c = document.createElement('canvas'); c.width = c.height = 64; { const g = c.getContext('2d'), s = g.createRadialGradient(32, 32, 0, 32, 32, 32); s.addColorStop(0, 'rgba(255,255,255,.95)'); s.addColorStop(0.25, 'rgba(255,255,255,.4)'); s.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = s; g.fillRect(0, 0, 64, 64); } const map = new THREE.CanvasTexture(c);
@@ -22,7 +23,7 @@ export function buildBacklights({ d, rigs, sound, input, on }) {
   }
   const pedal = document.querySelector('[data-pedal=brake]'), word = pedal.querySelector('span'), note = document.createElement('div'); note.id = 'hold'; note.innerHTML = '<b>HOLD TO REVERSE</b><span></span>'; document.body.append(note);
   let back = false, was = '', beep = 0, stuck = 0, showing = 0, held = 0;
-  const what = () => (d.tank ? 'tank' : d.big ? 'truck' : 'kart');
+  const what = () => (d.tank ? 'tank' : d.flip ? 'flip' : d.big ? 'truck' : 'kart');
   return {
     get back() { return back; }, get stuck() { return stuck; }, get told() { return showing > 0; },
     update(dt, inp, running, float) {

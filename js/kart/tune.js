@@ -2,6 +2,7 @@
 // The panel's Save button writes them to config/go-kart.json (through serve.js); the page reads that file when it loads.
 import GUI from 'lil-gui';
 import { CRUSH } from './crush.js';
+import { flipFolder } from './fliptune.js';
 
 export const DEFAULTS = {
   engine: {
@@ -83,6 +84,20 @@ export const DEFAULTS = {
     timber: 1.0,          // how easily it knocks trees down (0 = they stop it)
     camHeight: 5.6, camDistance: 10.8, camFov: 62, camShake: 1.0,
     engineSound: 1.0,
+  },
+  // FLIP TOP, the second monster truck: lighter, quicker, bouncier, and worse at crushing. The same numbers as CAP CRUSHER's, then its own
+  flip: {
+    power: 11.6, weight: 0.8, topSpeed: 19.4, brake: 12, lock: 0.52, rearSteer: 1.0, softness: 0.9, travel: 0.85, damping: 0.3,
+    wheelie: 1.2, wheelieDelay: 0.5, wheelieLift: 1.5, wheelieNitro: 1.3, air: 1.15, flips: 1.12, bigAir: 1.3, roof: 1.6, dirt: 1.0, hillPull: 1.3, hillLoose: 1.0, gravity: 13.5, nitro: 1.35, nitroSpeed: 0.4,
+    wreck: 0.8, loseSlow: 0.84, loseMedium: 0.68, loseFast: 0.28, debrisWeight: 1.25, debrisGrip: 0.95, timber: 0.75, camHeight: 5.6, camDistance: 10.8, camFov: 62, camShake: 0.8, engineSound: 1.0,
+    crush: 0.6,           // how hard it presses on a car (1 = as CAP CRUSHER)
+    tip: 1.25,            // how easily a hard turn leans it over onto two wheels
+    bump: 0.3, droop: 0.8,              // how far a wheel can go up into the arch, and down out of it (metres)
+    lean: 1, squat: 1, heave: 1, rock: 0.2,      // the body on its springs, by itself: out in turns, back and nose down, down on landing; how soon it stops rocking (small = it goes on)
+    tyreSoft: 1, wrinkle: 1,            // the tyres: how much they flatten and bulge, how much the sidewalls wrinkle when it digs in
+    glow: 1,              // the frame, in the dark
+    shape: { base: 2.2, tyre: 0.65, width: 2.2, body: 1.2, length: 2.9, arch: 0.2, roof: 1.75, tube: 0.05 },      // everything in tyre diameters: between the axles, a tyre's width, over the tyres, the body, its length, the arches above the tyres, the roof above the ground, the frame's tubes
+    pipes: { lean: 40, flare: 30, length: 1, thick: 0.09, flame: 1 },          // degrees from flat, degrees out from the body, x, tyre diameters, x
   },
   // GRAND PRIZE, the tank
   tank: {
@@ -185,6 +200,8 @@ export const DEFAULTS = {
 };
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
+// the numbers of whichever big one that is
+export const rideOf = (d) => (d?.tank ? T.tank : d?.flip ? T.flip : T.truck);
 function mergeInto(dst, src) {
   for (const k of Object.keys(src || {})) {
     if (dst[k] && typeof dst[k] === 'object' && typeof src[k] === 'object') mergeInto(dst[k], src[k]);
@@ -219,7 +236,7 @@ export async function saveTuning() {
 }
 
 // the panel (lil-gui), hidden until Tab or the TUNE button
-export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onSkip, onShow, onRival, onBow, onMud, race, tour, car, beaver, storm, farm, debug, onChange }) {
+export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onSkip, onShow, onRival, onBow, onMud, race, flip, tour, car, beaver, storm, farm, debug, onChange }) {
   const gui = new GUI({ title: 'DIRT DOG 212 tuning  (Tab)', width: 310 });
   gui.domElement.id = 'tunePanel';
   const info = { fps: '–', surface: '–', speed: '–', status: '' };
@@ -305,7 +322,7 @@ export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onSk
   const rc = f('BOTTLENECK'); for (const [k, n] of [['start', 'the start'], ['neck', 'the neck'], ['body', 'the body'], ['label', 'the label'], ['base', 'the base'], ['yard', 'the stunt yard'], ['outside', 'the gate']]) rc.add({ go: () => race?.go(k) }, 'go').name('Take me to ' + n);
   rc.add({ go: () => race?.picture() }, 'go').name('Picture of the whole track from above'); for (const [o, n] of [[T.race, 'Kart'], [T.race.truck, 'Monster truck'], [T.race.tank, 'Tank']]) { const f = rc.addFolder(`${n}: lap times`); f.add(o, 'gold', 20, 180, 0.5).name('Gold lap (s)'); f.add(o, 'silver', 20, 180, 0.5).name('Silver lap (s)'); f.add(o, 'bronze', 20, 240, 0.5).name('Bronze lap (s)'); f.add(o, 'dioko', 30, 180, 0.5).name('DIOKO ghost laps in (s)'); f.close(); }
   rc.add(T.race, 'ghostMe').name('Ghost: your best lap'); rc.add(T.race, 'ghostD').name('Ghost: DIOKO'); rc.add(T.race, 'wall', 0.3, 2.5, 0.05).name('Wall ride grip'); rc.add(T.race, 'jumps', 0.4, 1.6, 0.05).name('Jump heights'); rc.add(T.race, 'drift', 0, 4, 0.1).name('Drift scoring'); rc.add({ go: () => race?.forget() }, 'go').name('Reset best times and scores');
-  const mt = f('Monster truck', true), M = T.truck;
+  const mt = f('Monster truck (CAP CRUSHER)', true), M = T.truck;
   mt.add(M, 'power', 2, 30, 0.1).name('Power');
   mt.add(M, 'weight', 0.4, 3, 0.01).name('Weight');
   mt.add(M, 'topSpeed', 6, 40, 0.1).name('Top speed (m/s)'); mt.add(M, 'flips', 0, 2, 0.05).name('Flips and rolls'); mt.add(M, 'dirt', 0, 2, 0.05).name('Dirt off the tyres'); mt.add(M, 'hillLoose', 0, 1.8, 0.05).name('Big hill: looseness'); mt.add(M, 'hillPull', 0, 2, 0.05).name('Big hill: pull');
@@ -334,6 +351,7 @@ export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onSk
   mt.add(M, 'camDistance', 5, 25, 0.1).name('Camera distance');
   mt.add(M, 'camShake', 0, 3, 0.01).name('Camera shake');
   mt.add(M, 'engineSound', 0, 1.6, 0.01).name('V8 loudness');
+  flipFolder(f('FLIP TOP', true), T.flip, DEFAULTS.flip, flip);
   const gp = f('GRAND PRIZE tank', true), K = T.tank;
   for (const [k, a, b, c, n] of [['stiffness', 0.3, 3, 0.01, 'Suspension stiffness'], ['damping', 0.05, 1, 0.01, 'Suspension damping'], ['travel', 0.1, 0.6, 0.01, 'Suspension travel (m)'], ['power', 1, 20, 0.1, 'Acceleration'], ['topSpeed', 3, 35, 0.1, 'Top speed (m/s)'], ['brake', 1, 25, 0.1, 'Braking'], ['weight', 0.3, 4, 0.01, 'Weight'], ['pivot', 0.1, 3, 0.01, 'Turning on the spot'], ['turn', 0.1, 2, 0.01, 'Turning at speed'], ['gravity', 6, 30, 0.1, 'Gravity'], ['tracks', 0, 2, 0.01, 'Track marks and dirt'],
     ['turretSpeed', 0.1, 4, 0.01, 'Turret speed'], ['gunUp', 0.1, 0.8, 0.01, 'Gun goes up to'], ['gunDown', 0.02, 0.4, 0.01, 'Gun goes down to'], ['reload', 0.2, 10, 0.1, 'Reload (s)'], ['recoil', 0, 6, 0.05, 'Recoil'], ['shellSpeed', 30, 300, 1, 'Shell speed (m/s)'], ['blast', 0.3, 3, 0.01, 'Explosion size'], ['houses', 0, 3, 0.01, 'Damage to houses (0 = none)'], ['mgRate', 2, 25, 0.5, 'Machine gun: shots a second'], ['mgSpread', 0, 0.05, 0.001, 'Machine gun: spread'],

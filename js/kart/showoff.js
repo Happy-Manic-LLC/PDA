@@ -6,7 +6,7 @@ import * as THREE from 'three';
 
 const SAVE = 'pda.kart.show', clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = (r, dt) => 1 - Math.exp(-r * dt);
 // how far off the camera stands, how low, and the height of the middle of the vehicle
-const SIZE = { tank: { far: 15, low: 1.4, mid: 1.9, fov: 52, gravity: (T) => T.tank.gravity }, truck: { far: 10.5, low: 1.0, mid: 1.7, fov: 50, gravity: (T) => T.truck.gravity }, kart: { far: 5.4, low: 0.55, mid: 0.55, fov: 48, gravity: (T) => T.jump.gravity } };
+const SIZE = { tank: { far: 15, low: 1.4, mid: 1.9, fov: 52, gravity: (T) => T.tank.gravity }, truck: { far: 10.5, low: 1.0, mid: 1.7, fov: 50, gravity: (T) => T.truck.gravity }, flip: { far: 10.5, low: 1.0, mid: 1.6, fov: 50, gravity: (T) => T.flip.gravity }, kart: { far: 5.4, low: 0.55, mid: 0.55, fov: 48, gravity: (T) => T.jump.gravity } };
 
 export function buildShowoff({ T, d, W, view, fireworks: F, vehicle, free, on }) {
   try { const v = localStorage.getItem(SAVE); if (v !== null) T.show.on = v === '1'; } catch { /* private mode */ }

@@ -2,6 +2,7 @@
 // happens, and pays for them only if it comes down on its wheels. On its roof there is no pay, and after a moment somebody
 // (nobody knows who) puts it back on its wheels. How it turns in the air is in truckdrive.js.
 import * as THREE from 'three';
+import { rideOf } from './tune.js';
 
 const TAU = Math.PI * 2, KINDS = { back: ['BACKFLIP', 1500], front: ['FRONT FLIP', 1800], roll: ['BARREL ROLL', 2000] }, TIMES = ['', '', 'DOUBLE ', 'TRIPLE ', 'QUADRUPLE '];
 export function createTricks({ T, d, ui, words, on, right }) {
@@ -10,7 +11,7 @@ export function createTricks({ T, d, ui, words, on, right }) {
   const call = (k, n) => `${TIMES[n] ?? `${n}X `}${KINDS[k][0]}`;
   const list = () => { const l = []; for (const k in s.n) if (s.n[k]) l.push([call(k, s.n[k]), KINDS[k][1] * s.n[k] * (1 + (s.n[k] - 1) * 0.5)]); return l; };
   function land() {
-    const l = list(), a = s.t; if (a > 0.45) l.push([a > T.truck.bigAir ? 'BIG AIR' : a > 0.7 ? 'AIR' : 'HOP', Math.round(a * a * 200)]);
+    const l = list(), a = s.t; if (a > 0.45) l.push([a > rideOf(d).bigAir ? 'BIG AIR' : a > 0.7 ? 'AIR' : 'HOP', Math.round(a * a * 200)]);
     let sum = 0; for (const [name, pts] of l) { sum += pts; on.score(pts, name); } s.last = { list: l.map((q) => q[0]), sum, ok: true }; s.done++;
     const flips = s.n.back + s.n.front + s.n.roll; if (flips) { s.best = Math.max(s.best, sum); ui.shout(`+${Math.round(sum / 5) * 5}`, any(words.landed)); on.landed(flips, sum); }
     fresh();
@@ -22,12 +23,12 @@ export function createTricks({ T, d, ui, words, on, right }) {
     how(there) { if (!there || s.told || s.air || d.speed < 1) return; s.told = 1; if (words.how) ui.shout(...words.how[document.documentElement.classList.contains('touch') ? 'touch' : 'keys'], 6); },
     update(dt) {
       if (!d.big || d.tank) { if (s.air || s.wait) { s.air = false; fresh(); } return; }
-      if (d.over > T.truck.roof) { if (s.wait || s.air) fail(); s.air = false; right(); return; }
+      if (d.over > rideOf(d).roof) { if (s.wait || s.air) fail(); s.air = false; right(); return; }
       if (d.air) {
         if (!s.air) { if (s.wait <= 0) { fresh(); s.t = 0; } s.air = true; } s.t = Math.max(s.t, d.airTime); s.wait = 0;
         // (called a little before it is all the way round: that is when you see it)
         for (const [k, a] of [['back', d.spinP], ['front', -d.spinP], ['roll', Math.abs(d.spinR)]]) { const n = Math.floor((a + 1.0) / TAU); if (n > s.n[k]) { s.n[k] = n; ui.shout(call(k, n), any(words.air)); on.trick(k, n); } }
-        if (!s.big && d.airTime > T.truck.bigAir) { s.big = true; if (!list().length) { ui.shout('BIG AIR', any(words.big)); on.trick('air', 1); } }
+        if (!s.big && d.airTime > rideOf(d).bigAir) { s.big = true; if (!list().length) { ui.shout('BIG AIR', any(words.big)); on.trick('air', 1); } }
         return;
       }
       if (s.air) { s.air = false; s.wait = 0.0001; }
