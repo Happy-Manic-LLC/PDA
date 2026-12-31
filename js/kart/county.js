@@ -9,6 +9,7 @@ import { bigH } from './bighill.js';
 import { F, inRace } from './raceway.js';
 import { carve, shore } from './creek.js';
 import { ridgeAt, corn, pasture, taken } from './sites.js';
+import { flat, inLot } from './bunplan.js';
 import { near, off, cut, top, atHome, inGrounds, HOME, PG, junctions } from './roads.js';
 
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), sst = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, lerp = (a, b, t) => a + (b - a) * t;
@@ -40,7 +41,7 @@ function lie(x, z) {
   const r = riverOff(x, z); if (r < 46) { const w = waterAt(z); h = lerp(w - 1.1, h, sst(WIDE - 2, WIDE + (h - w > 5 ? 9 : 22), r)); }
   return h;
 }
-export const land = (x, z) => carve(x, z, cut(x, z, lie(x, z))), heightC = (x, z) => land(x, z);
+export const land = (x, z) => carve(x, z, cut(x, z, flat(x, z, lie(x, z)))), heightC = (x, z) => land(x, z);
 // fields: corner to corner, and which way they are ploughed
 // (the first is grass, for the cows. The last two are the corn: corn.js)
 export const fields = [{ ...pasture, c: '#7d9440', a: 0, grass: true }, { x0: -212, z0: -326, x1: -156, z1: -256, c: '#b98f58', a: 1.2 }, { x0: -330, z0: -296, x1: -268, z1: -206, c: '#c9c56e', a: 0.1, crop: 1 }, { x0: 82, z0: -132, x1: 172, z1: -52, c: '#8fae4e', a: 1.4, crop: 1 }, ...corn.map((f) => ({ ...f, c: '#8a6a42', a: 0, corn: true }))];
@@ -65,9 +66,9 @@ export const barn = { x: -291, z: 85, yaw: Math.PI / 2, w: 13, d: 20, h: 6 }, si
 export const trees = [], rocks = [], rails = [], hay = [];
 export function init({ circle, box }) {
   const R = rng(7741), ok = (x, z, m) => inCounty(x, z) && off(x, z) > m && riverOff(x, z) > WIDE + 4 && !fieldAt(x, z, 4) && Math.hypot(x - barn.x, z - barn.z) > 24 && junctions.every((j) => !j.post || Math.hypot(x - j.post[0], z - j.post[1]) > 6);
-  for (let k = 0; k < 9000 && trees.length < 520; k++) {
+  let spared = 0; for (let k = 0; k < 9000 && trees.length + spared < 520; k++) {
     const x = -384 + R() * 612, z = -458 + R() * 634, s = 0.85 + R() * 0.6, thick = Math.sin(x * 0.037 + 1) * Math.sin(z * 0.041 + 2) + 0.5 * Math.sin(x * 0.09 - z * 0.07); if (thick < (x > 60 && z < -150 ? -0.5 : 0.08) || !ok(x, z, 4.2) || (z > -28 && Math.abs(x) < 168 && z < 146) || trees.some((t) => (t.x - x) ** 2 + (t.z - z) ** 2 < 24)) continue;
-    const t = { x, z, s, a: R() * 6.28, big: false, c: R(), county: true }; t.col = circle(x, z, 0.4 * s, 'tree'); trees.push(t);
+    const t = { x, z, s, a: R() * 6.28, big: false, c: R(), county: true }; if (inLot(x, z, 3.5)) { spared++; continue; } t.col = circle(x, z, 0.4 * s, 'tree'); trees.push(t);
   }
   for (let k = 0; k < 900 && rocks.length < 60; k++) { const x = -380 + R() * 600, z = -456 + R() * 300, s = 0.5 + R() * 1.1; if (!ok(x, z, 2.5 + s) || trees.some((t) => (t.x - x) ** 2 + (t.z - z) ** 2 < 9)) continue; rocks.push({ x, z, s, a: R() * 6.28, sq: 0.6 + R() * 0.35, c: R(), col: circle(x, z, s * 0.86, 'rock', land(x, z) + s) }); }
   // a post and rail fence round each field, with a gap to drive in by. It is only sticks: anything goes through it

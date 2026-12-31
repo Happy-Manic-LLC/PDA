@@ -1,0 +1,76 @@
+{
+  "_help": [
+    "The delivery jobs of the go-kart test (js/kart/gigs.js). Edit this file and refresh the page; adding a job never needs a code change.",
+    "A job in kinds: id (its own name), title (what the pager says), food (bag, bucket, shake or tray), order (what was ordered, as the clipboard has it), pay in dollars, spill (1 = the usual, 2 = twice as easily), stops (how many houses, 1 if left out), to (near, far, any or stadium), weight (how often it turns up beside the others, 1 = the usual).",
+    "Also: bounce (any landing harder than this ruins it, for a milkshake), storm: true (only while a tornado is on the ground, and the pay is multiplied by times), stars (only for somebody whose average is at least that much), notes (what the customer writes).",
+    "big: near five stars some jobs come as a bigger order: from = the average it takes, share = how many of them, and what is put in front of the title. nervous: the notes of customers who have read your reviews (under two stars). names: signed under the note.",
+    "reviews: one list for each number of stars, and one for each thing that can happen to the food (roof, window, dog, lawnmower = you drove on the lawn, mailbox, fence, house, cold, empty, driveby, mat, chair, stands).",
+    "garble: what the speaker says before it gets to the point. manager: what is shouted when you break something. shop: price in dollars; the first of each kind is what the truck came with."
+  ],
+  "kinds": [
+    { "id": "combo", "title": "ONE COMBO MEAL", "food": "bag", "order": "1 burger, 1 fries, 1 cola", "pay": 12, "spill": 1, "to": "near", "weight": 1.5,
+      "notes": ["No onions. If there are onions I will know.", "I can see you from the window. I can always see you.", "Please knock. Or don't. I have heard about the truck.", "Extra napkins. It is not for the food.", "I ordered this yesterday."] },
+    { "id": "bucket", "title": "FAMILY BUCKET", "food": "bucket", "order": "20 pieces of something fried", "pay": 20, "spill": 1.6, "to": "far", "weight": 1.2,
+      "notes": ["There is no family. Do not ask.", "The bucket is for the food. The last one was for the roof.", "Count the pieces. I will also count the pieces.", "Leave it on the mat and walk away slowly.", "We are eleven people and one of us is a dog."] },
+    { "id": "three", "title": "THREE STOPS", "food": "bag", "order": "3 bags, 3 houses, 1 of you", "pay": 35, "spill": 1.15, "stops": 3, "to": "any", "weight": 1,
+      "notes": ["Do not tell the others what I ordered.", "We are neighbors. We do not talk. Hence you.", "Mine first. They all wrote that. Mine first.", "One bag each. We have had meetings about this."] },
+    { "id": "shake", "title": "MILKSHAKE", "food": "shake", "order": "1 milkshake, strawberry, allegedly", "pay": 25, "spill": 1.5, "bounce": 3.4, "to": "any", "weight": 1,
+      "notes": ["It has to be thick. It has to stay in the cup. Those are both rules.", "No bouncing. I will hold it up to the light.", "Doctor's orders. Not a real doctor.", "The last one arrived as a rumor."] },
+    { "id": "snacks", "title": "STADIUM SNACKS", "food": "tray", "order": "2 hot dogs, for the stands", "pay": 30, "spill": 0.9, "to": "stadium", "weight": 0.8,
+      "notes": ["Row 7. I am the one waving. We are all waving.", "Throw it. Security already said no.", "I cannot leave my seat. I am stuck to it."] },
+    { "id": "storm", "title": "STORM ORDER", "food": "bag", "order": "whatever is still warm", "pay": 20, "times": 3, "spill": 1, "to": "any", "storm": true, "weight": 1,
+      "notes": ["PLEASE HURRY."] }
+  ],
+  "big": { "from": 4.4, "after": 3, "share": 0.45, "title": "DOUBLE", "pay": 1.7, "spill": 1.2 },
+  "nervous": [
+    "I read about you. Please aim for the porch. Please.",
+    "We have moved the car. And the children. And the other car.",
+    "If it is you, just drive past. I will find the food.",
+    "My insurance asked for your name. I said I didn't have it. I have it.",
+    "Take your time. Honestly. Take somebody else's time too."
+  ],
+  "names": ["GREEN DOOR", "THE ONE WITH THE GNOMES", "A FRIEND", "NOT THE NEIGHBOR", "UPSTAIRS (THERE IS NO UPSTAIRS)", "HUNGRY", "STILL AWAKE", "YOU KNOW WHO", "ANON, 48", "THE PORCH LIGHT ONE"],
+  "reviews": {
+    "5": ["Hot. On time. I cried. Good crying.", "The truck shook my house and I would like it to come back.", "Best burger I have had delivered by something with that much torque.", "I tipped. I never tip. I don't know what is happening to me."],
+    "4": ["Very good. One fry was missing. I know which one.", "Nearly perfect. So was my mother-in-law.", "Fast. A little loud. So am I."],
+    "3": ["It was food.", "Fine. I have written three drafts of this and all of them say fine.", "The burger had been through something. We both had."],
+    "2": ["I ate it. I am not proud of it.", "There was a tire mark on the bun. The good side of the bun.", "I have had warmer mail."],
+    "1": ["No.", "I would like to speak to whoever built the truck.", "I gave one star because the button for none was broken. I checked."],
+    "roof": ["It is on the roof. I am also on the roof now.", "The birds say thank you.", "I can smell it. I cannot reach it. This is what my twenties were like."],
+    "window": ["It came through the window. So it did arrive.", "I found the fries. I am still finding the glass."],
+    "dog": ["The dog gave it five stars. I am giving it two.", "I watched the dog eat my dinner. It looked me in the eye the whole time."],
+    "lawnmower": ["I had a lawn this morning.", "The food was fine. The lawn wants a lawyer."],
+    "mailbox": ["You hit the mailbox. It had a letter from my sister in it. So thank you."],
+    "fence": ["It was a good fence. It never hurt anybody."],
+    "house": ["You drove through the kitchen. The food goes IN the kitchen. I see the confusion."],
+    "cold": ["Cold. But so is everybody.", "It was gazpacho by then. I ordered a burger."],
+    "empty": ["There was a bag. The bag was good."],
+    "driveby": ["It landed on the porch and you never even slowed down. I have watched it in my head nine times.", "I opened the door and dinner was already there. I believe in things now."],
+    "mat": ["Dead center on the mat. I am having it framed. The mat.", "Right on the mat. I stood there a while."],
+    "chair": ["The house is gone. The burger was good. Four walls, five stars.", "I ate it in the chair. There is a lovely view now."],
+    "stands": ["Caught it with one hand. The other one is still waving.", "The whole row stood up. Then the whole row asked for a bite."]
+  },
+  "garble": ["KRRSH. WELCOME TO SOGG... KZZT... BUN.", "BZZRT. HI. WHAT. KRRSH.", "KSSH. IS THIS ON. IT IS. OH NO.", "FZZT. TAKE YOUR TI... KRRK... HURRY."],
+  "skipped": ["YOU DID NOT ORDER. THAT IS FINE. NOBODY READS THE BOARD.", "THERE WAS A BOARD. I GUESSED FOR YOU."],
+  "drive": ["DRIVE UP TO THE WINDOW. GENTLY. PLEASE.", "NEXT WINDOW. THERE IS ONLY ONE WINDOW.", "PULL FORWARD. MIND THE AWNING. MIND IT."],
+  "manager": {
+    "bar": ["THAT WAS THE CLEARANCE BAR. IT HAD ONE JOB. SO DID YOU.", "FIVE DOLLARS! IT SAID GOOD LUCK! WE MEANT IT!"],
+    "menu": ["THE MENU! I KNOW TWO THINGS ON IT!", "FIFTEEN DOLLARS! NOW I HAVE TO REMEMBER THE FOOD!"],
+    "can": ["THE TRASH IS OUR COUSIN'S! LEAVE IT!", "TWO DOLLARS! IT IS TRASH BUT IT IS OUR TRASH!"],
+    "window": ["THE WINDOW! I WAS LOOKING THROUGH THAT!", "TWENTY DOLLARS! IT WAS OPEN! IT WAS ALREADY OPEN!"],
+    "awning": ["THE AWNING! IT IS FROM TUESDAY!", "MY MOTHER CHOSE THOSE STRIPES!", "STOP BOUNCING! WHY DOES IT BOUNCE!"],
+    "down": ["IT IS ON YOU NOW! THE WHOLE THING! WEAR IT!", "FINE! FINE! WE WILL CALL IT A PATIO!"],
+    "flat": ["WE ARE STILL OPEN! WHO SAID WE WERE NOT OPEN!"]
+  },
+  "dares": [
+    { "id": "awning", "text": "DELIVER WITHOUT TOUCHING THE AWNING", "pay": 25 },
+    { "id": "mat", "text": "PERFECT DOORMAT TOSS", "pay": 25 },
+    { "id": "driveby", "text": "DRIVE-BY DINNER", "pay": 40 }
+  ],
+  "shop": {
+    "horn": { "name": "HORN", "items": [ { "id": "train", "name": "OFF A TRAIN", "price": 0 }, { "id": "clown", "name": "SMALL CAR, BIG FEELINGS", "price": 25 }, { "id": "cow", "name": "UPSET COW", "price": 60 }, { "id": "icecream", "name": "ICE CREAM TRUCK, TIRED", "price": 90 }, { "id": "trombone", "name": "SAD TROMBONE", "price": 140 } ] },
+    "dash": { "name": "DASHBOARD", "items": [ { "id": "none", "name": "NOTHING. VERY CLEAN.", "price": 0 }, { "id": "duck", "name": "RUBBER DUCK", "price": 30 }, { "id": "dice", "name": "FUZZY DICE", "price": 45 }, { "id": "gnome", "name": "A GNOME. IT WATCHES.", "price": 75 } ] },
+    "ring": { "name": "WHEEL RINGS", "items": [ { "id": "stock", "name": "AS THEY CAME", "price": 0 }, { "id": "red", "name": "BARN RED", "price": 50, "color": "#d0241c" }, { "id": "white", "name": "BATHROOM WHITE", "price": 50, "color": "#f4f1e6" }, { "id": "teal", "name": "1997 TEAL", "price": 80, "color": "#12b8ac" }, { "id": "pink", "name": "LOUD PINK", "price": 100, "color": "#ff3fa4" } ] },
+    "flame": { "name": "FLAMES", "items": [ { "id": "fire", "name": "FIRE COLORED", "price": 0 }, { "id": "green", "name": "SWAMP GREEN", "price": 200 }, { "id": "purple", "name": "GRAPE", "price": 250 }, { "id": "blue", "name": "GAS STOVE BLUE", "price": 300 } ] }
+  }
+}

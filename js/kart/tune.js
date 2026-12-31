@@ -195,7 +195,11 @@ export const DEFAULTS = {
   // the truck's anchors (anchor.js)
   anchor: { hold: 1, snap: 1 },
   // showcase: the pale, tall, easy to read one with its debris on show. Off: the realistic one, dark, wide and wrapped in rain
-  storm: { showcase: true, on: true, every: 11, strength: -1, wide: 1, funnel: 1, travel: 6.4, pullKart: 1, pullTruck: 1, pullTank: 1, sound: 1, siren: 1, cam: 8, detail: 0, moods: true, second: 0.2,           // (detail: 0 it decides, 1 everything, 2 the lower level: what a phone gets, without the small ones and the dirt on the camera)
+  // the SOGGY BUN and the delivery jobs: awning = more (or less) air over your roof under it than there should be (m), touch = how much of that you can lift it by before it costs you, how easily food spills
+  // the delivery jobs. awning = metres higher or lower than it hangs, touch = how much of a touch it forgives, spill and cool = how easily the food does, every and expire = seconds between pages and until one is gone,
+  // reach = how near a house you can throw from (m), mat = how generous the doormat is, swing = how fast the ring goes out and back, lead = how much of your own speed the bag keeps (whoever throws it allows for the rest), dog = how often it comes for a bag on a lawn
+  gigs: { on: true, awning: 0, touch: 0.12, spill: 1, cool: 1, every: 150, expire: 180, reach: 26, mat: 1.15, swing: 1.9, lead: 0.07, dog: 0.45 },
+  storm: { showcase: true, on: true, birds: 1, every: 11, strength: -1, wide: 1, funnel: 1, travel: 6.4, pullKart: 1, pullTruck: 1, pullTank: 1, sound: 1, siren: 1, cam: 8, detail: 0, moods: true, second: 0.2,           // (detail: 0 it decides, 1 everything, 2 the lower level: what a phone gets, without the small ones and the dirt on the camera)
     // how long each part of it lasts (s): the sky going, the wall cloud, the clear gap and the gust, the funnel coming down, thin and getting stronger, full strength (give or take a fifth), and roping out.
     // moods: it turns hard, comes at you or stops now and then; second: how often another one comes down as the first one goes (0 to 1)
     times: { building: 60, wall: 25, gust: 15, funnel: 15, organize: 20, mature: 112, decay: 20 },
@@ -211,7 +215,7 @@ export const DEFAULTS = {
   world: { squares: false, frames: false, watch: false },          // the WORLD folder's two pictures: the squares coming and going, and how long the frames take
   race: { bronze: 70, silver: 58, gold: 47, dioko: 60, truck: { bronze: 81, silver: 69, gold: 60, dioko: 71 }, tank: { bronze: 116, silver: 99, gold: 86.5, dioko: 102 }, ghostMe: true, ghostD: true, wall: 1, jumps: 1, drift: 1 },      // THE BOTTLENECK: medal times and DIOKO's lap (seconds; the kart's first, then the other two's), the ghosts, how well the walls hold you, how high its jumps are, how drifting scores
   rival: { on: true, speed: 1, aggression: 0.5, mistakes: 0.5, engine: 0.8, voice: 1 },      // DIOKO-KRUSHER, in the BOTTLE BOWL and nowhere else. speed = x the other truck's; aggression = how often he comes for you; mistakes = how often he makes one
-  sound: { volume: 0.8, engine: 1.0, squeal: 1.0, turbo: 1.0, nature: 1.0, echo: 1.0, spray: 0.6, chain: 0.5, hits: 1.0, gear: 1.0, crowd: 0.6, real: true, recorded: true },   // recorded: the placeholder recordings, where they are there
+  sound: { volume: 0.8, engine: 1.0, squeal: 1.0, turbo: 1.0, nature: 1.0, echo: 1.0, spray: 0.6, chain: 0.5, hits: 1.0, gear: 1.0, gigs: 1.0, crowd: 0.6, real: true, recorded: true },   // recorded: the placeholder recordings, where they are there
 };
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -251,7 +255,7 @@ export async function saveTuning() {
 }
 
 // the panel (lil-gui), hidden until Tab or the TUNE button
-export function buildPanel({ stadium, onReset, onCamera, onStand, onEngine, onSodas, onSkip, onShow, onRival, onBow, onMud, race, flip, shaken, tour, car, beaver, storm, farm, debug, onChange }) {
+export function buildPanel({ stadium, gigs, onReset, onCamera, onStand, onEngine, onSodas, onSkip, onShow, onRival, onBow, onMud, race, flip, shaken, tour, car, beaver, storm, farm, debug, onChange }) {
   const gui = new GUI({ title: 'DIRT DOG 212 tuning  (Tab)', width: 310 });
   gui.domElement.id = 'tunePanel';
   const info = { fps: '–', surface: '–', speed: '–', status: '' };
@@ -266,6 +270,7 @@ export function buildPanel({ stadium, onReset, onCamera, onStand, onEngine, onSo
   e.add(T.engine, 'brake', 4, 40, 0.1).name('Brakes');
   e.add(T.engine, 'reverse', 1, 10, 0.1).name('Reverse speed');
   // the floor of the BOTTLE BOWL (bowlfloor.js, stunt.js)
+  if (gigs) { const G = f('GIGS'), S = T.gigs, jobs = G.addFolder('Start a job'), at = G.addFolder('Put me at'); for (const [id, n] of gigs.kinds()) jobs.add({ go: () => gigs.go('start', id) }, 'go').name(n); jobs.close(); for (const [k, n] of [['bar', 'the clearance bar'], ['menu', 'the menu board'], ['window', 'the window'], ['house', 'the house (or the stand), with the food']]) at.add({ go: () => gigs.go('at', k) }, 'go').name(n); at.close(); for (const [k, n] of [['page', 'Send a page now'], ['fill', 'Fill the order back up'], ['spill', 'Spill a quarter of it'], ['cash', 'Add $100'], ['collapse', 'Collapse the awning'], ['rebuild', 'Rebuild the SOGGY BUN'], ['flatten', 'Flatten the house that is waiting']]) G.add({ go: () => gigs.go(k) }, 'go').name(n); G.add(S, 'on').name('The pager works'); G.add(S, 'awning', -0.12, 0.6, 0.01).name('Awning height: higher (m)'); G.add(S, 'touch', 0, 1, 0.01).name('A touch it forgives'); G.add(S, 'spill', 0, 4, 0.05).name('How easily the food spills'); G.add(S, 'cool', 0, 6, 0.1).name('How fast it cools'); G.add(S, 'every', 10, 400, 5).name('Seconds between pages'); G.add(S, 'expire', 20, 400, 5).name('Seconds until a job is gone'); G.add(S, 'reach', 10, 40, 1).name('Throw from this near (m)'); G.add(S, 'mat', 0.6, 3, 0.05).name('Size of the doormat'); G.add(S, 'swing', 0.4, 4, 0.1).name('How fast the aim swings'); G.add(S, 'lead', 0, 1, 0.05).name('Your own speed in the throw'); G.add(S, 'dog', 0, 1, 0.05).name('How often the dog comes'); }
   if (stadium) { const sd = f('STADIUM'), S = T.stadium, go = sd.addFolder('Put me in front of'); for (const n of stadium.spots) go.add({ go: () => stadium.to(n) }, 'go').name(n); go.close(); sd.add(S, 'assist', 0, 1, 0.05).name('ASSIST: none to strong'); sd.add(S, 'wall', 3, 6.5, 0.1).name('Backflip walls: height (m)').onFinishChange(stadium.walls); sd.add(S, 'steep', 60, 86, 1).name('Backflip walls: steepness').onFinishChange(stadium.walls); sd.add(S, 'wear', 0, 4, 0.1).name('How fast the mounds wear').onChange(stadium.walls); sd.add({ go: () => stadium.fresh() }, 'go').name('Fresh dirt'); }
   const ru = f('The run', true);
   ru.add(T.run, 'time1', 30, 600, 5).name('1 bottle lasts (seconds)');
@@ -329,6 +334,7 @@ export function buildPanel({ stadium, onReset, onCamera, onStand, onEngine, onSo
   { const cc = st.addFolder('CLEAN CHASE'), m = { v: 100 }; cc.add({ go: () => storm?.clean.now() }, 'go').name('Start one now'); cc.add(m, 'v', 0, 100, 1).name('Set the INSURANCE meter (%)').onChange((v) => storm?.clean.set(v)); for (const [k, n] of [['kart', 'Kart'], ['truck', 'Monster truck'], ['tank', 'Tank']]) cc.add(T.clean, k, 10, 180, 1).name(`${n}: how long (s)`); cc.add(T.clean, 'reach', 50, 500, 10).name('Stay within (m)'); }
   { const pl = st.addFolder('The photo list'), p = { id: 'touchdown' }; pl.add(T.film, 'boxes').name('Show what each photo saw'); pl.add(p, 'id', storm?.photos?.ids || { TOUCHDOWN: 'touchdown' }).name('This one:'); pl.add({ go: () => storm?.photos.fill(p.id) }, 'go').name('Fill it with what is on the screen'); pl.add({ go: () => storm?.photos.clear(p.id) }, 'go').name('Empty it'); pl.add({ go: () => storm?.photos.fill() }, 'go').name('Fill all the empty ones'); pl.add({ go: () => storm?.photos.clear() }, 'go').name('Empty the whole list'); pl.add({ go: () => storm?.photos.open() }, 'go').name('Open the list'); }
   { const cl = st.addFolder('The sounds right beside it'); [['Wind', 100], ['Howl', 100], ['Light debris', 80], ['Heavy debris', 60]].forEach(([n, far], i) => { cl.add(T.storm.close, `at${i + 1}`, 1, Math.min(80, far), 1).name(`${n}: from how far (m)`); cl.add(T.storm.close, `vol${i + 1}`, 0, 2, 0.05).name(`${n}: how loud`); }); }
+  { const bi = st.addFolder('The birds'); bi.add(T.storm, 'birds', 0, 2, 0.05).name('How strongly wind moves the birds'); bi.add({ go: () => storm?.birds() }, 'go').name('Put a flock next to the tornado'); }
   { const tw = st.addFolder('The water tower, and the turbines'); for (const [n, k] of Object.entries({ 'towards the houses': 0, 'towards the woods': 1, 'towards the creek': 2, 'towards the road': 3 })) tw.add({ go: () => farm?.topple(k) }, 'go').name('Topple the tower ' + n); tw.add({ go: () => farm?.mill() }, 'go').name('Topple the nearest turbine'); tw.add({ go: () => farm?.blade() }, 'go').name('Snap a blade off it'); }
   st.add(T.storm, 'every', 1, 40, 0.5).name('One every (minutes of driving)'); st.add(T.storm, 'strength', EF).name('How strong they get'); st.add(T.storm, 'wide', 0.4, 4, 0.05).name('How wide it destroys: x').listen(); st.add(T.storm, 'funnel', 0.4, 2, 0.05).name('How big the funnel is: x').listen(); st.add(T.storm, 'travel', 1, 16, 0.1).name('How fast it travels (m/s)'); st.add(T.storm, 'pullKart', 0, 3, 0.05).name('Wind on the kart'); st.add(T.storm, 'pullTruck', 0, 3, 0.05).name('Wind on the truck'); st.add(T.storm, 'pullTank', 0, 3, 0.05).name('Wind on the tank'); st.add(T.storm, 'sound', 0, 2, 0.05).name('Storm sounds'); st.add(T.storm, 'siren', 0, 2, 0.05).name('Siren'); st.add(T.storm, 'on').name('Storms come by themselves');
   const sk = f('SKY'); sk.add(T.sky, 'storm', 0, 1, 0.01).name('Fair to storm'); sk.add(T.sky, 'cover', 0, 2, 0.05).name('How many clouds'); sk.add(T.sky, 'wind', 0, 8, 0.1).name('Wind up there'); sk.add(T.sky, 'rainbow', 0, 1, 0.05).name('A rainbow after: how often'); sk.add({ go: () => storm?.rainbow() }, 'go').name('Rainbow now');
@@ -464,6 +470,7 @@ export function buildPanel({ stadium, onReset, onCamera, onStand, onEngine, onSo
   so.add(T.sound, 'chain', 0, 3, 0.01).name('Chain rattle');
   so.add(T.sound, 'hits', 0, 2, 0.01).name('Crashes and smashes');
   so.add(T.sound, 'gear', 0, 2, 0.01).name('Probe, trailer and anchors');
+  so.add(T.sound, 'gigs', 0, 2, 0.01).name('Pager, SOGGY BUN and deliveries');
   so.add(T.sound, 'crowd', 0, 2, 0.01).name('Stadium crowd');
   so.add(T.sound, 'real').name('Use the recorded crashes, tyres and animals');
   so.add(T.sound, 'recorded').name('Use the recorded engines');

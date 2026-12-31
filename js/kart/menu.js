@@ -1,6 +1,7 @@
 // Go-kart test: the MENU button and the paper that hangs from it. Only MENU, MAP and RESET stay on the screen; the rest is in here under
 // small headings, each with its key written beside it. Picking something puts it away, and nothing stops while it is open.
 // groups: [{ name, note: () => why none of it can be picked just now, or nothing, items: [{ id, key, label, name(), go(), show(), here(), off() }] }]
+//   stay = the paper stays out when you pick it (a switch you may want to press twice)
 //   here = you are there, or in it, already; off = it is switched off (a toggle); show = whether it is on the paper at all
 export function buildMenu({ button, groups, can }) {
   const el = document.createElement('div'); el.id = 'menu'; el.setAttribute('role', 'menu'); el.hidden = true; button.setAttribute('aria-expanded', 'false'); button.setAttribute('aria-haspopup', 'menu');
@@ -11,8 +12,8 @@ export function buildMenu({ button, groups, can }) {
   for (const g of groups) {
     const box = document.createElement('section'), h = document.createElement('h3'), note = document.createElement('em'), grid = document.createElement('div'); h.textContent = g.name; h.append(note); box.append(h, grid); list.append(box); heads.push({ g, box, note });
     for (const it of g.items) {
-      const b = document.createElement('button'), t = document.createElement('span'), k = document.createElement('i'); b.type = 'button'; b.id = it.id; b.setAttribute('role', 'menuitem'); t.textContent = it.label || ''; k.textContent = it.key; b.append(t, k); grid.append(b); all.push({ it, b, t, g, box });
-      b.addEventListener('click', () => { if (b.disabled) return; shut(); it.go(); });
+      const b = document.createElement('button'), t = document.createElement('span'), k = document.createElement('i'); b.type = 'button'; b.id = it.id; b.setAttribute('role', 'menuitem'); t.textContent = it.label || ''; k.textContent = it.key || ''; k.hidden = !it.key; b.append(t, k); grid.append(b); all.push({ it, b, t, g, box });
+      b.addEventListener('click', () => { if (b.disabled) return; if (it.stay) { it.go(); fresh(); return; } shut(); it.go(); });
     }
   }
   function fresh() {

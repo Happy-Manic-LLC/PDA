@@ -19,6 +19,7 @@ import * as CREEK from './creek.js';
 import { taken } from './sites.js';
 import { planHouse, windowBoxes, doorBoxes } from './houses.js';
 import * as HOOD from './hood.js';
+import * as BUN from './bunplan.js';
 import { buildHoodView, cut, holes, roads } from './hoodview.js';
 import * as COUNTY from './county.js';
 import { atHome, inGrounds, junctions, measure, road as ROAD } from './roads.js';
@@ -163,7 +164,7 @@ for (const cx of nearHouses) drives.push({ x0: cx + 2.2, x1: cx + 6.2, z0: 8.0, 
 for (const cx of farHouses) drives.push({ x0: cx + 2.2, x1: cx + 6.2, z0: L.curbF, z1: 44 });
 
 export function surfAt(x, z) { if (spill.surf) { const s = spill.surf(x, z); if (s > 0) return s; }
-  if (!atHome(x, z)) { const q = COUNTY.near(x, z); if (q.d < 0) { if (!q.r.drape) return COUNTY.surfOf[q.r.kind]; const w = CREEK.surf(x, z); return w === 8 ? 8 : COUNTY.surfOf[q.r.kind]; } if (CREEK.deck(x, z)) return 6; { const w = CREEK.surf(x, z); if (w >= 0) return w; } if (inGrounds(x, z)) return GROUNDS.surfG(x, z); if (COUNTY.inCounty(x, z)) return COUNTY.surfC(x, z); }
+  if (!atHome(x, z)) { if (x < -160 && z > 25) { const s = BUN.surf(x, z); if (s >= 0) return s; } const q = COUNTY.near(x, z); if (q.d < 0) { if (!q.r.drape) return COUNTY.surfOf[q.r.kind]; const w = CREEK.surf(x, z); return w === 8 ? 8 : COUNTY.surfOf[q.r.kind]; } if (CREEK.deck(x, z)) return 6; { const w = CREEK.surf(x, z); if (w >= 0) return w; } if (inGrounds(x, z)) return GROUNDS.surfG(x, z); if (COUNTY.inCounty(x, z)) return COUNTY.surfC(x, z); }
   if (RACE.inRace(x, z)) return RACE.surfR(x, z);
   if (z < NORTH.z0) return ARENA.inArena(x, z) ? ARENA.surfA(x, z) : VALLEY.surfV(x, z);
   if (z < NORTH.z1) { if (CREEK.deck(x, z)) return 6; const s = surfN(x, z); return s !== 8 && pondWet(x, z) > 0.06 ? 8 : s; }          // (under the beavers' pond it is all creek)
@@ -438,7 +439,7 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
   prop('chair', 20.35, -9.1, -2.4); prop('ball', 22.35, -7.35, 0);
 
   ARENA.init({ circle: circleCollider, box: boxCollider, prop });
-  GROUNDS.init({ circle: circleCollider, box: boxCollider }); for (const t of GROUNDS.trees) t.col.tree = t; home(GROUNDS.SHOP);
+  GROUNDS.init({ circle: circleCollider, box: boxCollider }); for (const t of GROUNDS.trees) t.col.tree = t; home(GROUNDS.SHOP); home(BUN.HOUSE); for (const [x, z] of BUN.CANS) prop('can', x, z, x * 3);
   COUNTY.init({ circle: circleCollider, box: boxCollider }); for (const t of COUNTY.trees) t.col.tree = t;
   RACE.init({ circle: circleCollider, box: boxCollider });
   // nothing grows in the creek, on the corn or under the water tower

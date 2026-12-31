@@ -6,7 +6,7 @@ import { rideOf } from './tune.js';
 import { collide, heightAt } from './world.js';
 import { BR, onBridge, rampH } from './raceway.js';
 
-const ease = (rate, dt) => 1 - Math.exp(-rate * dt), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t, ease = (rate, dt) => 1 - Math.exp(-rate * dt), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const turn = (a, b, t) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return a + d * t; };
 
 export function buildCam(T, canopyFade) {
@@ -15,7 +15,16 @@ export function buildCam(T, canopyFade) {
            // (back: you are holding the look-back button; look = how far round the camera has got)
   const eye = new THREE.Vector3(), at = new THREE.Vector3(), up = new THREE.Vector3(), eye0 = new THREE.Vector3(), fov0 = { v: 60 }, q0 = new THREE.Quaternion(), hits = [];
   let near = 1, time = 0;
-  function update(d, dt, aspect, tb = null) {
+  // looking around (look.js): how far you have turned it, how far up, and how far away it is. Let go and it waits, then swings back if you are moving
+  const orb = { yaw: 0, pitch: 0, zoom: 1, z: 1, idle: 0, k: 0, held: false, back: 0 }, WAIT = 1.5, HEAD = 2.1; c.orb = orb;
+  function around(v, d, dt) {
+    const first = c.mode !== 'A'; if (v?.zoom && !first) orb.z = clamp(orb.z * Math.exp(v.zoom), 0.5, 2.6); orb.zoom += (orb.z - orb.zoom) * ease(9, dt); orb.held = !!v?.held && !c.show && !c.fixed && !(d.tank && first);
+    if (orb.held) { orb.idle = orb.back = 0; orb.yaw += v.yaw; orb.pitch += v.pitch; if (first) { orb.yaw = clamp(orb.yaw, -HEAD, HEAD); orb.pitch = clamp(orb.pitch, -0.75, 0.9); } else { orb.yaw = Math.atan2(Math.sin(orb.yaw), Math.cos(orb.yaw)); orb.pitch = clamp(orb.pitch, -1.15, 0.6); } }
+    else if (orb.yaw || orb.pitch) { orb.idle += dt; if (orb.idle > WAIT && (d.speed > 1.2 || d.air)) { orb.back = Math.min(1, orb.back + dt * 1.6); const e = ease(3.4 * orb.back, dt); orb.yaw -= orb.yaw * e; orb.pitch -= orb.pitch * e; if (Math.abs(orb.yaw) + Math.abs(orb.pitch) < 0.004) orb.yaw = orb.pitch = 0; } else if (orb.idle > WAIT) orb.back = 0; }
+    const w = Math.min(1, Math.abs(orb.yaw) / 0.5 + Math.abs(orb.pitch) / 0.35); orb.k = w * w * (3 - 2 * w);
+  }
+  function update(d, dt, aspect, tb = null, look = null, real = dt) {
+    around(look, d, real);
     time += dt; if (tb) { c.boost += (tb.boost - c.boost) * ease(tb.boost > c.boost ? 5 : 2.5, dt); c.shake = Math.max(c.shake, tb.near * 0.28 * T.turbo.shudder * T.cam.shake); }
     const big = !!d.big, tank = !!d.tank, Q = rideOf(d), top = big ? Q.topSpeed : T.engine.topSpeed, sp = clamp(d.speed / top, 0, 1.2), tall = aspect < 0.8;
     c.fast += (sp - c.fast) * ease(2.2, dt);
@@ -32,43 +41,47 @@ export function buildCam(T, canopyFade) {
     // the jolt: a stiff spring kicked by a landing
     c.joltV += (-260 * c.jolt - 15 * c.joltV) * dt; c.jolt += c.joltV * dt; c.shake *= Math.exp(-6 * dt);
     const jx = Math.sin(time * 61) * c.shake * 0.05, jy = c.jolt + Math.sin(time * 73) * c.shake * 0.05;
-    c.look = Math.max(0, Math.min(1, c.look + (c.back ? 1 : -1) * dt / 0.32)); const round = c.look * c.look * (3 - 2 * c.look), face = c.yaw + (tank && c.aim ? c.aim.yaw : 0) + Math.PI * round, fx = Math.sin(face), fz = Math.cos(face);
+    c.look = Math.max(0, Math.min(1, c.look + (c.back ? 1 : -1) * dt / 0.32)); const round = c.look * c.look * (3 - 2 * c.look), face = c.yaw + (tank && c.aim ? c.aim.yaw : 0) + Math.PI * round + orb.yaw, fx = Math.sin(face), fz = Math.cos(face), cl = Math.cos(orb.yaw), sl = Math.sin(orb.yaw), tilt = d.tumble ? 0 : d.roll;
     // (turning over, nobody wants to be on the roof: it drops back until the wheels are down)
     const out = c.mode === 'A' || (big && d.tumble) || (c.out && (d.air || d.over > 0)); if (out !== c.out && c.mode !== 'A') { eye0.copy(cam.position); q0.copy(cam.quaternion); fov0.v = cam.fov; c.blend = 0; } c.out = out;
     if (out) {
-      const A = big ? { distance: Q.camDistance, height: Q.camHeight, fov: Q.camFov } : T.camA, pull = 1 + (c.fast * 0.26 + c.boost * 0.1) * T.cam.pull, dist = A.distance * pull * (tall ? 1.12 : 1) * (1 + 0.26 * c.hold), h = A.height * (1 + c.fast * 0.1 * T.cam.pull) * (1 + 0.3 * c.hold);
+      const A = big ? { distance: Q.camDistance, height: Q.camHeight, fov: Q.camFov } : T.camA, pull = 1 + (c.fast * 0.26 + c.boost * 0.1) * T.cam.pull, mid = tank ? 2.4 : big ? 1.95 : 0.5; let dist = A.distance * pull * (tall ? 1.12 : 1) * (1 + 0.26 * c.hold), h = A.height * (1 + c.fast * 0.1 * T.cam.pull) * (1 + 0.3 * c.hold);
+      // turned: the same distance from the middle of you, further round, and further up or down. Zoomed: nearer or further along the same line
+      if (orb.zoom !== 1) { dist *= orb.zoom; h = mid + (h - mid) * orb.zoom; } if (orb.pitch) { const far = Math.hypot(dist, h - mid), e = clamp(Math.atan2(h - mid, dist) - orb.pitch, -0.12, 1.45); dist = far * Math.cos(e); h = mid + far * Math.sin(e); }
       // not through the walls: come in closer when a house is in the way
       let free = 1; for (let k = 1; k <= 5; k++) { const f = k / 5; if (collide(c.x - fx * dist * f, c.z - fz * dist * f, 0.25, hits).some((q) => q.kind === 'wall')) { free = Math.max(0.3, (k - 1) / 5); break; } }
+      // (looking round, everything counts: walls it is lower than, trunks, containers, and the ground itself)
+      if (orb.k > 0.02 || orb.zoom > 1.25) { const n = 14; let f1 = 1; for (let k = 2; k <= n; k++) { const f = k / n, x = c.x - fx * dist * f, z = c.z - fz * dist * f, y = c.y + mid + (h - mid) * f; if (heightAt(x, z) + 0.45 > y + (f > 0.8 ? 0.9 : 0) || (y < heightAt(x, z) + 7 && collide(x, z, 0.3, hits, y).some((q) => q.kind !== 'cone' && q.kind !== 'car' && !(q.c.r < 0.3)))) { f1 = Math.max(0.12, (k - 1.4) / n); break; } } free = lerp(free, f1, Math.min(1, orb.k * 2 + (orb.zoom > 1.25 ? 1 : 0))); }
       near += (free - near) * ease(free < near ? 14 : 3, dt);
-      eye.set(c.x - fx * dist * near, c.y + h * (1 + (1 - near) * 0.35) + jy, c.z - fz * dist * near); eye.y = Math.max(eye.y, heightAt(eye.x, eye.z) + 0.7);
+      eye.set(c.x - fx * dist * near, c.y + h * (1 + (1 - near) * 0.35) + jy, c.z - fz * dist * near); { const r = Math.hypot(eye.x - c.x, eye.z - c.z), own = big ? 4.1 : 1.7, over = (tank ? 4.6 : big ? 4.2 : 1.7) + 0.5; if (orb.k > 0 && r < own && eye.y < c.y + over) eye.y += (c.y + over - eye.y) * Math.min(1, (own - r) * 1.6) * orb.k; } eye.y = Math.max(eye.y, heightAt(eye.x, eye.z) + 0.7);
       // something as tall as a truck right where the camera is (DIOKO on your tail): go up and look over it
       const o = c.over, l = o ? Math.hypot(o.x - eye.x, o.z - eye.z) : 99, up1 = l < 7.5 ? Math.max(0, o.y + 5.5 - eye.y) * (1 - Math.max(0, l - 4.4) / 3.1) : 0; c.lift += (up1 - c.lift) * ease(up1 > c.lift ? 9 : 2.5, dt); eye.y += c.lift;
       // under THE BOTTLENECK's bridge: it ducks below the beams as you do, and comes up again beyond the railing
       { const { s, q } = onBridge(eye.x, eye.z), deck = Math.abs(s - BR.sx) < BR.half + 3 && Math.abs(q) < BR.hw + 11 ? rampH(s) : 0; if (deck > c.y + 2.5) { const w = clamp((BR.hw + 11 - Math.abs(q)) / 9.5, 0, 1) * clamp((BR.half + 3 - Math.abs(s - BR.sx)) / 3, 0, 1), roof = Math.max(heightAt(eye.x, eye.z) + 0.9, deck - 1.5); eye.y -= Math.max(0, eye.y - roof) * w * w * (3 - 2 * w); } }
-      const look = big ? 3 + c.fast * 3 : 1.5 + c.fast * 1.2; at.set(c.x + fx * look, c.y + (big ? 1.95 : 0.42) + jy * 0.6, c.z + fz * look); up.set(0, 1, 0);
+      const look = (big ? 3 + c.fast * 3 : 1.5 + c.fast * 1.2) * (1 - orb.k); at.set(c.x + fx * look, c.y + (big ? 1.95 : 0.42) + jy * 0.6, c.z + fz * look); up.set(0, 1, 0);
       // (the tank: over its roof and well down the road, so there is something to aim at)
-      if (tank) { const far = 26, p = c.aim ? c.aim.pitch * (1 - round) : 0; at.set(c.x + fx * far, eye.y - (h - 1.3) * 0.98 + Math.tan(p) * (far + dist) + jy * 0.6, c.z + fz * far); eye.y = Math.max(heightAt(eye.x, eye.z) + 0.9, eye.y - Math.max(0, p) * 6); }
+      if (tank && orb.k < 1) { const x1 = at.x, y1 = at.y, z1 = at.z, far = 26, p = c.aim ? c.aim.pitch * (1 - round) : 0; at.set(c.x + fx * far, eye.y - (h - 1.3) * 0.98 + Math.tan(p) * (far + dist) + jy * 0.6, c.z + fz * far); eye.y = Math.max(heightAt(eye.x, eye.z) + 0.9, eye.y - Math.max(0, p) * 6 * (1 - orb.k)); at.x = lerp(at.x, x1, orb.k); at.y = lerp(at.y, y1, orb.k); at.z = lerp(at.z, z1, orb.k); }
       cam.fov = (A.fov + (c.fast * 7 + c.boost * 11 + d.burst * 5) * T.cam.pull) * (tall ? 1.14 : 1);
     } else if (tank && c.gun) {
       // the gunner's sight: just over the barrel, looking exactly where it points
       c.gun(eye, at); eye.y += jy * 0.25; at.add(eye); up.set(Math.sin(d.yaw + Math.PI / 2) * Math.sin(d.roll) * -0.5, 1, Math.cos(d.yaw + Math.PI / 2) * Math.sin(d.roll) * -0.5); cam.fov = T.tank.gunFov * (tall ? 1.5 : 1);
     } else if (big && c.mode === 'C' && c.seat) {
       // in the driver's seat: where it is depends on the truck, and it rides on the body's springs
-      const calm = 1 - 0.75 * c.hold; c.seat(eye); eye.y += jy * 0.22 * calm; const q = c.pitch * 0.9 * (1 - 2 * round) - (d.flip ? 0.02 : 0.1); at.set(eye.x + fx * Math.cos(q) * 4, eye.y + Math.sin(q) * 4 + jy * 0.25 * calm, eye.z + fz * Math.cos(q) * 4); up.set(0, 1, 0); cam.fov = ((d.flip ? 66 : 64) + (c.fast * 5 + c.boost * 8) * T.cam.pull) * (tall ? 1.24 : 1);
+      const calm = 1 - 0.75 * c.hold; c.seat(eye); eye.y += jy * 0.22 * calm; const q = (c.pitch * cl + tilt * sl) * 0.9 * (1 - 2 * round) - (d.flip ? 0.02 : 0.1) * cl + orb.pitch; at.set(eye.x + fx * Math.cos(q) * 4, eye.y + Math.sin(q) * 4 + jy * 0.25 * calm, eye.z + fz * Math.cos(q) * 4); up.set(0, 1, 0); cam.fov = ((d.flip ? 66 : 64) + (c.fast * 5 + c.boost * 8) * T.cam.pull) * (tall ? 1.24 : 1);
     } else if (big) {
       // on the roof, looking down over the blower: a driver's eye would see nothing else
       const sy = Math.sin(d.yaw), cy = Math.cos(d.yaw), sp1 = Math.sin(d.pitch), cp = Math.cos(d.pitch), h = 3.85, back = tall ? 0.7 : 0; eye.set(d.x - sy * (back * cp + h * sp1) + cy * h * -Math.sin(d.roll), d.y + h * cp - back * sp1 + jy * 0.5, d.z - cy * (back * cp + h * sp1) + sy * h * Math.sin(d.roll));
-      const q = c.pitch * 0.85 * (1 - 2 * round) - 0.2 - 0.06 * round; at.set(eye.x + fx * Math.cos(q) * 4, eye.y + Math.sin(q) * 4 + jy * 0.3, eye.z + fz * Math.cos(q) * 4); up.set(0, 1, 0); cam.fov = (72 + (c.fast * 5 + c.boost * 9) * T.cam.pull) * (tall ? 1.1 : 1);
+      const q = (c.pitch * cl + tilt * sl) * 0.85 * (1 - 2 * round) - 0.2 - 0.06 * round + orb.pitch; at.set(eye.x + fx * Math.cos(q) * 4, eye.y + Math.sin(q) * 4 + jy * 0.3, eye.z + fz * Math.cos(q) * 4); up.set(0, 1, 0); cam.fov = (72 + (c.fast * 5 + c.boost * 9) * T.cam.pull) * (tall ? 1.1 : 1);
     } else {
       // your head: it follows the kart's own position exactly, but takes the edge off its bucking
       const B = T.camB, sy = Math.sin(d.yaw), cy = Math.cos(d.yaw), p = c.pitch * 0.75, back = B.back * (tall ? 1.35 : 1), h = B.height + d.h * 0.8 + jy * 0.45 + (tall ? 0.08 : 0);
       eye.set(d.x - sy * (back * Math.cos(p) + h * Math.sin(p)), d.y + h * Math.cos(p) - back * Math.sin(p), d.z - cy * (back * Math.cos(p) + h * Math.sin(p)));
       eye.x += sy * h * -d.p; eye.z += cy * h * -d.p;               // (you rock with the seat, or braking puts its back in your face)
       eye.x += cy * -d.latAcc * 0.0035; eye.z += -sy * -d.latAcc * 0.0035;                    // pushed to the outside of a turn
-      const q = p * 0.9 * (1 - 2 * round) - 0.2 + 0.08 * round; at.set(eye.x + fx * Math.cos(q) * 4, eye.y + Math.sin(q) * 4 + jy * 0.4, eye.z + fz * Math.cos(q) * 4); up.set(0, 1, 0);
+      const q = (p * cl + tilt * sl) * 0.9 * (1 - 2 * round) - 0.2 + 0.08 * round + orb.pitch; at.set(eye.x + fx * Math.cos(q) * 4, eye.y + Math.sin(q) * 4 + jy * 0.4, eye.z + fz * Math.cos(q) * 4); up.set(0, 1, 0);
       cam.fov = (B.fov + (c.fast * 5 + c.boost * 9) * T.cam.pull) * (tall ? 1.08 : 1);
     }
-    cam.up.copy(up); cam.position.copy(eye); cam.position.x += jx; cam.lookAt(at); c.bank += ((d.air ? 0 : d.roll * d.berm) - c.bank) * ease(6, dt); cam.rotateZ(tank ? (c.mode === 'A' ? -c.roll * 0.5 : 0) : c.mode === 'A' ? -c.roll + c.bank * 0.42 * T.cam.lean : big ? (-c.roll * 0.3 + d.roll * 0.7) * (c.mode === 'C' ? 1 - 0.7 * c.hold : 1) : -c.roll * 0.8 + d.roll * 0.55 - d.r * 0.5);
+    cam.up.copy(up); cam.position.copy(eye); cam.position.x += jx; cam.lookAt(at); c.bank += ((d.air ? 0 : d.roll * d.berm) - c.bank) * ease(6, dt); cam.rotateZ(tank ? (c.mode === 'A' ? -c.roll * 0.5 : 0) : c.mode === 'A' ? -c.roll + c.bank * 0.42 * T.cam.lean : big ? (-c.roll * 0.3 * cl + d.roll * 0.7 * cl - c.pitch * 0.8 * sl) * (c.mode === 'C' ? 1 - 0.7 * c.hold : 1) : (-c.roll * 0.8 + d.roll * 0.55 - d.r * 0.5) * cl - c.pitch * 0.7 * sl);
     if (c.blend < 1) { c.blend = Math.min(1, c.blend + dt * 2.2); const k = c.blend * c.blend * (3 - 2 * c.blend); cam.position.lerpVectors(eye0, cam.position, k); cam.quaternion.slerpQuaternions(q0, cam.quaternion.clone(), k); cam.fov = fov0.v + (cam.fov - fov0.v) * k; }
     // the show-off camera has it (showoff.js): it stands beside the jump and turns to follow
     if (c.show) { cam.position.copy(c.show.eye); cam.position.x += jx * 1.4; cam.position.y += Math.sin(time * 73) * c.shake * 0.07; cam.up.set(0, 1, 0); cam.lookAt(c.show.at); cam.fov = c.show.fov * (tall ? 1.55 : 1); }
@@ -84,13 +97,13 @@ export function buildCam(T, canopyFade) {
   }
   return {
     cam, c, update,
-    snap(d) { c.yaw = d.yaw; c.hold = c.turnV = 0; c.x = d.x; c.y = d.y; c.z = d.z; c.roll = c.jolt = c.joltV = c.shake = c.fast = c.look = 0; c.blend = 1; near = 1; },
+    snap(d) { c.yaw = d.yaw; c.hold = c.turnV = 0; c.x = d.x; c.y = d.y; c.z = d.z; c.roll = c.jolt = c.joltV = c.shake = c.fast = c.look = 0; orb.yaw = orb.pitch = orb.idle = orb.k = 0; c.blend = 1; near = 1; },
     // the cannon: more than any landing
     jolt(v) { c.joltV -= 5.5 * v * T.cam.shake; c.shake = Math.min(3, c.shake + 1.6 * v * T.cam.shake); },
     boom(v) { c.joltV += 2.6 * v; c.shake = Math.min(4, c.shake + 3.2 * v); },
     // back from the show-off camera to your own (cut: at once)
     back(cut) { if (!c.show) return; c.show = null; if (cut) return; eye0.copy(cam.position); q0.copy(cam.quaternion); fov0.v = cam.fov; c.blend = 0; },
-    toggle(three = false) { eye0.copy(cam.position); q0.copy(cam.quaternion); fov0.v = cam.fov; c.blend = 0; c.turnV = 0; c.mode = three ? { A: 'C', C: 'B', B: 'A' }[c.mode] : c.mode === 'A' ? 'B' : 'A'; return c.mode; },
+    toggle(three = false) { eye0.copy(cam.position); q0.copy(cam.quaternion); fov0.v = cam.fov; c.blend = 0; c.turnV = 0; orb.yaw = orb.pitch = orb.k = 0; c.mode = three ? { A: 'C', C: 'B', B: 'A' }[c.mode] : c.mode === 'A' ? 'B' : 'A'; return c.mode; },
     kick(p) { const v = Math.max(0, p - 2.2) * T.cam.shake; c.joltV -= Math.min(5, v * 0.75); c.shake = Math.min(2.2, c.shake + v * 0.24); },
   };
 }

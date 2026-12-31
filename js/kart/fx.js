@@ -86,7 +86,8 @@ export function buildFx(scene, world) {
   function flame(x, y, z, dx, dz, k, dt) { licks = Math.min(3, licks + 130 * k * dt); while (licks >= 1) { licks--; const q = 2.2 + Math.random() * 2.2; emit(x, y, z, dx * q + rnd(0.3), rnd(0.3) + 0.2, dz * q + rnd(0.3), ['#6fb6ff', '#ffc24a', '#ff7a1c'][(Math.random() * 3) | 0], 0.22 + Math.random() * 0.15, 0.08 + Math.random() * 0.1, { puff: 1, gr: -0.8, a: 1, f: 0 }); } }
   // nitro: a blue spear out of one of the truck's stacks, white at its root, orange only where it breaks up
   const spear = [0, 0, 0, 0, 0, 0, 0, 0];          // (four pipes each: you, and DIOKO)
-  function nitro(k, x, y, z, dx, dy, dz, vx, vz, b, dt) { spear[k] = Math.min(4, spear[k] + 95 * b * dt); while (spear[k] >= 1) { spear[k]--; const q = 6 + Math.random() * 7, i = Math.random(); emit(x + rnd(0.03), y, z + rnd(0.03), vx * 0.75 + dx * q + rnd(0.5), dy * q, vz * 0.75 + dz * q + rnd(0.5), i < 0.3 ? '#e6f3ff' : i < 0.86 ? pick(['#2f7dff', '#4aa0ff', '#1f55ff']) : '#ff9a3a', 0.3 + Math.random() * 0.22, 0.09 + Math.random() * 0.13, { puff: 1, gr: 0.5, a: 1, f: -2 }); } }
+  let hue = null;          // four colours from the shop instead of the blue and the orange (cab.js)
+  function nitro(k, x, y, z, dx, dy, dz, vx, vz, b, dt) { spear[k] = Math.min(4, spear[k] + 95 * b * dt); while (spear[k] >= 1) { spear[k]--; const q = 6 + Math.random() * 7, i = Math.random(); emit(x + rnd(0.03), y, z + rnd(0.03), vx * 0.75 + dx * q + rnd(0.5), dy * q, vz * 0.75 + dz * q + rnd(0.5), hue ? hue[i < 0.3 ? 0 : i < 0.62 ? 1 : i < 0.9 ? 2 : 3] : i < 0.3 ? '#e6f3ff' : i < 0.86 ? pick(['#2f7dff', '#4aa0ff', '#1f55ff']) : '#ff9a3a', 0.3 + Math.random() * 0.22, 0.09 + Math.random() * 0.13, { puff: 1, gr: 0.5, a: 1, f: -2 }); } }
   // a car's windows going, bits of its trim, and a big truck's landing: clods and a ring of dust
   function glass(x, y, z, vx, vz, n = 70) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, q = 1 + Math.random() * 4.5; emit(x + Math.cos(a) * 0.7, y + rnd(0.2), z + Math.sin(a) * 0.9, vx * 0.3 + Math.cos(a) * q, 0.8 + Math.random() * 4, vz * 0.3 + Math.sin(a) * q, pick(['#e8f6f8', '#bfe0e4', '#8fb9c0', '#ffffff']), 0.025 + Math.random() * 0.05, 0.9 + Math.random() * 0.7, { a: 0.95 }); } }
   // a wall going: plaster dust that hangs about, and crumbs of brick or board
@@ -139,5 +140,5 @@ export function buildFx(scene, world) {
     }
   }
   function clear() { tc.fill(0); tP.clearUpdateRanges(); tC.clearUpdateRanges(); tP.needsUpdate = tC.needsUpdate = true; life.fill(0); lastT.fill(null); dirtyFrom = -1; dirtyN = 0; }
-  return { emit, nitro, glass, scrap, plaster, crater, setBig(v) { G = v; }, spark, drip, leaves, stones, roost, setSpray(v) { spray = v; }, tyre, splash, burst, smoke, steam, bang, flame, fizz, track, update, clear, setScale: (px) => { mat.uniforms.uScale.value = px; }, after() { tP.clearUpdateRanges(); tC.clearUpdateRanges(); } };
+  return { emit, nitro, get hue() { return hue; }, set hue(v) { hue = v; }, glass, scrap, plaster, crater, setBig(v) { G = v; }, spark, drip, leaves, stones, roost, setSpray(v) { spray = v; }, tyre, splash, burst, smoke, steam, bang, flame, fizz, track, update, clear, setScale: (px) => { mat.uniforms.uScale.value = px; }, after() { tP.clearUpdateRanges(); tC.clearUpdateRanges(); } };
 }

@@ -45,7 +45,7 @@ function chainTex() {
 // ---------------------------------------------------------------- mud, in the shader
 // Splotches from a little 3D noise in the part's own space; they spread and join as uMud goes up, low parts first.
 function muddy(mat, uMud, base) {
-  mat.onBeforeCompile = (sh) => {
+  mat.userData.mud = true; mat.onBeforeCompile = (sh) => {
     sh.uniforms.uMud = uMud;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLp = position;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>

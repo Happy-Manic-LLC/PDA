@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { Parts, place } from './mesh.js';
 import { heightAt, collide, surfAt, L } from './world.js';
 import { trail, trees, clearings, N } from './north.js';
+import { buildBirds } from './birds.js';
 
 const R = Math.random, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = (k, dt) => 1 - Math.exp(-k * dt);
 const wrap = (a) => { while (a > Math.PI) a -= 6.2832; while (a < -Math.PI) a += 6.2832; return a; };
@@ -40,13 +41,6 @@ function squirrelShapes() {
   tail.tube([[0, 0.0, 0.02], [0, 0.05, -0.05], [0, 0.13, -0.075]], 0.036, '#a5633a', false, 5, 6); oval(tail, '#b9774a', 0, 0.17, -0.075, 0.056, 0.12, 0.062, 0.1); oval(tail, '#cf9464', 0, 0.265, -0.035, 0.047, 0.06, 0.055, 0.7);
   return { body: body.bake(), tail: tail.bake() };
 }
-function birdShapes() {
-  const body = new Parts(), wing = new Parts();
-  oval(body, '#ffffff', 0, 0, 0, 0.055, 0.052, 0.12); body.ball(0.046, '#ffffff', [0, 0.034, 0.11], 1); body.add(new THREE.ConeGeometry(0.014, 0.05, 4), '#e8a11c', place(0, 0.03, 0.17, Math.PI / 2, 0, 0)); body.box(0.055, 0.008, 0.11, '#c9ced4', [0, 0.008, -0.14]); for (const s of [-1, 1]) body.cyl(0.005, 0.005, 0.085, '#c98a2c', [s * 0.022, -0.075, -0.018, 0.5, 0, 0], 4); for (const s of [-1, 1]) body.ball(0.009, '#111', [s * 0.035, 0.045, 0.135], 0);
-  wing.add(new THREE.BoxGeometry(0.21, 0.009, 0.11), '#ffffff', place(0.105, 0, 0)); wing.add(new THREE.BoxGeometry(0.12, 0.008, 0.075), '#b9c0c8', place(0.26, 0, -0.018, 0, -0.25, 0));
-  return { body: body.bake(), wing: wing.bake() };
-}
-
 export function buildLife(scene, { T, d, sound, fx, phone, on }) {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true }), root = new THREE.Group(); scene.add(root); let time = 0, scared = 0, area = 'yard';
   const mesh = (g, parent, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(g, mat); m.castShadow = true; m.position.set(x, y, z); parent.add(m); return m; };
@@ -125,31 +119,8 @@ export function buildLife(scene, { T, d, sound, fx, phone, on }) {
     o.tail.rotation.x = o.st === 'sit' ? 0.1 + Math.max(0, Math.sin(time * 9 + o.ph)) * 0.25 * (Math.sin(time * 0.9 + o.ph) > 0.4) : -0.75 + tilt * 0.7;
   }
 
-  // ---------------------------------------------------------------- birds: two flocks going round overhead, and some on the ground that are not staying
-  const BS = birdShapes(), nSky = phone ? 6 : 9, nLand = phone ? 5 : 7, NB = nSky + nLand, bodies = new THREE.InstancedMesh(BS.body, mat, NB), wings = new THREE.InstancedMesh(BS.wing, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), NB * 2); for (const m of [bodies, wings]) { m.frustumCulled = false; root.add(m); }
-  { const C = new THREE.Color(); for (let i = 0; i < NB; i++) { C.set(i < nSky ? '#3f434c' : ['#6d8fc0', '#c9684a', '#8f7a5d'][i % 3]); bodies.setColorAt(i, C); wings.setColorAt(i * 2, C); wings.setColorAt(i * 2 + 1, C); } }
-  const land = Array.from({ length: nLand }, (_, i) => ({ x: 0, y: 0, z: 0, yaw: R() * 6.28, st: 'none', vx: 0, vy: 0, vz: 0, ph: R() * 6, off: [Math.cos(i * 2.4) * (0.4 + i * 0.2), Math.sin(i * 2.4) * (0.4 + i * 0.2)] })), flockAt = { x: 0, z: 0, t: -2, up: false }, center = { x: 4, z: -10 };
-  const M = new THREE.Matrix4(), B = new THREE.Matrix4(), E = new THREE.Euler(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(1, 1, 1), HID = new THREE.Matrix4().makeScale(0, 0, 0);
-  // (flap = wings out, beating; fold = standing: wings along its sides, tail down)
-  const bird = (i, x, y, z, yaw, pitch, roll, flap, fold = 0, size = 1) => { M.compose(P.set(x, y, z), Q.setFromEuler(E.set(pitch, yaw, roll, 'YXZ')), S.setScalar(size)); bodies.setMatrixAt(i, M); for (const s of [0, 1]) { B.copy(M).multiply(place(s ? -0.035 : 0.035, 0.02, 0.01, 0, s ? Math.PI : 0, 0)).multiply(place(0, 0, 0, 0, fold ? (s ? -1.5 : 1.5) : 0, fold ? 0 : flap)); if (fold) B.multiply(place(0, 0.005, 0, s ? -0.95 : 0.95, 0, 0, 0.56, 1, 0.75)); wings.setMatrixAt(i * 2 + s, B); } };
-  function stepBirds(dt) {
-    const show = T.life.birds; center.x += (d.x + Math.sin(d.yaw) * 22 - center.x) * ease(0.25, dt); center.z += (d.z + Math.cos(d.yaw) * 22 - center.z) * ease(0.25, dt);
-    for (let i = 0; i < nSky; i++) {
-      if (!show) { bodies.setMatrixAt(i, HID); wings.setMatrixAt(i * 2, HID); wings.setMatrixAt(i * 2 + 1, HID); continue; } const f = i % 2, k = i >> 1, dir = f ? -1 : 1, a = time * (f ? 0.23 : 0.31) * dir - k * 0.11 * dir + f * 2.4, r = (f ? 27 : 18) + (k % 2) * 1.4 + Math.sin(time * 0.6 + i) * 0.8, y = (area === 'woods' ? 10 : 12.5) + f * 4 + Math.sin(time * 0.8 + k * 1.7) * 0.7 + k * 0.25;
-      const x = center.x + Math.cos(a) * r, z = center.z + Math.sin(a) * r, glide = Math.sin(time * 0.7 + f * 2 + k * 0.3) > 0.35; bird(i, x, y + heightAt(center.x, center.z), z, dir > 0 ? -a : Math.PI - a, 0, dir * -0.35, glide ? 0.12 : Math.sin(time * 13 + i * 1.3) * 0.75, 0, 1.9);
-    }
-    // the ones on the ground: up they go when you come
-    const F = flockAt; F.t += dt; const far = Math.hypot(F.x - d.x, F.z - d.z);
-    if (F.t > 0 && !F.on && show && area !== 'quarry') { const p = ahead(26 + R() * 22, (R() - 0.5) * 3); F.t = -0.7; if (Math.hypot(p.x - d.x, p.z - d.z) > 20 && clear(p.x, p.z, 1.2)) { F.x = p.x; F.z = p.z; F.on = true; F.up = false; for (const b of land) Object.assign(b, { x: p.x + b.off[0], z: p.z + b.off[1], st: 'peck', yaw: R() * 6.28 }); } }
-    if (F.on && !F.up && (far < 9 + d.speed * 0.35 || (time < scared && far < 45))) { F.up = true; F.t = 0; sound.flutter?.(0.9); on.birds?.(); land.forEach((b) => { const a = Math.atan2(b.x - d.x, b.z - d.z) + (R() - 0.5) * 1.6, v = 5 + R() * 3 + d.speed * 0.35; b.st = 'fly'; b.vx = Math.sin(a) * v; b.vz = Math.cos(a) * v; b.vy = 3.6 + R() * 2.4; b.t = R() * 0.12; }); }
-    if (F.on && ((F.up && F.t > 4.5) || (!F.up && far > 60) || !show)) { F.on = false; F.t = -1 - R() * 4; }
-    land.forEach((b, k) => {
-      const i = nSky + k; if (!F.on) { bodies.setMatrixAt(i, HID); wings.setMatrixAt(i * 2, HID); wings.setMatrixAt(i * 2 + 1, HID); return; }
-      if (b.st === 'peck') { b.ph += dt; const peck = Math.max(0, Math.sin(b.ph * 5 + k)) * (Math.sin(b.ph * 0.9 + k * 2) > 0); if (R() < dt * 0.7) b.yaw += (R() - 0.5) * 2; b.y = heightAt(b.x, b.z) + 0.13 - peck * 0.02; bird(i, b.x, b.y, b.z, b.yaw, -0.5 + peck * 1.25, 0, 0, 1, 1.35); }
-      else { b.t -= dt; if (b.t < 0) { b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.vy += (2.4 - b.vy) * ease(0.8, dt); } bird(i, b.x, b.y, b.z, Math.atan2(b.vx, b.vz), -0.35, 0, Math.sin(time * 30 + k * 2) * 1.05, 0, 1.35); }
-    });
-    bodies.instanceMatrix.needsUpdate = wings.instanceMatrix.needsUpdate = true;
-  }
+  // ---------------------------------------------------------------- the birds: birds.js
+  const fly = buildBirds(scene, { T, d, sound, phone, on, ahead, clear });
 
   // ---------------------------------------------------------------- the bear
   // It comes out behind you, stands up, says what it thinks, and runs exactly where you ran (so it never meets a tree).
@@ -203,19 +174,19 @@ export function buildLife(scene, { T, d, sound, fx, phone, on }) {
   }
 
   function update(dt, where, live) {
-    time += dt; area = where; const near = d.z > N.gateZ - 30;
+    time += dt; area = where; fly.update(dt, where); const near = d.z > N.gateZ - 30;
     root.visible = near || bear.st !== 'away'; if (!root.visible) return;
     for (const o of deer) { if (T.life.deer) stepDeer(o, dt); else if (o.g.visible) { o.g.visible = false; o.st = 'away'; } }
     for (const o of squirrels) { if (T.life.squirrels) stepSquirrel(o, dt); else if (o.g.visible) { o.g.visible = false; o.st = 'away'; } }
-    stepBirds(dt); stepBear(dt, live);
+    stepBear(dt, live);
   }
-  function reset() { for (const o of [...deer, ...squirrels]) { o.st = 'away'; o.g.visible = false; o.t = R(); } bear.st = 'away'; bear.g.visible = false; crumbs.length = 0; center.x = d.x + Math.sin(d.yaw) * 22; center.z = d.z + Math.cos(d.yaw) * 22; flockAt.on = false; flockAt.t = -1; later(); }
+  function reset() { for (const o of [...deer, ...squirrels]) { o.st = 'away'; o.g.visible = false; o.t = R(); } bear.st = 'away'; bear.g.visible = false; crumbs.length = 0; fly.reset(); later(); }
   // the tornado (storm.js): the deer run, nothing new comes out, and the bear stands at the edge of the trees and watches it. null = it is over
   let hide = null; function shelter(S) {
     hide = S; if (!S) { if (bear.st === 'gaze') { bear.st = 'leave'; bear.t = 0; } return; } for (const o of deer) if (o.st === 'graze' || o.st === 'stare') { runFrom(o, false); o.to = Math.atan2(o.x - S.x, o.z - S.z); } for (const o of squirrels) if (o.st === 'sit') dash(o);
     if (bear.st !== 'away' || !T.life.bear || area === 'quarry' || S.stage === 'clear') return; const woods = area === 'woods'; for (let k = 0; k < 12; k++) { const p = woods ? ahead(20 + R() * 9, (k % 2 ? 1 : -1) * (4.5 + R() * 2)) : { x: clamp(d.x + (R() - 0.5) * 46, -46, 44), z: -31 - R() * 3 }; if (!clear(p.x, p.z, 0.9) || Math.hypot(p.x - d.x, p.z - d.z) < 15 || Math.hypot(p.x - S.x, p.z - S.z) < S.r + 45) continue; Object.assign(bear, { x: p.x, z: p.z, y: heightAt(p.x, p.z), st: 'gaze', t: 0, sp: 0, path: [], yaw: Math.atan2(S.x - p.x, S.z - p.z), spin: 0, sit: 0, stand: 1 }); bear.g.visible = true; return; }
   }
   // a monster truck's horn: everything with ears leaves
-  function startle() { scared = time + 0.15; for (const o of deer) if (T.life.deer && (o.st === 'graze' || o.st === 'stare') && gone(o) < 50) runFrom(o, false); for (const o of squirrels) if (T.life.squirrels && o.st === 'sit' && gone(o) < 40) dash(o); }
-  return { update, reset, startle, shelter, send: () => send(true), deer, squirrels, bear, birds: land, flock: flockAt, putDeer, get behind() { return bear.st === 'chase' || (bear.st === 'puff' && bear.t < 1.6 && bear.y > -99); } };
+  function startle() { fly.startle(); for (const o of deer) if (T.life.deer && (o.st === 'graze' || o.st === 'stare') && gone(o) < 50) runFrom(o, false); for (const o of squirrels) if (T.life.squirrels && o.st === 'sit' && gone(o) < 40) dash(o); }
+  return { update, reset, startle, shelter, send: () => send(true), deer, squirrels, bear, fly, putDeer, get behind() { return bear.st === 'chase' || (bear.st === 'puff' && bear.t < 1.6 && bear.y > -99); } };
 }

@@ -23,7 +23,9 @@ export function buildShaken(renderer, { T, phone = false, group, sprung }) {
   const axles = truck.under.axles, tyres = [], pivots = [0, 1, 2, 3].map((i) => { const p = new THREE.Group(), m = new THREE.Mesh(geo, rubbers[i]); m.castShadow = m.receiveShadow = true; m.scale.x = i % 2 ? -1 : 1; m.rotation.x = i * 1.3; rubbers[i].userData.u.uHW.value = TRACK / 2; p.position.x = (i % 2 ? -1 : 1) * AX; p.add(m); axles[i >> 1].add(p); tyres.push(m); return p; });
   // (the axles were made for wheels closer in: a hub reaches out to each of these)
   { const g = new THREE.CylinderGeometry(0.12, 0.12, 0.3, 14).rotateZ(Math.PI / 2); g.deleteAttribute('uv'); const mat = new THREE.MeshStandardMaterial({ color: '#26282c', metalness: 0.25, roughness: 0.5, envMap: env }); for (const a of axles) for (const s of mir) { const m = new THREE.Mesh(g, mat); m.position.x = s * 1.02; a.add(m); } truck.mats.push(mat); }
-  const loose = buildLoose({ F, spec: () => ({ ax: AX, az: AZ, arch: 2.25 / D }), sprung, axles, pivots, tyres, rubbers, rods, unit: 1 }); truck.mats.push(...rubbers); let time = 0;
+  // its lowest edges over the wheels, and what is inside them
+  const hard = []; for (const s of mir) for (const [x, y, z] of truck.edge) if (Math.abs(z) > 1.1 && Math.abs(z) < 2.95) { hard.push([s * x, y - 0.035, z], [s * (x - 0.07), y + 0.02, z]); } for (const s of mir) for (const [z, y] of [[2.3, 1.72], [2.45, 1.72], [2.6, 1.74], [-2.3, 1.72], [-2.45, 1.74]]) hard.push([s * 0.78, y, z]);
+  const loose = buildLoose({ hard: () => hard, F, spec: () => ({ ax: AX, az: AZ, arch: 2.25 / D }), sprung, axles, pivots, tyres, rubbers, rods, unit: 1 }); truck.mats.push(...rubbers); let time = 0;
   return {
     group, sprung, body: sprung, truck, tyres, ride: loose.ride, hub: loose.hub, wheels: pivots.map((p, i) => ({ pivot: p, m: tyres[i], front: i < 2 })), mats: truck.mats, glows: truck.glows, inside: truck.inside, wear: truck.wear, get dressed() { return truck.dressed; }, setShade: truck.setShade,
     point: truck.point,          // (these lean with the body)
