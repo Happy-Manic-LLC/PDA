@@ -51,15 +51,17 @@
     "save": ["I SCREAMED. SORRY.", "MANAGEMENT HAS FAINTED", "I HAD MY EYES CLOSED. DO IT AGAIN.", "FOUR WHEELS. A CLASSIC."]
   },
   "tricks": {
-    "how": { "keys": ["IN THE AIR", "GAS AGAIN: BACKFLIP<br>S: FRONTFLIP<br>SPACE + STEER: CORKSCREW<br>YOU WILL LAND ON YOUR HEAD. SORRY."], "touch": ["IN THE AIR", "GAS AGAIN: BACKFLIP<br>BRAKE: FRONTFLIP<br>HAND BRAKE + STEER: CORKSCREW<br>YOU WILL LAND ON YOUR HEAD. SORRY."] },
-    "_bowl": "what FLIP TOP and SHAKEN are told instead, in the stadium",
-    "bowl": { "keys": ["HIT THE TALL WALL", "STAY ON THE GAS AND IT GOES OVER BACKWARD<br>IN THE AIR: W BACK, S FORWARD, STEER TO TIP IT<br>ON TWO WHEELS: STEER AND GAS KEEP THE BUBBLE IN THE MIDDLE<br>ON THE ROOF: ROCK IT. SORRY."], "touch": ["HIT THE TALL WALL", "STAY ON THE GAS AND IT GOES OVER<br>IN THE AIR: GAS BACK, BRAKE FORWARD, STEER TO TIP IT<br>ON TWO WHEELS: KEEP THE BUBBLE IN THE MIDDLE<br>ON THE ROOF: ROCK IT. SORRY."] },
+    "_how": "how each trick is done, two cards one after the other: on the way to the ramps, and from the menu",
+    "how": {
+      "keys": [["ON THE GROUND", "WHEELIE: STOP. HOLD W AND S A SECOND, LET GO OF S<br>DONUT: FROM SLOW, FULL GAS AND FULL STEERING<br>BICYCLE: TAKE A SIDE KICKER, THEN STEER TO HOLD IT<br>NOSE STAND: BRAKE JUST AS YOU HIT A POP-UP"], ["IN THE AIR", "LET GO. PRESS AGAIN AND HOLD.<br>W: BACKFLIP<br>S: FRONT FLIP<br>SPACE AND STEER: CORKSCREW<br>PRESS THE OTHER WAY TO STOP IT. SORRY."]],
+      "touch": [["ON THE GROUND", "WHEELIE: STOP. SLIDE GAS TO BRAKE, WAIT, SLIDE BACK<br>DONUT: FROM SLOW, FULL GAS AND STEERING<br>BICYCLE: SIDE KICKER, THEN STEER TO HOLD IT<br>NOSE STAND: BRAKE AS YOU HIT A POP-UP"], ["IN THE AIR", "LET GO. PRESS AGAIN AND HOLD.<br>GAS: BACKFLIP<br>BRAKE: FRONT FLIP<br>HAND BRAKE AND STEER: CORKSCREW<br>PRESS THE OTHER WAY TO STOP IT. SORRY."]]
+    },
     "air": ["THIS IS A TRUCK", "WHO TAUGHT YOU THAT", "MY SODA. MY SODA.", "THE SEAT BELT IS DECORATIVE", "DON'T LOOK DOWN. OR UP."],
     "big": ["YOU LIVE HERE NOW", "THE GROUND MISSES YOU", "I ATE BEFORE THIS. SORRY."],
     "landed": ["ON ITS WHEELS. DISGUSTING.", "I HATED IT. AGAIN.", "YOUR MOTHER SAW THAT. SHE'S PROUD.", "PHYSICS CALLED. IT QUIT."],
     "roof": [["THAT'S THE ROOF", "WHEELS GO DOWN. SORRY. BASICS."], ["UPSIDE DOWN", "LIKE YOUR LIFE. SORRY."], ["WRONG WAY UP", "NO POINTS FOR A HAT"]]
   },
-  "_donut": "Donuts in FLIP TOP and CAP CRUSHER: SHAKEN (js/kart/donut.js), the small line under the big one. many = every fifth turn, out = when you drive out of it and are paid, eight = one each way, lost = it tipped over (big line, small line).",
+  "_donut": "Donuts in the monster trucks (js/kart/donut.js), the small line under the big one. many = every fifth turn, out = when you drive out of it and are paid, eight = one each way, lost = it tipped over (big line, small line).",
   "donut": {
     "many": ["GET OUT OF THERE", "I'M GOING TO BE SICK. SORRY.", "THE SODA IS SEPARATING", "THE LAWN HAD A NAME"],
     "out": ["STRAIGHT OUT OF IT", "WHICH WAY IS HOME", "I LOST MY HAT. AND YOU.", "DISGUSTING. AGAIN."],
@@ -322,7 +324,9 @@
     "They wanted half a house. You were very close. - ME",
     "The boat was launched. Nobody said where. - ME",
     "Five tiers left the bakery. I am not going to say how many arrived. - ME",
-    "The other half of the duplex would like to speak to MANAGEMENT. So would I. - ME"
+    "The other half of the duplex would like to speak to MANAGEMENT. So would I. - ME",
+    "It used to do that by itself. Now you have to mean it. - ME",
+    "MANAGEMENT made the tricks harder. They said the same thing about my job. - ME"
   ],
   "_country": "Shouted out in the country, as [big, small]: leg (one leg of the water tower gone), tipping (it is coming down), tower (down), mill (a wind turbine hit twice), milled (one down), circle (a crop circle), bull (it charges), outrun (you got away), butt (it hit the tank), tossed (it hit the kart), bullup (the tornado has it).",
   "country": {
@@ -390,15 +394,15 @@
     ]
   },
   "dares": [
-    { "id": "donutrow", "area": "anywhere", "cap": "FIVE DONUTS / IN A ROW. / DON'T GET / SICK ON IT.", "list": "FIVE DONUTS IN A ROW", "on": "donut:row", "how": "most", "n": 5, "only": ["flip", "shaken"] },
-    { "id": "donutcorn", "area": "county", "cap": "DONUT IN / THE CORN. / IT HAD IT / COMING.", "list": "DONUT IN THE CORN", "on": "donut:corn", "only": ["flip", "shaken"] },
+    { "id": "donutrow", "area": "anywhere", "cap": "FIVE DONUTS / IN A ROW. / DON'T GET / SICK ON IT.", "list": "FIVE DONUTS IN A ROW", "on": "donut:row", "how": "most", "n": 5, "only": ["flip", "shaken", "truck"] },
+    { "id": "donutcorn", "area": "county", "cap": "DONUT IN / THE CORN. / IT HAD IT / COMING.", "list": "DONUT IN THE CORN", "on": "donut:corn", "only": ["flip", "shaken", "truck"] },
     { "id": "signposts", "area": "county", "cap": "I PAINTED / THOSE SIGNS. / FLATTEN 2. / I'M FINE.", "list": "KNOCK DOWN 2 SIGNPOSTS", "on": "smash:post", "n": 2 },
     { "id": "rails", "area": "county", "cap": "THAT FIELD / IS TOO / FENCED.", "list": "BREAK 6 FIELD RAILS", "on": "smash:rail", "n": 6 },
     { "id": "countyspeed", "area": "county", "cap": "FLOOR IT / ON THE / COUNTY / ROAD.", "list": "42 MPH ON THE COUNTY ROAD", "on": "speed:county", "how": "most", "n": 42 },
     { "id": "pgate", "area": "grounds", "cap": "TOUCH THE / GATE. YOU'RE / NOT ALLOWED. / SORRY.", "list": "REACH THE PROVING GROUNDS GATE", "on": "gate:grounds" },
-    { "id": "bowlflip", "area": "stadium", "cap": "BACKFLIP / AT THE / BOTTLE / BOWL.", "list": "BACKFLIP AT THE BOTTLE BOWL", "on": "bowl:backflip", "needs": "truck", "only": ["shaken", "flip"] },
-    { "id": "bicycle5", "area": "anywhere", "cap": "HOLD A / BICYCLE FOR / 5 SECONDS. / USE THE TRUCK. / SORRY.", "list": "HOLD A BICYCLE FOR 5 SECONDS", "on": "bicycle", "how": "most", "n": 5, "needs": "truck", "only": ["shaken", "flip"] },
-    { "id": "combo5", "area": "stadium", "cap": "FIVE / DIFFERENT / TRICKS IN / ONE COMBO.", "list": "FIVE DIFFERENT TRICKS IN ONE COMBO", "on": "combo", "how": "most", "n": 5, "needs": "truck", "only": ["shaken", "flip"] },
+    { "id": "bowlflip", "area": "stadium", "cap": "BACKFLIP / AT THE / BOTTLE / BOWL.", "list": "BACKFLIP AT THE BOTTLE BOWL", "on": "bowl:backflip", "needs": "truck", "only": ["shaken", "flip", "truck"] },
+    { "id": "bicycle5", "area": "anywhere", "cap": "HOLD A / BICYCLE FOR / 5 SECONDS. / USE THE TRUCK. / SORRY.", "list": "HOLD A BICYCLE FOR 5 SECONDS", "on": "bicycle", "how": "most", "n": 5, "needs": "truck", "only": ["shaken", "flip", "truck"] },
+    { "id": "combo5", "area": "stadium", "cap": "FIVE / DIFFERENT / TRICKS IN / ONE COMBO.", "list": "FIVE DIFFERENT TRICKS IN ONE COMBO", "on": "combo", "how": "most", "n": 5, "needs": "truck", "only": ["shaken", "flip", "truck"] },
     { "id": "bowllap", "area": "stadium", "cap": "ONE LAP OF / THE BOWL. / THEN HOME. / HURRY.", "list": "ONE LAP AT THE STADIUM", "on": "lap", "needs": "truck" },
     { "id": "pgstation", "area": "grounds", "cap": "FILL HER / UP. WITH / A SHELL.", "list": "BLOW UP THE GAS STATION", "on": "pg:station", "how": "each", "n": 2, "needs": "tank" },
     { "id": "pgclowns", "area": "grounds", "cap": "4 CLOWN / TARGETS. / THEY KNOW / WHAT.", "list": "SHOOT 4 CLOWN TARGETS", "on": "pg:clown", "n": 4, "needs": "tank" },

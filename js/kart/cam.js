@@ -32,7 +32,7 @@ export function buildCam(T, canopyFade) {
     const go = d.speed > 1.5 && d.vf > 0 ? Math.atan2(d.vx, d.vz) : d.yaw;
     const aim = tank ? d.yaw : d.ride && !d.ride.w.r && d.ride.h > 0 ? c.yaw : c.mode === 'A' ? turn(d.yaw, go, 0.5) : c.mode === 'C' ? turn(d.yaw, go, 0.1) - d.steer * 0.16 : turn(d.yaw, go, 0.22) - d.steer * 0.2;
     // a donut: from outside the picture stays still, pulls back and up a little, and swings in behind afterwards. From the seat it goes round, but never faster than your head would like
-    const round1 = d.real ? d.donut || 0 : 0; c.hold += ((round1 > 0.15 ? 1 : 0) - c.hold) * ease(round1 > 0.15 ? 5 : 1.5, dt); if (c.hold < 0.004) c.hold = 0;
+    const round1 = d.stunts ? d.donut || 0 : 0; c.hold += ((round1 > 0.15 ? 1 : 0) - c.hold) * ease(round1 > 0.15 ? 5 : 1.5, dt); if (c.hold < 0.004) c.hold = 0;
     if (c.hold && c.mode === 'A') c.yaw = turn(c.yaw, aim, ease(3.4 * (1 - c.hold) ** 2, dt));
     else if (c.mode === 'C' && big && !tank) { const off = Math.atan2(Math.sin(aim - c.yaw), Math.cos(aim - c.yaw)), want = clamp(off * 11, -5.2, 5.2); c.turnV += (want - c.turnV) * ease(c.hold > 0.1 ? 7 : 20, dt); c.yaw += c.turnV * dt; const far = Math.atan2(Math.sin(d.yaw - c.yaw), Math.cos(d.yaw - c.yaw)); if (Math.abs(far) > 0.5) c.yaw += far - Math.sign(far) * 0.5; }
     else c.yaw = turn(c.yaw, aim, ease(tank ? 4.5 : c.mode === 'A' ? big ? 3.9 : 5.2 : big ? 9 : 15, dt)); { const p = Math.atan2(Math.sin(d.pitch), Math.cos(d.pitch)); c.pitch += ((d.tumble ? 0 : p) - c.pitch) * ease(11, dt); }

@@ -34,7 +34,7 @@ export function buildRuts(scene, { phone, W }) {
     list, mesh, strips,
     // d = the truck; wide = how wide its tracks are
     update(d, dt, wide) {
-      const on = d.real && d.donut > 0.4 && !d.leaving && !d.air; if (!on) { if (cur?.i >= 0) draw(cur); cur = null; pen.fill(null); return; }
+      const on = d.stunts && d.donut > 0.4 && !d.leaving && !d.air; if (!on) { if (cur?.i >= 0) draw(cur); cur = null; pen.fill(null); return; }
       const kind = bedOf(W.surfAt(d.x, d.z), W.wet?.(d.x, d.z) || 0);
       if (!cur) { cur = { i: -1, kind, x: d.x, z: d.z, r: 0.6, turn: 0, ph: Math.random() * 9, deep: new Float32Array(SEG), n: 0, sx: 0, sz: 0 }; if (kind !== 'pavement') { const near = list.find((o) => o.kind === kind && Math.hypot(o.x - d.x, o.z - d.z) < 1.6); if (near) { cur = near; near.turn = Math.max(1, near.turn); } else { cur.i = next; next = (next + 1) % MANY; const old = list.findIndex((o) => o.i === cur.i); if (old >= 0) list.splice(old, 1); wipe(cur); list.push(cur); } } else list.push(cur); redraw = 0; }
       cur.turn += Math.abs(d.w) * dt / TAU;

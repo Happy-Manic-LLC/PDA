@@ -50,7 +50,8 @@ export function buildInput({ onCamera, onReset, onPanel, onMute, onMap, onEngine
   const light = () => { const on = new Set([...down.values()].flatMap((s) => [...s])); pedals.forEach((p) => p.classList.toggle('on', on.has(p.dataset.pedal))); };
   const box = document.getElementById('pedals'), low = (e, s) => { const r = pedals.find((p) => p.dataset.pedal === 'gas').getBoundingClientRect(); s.low = e.clientY > r.top + r.height * 0.52; };
   box.addEventListener('pointerdown', (e) => { const p = over(e); if (!p) return; box.setPointerCapture(e.pointerId); const s = new Set([p]); down.set(e.pointerId, s); low(e, s); light(); });
-  box.addEventListener('pointermove', (e) => { const s = down.get(e.pointerId); if (!s) return; const p = over(e); if (p === 'gas') low(e, s); if (!p || s.has(p) && s.size === 1) return; const gas = s.has('gas') && p === 'hand'; s.clear(); s.add(p); if (gas) s.add('gas'); light(); });
+  box.addEventListener('pointermove', (e) => { const s = down.get(e.pointerId); if (!s) return; const p = over(e); if (p === 'gas') low(e, s); if (!p || s.has(p) && s.size === 1) return; const gas = s.has('gas') && (p === 'hand' || p === 'brake' && inp.both); s.clear();          // (a monster truck, all but standing still: the thumb can lie on gas and brake at once, which is how a wheelie starts. Slide back and the brake is off)
+    s.add(p); if (gas) s.add('gas'); light(); });
   for (const n of ['pointerup', 'pointercancel']) box.addEventListener(n, (e) => { down.delete(e.pointerId); light(); });
   // the right thumb in the tank: how far it has been dragged since the last frame
   for (const [id, what] of [['aimZone', null], ['bFire', 'fire'], ['bGun', 'mg']]) {

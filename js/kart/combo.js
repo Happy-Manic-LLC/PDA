@@ -1,9 +1,9 @@
 // Go-kart test: what the monster trucks' tricks are worth, one after another. Every trick comes through here (tricks.js, donut.js and the balancing in stunt.js).
 // A different one each time puts the multiplier up; the same one again pays half of what it paid last time. Six quiet seconds and it is over; a crash and it is gone.
 // It also has the little glass tube of cola with a bubble in it (a spirit level) that shows how near you are to falling over, and THE SAVE.
-const NAMES = { bike: 'BICYCLE', stand: 'STAND UP', nose: 'NOSE STAND' }, WINDOW = 6, num = (v) => Math.round(v).toLocaleString('en-US'), r5 = (v) => Math.round(v / 5) * 5, any = (l, or) => (l?.length ? l[(Math.random() * l.length) | 0] : or);
-// what holding it is worth after t seconds: slow at first, then faster and faster
-const held = (t) => 140 * t ** 1.7;
+const NAMES = { wheelie: 'WHEELIE', bike: 'BICYCLE', stand: 'STAND UP', nose: 'NOSE STAND' }, WINDOW = 6, num = (v) => Math.round(v).toLocaleString('en-US'), r5 = (v) => Math.round(v / 5) * 5, any = (l, or) => (l?.length ? l[(Math.random() * l.length) | 0] : or);
+// what holding it is worth after t seconds: slow at first, then faster and faster. Under LEAST seconds it was only a wheel in the air: nothing, and no name
+const held = (t) => 260 * t ** 1.7, LEAST = 1.5;
 export function createCombo({ d, ui, words = {}, on }) {
   const s = { mult: 0, sum: 0, left: 0, seen: {}, list: [], best: 0, show: null, saving: null, last: null, saves: 0, hold: 0 };
   const box = document.createElement('div'); box.id = 'stuntbox'; box.innerHTML = '<canvas width="520" height="116"></canvas><b></b><i></i>'; document.body.appendChild(box); const cv = box.firstChild, g = cv.getContext('2d'), tag = box.children[1], bar = box.children[2]; let shown = '', bub = 0, was = '';
@@ -21,15 +21,15 @@ export function createCombo({ d, ui, words = {}, on }) {
     s, pay, crash, drop, get crowd() { return 1 + 0.25 * Math.max(0, s.mult - 1); }, shows: () => s.show,
     begun(k) { s.saving = null; on.start(k); }, flop() { ui.shout(...any(words.flop, ['ALMOST', 'THAT IS THE ROOF. SORRY.'])); on.groan(0.7); board('ALMOST', 'SO CLOSE. NOT REALLY.', false, 2.6); },
     // off two wheels: on its four, or on its side
-    ended(o) { if (o.how === 'over') { if (o.t > 0.8) ui.shout(...any(words.fell, ['TIMBER', 'TWO WHEELS WAS THE LIMIT'])); crash(); return; } if (o.t < 0.8) return; const got = pay(held(o.t), NAMES[o.k]); if (o.red > 0) s.saving = { t: 1, k: o.k }; else ui.shout(NAMES[o.k], `${o.t.toFixed(1)} SECONDS. +${num(got)}${s.mult > 1 ? ` (x${s.mult})` : ''}`); },
+    ended(o) { if (o.fake) { if (o.how === 'over' && s.mult) crash(); return; } if (o.how === 'over') { if (o.t > 0.8) ui.shout(...any(words.fell, ['TIMBER', 'TWO WHEELS WAS THE LIMIT'])); crash(); return; } if (o.t < LEAST) return; const got = pay(held(o.t), NAMES[o.k]); if (o.red > 0) s.saving = { t: 1, k: o.k }; else ui.shout(NAMES[o.k], `${o.t.toFixed(1)} SECONDS. +${num(got)}${s.mult > 1 ? ` (x${s.mult})` : ''}`); },
     update(dt, real) {
-      const b = d.real ? d.bal : null, k = b?.k || null;
-      if (s.saving) { if (d.over > 0.2) s.saving = null; else if (d.wheel.every((w) => w.hit)) { s.saving = null; s.saves++; const got = pay(1500, 'THE SAVE'); ui.shout('THE SAVE', `+${num(got)}. ${any(words.save, 'I SCREAMED. SORRY.')}`); on.save(); } else if ((s.saving.t -= dt) <= 0) s.saving = null; }
-      if (k) { s.hold = b.t; on.holding(k, b.t); if (b.t > 1 && (b.t % 0.5) < dt) board(NAMES[k], `${b.t.toFixed(0)} SECONDS`, b.red > 0, 0.8); s.left = Math.max(s.left, s.mult ? 3 : 0); } else s.hold = 0;
-      if (s.mult && !k && !d.air && !(d.donut > 0.3) && (s.left -= dt) <= 0) { if (s.mult > 1) { ui.shout(`${s.mult} DIFFERENT TRICKS`, `+${num(s.sum)} ALTOGETHER`); board(`x${s.mult}`, `+${num(s.sum)}`, true); on.done(s.mult, s.sum); } drop(); }
+      const b = d.stunts ? d.bal : null, up = b?.k || null, k = up && !b.fake && b.t >= LEAST ? up : null;
+      if (s.saving) { if (d.over > 0.2) s.saving = null; else if (d.wheel.every((w) => w.hit)) { s.saving = null; s.saves++; const got = pay(2500, 'THE SAVE'); ui.shout('THE SAVE', `+${num(got)}. ${any(words.save, 'I SCREAMED. SORRY.')}`); on.save(); } else if ((s.saving.t -= dt) <= 0) s.saving = null; }
+      if (k) { s.hold = b.t; on.holding(k, b.t); if ((b.t % 0.5) < dt) board(NAMES[k], `${b.t.toFixed(0)} SECONDS`, b.red > 0, 0.8); s.left = Math.max(s.left, s.mult ? 3 : 0); } else s.hold = 0;
+      if (s.mult && !up && !d.air && !(d.donut > 0.3) && (s.left -= dt) <= 0) { if (s.mult > 1) { ui.shout(`${s.mult} DIFFERENT TRICKS`, `+${num(s.sum)} ALTOGETHER`); board(`x${s.mult}`, `+${num(s.sum)}`, true); on.done(s.mult, s.sum); } drop(); }
       if (s.show && (s.until -= real) <= 0) s.show = null;
-      box.classList.toggle('bal', !!k); box.classList.toggle('on', !!k || s.mult > 0);
-      if (k) level(b, real); const text = k ? `${NAMES[k]}  +${num(r5(held(b.t) * 0.5 ** (s.seen[NAMES[k]] || 0) * (s.mult + (s.seen[NAMES[k]] ? 0 : 1))))}` : s.mult ? `x${s.mult}  ${s.list.slice(-3).join(' + ')}` : ''; if (text !== shown) tag.textContent = shown = text; const w = s.mult ? `${Math.max(0, Math.round(130 * s.left / WINDOW))}px` : '0px'; if (w !== was) bar.style.width = was = w;
+      box.classList.toggle('bal', !!up); box.classList.toggle('on', !!k || s.mult > 0);
+      if (up) level(b, real); const text = k ? `${NAMES[k]}  +${num(r5(held(b.t) * 0.5 ** (s.seen[NAMES[k]] || 0) * (s.mult + (s.seen[NAMES[k]] ? 0 : 1))))}` : s.mult ? `x${s.mult}  ${s.list.slice(-3).join(' + ')}` : ''; if (text !== shown) tag.textContent = shown = text; const w = s.mult ? `${Math.max(0, Math.round(130 * s.left / WINDOW))}px` : '0px'; if (w !== was) bar.style.width = was = w;
     },
   };
   // the spirit level: a tube of cola between two brass ends, and a bubble that goes where the truck is falling

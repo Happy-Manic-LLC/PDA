@@ -2,7 +2,7 @@
 // The panel's Save button writes them to config/go-kart.json (through serve.js); the page reads that file when it loads.
 import GUI from 'lil-gui';
 import { CRUSH } from './crush.js';
-import { copy, flipFolder } from './fliptune.js';
+import { copy, flipFolder, trickFolder } from './fliptune.js';
 
 export const DEFAULTS = {
   engine: {
@@ -65,12 +65,19 @@ export const DEFAULTS = {
     softness: 0.72,       // the springs: higher is floatier
     travel: 0.85,         // how far a wheel can go up and down (metres)
     damping: 0.34,        // how soon it stops bouncing (0.1 = a pogo stick, 0.6 = a brick)
+    // (the four wheelie numbers are DIOKO's: his truck is the last one that does it by itself)
     wheelie: 1.0,         // how high the front comes up when you floor it (0 = never)
     wheelieDelay: 1.0,    // how long you hold it flat out, from slow, before the front starts to lift (seconds)
     wheelieLift: 1.0,     // how fast it comes up after that (1 = about a second, 2 = half that)
     wheelieNitro: 1.15,   // how much nitro throws it up, at once (0 = not at all)
     air: 1.0,             // how much gas and brake tip it in the air
-    flips: 1.0,           // how fast it goes round when you let go and hit gas or brake again up there, or roll it with the hand brake (0 = it never flips)
+    // the tricks (stunt.js). How long a moment you get for each is TRICK DIFFICULTY in the menu
+    wheelieHold: 1,       // brake and gas held together this long, then let go of the brake: a wheelie (seconds, about)
+    frontLift: 0.3,       // how much of a hard pull or a bump lifts the front by itself (0 = none, 1 = all of it)
+    donutHold: 0.7,       // full steering and full gas, from slow, this long before it breaks loose (seconds)
+    airSpin: 1,           // how hard gas and brake turn it over up there, once you have let go and pressed again (0 = it never flips)
+    landAssist: 0.5,      // how much it helps with the last few degrees before it lands (0 = none). It never finishes a flip
+    tipResist: 1,         // how hard it holds on to its four wheels in a turn or over a bump
     bigAir: 1.3,          // seconds in the air before it is called BIG AIR
     roof: 1.6,            // seconds on its roof before it is put back on its wheels
     dirt: 1.0,            // how much the big tyres throw up
@@ -92,7 +99,7 @@ export const DEFAULTS = {
     grips: { pavement: 1, grass: 1, dirt: 1, mud: 1 },     // x: how well the tires bite on each (lower = they spin sooner)
     donutSpeed: 1, donutTight: 1,       // floor it with the wheel over: how fast it goes round, and how close to on the spot
     topSpeed: 19.4, brake: 12, lock: 0.52, rearSteer: 1.0, softness: 0.74, travel: 0.85, damping: 0.34,
-    wheelie: 1.2, wheelieDelay: 0.08, wheelieLift: 1.5, wheelieNitro: 1.3, air: 1.15, flips: 1.12, bigAir: 1.3, roof: 9, dirt: 1.0, hillPull: 1.3, hillLoose: 1.0, gravity: 14.6, nitro: 1.35, nitroSpeed: 0.4,
+    wheelieHold: 1, frontLift: 0.3, donutHold: 0.7, airSpin: 1, landAssist: 0.5, tipResist: 1, air: 1.15, bigAir: 1.3, roof: 9, dirt: 1.0, hillPull: 1.3, hillLoose: 1.0, gravity: 14.6, nitro: 1.35, nitroSpeed: 0.4,
     wreck: 1.0, loseSlow: 0.77, loseMedium: 0.53, loseFast: 0.14, debrisWeight: 1.0, debrisGrip: 1.0, timber: 1.0, camHeight: 5.6, camDistance: 10.8, camFov: 62, camShake: 0.8, engineSound: 1.0,
     crush: 1.0,           // how hard it presses on a car (1 = as CAP CRUSHER)
     tip: 1.25,            // how easily a hard turn leans it over onto two wheels
@@ -108,7 +115,7 @@ export const DEFAULTS = {
   shaken: {
     hp: 1500, torque: 1950, lbs: 12000, gear: 20, grips: { pavement: 1, grass: 1, dirt: 1, mud: 1 }, donutSpeed: 0.81, donutTight: 0.62,
     topSpeed: 18.8, brake: 11.5, lock: 0.5, rearSteer: 0.92, softness: 0.76, travel: 0.85, damping: 0.36,
-    wheelie: 1.1, wheelieDelay: 0.1, wheelieLift: 1.35, wheelieNitro: 1.25, air: 1.05, flips: 1.05, bigAir: 1.3, roof: 9, dirt: 1.15, hillPull: 1.35, hillLoose: 1.0, gravity: 14.6, nitro: 1.35, nitroSpeed: 0.4,
+    wheelieHold: 1, frontLift: 0.3, donutHold: 0.7, airSpin: 0.95, landAssist: 0.5, tipResist: 1.15, air: 1.05, bigAir: 1.3, roof: 9, dirt: 1.15, hillPull: 1.35, hillLoose: 1.0, gravity: 14.6, nitro: 1.35, nitroSpeed: 0.4,
     wreck: 1.5, loseSlow: 0.62, loseMedium: 0.4, loseFast: 0.09, debrisWeight: 0.85, debrisGrip: 1.1, timber: 1.35, camHeight: 5.6, camDistance: 10.8, camFov: 62, camShake: 0.9, engineSound: 1.0,
     crush: 1.4, tip: 0.95, bump: 0.3, droop: 0.8, lean: 0.9, squat: 0.95, heave: 1.1, rock: 0.22, tyreSoft: 1, wrinkle: 1, grow: 0.07, shrink: 0.08,
   },
@@ -141,8 +148,9 @@ export const DEFAULTS = {
     camHeight: 8.2, camDistance: 16.5, camFov: 60, camShake: 1, gunFov: 26,         // gunFov: how far the gun view zooms in (smaller = closer)
     engineSound: 1, trackSound: 1, gunSound: 1, turretSound: 1,
   },
-  // the floor of the BOTTLE BOWL (bowlfloor.js) and the help you get with a flip or on two wheels (stunt.js): 0 = none, 0.5 = medium, 1 = strong
-  stadium: { assist: 0.5, wall: 4.6, steep: 78, wear: 1 },
+  tricks: { level: 'normal' },          // easy, normal or hard (stunt.js, LEVELS): the menu's TRICK DIFFICULTY
+  // the floor of the BOTTLE BOWL (bowlfloor.js)
+  stadium: { wall: 4.6, steep: 78, wear: 1 },
   show: {                 // the show-off camera: big jumps seen from the side, in slow motion, with fireworks
     on: true, slow: 0.45,  // how slow it goes (1 = not at all)
     air: 0.8,             // how long a jump has to be (seconds in the air) to be worth it
@@ -276,7 +284,7 @@ export function buildPanel({ stadium, gigs, onReset, onCamera, onStand, onEngine
     const odd = G.addFolder('Cake, wrecking ball and boats'), key = odd.addFolder('Jump to the key moment of'), say = { copy: async () => { btn.name((await copy('GIGS ' + JSON.stringify(S, null, 1))) ? 'COPIED. PASTE IT TO ME.' : 'COPY VALUES'); setTimeout(() => btn.name('COPY VALUES'), 2200); } };
     for (const [id, n, o] of gigs.kinds()) if (o) key.add({ go: () => gigs.go('job', { kind: id, key: 1 }) }, 'go').name(n); for (const [kind, act, n] of [['cake', 'lean', 'The cake leans'], ['cake', 'drop', 'A tier falls off'], ['duplex', 'half', 'Half the duplex is gone'], ['duplex', 'swing', 'Swing the ball'], ['launch', 'drop', 'The boat slides off'], ['launch', 'fly', 'The boat flies over the truck'], ['launch', 'sink', 'The truck sinks'], ['launch', 'drift', 'The boat drifts away']]) key.add({ go: () => gigs.go('job', { kind, do: act }) }, 'go').name(n); key.close();
     odd.add(S, 'cakeSlide', 0, 3, 0.05).name('How easily the cake slides'); odd.add(S, 'ball', 0.3, 3, 0.05).name('Ball: how heavy'); odd.add(S, 'chain', 1.2, 5, 0.1).name('Ball: chain length (m)'); odd.add(S, 'depth', 1, 5, 0.1).name('Water: how deep (m)'); odd.add(S, 'swingT', 0, 3, 0.05).name('Boat trailer: how fast it swings'); const btn = odd.add(say, 'copy').name('COPY VALUES'); for (const [k, n] of [['bar', 'the clearance bar'], ['menu', 'the menu board'], ['window', 'the window'], ['house', 'the house (or the stand), with the food']]) at.add({ go: () => gigs.go('at', k) }, 'go').name(n); at.close(); for (const [k, n] of [['page', 'Send a page now'], ['fill', 'Fill the order back up'], ['spill', 'Spill a quarter of it'], ['cash', 'Add $100'], ['collapse', 'Collapse the awning'], ['rebuild', 'Rebuild the SOGGY BUN'], ['flatten', 'Flatten the house that is waiting']]) G.add({ go: () => gigs.go(k) }, 'go').name(n); G.add(S, 'on').name('The pager works'); G.add(S, 'awning', -0.12, 0.6, 0.01).name('Awning height: higher (m)'); G.add(S, 'touch', 0, 1, 0.01).name('A touch it forgives'); G.add(S, 'spill', 0, 4, 0.05).name('How easily the food spills'); G.add(S, 'cool', 0, 6, 0.1).name('How fast it cools'); G.add(S, 'every', 10, 400, 5).name('Seconds between pages'); G.add(S, 'expire', 20, 400, 5).name('Seconds until a job is gone'); G.add(S, 'reach', 10, 40, 1).name('Throw from this near (m)'); G.add(S, 'mat', 0.6, 3, 0.05).name('Size of the doormat'); G.add(S, 'swing', 0.4, 4, 0.1).name('How fast the aim swings'); G.add(S, 'lead', 0, 1, 0.05).name('Your own speed in the throw'); G.add(S, 'dog', 0, 1, 0.05).name('How often the dog comes'); }
-  if (stadium) { const sd = f('STADIUM'), S = T.stadium, go = sd.addFolder('Put me in front of'); for (const n of stadium.spots) go.add({ go: () => stadium.to(n) }, 'go').name(n); go.close(); sd.add(S, 'assist', 0, 1, 0.05).name('ASSIST: none to strong'); sd.add(S, 'wall', 3, 6.5, 0.1).name('Backflip walls: height (m)').onFinishChange(stadium.walls); sd.add(S, 'steep', 60, 86, 1).name('Backflip walls: steepness').onFinishChange(stadium.walls); sd.add(S, 'wear', 0, 4, 0.1).name('How fast the mounds wear').onChange(stadium.walls); sd.add({ go: () => stadium.fresh() }, 'go').name('Fresh dirt'); }
+  if (stadium) { const sd = f('STADIUM'), S = T.stadium, go = sd.addFolder('Put me in front of'); for (const n of stadium.spots) go.add({ go: () => stadium.to(n) }, 'go').name(n); go.close(); sd.add(S, 'wall', 3, 6.5, 0.1).name('Backflip walls: height (m)').onFinishChange(stadium.walls); sd.add(S, 'steep', 60, 86, 1).name('Backflip walls: steepness').onFinishChange(stadium.walls); sd.add(S, 'wear', 0, 4, 0.1).name('How fast the mounds wear').onChange(stadium.walls); sd.add({ go: () => stadium.fresh() }, 'go').name('Fresh dirt'); }
   const ru = f('The run', true);
   ru.add(T.run, 'time1', 30, 600, 5).name('1 bottle lasts (seconds)');
   ru.add(T.run, 'time2', 30, 600, 5).name('2 bottles last');
@@ -350,19 +358,15 @@ export function buildPanel({ stadium, gigs, onReset, onCamera, onStand, onEngine
   const rc = f('BOTTLENECK'); for (const [k, n] of [['start', 'the start'], ['neck', 'the neck'], ['body', 'the body'], ['label', 'the label'], ['base', 'the base'], ['yard', 'the stunt yard'], ['outside', 'the gate']]) rc.add({ go: () => race?.go(k) }, 'go').name('Take me to ' + n);
   rc.add({ go: () => race?.picture() }, 'go').name('Picture of the whole track from above'); for (const [o, n] of [[T.race, 'Kart'], [T.race.truck, 'Monster truck'], [T.race.tank, 'Tank']]) { const f = rc.addFolder(`${n}: lap times`); f.add(o, 'gold', 20, 180, 0.5).name('Gold lap (s)'); f.add(o, 'silver', 20, 180, 0.5).name('Silver lap (s)'); f.add(o, 'bronze', 20, 240, 0.5).name('Bronze lap (s)'); f.add(o, 'dioko', 30, 180, 0.5).name('DIOKO ghost laps in (s)'); f.close(); }
   rc.add(T.race, 'ghostMe').name('Ghost: your best lap'); rc.add(T.race, 'ghostD').name('Ghost: DIOKO'); rc.add(T.race, 'wall', 0.3, 2.5, 0.05).name('Wall ride grip'); rc.add(T.race, 'jumps', 0.4, 1.6, 0.05).name('Jump heights'); rc.add(T.race, 'drift', 0, 4, 0.1).name('Drift scoring'); rc.add({ go: () => race?.forget() }, 'go').name('Reset best times and scores');
-  const mt = f('Monster truck (CAP CRUSHER)', true), M = T.truck;
+  const mt = f('Monster truck (CAP CRUSHER)', true), M = T.truck; trickFolder(mt, M, 'CAP CRUSHER', true);
   mt.add(M, 'power', 2, 30, 0.1).name('Power');
   mt.add(M, 'weight', 0.4, 3, 0.01).name('Weight');
-  mt.add(M, 'topSpeed', 6, 40, 0.1).name('Top speed (m/s)'); mt.add(M, 'flips', 0, 2, 0.05).name('Flips and rolls'); mt.add(M, 'dirt', 0, 2, 0.05).name('Dirt off the tyres'); mt.add(M, 'hillLoose', 0, 1.8, 0.05).name('Big hill: looseness'); mt.add(M, 'hillPull', 0, 2, 0.05).name('Big hill: pull');
+  mt.add(M, 'topSpeed', 6, 40, 0.1).name('Top speed (m/s)'); mt.add(M, 'dirt', 0, 2, 0.05).name('Dirt off the tyres'); mt.add(M, 'hillLoose', 0, 1.8, 0.05).name('Big hill: looseness'); mt.add(M, 'hillPull', 0, 2, 0.05).name('Big hill: pull');
   mt.add(M, 'softness', 0.25, 3, 0.01).name('Suspension softness');
   mt.add(M, 'travel', 0.2, 1.6, 0.01).name('Suspension travel (m)');
   mt.add(M, 'damping', 0.03, 0.9, 0.01).name('Bounce dies away');
   mt.add(M, 'rearSteer', 0, 1.6, 0.01).name('Rear steering');
   mt.add(M, 'lock', 0.2, 0.8, 0.01).name('Front steering lock');
-  mt.add(M, 'wheelie', 0, 2, 0.01).name('Wheelies: how high');
-  mt.add(M, 'wheelieDelay', 0, 3, 0.05).name('Wheelie delay (s)');
-  mt.add(M, 'wheelieLift', 0.2, 5, 0.05).name('Wheelie lift speed');
-  mt.add(M, 'wheelieNitro', 0, 2, 0.01).name('Wheelie: nitro adds');
   mt.add(M, 'air', 0, 3, 0.01).name('Tipping in the air');
   mt.add(M, 'nitro', 0, 4, 0.01).name('Nitro power');
   mt.add(M, 'nitroSpeed', 0, 1.5, 0.01).name('Nitro extra top speed');
