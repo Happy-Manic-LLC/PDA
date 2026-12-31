@@ -245,7 +245,7 @@ export function buildJunk(scene, { T, on = {}, phone = false }) {
         if (!up.length) for (const [lx, lz, r] of CONTACT) {
           if (d.y + Math.sin(d.pitch) * lz > c.y + tall(c, 0, 0) - 0.4) continue; const x = d.x + cy * lx + sy * lz, z = d.z - sy * lx + cy * lz, q = inside(c, x, z, r); if (!q) continue;
           const wx = c.vx + (q.pz - c.z) * c.w, wz = c.vz - (q.px - c.x) * c.w, rel = (wx - d.vx) * q.nx + (wz - d.vz) * q.nz;           // (n points from the car to the truck)
-          if (ram(c, d, rel, q.px, q.pz, q.nx, q.nz)) break; c.x -= q.nx * q.depth; c.z -= q.nz * q.depth; if (rel > 0) { shoved(c, -q.nx, -q.nz, q.px, q.pz, rel * 0.96); const back = rel * 0.13 / c.S.heavy / rideOf(d).weight; d.vx += q.nx * back; d.vz += q.nz * back; if (rel > 1.2 && c.cool <= 0) { c.cool = 0.25; on.shove?.(rel, q.px, c.y + 0.6, q.pz); } } c.awake = true; c.by = d;
+          if (ram(c, d, rel, q.px, q.pz, q.nx, q.nz)) break; c.x -= q.nx * q.depth; c.z -= q.nz * q.depth; if (rel > 0) { shoved(c, -q.nx, -q.nz, q.px, q.pz, rel * 0.96); const back = rel * 0.13 / c.S.heavy / (rideOf(d).weight ?? rideOf(d).lbs / 10000); d.vx += q.nx * back; d.vz += q.nz * back; if (rel > 1.2 && c.cool <= 0) { c.cool = 0.25; on.shove?.(rel, q.px, c.y + 0.6, q.pz); } } c.awake = true; c.by = d;
         }
       } else for (const o of [0.55, -0.55]) {
         const x = d.x + sy * o, z = d.z + cy * o, q = inside(c, x, z, 0.5); if (!q || d.y > c.y + tall(c, 0, 0) - (c.spot.show ? 0.6 : 0.15)) continue;          // (the stadium's jumps: a kart that skims the roofs gets over)

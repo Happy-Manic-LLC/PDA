@@ -173,8 +173,8 @@ export function buildSound(T, { phone = false } = {}) {
   function tyres(d, dt, t, area) {
     const S = T.sound, road = !d.air && (d.rearSurf === 3 || d.rearSurf === 4), hard = road || (!d.air && area === 'stadium'), slip = Math.abs(d.vl), wild = hard && d.speed > 6 && Math.abs(d.beta) > 0.4 && slip > 3; if (d.tank) { skid.was = false; return; }
     skid.hand = road && d.hand && d.speed > 8.5 && slip > 4 ? skid.hand + dt : 0; skid.stop = road && d.braking > 0.75 && !d.hand && Math.abs(d.beta) < 0.25 && d.speed > 8 ? skid.stop + dt : 0;
-    if (skid.playing && (skid.playing.over || !hard || (d.speed < 1.5 && slip < 1))) { skid.playing.stop?.(0.12); skid.playing = null; }
-    const go = (what, v, o) => { const q = play(what, v * 0.6 * 1.7 * S.squeal, { cooldown: 0, big: true, ...o }); if (q && !q.skipped) { skid.playing = q; skid.at = t; } }; if (t - skid.at > 1.5) { if (skid.hand > 0.22) { go(LIST.screechLong, 0.9, { key: 'screechLong' }); skid.was = true; } else if (wild && !skid.was) go(LIST.screech, 0.7 + 0.3 * clamp(slip / 9), { key: 'screech' }); else if (skid.stop > 0.18) { go('tyre_skid', 0.85); skid.stop = -9; } }
+    if (skid.playing && (skid.playing.over || !hard || (d.speed < 1.5 && slip < 1 && !(d.flip && d.slip > 3)))) { skid.playing.stop?.(0.12); skid.playing = null; }
+    const go = (what, v, o) => { const q = play(what, v * 0.6 * 1.7 * S.squeal, { cooldown: 0, big: true, ...o }); if (q && !q.skipped) { skid.playing = q; skid.at = t; } }; if (t - skid.at > 1.5) { if (road && d.flip && (d.donut > 0.3 || d.slip > 7) && !(skid.playing && !skid.playing.over)) { go(d.donut > 0.3 ? LIST.screechLong : LIST.screech, 0.85, { key: d.donut > 0.3 ? 'screechLong' : 'screech' }); skid.was = true; } else if (skid.hand > 0.22) { go(LIST.screechLong, 0.9, { key: 'screechLong' }); skid.was = true; } else if (wild && !skid.was) go(LIST.screech, 0.7 + 0.3 * clamp(slip / 9), { key: 'screech' }); else if (skid.stop > 0.18) { go('tyre_skid', 0.85); skid.stop = -9; } }
     skid.was = wild || (skid.was && slip > 1.2);
   }
   // the big one you are in: the truck's V8 or the tank's turbine

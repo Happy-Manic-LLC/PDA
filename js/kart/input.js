@@ -45,9 +45,9 @@ export function buildInput({ onCamera, onReset, onPanel, onMute, onMap, onEngine
   // a thumb can slide from pedal to pedal; sliding from the gas onto the handbrake keeps the gas on (that is a drift)
   const over = (e) => pedals.find((p) => { const r = p.getBoundingClientRect(); return e.clientX > r.left - 8 && e.clientX < r.right + 8 && e.clientY > r.top - 8 && e.clientY < r.bottom + 8; })?.dataset.pedal;
   const light = () => { const on = new Set([...down.values()].flatMap((s) => [...s])); pedals.forEach((p) => p.classList.toggle('on', on.has(p.dataset.pedal))); };
-  const box = document.getElementById('pedals');
-  box.addEventListener('pointerdown', (e) => { const p = over(e); if (!p) return; box.setPointerCapture(e.pointerId); down.set(e.pointerId, new Set([p])); light(); });
-  box.addEventListener('pointermove', (e) => { const s = down.get(e.pointerId); if (!s) return; const p = over(e); if (!p || s.has(p) && s.size === 1) return; const gas = s.has('gas') && p === 'hand'; s.clear(); s.add(p); if (gas) s.add('gas'); light(); });
+  const box = document.getElementById('pedals'), low = (e, s) => { const r = pedals.find((p) => p.dataset.pedal === 'gas').getBoundingClientRect(); s.low = e.clientY > r.top + r.height * 0.52; };
+  box.addEventListener('pointerdown', (e) => { const p = over(e); if (!p) return; box.setPointerCapture(e.pointerId); const s = new Set([p]); down.set(e.pointerId, s); low(e, s); light(); });
+  box.addEventListener('pointermove', (e) => { const s = down.get(e.pointerId); if (!s) return; const p = over(e); if (p === 'gas') low(e, s); if (!p || s.has(p) && s.size === 1) return; const gas = s.has('gas') && p === 'hand'; s.clear(); s.add(p); if (gas) s.add('gas'); light(); });
   for (const n of ['pointerup', 'pointercancel']) box.addEventListener(n, (e) => { down.delete(e.pointerId); light(); });
   // the right thumb in the tank: how far it has been dragged since the last frame
   for (const [id, what] of [['aimZone', null], ['bFire', 'fire'], ['bGun', 'mg']]) {
@@ -55,6 +55,7 @@ export function buildInput({ onCamera, onReset, onPanel, onMute, onMap, onEngine
     z.addEventListener('pointermove', (e) => { const p = at.get(e.pointerId); if (!p) return; drag.dx += e.clientX - p[0]; drag.dy += e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY; }); for (const n of ['pointerup', 'pointercancel']) z.addEventListener(n, (e) => { at.delete(e.pointerId); if (what && !at.size) { drag[what] = false; z.classList.remove('on'); } });
   }
   el.addEventListener('contextmenu', (e) => e.preventDefault());
+  const gassed = () => { let g = 0; for (const s of down.values()) if (s.has('gas')) g = Math.max(g, inp.easy && s.low ? 0.7 : 1); return g; };       // (FLIP TOP: the lower part of the pedal is most of the gas, the top of it floors it)
   const held = (p) => { for (const s of down.values()) if (s.has(p)) return true; return false; };
 
   // ---------------------------------------------------------------- the controller (standard layout)
@@ -65,7 +66,7 @@ export function buildInput({ onCamera, onReset, onPanel, onMute, onMap, onEngine
     const k = (...c) => c.some((x) => keys.has(x));
     let steer = wind((k('ArrowRight', 'KeyD') ? 1 : 0) - (k('ArrowLeft', 'KeyA') ? 1 : 0), dt), gas = k('ArrowUp', 'KeyW') ? 1 : 0, brake = k('ArrowDown', 'KeyS') ? 1 : 0, hand = k('Space'), turbo = k('ShiftLeft', 'ShiftRight') || held('turbo'), horn = k('KeyH') || held('horn'), look = k('KeyQ') || held('look');
     if (Math.abs(tSteer) > Math.abs(steer)) steer = tSteer;
-    gas = Math.max(gas, held('gas') ? 1 : 0); brake = Math.max(brake, held('brake') ? 1 : 0); hand = hand || held('hand'); const T1 = inp.tank, aim = { mouse: mouse.moved && !inp.touch, on: mouse.on && !inp.touch, x: mouse.x, y: mouse.y, sx: 0, sy: 0, dx: drag.dx, dy: drag.dy }; let fire = T1 && (k('KeyF') || mouse.l || drag.fire), mg = T1 && (k('KeyG') || mouse.r || drag.mg); mouse.moved = false; drag.dx = drag.dy = 0; if (T1) { if (tGo > 0) gas = Math.max(gas, tGo); else brake = Math.max(brake, -tGo); }
+    gas = Math.max(gas, gassed()); brake = Math.max(brake, held('brake') ? 1 : 0); hand = hand || held('hand'); const T1 = inp.tank, aim = { mouse: mouse.moved && !inp.touch, on: mouse.on && !inp.touch, x: mouse.x, y: mouse.y, sx: 0, sy: 0, dx: drag.dx, dy: drag.dy }; let fire = T1 && (k('KeyF') || mouse.l || drag.fire), mg = T1 && (k('KeyG') || mouse.r || drag.mg); mouse.moved = false; drag.dx = drag.dy = 0; if (T1) { if (tGo > 0) gas = Math.max(gas, tGo); else brake = Math.max(brake, -tGo); }
     const pad = navigator.getGamepads ? [...navigator.getGamepads()].find((p) => p && p.connected && p.mapping === 'standard') || [...navigator.getGamepads()].find(Boolean) : null;
     inp.pad = !!pad;
     if (pad) {

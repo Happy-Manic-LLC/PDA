@@ -256,7 +256,7 @@ export function buildTruck(renderer) {
   group.add(patch(0.88, 0.31, 0.84, 0.012, cut(pane(false)))); group.add(patch(-2.06, -1.48, 0.8, 0.012, cut(pane(true))));
   const tag = cut(canvasTex(720, 192, (g) => { g.clearRect(0, 0, 720, 192); word(g, 'CAP CRUSHER', 360, 98, 138, -0.05, 610); })); { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 0.3), tag); m.position.set(0, 2.17, -2.672); m.rotation.y = Math.PI; group.add(m); }
 
-  const POINTS = { engine: [0, 3.2, 1.5], mouth: [0.55, 3.75, 1.45], stack0: [-0.6, 3.85, -2.38], stack1: [-0.2, 4.08, -2.42], stack2: [0.2, 4.12, -2.43], stack3: [0.6, 3.9, -2.39] };
+  const POINTS = { eye: [0.8, 3.16, 0.8], engine: [0, 3.2, 1.5], mouth: [0.55, 3.75, 1.45], stack0: [-0.6, 3.85, -2.38], stack1: [-0.2, 4.08, -2.42], stack2: [0.2, 4.12, -2.43], stack3: [0.6, 3.9, -2.39] };
   group.visible = false; const shake = { t: 0 }, mud = mudcoat(mats, { tyres: [rubber] });
   // ---- the STORM CHASER outfit: made the first time it is put on
   let kit = null; const own = { skin: paint.map, tag: tag.map };

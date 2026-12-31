@@ -4,7 +4,7 @@
     "The go-kart run: the smash list's dares and what the cap writer says. Edit this file and refresh the page; adding a dare never needs a code change.",
     "A dare: id (its own name), area (yard, street, woods, quarry, raceway, stadium, county, grounds or anywhere: each list comes from more than one), cap (what is printed in the cap, a slash is a line break: up to 3 lines of 9 characters prints big, up to 4 lines of 13 prints small), list (the short form on the checklist), on (what counts, see below), n (how many, 1 if left out).",
     "how: count (the usual), most (one go has to reach n: a speed, a time in the air), add (seconds that add up to n), each (n different ones). turbo: true = only with the turbo on.",
-    "on: smash:gnome smash:flamingo smash:mailbox smash:can smash:picket smash:chair smash:ball smash:ladder smash:gate smash:sapling smash:stone smash:fence (wooden) smash:link (the quarry's), deer (hitting one), bear (outrunning it), bear:bowled, squirrel (a near miss), laundry (a thing off the line), swing, hit:pool hit:truck hit:conveyor, over:creek over:pond over:shed (in the air), jump:yard jump:log jump:quarry jump:small, berm (any), berm:big left, top (the top of a hill climb), pile (a gravel pile), in:creek in:pond, mud (how dirty the kart is, 0 to 1), air (seconds), speed (mph), speed:street, drift drift:street drift:clearing (seconds), cap, gold, combo (the multiplier), soda, blow (overheating the engine), car (one crushed or worse), flat (one flattened), bus:flat, rv:burst, rv:through, hubcap (driving over one), dam (breaking the beavers' dam), pond:cross (driving across their pond once the dam is at its biggest), tower (the town's water tower comes down), mill (a wind turbine), mill:blade, circle (a crop circle), bull (outrunning it), hen (a chicken out of the way), and at THE BOTTLENECK race:gold (in the kart), race:gold:truck, race:gold:tank, race:beatkart (a lap in the truck quicker than the kart's best), race:medal (1 bronze, 2 silver, 3 gold, how: most), race:lap, race:beat (the DIOKO ghost), race:wall (seconds in one wall ride, how: most), race:slalom (clean), race:drift (points in one drift zone, how: most). needs: kart = it only turns up when you set out in the go-kart. needs: truck = it only turns up when you set out in the monster truck. after: kartlap = only once the kart has a lap time at THE BOTTLENECK.",
+    "on: smash:gnome smash:flamingo smash:mailbox smash:can smash:picket smash:chair smash:ball smash:ladder smash:gate smash:sapling smash:stone smash:fence (wooden) smash:link (the quarry's), deer (hitting one), bear (outrunning it), bear:bowled, squirrel (a near miss), laundry (a thing off the line), swing, hit:pool hit:truck hit:conveyor, over:creek over:pond over:shed (in the air), jump:yard jump:log jump:quarry jump:small, berm (any), berm:big left, top (the top of a hill climb), pile (a gravel pile), in:creek in:pond, mud (how dirty the kart is, 0 to 1), air (seconds), speed (mph), speed:street, drift drift:street drift:clearing (seconds), cap, gold, combo (the multiplier), soda, blow (overheating the engine), car (one crushed or worse), flat (one flattened), bus:flat, rv:burst, rv:through, hubcap (driving over one), dam (breaking the beavers' dam), donut (a whole turn of one in FLIP TOP), donut:row (turns in one go, how: most), donut:corn (one in the corn), pond:cross (driving across their pond once the dam is at its biggest), tower (the town's water tower comes down), mill (a wind turbine), mill:blade, circle (a crop circle), bull (outrunning it), hen (a chicken out of the way), and at THE BOTTLENECK race:gold (in the kart), race:gold:truck, race:gold:tank, race:beatkart (a lap in the truck quicker than the kart's best), race:medal (1 bronze, 2 silver, 3 gold, how: most), race:lap, race:beat (the DIOKO ghost), race:wall (seconds in one wall ride, how: most), race:slalom (clean), race:drift (points in one drift zone, how: most). needs: kart = it only turns up when you set out in the go-kart. needs: truck = it only turns up when you set out in the monster truck. only: flip = only in that one (truck = CAP CRUSHER). after: kartlap = only once the kart has a lap time at THE BOTTLENECK.",
     "lines: what the cap writer says at certain moments. first = before the very first run, done = all three dares finished, missed = you did not make it home, gold = the first gold cap. houses: what is shouted when the truck goes into a house (in), out the other side (through) and when most of the roof is down (down), as big line, small line, for the neighbours' (theirs) and your own (ours). A dare can listen for: house. bear: what is shouted when it turns up (under BEAR!) and when it catches you (big line, small line)."
   ],
   "bear": { "seen": "DRIVE.", "caught": ["MAULED", "A LITTLE"] },
@@ -49,6 +49,13 @@
     "big": ["YOU LIVE HERE NOW", "THE GROUND MISSES YOU", "I ATE BEFORE THIS. SORRY."],
     "landed": ["ON ITS WHEELS. DISGUSTING.", "I HATED IT. AGAIN.", "YOUR MOTHER SAW THAT. SHE'S PROUD.", "PHYSICS CALLED. IT QUIT."],
     "roof": [["THAT'S THE ROOF", "WHEELS GO DOWN. SORRY. BASICS."], ["UPSIDE DOWN", "LIKE YOUR LIFE. SORRY."], ["WRONG WAY UP", "NO POINTS FOR A HAT"]]
+  },
+  "_donut": "Donuts in FLIP TOP (js/kart/donut.js), the small line under the big one. many = every fifth turn, out = when you drive out of it and are paid, eight = one each way, lost = it tipped over (big line, small line).",
+  "donut": {
+    "many": ["GET OUT OF THERE", "I'M GOING TO BE SICK. SORRY.", "THE SODA IS SEPARATING", "THE LAWN HAD A NAME"],
+    "out": ["STRAIGHT OUT OF IT", "WHICH WAY IS HOME", "I LOST MY HAT. AND YOU.", "DISGUSTING. AGAIN."],
+    "eight": ["BOTH WAYS. SHOW-OFF.", "THAT'S A NUMBER. SORRY.", "NOW YOU'RE EVEN"],
+    "lost": [["NO DONUT", "THAT WAS A PANCAKE"], ["FELL OVER", "IT WAS A CIRCLE. SORRY. HOW."], ["NOTHING", "YOU TIPPED THE TRUCK. NOT THE STAFF."]]
   },
   "_wash": "The truck wash in the stadium's tunnels: the two lines on its sign, and what is shouted when you come out clean.",
   "wash": { "sign": ["TRUCK WASH", "YOU SMELL LIKE A DITCH. SORRY."], "clean": [["CLEAN", "GROSS. PUT IT BACK."], ["SPOTLESS", "IT WON'T LAST. NOTHING DOES. SORRY."], ["WHO IS THIS", "OH. IT'S STILL YOU. SORRY."]] },
@@ -200,7 +207,11 @@
   },
   "_pool": "What else the cap writer has to say, word for word: one of these is on the results when there is no cap for it.",
   "pool": [
-    "It has two engines. One is for driving. Nobody told me what the other one is for. - ME",
+    "You drove in a circle for a full minute. MANAGEMENT calls that a career path. - ME",
+    "1,450 horses. I asked where they keep them. Nobody laughed. - ME",
+    "The tires get bigger when they spin. So do my problems. - ME",
+    "It weighs 11,000 pounds and it is still lighter than a Monday. - ME",
+    "It has two engines. One is for driving. engines. One is for driving. Nobody told me what the other one is for. - ME",
     "The name on the roof is upside down. They were planning ahead. - ME",
     "MANAGEMENT asked for a quieter truck. This is not that truck. - ME",
     "The flames are green. I have stopped asking about the soda. - ME",
@@ -355,6 +366,8 @@
     ]
   },
   "dares": [
+    { "id": "donutrow", "area": "anywhere", "cap": "FIVE DONUTS / IN A ROW. / DON'T GET / SICK ON IT.", "list": "FIVE DONUTS IN A ROW", "on": "donut:row", "how": "most", "n": 5, "only": "flip" },
+    { "id": "donutcorn", "area": "county", "cap": "DONUT IN / THE CORN. / IT HAD IT / COMING.", "list": "DONUT IN THE CORN", "on": "donut:corn", "only": "flip" },
     { "id": "signposts", "area": "county", "cap": "I PAINTED / THOSE SIGNS. / FLATTEN 2. / I'M FINE.", "list": "KNOCK DOWN 2 SIGNPOSTS", "on": "smash:post", "n": 2 },
     { "id": "rails", "area": "county", "cap": "THAT FIELD / IS TOO / FENCED.", "list": "BREAK 6 FIELD RAILS", "on": "smash:rail", "n": 6 },
     { "id": "countyspeed", "area": "county", "cap": "FLOOR IT / ON THE / COUNTY / ROAD.", "list": "42 MPH ON THE COUNTY ROAD", "on": "speed:county", "how": "most", "n": 42 },

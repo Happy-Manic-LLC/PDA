@@ -100,6 +100,7 @@ export function createRun({ T, d, turbo, motor, view, sound, caps, cfg, ui, fx, 
     found(first) { if (running() && once('found')) { add('tricks', first ? 3000 : 800, first ? 'YOU FOUND IT' : 'BACK FOR MORE'); ev('found'); } },
     // the truck's tricks (tricks.js) and the big hill (bigclimb.js)
     trick(pts, name) { if (running()) add('tricks', pts, name); },
+    donut(n, corn) { if (!running()) return; ev('donut'); ev('donut:row', n, 'most'); if (corn) ev('donut:corn'); },
     // anything with a word of its own: what = the word, pts and name = what it is worth, v and how as in ev()
     did(what, { pts = 0, name = '', cat = 'tricks', v = 1, how = 'count', key = null } = {}) { if (!running()) return; if (pts) add(cat, pts, name); ev(what, v, how, key); },
     // the tornado (tornado.js). A storm that starts in a run puts two more dares on the list; they are extra, and the bonus does not wait for them

@@ -1,5 +1,6 @@
-// Go-kart test: the two cameras. A chases from behind and above; B is the driver's seat, looking over the steering
-// wheel. Both lean a little into turns, open up with speed, and jolt on hard landings.
+// Go-kart test: the cameras. A chases from behind and above; B is the driver's seat, looking over the steering
+// wheel. In the monster trucks B is on the roof, and C is the seat.
+// Both lean a little into turns, open up with speed, and jolt on hard landings.
 import * as THREE from 'three';
 import { rideOf } from './tune.js';
 import { collide, heightAt } from './world.js';
@@ -10,7 +11,8 @@ const turn = (a, b, t) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d 
 
 export function buildCam(T, canopyFade) {
   const cam = new THREE.PerspectiveCamera(60, 1, 0.06, 340);
-  const c = { mode: 'A', show: null, yaw: 0, pitch: 0, x: 0, y: 0, z: 0, fixed: null, sway: 0, roll: 0, bank: 0, fast: 0, jolt: 0, joltV: 0, shake: 0, boost: 0, blend: 1, look: 0, aim: null, gun: null, back: false, over: null, lift: 0 };          // (back: you are holding the look-back button; look = how far round the camera has got)
+  const c = { mode: 'A', show: null, yaw: 0, pitch: 0, x: 0, y: 0, z: 0, fixed: null, sway: 0, roll: 0, bank: 0, fast: 0, jolt: 0, joltV: 0, shake: 0, boost: 0, blend: 1, look: 0, aim: null, gun: null, back: false, over: null, lift: 0, seat: null, hold: 0, turnV: 0 };          // (seat = puts the eye where the driver's is, in the trucks; hold = a donut: the chase camera keeps looking the way it was)
+           // (back: you are holding the look-back button; look = how far round the camera has got)
   const eye = new THREE.Vector3(), at = new THREE.Vector3(), up = new THREE.Vector3(), eye0 = new THREE.Vector3(), fov0 = { v: 60 }, q0 = new THREE.Quaternion(), hits = [];
   let near = 1, time = 0;
   function update(d, dt, aspect, tb = null) {
@@ -19,8 +21,12 @@ export function buildCam(T, canopyFade) {
     c.fast += (sp - c.fast) * ease(2.2, dt);
     // it looks where the kart is going more than where its nose points, so a slide shows
     const go = d.speed > 1.5 && d.vf > 0 ? Math.atan2(d.vx, d.vz) : d.yaw;
-    const aim = tank ? d.yaw : d.ride && !d.ride.w.r && d.ride.h > 0 ? c.yaw : c.mode === 'A' ? turn(d.yaw, go, 0.5) : turn(d.yaw, go, 0.22) - d.steer * 0.2;
-    c.yaw = turn(c.yaw, aim, ease(tank ? 4.5 : c.mode === 'A' ? big ? 3.9 : 5.2 : big ? 9 : 15, dt)); { const p = Math.atan2(Math.sin(d.pitch), Math.cos(d.pitch)); c.pitch += ((d.tumble ? 0 : p) - c.pitch) * ease(11, dt); }
+    const aim = tank ? d.yaw : d.ride && !d.ride.w.r && d.ride.h > 0 ? c.yaw : c.mode === 'A' ? turn(d.yaw, go, 0.5) : c.mode === 'C' ? turn(d.yaw, go, 0.1) - d.steer * 0.16 : turn(d.yaw, go, 0.22) - d.steer * 0.2;
+    // a donut: from outside the picture stays still, pulls back and up a little, and swings in behind afterwards. From the seat it goes round, but never faster than your head would like
+    const round1 = d.flip ? d.donut || 0 : 0; c.hold += ((round1 > 0.15 ? 1 : 0) - c.hold) * ease(round1 > 0.15 ? 5 : 1.5, dt); if (c.hold < 0.004) c.hold = 0;
+    if (c.hold && c.mode === 'A') c.yaw = turn(c.yaw, aim, ease(3.4 * (1 - c.hold) ** 2, dt));
+    else if (c.mode === 'C' && big && !tank) { const off = Math.atan2(Math.sin(aim - c.yaw), Math.cos(aim - c.yaw)), want = clamp(off * 11, -5.2, 5.2); c.turnV += (want - c.turnV) * ease(c.hold > 0.1 ? 7 : 20, dt); c.yaw += c.turnV * dt; const far = Math.atan2(Math.sin(d.yaw - c.yaw), Math.cos(d.yaw - c.yaw)); if (Math.abs(far) > 0.5) c.yaw += far - Math.sign(far) * 0.5; }
+    else c.yaw = turn(c.yaw, aim, ease(tank ? 4.5 : c.mode === 'A' ? big ? 3.9 : 5.2 : big ? 9 : 15, dt)); { const p = Math.atan2(Math.sin(d.pitch), Math.cos(d.pitch)); c.pitch += ((d.tumble ? 0 : p) - c.pitch) * ease(11, dt); }
     const X = d.x + (d.ox || 0), Y = d.y + (d.oy || 0), Z = d.z + (d.oz || 0); c.x += (X - c.x) * ease(22, dt); c.z += (Z - c.z) * ease(22, dt); c.y += (Y - c.y) * ease(d.air ? 5 : d.flip ? 4.6 : big ? 6 : 9, dt);
     c.roll += (clamp(d.latAcc * 0.0036, -0.075, 0.075) * T.cam.lean - c.roll) * ease(4, dt);
     // the jolt: a stiff spring kicked by a landing
@@ -28,9 +34,9 @@ export function buildCam(T, canopyFade) {
     const jx = Math.sin(time * 61) * c.shake * 0.05, jy = c.jolt + Math.sin(time * 73) * c.shake * 0.05;
     c.look = Math.max(0, Math.min(1, c.look + (c.back ? 1 : -1) * dt / 0.32)); const round = c.look * c.look * (3 - 2 * c.look), face = c.yaw + (tank && c.aim ? c.aim.yaw : 0) + Math.PI * round, fx = Math.sin(face), fz = Math.cos(face);
     // (turning over, nobody wants to be on the roof: it drops back until the wheels are down)
-    const out = c.mode === 'A' || (big && d.tumble) || (c.out && (d.air || d.over > 0)); if (out !== c.out && c.mode === 'B') { eye0.copy(cam.position); q0.copy(cam.quaternion); fov0.v = cam.fov; c.blend = 0; } c.out = out;
+    const out = c.mode === 'A' || (big && d.tumble) || (c.out && (d.air || d.over > 0)); if (out !== c.out && c.mode !== 'A') { eye0.copy(cam.position); q0.copy(cam.quaternion); fov0.v = cam.fov; c.blend = 0; } c.out = out;
     if (out) {
-      const A = big ? { distance: Q.camDistance, height: Q.camHeight, fov: Q.camFov } : T.camA, pull = 1 + (c.fast * 0.26 + c.boost * 0.1) * T.cam.pull, dist = A.distance * pull * (tall ? 1.12 : 1), h = A.height * (1 + c.fast * 0.1 * T.cam.pull);
+      const A = big ? { distance: Q.camDistance, height: Q.camHeight, fov: Q.camFov } : T.camA, pull = 1 + (c.fast * 0.26 + c.boost * 0.1) * T.cam.pull, dist = A.distance * pull * (tall ? 1.12 : 1) * (1 + 0.26 * c.hold), h = A.height * (1 + c.fast * 0.1 * T.cam.pull) * (1 + 0.3 * c.hold);
       // not through the walls: come in closer when a house is in the way
       let free = 1; for (let k = 1; k <= 5; k++) { const f = k / 5; if (collide(c.x - fx * dist * f, c.z - fz * dist * f, 0.25, hits).some((q) => q.kind === 'wall')) { free = Math.max(0.3, (k - 1) / 5); break; } }
       near += (free - near) * ease(free < near ? 14 : 3, dt);
@@ -46,6 +52,9 @@ export function buildCam(T, canopyFade) {
     } else if (tank && c.gun) {
       // the gunner's sight: just over the barrel, looking exactly where it points
       c.gun(eye, at); eye.y += jy * 0.25; at.add(eye); up.set(Math.sin(d.yaw + Math.PI / 2) * Math.sin(d.roll) * -0.5, 1, Math.cos(d.yaw + Math.PI / 2) * Math.sin(d.roll) * -0.5); cam.fov = T.tank.gunFov * (tall ? 1.5 : 1);
+    } else if (big && c.mode === 'C' && c.seat) {
+      // in the driver's seat: where it is depends on the truck, and it rides on the body's springs
+      const calm = 1 - 0.75 * c.hold; c.seat(eye); eye.y += jy * 0.22 * calm; const q = c.pitch * 0.9 * (1 - 2 * round) - (d.flip ? 0.045 : 0.1); at.set(eye.x + fx * Math.cos(q) * 4, eye.y + Math.sin(q) * 4 + jy * 0.25 * calm, eye.z + fz * Math.cos(q) * 4); up.set(0, 1, 0); cam.fov = ((d.flip ? 66 : 64) + (c.fast * 5 + c.boost * 8) * T.cam.pull) * (tall ? 1.24 : 1);
     } else if (big) {
       // on the roof, looking down over the blower: a driver's eye would see nothing else
       const sy = Math.sin(d.yaw), cy = Math.cos(d.yaw), sp1 = Math.sin(d.pitch), cp = Math.cos(d.pitch), h = 3.85, back = tall ? 0.7 : 0; eye.set(d.x - sy * (back * cp + h * sp1) + cy * h * -Math.sin(d.roll), d.y + h * cp - back * sp1 + jy * 0.5, d.z - cy * (back * cp + h * sp1) + sy * h * Math.sin(d.roll));
@@ -59,7 +68,7 @@ export function buildCam(T, canopyFade) {
       const q = p * 0.9 * (1 - 2 * round) - 0.2 + 0.08 * round; at.set(eye.x + fx * Math.cos(q) * 4, eye.y + Math.sin(q) * 4 + jy * 0.4, eye.z + fz * Math.cos(q) * 4); up.set(0, 1, 0);
       cam.fov = (B.fov + (c.fast * 5 + c.boost * 9) * T.cam.pull) * (tall ? 1.08 : 1);
     }
-    cam.up.copy(up); cam.position.copy(eye); cam.position.x += jx; cam.lookAt(at); c.bank += ((d.air ? 0 : d.roll * d.berm) - c.bank) * ease(6, dt); cam.rotateZ(tank ? (c.mode === 'A' ? -c.roll * 0.5 : 0) : c.mode === 'A' ? -c.roll + c.bank * 0.42 * T.cam.lean : big ? -c.roll * 0.3 + d.roll * 0.7 : -c.roll * 0.8 + d.roll * 0.55 - d.r * 0.5);
+    cam.up.copy(up); cam.position.copy(eye); cam.position.x += jx; cam.lookAt(at); c.bank += ((d.air ? 0 : d.roll * d.berm) - c.bank) * ease(6, dt); cam.rotateZ(tank ? (c.mode === 'A' ? -c.roll * 0.5 : 0) : c.mode === 'A' ? -c.roll + c.bank * 0.42 * T.cam.lean : big ? (-c.roll * 0.3 + d.roll * 0.7) * (c.mode === 'C' ? 1 - 0.7 * c.hold : 1) : -c.roll * 0.8 + d.roll * 0.55 - d.r * 0.5);
     if (c.blend < 1) { c.blend = Math.min(1, c.blend + dt * 2.2); const k = c.blend * c.blend * (3 - 2 * c.blend); cam.position.lerpVectors(eye0, cam.position, k); cam.quaternion.slerpQuaternions(q0, cam.quaternion.clone(), k); cam.fov = fov0.v + (cam.fov - fov0.v) * k; }
     // the show-off camera has it (showoff.js): it stands beside the jump and turns to follow
     if (c.show) { cam.position.copy(c.show.eye); cam.position.x += jx * 1.4; cam.position.y += Math.sin(time * 73) * c.shake * 0.07; cam.up.set(0, 1, 0); cam.lookAt(c.show.at); cam.fov = c.show.fov * (tall ? 1.55 : 1); }
@@ -75,13 +84,13 @@ export function buildCam(T, canopyFade) {
   }
   return {
     cam, c, update,
-    snap(d) { c.yaw = d.yaw; c.x = d.x; c.y = d.y; c.z = d.z; c.roll = c.jolt = c.joltV = c.shake = c.fast = c.look = 0; c.blend = 1; near = 1; },
+    snap(d) { c.yaw = d.yaw; c.hold = c.turnV = 0; c.x = d.x; c.y = d.y; c.z = d.z; c.roll = c.jolt = c.joltV = c.shake = c.fast = c.look = 0; c.blend = 1; near = 1; },
     // the cannon: more than any landing
     jolt(v) { c.joltV -= 5.5 * v * T.cam.shake; c.shake = Math.min(3, c.shake + 1.6 * v * T.cam.shake); },
     boom(v) { c.joltV += 2.6 * v; c.shake = Math.min(4, c.shake + 3.2 * v); },
     // back from the show-off camera to your own (cut: at once)
     back(cut) { if (!c.show) return; c.show = null; if (cut) return; eye0.copy(cam.position); q0.copy(cam.quaternion); fov0.v = cam.fov; c.blend = 0; },
-    toggle() { eye0.copy(cam.position); q0.copy(cam.quaternion); fov0.v = cam.fov; c.blend = 0; c.mode = c.mode === 'A' ? 'B' : 'A'; return c.mode; },
+    toggle(three = false) { eye0.copy(cam.position); q0.copy(cam.quaternion); fov0.v = cam.fov; c.blend = 0; c.turnV = 0; c.mode = three ? { A: 'C', C: 'B', B: 'A' }[c.mode] : c.mode === 'A' ? 'B' : 'A'; return c.mode; },
     kick(p) { const v = Math.max(0, p - 2.2) * T.cam.shake; c.joltV -= Math.min(5, v * 0.75); c.shake = Math.min(2.2, c.shake + v * 0.24); },
   };
 }

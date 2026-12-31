@@ -55,6 +55,7 @@ export const DEFAULTS = {
   },
   // CAP CRUSHER, the monster truck
   truck: {
+    softTyres: false,     // FLIP TOP's round, soft tyres on this one too (only how they look)
     power: 9.5,           // how hard it pulls (m/s²) once it is going
     weight: 1,            // 1 = as built. Heavier: slower away, slower to turn, softer and longer on its springs, harder to stop
     topSpeed: 18.5,       // metres a second (about 41 mph)
@@ -85,19 +86,23 @@ export const DEFAULTS = {
     camHeight: 5.6, camDistance: 10.8, camFov: 62, camShake: 1.0,
     engineSound: 1.0,
   },
-  // FLIP TOP, the second monster truck: lighter, quicker, bouncier, and worse at crushing. The same numbers as CAP CRUSHER's, then its own
+  // FLIP TOP, the second monster truck. The same numbers as CAP CRUSHER's, then its own
   flip: {
-    power: 11.6, weight: 0.8, topSpeed: 19.4, brake: 12, lock: 0.52, rearSteer: 1.0, softness: 0.9, travel: 0.85, damping: 0.3,
-    wheelie: 1.2, wheelieDelay: 0.5, wheelieLift: 1.5, wheelieNitro: 1.3, air: 1.15, flips: 1.12, bigAir: 1.3, roof: 1.6, dirt: 1.0, hillPull: 1.3, hillLoose: 1.0, gravity: 13.5, nitro: 1.35, nitroSpeed: 0.4,
-    wreck: 0.8, loseSlow: 0.84, loseMedium: 0.68, loseFast: 0.28, debrisWeight: 1.25, debrisGrip: 0.95, timber: 0.75, camHeight: 5.6, camDistance: 10.8, camFov: 62, camShake: 0.8, engineSound: 1.0,
-    crush: 0.6,           // how hard it presses on a car (1 = as CAP CRUSHER)
+    hp: 1450, torque: 1800, lbs: 11000, gear: 20,          // horsepower (1,400 to 1,500), pounds-feet (1,600 to 2,000), pounds (10,000 to 12,000), turns of the engine to one of the wheels. All four wheels pull
+    grips: { pavement: 1, grass: 1, dirt: 1, mud: 1 },     // x: how well the tires bite on each (lower = they spin sooner)
+    donutSpeed: 1, donutTight: 1,       // floor it with the wheel over: how fast it goes round, and how close to on the spot
+    topSpeed: 19.4, brake: 12, lock: 0.52, rearSteer: 1.0, softness: 0.74, travel: 0.85, damping: 0.34,
+    wheelie: 1.2, wheelieDelay: 0.08, wheelieLift: 1.5, wheelieNitro: 1.3, air: 1.15, flips: 1.12, bigAir: 1.3, roof: 1.6, dirt: 1.0, hillPull: 1.3, hillLoose: 1.0, gravity: 14.6, nitro: 1.35, nitroSpeed: 0.4,
+    wreck: 1.0, loseSlow: 0.77, loseMedium: 0.53, loseFast: 0.14, debrisWeight: 1.0, debrisGrip: 1.0, timber: 1.0, camHeight: 5.6, camDistance: 10.8, camFov: 62, camShake: 0.8, engineSound: 1.0,
+    crush: 1.0,           // how hard it presses on a car (1 = as CAP CRUSHER)
     tip: 1.25,            // how easily a hard turn leans it over onto two wheels
     bump: 0.3, droop: 0.8,              // how far a wheel can go up into the arch, and down out of it (metres)
     lean: 1, squat: 1, heave: 1, rock: 0.2,      // the body on its springs, by itself: out in turns, back and nose down, down on landing; how soon it stops rocking (small = it goes on)
     tyreSoft: 1, wrinkle: 1,            // the tyres: how much they flatten and bulge, how much the sidewalls wrinkle when it digs in
     glow: 1,              // the frame, in the dark
-    shape: { base: 2.2, tyre: 0.65, width: 2.2, body: 1.2, length: 2.9, arch: 0.2, roof: 1.75, tube: 0.05 },      // everything in tyre diameters: between the axles, a tyre's width, over the tyres, the body, its length, the arches above the tyres, the roof above the ground, the frame's tubes
-    pipes: { lean: 40, flare: 30, length: 1, thick: 0.09, flame: 1 },          // degrees from flat, degrees out from the body, x, tyre diameters, x
+    grow: 0.07, shrink: 0.08,           // ... and how much taller and narrower they get when they turn fast (0.07 = 7%)
+    shape: { base: 2.33, tyre: 0.65, width: 2.2, body: 1.2, length: 3.36, arch: 0.36, roof: 1.92, tube: 0.05, tilt: 35, round: 1 },      // everything in tyre diameters: between the axles, a tyre's width, over the tyres, the body, its length, the arches above the tyres, the roof above the ground, the frame's tubes, how far each engine leans out (degrees), how round the tyres are across the tread
+    pipes: { along: 0, out: 0, fan: 0.72, length: 1, thick: 0.074, flame: 1 },          // further forward, further out (tyre diameters), how far they spread, x, tyre diameters, x
   },
   // GRAND PRIZE, the tank
   tank: {
@@ -351,6 +356,7 @@ export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onSk
   mt.add(M, 'camDistance', 5, 25, 0.1).name('Camera distance');
   mt.add(M, 'camShake', 0, 3, 0.01).name('Camera shake');
   mt.add(M, 'engineSound', 0, 1.6, 0.01).name('V8 loudness');
+  mt.add(M, 'softTyres').name('Round tires that balloon (as FLIP TOP)');
   flipFolder(f('FLIP TOP', true), T.flip, DEFAULTS.flip, flip);
   const gp = f('GRAND PRIZE tank', true), K = T.tank;
   for (const [k, a, b, c, n] of [['stiffness', 0.3, 3, 0.01, 'Suspension stiffness'], ['damping', 0.05, 1, 0.01, 'Suspension damping'], ['travel', 0.1, 0.6, 0.01, 'Suspension travel (m)'], ['power', 1, 20, 0.1, 'Acceleration'], ['topSpeed', 3, 35, 0.1, 'Top speed (m/s)'], ['brake', 1, 25, 0.1, 'Braking'], ['weight', 0.3, 4, 0.01, 'Weight'], ['pivot', 0.1, 3, 0.01, 'Turning on the spot'], ['turn', 0.1, 2, 0.01, 'Turning at speed'], ['gravity', 6, 30, 0.1, 'Gravity'], ['tracks', 0, 2, 0.01, 'Track marks and dirt'],

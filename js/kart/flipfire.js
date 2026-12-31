@@ -5,14 +5,15 @@ import * as THREE from 'three';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = (r, dt) => 1 - Math.exp(-r * dt);
 export function buildFire(phone) {
-  const N = 8, EACH = phone ? 9 : 13, U = { uT: { value: 0 }, uTip: { value: Array.from({ length: N }, () => new THREE.Vector3()) }, uDir: { value: Array.from({ length: N }, () => new THREE.Vector3(0, 1, 0)) }, uLen: { value: new Array(N).fill(0) }, uFat: { value: new Array(N).fill(0.1) }, uWind: { value: new THREE.Vector3() }, uDay: { value: 1 } };
+  const N = 8, EACH = phone ? 9 : 13, U = { uT: { value: 0 }, uTip: { value: Array.from({ length: N }, () => new THREE.Vector3()) }, uDir: { value: Array.from({ length: N }, () => new THREE.Vector3(0, 1, 0)) }, uLen: { value: new Array(N).fill(0) }, uFat: { value: new Array(N).fill(0.1) }, uWind: { value: new THREE.Vector3() }, uDay: { value: 1 }, uTurn: { value: 0 } };
   const q = new THREE.PlaneGeometry(2, 2), g = new THREE.InstancedBufferGeometry(); g.index = q.index; g.setAttribute('position', q.attributes.position); const a = []; for (let i = 0; i < N; i++) for (let k = 0; k < EACH; k++) a.push(i, (k + 0.5) / EACH, (k * 0.618 + i * 0.37) % 1); g.setAttribute('aP', new THREE.InstancedBufferAttribute(new Float32Array(a), 3)); g.instanceCount = N * EACH;
   const m = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: `
-    attribute vec3 aP; uniform float uT; uniform vec3 uTip[${N}]; uniform vec3 uDir[${N}]; uniform float uLen[${N}]; uniform float uFat[${N}]; uniform vec3 uWind; varying vec2 vQ; varying vec3 vK;
+    attribute vec3 aP; uniform float uT; uniform vec3 uTip[${N}]; uniform vec3 uDir[${N}]; uniform float uLen[${N}]; uniform float uFat[${N}]; uniform vec3 uWind; uniform float uTurn; varying vec2 vQ; varying vec3 vK;
     void main() {
       int i = int(aP.x + 0.5); float len = uLen[i], fat = uFat[i], t = fract(aP.y + uT * (1.5 + 0.35 * aP.z)); vQ = position.xy; vK = vec3(t, aP.z, len);
       if (len < 0.02) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
       vec3 c = uTip[i] + uDir[i] * len * t + uWind * len * t * t; float w = t * t * len * 0.09; c += vec3(sin(uT * 13.0 + aP.x * 2.1 + t * 9.0), sin(uT * 11.0 + aP.z * 7.0 + t * 7.0) * 0.7, cos(uT * 12.0 + aP.x + t * 8.0)) * w;
+      { float b = uTurn * t, cb = cos(b), sb = sin(b); c.xz = mat2(cb, -sb, sb, cb) * c.xz; }          // (it stays where it was let go, while the truck turns on: in a donut it winds round it)
       vec4 v = modelViewMatrix * vec4(c, 1.0); vec3 ax = (modelViewMatrix * vec4(uDir[i] + uWind * t * 1.6, 0.0)).xyz; vec2 d = length(ax.xy) > 0.02 ? normalize(ax.xy) : vec2(0.0, 1.0); float flat1 = clamp(length(ax.xy) / max(length(ax), 1e-3), 0.0, 1.0);
       // round at the pipe, fattest a third of the way along, and out to nothing
       float s = fat * (0.62 + 1.25 * sin(3.1416 * pow(t, 0.62))) * (1.0 - 0.72 * t * t), l = max(s * (1.0 + 0.75 * flat1), len * flat1 * 0.17); v.xy += d * position.y * l + vec2(d.y, -d.x) * position.x * s; v.z += 0.06; gl_Position = projectionMatrix * v; }`,
@@ -30,7 +31,8 @@ export function buildFire(phone) {
     // the fireball: two or three pipes, never the same ones
     bang(v = 1) { const l = [0, 1, 2, 3, 4, 5, 6, 7].sort(() => Math.random() - 0.5).slice(0, 2 + (Math.random() < 0.5 ? 1 : 0)); for (const i of l) pop[i] = v; return l; },
     // d = the truck, back = its speed as wind on the flames (in its own directions), C = T.flip.pipes. true = it banged this time
-    update(d, dt, on, boost, C, R, windZ, windX) {
+    update(d, dt, on, boost, C, R, windZ, windX, turn = 0) {
+      U.uTurn.value += (Math.max(-1.7, Math.min(1.7, turn * 0.33)) - U.uTurn.value) * ease(9, dt);
       U.uT.value += dt; const T = U.uT.value, want = on ? d.gas || 0 : 0; gas += (want - gas) * ease(want > gas ? 9 : 14, dt); let banged = false;
       if (on && d.gas > 0.6 && d.revs > 0.42) armed = Math.min(1, armed + dt * 2.5); else if (d.gas < 0.15) { if (on && armed > 0.35) { this.bang(clamp(armed * (0.55 + d.revs * 0.6))); banged = true; } armed = 0; }
       power += (gas * (0.28 + 0.95 * clamp(d.revs, 0, 1.15)) - power) * ease(12, dt); w.set(windX, 0.02, windZ); U.uWind.value.lerp(w, ease(8, dt)); mesh.visible = on || pop.some((p) => p > 0.02);

@@ -106,6 +106,8 @@ export function buildClods(scene, { T, heightAt, phone }) {
       for (let i = 0; i < n; i++) { const a = i / n * TAU + rnd(0.2), q = (2.6 + 5.5 * p) * (0.55 + Math.random() * 0.6), ca = Math.cos(a), sa = Math.sin(a); lump(on, x + ca * 1.7, y + 0.15, z + sa * 1.9, vx * 0.35 + ca * q * (0.6 + Math.random() * 0.7), 1.2 + Math.random() * (2.2 + 4.2 * p), vz * 0.35 + sa * q, 1.1); }
       for (let i = 0; i < m; i++) { const a = i / m * TAU, q = 3.2 + 5 * p, ca = Math.cos(a), sa = Math.sin(a); cloud(on, x + ca * 1.8, y + 0.35, z + sa * 2, vx * 0.3 + ca * q, 0.5 + Math.random() * 0.7, vz * 0.3 + sa * q, 1.3 + 0.9 * p, 0.5); }
     },
+    // rubber on something hard: thick, white, and in no hurry
+    smoke(x, y, z, vx, vz, s = 1, a = 0.42) { emit(PUFF, x + rnd(0.3), y + 0.2, z + rnd(0.3), vx + rnd(0.9), 0.5 + Math.random() * 1.1, vz + rnd(0.9), pick(['#e8e6e2', '#d9d6d1', '#f2f1ee']), (0.9 + Math.random() * 0.6) * s, 1.8 + Math.random() * 1.5, a, -0.12, 1.5 + Math.random() * 0.9); },
     burst(on, x, y, z, vx, vz, n, up = 4, big = 1) { for (let i = 0; i < n; i++) { lump(on, x + rnd(0.7), y + Math.random() * 0.4, z + rnd(0.7), vx + rnd(2.6), 1 + Math.random() * up, vz + rnd(2.6), big); if (i % 5 === 0) cloud(on, x + rnd(0.6), y + 0.3, z + rnd(0.6), vx * 0.5 + rnd(1.4), 0.9, vz * 0.5 + rnd(1.4), 1.1 * big, 0.45); } },
     // water run off something being washed: k = how dirty it is (0..1)
     rinse(x, y, z, vx, vy, vz, k) { const muddy = Math.random() < k, many = Math.random() < 0.6; emit(many ? DROPS : DROP, x, y, z, vx, vy, vz, pick(muddy ? SLOP : WATER), many ? 0.4 : 0.015 + Math.random() * 0.025, 0.7, 0.7, 9.8, many ? 0.4 : 0); if (Math.random() < 0.16) emit(PUFF, x, y, z, vx * 0.4, 0.5, vz * 0.4, pick(DUST.wet), 0.7, 0.8, 0.2, 0.4, 1.3); },

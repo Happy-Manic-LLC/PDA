@@ -9,7 +9,7 @@ import { Parts } from './mesh.js';
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), rnd = (k = 1) => (Math.random() * 2 - 1) * k, ease = (r, dt) => 1 - Math.exp(-r * dt);
 export const PAY = [1500, 3000, 6000, 11000, 20000, 20000];   // straight over you, for each strength
 // where the launchers are on it, and how far out and along the spikes go in (x = its left, z = forward)
-const AT = [[0.92, 1.02, 2.5], [-0.92, 1.02, 2.5], [0.92, 1.02, -2.4], [-0.92, 1.02, -2.4]], OUT = [[2.75, 4.35], [-2.75, 4.35], [2.75, -4.25], [-2.75, -4.25]], LINKS = 22, AT2 = [[0.5, 1.5, 2.2], [-0.5, 1.5, 2.2], [0.5, 1.5, -2.12], [-0.5, 1.5, -2.12]];          // (AT2 = FLIP TOP's, under its bumpers)
+const AT = [[0.92, 1.02, 2.5], [-0.92, 1.02, 2.5], [0.92, 1.02, -2.4], [-0.92, 1.02, -2.4]], OUT = [[2.75, 4.35], [-2.75, 4.35], [2.75, -4.25], [-2.75, -4.25]], LINKS = 22, AT2 = [[0.52, 1.78, 2.42], [-0.52, 1.78, 2.42], [0.52, 1.74, -2.56], [-0.52, 1.74, -2.56]];          // (AT2 = FLIP TOP's, under its bumpers)
 
 export function buildAnchor(scene, { T, d, S, storm, fx, gear, mat, rig, view, rumble, on }) {
   const s = { on: false, t: 0, back: 0, lost: [false, false, false, false], can: false, best: 1e9, ef: 0, pull: 0, x: 0, z: 0, yaw: 0, ox: 0, oz: 0, oy: 0, vx: 0, vz: 0, vy: 0, rs: 0, snap: null, paid: false, kick: 0 };
