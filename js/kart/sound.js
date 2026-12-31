@@ -226,7 +226,7 @@ export function buildSound(T, { phone = false } = {}) {
     // leaves and twigs under the wheels, water over them, branches along the frame
     const Na = S.nature * (api.lull ?? 1), area = env?.area || 'yard'; const pile = d.big && d.rub > 0.05 ? d.rub : 0, churn = pile ? clamp(Math.abs(d.rearSpeed - d.vf) / 6) : 0; set(code.crunchLoop.g, pile ? pile * (0.25 + go * 0.8 + churn * 0.6) * S.hits : !d.air && rs === 7 && d.speed > 0.4 ? (0.15 + go * 0.6 + fling * 0.25) * Na : 0, t, 0.05); set(code.crunchLoop.rate, pile ? 0.38 + go * 0.4 + churn * 0.25 : 0.6 + go * 0.75, t, 0.08);
     const inCreek = !d.air && rs === 8 ? 0.25 + go * 0.9 : 0; set(code.brookLoop.g, (inCreek + 0.17 * clamp(1 - (env?.creek ?? 99) / 22) ** 2) * Na, t, 0.1); set(code.brookLoop.rate, 1 + (inCreek ? go * 0.35 : 0), t, 0.1);
-    set(scrape.g.gain, (env?.brush || 0) * 0.3 * Na, t, 0.04); set(scrape.f.frequency, 2100 + d.speed * 90 + Math.sin(t * 23) * 500, t, 0.04);
+    set(scrape.g.gain, Math.max((env?.brush || 0) * 0.3 * Na, d.stunts ? (d.wh?.scrape || 0) * 0.55 * S.hits : 0), t, 0.04); set(scrape.f.frequency, 2100 + d.speed * 90 + Math.sin(t * 23) * 500, t, 0.04);
     // the place answers back: a close, dull slap among the trees; a long clear echo off the quarry's walls
     for (const [k, e] of Object.entries(echo)) set(e.g.gain, (area === k ? 1 : 0) * S.echo * e.v, t, 0.5);
     // the stadium is never quiet. (The made-up crowd only if the recording is not there)

@@ -65,16 +65,19 @@ export const DEFAULTS = {
     softness: 0.72,       // the springs: higher is floatier
     travel: 0.85,         // how far a wheel can go up and down (metres)
     damping: 0.34,        // how soon it stops bouncing (0.1 = a pogo stick, 0.6 = a brick)
-    // (the four wheelie numbers are DIOKO's: his truck is the last one that does it by itself)
+    // (the four wheelie numbers are DIOKO's: his truck still has the old way of doing it)
     wheelie: 1.0,         // how high the front comes up when you floor it (0 = never)
     wheelieDelay: 1.0,    // how long you hold it flat out, from slow, before the front starts to lift (seconds)
     wheelieLift: 1.0,     // how fast it comes up after that (1 = about a second, 2 = half that)
     wheelieNitro: 1.15,   // how much nitro throws it up, at once (0 = not at all)
     air: 1.0,             // how much gas and brake tip it in the air
     // the tricks (stunt.js). How long a moment you get for each is TRICK DIFFICULTY in the menu
-    wheelieHold: 1,       // brake and gas held together this long, then let go of the brake: a wheelie (seconds, about)
-    frontLift: 0.3,       // how much of a hard pull or a bump lifts the front by itself (0 = none, 1 = all of it)
-    donutHold: 0.7,       // full steering and full gas, from slow, this long before it breaks loose (seconds)
+    frontLift: 1,         // how high the gas and the nitro bring the front up (1 = about 16 degrees and 33, 0 = never. wheelie.js)
+    nitroLift: 1,         // ... and the nitro by itself
+    liftQuick: 0.95,      // how fast it comes up
+    liftSmooth: 9,        // how closely it follows your foot (lower = it swings and settles)
+    corner: 1,            // how much a hard turn lifts the inside front tire, for a moment (0 = it stays down)
+    donutHold: 0.3,       // full steering and full gas, from slow, this long before it breaks loose (seconds)
     airSpin: 1,           // how hard gas and brake turn it over up there, once you have let go and pressed again (0 = it never flips)
     landAssist: 0.5,      // how much it helps with the last few degrees before it lands (0 = none). It never finishes a flip
     tipResist: 1,         // how hard it holds on to its four wheels in a turn or over a bump
@@ -99,7 +102,7 @@ export const DEFAULTS = {
     grips: { pavement: 1, grass: 1, dirt: 1, mud: 1 },     // x: how well the tires bite on each (lower = they spin sooner)
     donutSpeed: 1, donutTight: 1,       // floor it with the wheel over: how fast it goes round, and how close to on the spot
     topSpeed: 19.4, brake: 12, lock: 0.52, rearSteer: 1.0, softness: 0.74, travel: 0.85, damping: 0.34,
-    wheelieHold: 1, frontLift: 0.3, donutHold: 0.7, airSpin: 1, landAssist: 0.5, tipResist: 1, air: 1.15, bigAir: 1.3, roof: 9, dirt: 1.0, hillPull: 1.3, hillLoose: 1.0, gravity: 14.6, nitro: 1.35, nitroSpeed: 0.4,
+    frontLift: 1.22, nitroLift: 0.98, liftQuick: 1.35, liftSmooth: 10, corner: 1.1, donutHold: 0.3, airSpin: 1, landAssist: 0.5, tipResist: 1, air: 1.15, bigAir: 1.3, roof: 9, dirt: 1.0, hillPull: 1.3, hillLoose: 1.0, gravity: 14.6, nitro: 1.35, nitroSpeed: 0.4,
     wreck: 1.0, loseSlow: 0.77, loseMedium: 0.53, loseFast: 0.14, debrisWeight: 1.0, debrisGrip: 1.0, timber: 1.0, camHeight: 5.6, camDistance: 10.8, camFov: 62, camShake: 0.8, engineSound: 1.0,
     crush: 1.0,           // how hard it presses on a car (1 = as CAP CRUSHER)
     tip: 1.25,            // how easily a hard turn leans it over onto two wheels
@@ -115,7 +118,7 @@ export const DEFAULTS = {
   shaken: {
     hp: 1500, torque: 1950, lbs: 12000, gear: 20, grips: { pavement: 1, grass: 1, dirt: 1, mud: 1 }, donutSpeed: 0.81, donutTight: 0.62,
     topSpeed: 18.8, brake: 11.5, lock: 0.5, rearSteer: 0.92, softness: 0.76, travel: 0.85, damping: 0.36,
-    wheelieHold: 1, frontLift: 0.3, donutHold: 0.7, airSpin: 0.95, landAssist: 0.5, tipResist: 1.15, air: 1.05, bigAir: 1.3, roof: 9, dirt: 1.15, hillPull: 1.35, hillLoose: 1.0, gravity: 14.6, nitro: 1.35, nitroSpeed: 0.4,
+    frontLift: 1.06, nitroLift: 1, liftQuick: 1.05, liftSmooth: 6.5, corner: 1.2, donutHold: 0.3, airSpin: 0.95, landAssist: 0.5, tipResist: 1.15, air: 1.05, bigAir: 1.3, roof: 9, dirt: 1.15, hillPull: 1.35, hillLoose: 1.0, gravity: 14.6, nitro: 1.35, nitroSpeed: 0.4,
     wreck: 1.5, loseSlow: 0.62, loseMedium: 0.4, loseFast: 0.09, debrisWeight: 0.85, debrisGrip: 1.1, timber: 1.35, camHeight: 5.6, camDistance: 10.8, camFov: 62, camShake: 0.9, engineSound: 1.0,
     crush: 1.4, tip: 0.95, bump: 0.3, droop: 0.8, lean: 0.9, squat: 0.95, heave: 1.1, rock: 0.22, tyreSoft: 1, wrinkle: 1, grow: 0.07, shrink: 0.08,
   },
