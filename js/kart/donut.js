@@ -1,4 +1,4 @@
-// Go-kart test: donuts in FLIP TOP. The spinning itself is in truckdrive.js (floored, with the wheel over); this counts the turns,
+// Go-kart test: donuts in FLIP TOP and CAP CRUSHER: SHAKEN. The spinning itself is in truckdrive.js (floored, with the wheel over); this counts the turns,
 // calls them, and pays: 200 for the first, 200 more for each one after it, banked when you drive out of it on your wheels and lost
 // if you tip it over. Go round the other way within three seconds and the pair is a FIGURE EIGHT, worth double.
 const TAU = Math.PI * 2, EACH = 200;
@@ -14,7 +14,7 @@ export function createDonut({ d, ui, words = {}, on }) {
   return {
     s, clear() { s.on = false; s.wait = s.n = 0; s.prev = null; },
     update(dt) {
-      s.t += dt; if (!d.flip) { if (s.on || s.wait) this.clear(); return; }
+      s.t += dt; if (!d.real) { if (s.on || s.wait) this.clear(); return; }
       if ((s.on || s.wait) && (d.over > 0.25 || Math.cos(d.roll) < 0.5)) return lose();
       const going = d.donut > 0.35 && !d.leaving;
       if (going) {

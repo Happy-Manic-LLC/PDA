@@ -163,7 +163,7 @@ export function tyre() {
 
 // ---------------------------------------------------------------- what is under it: the tube frame, the engine, and everything that moves
 // (DIOKO-KRUSHER stands on the same one, in pink: diokomodel.js)
-export function chassis({ group, add, hard, chrome, rubber }, paint) {
+export function chassis({ group, add, hard, chrome, rubber, loose = null }, paint) {          // (loose: a list for the shocks and links, SHAKEN's. Then the wheels are the caller's (shaken.js), and nothing here moves by itself)
   { const P = new Parts(), t = 0.05, tube = (pts, r = t, c = paint) => P.tube(pts, r, c, false, Math.max(3, pts.length * 3), 7);
     for (const s of [1, -1]) {
       tube([[s * 0.55, 1.72, 2.5], [s * 0.6, 1.63, 1.2], [s * 0.6, 1.62, -1.2], [s * 0.55, 1.72, -2.4]]); tube([[s * 0.5, 1.0, 1.35], [s * 0.52, 0.86, 0.6], [s * 0.52, 0.86, -0.6], [s * 0.5, 1.0, -1.4]]);
@@ -176,14 +176,15 @@ export function chassis({ group, add, hard, chrome, rubber }, paint) {
     P.box(0.56, 0.5, 0.92, '#26282b', [0, 1.28, 0.28]); P.box(0.4, 0.3, 0.7, '#33363a', [0, 1.16, -0.45]); P.cyl(0.06, 0.06, 1.1, '#1a1b1d', [0, 1.0, 1.2, Math.PI / 2 - 0.16, 0, 0], 8); P.cyl(0.06, 0.06, 1.1, '#1a1b1d', [0, 1.0, -1.25, Math.PI / 2 + 0.16, 0, 0], 8); P.cyl(0.13, 0.13, 0.3, '#c0201c', [0.33, 1.22, 0.92, Math.PI / 2, 0, 0], 10);
     add(P, hard); }
   // ---- what moves: the wheels, the two axles, the shocks and the links between axle and frame
-  const tg = tyre(), wheels = [[AX, AZ], [-AX, AZ], [AX, -AZ], [-AX, -AZ]].map(([x, z], i) => { const pivot = new THREE.Group(), m = new THREE.Mesh(tg, rubber); m.castShadow = m.receiveShadow = true; m.rotation.x = i * 1.3; pivot.position.set(x, R, z); pivot.add(m); group.add(pivot); return { pivot, m, x, z, front: i < 2 }; });
+  const tg = loose ? null : tyre(), wheels = loose ? [] : [[AX, AZ], [-AX, AZ], [AX, -AZ], [-AX, -AZ]].map(([x, z], i) => { const pivot = new THREE.Group(), m = new THREE.Mesh(tg, rubber); m.castShadow = m.receiveShadow = true; m.rotation.x = i * 1.3; pivot.position.set(x, R, z); pivot.add(m); group.add(pivot); return { pivot, m, x, z, front: i < 2 }; });
   const axles = [1, -1].map((s) => { const P = new Parts(); P.cyl(0.085, 0.085, 1.9, '#1b1c1f', [0, 0, 0, 0, 0, Math.PI / 2], 10); P.ball(0.24, '#212327', [0.0, 0, 0], 1); P.cyl(0.2, 0.2, 0.1, '#2c2f33', [0, 0, s * 0.2, Math.PI / 2, 0, 0], 12); for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283; P.cyl(0.014, 0.014, 0.03, '#8d9094', [Math.cos(a) * 0.165, Math.sin(a) * 0.165, s * 0.26, Math.PI / 2, 0, 0], 5); }
-    P.cyl(0.035, 0.035, 1.76, '#23252a', [0, 0.06, s * 0.3, 0, 0, Math.PI / 2], 7); for (const q of [1, -1]) { P.cyl(0.15, 0.15, 0.14, '#26282c', [q * 0.93, 0, 0, 0, 0, Math.PI / 2], 10); P.box(0.18, 0.05, 0.62, '#1d1e21', [q * 0.74, 0.13, s * -0.12]); } P.tube([[-0.75, 0.05, 0], [-0.4, 0.24, 0], [0.4, 0.24, 0], [0.75, 0.05, 0]], 0.03, '#26282c', false, 12, 6); const m = add(P, hard); m.position.set(0, R, s * AZ); return m; });
+    P.cyl(0.035, 0.035, 1.76, '#23252a', [0, 0.06, s * 0.3, 0, 0, Math.PI / 2], 7); for (const q of [1, -1]) { P.cyl(0.15, 0.15, 0.14, '#26282c', [q * 0.93, 0, 0, 0, 0, Math.PI / 2], 10); P.box(0.18, 0.05, 0.62, '#1d1e21', [q * 0.74, 0.13, s * -0.12]); } P.tube([[-0.75, 0.05, 0], [-0.4, 0.24, 0], [0.4, 0.24, 0], [0.75, 0.05, 0]], 0.03, '#26282c', false, 12, 6); const m = add(P, hard); if (loose) group.add(m); m.position.set(0, R, s * AZ); return m; });
   // a shock and a link are drawn one metre long, standing up from their lower end, and stretched to fit
   const shockGeo = (() => { const P = new Parts(); for (let i = 0; i < 4; i++) { const z = (i - 1.5) * 0.15; P.cyl(0.03, 0.03, 0.5, '#5c6167', [0, 0.25, z], 7); P.cyl(0.052, 0.052, 0.42, '#e6e9ec', [0, 0.62, z], 10); P.cyl(0.058, 0.058, 0.035, '#b3201a', [0, 0.72, z], 10); P.cyl(0.06, 0.06, 0.05, '#25272b', [0, 0.41, z], 10); P.cyl(0.046, 0.046, 0.16, '#9aa0a5', [0, 0.91, z], 10); } return P.bake(); })();
   const linkGeo = (() => { const P = new Parts(); P.cyl(0.036, 0.036, 1, '#1e2023', [0, 0.5, 0], 7); return P.bake(); })();
   const stretch = [], mount = (geo, mat, axle, low, high) => { const m = new THREE.Mesh(geo, mat); m.castShadow = true; group.add(m); stretch.push({ m, axle, low: new THREE.Vector3(...low), high: new THREE.Vector3(...high) }); };
   for (const [k, s] of [[0, 1], [1, -1]]) for (const x of [1, -1]) { mount(shockGeo, chrome, k, [x * 0.74, 0.14, -s * 0.12], [x * 0.64, 2.17, s * 1.75]); mount(linkGeo, hard, k, [x * 0.6, -0.1, -s * 0.1], [x * 0.5, 0.92, s * 0.55]); mount(linkGeo, hard, k, [x * 0.3, 0.2, -s * 0.05], [x * 0.52, 1.4, s * 0.7]); }
+  if (loose) { for (const q of stretch) loose.push({ kind: 'link', axle: q.axle, low: q.low, high: q.high, parts: [q.m] }); return { wheels, axles }; }
   const UP = new THREE.Vector3(0, 1, 0), a = new THREE.Vector3(), b = new THREE.Vector3();
   return { wheels, roll(d, dt) {
       wheels.forEach((w, i) => { const q = d.wheel[i]; w.pivot.position.y = R + q.trav; w.pivot.rotation.y = -(w.front ? d.steer : d.steerRear); w.m.rotation.x += q.spin / R * dt; });
@@ -192,12 +193,13 @@ export function chassis({ group, add, hard, chrome, rubber }, paint) {
   } };
 }
 
-export function buildTruck(renderer) {
+// (loose = { rods, group, sprung }: SHAKEN's. The body hangs on `sprung`, and shaken.js moves it all)
+export function buildTruck(renderer, loose = null) {
   const env = shine(renderer), std = (o) => new THREE.MeshStandardMaterial({ envMap: env, ...o });
   const paint = std({ map: skin(), metalness: 0.55, roughness: 0.25, envMapIntensity: 1.25 }), red = std({ color: '#840812', metalness: 0.55, roughness: 0.25, envMapIntensity: 1.25 });
   const chrome = std({ vertexColors: true, metalness: 1, roughness: 0.17, envMapIntensity: 1.35 }), hard = std({ vertexColors: true, metalness: 0.25, roughness: 0.5, envMapIntensity: 0.7 }), rubber = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 });
-  const mats = [paint, red, chrome, hard, rubber], group = new THREE.Group(), add = (P, m, o) => { const q = P.mesh(m, o); group.add(q); return q; };
-  const under = chassis({ group, add, hard, chrome, rubber }, YELLOW);
+  const mats = [paint, red, chrome, hard, rubber], base = loose?.group || new THREE.Group(), group = loose?.sprung || base, add = (P, m, o) => { const q = P.mesh(m, o); group.add(q); return q; };
+  const under = chassis({ group: base, add, hard, chrome, rubber, loose: loose?.rods }, YELLOW);
   const { g: skinGeo, edge } = shell(), body = new THREE.Mesh(skinGeo, paint); body.castShadow = body.receiveShadow = true; group.add(body);
   const inside = new THREE.Mesh(skinGeo, new THREE.MeshBasicMaterial({ color: '#0b0909', side: THREE.BackSide })); group.add(inside);
 
@@ -257,7 +259,7 @@ export function buildTruck(renderer) {
   const tag = cut(canvasTex(720, 192, (g) => { g.clearRect(0, 0, 720, 192); word(g, 'CAP CRUSHER', 360, 98, 138, -0.05, 610); })); { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 0.3), tag); m.position.set(0, 2.17, -2.672); m.rotation.y = Math.PI; group.add(m); }
 
   const POINTS = { eye: [0.8, 3.16, 0.8], engine: [0, 3.2, 1.5], mouth: [0.55, 3.75, 1.45], stack0: [-0.6, 3.85, -2.38], stack1: [-0.2, 4.08, -2.42], stack2: [0.2, 4.12, -2.43], stack3: [0.6, 3.9, -2.39] };
-  group.visible = false; const shake = { t: 0 }, mud = mudcoat(mats, { tyres: [rubber] });
+  if (loose) loose.stencil?.({ group, cut, canvasTex }); base.visible = false; const shake = { t: 0 }, mud = mudcoat(mats, { tyres: [rubber] });
   // ---- the STORM CHASER outfit: made the first time it is put on
   let kit = null; const own = { skin: paint.map, tag: tag.map };
   function outfit() {
@@ -275,7 +277,7 @@ export function buildTruck(renderer) {
   }
   function wear(on) { if (!on && !kit) return; kit ||= outfit(); kit.on = kit.g.visible = !!on; paint.map = on ? kit.skin : own.skin; tag.map = on ? kit.tag : own.tag; }
   return {
-    wear, get dressed() { return !!kit?.on; }, group, wheels: under.wheels, inside, glows, mats, setShade(k) { for (const m of mats) { m.userData.c ??= m.color.clone(); m.color.copy(m.userData.c).multiplyScalar(k); if (m.envMap) m.userData.e ??= m.envMapIntensity, m.envMapIntensity = m.userData.e * k; } },
+    wear, get dressed() { return !!kit?.on; }, group: base, mud, under, turn(dt) { if (kit?.on) kit.dish.rotation.y += dt * 1.9; }, wheels: under.wheels, inside, glows, mats, setShade(k) { for (const m of mats) { m.userData.c ??= m.color.clone(); m.color.copy(m.userData.c).multiplyScalar(k); if (m.envMap) m.userData.e ??= m.envMapIntensity, m.envMapIntensity = m.userData.e * k; } },
     point(name, v) { return group.localToWorld(v.set(...(POINTS[name] || POINTS.engine))); },
     // d is the shared driving state (truckdrive.js): d.wheel has each wheel's travel, turn and roll
     update(d, dt, tb = null, on = true) {

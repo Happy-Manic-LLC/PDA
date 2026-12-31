@@ -9,7 +9,7 @@
 import { LIST } from './sfx.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
-const HIGHER = 1.065, APART = 0.0065;                     // FLIP TOP's: how much higher both are, and how far each is from there (x)
+const DEEP = 0.8;                                        // FLIP TOP's: the same recordings, this much lower (a bigger engine), with a lope at idle and far more blower
 const REC = 1.48, SICK = 0.92;                            // the recordings' loudness against the made-up one's, and how much lower DIOKO-KRUSHER's is
 const BASE = 64;                                          // firings a second at playback speed 1
 const BEAT = [1, 0.66, 0.9, 0.52, 0.97, 0.74, 0.58, 0.88], LATE = [0, 0.1, -0.05, 0.13, 0.02, -0.08, 0.11, 0.03];
@@ -22,7 +22,7 @@ export const buildHits = ({ tone, hiss }) => ({
   crush(v) { v = clamp(v, 0.15); const n = 3 + Math.round(v * 6); tone(190 + Math.random() * 60, 74, 0.34 * v, 0.28, 'sawtooth'); hiss(520, 170, 1.2, 0.55 * v, 0.24); for (let i = 0; i < n; i++) { const at = i * 0.032 + Math.random() * 0.03, f = 700 + Math.random() * 2100; hiss(f, f * 0.55, 3.2, 0.5 * v * (1 - i / n * 0.5), 0.045 + Math.random() * 0.05, 'bandpass', at); tone(f * 0.42, f * 0.33, 0.09 * v, 0.08, 'square', at); } tone(88, 42, 0.5 * v, 0.16); },
   glass() { hiss(6200, 3600, 0.7, 0.42, 0.22, 'highpass'); for (let i = 0; i < 16; i++) { const f = 2600 + Math.random() * 4200; tone(f, f * 0.985, 0.075 * (1 - i / 22), 0.1 + Math.random() * 0.16, 'sine', 0.02 + Math.random() ** 1.6 * 0.6); } },
 });
-export function buildTruckSound({ ac, out, motor, noise, hiss, tone, T, sfx, him = false, twin = false }) {          // (twin = FLIP TOP: two of the same engine, a little higher, and never quite in tune with each other)
+export function buildTruckSound({ ac, out, motor, noise, hiss, tone, T, sfx, him = false, deep = false, loud = () => T.truck.engineSound }) {          // (deep = FLIP TOP's one big engine; loud = the panel's slider for whoever is in it)
   const rate = ac.sampleRate, per = Math.round(rate / BASE), N = per * 64, now = () => ac.currentTime;
   function loopOf(rasp) {
     const b = ac.createBuffer(1, N, rate), d = b.getChannelData(0), len = Math.round(rate * 0.075);
@@ -37,7 +37,7 @@ export function buildTruckSound({ ac, out, motor, noise, hiss, tone, T, sfx, him
   const bus = ac.createGain(), tame = ac.createBiquadFilter(); bus.gain.value = 0; tame.type = 'lowpass'; tame.frequency.value = 900; const floor = ac.createBiquadFilter(); floor.type = 'highpass'; floor.frequency.value = 48; bus.connect(tame).connect(floor).connect(motor);       // (what no laptop or phone can play only eats the room left for what they can)
   const t0 = now() + 0.02, play = (b) => { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.loop = true; g.gain.value = 0; s.connect(g).connect(bus); s.start(t0); return { s, g }; }, soft = play(loopOf(false)), hard = play(loopOf(true));
   // the recorded one
-  const make = () => sfx.engine({ loops: ['truck_engine_idle_loop', 'truck_engine_mid_loop', 'truck_engine_full_loop'], out: motor, blips: LIST.truckRev, blipGain: 1.25, blipWait: 1.3, hot: [{ name: 'truck_engine_pull_loop', rate: [0.8, 1.72] }, { name: 'truck_engine_roar_loop', rate: [0.52, 1.06] }], belly: 0.62 }), real = make(), other = twin ? make() : null, low = him ? SICK : twin ? HIGHER : 1, mine = () => (him ? 1 : twin ? T.flip.engineSound : T.truck.engineSound);
+  const make = () => sfx.engine({ loops: ['truck_engine_idle_loop', 'truck_engine_mid_loop', 'truck_engine_full_loop'], out: motor, blips: LIST.truckRev, blipGain: 1.25, blipWait: 1.3, hot: [{ name: 'truck_engine_pull_loop', rate: [0.8, 1.72] }, { name: 'truck_engine_roar_loop', rate: [0.52, 1.06] }], belly: deep ? 0.95 : 0.62 }), real = make(), low = him ? SICK : deep ? DEEP : 1, mine = () => (him ? 1 : deep ? T.flip.engineSound : loud());
   const using = () => real.ready && T.sound.recorded, own = () => T.sound.engine * mine(), over = (what, v, o = {}) => (T.sound.recorded ? real.over(what, { volume: v * own(), rate: low, ...o }) : null); let starting = null, still = 0;
   const osc = (type) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; g.gain.value = 0; o.connect(g).connect(out); o.start(); return { f: o.frequency, g: g.gain }; }, w1 = osc('triangle'), w2 = osc('sine');
   const bed = (type, f, q) => { const s = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise; s.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.value = 0; s.connect(fl).connect(g).connect(out); s.start(0, Math.random()); return { f: fl.frequency, g: g.gain }; }, jet = bed('lowpass', 420, 0.7), tear = bed('bandpass', 1250, 0.8), tyres = bed('bandpass', 210, 0.7);
@@ -66,13 +66,16 @@ export function buildTruckSound({ ac, out, motor, noise, hiss, tone, T, sfx, him
       // leaning on a wall, or on a pile with its wheels slipping: the revs are dragged down and it beats against it
       const lab = on ? d.labour || 0 : 0, lug = lab * (0.13 + 0.05 * Math.sin(now() * 23) + 0.03 * Math.sin(now() * 37));
       const r = (1 - lug) * (0.5 + 2.05 * Math.pow(clamp(revs, 0, 1.3), 1.15)) * (1 + 0.13 * boost), v = on ? (0.56 + 0.34 * load + 0.12 * revs + 0.14 * boost + 0.16 * lab) * E * K * (shift > 0.09 && load > 0.5 ? 0.55 : 1) : 0;
-      to(soft.s.playbackRate, r, 0.03); to(hard.s.playbackRate, r, 0.03); const x = clamp(load * 0.75 + revs * 0.25); to(soft.g.gain, Math.cos(x * 1.45)); to(hard.g.gain, Math.sin(x * 1.45) * 0.92); to(bus.gain, using() ? 0 : v, on ? 0.05 : 0.09);
-      const q = on || starting ? { rpm: (on ? gears(d, dt, on) : 0) * 0.94 + 0.12 * boost, load: on ? clamp(load * 1.15 + boost) : 0, up: 0.1, down: shift > 0 ? 0.07 : 0.3, vol: using() && !(starting && starting.at > now()) ? v * REC * (d.miss ?? 1) * (pass?.vol ?? 1) : 0, pitch: low * (1 - lug) * (1 + 0.05 * boost) * (d.sick ?? 1) * (pass?.pitch ?? 1) } : null; if (!q) { real.off(dt); other?.off(dt); } else if (!other) real.update(dt, q); else { const w = APART + 0.0025 * Math.sin(now() * 0.7), gap = real.front ? 0.3 : 1; real.update(dt, { ...q, vol: q.vol * 0.74, pitch: q.pitch * (1 + w) }); other.update(dt, { ...q, rpm: q.rpm * 0.985, vol: q.vol * 0.74 * gap, pitch: q.pitch * (1 - w), up: 0.13 }); } to(tame.frequency, 760 + load * 1300 + revs * 1500 + boost * 1400, 0.08);
-      const wf = 340 + 1500 * Math.pow(clamp(revs, 0, 1.2), 1.1) + 260 * boost, wg = on ? (0.012 + 0.066 * load * (0.3 + revs)) * S.turbo * K : 0; to(w1.f, wf, 0.04); to(w1.g, wg); to(w2.f, wf * 2.01); to(w2.g, wg * 0.4);
+      to(soft.s.playbackRate, r * (deep ? low : 1), 0.03); to(hard.s.playbackRate, r * (deep ? low : 1), 0.03); const x = clamp(load * 0.75 + revs * 0.25); to(soft.g.gain, Math.cos(x * 1.45)); to(hard.g.gain, Math.sin(x * 1.45) * 0.92); 
+      // FLIP TOP's: a big cam, so it stumbles along when it idles: two beats, a gap, a beat. And the uneven thump made in code stays in underneath
+      const slow = on && deep ? clamp(1 - (revs - 0.1) * 3.2) * clamp(1 - load * 1.4) : 0, bt = now() * 5.2, lope = slow * [1, -0.55, 0.7, -1][(bt | 0) % 4] * Math.sin((bt % 1) * Math.PI) ** 0.6;
+      to(bus.gain, using() ? (deep ? v * (0.34 + 0.4 * slow) * (1 + 0.4 * lope) : 0) : v, on ? 0.03 : 0.09);
+      const q = on || starting ? { rpm: (on ? gears(d, dt, on) : 0) * 0.94 + 0.12 * boost, load: on ? clamp(load * 1.15 + boost) : 0, up: 0.1, down: shift > 0 ? 0.07 : 0.3, vol: using() && !(starting && starting.at > now()) ? v * REC * (d.miss ?? 1) * (pass?.vol ?? 1) : 0, pitch: low * (1 - lug) * (1 + 0.05 * boost) * (d.sick ?? 1) * (pass?.pitch ?? 1) } : null; if (!q) real.off(dt); else { if (deep) { q.vol *= 1 + 0.34 * lope; q.pitch *= 1 + 0.035 * lope; } real.update(dt, q); } to(tame.frequency, 760 + load * 1300 + revs * 1500 + boost * 1400, 0.08);
+      const up = Math.pow(clamp(revs, 0, 1.2), 1.1), wf = deep ? 410 + 2150 * up + 320 * boost : 340 + 1500 * up + 260 * boost, wg = on ? (deep ? 0.014 + 0.15 * up * (0.35 + 0.65 * load) : 0.012 + 0.066 * load * (0.3 + revs)) * S.turbo * K : 0; to(w1.f, wf, 0.04); to(w1.g, wg); to(w2.f, wf * 2.01); to(w2.g, wg * (deep ? 0.6 : 0.4));
       to(jet.g, boost * boost * 0.55 * S.turbo, 0.05); to(jet.f, 380 + 300 * boost + 60 * Math.sin(now() * 31), 0.03); to(tear.g, boost * boost * 0.2 * S.turbo + (tb && on ? tb.near * 0.08 : 0), 0.05);
       const go = clamp(d.speed / 14); to(tyres.g, d.air ? 0 : go * 0.2 + clamp(d.slide / 8) * 0.16, 0.06); to(tyres.f, 130 + go * 170, 0.08);
     },
-    off(dt) { for (const p of [bus.gain, w1.g, w2.g, jet.g, tear.g, tyres.g]) to(p, 0, 0.05); armed = 0; real.off(dt); other?.off(dt); if (starting) { real.clear(0.3); starting = null; } },
+    off(dt) { for (const p of [bus.gain, w1.g, w2.g, jet.g, tear.g, tyres.g]) to(p, 0, 0.05); armed = 0; real.off(dt); if (starting) { real.clear(0.3); starting = null; } },
     // Says how long until the gas works. Once in twenty CAP CRUSHER coughs, dies, and has to be asked again
     start(fail = !him && Math.random() < 1 / 20) {
       if (starting) { real.clear(0.05); starting = null; }

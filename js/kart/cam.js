@@ -23,11 +23,11 @@ export function buildCam(T, canopyFade) {
     const go = d.speed > 1.5 && d.vf > 0 ? Math.atan2(d.vx, d.vz) : d.yaw;
     const aim = tank ? d.yaw : d.ride && !d.ride.w.r && d.ride.h > 0 ? c.yaw : c.mode === 'A' ? turn(d.yaw, go, 0.5) : c.mode === 'C' ? turn(d.yaw, go, 0.1) - d.steer * 0.16 : turn(d.yaw, go, 0.22) - d.steer * 0.2;
     // a donut: from outside the picture stays still, pulls back and up a little, and swings in behind afterwards. From the seat it goes round, but never faster than your head would like
-    const round1 = d.flip ? d.donut || 0 : 0; c.hold += ((round1 > 0.15 ? 1 : 0) - c.hold) * ease(round1 > 0.15 ? 5 : 1.5, dt); if (c.hold < 0.004) c.hold = 0;
+    const round1 = d.real ? d.donut || 0 : 0; c.hold += ((round1 > 0.15 ? 1 : 0) - c.hold) * ease(round1 > 0.15 ? 5 : 1.5, dt); if (c.hold < 0.004) c.hold = 0;
     if (c.hold && c.mode === 'A') c.yaw = turn(c.yaw, aim, ease(3.4 * (1 - c.hold) ** 2, dt));
     else if (c.mode === 'C' && big && !tank) { const off = Math.atan2(Math.sin(aim - c.yaw), Math.cos(aim - c.yaw)), want = clamp(off * 11, -5.2, 5.2); c.turnV += (want - c.turnV) * ease(c.hold > 0.1 ? 7 : 20, dt); c.yaw += c.turnV * dt; const far = Math.atan2(Math.sin(d.yaw - c.yaw), Math.cos(d.yaw - c.yaw)); if (Math.abs(far) > 0.5) c.yaw += far - Math.sign(far) * 0.5; }
     else c.yaw = turn(c.yaw, aim, ease(tank ? 4.5 : c.mode === 'A' ? big ? 3.9 : 5.2 : big ? 9 : 15, dt)); { const p = Math.atan2(Math.sin(d.pitch), Math.cos(d.pitch)); c.pitch += ((d.tumble ? 0 : p) - c.pitch) * ease(11, dt); }
-    const X = d.x + (d.ox || 0), Y = d.y + (d.oy || 0), Z = d.z + (d.oz || 0); c.x += (X - c.x) * ease(22, dt); c.z += (Z - c.z) * ease(22, dt); c.y += (Y - c.y) * ease(d.air ? 5 : d.flip ? 4.6 : big ? 6 : 9, dt);
+    const X = d.x + (d.ox || 0), Y = d.y + (d.oy || 0), Z = d.z + (d.oz || 0); c.x += (X - c.x) * ease(22, dt); c.z += (Z - c.z) * ease(22, dt); c.y += (Y - c.y) * ease(d.air ? 5 : d.real ? 4.6 : big ? 6 : 9, dt);
     c.roll += (clamp(d.latAcc * 0.0036, -0.075, 0.075) * T.cam.lean - c.roll) * ease(4, dt);
     // the jolt: a stiff spring kicked by a landing
     c.joltV += (-260 * c.jolt - 15 * c.joltV) * dt; c.jolt += c.joltV * dt; c.shake *= Math.exp(-6 * dt);
@@ -54,7 +54,7 @@ export function buildCam(T, canopyFade) {
       c.gun(eye, at); eye.y += jy * 0.25; at.add(eye); up.set(Math.sin(d.yaw + Math.PI / 2) * Math.sin(d.roll) * -0.5, 1, Math.cos(d.yaw + Math.PI / 2) * Math.sin(d.roll) * -0.5); cam.fov = T.tank.gunFov * (tall ? 1.5 : 1);
     } else if (big && c.mode === 'C' && c.seat) {
       // in the driver's seat: where it is depends on the truck, and it rides on the body's springs
-      const calm = 1 - 0.75 * c.hold; c.seat(eye); eye.y += jy * 0.22 * calm; const q = c.pitch * 0.9 * (1 - 2 * round) - (d.flip ? 0.045 : 0.1); at.set(eye.x + fx * Math.cos(q) * 4, eye.y + Math.sin(q) * 4 + jy * 0.25 * calm, eye.z + fz * Math.cos(q) * 4); up.set(0, 1, 0); cam.fov = ((d.flip ? 66 : 64) + (c.fast * 5 + c.boost * 8) * T.cam.pull) * (tall ? 1.24 : 1);
+      const calm = 1 - 0.75 * c.hold; c.seat(eye); eye.y += jy * 0.22 * calm; const q = c.pitch * 0.9 * (1 - 2 * round) - (d.flip ? 0.02 : 0.1); at.set(eye.x + fx * Math.cos(q) * 4, eye.y + Math.sin(q) * 4 + jy * 0.25 * calm, eye.z + fz * Math.cos(q) * 4); up.set(0, 1, 0); cam.fov = ((d.flip ? 66 : 64) + (c.fast * 5 + c.boost * 8) * T.cam.pull) * (tall ? 1.24 : 1);
     } else if (big) {
       // on the roof, looking down over the blower: a driver's eye would see nothing else
       const sy = Math.sin(d.yaw), cy = Math.cos(d.yaw), sp1 = Math.sin(d.pitch), cp = Math.cos(d.pitch), h = 3.85, back = tall ? 0.7 : 0; eye.set(d.x - sy * (back * cp + h * sp1) + cy * h * -Math.sin(d.roll), d.y + h * cp - back * sp1 + jy * 0.5, d.z - cy * (back * cp + h * sp1) + sy * h * Math.sin(d.roll));

@@ -34,7 +34,7 @@ export function createRun({ T, d, turbo, motor, view, sound, caps, cfg, ui, fx, 
   // three dares, from two or three different places; with three bottles in you, only one of them is out in the quarry
   const FAR = ['quarry', 'stadium', 'grounds', 'county'];
   function pick() {
-    const last = new Set((save.lastDares || [])), pool = cfg.dares.filter((q) => !last.has(q.id) && (!q.needs || (q.needs === 'tank' ? hooks.wants?.() === 'tank' : (q.needs === 'kart') === (hooks.wants?.() === 'kart'))) && (!q.only || q.only === hooks.wants?.()) && (!q.after || hooks.after?.(q.after))), out = [];
+    const last = new Set((save.lastDares || [])), pool = cfg.dares.filter((q) => !last.has(q.id) && (!q.needs || (q.needs === 'tank' ? hooks.wants?.() === 'tank' : (q.needs === 'kart') === (hooks.wants?.() === 'kart'))) && (!q.only || [].concat(q.only).includes(hooks.wants?.())) && (!q.after || hooks.after?.(q.after))), out = [];
     for (let k = 0; k < 200 && out.length < 3; k++) { const q = pool[(Math.random() * pool.length) | 0]; if (!q || out.includes(q) || out.some((o) => o.area === q.area && (q.area !== 'anywhere')) && k < 150) continue; if (FAR.includes(q.area) && out.filter((o) => FAR.includes(o.area)).length > (s.bottles === 3 ? 0 : 1)) continue; out.push(q); }
     if (new Set(out.map((q) => q.area)).size < 2) return pick(); save.lastDares = out.map((q) => q.id); keep(); return out.map((q) => ({ ...q, have: 0, done: false, set: new Set() }));
   }

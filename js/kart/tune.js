@@ -101,8 +101,16 @@ export const DEFAULTS = {
     tyreSoft: 1, wrinkle: 1,            // the tyres: how much they flatten and bulge, how much the sidewalls wrinkle when it digs in
     glow: 1,              // the frame, in the dark
     grow: 0.07, shrink: 0.08,           // ... and how much taller and narrower they get when they turn fast (0.07 = 7%)
-    shape: { base: 2.33, tyre: 0.65, width: 2.2, body: 1.2, length: 3.36, arch: 0.36, roof: 1.92, tube: 0.05, tilt: 35, round: 1 },      // everything in tyre diameters: between the axles, a tyre's width, over the tyres, the body, its length, the arches above the tyres, the roof above the ground, the frame's tubes, how far each engine leans out (degrees), how round the tyres are across the tread
-    pipes: { along: 0, out: 0, fan: 0.72, length: 1, thick: 0.074, flame: 1 },          // further forward, further out (tyre diameters), how far they spread, x, tyre diameters, x
+    shape: { base: 2.33, tyre: 0.65, width: 2.2, body: 1.2, length: 3.36, arch: 0.36, roof: 1.92, tube: 0.05, engine: 0, round: 1 },      // everything in tyre diameters: between the axles, a tyre's width, over the tyres, the body, its length, the arches above the tyres, the roof above the ground, the frame's tubes, how much higher the engine stands in the hood, how round the tyres are across the tread
+    pipes: { along: 0, out: 0, fan: 0.72, length: 1, thick: 0.14, flame: 1 },          // further forward, further out (tyre diameters), how far they spread, x, tyre diameters, x
+  },
+  // CAP CRUSHER: SHAKEN. FLIP TOP's driving, and the bruiser of the two: heavier, lower, wider, slower to turn, harder on whatever it meets
+  shaken: {
+    hp: 1500, torque: 1950, lbs: 12000, gear: 20, grips: { pavement: 1, grass: 1, dirt: 1, mud: 1 }, donutSpeed: 0.81, donutTight: 0.62,
+    topSpeed: 18.8, brake: 11.5, lock: 0.5, rearSteer: 0.92, softness: 0.76, travel: 0.85, damping: 0.36,
+    wheelie: 1.1, wheelieDelay: 0.1, wheelieLift: 1.35, wheelieNitro: 1.25, air: 1.05, flips: 1.05, bigAir: 1.3, roof: 1.6, dirt: 1.15, hillPull: 1.35, hillLoose: 1.0, gravity: 14.6, nitro: 1.35, nitroSpeed: 0.4,
+    wreck: 1.5, loseSlow: 0.62, loseMedium: 0.4, loseFast: 0.09, debrisWeight: 0.85, debrisGrip: 1.1, timber: 1.35, camHeight: 5.6, camDistance: 10.8, camFov: 62, camShake: 0.9, engineSound: 1.0,
+    crush: 1.4, tip: 0.95, bump: 0.3, droop: 0.8, lean: 0.9, squat: 0.95, heave: 1.1, rock: 0.22, tyreSoft: 1, wrinkle: 1, grow: 0.07, shrink: 0.08,
   },
   // GRAND PRIZE, the tank
   tank: {
@@ -206,7 +214,7 @@ export const DEFAULTS = {
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
 // the numbers of whichever big one that is
-export const rideOf = (d) => (d?.tank ? T.tank : d?.flip ? T.flip : T.truck);
+export const rideOf = (d) => (d?.tank ? T.tank : d?.flip ? T.flip : d?.shaken ? T.shaken : T.truck);
 function mergeInto(dst, src) {
   for (const k of Object.keys(src || {})) {
     if (dst[k] && typeof dst[k] === 'object' && typeof src[k] === 'object') mergeInto(dst[k], src[k]);
@@ -241,7 +249,7 @@ export async function saveTuning() {
 }
 
 // the panel (lil-gui), hidden until Tab or the TUNE button
-export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onSkip, onShow, onRival, onBow, onMud, race, flip, tour, car, beaver, storm, farm, debug, onChange }) {
+export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onSkip, onShow, onRival, onBow, onMud, race, flip, shaken, tour, car, beaver, storm, farm, debug, onChange }) {
   const gui = new GUI({ title: 'DIRT DOG 212 tuning  (Tab)', width: 310 });
   gui.domElement.id = 'tunePanel';
   const info = { fps: '–', surface: '–', speed: '–', status: '' };
@@ -357,7 +365,7 @@ export function buildPanel({ onReset, onCamera, onStand, onEngine, onSodas, onSk
   mt.add(M, 'camShake', 0, 3, 0.01).name('Camera shake');
   mt.add(M, 'engineSound', 0, 1.6, 0.01).name('V8 loudness');
   mt.add(M, 'softTyres').name('Round tires that balloon (as FLIP TOP)');
-  flipFolder(f('FLIP TOP', true), T.flip, DEFAULTS.flip, flip);
+  flipFolder(f('FLIP TOP', true), T.flip, DEFAULTS.flip, flip); flipFolder(f('CAP CRUSHER: SHAKEN', true), T.shaken, DEFAULTS.shaken, shaken, 'SHAKEN');
   const gp = f('GRAND PRIZE tank', true), K = T.tank;
   for (const [k, a, b, c, n] of [['stiffness', 0.3, 3, 0.01, 'Suspension stiffness'], ['damping', 0.05, 1, 0.01, 'Suspension damping'], ['travel', 0.1, 0.6, 0.01, 'Suspension travel (m)'], ['power', 1, 20, 0.1, 'Acceleration'], ['topSpeed', 3, 35, 0.1, 'Top speed (m/s)'], ['brake', 1, 25, 0.1, 'Braking'], ['weight', 0.3, 4, 0.01, 'Weight'], ['pivot', 0.1, 3, 0.01, 'Turning on the spot'], ['turn', 0.1, 2, 0.01, 'Turning at speed'], ['gravity', 6, 30, 0.1, 'Gravity'], ['tracks', 0, 2, 0.01, 'Track marks and dirt'],
     ['turretSpeed', 0.1, 4, 0.01, 'Turret speed'], ['gunUp', 0.1, 0.8, 0.01, 'Gun goes up to'], ['gunDown', 0.02, 0.4, 0.01, 'Gun goes down to'], ['reload', 0.2, 10, 0.1, 'Reload (s)'], ['recoil', 0, 6, 0.05, 'Recoil'], ['shellSpeed', 30, 300, 1, 'Shell speed (m/s)'], ['blast', 0.3, 3, 0.01, 'Explosion size'], ['houses', 0, 3, 0.01, 'Damage to houses (0 = none)'], ['mgRate', 2, 25, 0.5, 'Machine gun: shots a second'], ['mgSpread', 0, 0.05, 0.001, 'Machine gun: spread'],

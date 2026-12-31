@@ -1,11 +1,11 @@
-// Go-kart test: the fire out of FLIP TOP's eight pipes. Violet where it comes out, lime where it ends. Each flame is a string of
+// Go-kart test: the fire out of FLIP TOP's four pipes. Blue where it comes out, then white and yellow, orange, red at the end, and a little dark smoke. Each flame is a string of
 // soft round puffs that are born at the pipe, swell, roll and thin out to a point, all worked out on the graphics card and
 // drawn in one go. flicker while it idles, longer with the revs, twice as long on nitro, and a fireball when you let go of the gas.
 import * as THREE from 'three';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = (r, dt) => 1 - Math.exp(-r * dt);
 export function buildFire(phone) {
-  const N = 8, EACH = phone ? 9 : 13, U = { uT: { value: 0 }, uTip: { value: Array.from({ length: N }, () => new THREE.Vector3()) }, uDir: { value: Array.from({ length: N }, () => new THREE.Vector3(0, 1, 0)) }, uLen: { value: new Array(N).fill(0) }, uFat: { value: new Array(N).fill(0.1) }, uWind: { value: new THREE.Vector3() }, uDay: { value: 1 }, uTurn: { value: 0 } };
+  const N = 4, EACH = phone ? 13 : 20, U = { uT: { value: 0 }, uTip: { value: Array.from({ length: N }, () => new THREE.Vector3()) }, uDir: { value: Array.from({ length: N }, () => new THREE.Vector3(0, 1, 0)) }, uLen: { value: new Array(N).fill(0) }, uFat: { value: new Array(N).fill(0.1) }, uWind: { value: new THREE.Vector3() }, uDay: { value: 1 }, uTurn: { value: 0 } };
   const q = new THREE.PlaneGeometry(2, 2), g = new THREE.InstancedBufferGeometry(); g.index = q.index; g.setAttribute('position', q.attributes.position); const a = []; for (let i = 0; i < N; i++) for (let k = 0; k < EACH; k++) a.push(i, (k + 0.5) / EACH, (k * 0.618 + i * 0.37) % 1); g.setAttribute('aP', new THREE.InstancedBufferAttribute(new Float32Array(a), 3)); g.instanceCount = N * EACH;
   const m = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: `
     attribute vec3 aP; uniform float uT; uniform vec3 uTip[${N}]; uniform vec3 uDir[${N}]; uniform float uLen[${N}]; uniform float uFat[${N}]; uniform vec3 uWind; uniform float uTurn; varying vec2 vQ; varying vec3 vK;
@@ -21,15 +21,17 @@ export function buildFire(phone) {
     uniform float uT, uDay; varying vec2 vQ; varying vec3 vK;
     float h(vec2 p) { p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); } float n(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
     void main() {
-      float t = vK.x, r = length(vQ); if (r > 1.0) discard; vec2 p = vQ * 1.6 + vK.y * 31.0 - vec2(0.0, uT * 2.4); float k = n(p) * 0.65 + n(p * 2.3 + 5.0) * 0.35, a = smoothstep(1.0, 0.15, r + (k - 0.5) * (0.5 + 0.9 * t)); a *= smoothstep(0.0, 0.05, t) * (1.0 - smoothstep(0.55, 1.0, t)); if (a < 0.01) discard;
-      vec3 violet = vec3(0.50, 0.08, 1.0), mid = vec3(0.80, 0.66, 0.80), lime = vec3(0.46, 1.0, 0.03); vec3 c = mix(violet, mid, smoothstep(0.16, 0.36, t + (k - 0.5) * 0.2)); c = mix(c, lime, smoothstep(0.28, 0.46, t + (k - 0.5) * 0.25)); c = mix(c, vec3(0.94, 0.86, 1.0), 0.7 * smoothstep(0.6, 1.0, a) * (1.0 - smoothstep(0.0, 0.26, t))); c = mix(c, vec3(0.80, 1.0, 0.36), 0.5 * smoothstep(0.7, 1.0, a) * smoothstep(0.4, 0.6, t)); c *= 0.95 + 0.45 * k;
-      a *= 0.66; gl_FragColor = vec4(c * a * (1.12 + 0.25 * (1.0 - uDay)), a * (0.3 + 0.55 * uDay)); }` });
+      float t = vK.x, r = length(vQ); if (r > 1.0) discard; vec2 p = vQ * 1.6 + vK.y * 31.0 - vec2(0.0, uT * 2.4); float k = n(p) * 0.65 + n(p * 2.3 + 5.0) * 0.35, a = smoothstep(1.0, 0.15, r + (k - 0.5) * (0.5 + 0.9 * t)); a *= smoothstep(0.0, 0.05, t) * (1.0 - smoothstep(0.62, 1.0, t)); if (a < 0.01) discard;
+      float q = t + (k - 0.5) * 0.2, hot = smoothstep(0.55, 1.0, a); vec3 c = mix(vec3(0.10, 0.30, 1.0), vec3(1.0, 0.92, 0.62), smoothstep(0.05, 0.17, q)); c = mix(c, vec3(1.0, 0.80, 0.26), smoothstep(0.17, 0.30, q)); c = mix(c, vec3(1.0, 0.42, 0.05), smoothstep(0.30, 0.52, q)); c = mix(c, vec3(0.80, 0.09, 0.02), smoothstep(0.52, 0.74, q)); c = mix(c, vec3(1.0, 0.97, 0.88), 0.7 * hot * smoothstep(0.05, 0.14, q) * (1.0 - smoothstep(0.22, 0.45, q))); c = mix(c, vec3(0.55, 0.75, 1.0), 0.5 * hot * (1.0 - smoothstep(0.03, 0.10, q))); c *= 0.95 + 0.45 * k;
+      // the last of it is no longer fire: dark smoke, thin, and more of it the bigger the flame
+      float sm = smoothstep(0.70, 0.86, q); c = mix(c, vec3(0.035, 0.032, 0.03), sm); a *= 1.0 - 0.45 * sm; float glow = 1.0 - sm;
+      a *= 0.66; gl_FragColor = vec4(c * a * (1.12 + 0.25 * (1.0 - uDay) * glow), a * mix(0.75, 0.3 + 0.55 * uDay, glow)); }` });
   const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 6;
   const pop = new Array(N).fill(0), wob = Array.from({ length: N }, () => Math.random() * 9), w = new THREE.Vector3(), len = new Array(N).fill(0); let gas = 0, armed = 0, power = 0;
   return {
     mesh, U, pop, len,
-    // the fireball: two or three pipes, never the same ones
-    bang(v = 1) { const l = [0, 1, 2, 3, 4, 5, 6, 7].sort(() => Math.random() - 0.5).slice(0, 2 + (Math.random() < 0.5 ? 1 : 0)); for (const i of l) pop[i] = v; return l; },
+    // the fireball: one pipe or two, never the same ones
+    bang(v = 1) { const l = [0, 1, 2, 3].sort(() => Math.random() - 0.5).slice(0, 1 + (Math.random() < 0.6 ? 1 : 0)); for (const i of l) pop[i] = v; return l; },
     // d = the truck, back = its speed as wind on the flames (in its own directions), C = T.flip.pipes. true = it banged this time
     update(d, dt, on, boost, C, R, windZ, windX, turn = 0) {
       U.uTurn.value += (Math.max(-1.7, Math.min(1.7, turn * 0.33)) - U.uTurn.value) * ease(9, dt);
