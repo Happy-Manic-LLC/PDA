@@ -235,7 +235,7 @@ export const DEFAULTS = {
   world: { squares: false, frames: false, watch: false },          // the WORLD folder's two pictures: the squares coming and going, and how long the frames take
   race: { bronze: 70, silver: 58, gold: 47, dioko: 60, truck: { bronze: 81, silver: 69, gold: 60, dioko: 71 }, tank: { bronze: 116, silver: 99, gold: 86.5, dioko: 102 }, ghostMe: true, ghostD: true, wall: 1, jumps: 1, drift: 1 },      // THE BOTTLENECK: medal times and DIOKO's lap (seconds; the kart's first, then the other two's), the ghosts, how well the walls hold you, how high its jumps are, how drifting scores
   rival: { on: true, speed: 1, aggression: 0.5, mistakes: 0.5, engine: 0.8, voice: 1 },      // DIOKO-KRUSHER, in the BOTTLE BOWL and nowhere else. speed = x the other truck's; aggression = how often he comes for you; mistakes = how often he makes one
-  sound: { volume: 0.8, engine: 1.0, squeal: 1.0, turbo: 1.0, nature: 1.0, echo: 1.0, spray: 0.6, chain: 0.5, hits: 1.0, gear: 1.0, gigs: 1.0, crane: 1.0, town: 1.0, crowd: 0.6, real: true, recorded: true },   // recorded: the placeholder recordings, where they are there
+  sound: { volume: 0.8, engine: 1.0, squeal: 1.0, turbo: 1.0, nature: 1.0, echo: 1.0, spray: 0.6, chain: 0.5, hits: 1.0, gear: 1.0, gigs: 1.0, crane: 1.0, town: 1.0, rain: 1.0, crowd: 0.6, real: true, recorded: true },   // recorded: the placeholder recordings, where they are there
 };
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -275,7 +275,7 @@ export async function saveTuning() {
 }
 
 // the panel (lil-gui), hidden until Tab or the TUNE button
-export function buildPanel({ games, stadium, gigs, onReset, onCamera, onStand, onEngine, onSodas, onSkip, onShow, onRival, onBow, onMud, race, flip, shaken, tour, car, beaver, storm, farm, debug, onChange }) {
+export function buildPanel({ games, stadium, gigs, onReset, onCamera, onStand, onEngine, onSodas, onSkip, onShow, onRival, onBow, onMud, race, flip, shaken, tour, car, beaver, storm, weather, farm, debug, onChange }) {
   const gui = new GUI({ title: 'DIRT DOG 212 tuning  (Tab)', width: 310 });
   gui.domElement.id = 'tunePanel';
   const info = { fps: '–', surface: '–', speed: '–', status: '' };
@@ -367,6 +367,15 @@ export function buildPanel({ games, stadium, gigs, onReset, onCamera, onStand, o
   { const bi = st.addFolder('The birds'); bi.add(T.storm, 'birds', 0, 2, 0.05).name('How strongly wind moves the birds'); bi.add({ go: () => storm?.birds() }, 'go').name('Put a flock next to the tornado'); }
   { const tw = st.addFolder('The water tower, and the turbines'); for (const [n, k] of Object.entries({ 'towards the houses': 0, 'towards the woods': 1, 'towards the creek': 2, 'towards the road': 3 })) tw.add({ go: () => farm?.topple(k) }, 'go').name('Topple the tower ' + n); tw.add({ go: () => farm?.mill() }, 'go').name('Topple the nearest turbine'); tw.add({ go: () => farm?.blade() }, 'go').name('Snap a blade off it'); }
   st.add(T.storm, 'every', 1, 40, 0.5).name('One every (minutes of driving)'); st.add(T.storm, 'strength', EF).name('How strong they get'); st.add(T.storm, 'wide', 0.4, 4, 0.05).name('How wide it destroys: x').listen(); st.add(T.storm, 'funnel', 0.4, 2, 0.05).name('How big the funnel is: x').listen(); st.add(T.storm, 'travel', 1, 16, 0.1).name('How fast it travels (m/s)'); st.add(T.storm, 'pullKart', 0, 3, 0.05).name('Wind on the kart'); st.add(T.storm, 'pullTruck', 0, 3, 0.05).name('Wind on the truck'); st.add(T.storm, 'pullTank', 0, 3, 0.05).name('Wind on the tank'); st.add(T.storm, 'sound', 0, 2, 0.05).name('Storm sounds'); st.add(T.storm, 'siren', 0, 2, 0.05).name('Siren'); st.add(T.storm, 'on').name('Storms come by themselves');
+  // the weather of I MUST MONSTER TRUCK! (weather.js; the numbers it starts with are config/kart-weather.json)
+  if (weather) {
+    const we = f('WEATHER'), { R, C } = weather, go = (fn) => () => { fn(); show(); }, v = { rain: 0, wet: 0, wind: 0, readout: false }; let ice = null; const show = () => { v.rain = R.fall; v.wet = R.wet; v.wind = R.blow; ice?.name(R.frozen ? 'FROZEN. PRESS TO LET IT GO ON' : 'FREEZE WEATHER'); sliders.forEach((c) => c.updateDisplay()); }, sliders = [];
+    for (const [k, n] of Object.entries(weather.NAMES)) we.add({ go: go(() => weather.set(k)) }, 'go').name(n); we.add({ go: go(() => weather.dry()) }, 'go').name('DRY EVERYTHING'); ice = we.add({ go: go(() => weather.freeze()) }, 'go').name('FREEZE WEATHER');
+    sliders.push(we.add(v, 'rain', 0, 1, 0.01).name('Rain').onChange((q) => weather.pour(q)), we.add(v, 'wet', 0, 1, 0.01).name('Wetness (freeze it to keep it there)').onChange((q) => weather.soakTo(q)), we.add(v, 'wind', 0, 1, 0.01).name('Wind').onChange((q) => weather.blow(q)));
+    we.add(C.sliders, 'forward', 0.4, 1.3, 0.01).name('Forward grip when soaked: x'); we.add(C.sliders, 'sideways', 0.4, 1.3, 0.01).name('Sideways grip when soaked: x'); we.add(C.sliders, 'trailer', 0, 1, 0.01).name('Trailer: share of the grip it loses'); we.add(C.wetness, 'dry', 10, 600, 5).name('Drying time (s)'); we.add(C.puddles, 'size', 0, 1.5, 0.05).name('Puddle size');
+    we.add(v, 'readout').name('Show the readout').onChange((q) => weather.readout(q)); const b1 = we.add({ go: async () => { const r2 = (q) => Math.round(q * 100) / 100; b1.name((await copy('WEATHER ' + JSON.stringify({ rain: r2(R.fall), wetness: r2(R.wet), wind: r2(R.blow), forwardGrip: C.sliders.forward, sidewaysGrip: C.sliders.sideways, trailerGrip: C.sliders.trailer, dryingTime: C.wetness.dry, puddleSize: C.puddles.size }, null, 1))) ? 'COPIED. PASTE IT TO ME.' : 'COPY VALUES'); setTimeout(() => b1.name('COPY VALUES'), 2200); } }, 'go').name('COPY VALUES');
+    setInterval(() => { if (!we._closed && !gui._closed && !gui._hidden) show(); }, 300);
+  }
   const sk = f('SKY'); sk.add(T.sky, 'storm', 0, 1, 0.01).name('Fair to storm'); sk.add(T.sky, 'cover', 0, 2, 0.05).name('How many clouds'); sk.add(T.sky, 'wind', 0, 8, 0.1).name('Wind up there'); sk.add(T.sky, 'rainbow', 0, 1, 0.05).name('A rainbow after: how often'); sk.add({ go: () => storm?.rainbow() }, 'go').name('Rainbow now');
   const wd = f('WORLD'); wd.add(T.world, 'watch').name('Warn if anything near me is not loaded'); wd.add(T.world, 'squares').name('Show the squares loading'); wd.add(T.world, 'frames').name('Show the frame time'); wd.add({ go: () => tour?.forget() }, 'go').name('Start the frame time again'); for (const [id, name] of tour?.names || []) wd.add({ go: () => tour.go(id) }, 'go').name(`Take me to ${id}: ${name}`); wd.add({ go: () => tour?.picture() }, 'go').name('Picture of the whole world from above');
   for (const [k, n] of [['bridge', 'the county bridge'], ['tower', 'the water tower'], ['mills', 'the wind turbines'], ['lake', 'the lake']]) wd.add({ go: () => farm?.visit(k) }, 'go').name('Take me to ' + n); wd.add({ go: () => tour?.creek() }, 'go').name('Picture of the whole creek from above');
@@ -500,6 +509,7 @@ export function buildPanel({ games, stadium, gigs, onReset, onCamera, onStand, o
   so.add(T.sound, 'gigs', 0, 2, 0.01).name('Pager, SOGGY BUN and deliveries');
   so.add(T.sound, 'crane', 0, 2, 0.01).name('Crane and wrecking ball');
   so.add(T.sound, 'town', 0, 2, 0.01).name('Plow, and the town going back up');
+  so.add(T.sound, 'rain', 0, 2, 0.01).name('Rain, wet tires and puddles');
   so.add(T.sound, 'crowd', 0, 2, 0.01).name('Stadium crowd');
   so.add(T.sound, 'real').name('Use the recorded crashes, tyres and animals');
   so.add(T.sound, 'recorded').name('Use the recorded engines');

@@ -2,6 +2,7 @@
 // places seen over the fence as big plain shapes, the fence itself (it bows where you lean on it), the barriers and the signs.
 // What breaks is in smash.js.
 import * as THREE from 'three';
+import { soak } from './soak.js';
 import { Parts, canvasTex, rng, place } from './mesh.js';
 import { AT, HX, HZ, HILL, PAD, MUD, YARD, RANGE, LINE, TOWER, TOILET, STUBS, LOOP, fence, gaps, trees, rocks, bushes, heightG, surfG, roadG, wetG, inMud, wild, CL, QU, LAKE, REACH, farG as far } from './grounds.js';
 import { dist as wetOff } from './creek.js';
@@ -17,7 +18,7 @@ export const words = (g, text, x, y, f, color, { font = 'Impact, "Arial Black", 
 
 export function buildGrounds(scene, { phone, mat, leafMat, geo, grain }) {
   const root = new THREE.Group(); root.visible = false; scene.add(root); const R = rng(777), jobs = [], cells = [], C = new THREE.Color(), HI = phone ? 40 : 95, dummy = new THREE.Vector3();
-  const lam = new THREE.MeshLambertMaterial({ vertexColors: true, map: grain }), col = Object.fromEntries(Object.entries({ grass: '#7f9a3c', dry: '#a9a552', lush: '#5f8030', road: '#cdb694', road2: '#a18a6a', bank: '#a08460', rock: '#918877', mud: '#4a3120', mud2: '#6b4a2f', pad: '#a9a398', pad2: '#8d877c', gravel: '#a89a82', yard: '#b09a7a' }).map(([k, v]) => [k, new THREE.Color(v)]));
+  const lam = soak(new THREE.MeshLambertMaterial({ vertexColors: true, map: grain }), 0.8, 0.25), col = Object.fromEntries(Object.entries({ grass: '#7f9a3c', dry: '#a9a552', lush: '#5f8030', road: '#cdb694', road2: '#a18a6a', bank: '#a08460', rock: '#918877', mud: '#4a3120', mud2: '#6b4a2f', pad: '#a9a398', pad2: '#8d877c', gravel: '#a89a82', yard: '#b09a7a' }).map(([k, v]) => [k, new THREE.Color(v)]));
   const noise = (x, z) => Math.sin(x * 0.31 + z * 0.17) * Math.sin(z * 0.23 - x * 0.12) * 0.5 + Math.sin(x * 1.31 + z * 0.7) * Math.sin(z * 1.77 - x * 0.4) * 0.28 + (R() - 0.5) * 0.4;
   const SILT = new THREE.Color('#7d6a4c'), shoreTint = (X, z, q, c) => { const w = wetOff(X, z); return w < 4 ? c.lerp(SILT, sst(2.8, 0.2, w + q) * 0.9) : c; };
   function colour(X, z, slope, c) {

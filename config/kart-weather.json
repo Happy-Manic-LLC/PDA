@@ -1,0 +1,57 @@
+{
+  "_help": [
+    "I MUST MONSTER TRUCK!: the weather, and what rain does to the driving. Edit this file and refresh the page. PLEASE DRINK AGAIN does not use any of it.",
+    "weathers: rain 0 to 1, cloud = how gray the sky gets, dim = how much light that takes, wind 0 to 1. change = seconds from one weather to the next. A storm that brings rain uses heavy.",
+    "wetness: 0 is dry, 1 is soaked. Light rain gets everything to half wet, heavy rain soaks it. secs = how long that takes from dry. dry = seconds from soaked back to dry.",
+    "grip: what is left of the dry grip [half wet, soaked]. forward is gas and brake, sideways is cornering. Mud has no numbers here: it already grips badly, so it uses its own grip or wet dirt's, whichever is lower.",
+    "sliders: 1 is exactly the table. trailer: how much of the truck's loss a trailer's tires get (0.5 is half).",
+    "feel: speeds in metres a second. Below slowFrom a tire keeps nearly all its grip (slowKeeps is how much of the loss is left), from slowTo on it loses the full amount. Flooring it does not count as careful. fishtail: how fast a soaked trailer's tires pull it back into line (lower swings more).",
+    "puddles: size 1 is as drawn. from = how wet it must be before they show. fast = how fast you have to be for it to be a real splash, floats = how fast for the truck to float, for how long.",
+    "score, gigs, dares, reviews, beeper: what the rain is worth, and what people have to say about it."
+  ],
+  "weathers": {
+    "clear": { "rain": 0, "cloud": 0, "dim": 0, "wind": 0 },
+    "overcast": { "rain": 0, "cloud": 0.8, "dim": 0.3, "wind": 0.2 },
+    "light": { "rain": 0.35, "cloud": 0.9, "dim": 0.42, "wind": 0.35 },
+    "heavy": { "rain": 1, "cloud": 1, "dim": 0.66, "wind": 0.8 }
+  },
+  "change": 14,
+  "wetness": { "light": { "most": 0.5, "secs": 60 }, "heavy": { "most": 1, "secs": 30 }, "dry": 120 },
+  "grip": {
+    "street": { "forward": [0.9, 0.75], "sideways": [0.9, 0.75] },
+    "concrete": { "forward": [0.9, 0.8], "sideways": [0.9, 0.8] },
+    "gravel": { "forward": [0.9, 0.8], "sideways": [0.9, 0.8] },
+    "wood": { "forward": [0.85, 0.65], "sideways": [0.85, 0.65] },
+    "grass": { "forward": [0.8, 0.65], "sideways": [0.8, 0.65] },
+    "dirt": { "forward": [0.85, 0.7], "sideways": [0.85, 0.7] }
+  },
+  "sliders": { "forward": 1, "sideways": 1, "trailer": 0.5 },
+  "feel": {
+    "slowFrom": 5.5, "slowTo": 12, "slowKeeps": 0.15,
+    "spin": 1, "swing": 0.9, "slide": 0.84, "catch": 1.6,
+    "donutFaster": 0.9, "donutWider": 0.5, "donutLonger": 0.6, "lift": 1.4, "fishtail": 2.2
+  },
+  "puddles": { "size": 1, "from": 0.18, "fast": 6, "floats": 13, "floatFor": 0.9, "floatGrip": 0.35, "reach": 8 },
+  "mud": { "washes": 75, "wetDirt": 1.1 },
+  "look": { "drops": 2200, "dropsPhone": 620, "splashes": 260, "splashesPhone": 70, "dark": 0.42, "shine": 1 },
+  "sound": { "rain": 1, "roof": 1, "tires": 1, "spray": 1, "splash": 1 },
+  "score": { "splash": 150, "many": 100, "bonus": 1.5, "slide": 120, "slideFor": 1.1 },
+  "gigs": { "extra": 0.5, "cakeSoft": 0.15, "line": "HEAVY RAIN, +50%" },
+  "dares": [
+    { "id": "splash5", "text": "SPLASH FIVE THINGS WITH ONE PUDDLE", "pay": 60 },
+    { "id": "rain10", "text": "10 DONUT TURNS IN THE RAIN", "pay": 60 }
+  ],
+  "shouts": {
+    "splash": ["SOAKED", "DRENCHED", "SPLASH", "BATH DAY"],
+    "under": { "car": "IT HAD A WAX APPOINTMENT", "mailbox": "THEIR MAIL IS SOUP", "animal": "IT WILL REMEMBER YOU", "guest": "THAT WAS A NICE SUIT", "person": "THEY HAD AN UMBRELLA. HAD", "many": "ALL OF THEM. WITH ONE PUDDLE" }
+  },
+  "reviews": {
+    "good": ["In that rain, too.", "It was raining sideways. They came anyway.", "It rained the whole time. I watched from inside.", "The weather was terrible. The truck was worse. I loved it."],
+    "bad": ["The rain is not an excuse.", "It was also raining, which did not help.", "I blame the weather for two of the missing stars.", "I stood in the rain for this."]
+  },
+  "beeper": {
+    "rain": "It is raining. The customers still want their hamburgers. I don't understand people. - ME",
+    "washed": "Rain washed your truck. That was going to cost $10. - ME",
+    "careful": "MANAGEMENT says drive carefully in the rain. MANAGEMENT is inside. - ME"
+  }
+}

@@ -39,7 +39,7 @@ export function buildCab(scene, { d, mat, rigs, vehicle, seat, fx, canvas, phone
   // where the dash is, from where the driver's eyes are
   const AT = { flip: [0, -0.46, 0.86], truck: [-0.02, -0.52, 0.98], shaken: [-0.02, -0.52, 0.98] };
   return {
-    V, s, root, rings,
+    V, s, root, rings, at: () => AT[vehicle()],
     where() { const r = rig(); if (!r) return d; r.point('eye', A); A.y -= 0.5; A.x += Math.sin(d.yaw) * 0.6; A.z += Math.cos(d.yaw) * 0.6; return A; },
     bag(kind) { if (kind === s.kind) return; s.kind = kind; if (s.food) hold.remove(s.food); s.food = null; if (kind) { s.food = makeFood(kind); s.food.traverse((o) => { o.castShadow = false; }); s.food.scale.setScalar(0.72); s.food.rotation.y = Math.PI - 0.25; hold.add(s.food); } },
     buzz() { s.ring = 5.5; }, splash,

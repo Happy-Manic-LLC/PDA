@@ -2,6 +2,7 @@
 // flags, the trees, the car park, and the searchlights that wave about over the stadium, which is the first anybody hears
 // of it. Made one piece at a time once you are on your way there, like everything else past the back fence.
 import * as THREE from 'three';
+import { soak } from './soak.js';
 import { Parts, canvasTex, rng, place } from './mesh.js';
 import { hill, TOP } from './north.js';
 import { V, HWY, heightV, wild, roadDist, bermV, surfV, trees, rocks, flags, lamps, lot, vJumps } from './valley.js';
@@ -14,7 +15,7 @@ import { off, PG } from './roads.js';
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), sst = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 export function buildValley(scene, { phone, mat, leafMat, geo, grain }) {
   const root = new THREE.Group(); root.visible = false; scene.add(root); const R = rng(3107), jobs = [], cells = [], C = new THREE.Color(), HI = phone ? 26 : 62;
-  const lam = new THREE.MeshLambertMaterial({ vertexColors: true, map: grain }), col = Object.fromEntries(Object.entries({ grass: '#7d8a42', dry: '#a49a56', leaf: '#6c6236', leaf2: '#55622f', road: '#b08d62', road2: '#8d6d47', bank: '#a97f52', rock: '#8a8074', lot: '#a08a63' }).map(([k, v]) => [k, new THREE.Color(v)]));
+  const lam = soak(new THREE.MeshLambertMaterial({ vertexColors: true, map: grain }), 0.8, 0.2), col = Object.fromEntries(Object.entries({ grass: '#7d8a42', dry: '#a49a56', leaf: '#6c6236', leaf2: '#55622f', road: '#b08d62', road2: '#8d6d47', bank: '#a97f52', rock: '#8a8074', lot: '#a08a63' }).map(([k, v]) => [k, new THREE.Color(v)]));
   const noise = (x, z) => Math.sin(x * 0.31 + z * 0.17) * Math.sin(z * 0.23 - x * 0.12) * 0.55 + Math.sin(x * 1.31 + z * 0.7) * Math.sin(z * 1.77 - x * 0.4) * 0.3 + (R() - 0.5) * 0.4;
   function colour(x, z, slope, c) {
     const q = noise(x, z), d = roadDist(x, z); c.copy(col.grass).lerp(col.dry, clamp(0.45 + q * 0.8)); if (surfV(x, z) === 7) c.lerp(C.copy(col.leaf).lerp(col.leaf2, clamp(0.5 + q)), 0.7); c.lerp(col.rock, sst(0.6, 1.0, slope) * 0.75);

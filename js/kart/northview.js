@@ -3,6 +3,7 @@
 // the haze; far squares use simpler trees. Also here: the plants that move (bushes that shake and shed, saplings that
 // bend and snap, the rope swing) and the gravel piles.
 import * as THREE from 'three';
+import { soak } from './soak.js';
 import { Parts, place, canvasTex, rng } from './mesh.js';
 import * as L from './north.js';
 import { bigAt, lineAt, uv } from './bighill.js';
@@ -26,7 +27,7 @@ export function buildNorth(scene, { phone, leafMat, mat, on }) {
       { float w = smoothstep(-137.0, -131.0, vWp.z) * smoothstep(-27.0, -34.0, vWp.z);                     // light coming through the leaves, moving a little
         float n = dn(vWp.xz * 0.42 + vec2(uTime * 0.05, 0.0)) * 0.65 + dn(vWp.xz * 1.3 + vec2(0.0, uTime * 0.09)) * 0.35, k = smoothstep(0.45, 0.68, n);
         ${SUNNY.map((v) => `k = max(k, 0.94 * smoothstep(${v}.z + 1.0, ${v}.z - 3.5, distance(vWp.xz, ${v}.xy)));`).join('\n        ')}                    // full sun in the clearings
-        diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.56, 0.63, 0.66), vec3(1.22, 1.14, 0.92), k), w); }`); };
+        diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.56, 0.63, 0.66), vec3(1.22, 1.14, 0.92), k), w); }`); }; soak(ground, 0.9, 0.5);
   const col = Object.fromEntries(Object.entries({ leaf1: '#645b33', leaf2: '#7a6135', leaf3: '#55642e', trail: '#b08d62', trail2: '#96754d', creek: '#5e5a48', gravel: '#a89d8b', gravel2: '#93897a', road: '#b7a488', rock: '#8e877c', rock2: '#6f6a62', rock3: '#a59a86', ledge: '#8b8a52', mud: '#5b4630', dark: '#3f3a24', grass: '#7d9440', meadow: '#8f9a4c', berm: '#a97f52' }).map(([k, v]) => [k, new THREE.Color(v)]));
   const nz2 = (x, z) => Math.sin(x * 1.31 + z * 0.7) * Math.sin(z * 1.77 - x * 0.4) * 0.5 + Math.sin(x * 3.7) * Math.sin(z * 4.1) * 0.3 + (R() - 0.5) * 0.5;
   function colour(x, z, y, slope, c) {
@@ -139,7 +140,7 @@ export function buildNorth(scene, { phone, leafMat, mat, on }) {
 
   // the gravel piles: cones that slump as you plough through them
   const pg = new THREE.ConeGeometry(1, 1, 22, 5); { const p = pg.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) < 0.45) { const q = 0.93 + 0.1 * Math.sin(i * 7.7); p.setX(i, p.getX(i) * q); p.setZ(i, p.getZ(i) * q); } pg.translate(0, 0.5, 0); pg.computeVertexNormals(); }
-  const pm = new THREE.MeshLambertMaterial({ map: grain, color: '#b3aca0' }), heaps = L.piles.map((p) => { const m = new THREE.Mesh(pg, pm); m.castShadow = m.receiveShadow = true; m.position.set(p.x, gy(p.x, p.z) - 0.05, p.z); root.add(m); return m; });
+  const pm = soak(new THREE.MeshLambertMaterial({ map: grain, color: '#b3aca0' }), 0.9, 0.3), heaps = L.piles.map((p) => { const m = new THREE.Mesh(pg, pm); m.castShadow = m.receiveShadow = true; m.position.set(p.x, gy(p.x, p.z) - 0.05, p.z); root.add(m); return m; });
 
   // ---------------------------------------------------------------- saplings, bushes, the swing
   const sap = inst(G.sapling, L.saplings, leafMat, (t) => place(t.x, gy(t.x, t.z), t.z, 0, t.a, 0, t.s)); sap.castShadow = true; sap.frustumCulled = false; root.add(sap);

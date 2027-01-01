@@ -2,9 +2,11 @@
 // frosting: brake, turn, hit something or stand on a hill and it slides; drive the other way and it comes back; too far and it is on the road. Here: the
 // bakery, the two weddings that have been waiting, the cake itself, and whoever eats what is left. (jobs.js runs it; the numbers are in config/kart-gigs.json)
 import * as THREE from 'three';
+import { soak } from './soak.js';
 import { Parts, canvasTex, place } from './mesh.js';
 import { words as write } from './groundsview.js';
 import { BAKERY, WEDDINGS } from './jobplan.js';
+import { softer } from './weather.js';
 import { Z2, wide } from './streets.js';
 import { buildFolk } from './folk.js';
 
@@ -29,7 +31,7 @@ export function buildCake(kit) {
   { const { house: h, pad, sign, pick } = BAKERY, y = H(pick.x, pick.z), g = new THREE.Group(); g.position.y = y; root.add(g); const P = new Parts();
     const tar = canvasTex(512, 256, (c, w, q) => { c.fillStyle = '#6a676b'; c.fillRect(0, 0, w, q); for (let i = 0; i < 5000; i++) { c.fillStyle = ['#5d5a5e', '#77747a', '#838087'][i % 3]; c.fillRect(R() * w, R() * q, 2, 2); } const X = (x) => (x - pad.x0) / (pad.x1 - pad.x0) * w, Z = (z) => (z - pad.z0) / (pad.z1 - pad.z0) * q; c.strokeStyle = 'rgba(255,214,228,.85)'; c.lineWidth = 5; c.strokeRect(X(pick.x - 2.4), Z(pick.z - 3.8), X(pick.x + 2.4) - X(pick.x - 2.4), Z(pick.z + 4.6) - Z(pick.z - 3.8)); c.save(); c.translate(X(pick.x), Z(pick.z + 0.6)); write(c, 'CAKE', 0, -16, 36, 'rgba(255,214,228,.85)'); write(c, 'LOADING. BREATHE.', 0, 16, 17, 'rgba(255,214,228,.85)'); c.restore(); for (let i = 0; i < 5; i++) { const x = R() * w, z = R() * q; c.fillStyle = 'rgba(255,250,240,.5)'; c.beginPath(); c.ellipse(x, z, 9 + R() * 12, 6 + R() * 6, R() * 3, 0, 7); c.fill(); } });
     const lotG = new THREE.PlaneGeometry(pad.x1 - pad.x0, pad.z1 - pad.z0, 22, 1).rotateX(-Math.PI / 2), px = (pad.x0 + pad.x1) / 2, pz = (pad.z0 + pad.z1) / 2; { const A = lotG.attributes.position; for (let i = 0; i < A.count; i++) if (A.getZ(i) > 0) { A.setZ(i, Z2 - wide(A.getX(i) + px) - pz); A.setY(i, 0.02); } }          // (its front edge is the edge of the street)
-    const lot = new THREE.Mesh(lotG, lam(tar, { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })); lot.position.set((pad.x0 + pad.x1) / 2, 0.03, (pad.z0 + pad.z1) / 2); lot.receiveShadow = true; g.add(lot);
+    const lot = new THREE.Mesh(lotG, soak(lam(tar, { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }))); lot.position.set((pad.x0 + pad.x1) / 2, 0.03, (pad.z0 + pad.z1) / 2); lot.receiveShadow = true; g.add(lot);
     // a scalloped awning, pink and white, over the front
     const n = 17, aw = (h.x1 - h.x0 - 0.6) / n; for (let k = 0; k < n; k++) { const x = h.x0 + 0.3 + (k + 0.5) * aw, c = k % 2 ? '#ffffff' : PINK; P.box(aw, 0.05, 1.35, c, [x, 2.62, h.z1 + 0.68, 0.36, 0, 0]).cyl(aw / 2, aw / 2, 0.05, c, [x, 2.36, h.z1 + 1.31, Math.PI / 2, 0, 0], 10); }
     // the two cakes in the window that have been there since it opened, and the tubs of flowers
@@ -108,7 +110,7 @@ export function buildCake(kit) {
     const G = 9.8, s = Math.sin(d.yaw), c = Math.cos(d.yaw), k = 1 / Math.max(dt, 0.004), ax = clamp((d.vx - A.pvx) * k, -40, 40), az = clamp((d.vz - A.pvz) * k, -40, 40), ay = clamp(((d.vy || 0) - A.pvy) * k, -30, 60); A.pvx = d.vx; A.pvz = d.vz; A.pvy = d.vy || 0; if (A.fresh > 0) { A.fresh--; return; }
     // what the cake feels, forwards and to its left: the truck going out from under it, and the slope
     const e = ease(9, dt), f = -(ax * s + az * c) - G * Math.sin(d.pitch), l = -(ax * c - az * s) - G * Math.sin(d.roll), up = Math.cos(d.pitch) * Math.cos(d.roll); A.f += (clamp(f, -13, 13) - A.f) * e; A.l += (clamp(l, -13, 13) - A.l) * e; A.n += (clamp(G * up + ay, 0, 30) - A.n) * ease(14, dt);
-    const S = T.gigs.cakeSlide, light = clamp(1.6 - A.n / 16, 0.8, 1.6), hurt = up < 0.2; let under = 0.86, sum = 0; if (hurt) A.turn = (A.turn || 0) + dt; else A.turn = 0;
+    const S = T.gigs.cakeSlide * softer(), light = clamp(1.6 - A.n / 16, 0.8, 1.6), hurt = up < 0.2; let under = 0.86, sum = 0; if (hurt) A.turn = (A.turn || 0) + dt; else A.turn = 0;
     for (const t of tiers) {
       if (!t.on) continue; const lim = under * 0.56, w2 = 15 / HOLD[t.i], F = lim * 15 / HOLD[t.i] ** 2 / 8.4 * S * light, C = 3.4, quiet = Math.hypot(A.f, A.l) < 2.2; let fx1 = A.l * F, fz1 = A.f * F; if (quiet && !t.awake) { fx1 *= 0.3; fz1 *= 0.3; }
       // (frosting: it gives slowly and it does not go all the way back by itself)

@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { Parts, canvasTex } from './mesh.js';
 import { game, onSwitch } from './store.js';
+import { trailer as wetly, grabs } from './weather.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), rnd = (k = 1) => (Math.random() * 2 - 1) * k, ease = (r, dt) => 1 - Math.exp(-r * dt);
 export const wrap = (a) => a - 6.283185 * Math.round(a / 6.283185);
@@ -62,11 +63,11 @@ export function createTrailer({ T, ground, collide, surf, on = {}, size = {} }) 
     // the ground under each wheel, and the springs over it. (It is light: it bounces)
     const gl = ground(b.x + lx * HW * Math.cos(b.roll), b.z + lz * HW * Math.cos(b.roll)), gr = ground(b.x - lx * HW * Math.cos(b.roll), b.z - lz * HW * Math.cos(b.roll)), sr = Math.sin(b.roll), cr = Math.cos(b.roll), K = 105, D = 4.6; let up = 0, tq = 0, load = 0;
     for (const [s, g] of [[1, gl], [-1, gr]]) { const c = g - (b.y + s * HW * sr), v = b.vy + s * HW * cr * b.rv; if (c < -0.13) continue; const F = clamp(G / 2 + K * c - D * v, 0, 60); up += F; load += F / G; tq += F * (s * HW * cr + HC * sr); if (c > 0.32) { b.y += (c - 0.32) * 0.5; if (b.vy < 0) b.vy *= -0.2; } }
-    load = clamp(load, 0, 1.6); b.load += (load - b.load) * ease(30, h); const s0 = surf(b.x, b.z), stick = (s0 === 4 || s0 === 3 ? 1 : s0 === 2 || s0 === 5 || s0 === 8 ? 0.62 : 0.84) * (b.over ? 0.55 : 1);
+    load = clamp(load, 0, 1.6); b.load += (load - b.load) * ease(30, h); const s0 = surf(b.x, b.z), dry = s0 === 4 || s0 === 3 ? 1 : s0 === 2 || s0 === 5 || s0 === 8 ? 0.62 : 0.84, stick = dry * (b.over ? 0.55 : 1) * wetly(s0, b.x, b.z, Math.hypot(b.vx, b.vz), dry, 0.84);
     // tyres: they roll along and hold sideways, up to a point; past it they slide, and hold less. Hard on the brakes, they hold a lot less
     const ax = -fx * CG, az = -fz * CG, va = b.vx + b.w * az, vz = b.vz - b.w * ax, side = va * lx + vz * lz, brake = d ? clamp((d.braking || 0) * clamp(Math.abs(d.vf) / 6)) : 0, most = 9.6 * stick * load * (1 - 0.62 * brake * C.jack) / Math.max(0.2, C.sway) * (Math.abs(b.slip) > 1.4 ? 0.72 : 1); let lat = 0;
     if (b.legs > 0.5 && !d || b.over) { const v = Math.hypot(b.vx, b.vz), f = Math.min(1, (b.over ? 6.5 : 11) * load * h / Math.max(0.001, v)); b.vx -= b.vx * f; b.vz -= b.vz * f; b.w -= b.w * Math.min(1, (b.over ? 4 : 9) * h); b.spin += (0 - b.spin) * ease(5, h); }
-    else { const j = clamp(-side * M / (1 + CG * CG * M / I), -most * M * h, most * M * h); push(ax, az, lx * j, lz * j); lat = j / M / h; const vl = b.vx * fx + b.vz * fz, r = Math.min(Math.abs(vl), (0.35 + 0.0065 * vl * vl) * C.drag * h); b.vx -= fx * Math.sign(vl) * r; b.vz -= fz * Math.sign(vl) * r; b.spin = vl; }
+    else { const j = clamp(-side * M / (1 + CG * CG * M / I) * grabs(Math.hypot(b.vx, b.vz), h), -most * M * h, most * M * h); push(ax, az, lx * j, lz * j); lat = j / M / h; const vl = b.vx * fx + b.vz * fz, r = Math.min(Math.abs(vl), (0.35 + 0.0065 * vl * vl) * C.drag * h); b.vx -= fx * Math.sign(vl) * r; b.vz -= fz * Math.sign(vl) * r; b.spin = vl; }
     b.slip = side; if (wind) { b.vx += wind.x * h; b.vz += wind.z * h; }
     // ---- the ball: what it takes to keep the two points together, on both of them
     if (d) {

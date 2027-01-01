@@ -3,6 +3,7 @@
 // Up there your foot decides: a fresh press of gas brings it up, easing off lets it sink, the brake drops it. The higher it is, the weaker the gas, and past 40 degrees
 // there is none of it left. Only nitro goes on from there, slowly, scraping the back bumper, and only for as long as you hold it. Nothing in here ever pushes
 // it on backward once you let go.
+import { C as RAIN } from './weather.js';
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), ease = (r, dt) => 1 - Math.exp(-r * dt), DEG = Math.PI / 180;
 const sst = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 // a curve through points: [degrees, value], ...
@@ -38,7 +39,7 @@ export function createWheelie({ T, s, K, level, on }) {
     if (s.donut > 0.05 || s.rub > 0.5 || s.over > 0 || s.anchored || o.hand || Math.abs(s.roll) > 0.45) { drop(); return null; }          // (nor while it leans: sliding off a ledge sideways, it needs its tires back)
     // how hard it is pulling away, right now (1 = flat out from a stop)
     power += (clamp(s.longAcc / 6.5, 0, 1.1) - power) * ease(12, dt); const stab = gas > 0.55 && !low ? gas * (1 - sst(0.45, 0.8, since)) * (1 - sst(0.25, 0.6, fast)) : 0;
-    let want = Math.max(power * gas, stab) * WHEELIE.gas * (1 - sst(0.8, 1.7, since)) * (1 - 0.8 * sst(0.3, 0.72, fast)) * (1 + 0.6 * rock);
+    let want = Math.max(power * gas, stab) * WHEELIE.gas * (1 - sst(0.8, 1.7, since)) * (1 - 0.8 * sst(0.3, 0.72, fast)) * (1 + 0.6 * rock) * (o.bite < 1 ? o.bite ** RAIN.feel.lift : 1);          // (bite: in the wet the gas spins the tires instead. Nitro lifts it just the same)
     if (boost > 0.05) want = Math.max(want, WHEELIE.nitro * boost * (C.nitroLift ?? 1) * (1 - 0.68 * sst(0.5, 0.82, fast)) * (nitroT > 0.75 && fast > 0.7 ? 0 : 1));
     want *= up; if (popT > 0 && gas > 0.4) want = Math.max(want, popA); if (brake > 0.2 || !rear || !C.frontLift) want = 0; want *= (1 - sst(0.25, 0.45, Math.abs(s.roll))) * (1 - clamp(s.rub)) * (1 - 0.5 * sst(0.15, 0.5, flat));
     const want1 = want * DEG, soon = a + Math.max(0, s.pv) * 0.1;          // (soon: where it will have swung to by the time it stops)

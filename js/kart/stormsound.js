@@ -4,6 +4,7 @@
 // Made here, out of tones and noise: the siren, the rain, the hail drumming on what you are driving, the radio's one alert tone, and the crackle over its music.
 // All of it has a way out of its own, so that it neither pushes down the engine nor is pushed down with the birds.
 import { dial, BANK } from './sfx.js';
+import { game } from './store.js';
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), sst = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, any = (l) => l[(Math.random() * l.length) | 0];
 const BEDS = ['storm_wind_low_loop', 'storm_wind_high_loop', 'storm_rumble_loop', 'hail_light_loop', 'hail_loop', 'hail_on_vehicle_loop'], NEAR = ['tornado_far_loop', 'tornado_mid_loop', 'tornado_near_loop', 'tornado_whirl_loop', 'tornado_debris_loop', 'tornado_sub_loop'];
 
@@ -56,7 +57,7 @@ export function buildStormSound({ T, sound, cam, phone }) {
     const last = (k) => (k === 'tornado_far_loop' || k === 'tornado_mid_loop' ? 1 : 0), list = Object.keys(W).filter((k) => W[k] > 0.004).sort((p, q) => (heard ? last(p) - last(q) : 0) || W[q] - W[p]); if (phone) for (const k of list.slice(Math.max(1, 5 - heard))) W[k] = 0; let on = heard;
     for (const k of Object.keys(L)) { const v = W[k] * under; levels[k] = v; L[k].to(v, 1, v > 0 ? 0.35 : 0.2); if (v <= 0.001 && L[k].on) { idle[k] = (idle[k] || 0) + dt; if (idle[k] > (phone ? 0.3 : 1.4)) { L[k].stop(); idle[k] = 0; } } else idle[k] = 0; if (L[k].on) on++; } levels.loops = on;
     if (pan.pan) { dial(pan.pan, side(S.x, S.z) * clamp(l / 30), t, 0.06); dial(way.pan, side(S.x, S.z), t, 0.06); } dial(crash.out.gain, 0.9 * clamp(1.25 - l / 190) ** 1.5 + 0.02, t, 0.1);
-    if (!rain) { rain = [noise('highpass', 3800, 0.4, bus), noise('bandpass', 900, 0.5, bus)]; drum = drums(); } dial(rain[0].g.gain, 0.05 * S.rain * under, t, 0.3); dial(rain[1].g.gain, 0.06 * S.rain * under, t, 0.3); dial(drum.g.gain, h * (d.big ? 0.75 : 0.6), t, 0.1); dial(drum.s.playbackRate, d.tank ? 0.55 : d.big ? 0.72 : 1.25, t, 0.1);
+    if (!rain) { rain = [noise('highpass', 3800, 0.4, bus), noise('bandpass', 900, 0.5, bus)]; drum = drums(); } const wash = game.truck ? 0 : S.rain * under; dial(rain[0].g.gain, 0.05 * wash, t, 0.3); dial(rain[1].g.gain, 0.06 * wash, t, 0.3);          /* (in the truck game the rain is rainsound.js) */ dial(drum.g.gain, h * (d.big ? 0.75 : 0.6), t, 0.1); dial(drum.s.playbackRate, d.tank ? 0.55 : d.big ? 0.72 : 1.25, t, 0.1);
     siren1(S, dt);
     // the birds, the crowd and the radio: half as loud (6 dB) while it is close. Eased, so that it is not heard as a switch
     const want = down && l < 100 ? 0.5 : 1; sound.lull = (sound.lull ?? 1) + (want - (sound.lull ?? 1)) * Math.min(1, dt * 2.5);

@@ -3,6 +3,7 @@
 // It is made one piece at a time (`jobs`) once you head that way, so the page starts no slower, and each part is only
 // drawn when you are near enough to see it.
 import * as THREE from 'three';
+import { soak } from './soak.js';
 import { Parts, place, canvasTex, rng } from './mesh.js';
 import { AT, gap, inBowl } from './bowl.js';
 import { A, S, DOORS, DOOR, YARD, HW, lap, line, jumps, bank, cars, tubes, boxes, stands, lights, heightA, laneDist, inLane } from './arena.js';
@@ -55,7 +56,7 @@ export function buildArena(scene, { phone, mat }) {
   // ---------------------------------------------------------------- the dirt
   const dirt = {}; jobs.push(() => {
     const grain = tex(512, 512, (g, W, H) => { g.fillStyle = '#ececec'; g.fillRect(0, 0, W, H); for (let i = 0; i < 320; i++) { const v = R() < 0.5 ? 0 : 255; g.fillStyle = `rgba(${v},${v},${v},.05)`; g.beginPath(); g.ellipse(R() * W, R() * H, 10 + R() * 52, 7 + R() * 26, R() * 3, 0, 7); g.fill(); } for (let i = 0; i < 9000; i++) { const v = 168 + R() * 87 | 0; g.fillStyle = `rgba(${v},${v},${v},.7)`; const s = 0.6 + R() * R() * 4; g.beginPath(); g.ellipse(R() * W, R() * H, s * 1.5, s, R() * 3, 0, 7); g.fill(); } }, { repeat: [1, 1] });
-    dirt.mat = lam({ vertexColors: true, map: grain });
+    dirt.mat = soak(lam({ vertexColors: true, map: grain }), 0.95, 0.65);
     const under = lam({ color: '#8b8f55', map: grain }), g = new THREE.PlaneGeometry(460, 230); g.rotateX(-Math.PI / 2); g.translate(390, -0.4, 4); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 50, uv.getY(i) * 25); still(g, under, outdoor);
   });
   const C1 = new THREE.Color('#a58a66'), C2 = new THREE.Color('#8b7050'), C3 = new THREE.Color('#bca481'), C4 = new THREE.Color('#6f5940'), F1 = new THREE.Color('#b0926a'), F2 = new THREE.Color('#987a56'), c = new THREE.Color();

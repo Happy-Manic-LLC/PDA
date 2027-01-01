@@ -7,6 +7,7 @@
 // It also answers the driving questions: what surface is under a point (surfAt), how high the ground is (heightAt),
 // and what solid things a circle touches (collide).
 import * as THREE from 'three';
+import { soak } from './soak.js';
 import { Parts, place, hipRoof, gableRoof, canvasTex, rng } from './mesh.js';
 import { climbing, bermAt as northBerm, init as northInit, heightN, surfN, cliff, trail, TW, N as NORTH, areaOf as areaN, starts, trees as northTrees } from './north.js';
 import * as ARENA from './bowl.js';
@@ -308,7 +309,7 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
   const gp = gg.attributes.position;
   for (let i = 0; i < gp.count; i++) gp.setY(i, heightAt(gp.getX(i), gp.getZ(i)));
   gg.computeVertexNormals();
-  const ground = new THREE.Mesh(gg, new THREE.MeshLambertMaterial({ map: groundTex }));
+  const ground = new THREE.Mesh(gg, soak(new THREE.MeshLambertMaterial({ map: groundTex }), 0.72, 0.12));
   ground.receiveShadow = true; scene.add(ground);
 
   // the rest of the world's lawn, everywhere but the backyard and the street (which sit lower in places)
@@ -329,7 +330,7 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.computeVertexNormals();
-    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: tex })); m.receiveShadow = true; scene.add(m); return m;
+    const m = new THREE.Mesh(g, soak(new THREE.MeshLambertMaterial({ map: tex }), 1, 0.85)); m.receiveShadow = true; scene.add(m); return m;
   };
   const corner = corners(), SX = L.streetX + 2, FAR = SX, gx1 = G.x0 + G.w, gz1 = G.z0 + G.d;
   slab(cut([{ x0: NORTH.x1, x1: FAR, z0: -28, z1: G.z0 }, { x0: -FAR, x1: G.x0, z0: G.z0, z1: gz1 }, { x0: gx1, x1: FAR, z0: G.z0, z1: gz1 }, { x0: -FAR, x1: FAR, z0: L.curbF, z1: ST.END + 2 }], holes), 0, lawnTex, 9, corner.lawn);

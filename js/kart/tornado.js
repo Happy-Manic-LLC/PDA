@@ -14,6 +14,7 @@ import { buildChase } from './chase.js';
 import { buildClean } from './clean.js';
 import { prefs } from './prefs.js';
 import { game } from './store.js';
+import * as weather from './weather.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), any = (l, or) => (l?.length ? l[(Math.random() * l.length) | 0] : or), $ = (id) => document.getElementById(id), GLASS = ['glass_01', 'glass_02', 'glass_03', 'glass_04', 'glass_05', 'glass_06'];
 // who the points go to when the tornado breaks something: nobody
@@ -79,7 +80,7 @@ export function buildTornado(scene, { T, d, cfg, phone, renderer, fx, view, soun
 
   // ---------------------------------------------------------------- before the driving: what the wind does to whoever is out in it. true = it has you
   function before(dt, live, inp, others) {
-    storm.update(dt, live); buttons(live); if (!storm.on) return false; for (const o of others) if (o !== d) storm.shove(o, dt); if (!live) { if (S.hold) { S.hold = null; view.c.show = null; } return false; }
+    storm.update(dt, live); weather.step(dt, S, storm.on); buttons(live); if (!storm.on) return false; for (const o of others) if (o !== d) storm.shove(o, dt); if (!live) { if (S.hold) { S.hold = null; view.c.show = null; } return false; }
     if (anchor.s.on || api.crane?.up()) return false; if (storm.lifts(d) && !view.c.show && !view.c.fixed) storm.grab(); if (S.hold) { Object.assign(inp, { steer: 0, gas: 0, brake: 0, turbo: false, hand: false }); return storm.ride(dt, landed); } storm.shove(d, dt); return false;
   }
   // HITCH and ANCHOR: there when they would do something. (Without a storm the anchors wait a moment, so that every red light is not a button)
@@ -95,7 +96,7 @@ export function buildTornado(scene, { T, d, cfg, phone, renderer, fx, view, soun
 
   // ---------------------------------------------------------------- after it: everything that shows
   function after(dt, area, live) {
-    look.update(S, storm, d, view.cam, dt, area, api.filming?.()); voice.update(S, d, dt, area); probe.update(dt, live, view.cam); anchor.update(dt, live); const g = world.gust, w = look.wind; clock.slow += dt; g.set(w.x, w.z, storm.on ? w.k : 0, clock.slow); flag.gust.set(w.x, w.z, storm.on ? w.k : 0); houses.wind = storm.alive ? storm.blowing : null;
+    look.update(S, storm, d, view.cam, dt, area, api.filming?.()); voice.update(S, d, dt, area); probe.update(dt, live, view.cam); anchor.update(dt, live); const g = world.gust, w = look.wind; clock.slow += dt; const SK = weather.R, own = !storm.on && SK.blow > 0.001; g.set(own ? SK.x : w.x, own ? SK.z : w.z, storm.on ? w.k : SK.blow * 0.6, clock.slow); flag.gust.set(own ? SK.x : w.x, own ? SK.z : w.z, storm.on ? w.k : SK.blow * 0.6); houses.wind = storm.alive ? storm.blowing : null;
     if (!storm.on) { if (was) box(); clean.update(dt, live); return; } const t = S.t;
     if (S.stage === 'build' && !clock.warn && t > S.build * 0.17) { clock.warn = true; ui.shout(...any(words.warning, ['TORNADO WARNING', 'THIS IS NOT A PROMOTION']), 4); talk.warn(); probe.begin(); run().on.storm('begin', S.peak); pop(); }
     if (S.stage === 'clear') { clock.gap += dt; if (clock.gap > 6) let_out(); } else if (S.dark > 0.55) take_cover(dt);

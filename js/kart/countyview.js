@@ -4,6 +4,7 @@
 // fences and the signposts at the junctions (all three only sticks and paint: whatever you drive goes through them), the silo, and
 // the line of far-off trees that goes wherever you go.
 import * as THREE from 'three';
+import { soak } from './soak.js';
 import { Parts, canvasTex, rng, place } from './mesh.js';
 import { BOUNDS, HEDGE, CLIFF, WIDE, river, waterAt, land, inCounty, fields, fieldAt, trees, rocks, rails, silo, riverOff } from './county.js';
 import { near, off, junctions, measure, PG } from './roads.js';
@@ -22,7 +23,7 @@ export const HANDS = '"Segoe Print", "Ink Free", "Bradley Hand", "Comic Sans MS"
 
 export function buildCounty(scene, { T, d, phone, mat, leafMat, geo, grain, heightAt, paving, on }) {
   const root = new THREE.Group(); scene.add(root); const R = rng(1903), C = new THREE.Color(), squares = [], jobs = [], perm = [];
-  const lam = new THREE.MeshLambertMaterial({ vertexColors: true, map: grain }), col = Object.fromEntries(Object.entries({ grass: '#7d9440', dry: '#a59d55', lush: '#66832f', bank: '#a08a5e', rock: '#8f867a', rock2: '#6f685f', sand: '#9c8a66', verge: '#99905a', silt: '#7d6a4c', gravel: '#ada28c' }).map(([k, v]) => [k, new THREE.Color(v)]));
+  const lam = soak(new THREE.MeshLambertMaterial({ vertexColors: true, map: grain }), 0.7, 0.12), col = Object.fromEntries(Object.entries({ grass: '#7d9440', dry: '#a59d55', lush: '#66832f', bank: '#a08a5e', rock: '#8f867a', rock2: '#6f685f', sand: '#9c8a66', verge: '#99905a', silt: '#7d6a4c', gravel: '#ada28c' }).map(([k, v]) => [k, new THREE.Color(v)]));
   const noise = (x, z) => Math.sin(x * 0.31 + z * 0.17) * Math.sin(z * 0.23 - x * 0.12) * 0.5 + Math.sin(x * 1.31 + z * 0.7) * Math.sin(z * 1.77 - x * 0.4) * 0.25 + (R() - 0.5) * 0.3;
   function colour(x, z, y, slope, c) {
     const q = noise(x, z), big = Math.sin(x * 0.021 + 2) * Math.sin(z * 0.026), o = off(x, z); c.copy(col.grass).lerp(col.dry, clamp(0.22 + q * 0.5 + big * 0.4 + (z < -150 ? 0.22 : 0))).lerp(col.lush, clamp(0.2 - q * 0.4 - big * 0.3));
@@ -59,7 +60,7 @@ export function buildCounty(scene, { T, d, phone, mat, leafMat, geo, grain, heig
   // the fields: rows ploughed or rows growing
   const rows = (c0, crop) => canvasTex(256, 256, (g, W, H) => { g.fillStyle = c0; g.fillRect(0, 0, W, H); for (let x = 0; x < W; x += 32) { const q = g.createLinearGradient(x, 0, x + 32, 0), a = crop ? 'rgba(74,84,26,.6)' : 'rgba(70,42,20,.6)'; q.addColorStop(0, a); q.addColorStop(0.4, 'rgba(255,244,190,.16)'); q.addColorStop(1, a); g.fillStyle = q; g.fillRect(x, 0, 32, H); } bits(g, W, H, 3200, crop ? ['#8e9a3c', '#e4cf7c', '#a4a04a', '#6f7d30'] : ['#7f5c36', '#a57f50', '#6d4d2c', '#c19a68'], 3.4); }, { repeat: [1, 1] });
   fields.forEach((f) => { if (f.grass) return; f.mat = null; for (let x = f.x0; x < f.x1 - 1; x += 48) for (let z = f.z0; z < f.z1 - 1; z += 48) { const x1 = Math.min(f.x1, x + 48), z1 = Math.min(f.z1, z + 48); add(x, z, x1, z1, (c) => [() => {
-    f.mat ||= new THREE.MeshLambertMaterial({ map: rows(f.c, f.crop), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }); const w = Math.round((x1 - x) / 4), h = Math.round((z1 - z) / 4), g = new THREE.PlaneGeometry(1, 1, w, h), p = g.attributes.position, uv = g.attributes.uv, k = Math.cos(f.a), s = Math.sin(f.a); for (let i = 0; i < p.count; i++) { const a = x + (p.getX(i) + 0.5) * (x1 - x), b = z + (0.5 - p.getY(i)) * (z1 - z); p.setXYZ(i, a, land(a, b) + 0.09, b); uv.setXY(i, (a * k + b * s) / 9, (b * k - a * s) / 9); } g.computeVertexNormals(); const m = new THREE.Mesh(g, f.mat); m.receiveShadow = true; c.g.add(m);
+    f.mat ||= soak(new THREE.MeshLambertMaterial({ map: rows(f.c, f.crop), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), 0.8, 0.3); const w = Math.round((x1 - x) / 4), h = Math.round((z1 - z) / 4), g = new THREE.PlaneGeometry(1, 1, w, h), p = g.attributes.position, uv = g.attributes.uv, k = Math.cos(f.a), s = Math.sin(f.a); for (let i = 0; i < p.count; i++) { const a = x + (p.getX(i) + 0.5) * (x1 - x), b = z + (0.5 - p.getY(i)) * (z1 - z); p.setXYZ(i, a, land(a, b) + 0.09, b); uv.setXY(i, (a * k + b * s) / 9, (b * k - a * s) / 9); } g.computeVertexNormals(); const m = new THREE.Mesh(g, f.mat); m.receiveShadow = true; c.g.add(m);
  }]); } });
   // the river, all of it at once: it is only a strip
   let water = null; perm.push(() => {

@@ -4,7 +4,9 @@
 // this browser under a key of their own: they have nothing to do with the points, and nothing to do with the main game.
 // (Three of the jobs are not food at all: jobs.js.)
 import { game, onSwitch, read, write } from './store.js';
+import { C as WX, R as SKY } from './weather.js';
 import { DZ, HOUSE, inLot, LANE } from './bunplan.js';
+const soakedLine = (L, sum) => { if (!game.truck || !SKY.heavy || sum <= 0) return 0; const v = Math.round(sum * WX.gigs.extra); L.push([WX.gigs.line, v]); return v; }, rained = (r) => { if (!game.truck || !SKY.heavy) return r; const l = WX.reviews[r.n > 3 ? 'good' : 'bad']; return { ...r, text: `${r.text} ${l[(Math.random() * l.length) | 0]}` }; };
 const KEY = 'pda.kart.gigs', clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), R = Math.random, any = (l) => l?.[(R() * l.length) | 0] ?? '', r5 = (v) => Math.round(v);
 export const TRUCKS = ['truck', 'shaken', 'flip'];
 const DOOR = { x: -190.6, z: 68 + DZ }, BUN = { x: -177, z: HOUSE.z0 + 7 };          // where you turn in off the west road
@@ -53,7 +55,7 @@ export function buildGigs({ T, words, d, run, ui, bun, bunOn, toss, rig, snd, fx
   function first(id) { const k = words.kinds.find((q) => q.id === id); if (!k || s.job) return; s.open = s.open.filter((q) => q.k !== k); const o = make({ ...k, to: 'near' }); o.k = k; o.big = false; o.left = Infinity; s.open.unshift(o); snd.pager(); cab.buzz(); view.page(o); accept(o.id); }
   // one of the odd jobs is over: r = { lines, stars, why, text }. (Never less than nothing)
   function finish(o, r) {
-    if (s.job !== o) return; api.told?.('job'); const n = r.text ? { n: clamp(Math.round(r.stars), 1, 5), text: r.text } : rate(r.stars, r.why); if (r.text) { book.stars += n.n; book.rated++; } const L = [...r.lines], N = words.costs; for (const k in o.bill) L.push([N[k] || k.toUpperCase(), -o.bill[k]]); const all = L.reduce((a, q) => a + q[1], 0), sum = Math.max(0, r5(all));
+    if (s.job !== o) return; api.told?.('job'); const n = rained(r.text ? { n: clamp(Math.round(r.stars), 1, 5), text: r.text } : rate(r.stars, r.why)); if (r.text) { book.stars += n.n; book.rated++; } const L = [...r.lines], N = words.costs; for (const k in o.bill) L.push([N[k] || k.toUpperCase(), -o.bill[k]]); const all0 = L.reduce((a, q) => a + q[1], 0), all = all0 + soakedLine(L, r5(all0)), sum = Math.max(0, r5(all));
     // (r.paid: what of it you have had already)
     { const due = Math.max(0, sum - (r.paid || 0)); book.cash += due; book.total += due; } book.done++; keep(); s.job = null; s.last = { sum, o, r: n, how: r.how }; s.next = Math.max(s.next, 25); snd.register(); view.receipt({ head: o.k.business, title: r.time ? `${o.place}, IN ${r.time}` : o.place, lines: L, sum, even: all < 0, stars: n.n, text: n.text, by: o.by }, 9); if (r.big) cheer(1); view.redraw();
   }
@@ -98,7 +100,7 @@ export function buildGigs({ T, words, d, run, ui, bun, bunOn, toss, rig, snd, fx
     },
   };
   function pay(o, r, q) {
-    if (!o.touched) dare('awning'); const sum = Math.max(0, r5(o.earned + o.tips - o.billed)), L = [[o.title, r5(o.earned)]]; if (o.tips >= 0.5) L.push([o.by2 ? 'TIP, TRIPLE' : o.zone === 'mat' ? 'TIP, DOUBLE' : 'TIP', r5(o.tips)]); else L.push(['TIP', 0]); const N = { bar: 'CLEARANCE BAR', menu: 'MENU BOARD', can: 'TRASH CANS', window: 'OUR WINDOW', awning: 'THE AWNING', glass: 'THEIR WINDOW' }; for (const k in o.bill) L.push([N[k] || k, -o.bill[k]]);
+    r = rained(r); if (!o.touched) dare('awning'); let sum = Math.max(0, r5(o.earned + o.tips - o.billed)); const L = [[o.title, r5(o.earned)]]; if (o.tips >= 0.5) L.push([o.by2 ? 'TIP, TRIPLE' : o.zone === 'mat' ? 'TIP, DOUBLE' : 'TIP', r5(o.tips)]); else L.push(['TIP', 0]); const N = { bar: 'CLEARANCE BAR', menu: 'MENU BOARD', can: 'TRASH CANS', window: 'OUR WINDOW', awning: 'THE AWNING', glass: 'THEIR WINDOW' }; for (const k in o.bill) L.push([N[k] || k, -o.bill[k]]); sum += soakedLine(L, sum);
     book.cash += sum; book.total += sum; book.done++; keep(); s.job = null; s.last = { sum, o, r }; api.told?.('job'); s.next = Math.max(s.next, 25); snd.register(); view.receipt({ title: q?.name || '', lines: L, sum, even: o.earned + o.tips < o.billed, stars: r.n, text: r.text, by: o.by }, 9); view.redraw(); setTimeout(() => { if (!s.job && toss.s.st === 'gone') toss.set([]); }, 6000);
   }
 

@@ -4,6 +4,7 @@
 // The awning is this file's own: a sheet on four thin posts. Your roof pushes it up; push hard and a post goes, that corner sags lower, and once
 // three have gone the lot comes down on whoever is under it, as cloth. What you wreck is mended with tape and plywood (tape), a little worse each time.
 import * as THREE from 'three';
+import { soak } from './soak.js';
 import { Parts, canvasTex, place, rng } from './mesh.js';
 import { tin, words } from './groundsview.js';
 import { DZ as DOWN, HOUSE, LOT, LANE, lane, laneAt, BAR, MENU, WINDOW, AWNING, SIGN, STOP, TABLES, DUMPSTER, inLot } from './bunplan.js';
@@ -27,7 +28,7 @@ export function buildBun(scene, { T, W, phone, mat, d, fx, breaks, houses, rig, 
 
   // ---------------------------------------------------------------- what is underfoot: the lane, the lot, the curbs
   const tar = (g, w, h, n) => { g.fillStyle = '#5b5a5c'; g.fillRect(0, 0, w, h); for (let i = 0; i < n; i++) { g.fillStyle = ['#525154', '#67666a', '#737175', '#4a494d'][i % 4]; g.fillRect(R() * w, R() * h, 1 + R() * 2, 1 + R() * 2); } for (let i = 0; i < 12; i++) { const x = R() * w, y = R() * h, r = 8 + R() * 34, q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, 'rgba(24,20,20,.5)'); q.addColorStop(1, 'rgba(24,20,20,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); } g.strokeStyle = 'rgba(28,26,28,.6)'; g.lineWidth = 2; for (let i = 0; i < 7; i++) { let x = R() * w, y = R() * h; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 7; k++) g.lineTo((x += (R() - 0.5) * w * 0.12), (y += R() * h * 0.08)); g.stroke(); } };
-  const flatMat = (map, n) => lam(map, { polygonOffset: true, polygonOffsetFactor: -4 - n, polygonOffsetUnits: -8 - n * 4 });
+  const flatMat = (map, n) => soak(lam(map, { polygonOffset: true, polygonOffsetFactor: -4 - n, polygonOffsetUnits: -8 - n * 4 }));
   { const map = canvasTex(256, 1024, (g, w, h) => { tar(g, w, h, 5000); g.fillStyle = 'rgba(232,190,52,.85)'; for (const x of [10, w - 16]) g.fillRect(x, 0, 6, h); g.save(); g.translate(w / 2, h * 0.3); g.fillStyle = 'rgba(240,234,216,.75)'; g.beginPath(); g.moveTo(0, -70); g.lineTo(46, -10); g.lineTo(16, -10); g.lineTo(16, 80); g.lineTo(-16, 80); g.lineTo(-16, -10); g.lineTo(-46, -10); g.fill(); g.restore(); g.save(); g.translate(w / 2, h * 0.72); g.scale(1, 1.7); words(g, 'DRIVE', 0, -26, 58, 'rgba(240,234,216,.7)'); words(g, 'THRU', 0, 30, 58, 'rgba(240,234,216,.7)'); g.restore(); }); map.wrapT = THREE.RepeatWrapping;
     const P = [], U = [], I = [], hw = LANE.half, cutOf = (id) => mouths.find((q) => q.id === id).cut, A0 = cutOf('BI'), A1 = lane[lane.length - 1].s - cutOf('BO'), at = (s) => { const i = Math.max(1, lane.findIndex((q) => q.s >= s)), a = lane[i - 1], b = lane[i], t = (s - a.s) / (b.s - a.s); return { ...b, x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, s }; };
     // (it begins and ends where the road's own piece of it does: paving.js)

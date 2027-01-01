@@ -5,6 +5,7 @@
 // dust where a county road meets the grass. In the neighborhood there are curbs instead, and round corners for the lawn and the sidewalks.
 // A piece = { x0, z0, x1, z1, home, make }: world.js puts up the ones at home at once, countyview.js the rest as you come near.
 import * as THREE from 'three';
+import { soak } from './soak.js';
 import { canvasTex, rng } from './mesh.js';
 import { along, ways, way, mouths } from './roads.js';
 import * as ST from './streets.js';
@@ -37,9 +38,9 @@ export function buildPaving({ heightAt, phone }) {
   }, { repeat: [1, 1] });
   const grain = (c, cols, n, s) => canvasTex(256, 256, (g, W, H) => { g.fillStyle = c; g.fillRect(0, 0, W, H); bits(g, W, H, n, cols, s); }, { repeat: [1, 1] });
   const T = { road: tarT, gravel: grain('#a49a86', ['#8d836f', '#bdb39d', '#d0c7b2', '#7b725f'], 2600, 3), dirt: grain('#ab8558', ['#96714a', '#bf9a6c', '#8a663f', '#9c7a50'], 1500, 3), verge: grain('#93895f', ['#83794f', '#a89e74', '#7a7048', '#b3a880'], 1800, 3) };
-  const lam = (map, f, o = {}) => new THREE.MeshLambertMaterial({ map, vertexColors: true, polygonOffset: true, polygonOffsetFactor: f, polygonOffsetUnits: f * 2, ...o });
+  const lam = (map, f, o = {}) => soak(new THREE.MeshLambertMaterial({ map, vertexColors: true, polygonOffset: true, polygonOffsetFactor: f, polygonOffsetUnits: f * 2, ...o }));
   const M = { road: lam(T.road, -1), gravel: lam(T.gravel, -1), dirt: lam(T.dirt, -1), soft: Object.fromEntries(['verge', 'gravel', 'dirt'].map((k) => [k, lam(T[k], -2, { transparent: true, depthWrite: false })])), paint: lam(null, -3, { transparent: true, depthWrite: false }) };
-  const curbM = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const curbM = soak(new THREE.MeshLambertMaterial({ vertexColors: true }), 1, 0.8);
 
   // ---------------------------------------------------------------- the shapes
   // how high a way's surface is at a point of it

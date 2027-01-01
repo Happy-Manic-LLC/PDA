@@ -2,6 +2,7 @@
 // every line on it is sharp from above and costs nothing; on it stand the bridge, the wall, tyres, boards, three small stands with
 // the stadium's crowd in them, flags and signs. It is built a piece a frame as you come near the gate, and put away when you leave.
 import * as THREE from 'three';
+import { soak } from './soak.js';
 import { Parts, canvasTex, rng, place } from './mesh.js';
 import * as W from './raceway.js';
 import { section, spot, ends } from './wallride.js';
@@ -86,7 +87,7 @@ export function buildRaceway(scene, { walls, warm, ready, phone, mat, leafMat, g
   let gm = null, painting = null, sheetCv = null; const paint = () => { if (!painting) { sheetCv = document.createElement('canvas'); sheetCv.width = phone ? 3072 : 4096; sheetCv.height = Math.round(sheetCv.width * (V1 - V0) / (U1 - U0)); painting = paintField(sheetCv.getContext('2d'), sheetCv.width, sheetCv.height); } if (!painting.next().done) jobs.unshift(paint); };
   jobs.push(paint, () => {
     const t = new THREE.CanvasTexture(sheetCv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = phone ? 4 : 8; gm = lam({ map: t });
-    gm.onBeforeCompile = (sh) => { sh.uniforms.tGrain = { value: grain }; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRw;').replace('#include <fog_vertex>', '#include <fog_vertex>\nvRw = position;'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRw; uniform sampler2D tGrain;').replace('#include <map_fragment>', '#include <map_fragment>\n{ float a = texture2D(tGrain, vRw.xz * 0.62).r, b = texture2D(tGrain, vRw.zx * 0.13 + 0.37).r; diffuseColor.rgb *= 0.46 + 0.52 * a + 0.3 * b; }'); };
+    gm.onBeforeCompile = (sh) => { sh.uniforms.tGrain = { value: grain }; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRw;').replace('#include <fog_vertex>', '#include <fog_vertex>\nvRw = position;'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRw; uniform sampler2D tGrain;').replace('#include <map_fragment>', '#include <map_fragment>\n{ float a = texture2D(tGrain, vRw.xz * 0.62).r, b = texture2D(tGrain, vRw.zx * 0.13 + 0.37).r; diffuseColor.rgb *= 0.46 + 0.52 * a + 0.3 * b; }'); }; soak(gm, 0.9, 0.65);
   });
   const fillTile = (t) => {
     const { w, h, x1, z0, P, Nn } = t, st = 0.5, e = 0.3; let k = 0; const put = (x, z, drop) => { const y = H(x, z), gx = H(x + e, z) - H(x - e, z), gz = H(x, z + e) - H(x, z - e), l = Math.hypot(gx, 2 * e, gz); P[k * 3] = x; P[k * 3 + 1] = y - drop; P[k * 3 + 2] = z; Nn[k * 3] = -gx / l; Nn[k * 3 + 1] = 2 * e / l; Nn[k * 3 + 2] = -gz / l; k++; };
