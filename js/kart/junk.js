@@ -314,6 +314,10 @@ export function buildJunk(scene, { T, on = {}, phone = false }) {
   }
   // ---- the tornado (storm.js): held up in the air there, turned so; let go of; and rolled over where it stands
   function fly(c, x, z, hop, yaw, flip) { c.x = x; c.z = z; c.hop = hop; c.yaw = yaw; c.flip = flip; c.vx = c.vz = c.w = c.hopV = c.flipV = 0; c.awake = true; turn(c); stand(c); show(c); }
+  // back to its own place through the air, over and over, and on its wheels (putback.js)
+  const homing = []; function gohome(c, wait = 0) { if (c.drive || c.carry || homing.some((h) => h.c === c)) return false; homing.push({ c, t: -wait, x: c.x, z: c.z, hop: c.hop || 0, yaw: c.yaw, flip: c.flip || 0, turn: Math.random() < 0.5 ? 1 : -1, over: Math.random() < 0.6 ? 1 : 0 }); c.carry = homing; return true; }
+  function homeward(dt) { for (let i = homing.length; i--;) { const h = homing[i], c = h.c; if (c.carry !== homing) { homing.splice(i, 1); continue; } h.t += dt / 0.85; if (h.t < 0) continue; const k = Math.min(1, h.t), e = k * k * (3 - 2 * k), far = Math.hypot(h.x - c.spot.x, h.z - c.spot.z), dy = Math.atan2(Math.sin(c.spot.yaw - h.yaw), Math.cos(c.spot.yaw - h.yaw)); if (k >= 1) { homing.splice(i, 1); mend(c); on.home?.(c); continue; } fly(c, h.x + (c.spot.x - h.x) * e, h.z + (c.spot.z - h.z) * e, h.hop * (1 - e) + Math.sin(k * Math.PI) * (2.2 + Math.min(7, far * 0.16)), h.yaw + dy * e + h.turn * 6.2832 * e * (1 - h.over), h.flip * (1 - e) + h.turn * 6.2832 * e * h.over); c.carry = homing; } return homing.length; }
+  const astray = (c) => !c.drive && !c.spot.traffic && !c.spot.spare && c.z > -9000 && !!(c.stage || c.dirty || c.dead || c.shells || c.shots || c.flip || Math.hypot(c.x - c.spot.x, c.z - c.spot.z) > 0.06);
   function land(c, secs, turns) { const now = Math.round(c.flip / Math.PI); c.over = (now + turns) * Math.PI; if (Math.abs(c.over) < 0.01) c.over = Math.PI * 2; c.flipV = (c.over - c.flip) / Math.max(0.3, secs); }
   function throwOut(c, vx, vy, vz, secs, by) { Object.assign(c, { vx, vz, hopV: vy, fly: true, awake: true, by, w: rnd(2) }); land(c, secs, Math.random() < 0.5 ? 1 : 2); }
   function roll(c, up, side, by) { if (c.hop || c.flipV) return; c.by = by; c.awake = true; c.hopV = up; land(c, 2 * up / 13, side * (c.S.big ? 1 : Math.random() < 0.5 ? 1 : 2)); if (c.stage < 2) wreck(c, c.stage + 1, {}, by, 'car'); }
@@ -356,5 +360,5 @@ export function buildJunk(scene, { T, on = {}, phone = false }) {
   const nearest = (d, f = () => true) => list.filter((c) => c.z > -9000 && f(c)).sort((a, b) => (a.x - d.x) ** 2 + (a.z - d.z) ** 2 - (b.x - d.x) ** 2 - (b.z - d.z) ** 2)[0];
   // nose = facing you, lined up to be driven over from the front
   function spawn(type, d, off = 10, nose = false) { const c = list.find((q) => q.spot.spare && q.spot.type === type); mend(c); c.x = d.x + Math.sin(d.yaw) * off; c.z = d.z + Math.cos(d.yaw) * off; c.yaw = d.yaw + (nose ? Math.PI : Math.PI / 2); turn(c); stand(c); show(c); return c; }
-  return { list, bits, on, sweep, blast, shot, burning, light, high: (c) => tall(c, 0, 0), mend, pose, mount, step, settle, draw, update, restore, inside, shoved, press, fly, throwOut, roll, hail, wreck, burst, through, set, warm, nearest, spawn, KIND };
+  return { list, bits, on, sweep, blast, shot, burning, light, high: (c) => tall(c, 0, 0), mend, pose, mount, step, settle, draw, update, restore, inside, shoved, press, fly, tumble: gohome, homeward, astray, throwOut, roll, hail, wreck, burst, through, set, warm, nearest, spawn, KIND };
 }

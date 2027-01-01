@@ -11,7 +11,7 @@ import { mouths, road } from './roads.js';
 import { corner, HW, Z1, Z2 } from './streets.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), rnd = (k = 1) => (Math.random() * 2 - 1) * k, any = (l) => l[(Math.random() * l.length) | 0];
-const TOP = 8.7, ARM = 8.0, SPAN = 1.05, CUT = 0.45, SEG = 10, UP = 0, FALL = 2, DOWN = 3, FLY = 4;
+const TOP = 8.7, ARM = 8.0, SPAN = 1.05, CUT = 0.45, SEG = 10, UP = 0, FALL = 2, DOWN = 3, FLY = 4, RISE = 5;
 const TIPS = [[-SPAN, ARM + 0.2], [0, TOP + 0.12], [SPAN, ARM + 0.2]];          // where the three wires sit on a pole: across, up
 export const BLUE = '#8ffbe6';
 
@@ -85,7 +85,8 @@ export function buildPower(scene, { T, d, phone, fx, view, sound, houses, mat, o
   // ---------------------------------------------------------------- lights in the windows, and which poles they hang off
   const lamps = [], glow = []; for (const o of houses.list) { if (o.shop) continue; let b = null, m = 60; const cx = (o.x0 + o.x1) / 2, cz = (o.z0 + o.z1) / 2; for (const p of poles) { const l = Math.hypot(p.x - cx, p.z - cz); if (l < m) { m = l; b = p; } } if (!b) continue; const h = { o, p: b, on: true, t: 0, at: [] }; const f = (o.side > 0 ? o.z1 : o.z0) + o.side * 0.112; o.windows.forEach((x, i) => { if ((lamps.length + i) % 3) { h.at.push(glow.length); glow.push(place(x, o.H * 0.55, f, 0, o.side > 0 ? 0 : Math.PI, 0, 1.12, 0.92, 1)); } }); h.at.push(glow.length); glow.push(place(o.door + 0.72, 1.95, f + o.side * 0.04, 0, o.side > 0 ? 0 : Math.PI, 0, 0.2, 0.3, 1)); lamps.push(h); }
   const lm = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), q = g.createRadialGradient(30, 26, 4, 32, 32, 44); q.addColorStop(0, '#fff3c4'); q.addColorStop(0.5, '#f4c66a'); q.addColorStop(1, '#b9812f'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); g.fillStyle = 'rgba(120,70,30,.35)'; g.fillRect(0, 0, 9, 64); g.fillRect(55, 0, 9, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })() }), Math.max(1, glow.length)); lm.frustumCulled = false; root.add(lm);
-  const light = (h, v) => { if (h.lit === v) return; h.lit = v; for (const i of h.at) lm.setMatrixAt(i, v ? glow[i] : NIL); lm.instanceMatrix.needsUpdate = true; };
+  // (h.dim: one window only. The rest of them wait for the whole street: putback.js)
+  const light = (h, on1) => { const v = on1 ? (h.dim ? 1 : 2) : 0; if (h.lit === v) return; h.lit = v; h.at.forEach((i, k) => lm.setMatrixAt(i, v === 2 || (v === 1 && !k) ? glow[i] : NIL)); lm.instanceMatrix.needsUpdate = true; };
 
   // ---------------------------------------------------------------- the big blue flash
   const state = { flash: { t: -99, x: 0, y: 0, z: 0 }, zap: -99, broken: 0, blown: 0 }, soon = [], after = (t, fn) => soon.push({ t, fn }), STAR = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), q = g.createRadialGradient(64, 64, 0, 64, 64, 64); q.addColorStop(0, '#ffffff'); q.addColorStop(0.16, 'rgba(205,255,246,.95)'); q.addColorStop(0.42, 'rgba(70,225,215,.4)'); q.addColorStop(1, 'rgba(0,90,120,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
@@ -111,6 +112,8 @@ export function buildPower(scene, { T, d, phone, fx, view, sound, houses, mat, o
     if (deep === 0) on.broke(o, near); return true;
   }
   function fall(o, dt, S, storm) {
+    // putting itself back (raise(), below): up it comes, a little too far, and its wires snap tight behind it
+    if (o.st === RISE) { const u = o.up; u.t += dt / 0.6; const k = Math.min(1, Math.max(0, u.t)), b = k - 1, e = 1 + 2.9 * b * b * b + 1.9 * b * b; if (u.p) { o.fly.p.lerpVectors(u.p, X.set(o.x, o.y + CUT, o.z), e); o.fly.p.y += Math.sin(k * Math.PI) * 4; o.fly.q.copy(u.q).slerp(Q2.setFromAxisAngle(UPV, o.yaw), Math.min(1, k * 1.1)); } else o.th = u.th * (1 - e); set(o); if (k >= 1) { mend(o); for (const q of o.spans) q.hot = 1.4; for (const h of lamps) if (!h.on && h.p.n === o.n && Math.abs(h.p.k - o.k) <= 1 && !h.p.st) { h.on = true; h.t = 0.4 + Math.random() * 0.4; } on.up?.(o); } return; }
     if (o.st === UP) { const to = o.lean, was = o.th; o.w += ((to - o.th) * 9 - o.w * 3.2) * dt; o.th += o.w * dt; if (Math.abs(o.th - was) > 1e-5 || Math.abs(to - o.th) > 0.002) set(o); return; }
     if (o.st === FALL) {
       o.w += (2.3 * Math.sin(Math.max(0.04, o.th)) - o.w * 0.12) * dt; o.th += o.w * dt; const h = W.heightAt(o.x + o.ax * 7, o.z + o.az * 7) - o.y - CUT + 0.15, most = Math.PI / 2 - Math.atan2(h, 7);
@@ -158,7 +161,8 @@ export function buildPower(scene, { T, d, phone, fx, view, sound, houses, mat, o
 
   // ---------------------------------------------------------------- everything as it was
   function mend(o) { Object.assign(o, { st: UP, th: 0, w: 0, ax: 1, az: 0, lean: 0, fly: null, blown: false, smoke: 0, m: o.m || new THREE.Matrix4(), push: 0 }); o.g.gone = false; if (o.can) { cm.setColorAt(o.ci, C.set('#9aa1a3')); cm.instanceColor.needsUpdate = true; } set(o); for (const q of o.spans) { q.ends[q.a === o ? 0 : 1] = {}; if (q.a.st === UP && q.b.st === UP) { q.down = false; q.live = 0; } q.hot = 1; } }
-  function restore(near = null) { let n = 0; for (const o of poles) if ((o.st || o.lean || o.blown) && (!near || near(o.x, o.z))) { mend(o); n++; } if (!near) { soon.length = 0; state.broken = state.blown = 0; for (const h of lamps) { h.on = true; h.t = 0; } } else for (const h of lamps) if (!h.on && near(h.o.x0, h.o.z0)) { h.on = true; h.t = 0; } return n; }
+  function raise(o, wait = 0) { if (o.st === RISE || (!o.st && !o.lean && !o.blown)) return false; o.up = { t: -wait, th: o.th, p: o.fly ? o.fly.p.clone() : null, q: o.fly ? o.fly.q.clone() : null }; o.st = RISE; return true; }
+  function restore(near = null) { let n = 0; for (const o of poles) if ((o.st || o.lean || o.blown) && (!near || near(o.x, o.z))) { mend(o); n++; } if (!near) { soon.length = 0; state.broken = state.blown = 0; for (const h of lamps) { h.on = true; h.t = 0; h.dim = false; } } else for (const h of lamps) if ((!h.on || h.dim) && near(h.o.x0, h.o.z0)) { h.on = true; h.t = 0; h.dim = false; } return n; }
   for (const q of spans) q.low = []; for (const o of poles) mend(o); for (const q of spans) { tip(q.a, 0, A); tip(q.b, 0, B); q.L = A.distanceTo(B) * 1.004; string(q, 0); q.hot = 0; } for (const h of lamps) light(h, true);
 
   // ---------------------------------------------------------------- every frame
@@ -188,7 +192,7 @@ export function buildPower(scene, { T, d, phone, fx, view, sound, houses, mat, o
   }
 
   return {
-    root, lines, poles, spans, lamps, birds, state, update, restore, snap, blow,
+    root, lines, poles, spans, lamps, birds, state, update, restore, raise, snap, blow,
     get time() { return time; }, get live() { return spans.filter((q) => q.live > 0).length; },
     // driven into: true = it did not stop you. (g, h, s: the pole, how it was hit, by whom)
     ram(g, h, s) { const o = g.o, v = -(s.vx * h.nx + s.vz * h.nz) + Math.abs(s.w || 0) * 1.2; if (v > (s.tank ? 0.9 : 3.4)) { snap(o, s.vx, s.vz, v); s.vx *= s.tank ? 0.99 : 0.93; s.vz *= s.tank ? 0.99 : 0.93; on.rammed(o, v); return true; } if (v > 0.7 && o.lean < 0.16) { if (o.th < 0.02) { o.ax = -h.nx; o.az = -h.nz; } o.lean = Math.min(0.16, o.lean + v * 0.02); } return false; },

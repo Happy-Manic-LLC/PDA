@@ -1,5 +1,6 @@
 {
   "_help": [
+    "PUT IT BACK (js/kart/putback.js) is the kind called town. lasts = it stays on the clipboard until it is done. pays: a house, a landmark (mark), a finished street, the whole town, and how much more at most for doing them without stopping (most). says: what comes over the beeper when the job appears, when another tornado hits (oh), when it is done, and on the way (during).",
     "The three odd jobs (js/kart/jobs.js) are kinds with a job: cake, demo or boat. business = who hires you, pay = what the clipboard says, damage = what each thing costs you, first = where to go, fitted = what is said when the gear goes on. cake: each = a tier, all = for all five, sponsor = the wheelie. demo: site (shed, garage, pool, duplex), goal = how much has to be gone, fail = how little may be left of the rest, clean = up to how many hits it is a CLEAN JOB and what that pays extra. boat: way (launch, fetch), lot = the part of the pay for a boat that went in by land. mix = how often each sort turns up beside the others. Never the same sort three times running.",
     "The delivery jobs of the go-kart test (js/kart/gigs.js). Edit this file and refresh the page; adding a job never needs a code change.",
     "A job in kinds: id (its own name), title (what the pager says), food (bag, bucket, shake or tray), order (what was ordered, as the clipboard has it), pay in dollars, spill (1 = the usual, 2 = twice as easily), stops (how many houses, 1 if left out), to (near, far, any or stadium), weight (how often it turns up beside the others, 1 = the usual).",
@@ -27,9 +28,13 @@
     {"id": "pool", "title": "SWIMMING POOL", "job": "demo", "business": "MOSTLY GONE", "food": "ball", "goal": 0.9, "fail": 0.4, "damage": {"reset": 5, "gnome": 8, "ram": 15}, "fitted": ["THE CRANE IS ON", "PARK FIRST. CRANE SECOND. POOL THIRD"], "tip": "DROP IT IN THE MIDDLE. FAST", "clean": {"hits": 2, "pay": 15}, "first": "THE YARD WITH THE HUT, BESIDE THE BAKERY", "site": "pool", "order": "1 above-ground pool, full", "pay": 40, "weight": 0.9, "by": ["WET FEET", "THE LIFEGUARD (UNPAID)"], "notes": ["It is full. We could not find the plug. There is no plug.", "The furniture stays. The furniture likes it here.", "My cousin is a strong swimmer but please check first."]},
     {"id": "duplex", "title": "HALF A DUPLEX", "job": "demo", "business": "MOSTLY GONE", "food": "ball", "goal": 0.9, "fail": 0.4, "damage": {"reset": 5, "gnome": 8, "ram": 15}, "fitted": ["CRANE ON", "HALF. THEY SAID HALF"], "clean": {"hits": 8, "pay": 35}, "first": "THE YARD WITH THE HUT, BESIDE THE BAKERY", "site": "duplex", "order": "0.5 duplex", "pay": 80, "weight": 0.9, "by": ["THE LEFT HALF", "UNIT A"], "notes": ["Please be extremely careful. We are keeping the other half."], "signs": ["HELLO", "CAREFUL|PLEASE", "THAT WAS|MY WALL", "I LIVE|HERE", "I AM STILL|IN HERE", "TELL MY|MOTHER"]},
     {"id": "launch", "title": "LAUNCH IT", "job": "boat", "business": "WE LAUNCH BOATS", "food": "boat", "damage": {"reset": 5, "tow": 20, "lot": 0.5, "car": 15}, "first": "THE GRAVEL LOT ON THE FAR SIDE OF THE LAKE", "way": "launch", "order": "1 boat, dry. Make it wet", "pay": 40, "weight": 1, "fitted": ["ONE BOAT. ONE TRAILER.", "DOWN THE RAMP BACKWARDS. YES. BACKWARDS"], "by": ["CAPTAIN (SELF-APPOINTED)", "THE DOCK", "A MAN WITH A HAT. JUST THE HAT WRITES"], "notes": ["Backwards down the ramp until it floats. Then you brake. Then it is my problem.", "It has a name. The name is not important. It is on the back. Look at it.", "Do not get in the boat. You are not a boat person."]},
-    {"id": "fetch", "title": "BRING IT BACK", "job": "boat", "business": "WE LAUNCH BOATS", "food": "boat", "damage": {"reset": 5, "tow": 20, "lot": 0.5, "car": 15}, "first": "THE GRAVEL LOT ON THE FAR SIDE OF THE LAKE", "way": "fetch", "order": "1 boat, wet. Make it dry", "pay": 45, "weight": 1, "fitted": ["ONE EMPTY TRAILER", "PUT IT UNDER THE BOAT. SLOWLY"], "by": ["OUT OF GAS", "STILL ON THE LAKE"], "notes": ["I am out here. I am waving. I have been waving since the morning.", "Back it under me. I will know when. I will make a noise.", "Slowly on the way out. I have a glass of something."]}
+    {"id": "fetch", "title": "BRING IT BACK", "job": "boat", "business": "WE LAUNCH BOATS", "food": "boat", "damage": {"reset": 5, "tow": 20, "lot": 0.5, "car": 15}, "first": "THE GRAVEL LOT ON THE FAR SIDE OF THE LAKE", "way": "fetch", "order": "1 boat, wet. Make it dry", "pay": 45, "weight": 1, "fitted": ["ONE EMPTY TRAILER", "PUT IT UNDER THE BOAT. SLOWLY"], "by": ["OUT OF GAS", "STILL ON THE LAKE"], "notes": ["I am out here. I am waving. I have been waving since the morning.", "Back it under me. I will know when. I will make a noise.", "Slowly on the way out. I have a glass of something."]},
+    {"id": "town", "lasts": true, "title": "PUT IT BACK", "job": "town", "business": "EVERYBODY'S HOUSE", "food": "plow", "damage": {"reset": 0}, "first": "FIND A WRECKED STREET AND STOP. SOMETHING WILL BE DROPPED ON YOU", "order": "1 town, in pieces. Plow it home", "pay": 100, "weight": 0,
+      "pays": {"house": 5, "mark": 15, "street": 40, "town": 100, "most": 5},
+      "says": {"post": "THE TOWN IS EVERYWHERE. PLEASE PUT IT BACK. - ME", "oh": "OH. - ME", "done": "IT LOOKS THE SAME. MANAGEMENT SAYS THAT IS A SHAME. - ME", "during": ["You are fixing it with the same truck that broke it. I admire that. - ME", "One house asked if it could stay broken. MANAGEMENT said no. I related to the house. - ME"]},
+      "fitted": ["ONE PLOW", "PUSH WHAT GLOWS. DO NOT LOOK BACK. ACTUALLY, LOOK BACK"], "parked": ["IT CAN WAIT", "IT IS ON THE CLIPBOARD. SO IS THE TOWN"], "by": ["EVERYBODY", "WHOEVER HAS MY ROOF", "THE OTHER HALF OF MY PORCH"], "notes": ["I found a sofa. It is not my sofa. I have grown attached to it.", "My door is here. The rest of it is on your street. Take your time.", "Nobody is blaming anybody. There is a list, but nobody is blaming anybody."]}
   ],
-  "mix": { "food": 3, "cake": 1.1, "demo": 1.3, "boat": 1.2 },
+  "mix": { "town": 0, "food": 3, "cake": 1.1, "demo": 1.3, "boat": 1.2 },
   "costs": { "reset": "STOOD YOU BACK UP", "chairs": "CHAIRS", "table": "THE TABLE", "arch": "THE FLOWER ARCH", "gnome": "THE GNOME", "ram": "THE TRUCK, THROUGH A WALL", "tow": "THE TOW CABLE", "lot": "LAUNCHED IN THE LOT", "car": "A PARKED CAR" },
   "big": { "from": 4.4, "after": 3, "share": 0.45, "title": "DOUBLE", "pay": 1.7, "spill": 1.2 },
   "nervous": [
@@ -46,6 +51,7 @@
     "3": ["It was food.", "Fine. I have written three drafts of this and all of them say fine.", "The burger had been through something. We both had."],
     "2": ["I ate it. I am not proud of it.", "There was a tire mark on the bun. The good side of the bun.", "I have had warmer mail."],
     "1": ["No.", "I would like to speak to whoever built the truck.", "I gave one star because the button for none was broken. I checked."],
+    "town": ["My house is where I left it. I checked twice. I had moved.", "The gnome is facing the other way. I will not be mentioning it to anyone.", "It is exactly as it was. I had hoped for a second bathroom."],
     "roof": ["It is on the roof. I am also on the roof now.", "The birds say thank you.", "I can smell it. I cannot reach it. This is what my twenties were like."],
     "window": ["It came through the window. So it did arrive.", "I found the fries. I am still finding the glass."],
     "dog": ["The dog gave it five stars. I am giving it two.", "I watched the dog eat my dinner. It looked me in the eye the whole time."],
@@ -98,7 +104,10 @@
     { "id": "mat", "text": "PERFECT DOORMAT TOSS", "pay": 25 },
     { "id": "driveby", "text": "DRIVE-BY DINNER", "pay": 40 },
     { "id": "drylaunch", "text": "LAUNCH A BOAT WITHOUT USING THE WATER", "pay": 50 },
-    { "id": "firsttry", "text": "PARK IT ON THE FIRST TRY", "pay": 30 }
+    { "id": "firsttry", "text": "PARK IT ON THE FIRST TRY", "pay": 30 },
+    { "id": "streetrun", "text": "REBUILD A WHOLE STREET WITHOUT STOPPING", "pay": 50 },
+    { "id": "fivein30", "text": "REBUILD FIVE HOUSES IN 30 SECONDS", "pay": 40 },
+    { "id": "beatstorm", "text": "FINISH THE TOWN BEFORE THE NEXT STORM", "pay": 50 }
   ],
   "shop": {
     "horn": { "name": "HORN", "items": [ { "id": "train", "name": "OFF A TRAIN", "price": 0 }, { "id": "clown", "name": "SMALL CAR, BIG FEELINGS", "price": 25 }, { "id": "cow", "name": "UPSET COW", "price": 60 }, { "id": "icecream", "name": "ICE CREAM TRUCK, TIRED", "price": 90 }, { "id": "trombone", "name": "SAD TROMBONE", "price": 140 } ] },

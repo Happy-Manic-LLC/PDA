@@ -46,6 +46,7 @@ export function buildTower(scene, { phone, mat, fx, d, houses, on }) {
   }
   function go(k, by = null) { if (st.dir) return; const [a, b, sx, sz] = SIDES[k]; for (const i of [a, b]) { const o = st.legs[i]; o.up = false; o.m.visible = false; o.bent.visible = true; o.cross.visible = false; } Object.assign(st, { dir: SIDES[k], side: k, ang: Math.hypot(...st.at) + 0.035, v: 0.12, t: 0, by }); const [x, z] = far(AT.tank + Hh * 0.5 + AT.foot); flood.aim(x, z, sx, sz); on.going(by, sx, sz); }
   const far = (l) => [AT.x + st.dir[2] * l, AT.z + st.dir[3] * l];
+  const lay = () => { const [, , sx, sz] = st.dir; Q.setFromAxisAngle(A.set(sz, 0, -sx), st.ang); const px = AT.x + sx * AT.foot, pz = AT.z + sz * AT.foot; body.quaternion.copy(Q); body.position.set(AT.x - px, 0, AT.z - pz).applyQuaternion(Q); body.position.x += px; body.position.y += y0; body.position.z += pz; };
   function landed() {
     st.fallen = true; const [, , sx, sz] = st.dir, [x, z] = far(AT.foot + T + Hh * 0.55), y = W.lieOf(x, z); tank.visible = false; wreck.visible = true; wreck.position.set(x, y + R * 0.52, z); wreck.rotation.set(0, Math.atan2(sx, sz), 0); wreck.scale.set(1, 0.6, 1); lumps.forEach((c, i) => { const [X, Z] = far(AT.foot + T + 0.8 + i * 2.6); W.moveCollider(c, X, Z); c.top = y + 3.4; });
     for (let l = 3; l < AT.foot + T + Hh; l += 3) { const [X, Z] = far(l); on.under(X, Z, l > T ? R + 0.6 : 2.6, sx, sz); fx.burst(X, W.lieOf(X, Z) + 0.3, Z, 1, 8); } for (let k = 0; k < 12; k++) { const a = Math.random() * TAU; fx.splash(x + Math.cos(a) * 4, y + 1, z + Math.sin(a) * 4, sx * 8 + Math.cos(a) * 6, sz * 8 + Math.sin(a) * 6, 16); }
@@ -60,15 +61,17 @@ export function buildTower(scene, { phone, mat, fx, d, houses, on }) {
     // a shell on a leg, or on the tank
     shell(g) { if (g.tank || g.lump) return on.ping(g.tank); hurt(g.o, 1, d); },
     // somebody drove into it. true = through
-    ram(g, h, s) { if (g.gone) return true; const v = -(s.vx * h.nx + s.vz * h.nz); if (g.lump || g.tank) return false; if (!s.big || v < 8.5) return false; hurt(g.o, 2, s); s.vx *= 0.72; s.vz *= 0.72; return true; },
+    ram(g, h, s) { if (g.gone) return true; if (this.hard) return false; const v = -(s.vx * h.nx + s.vz * h.nz); if (g.lump || g.tank) return false; if (!s.big || v < 8.5) return false; hurt(g.o, 2, s); s.vx *= 0.72; s.vz *= 0.72; return true; },
     update(dt, cam, sees, storm, all) {
-      st.t += dt; root.visible = Math.hypot(AT.x - cam.x, AT.z - cam.z) < sees + 34; if (st.fallen) wreck.visible = root.visible; flood.update(dt, all); if (st.fallen) return;
+      st.t += dt; root.visible = Math.hypot(AT.x - cam.x, AT.z - cam.z) < sees + 34; if (st.up) { const u = st.up; u.t += dt / u.secs; const k = Math.min(1, u.t), b = k - 1, e = k < 0.5 ? 2 * k * k * 0.9 : 1 + 2.2 * b * b * b + 1.15 * b * b; st.ang = u.a * (1 - Math.min(1.05, e)); lay(); flood.update(dt, all); if (k >= 1) { st.up = null; api.restore(); on.stood?.(); } return; } if (st.fallen) wreck.visible = root.visible; flood.update(dt, all); if (st.fallen) return;
       const S = storm?.S; if (!st.dir && storm?.alive && S.ef >= 3) { const x = AT.x - S.x, z = AT.z - S.z; if (Math.hypot(x, z) < S.r + 2) { const wx = z, wz = -x, k = SIDES.reduce((b, q, i) => (q[2] * wx + q[3] * wz > SIDES[b][2] * wx + SIDES[b][3] * wz ? i : b), 0); go(k, null); } }
       if (!st.dir) { st.shake = Math.max(0, st.shake - dt); const k = st.shake * 0.006 * Math.sin(st.t * 31), e = 1 - Math.exp(-3 * dt); st.at[0] += (st.lean[0] - st.at[0]) * e; st.at[1] += (st.lean[1] - st.at[1]) * e; body.position.set(AT.x, y0, AT.z); body.quaternion.setFromEuler(E.set(st.at[1] + k, 0, -st.at[0] + k)); return; }
       const [, , sx, sz] = st.dir, L = AT.foot + T + Hh * 0.5, [x, z] = far(L), end = Math.PI / 2 + Math.atan2(y0 - W.lieOf(x, z), L - AT.foot); st.v += (0.22 + 2.35 * Math.sin(st.ang)) * dt; st.ang += st.v * dt; const down = st.ang >= end; if (down) st.ang = end;
-      Q.setFromAxisAngle(A.set(sz, 0, -sx), st.ang); const px = AT.x + sx * AT.foot, pz = AT.z + sz * AT.foot; body.quaternion.copy(Q); body.position.set(AT.x - px, 0, AT.z - pz).applyQuaternion(Q); body.position.x += px; body.position.y += y0; body.position.z += pz; if (down) landed();
+      lay(); if (down) landed();
     },
-    restore() { flood.stop(); if (!st.dir && !st.legs.some((o) => o.n)) return 0; for (const o of st.legs) { o.n = 0; o.up = true; o.m.visible = o.cross.visible = true; o.bent.visible = false; } for (const c of lumps) W.moveCollider(c, 0, -9999); Object.assign(st, { dir: null, ang: 0, v: 0, fallen: false, lean: [0, 0], at: [0, 0], shake: 0 }); tank.visible = true; wreck.visible = false; return 1; },
+    // it picks itself up (putback.js): the water goes wherever water goes
+    rise(secs = 2.2) { if (!st.dir) { api.restore(); return 0; } if (st.up) return secs; flood.stop(); if (st.fallen) { st.fallen = false; tank.visible = true; wreck.visible = false; for (const c of lumps) W.moveCollider(c, 0, -9999); } st.up = { t: 0, secs, a: st.ang }; return secs; },
+    restore() { st.up = null; flood.stop(); if (!st.dir && !st.legs.some((o) => o.n)) return 0; for (const o of st.legs) { o.n = 0; o.up = true; o.m.visible = o.cross.visible = true; o.bent.visible = false; } for (const c of lumps) W.moveCollider(c, 0, -9999); Object.assign(st, { dir: null, ang: 0, v: 0, fallen: false, lean: [0, 0], at: [0, 0], shake: 0 }); tank.visible = true; wreck.visible = false; return 1; },
   };
   return api;
 }

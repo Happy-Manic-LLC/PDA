@@ -2,8 +2,9 @@
 // air and the bag arriving, a doorbell, the register, and the horns from the shop. All of it is made here, none of it is a recording; what
 // breaks on the way uses the wood, metal and glass there already is. One slider for the lot: T.sound.gigs.
 const R = Math.random, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+import { buildTownSound } from './townsound.js';
 export function buildGigSound({ T, sound, cam }) {
-  let ac = null, out = null, horn = null, talk = 0, V = () => T.sound.gigs, pump = null; const GIG = V, CRANE = () => T.sound.crane, asCrane = (fn) => (...a) => { V = CRANE; try { return fn(...a); } finally { V = GIG; } };
+  let ac = null, out = null, horn = null, talk = 0, V = () => T.sound.gigs, pump = null; const GIG = V, CRANE = () => T.sound.crane, TOWN = () => T.sound.town, asTown = (fn) => (...a) => { V = TOWN; try { return fn(...a); } finally { V = GIG; } }, asCrane = (fn) => (...a) => { V = CRANE; try { return fn(...a); } finally { V = GIG; } };
   const ready = () => { if (!sound.context || !sound.out || sound.muted || !(V() > 0)) return false; ac = sound.context; out = sound.out; return ac.state === 'running'; };
   // out in the world: quieter, duller and to one side. (nothing given = right here in the cab)
   function spot(p, v, reach = 70) { const g = ac.createGain(); if (!p) { g.gain.value = v * V(); g.connect(out); } else { const e = cam.matrixWorld.elements, dx = p.x - e[12], dy = (p.y || 0) - e[13], dz = p.z - e[14], l = Math.hypot(dx, dy, dz) || 1, near = clamp(1 - l / reach), f = ac.createBiquadFilter(); g.gain.value = v * V() * near ** 1.5; f.type = 'lowpass'; f.frequency.value = 1400 + 13000 * near ** 2; g.connect(f); if (ac.createStereoPanner) { const n = ac.createStereoPanner(); n.pan.value = clamp((dx * e[0] + dy * e[1] + dz * e[2]) / l * 0.75, -1, 1); f.connect(n).connect(out); } else f.connect(out); } setTimeout(() => { try { g.disconnect(); } catch { /* it had gone */ } }, 9000); return g; }
@@ -26,6 +27,8 @@ export function buildGigSound({ T, sound, cam }) {
     trombone(to, t) { [[233, 0.3], [220, 0.3], [208, 0.3], [196, 1.0]].reduce((q, [f, l], i) => { const o = tone(to, t + q, l + 0.03, 0.34, 'sawtooth', f, i === 3 ? f * 0.86 : f * 0.99, 0.7); tone(to, t + q, l, 0.3, 'triangle', f * 2, i === 3 ? f * 1.72 : f * 1.98, 0.7); if (i === 3) { const w = ac.createOscillator(), g = ac.createGain(); w.frequency.value = 5.5; g.gain.value = 9; w.connect(g).connect(o.frequency); w.start(t + q); w.stop(t + q + l); } return q + l; }, 0); return 1.95; },
   };
   return {
+    // the plow and the town going back up: townsound.js
+    ...buildTownSound({ ready, spot, hiss, tone, as: asTown, V: () => V(), sound, now: () => ({ ac, out }) }),
     // it dances on the dashboard: a small motor against plastic, three times, and two beeps
     pager() { if (!ready()) return; const g = spot(null, 0.42), t = ac.currentTime + 0.02; for (let i = 0; i < 3; i++) { const q = t + i * 0.42; tone(g, q, 0.27, 0.5, 'sawtooth', 148, 142, 0.85); tone(g, q, 0.27, 0.35, 'square', 74, 71, 0.85); for (let k = 0; k < 9; k++) hiss(g, q + k * 0.029, 0.018, 0.28, 'bandpass', 1500 + R() * 900, 1200, 2); } for (const q of [1.34, 1.5]) tone(g, t + q, 0.09, 0.22, 'square', 2349, 2349, 0.8); },
     speak: (secs, at) => voice(secs, { at }), shout: (secs, at) => voice(secs, { at, loud: 1 }),

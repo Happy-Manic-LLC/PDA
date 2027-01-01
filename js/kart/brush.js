@@ -53,6 +53,7 @@ export function buildBrush(scene, { phone, mat, hedges, hay, fx, sound, on }) {
       // back up, slowly
       for (const o of live) { if (o.kind === 'bush') { o.dip = Math.max(0, o.dip - dt * 0.6); if (!o.flat) o.mesh.scale.y = 1 - 0.45 * o.dip; if (o.dip <= 0) live.delete(o); continue; } if (o.held > time) { draw(o); continue; } o.push = Math.max(0, o.push - dt * 0.42); draw(o); if (o.push <= 0) live.delete(o); }
     },
+    spring(where) { let n = 0; for (const o of list) if ((o.flat || o.gone) && where(o.x, o.z)) { reset(o); if (o.kind === 'hedge') { o.push = 1; o.ux = rnd(); o.uz = rnd(); o.held = 0; live.add(o); draw(o); } n++; } return n; },
     restore(where) { let n = 0; for (const o of list) if ((o.flat || o.gone) && (!where || where(o.x, o.z))) { reset(o); n++; } return n; },
   };
   return api;

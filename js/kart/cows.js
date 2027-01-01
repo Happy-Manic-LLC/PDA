@@ -110,12 +110,12 @@ export function buildCows(scene, { T, d, phone, fx, sound, view, on }) {
     if (slow <= 0) { slow = 0.3; for (const h of herds) { h.near = Math.hypot(h.x - d.x, h.z - d.z); } }
     for (const h of herds) { if (h.near < 80) { h.moo -= dt; if (h.moo <= 0) { h.moo = 6 + Math.random() * 14; const o = h.list[(Math.random() * h.list.length) | 0]; if (o && !o.carry) moo(o, storm.on ? 0.9 : 0.6); } } }
     for (const o of cows) {
-      if (o.carry || o.drop) { up++; flying(o, dt, S); draw(o); any = true; continue; } if (storm.alive && S.ef >= 2 && api.aloft < (phone ? 4 : 7) && o.st !== 'wobble') { const r = Math.hypot(o.x - S.x, o.z - S.z); if (r < S.R * 0.8 && Math.random() < dt * 1.1) { lift(o, S); continue; } }
+      if (o.st === 'hung') { up++; o.shown = true; draw(o); any = true; continue; } if (o.carry || o.drop) { up++; flying(o, dt, S); draw(o); any = true; continue; } if (storm.alive && S.ef >= 2 && api.aloft < (phone ? 4 : 7) && o.st !== 'wobble') { const r = Math.hypot(o.x - S.x, o.z - S.z); if (r < S.R * 0.8 && Math.random() < dt * 1.1) { lift(o, S); continue; } }
       const l = Math.hypot(o.x - d.x, o.z - d.z), show = l < reach + 40 || o.st === 'wobble'; if (!show) { if (o.shown) { o.shown = false; mesh.setMatrixAt(o.i, NIL); any = true; } continue; } o.shown = true; any = true; if (l < reach || o.st === 'wobble') think(o, dt, S, storm, vs); draw(o);
     }
     api.aloft = up; mesh.visible = any; if (any) { mesh.instanceMatrix.needsUpdate = true; aA.needsUpdate = true; aB.needsUpdate = true; }
   }
-  const api = { herds, cows, mesh, update, moo, up: 0, aloft: 0, last: null,
+  const api = { herds, cows, mesh, update, moo, home, up: 0, aloft: 0, last: null,
     // something good on the ground at p: the nearest few come over for it. And how many have got there
     feed(p, r) { const l = cows.filter((o) => !o.carry && !o.drop && ['graze', 'walk', 'stare', 'lie'].includes(o.st) && Math.hypot(o.x - p.x, o.z - p.z) < r).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)).slice(0, 3); l.forEach((o, i) => { const q = Math.hypot(o.x - p.x, o.z - p.z); if (q > 2.6) { const a = Math.atan2(o.x - p.x, o.z - p.z) + (i - 1) * 0.5; go(o, p.x + Math.sin(a) * 1.9, p.z + Math.cos(a) * 1.9); o.lie = 0; } }); return l.length; },
     eaters: (x, z) => cows.filter((o) => !o.carry && Math.hypot(o.x - x, o.z - z) < 2.9).length,

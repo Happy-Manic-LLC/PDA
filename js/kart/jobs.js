@@ -7,6 +7,8 @@ import * as PLAN from './jobplan.js';
 import { buildCake } from './cake.js';
 import { buildDemolish } from './demolish.js';
 import { buildBoats } from './boats.js';
+import { buildPlow } from './plow.js';
+import { buildPutback } from './putback.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), any = (l) => l[(Math.random() * l.length) | 0];
 export function buildJobs(tools) {
@@ -23,11 +25,13 @@ export function buildJobs(tools) {
     // it is over: lines = what goes on the receipt, n = stars, why = which of the reviews, text = these very words
     done(r) { const o = J.o; if (!o || o.over) return; o.over = r; J.ends = r.wait ?? 1.2; },
   };
-  const mods = { cake: buildCake(kit), demo: buildDemolish(kit), boat: buildBoats(kit) }, isJob = (o) => !!o?.k?.job, mine = () => J.o && J.mod;
+  // (the plow is a thing of its own: any job may fit it. putback.js is the first)
+  kit.plow = buildPlow(kit);
+  const mods = { cake: buildCake(kit), demo: buildDemolish(kit), boat: buildBoats(kit), town: buildPutback(kit) }, isJob = (o) => !!o?.k?.job, mine = () => J.o && J.mod;
   const near = (p, r) => Math.hypot(p.x - d.x, p.z - d.z) < r;
 
   function start(o) { const m = mods[o.k.job]; J.o = o; J.mod = m; o.phase = 'go'; o.over = null; o.resets = 0; o.t = 0; J.ends = 0; J.good.ok = false; m.begin?.(o); }
-  function fit() { const o = J.o, m = J.mod; o.phase = 'job'; o.t = 0; m.equip(o); J.on = true; snd.clank(null, 1); kit.dust(d.x, d.z, 14); fx.burst(d.x, W.heightAt(d.x, d.z) + 0.1, d.z, W.surfAt(d.x, d.z), 4); view.kick?.(); kit.shout(o.k.fitted?.[0] || o.k.business, o.k.fitted?.[1] || '', 2.6); view.redraw(); }
+  function fit() { const o = J.o, m = J.mod; o.phase = 'job'; o.t = 0; J.on = true; m.equip(o); snd.clank(null, 1); kit.dust(d.x, d.z, 14); fx.burst(d.x, W.heightAt(d.x, d.z) + 0.1, d.z, W.surfAt(d.x, d.z), 4); view.kick?.(); kit.shout(o.k.fitted?.[0] || o.k.business, o.k.fitted?.[1] || '', 2.6); view.redraw(); }
   function strip(loud = true) { if (!J.mod) return; if (J.on) { J.mod.strip(); J.on = false; if (loud) { snd.clank(null, 0.8); kit.dust(d.x, d.z, 12); } } }
   function clear() { strip(); J.mod?.end?.(J.o); J.o = null; J.mod = null; }
   // paying up is gigs.js's
@@ -55,6 +59,7 @@ export function buildJobs(tools) {
     page() { const o = J.o; if (!o) return null; if (o.phase === 'go') { const p = J.mod.pick(o), l = Math.hypot(p.x - d.x, p.z - d.z); return { html: '', hint: l < 12 ? 'STOP HERE' : `${o.k.business}  ${Math.round(l / 5) * 5} M` }; } return J.mod.page(o); },
     press(on) { const o = J.o; return !!(o && o.phase === 'job' && !o.over && J.mod.press?.(on, o)); }, button() { const o = J.o; return o && o.phase === 'job' && !o.over ? J.mod.button?.(o) || null : null; },
     hear(what, ...a) { for (const k in mods) mods[k].heard?.(what, ...a); if (mine() && J.on && !J.o.over) J.mod.hear?.(what, ...a); },
+    plowing: () => (mine() && J.on && !J.hid && J.mod.cam3?.()) || null,
     towing: () => !!(J.o && J.on && J.mod.towing?.()), cam: () => (J.o && J.on && !J.hid ? J.mod.cam?.() || null : null),
     // the crane: it takes the pedals and the wheel away from the truck, and the truck's step; its button is the truck's ANCHOR. (label: null = there is no crane on)
     take: (inp) => !!(mine() && J.on && !J.hid && J.mod.take?.(inp)), brace: (h, inp, monster) => !!(mine() && J.on && !J.hid && J.mod.brace?.(h, inp, monster)), anchor: () => !!(mine() && J.on && !J.hid && J.mod.anchor?.()), label: () => (mine() && J.on && !J.hid && J.mod.label ? J.mod.label() : null), crane: () => (mine() && J.on && !J.hid && J.mod.crane3?.()) || null, restore(w) { let n = 0; for (const k in mods) n += mods[k].restore?.(w) || 0; return n; }, any,

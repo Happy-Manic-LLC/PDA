@@ -6,7 +6,7 @@
 //
 // To give each game its own address later: <html data-game="truck"> on its page, or ?game=truck behind this one.
 const LAST = 'pda.game', SPLIT = 'pda.split', HOME = 'pda.kart', AWAY = 'pda.truck';
-const KEYS = ['', '.prefs', '.gigs', '.lap', '.found', '.photolist', '.scrapbook', '.bottleneck'];
+const KEYS = ['', '.prefs', '.gigs', '.lap', '.found', '.photolist', '.scrapbook', '.bottleneck', '.town'];
 const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } }, put = (k, v) => localStorage.setItem(k, v), json = (k) => { try { return JSON.parse(get(k) || 'null'); } catch { return null; } };
 const page = typeof document === 'undefined' ? null : document.documentElement.dataset.game || new URLSearchParams(location.search).get('game');
 

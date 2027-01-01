@@ -25,6 +25,8 @@ export function buildCam(T, canopyFade) {
     else if (orb.yaw || orb.pitch) { orb.idle += dt; if (orb.idle > WAIT && (d.speed > 1.2 || d.air)) { orb.back = Math.min(1, orb.back + dt * 1.6); const e = ease(3.4 * orb.back, dt); orb.yaw -= orb.yaw * e; orb.pitch -= orb.pitch * e; if (Math.abs(orb.yaw) + Math.abs(orb.pitch) < 0.004) orb.yaw = orb.pitch = 0; } else if (orb.idle > WAIT) orb.back = 0; }
     const w = Math.min(1, Math.abs(orb.yaw) / 0.5 + Math.abs(orb.pitch) / 0.35); orb.k = w * w * (3 - 2 * w);
   }
+  // the plow is on (putback.js): up and back a bit, and turned towards the house that is going up. plowK = how much of that, and what comes back is the turn
+  let plowK = 0, plowY = 0; const plowed = (dt) => { const p = c.mode === 'A' ? c.plow : null; plowK += ((p ? 0.45 + 0.55 * p.down : 0) - plowK) * ease(1.8, dt); plowY += ((p ? p.yaw : 0) - plowY) * ease(2.1, dt); if (plowK < 0.002) plowK = 0; if (!p && Math.abs(plowY) < 0.002) plowY = 0; return plowY; };
   function update(d, dt, aspect, tb = null, look = null, real = dt) {
     around(look, d, real);
     time += dt; if (tb) { c.boost += (tb.boost - c.boost) * ease(tb.boost > c.boost ? 5 : 2.5, dt); c.shake = Math.max(c.shake, tb.near * 0.28 * T.turbo.shudder * T.cam.shake); }
@@ -43,11 +45,11 @@ export function buildCam(T, canopyFade) {
     // the jolt: a stiff spring kicked by a landing
     c.joltV += (-260 * c.jolt - 15 * c.joltV) * dt; c.jolt += c.joltV * dt; c.shake *= Math.exp(-6 * dt);
     const jx = Math.sin(time * 61) * c.shake * 0.05, jy = c.jolt + Math.sin(time * 73) * c.shake * 0.05;
-    c.look = Math.max(0, Math.min(1, c.look + (c.back ? 1 : -1) * dt / 0.32)); const round = c.look * c.look * (3 - 2 * c.look), face = c.yaw + (tank && c.aim ? c.aim.yaw : 0) + Math.PI * round + orb.yaw, fx = Math.sin(face), fz = Math.cos(face), cl = Math.cos(orb.yaw), sl = Math.sin(orb.yaw), tilt = d.tumble ? 0 : d.roll;
+    c.look = Math.max(0, Math.min(1, c.look + (c.back ? 1 : -1) * dt / 0.32)); const round = c.look * c.look * (3 - 2 * c.look), face = c.yaw + (tank && c.aim ? c.aim.yaw : 0) + Math.PI * round + orb.yaw + plowed(dt) * (1 - orb.k) * (1 - round), fx = Math.sin(face), fz = Math.cos(face), cl = Math.cos(orb.yaw), sl = Math.sin(orb.yaw), tilt = d.tumble ? 0 : d.roll;
     // (turning over, nobody wants to be on the roof: it drops back until the wheels are down)
     const out = c.mode === 'A' || !!c.crane || craned > 0.02 || (big && d.tumble) || (c.out && (d.air || d.over > 0)); if (out !== c.out && c.mode !== 'A') { eye0.copy(cam.position); q0.copy(cam.quaternion); fov0.v = cam.fov; c.blend = 0; } c.out = out;
     if (out) {
-      const A = big ? { distance: Q.camDistance, height: Q.camHeight, fov: Q.camFov } : T.camA, pull = 1 + (c.fast * 0.26 + c.boost * 0.1) * T.cam.pull, mid = tank ? 2.4 : big ? 1.95 : 0.5; let dist = A.distance * pull * (tall ? 1.12 : 1) * (1 + 0.26 * c.hold), h = A.height * (1 + c.fast * 0.1 * T.cam.pull) * (1 + 0.3 * c.hold);
+      const A = big ? { distance: Q.camDistance, height: Q.camHeight, fov: Q.camFov } : T.camA, pull = 1 + (c.fast * 0.26 + c.boost * 0.1) * T.cam.pull, mid = tank ? 2.4 : big ? 1.95 : 0.5; let dist = A.distance * pull * (tall ? 1.12 : 1) * (1 + 0.26 * c.hold) * (1 + 0.3 * plowK), h = A.height * (1 + c.fast * 0.1 * T.cam.pull) * (1 + 0.3 * c.hold) * (1 + 0.5 * plowK);
       // turned: the same distance from the middle of you, further round, and further up or down. Zoomed: nearer or further along the same line
       if (orb.zoom !== 1) { dist *= orb.zoom; h = mid + (h - mid) * orb.zoom; } if (orb.pitch) { const far = Math.hypot(dist, h - mid), e = clamp(Math.atan2(h - mid, dist) - orb.pitch, -0.12, 1.45); dist = far * Math.cos(e); h = mid + far * Math.sin(e); }
       // not through the walls: come in closer when a house is in the way

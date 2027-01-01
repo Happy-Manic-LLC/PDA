@@ -72,7 +72,8 @@ export function buildFarmBarn(scene, { at, c, mat, W, phone, d, on }) {
     // a shell in it, or one that went off against it
     shell: () => fall(d), near(x, z) { if (Math.abs(x - at.x) < at.w / 2 + 1.6 && Math.abs(z - at.z) < at.d / 2 + 1.6) fall(d); },
     // true = it is not in the way any more
-    ram(h, s) { if (!b.up) return true; const v = -(s.vx * h.nx + s.vz * h.nz); if (!s.big || v < (s.tank ? 1.2 : 4)) return false; fall(s, -h.nx, -h.nz); s.vx *= 0.7; s.vz *= 0.7; return true; },
+    ram(h, s) { if (!b.up) return true; if (this.hard) return false;          // (PUT IT BACK has just stood it up)
+      const v = -(s.vx * h.nx + s.vz * h.nz); if (!s.big || v < (s.tank ? 1.2 : 4)) return false; fall(s, -h.nx, -h.nz); s.vx *= 0.7; s.vz *= 0.7; return true; },
     update(dt, cam, sees, storm) {
       const l = Math.hypot(at.x - cam.x, at.z - cam.z); g.visible = l - 14 < sees; if (l < 90 && (t += dt) > 0.5) { t = -1e9; b.ready(); } b.update(dt);
       const S = storm?.S; if (b.up && storm?.alive && S.ef >= 3 && Math.hypot(at.x - S.x, at.z - S.z) < S.r + 4) { const x = at.x - S.x, z = at.z - S.z, q = Math.hypot(x, z) || 1; fall(null, z / q, -x / q); }

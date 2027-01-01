@@ -44,8 +44,14 @@ export function buildTrack(scene, { phone, noise }) {
     if (mudAt && Math.hypot(S.x - mudAt[0], S.z - mudAt[1]) < 3) return; let y = null, x = S.x, z = S.z; for (const [u, v] of [[0, 0], [0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]]) { x = S.x + u * S.r; z = S.z + v * S.r; y = top(x, z); if (y !== null) break; } if (y === null) return; mudAt = [S.x, S.z]; mudT = muddy.uNow.value;
     const k = mud++ % MUD, r = S.r * 1.25 + 1, a = Math.random() * 6.28; for (let i = 0; i < 4; i++) { const u = i === 1 || i === 2 ? 1 : -1, v = i > 1 ? 1 : -1, b = (k * 4 + i) * 3; mp[b] = x + (u * Math.cos(a) + v * Math.sin(a)) * r; mp[b + 1] = y + 0.05; mp[b + 2] = z + (v * Math.cos(a) - u * Math.sin(a)) * r; ma[b] = u; ma[b + 1] = v; ma[b + 2] = mudT; } mP.needsUpdate = mA.needsUpdate = true;
   }
+  // it heals: wherever the plow has been (putback.js). where = which ground, k = how much of it is left after this. The bits lying about go too
+  const NIL = new THREE.Matrix4().makeScale(0, 0, 0); function heal(where, k = 0.7) {
+    if (!rows) return 0; let lo = 1e9, hi = -1; for (let r = 0; r < rows; r++) { const c = (r * N + (N >> 1)) * 3; if (!where(P[c], P[c + 2], 30)) continue; for (let i = 0; i < N; i++) { const j = r * N + i; if (A[j * 4] <= 0 || !where(P[j * 3], P[j * 3 + 2], 0)) continue; A[j * 4] = A[j * 4] < 0.03 ? 0 : A[j * 4] * k; if (r < lo) lo = r; if (r > hi) hi = r; } }
+    if (hi >= lo) { if (q.updateRanges.length > 24) q.clearUpdateRanges(), q.addUpdateRange(0, rows * N * 4); else q.addUpdateRange(lo * N * 4, (hi - lo + 1) * N * 4); q.needsUpdate = true; }
+    let gone = 0; for (let i = 0; i < junk.count; i++) { junk.getMatrixAt(i, M); const e = M.elements; if (!e[0] && !e[1] && !e[2] || !where(e[12], e[14], 0) || Math.random() > 0.3) continue; junk.setMatrixAt(i, NIL); gone++; } if (gone) junk.instanceMatrix.needsUpdate = true; return hi >= lo ? 1 : 0;
+  }
   return {
-    mesh: m, junk, murk, get rows() { return rows; }, get bits() { return bits; },
+    heal, mesh: m, junk, murk, get rows() { return rows; }, get bits() { return bits; },
     update(S, dt, on) {
       fog.uLit.value = 1 - 0.45 * S.dark; if (scene.fog) { fog.uFog.value.copy(scene.fog.color); fog.uNear.value = scene.fog.near; fog.uFar.value = scene.fog.far; } muddy.uNow.value += dt; murk.visible = on && muddy.uNow.value - mudT < MUDDY; if (!on) return; if (S.stage !== 'down') { if (last) taper(); last = null; return; } if (S.force > 0.3) streak(S);
       if (last && Math.hypot(S.x - last.x, S.z - last.z) < STEP) return; const l = last ? Math.hypot(S.x - last.x, S.z - last.z) : 0, jump = !last || l > 30; if (jump && last === null && rows) row(S.x, S.z, S.head, 1, 1, 0, 0, true); else if (jump && rows) { row(last.x, last.z, head, 1, 1, 0, 0, true); row(S.x, S.z, S.head, 1, 1, 0, 0, true); }
