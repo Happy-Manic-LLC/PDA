@@ -16,7 +16,7 @@ import { rideOf } from './tune.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), rnd = (a = 1) => (Math.random() - 0.5) * 2 * a, TH = 0.16;
 const PAPER = ['#d9b98f', '#a9c4b4', '#d8a59b', '#b3b7d6', '#e0cf8c', '#c3a9c9'], WOOD = '#b98f5c', PLASTER = '#e9e2d4';
-const REACH = 3.1;                                         // how far (m) a bit of roof can be from the nearest standing wall
+const REACH0 = 3.1;                                         // how far (m) a bit of roof can be from the nearest standing wall
 
 // every collider a house needs, made with the rest of the world's (world.js calls this once per house)
 export function planHouse(o, box) {
@@ -27,8 +27,8 @@ export function planHouse(o, box) {
   o.chimney = { x: (o.x0 + o.x1) / 2 - w * 0.2, z: (o.z0 + o.z1) / 2 - d * 0.1 }; o.stack = { house: o, open: false, stack: true, x: o.chimney.x, z: o.chimney.z, push: 0, bend: 0 }; o.stack.run = o.stack; box(o.chimney.x, o.chimney.z, 0.5, 0.5, 0, 'wall', o.H + 3).bay = o.stack; Object.assign(o, { bays, runs, hurt: false, model: null });
 }
 
-// ---------------------------------------------------------------- the house in pieces
-function pieces(o) {
+// ---------------------------------------------------------------- a building in pieces: what they are made with (the garage is made with it too, garage.js)
+export function kit() {
   const P = [], N = [], C = [], list = [], col = new THREE.Color(); let cur = null;
   const begin = (kind, more) => { cur = { kind, a: P.length / 3, st: 0, t: 0, rag: Math.random(), ...more }; };
   const end = () => { cur.n = P.length / 3 - cur.a; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = cur.a * 3; i < P.length; i += 3) { x0 = Math.min(x0, P[i]); x1 = Math.max(x1, P[i]); y0 = Math.min(y0, P[i + 1]); y1 = Math.max(y1, P[i + 1]); z0 = Math.min(z0, P[i + 2]); z1 = Math.max(z1, P[i + 2]); } Object.assign(cur, { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, cz: (z0 + z1) / 2, hx: (x1 - x0) / 2, hy: (y1 - y0) / 2, hz: (z1 - z0) / 2 }); list.push(cur); const p = cur; cur = null; return p; };
@@ -36,6 +36,12 @@ function pieces(o) {
   const box = (w, h, d, hex, x, y, z) => { const X = w / 2, Y = h / 2, Z = d / 2, a = [x - X, y - Y, z - Z], b = [x + X, y - Y, z - Z], c = [x + X, y + Y, z - Z], e = [x - X, y + Y, z - Z], A = [x - X, y - Y, z + Z], B = [x + X, y - Y, z + Z], D = [x + X, y + Y, z + Z], E = [x - X, y + Y, z + Z];
     quad(A, B, D, E, [0, 0, 1], hex); quad(b, a, e, c, [0, 0, -1], hex); quad(B, b, c, D, [1, 0, 0], hex); quad(a, A, E, e, [-1, 0, 0], hex); quad(E, D, c, e, [0, 1, 0], hex); quad(a, b, B, A, [0, -1, 0], hex); };
   const one = (kind, more, w, h, d, hex, x, y, z) => { begin(kind, more); box(w, h, d, hex, x, y, z); return end(); };
+  const tri = (a, b, c, hex) => { const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2]; let n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]; const l = Math.hypot(...n) || 1; n = n.map((q) => q / l); col.set(hex); for (const p of [a, b, c]) { P.push(...p); N.push(...n); C.push(col.r, col.g, col.b); } };
+  return { P, N, C, list, begin, end, quad, box, one, tri, done: () => ({ P: new Float32Array(P), N: new Float32Array(N), C: new Float32Array(C), list }) };
+}
+// ---------------------------------------------------------------- the house in pieces
+function pieces(o) {
+  const { begin, end, quad, box, one, tri, done } = kit();
   const w = o.x1 - o.x0, d = o.z1 - o.z0, mx = (o.x0 + o.x1) / 2, mz = (o.z0 + o.z1) / 2, H = o.H, wall = o.brick ? '#95574a' : o.wall, paper = (x) => PAPER[(o.rooms.findIndex(([a, b]) => x >= a && x <= b + 0.01) + (o.i || 0) + 6) % 6];
 
   // ---- the walls: squares about two feet across, brick or board outside, wallpaper inside, studs between
@@ -46,6 +52,7 @@ function pieces(o) {
       const s = (i + 0.5) * cw, [x, z] = at(s, 0), [sx, sz] = size(cw, TH), y = (j + 0.5) * ch; box(sx, ch, sz, r.inner ? PLASTER : wall, x, y, z);
       const face = (out, hex, h0, h1, nx, nz) => { const [px, pz] = at(s, out), a = [px - dx * cw / 2, h0, pz - dz * cw / 2], b = [px + dx * cw / 2, h0, pz + dz * cw / 2], c = [b[0], h1, b[2]], e = [a[0], h1, a[2]]; (dx * nz - dz * nx > 0) ? quad(a, b, c, e, [nx, 0, nz], hex) : quad(b, a, e, c, [nx, 0, nz], hex); };
       if (o.brick && !r.inner) for (let q = 0.15; q < H; q += 0.16) if (q > y - ch / 2 && q <= y + ch / 2) face(TH / 2 + 0.005, '#7f493c', q - 0.006, q + 0.006, r.nx, r.nz);
+      if (r.nz && o.ours && !r.inner) for (const q of flakes(o)) { if (q.front !== r.nz > 0) continue; const u0 = Math.max(q.s0, x - cw / 2), u1 = Math.min(q.s1, x + cw / 2), v0 = Math.max(q.y0, y - ch / 2), v1 = Math.min(q.y1, y + ch / 2); if (u1 - u0 < 0.01 || v1 - v0 < 0.01) continue; const zz = z + r.nz * (TH / 2 + 0.018), A0 = [u0, v0, zz], B0 = [u1, v0, zz], C0 = [u1, v1, zz], D0 = [u0, v1, zz]; r.nz > 0 ? quad(A0, B0, C0, D0, [0, 0, 1], q.hex) : quad(B0, A0, D0, C0, [0, 0, -1], q.hex); }
       face(-TH / 2 - 0.004, paper(x - r.nx * 0.3), y - ch / 2, y + ch / 2, -r.nx, -r.nz); if (r.inner) face(TH / 2 + 0.004, paper(x + r.nx * 0.3), y - ch / 2, y + ch / 2, r.nx, r.nz);
     };
     for (let i = 0; i < cols; i++) {
@@ -67,7 +74,6 @@ function pieces(o) {
   const W2 = w / 2 + 0.35, D2 = d / 2 + 0.35, RH = Math.min(3, d * 0.38), nx = Math.round(W2 * 2 / 1.4), nz = Math.round(D2 * 2 / 1.45), base = H + 0.08;
   const F = [(x, z) => (D2 - (z - mz)) / D2, (x, z) => (D2 + (z - mz)) / D2, (x, z) => (W2 - (x - mx)) / D2, (x, z) => (W2 + (x - mx)) / D2], G = [[0, 1 / D2], [0, -1 / D2], [1 / D2, 0], [-1 / D2, 0]], y = (i, x, z) => base + Math.max(0, F[i](x, z)) * RH;
   const cut = (poly, f) => { const out = []; poly.forEach((p, i) => { const q = poly[(i + 1) % poly.length], a = f(p), b = f(q); if (a >= -1e-9) out.push(p); if ((a > 1e-9 && b < -1e-9) || (a < -1e-9 && b > 1e-9)) { const t = a / (a - b); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); } }); return out; };
-  const tri = (a, b, c, hex) => { const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2]; let n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]; const l = Math.hypot(...n) || 1; n = n.map((q) => q / l); col.set(hex); for (const p of [a, b, c]) { P.push(...p); N.push(...n); C.push(col.r, col.g, col.b); } };
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
     const x0 = mx - W2 + W2 * 2 * i / nx, x1 = mx - W2 + W2 * 2 * (i + 1) / nx, z0 = mz - D2 + D2 * 2 * j / nz, z1 = mz - D2 + D2 * 2 * (j + 1) / nz, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, stack = Math.abs(cx - o.chimney.x) < 0.75 && Math.abs(cz - o.chimney.z) < 0.75;
     one('ceil', { loft: true, keep: stack }, x1 - x0, 0.14, z1 - z0, '#f1eee6', cx, H + 0.02, cz);
@@ -76,6 +82,7 @@ function pieces(o) {
       v.forEach((p, q) => { const r = v[(q + 1) % v.length], edge = (Math.abs(p[0] - r[0]) < 1e-6 && (Math.abs(p[0] - x0) < 1e-6 || Math.abs(p[0] - x1) < 1e-6)) || (Math.abs(p[2] - r[2]) < 1e-6 && (Math.abs(p[2] - z0) < 1e-6 || Math.abs(p[2] - z1) < 1e-6)); if (edge) { tri(p, low(p), low(r), '#8a6a42'); tri(p, low(r), r, '#8a6a42'); } }); }
     end();
   }
+  { let open = false; const add = (...q) => { if (!open) { begin('beam', { loft: true, tin: true }); open = true; } box(...q); }; gutter(o, add, () => { if (open) { end(); open = false; } }); }
   // ---- beams across, up in the loft: nobody sees them until they are in the way
   for (let x = o.x0 + 1; x < o.x1 - 0.6; x += 2.1) for (const s of [-1, 1]) one('beam', { loft: true }, 0.2, 0.24, d / 2 - 0.3, '#a67c49', x, H + 0.2, mz + s * d / 4);
   // ---- what never moves: the floor
@@ -92,10 +99,22 @@ function pieces(o) {
     if (k === 2) { L('bed', c, mz - f * 1.4, (x, z) => { box(1.7, 0.35, 2.1, '#7a5432', x, 0.25, z); box(1.6, 0.25, 2.0, '#f4f1ea', x, 0.52, z); box(1.64, 0.1, 1.3, '#4f79b8', x, 0.65, z + f * 0.35); box(1.7, 1.0, 0.1, '#6a4527', x, 0.6, z - f * 1.05); }); L('dresser', c + 0.7, mz + f * 2.0, (x, z) => { box(1.3, 0.95, 0.5, '#946a3e', x, 0.52, z); for (const q of [0.35, 0.65]) box(1.1, 0.03, 0.52, '#5f4025', x, q, z); }); }
     if (k === 3) { L('table', c, mz + f * 1.2, (x, z) => { box(1.7, 0.07, 1, '#a87442', x, 0.78, z); for (const s of [-1, 1]) for (const q of [-1, 1]) box(0.08, 0.72, 0.08, '#8a5c32', x + s * 0.75, 0.4, z + q * 0.4); }); for (const s of [-1, 1]) L('chair', c + s * 1.2, mz + f * 1.2, (x, z) => { box(0.45, 0.06, 0.45, '#c08a50', x, 0.48, z); box(0.06, 0.95, 0.45, '#a87442', x + s * 0.2, 0.5, z); for (const q of [-1, 1]) box(0.05, 0.45, 0.05, '#a87442', x - s * 0.18, 0.25, z + q * 0.18); }); L('shelf', c, mz - f * 2.2, (x, z) => { box(1.6, 1.9, 0.35, '#7a5432', x, 1.0, z); for (let q = 0; q < 3; q++) for (let v = 0; v < 7; v++) box(0.12, 0.36, 0.05, ['#c43a2c', '#e8a11c', '#3a6fc0', '#efe8d8', '#5d8a2c'][(q * 3 + v) % 5], x - 0.6 + v * 0.2, 0.45 + q * 0.55, z + f * 0.19); }); }
   });
-  return { P: new Float32Array(P), N: new Float32Array(N), C: new Float32Array(C), list };
+  return done();
+}
+// our house has been painted once. What is left of the paint: strips a brick high, the same every time, more of it up under the eaves
+export function flakes(o) {
+  if (!o.ours || !o.brick) return []; if (o.paint) return o.paint; const l = o.paint = [], h = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); }, noise = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, s = u * u * (3 - 2 * u), t = v * v * (3 - 2 * v); return (h(i, j) * (1 - s) + h(i + 1, j) * s) * (1 - t) + (h(i, j + 1) * (1 - s) + h(i + 1, j + 1) * s) * t; };
+  for (const front of [true, false]) for (let k = 0; k < 17; k++) { const y0 = 0.262 + k * 0.16 - 0.04, y1 = Math.min(o.H - 0.02, y0 + 0.152); let s0 = null; for (let x = o.x0 + 0.02; ; x += 0.19) { const end = x > o.x1 - 0.2, on = !end && noise(x * 0.42 + (front ? 0 : 50), k * 0.3) * 0.68 + noise(x * 1.5, k * 0.75 + 9) * 0.32 + k * 0.011 > 0.47 + h(x, k) * 0.05; if (on && s0 === null) s0 = x; if (!on && s0 !== null) { l.push({ s0, s1: x, y0, y1, front, hex: h(k, s0) < 0.5 ? '#ddd5bd' : '#d5ccb2' }); s0 = null; } if (end) break; } }
+  return l;
+}
+// and its gutter, which let go at one end. each() = after every couple of metres of it
+export function gutter(o, box, each = () => {}) {
+  if (!o.ours || !o.brick) return; const z = o.z1 + 0.42, n = 118, a = o.x0 - 0.3, L = o.x1 - 0.25 - a, sag = (u) => (u < 0.52 ? 0.02 * Math.sin(u * 30) : 0.34 * Math.sin((u - 0.52) / 0.26 * Math.PI) * (u < 0.78 ? 1 : 0) + (u >= 0.78 ? 1.15 * ((u - 0.78) / 0.22) ** 1.7 : 0));
+  for (let k = 0; k < n; k++) { const u = (k + 0.5) / n, x = a + L * u, y = o.H + 0.02 - sag(u), out = z + (u > 0.78 ? (u - 0.78) * 1.3 : 0); box(L / n + 0.02, 0.05, 0.16, '#cfcabb', x, y - 0.05, out); box(L / n + 0.02, 0.13, 0.03, k % 9 === 4 ? '#8a6a4a' : '#e4dfd0', x, y, out + 0.08); if (k % 8 === 7 || k === n - 1) each(); }
+  for (const [y, dx] of [[2.45, 0], [1.85, 0.02], [1.25, 0.07]]) box(0.11, 0.62, 0.11, '#d8d3c4', o.x0 + 0.2 + dx, y, o.z1 + 0.12); each(); box(1.3, 0.11, 0.11, '#d8d3c4', o.x0 + 1.1, 0.09, o.z1 + 1.05); each();
 }
 // the parts world.js's own whole house uses too, so the swap cannot be seen
-export function windowBoxes(box, o, x, f, s, shutters) { const y = o.H * 0.55; box(1.35, 1.15, 0.08, '#f4f1ea', x, y, f + s * 0.03); box(1.15, 0.95, 0.1, '#3a5168', x, y, f + s * 0.05); box(0.05, 0.95, 0.12, '#f4f1ea', x, y, f + s * 0.06); if (shutters) for (const q of [-0.85, 0.85]) box(0.34, 1.2, 0.08, '#2b3a5c', x + q, y, f + s * 0.05); }
+export function windowBoxes(box, o, x, f, s, shutters) { const y = o.H * 0.55; box(1.35, 1.15, 0.08, '#f4f1ea', x, y, f + s * 0.03); box(1.15, 0.95, 0.1, '#3a5168', x, y, f + s * 0.05); box(0.05, 0.95, 0.12, '#f4f1ea', x, y, f + s * 0.06); if (shutters) for (const q of [-0.85, 0.85]) if (o.ours && x === o.windows[1] && q > 0) box(0.34, 1.2, 0.08, '#2b3a5c', x + 1.05, 0.62, f + s * 0.16); else box(0.34, 1.2, 0.08, '#2b3a5c', x + q, y, f + s * 0.05); }
 export function doorBoxes(box, x, f, s, slider) { if (slider) { box(2.2, 2.15, 0.08, '#f4f1ea', x, 1.08, f + s * 0.03); for (const q of [-0.5, 0.5]) box(0.9, 1.95, 0.1, '#3a5168', x + q, 1.05, f + s * 0.05); return; } box(1.0, 2.1, 0.1, '#f6f3ec', x, 1.05, f + s * 0.04); box(0.4, 0.5, 0.12, '#3a5168', x, 1.55, f + s * 0.05); }
 
 // ---------------------------------------------------------------- breaking them
@@ -106,10 +125,10 @@ export function buildHouses(scene, list, { T, d: you, mat, phone, on }) {
   const Q = new THREE.Quaternion(), A = new THREE.Vector3(), UP = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)], Y = UP[1], BITS = phone ? 45 : 130, FLYING = phone ? 150 : 320, SOLID = phone ? 190 : 340, CELL = 0.4; let time = 0, thump = 0, bonk = 0;
   const near = (o, m, v = d) => v.x > o.x0 - m && v.x < o.x1 + m && v.z > o.z0 - m && v.z < o.z1 + m, sst = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
   function make(o) {
-    if (o.model) return; const m = pieces(o), g = new THREE.BufferGeometry(), attr = (n, a) => { const b = new THREE.BufferAttribute(a, 3); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, b); return b; };
-    m.pos = attr('position', m.P.slice()); m.nor = attr('normal', m.N.slice()); attr('color', m.C); g.boundingSphere = new THREE.Sphere(new THREE.Vector3((o.x0 + o.x1) / 2, 2, (o.z0 + o.z1) / 2), Math.hypot(o.x1 - o.x0, o.z1 - o.z0) / 2 + 14); m.mesh = new THREE.Mesh(g, mat); m.mesh.castShadow = m.mesh.receiveShadow = true; scene.add(m.mesh); m.check = 0; m.roofs = m.list.filter((p) => p.kind === 'ceil').length; o.model = m; o.mesh.visible = false;
+    if (o.model) return; const m = (o.pieces || pieces)(o), g = new THREE.BufferGeometry(), attr = (n, a) => { const b = new THREE.BufferAttribute(a, 3); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, b); return b; };
+    m.pos = attr('position', m.P.slice()); m.nor = attr('normal', m.N.slice()); attr('color', m.C); g.boundingSphere = new THREE.Sphere(new THREE.Vector3((o.x0 + o.x1) / 2, o.H * 0.7, (o.z0 + o.z1) / 2), Math.hypot(o.x1 - o.x0, o.z1 - o.z0) / 2 + 14); m.mesh = new THREE.Mesh(g, mat); m.mesh.castShadow = m.mesh.receiveShadow = true; scene.add(m.mesh); m.check = 0; m.roofs = m.list.filter((p) => p.kind === 'ceil').length; o.model = m; o.mesh.visible = false;
     m.lofts = m.list.filter((p) => p.loft); for (const b of [...o.bays, o.stack]) b.list = []; for (const p of m.list) { p.q = new THREE.Quaternion(); p.mass = clamp(p.hx * p.hy * p.hz * 9, 0.05, 3); p.bay?.list.push(p); } m.outer = o.bays.filter((b) => !b.inner && !b.solid); m.piles = m.list.filter((p) => p.pile);
-    m.wins = m.list.filter((p) => p.kind === 'window' || p.kind === 'door'); m.x0 = o.x0 - 8; m.z0 = o.z0 - 8; m.w = Math.ceil((o.x1 - o.x0 + 16) / CELL); m.h = Math.ceil((o.z1 - o.z0 + 16) / CELL); m.F = new Float32Array(m.w * m.h); clear(m);
+    m.wins = m.list.filter((p) => p.kind === 'window' || p.kind === 'door'); m.x0 = o.x0 - 8; m.z0 = o.z0 - 8; m.w = Math.ceil((o.x1 - o.x0 + 16) / CELL); m.h = Math.ceil((o.z1 - o.z0 + 16) / CELL); m.F = new Float32Array(m.w * m.h); clear(m); dress(o);
   }
   const clear = (m) => { m.live = []; m.solid = []; m.bits = []; m.sag = []; m.fall = []; m.dirty = m.stale = false; m.staleAt = 0; m.a0 = 1e9; m.a1 = -1; m.F.fill(0); };
 
@@ -123,6 +142,11 @@ export function buildHouses(scene, list, { T, d: you, mat, phone, on }) {
   const flush = (M) => { if (M.a1 < 0) return; for (const b of [M.pos, M.nor]) { let s = M.a0 * 3, e = M.a1 * 3; for (const r of b.updateRanges) { s = Math.min(s, r.start); e = Math.max(e, r.start + r.count); } b.clearUpdateRanges(); b.addUpdateRange(s, e - s); b.needsUpdate = true; } M.a0 = 1e9; M.a1 = -1; };          // (what moved while nobody was looking is still owed: three.js clears the ranges when it has drawn them)
   const place = (p) => { if (!p.set) { p.set = true; p.x = p.cx; p.y = p.cy; p.z = p.cz; p.q.identity(); } return p; };
   const hide = (M, p) => { place(p); p.st = 4; p.solid = false; p.y = -6; write(M, p, 0, 0); };
+
+  // a building with more than one set of parts (the garage: its door whole, and what is left of it): only the ones it has now are there
+  const dress = (o) => { const M = o.model; if (!o.shows || !M) return; for (const p of M.list) if (p.when && !o.shows(p)) hide(M, p); flush(M); };
+  // show some of them after all, and let them fly: fn says how fast, or false for not this one
+  function let2(o, which, fn, spin = 7) { make(o); const M = o.model; for (const p of M.list) { if (!which(p)) continue; p.st = p.set = 0; const v = fn(p); if (v) { p.st = 0; loose(o, p, v[0], v[1], v[2], v[3] ?? spin); } else { place(p); p.st = 0; p.solid = false; p.x = p.cx; p.y = p.cy; p.z = p.cz; p.q.identity(); write(M, p); } } M.dirty = false; }
 
   // a piece comes loose: from now on it has a place, a turn and a speed of its own
   function loose(o, p, vx, vy, vz, spin) {
@@ -160,7 +184,7 @@ export function buildHouses(scene, list, { T, d: you, mat, phone, on }) {
     const burst = (p, k) => { if (slow) { const u = 0.5 + Math.random() * 0.9; loose(o, p, fx * u * (0.5 + p.cy * 0.7) + rnd(0.5), 0.3 + Math.random() * 0.8, fz * u * (0.5 + p.cy * 0.7) + rnd(0.5), 2.2); } else { hit(o, p, k * (0.55 + 0.55 * e)); if (e > 0.6) { p.vx += rnd(5 * e); p.vz += rnd(5 * e); p.vy += Math.random() * 3.5 * e; } } };
     for (const p of b.list) { if (p.st) continue; if (b.stack) { if (p.small || p.order < 4) burst(p, 1.2); else later(M, p, 0.05 + p.order * 0.06); continue; } if (p.cy - p.hy < s.y + 3.4 && Math.random() < (slow ? 0.86 : 0.95)) burst(p, 1); }
     for (const p of M.wins) if (!p.st && Math.hypot(p.cx - b.x, p.cz - b.z) < 0.85 + p.hx * 0.35) { burst(p, 0.9); glass ||= p.glass; }
-    if (!b.stack) for (const p of M.list) if (p.st === 0 && p.kind === 'wall' && !p.low && !p.bay.solid && p.rag < 0.3 + 0.25 * e && Math.hypot(p.cx - b.x, p.cz - b.z) < 1.15) burst(p, 0.5);          // (a ragged edge)
+    if (!b.stack) for (const p of M.list) if (p.st === 0 && p.kind === 'wall' && !p.low && p.bay && !p.bay.solid && p.rag < 0.3 + 0.25 * e && Math.hypot(p.cx - b.x, p.cz - b.z) < 1.15) burst(p, 0.5);          // (a ragged edge)
     if (s.tank) { if (!b.inner) { s.pv += 0.1 + rnd(0.05); s.rv += rnd(0.12); } } else if (!b.inner) s.pv += 0.1 + 0.42 * Math.sin(Math.PI * clamp(e * 0.9 + 0.08)) + rnd(0.08); if (!s.tank) s.rv += rnd(b.inner ? 0.1 : 0.28);                                   // (the nose goes up over what it knocks down)
     on.wall({ house: o, x: b.x, z: b.z, v: Math.max(2, vn), e, slow, inner: b.inner, brick: (!!o.brick && !b.inner) || !!b.stack, glass, vx: s.vx, vz: s.vz }); M.dirty = true;
     if (!b.inner && !b.stack) { if (!o.said) { o.said = 1; on.house(o, 'in'); } else if (inside && o.said === 1 && o.enter && Math.hypot(b.x - o.enter.x, b.z - o.enter.z) > 5) { o.said = 2; on.house(o, 'through'); } if (!inside) o.enter = { x: b.x, z: b.z }; }
@@ -229,6 +253,7 @@ export function buildHouses(scene, list, { T, d: you, mat, phone, on }) {
       if (p.fixed || p.st === 1 || p.st > 2) continue; const at = p.st || p.set ? p : { x: p.cx, y: p.cy, z: p.cz }, dx = at.x - d.x, dz = at.z - d.z, along = dx * s + dz * c, over = dx * c - dz * s; if (Math.abs(along) > HL + 2.6 || Math.abs(over) > HW + 1.2) continue;
       if (p.st === 0) { if (!(can || p.kind === 'thing') || (p.keep && !o.stack.open) || p.bay?.solid || (p.bay && !p.bay.open && !p.loft && d.y < o.H)) continue;
         // the roof over it goes too, however high, a little ahead and well behind: or you would see nothing but shingles
+        if (o.metal && (p.loft ? p.cy - p.hy > d.y + 4.4 : p.when && !p.st && p.cy - p.hy > d.y + 4.7)) continue;
         if (p.loft) { if (along < HL + 0.7 + p.rag * 0.8 && along > -HL - 2.4 && Math.abs(over) < HW + p.rag * 0.95 && p.cy + p.hy > d.y + 0.25) { const q = clamp(d.speed / 9); hit(o, p, 0.75); p.vy *= 0.25 + 0.75 * q; if (p.kind === 'roof') p.vy += (1.5 + Math.random() * 2.5) * q; n++; tops++; } continue; }
         const rx = Math.min(0.5, p.hx), rz = Math.min(0.5, p.hz); if (Math.abs(along) < HL + (p.kind === 'thing' ? rz : 0.15) && Math.abs(over) < HW + (p.kind === 'thing' ? rx : 0.1) && p.cy - p.hy < top && p.cy + p.hy > d.y + 0.25) { if (p.kind === 'thing' && !big && d.speed < 1.5) continue; hit(o, p, p.kind === 'thing' ? 1 : 0.6); n++; if (p.kind === 'thing') { on.thing(p, d.speed); const k = tank ? 0.998 : 1 - Math.min(0.12, 0.05 * p.mass * T.truck.debrisWeight); d.vx *= k; d.vz *= k; } } }
       // on the floor already. The bits scatter; a square of wall may still fly if you are quick; the rest you have to climb
@@ -241,15 +266,15 @@ export function buildHouses(scene, list, { T, d: you, mat, phone, on }) {
   // ---------------------------------------------------------------- the roof: it hangs where nothing holds it, then it comes down
   const later = (M, p, t) => { if (!p.fall) { p.fall = time + t; M.fall.push(p); } }, droop = (M, p, by) => { if (p.st || by <= (p.droop || 0)) return; if (!p.droop) { p.sg = 0; M.sag.push(p); } p.droop = by; };
   function hold(o) {
-    const M = o.model, up = o.bays.filter((b) => !b.open); if (!o.stack.open) up.push({ x: o.chimney.x, z: o.chimney.z, near: 1.5 }); let n = 0;
-    if (!o.falling && M.outer.filter((b) => b.open).length > M.outer.length * 0.24 - (o.stack.open ? 1 : 0)) return collapse(o);
+    const M = o.model, up = o.bays.filter((b) => !b.open); if (!o.stack.open) up.push({ x: o.chimney.x, z: o.chimney.z, near: 1.5 }); const REACH = o.reach || REACH0; let n = 0;
+    if (!o.falling && M.outer.filter((b) => b.open).length > M.outer.length * (o.fall || 0.24) - (o.stack.open && !o.metal ? 1 : 0)) return collapse(o);
     for (const p of M.list) if (p.loft && p.st === 0 && !p.fall && !(p.keep && !o.stack.open)) { let m = 99; for (const b of up) m = Math.min(m, Math.hypot(p.cx - b.x, p.cz - b.z) - (b.near ? b.near - REACH : 0)); if (m > REACH) { droop(M, p, 0.25 + p.rag * 0.3); later(M, p, 0.45 + Math.random() * 0.9); n++; } else if (m > REACH * 0.62) droop(M, p, (m / REACH - 0.6) * 0.8); }
-    for (const p of M.list) if (p.st === 0 && p.bay?.open && !p.low && p.kind === 'wall' && Math.random() < 0.5) later(M, p, Math.random() * 1.2); if (n > 3) on.creak(1);
+    for (const p of M.list) if (p.st === 0 && p.bay?.open && !p.low && !p.hang && p.kind === 'wall' && Math.random() < 0.5) later(M, p, Math.random() * 1.2); if (n > 3) on.creak(1);
   }
   // too much of the wall is gone: the lot groans, sags, and falls in from where you are outwards
   function collapse(o) {
     const M = o.model; o.falling = true; on.collapse(o, 0); M.boom = time + 0.85;
-    for (const p of M.list) { if (p.st || p.fixed) continue; const l = Math.hypot(p.cx - d.x, p.cz - d.z); if (p.loft) { droop(M, p, 0.35 + p.rag * 0.35); later(M, p, 0.8 + l * 0.07 + Math.random() * 0.3); } else if (p.kind === 'wall' && !p.low && !p.bay.solid && Math.random() < 0.55) later(M, p, 1 + l * 0.08 + Math.random() * 0.5); }
+    for (const p of M.list) { if (p.st || p.fixed) continue; const l = Math.hypot(p.cx - d.x, p.cz - d.z); if (p.loft) { droop(M, p, 0.35 + p.rag * 0.35); later(M, p, 0.8 + l * 0.07 + Math.random() * 0.3); } else if (p.kind === 'wall' && !p.low && !p.bay?.solid && Math.random() < 0.55) later(M, p, 1 + l * 0.08 + Math.random() * 0.5); }
   }
   function sagging(M, dt) {
     for (let i = M.sag.length - 1; i >= 0; i--) { const p = M.sag[i]; if (p.st) { M.sag.splice(i, 1); p.droop = 0; continue; } const k = p.droop - p.sg; if (k < 0.004) { if (!p.fall) { M.sag.splice(i, 1); } continue; } p.sg += k * Math.min(1, dt * 2.6); place(p); p.y = p.cy - p.sg; p.q.setFromAxisAngle(A.set(p.rag - 0.5, 0, 0.5 - ((p.rag * 7) % 1)).normalize(), p.sg * 0.35); write(M, p); }
@@ -277,8 +302,8 @@ export function buildHouses(scene, list, { T, d: you, mat, phone, on }) {
   // ---------------------------------------------------------------- shells and bullets (tankgun.js)
   // how high the roof is over a point; -99 = there is none, or none left
   function roof(o, x, z) {
-    const w = o.x1 - o.x0, dd = o.z1 - o.z0, W2 = w / 2 + 0.35, D2 = dd / 2 + 0.35, lx = Math.abs(x - (o.x0 + o.x1) / 2), lz = Math.abs(z - (o.z0 + o.z1) / 2); if (lx > W2 || lz > D2) return -99;
-    if (o.hurt && o.model && !o.model.lofts.some((p) => p.st === 0 && Math.abs(p.cx - x) < p.hx + 0.1 && Math.abs(p.cz - z) < p.hz + 0.1)) return -99; return o.H + 0.1 + Math.min(D2 - lz, W2 - lx) / D2 * Math.min(3, dd * 0.38);
+    const w = o.x1 - o.x0, dd = o.z1 - o.z0, W2 = w / 2 + 0.35, D2 = dd / 2 + 0.35, lx = Math.abs(x - (o.x0 + o.x1) / 2), lz = Math.abs(z - (o.z0 + o.z1) / 2); if (lx > W2 || lz > D2) return -99; if (o.cover && !o.hurt) return o.cover(x, z);
+    if (o.hurt && o.model && !o.model.lofts.some((p) => p.st === 0 && Math.abs(p.cx - x) < p.hx + 0.1 && Math.abs(p.cz - z) < p.hz + 0.1)) return -99; if (o.cover) return o.cover(x, z); return o.H + 0.1 + Math.min(D2 - lz, W2 - lx) / D2 * Math.min(3, dd * 0.38);
   }
   // one goes off at x, y, z, having come along (nx, nz): everything within R comes apart at once, walls, roof, rooms and all
   function blast(x, y, z, R, nx, nz, power, s) {
@@ -334,12 +359,13 @@ export function buildHouses(scene, list, { T, d: you, mat, phone, on }) {
   }
   // every house whole again. true = you were standing in one of them
   // (where: only the houses at a place it says yes to, and those put themselves together over half a second, piece by piece: rebuild.js)
-  const mending = [], mends = (dt) => { for (let i = mending.length; i--;) { const q = mending[i], m = q.o.model; q.t += dt; const k = Math.min(1, q.t / 0.55); if (!m || q.o.hurt) { mending.splice(i, 1); continue; } const a = m.pos.array, P = m.P, b = k - 1, e = 1 + 2.2 * b * b * b + 1.2 * b * b; if (k >= 1) { a.set(P); mending.splice(i, 1); } else for (let j = 0; j < a.length; j++) a[j] = q.from[j] + (P[j] - q.from[j]) * e; m.pos.clearUpdateRanges(); m.pos.addUpdateRange(0, a.length); m.pos.needsUpdate = true; } };
+  const mending = [], mends = (dt) => { for (let i = mending.length; i--;) { const q = mending[i], m = q.o.model; q.t += dt; const k = Math.min(1, q.t / 0.55); if (!m || q.o.hurt) { mending.splice(i, 1); continue; } const a = m.pos.array, b = k - 1, e = 1 + 2.2 * b * b * b + 1.2 * b * b; if (k >= 1) { a.set(q.to); mending.splice(i, 1); } else for (let j = 0; j < a.length; j++) a[j] = q.from[j] + (q.to[j] - q.from[j]) * e; m.pos.clearUpdateRanges(); m.pos.addUpdateRange(0, a.length); m.pos.needsUpdate = true; } };
   // one pane, by whatever was thrown at it (a delivery, usually): x = the window, z = the wall it is in
   function pane(o, x, z) { make(o); const M = o.model; for (const p of M.wins) if (!p.st && Math.abs(p.cx - x) < 0.9 && Math.abs(p.cz - z) < 0.6) { loose(o, p, rnd(0.5), 0.4, -o.side * 2.2, 3); if (p.glass) on.glass(p.cx, p.cy, p.cz, 0, -o.side); } o.hurt = M.dirty = true; }
   function restore(where) {
-    let inside = false; if (!where) { X = null; by.length = 0; kept.clear(); mending.length = 0; } for (const o of list) { if (!o.hurt || (where && !where((o.x0 + o.x1) / 2, (o.z0 + o.z1) / 2))) continue; if (where) { X = null; by.length = 0; if (o.model) mending.push({ o, t: 0, from: o.model.pos.array.slice() }); } inside ||= near(o, 1.8); for (const b of [...o.bays, o.stack]) { b.open = false; b.push = b.bend = 0; } o.hurt = o.falling = false; o.said = o.gone = o.torn = 0; o.enter = o.by = null; const m = o.model; if (!m) continue; clear(m); m.boom = 0; m.pos.array.set(m.P); m.nor.array.set(m.N); for (const b of [m.pos, m.nor]) { b.clearUpdateRanges(); b.addUpdateRange(0, b.array.length); b.needsUpdate = true; } for (const p of m.list) { p.st = p.fall = p.droop = p.dug = p.hits = 0; p.set = p.solid = p.moved = false; if (p.pile) p.n = 0; } }
+    let inside = false; if (!where) { X = null; by.length = 0; kept.clear(); mending.length = 0; } for (const o of list) { if (!o.hurt || (where && !where((o.x0 + o.x1) / 2, (o.z0 + o.z1) / 2))) continue; if (where) { X = null; by.length = 0; if (o.model) mending.push({ o, t: 0, from: o.model.pos.array.slice(), to: o.model.P }); } inside ||= o.metal ? near(o, 2.2) && !near(o, -2.2) : near(o, 1.8); for (const b of [...o.bays, o.stack]) { b.open = false; b.push = b.bend = 0; } o.hurt = o.falling = false; o.said = o.gone = o.torn = 0; o.enter = o.by = null; const m = o.model; if (!m) continue; clear(m); m.boom = 0; m.pos.array.set(m.P); m.nor.array.set(m.N); for (const b of [m.pos, m.nor]) { b.clearUpdateRanges(); b.addUpdateRange(0, b.array.length); b.needsUpdate = true; } for (const p of m.list) { p.st = p.fall = p.droop = p.dug = p.hits = 0; p.set = p.solid = p.moved = false; if (p.pile) p.n = 0; } if (o.shows) { dress(o); if (where) mending.at(-1).to = m.pos.array.slice(); } }
     return inside;
   }
-  return { list, use, pane, blast, shot, roof, breach, tear, mends, set wind(f) { gust = f; }, update, restore, make, collapse(o) { make(o); o.hurt = true; collapse(o); }, rubble, get crossing() { return X; }, get near() { return by; }, get flying() { return list.reduce((n, o) => n + (o.model ? o.model.live.length : 0), 0); }, get solid() { return list.reduce((n, o) => n + (o.model ? o.model.solid.length : 0), 0); } };
+  for (const o of list) if (o.metal) make(o);
+  return { list, use, let2, dress(o) { if (o.model) { o.hurt = true; restore((x, z) => x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1); mending.length = 0; o.model.pos.array.set(o.model.P); dress(o); } }, pane, blast, shot, roof, breach, tear, mends, set wind(f) { gust = f; }, update, restore, make, collapse(o) { make(o); o.hurt = true; collapse(o); }, rubble, get crossing() { return X; }, get near() { return by; }, get flying() { return list.reduce((n, o) => n + (o.model ? o.model.live.length : 0), 0); }, get solid() { return list.reduce((n, o) => n + (o.model ? o.model.solid.length : 0), 0); } };
 }

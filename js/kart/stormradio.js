@@ -3,6 +3,7 @@
 // way, it has lifted, there is another one. One short line each, never two within GAP seconds, and never while the tornado is within HUSH metres of you.
 // Something it could not say in time it does not say later: old news is nagging. RADIO in the menu switches all of it off.
 import { prefs } from './prefs.js';
+import { game } from './store.js';
 
 const GAP = 30, HUSH = 100, $ = (id) => document.getElementById(id), any = (l) => (l?.length ? l[(Math.random() * l.length) | 0] : null);
 // how long each kind of news stays news (seconds), and which goes first when there are two
@@ -14,7 +15,7 @@ export function buildStormRadio({ d, S, storm, words = {}, voice }) {
   // something has happened
   function news(key, fill = {}) { if (!prefs.radio) return; if (s.next && FIRST[s.next.key] > FIRST[key] && s.next.t < STALE[s.next.key]) return; s.next = { key, fill, t: 0 }; }
   const near = () => (S.stage === 'down' || S.stage === 'rope') && S.near < HUSH;
-  function speak({ key, fill }) { let l = any(words.radio?.[key]); if (!l) return; for (const k in fill) l = l.replace(`{${k}}`, fill[k]); if (key === 'warning') { voice.tone(); s.wait = 1.9; } else s.wait = 0; s.line = l; s.left = s.wait + 2.6 + l.length * 0.05; s.since = 0; s.said.push([Math.round(s.t), key, S.stage === 'down' ? Math.round(S.near) : null, l]); if (s.said.length > 40) s.said.shift(); }
+  function speak({ key, fill }) { let l = any(words.radio?.[key]?.filter((q) => !game.truck || !/BOTTLE CAP/.test(q))); if (!l) return; for (const k in fill) l = l.replace(`{${k}}`, fill[k]); if (key === 'warning') { voice.tone(); s.wait = 1.9; } else s.wait = 0; s.line = l; s.left = s.wait + 2.6 + l.length * 0.05; s.since = 0; s.said.push([Math.round(s.t), key, S.stage === 'down' ? Math.round(S.near) : null, l]); if (s.said.length > 40) s.said.shift(); }
   // is it coming over here? Where it means to be over the next half a minute, against where you are
   function coming(dt) {
     s.cool -= dt; s.look -= dt; if (S.stage !== 'down' || s.look > 0) return; s.look = 1; if (S.near < HUSH + 20 || S.near > 520) { s.sure = 0; return; }

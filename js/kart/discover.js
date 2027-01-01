@@ -8,11 +8,13 @@ import { bigAt } from './bighill.js';
 import { inArena, front, middle, AT } from './bowl.js';
 import { near } from './roads.js';
 
+import { drop, onSwitch, read, write } from './store.js';
+
 const KEY = 'pda.kart.found', smooth = (t) => t * t * (3 - 2 * t);
 export function buildDiscover({ d, heightAt, view, fireworks: F, words, free, on }) {
-  let found = false; try { found = localStorage.getItem(KEY) === '1'; } catch { /* private mode */ }
+  let found = false; const load = onSwitch(() => { found = read(KEY) === '1'; }); load();
   const s = { t: 0, live: false, next: 4, slow: 1, from: new THREE.Vector3(), at0: new THREE.Vector3() }, eye = new THREE.Vector3(), look = new THREE.Vector3(), LEN = 4.6, f = new THREE.Vector3();
-  const mark = (v) => { found = v; try { v ? localStorage.setItem(KEY, '1') : localStorage.removeItem(KEY); } catch { /* private mode */ } };
+  const mark = (v) => { found = v; try { v ? write(KEY, '1') : drop(KEY); } catch { /* private mode */ } };
   const volley = (n) => { for (let i = 0; i < n; i++) F.rocket(front.x + 10 + Math.random() * 60, AT.y + 58 + Math.random() * 30, middle.z + (Math.random() - 0.5) * 110, ['ball', 'willow', 'ring', 'ball'][i % 4], F.COLORS[i % F.COLORS.length], { x: -0.8, z: 0.6 }, { wait: 0.25 + i * 0.3 + Math.random() * 0.2, climb: 0.5, big: 4.4 }); };
   function stop(cut) { if (!s.live) return; s.live = false; document.body.classList.remove('showing'); view.back(cut); }
   return {

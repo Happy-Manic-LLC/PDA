@@ -6,14 +6,14 @@ const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), sst = (a, b, x) 
 const inR = (r, x, z, m = 0) => x > r.x0 - m && x < r.x1 + m && z > r.z0 - m && z < r.z1 + m, outR = (r, x, z) => Math.hypot(Math.max(r.x0 - x, 0, x - r.x1), Math.max(r.z0 - z, 0, z - r.z1));
 
 // ---------------------------------------------------------------- the bakery, and the weddings
-export const BAKERY = { lot: { x0: -189, x1: -163, z0: 75, z1: 96.6 }, pad: { x0: -186, x1: -164, z0: 86.4, z1: 97 }, pick: { x: -175, z: 91.4 }, sign: { x: -184.6, z: 94 },
-  house: { x0: -180, x1: -167, z0: 76.6, z1: 85, wall: '#f6c9d6', H: 3, roof: '#7c4a63', side: 1, door: -170.4, windows: [-177.6, -174], back: [-176], backDoor: -170, shop: true, cake: true } };
+export const BAKERY = { lot: { x0: -189, x1: -163, z0: 87.3, z1: 108.7 }, pad: { x0: -186, x1: -164, z0: 98.7, z1: 108.7 }, pick: { x: -175, z: 103.4 }, sign: { x: -184.6, z: 106 },
+  house: { x0: -180, x1: -167, z0: 88.9, z1: 97.3, wall: '#f6c9d6', H: 3, roof: '#7c4a63', side: 1, door: -170.4, windows: [-177.6, -174], back: [-176], backDoor: -170, shop: true, cake: true } };
 // a wedding: the table stands across, `s` = the way you back up to it (+1: your tail points to +z). Then the chairs, and the arch at the far end
-export const WEDDINGS = [{ id: 'yard', name: 'A BACK YARD WEDDING, BACK STREET', x: 147.6, z: 114.5, s: 1, rows: 4, far: 17 }, { id: 'farm', name: 'A WEDDING AT THE FARM', x: -289, z: 47, s: 1, rows: 4, far: 17 }];
+export const WEDDINGS = [{ id: 'yard', name: 'A BACK YARD WEDDING, BACK STREET', x: 147.6, z: 132.4, s: 1, rows: 4, far: 17 }, { id: 'farm', name: 'A WEDDING AT THE FARM', x: -289, z: 47, s: 1, rows: 4, far: 17 }];
 
 // ---------------------------------------------------------------- MOSTLY GONE
-export const YARD = { x0: -157.4, x1: -143.4, z0: 76, z1: 91, pick: { x: -149.6, z: 87 }, hut: { x: -151.4, z: 79.2 } };
-export const SITES = { shed: { x: -136, z: 126, r: 7, name: 'A BACK YARD, BACK STREET', x0: -142.5, x1: -129.5, z0: 119.5, z1: 133 }, pool: { x: -151.6, z: 121.5, r: 8, name: 'THE YARD WITH THE POOL', x0: -159, x1: -144, z0: 113, z1: 131 }, garage: { x: -49.6, z: 117, r: 8, name: 'THE HOUSE WITH TWO GARAGE DOORS', x0: -65, x1: -45, z0: 111, z1: 123 }, duplex: { x: 36, z: 117.5, r: 11, name: 'THE DUPLEX, BACK STREET', x0: 26, x1: 46, z0: 110, z1: 125 } };
+export const YARD = { x0: -157.4, x1: -143.4, z0: 81.4, z1: 96.4, pick: { x: -149.6, z: 92.4 }, hut: { x: -151.4, z: 84.6 } };
+export const SITES = { shed: { x: -136, z: 143.4, r: 7, name: 'A BACK YARD, BACK STREET', x0: -142.5, x1: -129.5, z0: 136.9, z1: 150.4 }, pool: { x: -151.6, z: 138.9, r: 8, name: 'THE YARD WITH THE POOL', x0: -159, x1: -144, z0: 130.4, z1: 148.4 }, garage: { x: -49.6, z: 134.4, r: 8, name: 'THE HOUSE WITH TWO GARAGE DOORS', x0: -65, x1: -45, z0: 128.4, z1: 140.4 }, duplex: { x: 36, z: 134.9, r: 11, name: 'THE DUPLEX, BACK STREET', x0: 26, x1: 46, z0: 127.4, z1: 142.4 } };
 
 // ---------------------------------------------------------------- WE LAUNCH BOATS: a gravel lot south of the lake, a hump, and a concrete ramp down into it
 export const LOT = { x0: 209, x1: 253, z0: 171, z1: 200, y: 0.15 }, RAMP = { x: 230, half: 3.7, top: 166.6, foot: 176, end: 149.4, crest: 1.0, slope: 0.235 };

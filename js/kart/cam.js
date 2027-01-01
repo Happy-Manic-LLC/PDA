@@ -3,6 +3,8 @@
 // Both lean a little into turns, open up with speed, and jolt on hard landings.
 import * as THREE from 'three';
 import { rideOf } from './tune.js';
+import { see } from './seethrough.js';
+import { clear as roomFor, room } from './garageplan.js';
 import { collide, heightAt } from './world.js';
 import { BR, onBridge, rampH } from './raceway.js';
 
@@ -11,7 +13,7 @@ const turn = (a, b, t) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d 
 
 export function buildCam(T, canopyFade) {
   const cam = new THREE.PerspectiveCamera(60, 1, 0.06, 340);
-  const c = { mode: 'A', show: null, yaw: 0, pitch: 0, x: 0, y: 0, z: 0, fixed: null, sway: 0, roll: 0, bank: 0, fast: 0, jolt: 0, joltV: 0, shake: 0, boost: 0, blend: 1, look: 0, aim: null, gun: null, back: false, over: null, lift: 0, seat: null, hold: 0, turnV: 0 };          // (seat = puts the eye where the driver's is, in the trucks; hold = a donut: the chase camera keeps looking the way it was)
+  const c = { mode: 'A', show: null, yaw: 0, pitch: 0, x: 0, y: 0, z: 0, fixed: null, sway: 0, roll: 0, bank: 0, fast: 0, jolt: 0, joltV: 0, shake: 0, boost: 0, blend: 1, look: 0, aim: null, gun: null, back: false, over: null, lift: 0, seat: null, hold: 0, turnV: 0, shut: 1 };          // (seat = puts the eye where the driver's is, in the trucks; hold = a donut: the chase camera keeps looking the way it was)
            // (back: you are holding the look-back button; look = how far round the camera has got)
   const eye = new THREE.Vector3(), at = new THREE.Vector3(), up = new THREE.Vector3(), eye0 = new THREE.Vector3(), fov0 = { v: 60 }, q0 = new THREE.Quaternion(), hits = [];
   let near = 1, time = 0, high = 0, hb = 7;
@@ -58,6 +60,8 @@ export function buildCam(T, canopyFade) {
       const o = c.over, l = o ? Math.hypot(o.x - eye.x, o.z - eye.z) : 99, up1 = l < 7.5 ? Math.max(0, o.y + 5.5 - eye.y) * (1 - Math.max(0, l - 4.4) / 3.1) : 0; c.lift += (up1 - c.lift) * ease(up1 > c.lift ? 9 : 2.5, dt); eye.y += c.lift;
       // under THE BOTTLENECK's bridge: it ducks below the beams as you do, and comes up again beyond the railing
       { const { s, q } = onBridge(eye.x, eye.z), deck = Math.abs(s - BR.sx) < BR.half + 3 && Math.abs(q) < BR.hw + 11 ? rampH(s) : 0; if (deck > c.y + 2.5) { const w = clamp((BR.hw + 11 - Math.abs(q)) / 9.5, 0, 1) * clamp((BR.half + 3 - Math.abs(s - BR.sx)) / 3, 0, 1), roof = Math.max(heightAt(eye.x, eye.z) + 0.9, deck - 1.5); eye.y -= Math.max(0, eye.y - roof) * w * w * (3 - 2 * w); } }
+      // our garage: not through its walls or its roof, from either side of them. The doorway is a hole
+      { const y0 = c.y + mid, f = room.within(c.x, c.z, 16) ? roomFor(c.x, y0, c.z, eye.x, eye.y, eye.z) : 1; c.shut += (f - c.shut) * (f < c.shut ? 1 : ease(4, dt)); if (c.shut < 0.995) { eye.x = c.x + (eye.x - c.x) * c.shut; eye.y = y0 + (eye.y - y0) * c.shut; eye.z = c.z + (eye.z - c.z) * c.shut; } }
       const look = (big ? 3 + c.fast * 3 : 1.5 + c.fast * 1.2) * (1 - orb.k); at.set(c.x + fx * look, c.y + (big ? 1.95 : 0.42) + jy * 0.6, c.z + fz * look); up.set(0, 1, 0);
       // backing a trailer up: from high above, a little behind the far end of it, so you can see where it is going
       if (c.high) hb = c.high.back; high += ((c.high && orb.k < 0.5 ? 1 : 0) - high) * ease(c.high ? 3.2 : 2.6, dt); if (high < 0.002) high = 0; if (high) { const k = high * high * (3 - 2 * high), sx = Math.sin(d.yaw), sz = Math.cos(d.yaw), up1 = tall ? 19 : 16.5; eye.x = lerp(eye.x, c.x - sx * (hb + 6), k); eye.y = lerp(eye.y, Math.max(heightAt(c.x, c.z), c.y) + up1, k); eye.z = lerp(eye.z, c.z - sz * (hb + 6), k); at.x = lerp(at.x, c.x - sx * (hb - 1.6), k); at.y = lerp(at.y, c.y, k); at.z = lerp(at.z, c.z - sz * (hb - 1.6), k); }
@@ -92,14 +96,18 @@ export function buildCam(T, canopyFade) {
     // the camcorder (stormcam.js): out of the window, pointed where you point it
     if (c.film) { const f = c.film, k = Math.cos(f.pitch); cam.position.copy(f.eye); cam.up.set(0, 1, 0); cam.lookAt(f.eye.x + Math.sin(f.yaw) * k, f.eye.y + Math.sin(f.pitch), f.eye.z + Math.cos(f.yaw) * k); cam.rotateZ(f.roll); cam.fov = f.fov * (tall ? 1.35 : 1); }
     if (c.fixed) { const f = c.fixed; f.t = (f.t || 0) + dt; cam.position.set(f.eye[0] + f.t * f.move[0], f.eye[1] + f.t * f.move[1], f.eye[2] + f.t * f.move[2]); cam.up.set(0, 1, 0); cam.lookAt(...f.at); cam.fov = f.fov * (tall ? 1.45 : 1); }
+    // (from outside nothing comes right up to the lens: a nearer limit further off keeps far-away road from shimmering)
+    const apart = c.mode === 'A' || !!c.fixed || !!c.show; cam.near = apart && !c.film ? 0.24 : 0.06;
     cam.aspect = aspect; cam.updateProjectionMatrix(); if (tank) cam.updateMatrixWorld();          // (the gun is aimed through it before it is next drawn)
+    // what stands between the chase camera and what you drive goes see-through (seethrough.js)
+    { const on = c.mode === 'A' && !c.fixed && !c.show && !c.film ? T.cam.fade : 0; see.k.value += (on - see.k.value) * (on ? ease(5, dt) : 1); see.eye.value.copy(cam.position); see.at.value.set(d.x, d.y + (tank ? 1.6 : big ? 1.7 : 0.6), d.z); see.r.value = tank ? 3.3 : big ? 3 : 1.3; see.gap.value = tank ? 5.4 : big ? 3.6 : 1.3; }
     // leaves right in front of the camera fade
     canopyFade.uFade.value += (0.85 - canopyFade.uFade.value) * ease(6, dt);
     canopyFade.uKart.value.copy(cam.position);
   }
   return {
     cam, c, update,
-    snap(d) { c.yaw = d.yaw; c.hold = c.turnV = 0; c.x = d.x; c.y = d.y; c.z = d.z; c.roll = c.jolt = c.joltV = c.shake = c.fast = c.look = 0; orb.yaw = orb.pitch = orb.idle = orb.k = 0; c.blend = 1; near = 1; },
+    snap(d) { c.yaw = d.yaw; c.hold = c.turnV = 0; c.x = d.x; c.y = d.y; c.z = d.z; c.roll = c.jolt = c.joltV = c.shake = c.fast = c.look = 0; orb.yaw = orb.pitch = orb.idle = orb.k = 0; c.blend = 1; near = c.shut = 1; },
     // the cannon: more than any landing
     jolt(v) { c.joltV -= 5.5 * v * T.cam.shake; c.shake = Math.min(3, c.shake + 1.6 * v * T.cam.shake); },
     boom(v) { c.joltV += 2.6 * v; c.shake = Math.min(4, c.shake + 3.2 * v); },

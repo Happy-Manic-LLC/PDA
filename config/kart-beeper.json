@@ -1,0 +1,40 @@
+{
+  "_help": [
+    "I MUST MONSTER TRUCK!: what comes in on the beeper. Edit this file and refresh the page.",
+    "setup: the pages of the very first start, one at a time. A line of text, or [big line, small line].",
+    "messages: these arrive now and then while you are not busy. first = said once each, in this order, before anything else is; needs = only after that has happened (door: you came through the garage door today, job: you have delivered something).",
+    "fromCaps: lines of the cap writer's that are about trucks, cars or jobs. They stay in config/kart-run.json (pool) and on the caps in PLEASE DRINK AGAIN; here is only which of them the beeper repeats, by how each one starts.",
+    "hints: a strip of tape across the bottom of the screen, once each, only if you have not found it yourself by then. key = with a keyboard, touch = on a phone.",
+    "choose: what is written on the screen with the two games. garage: what is shouted when you park in the garage."
+  ],
+  "setup": [
+    "TIMES ARE TOUGH.",
+    "The next competition is weeks away. The bills are not.",
+    "You own a monster truck. You need a regular job. These two things will not get along.",
+    "Get out there and earn your keep. Check your beeper for jobs. - ME"
+  ],
+  "every": 100,
+  "messages": [
+    { "text": "You had a garage door this morning. - ME", "first": true, "needs": "door" },
+    { "text": "I used to write bottle caps. Now I also do this. MANAGEMENT does not know. - ME", "first": true },
+    { "text": "Your garage is bigger than your house. MANAGEMENT's office is like that. - ME", "first": true },
+    { "text": "The customer asked for someone careful. I said yes. I panicked. - ME", "first": true, "needs": "job" },
+    { "text": "Your rent is due. So is mine. Drive faster. - ME", "first": true }
+  ],
+  "fromCaps": [
+    "1,450 horses.", "The tires get bigger", "It weighs 11,000 pounds", "They took out one engine.", "It landed on its wheels.", "Two wheels is enough", "The wall is supposed to be there.", "The crowd groaned.", "CAP CRUSHER learned to spin.", "MANAGEMENT asked for a quieter truck.", "The air filters are red", "You backed up a trailer", "The truck is anchored.", "One chain snapped.",
+    "The monster truck failed to start once.", "Every car you flatten", "The RV was somebody's vacation.", "I collect hubcaps too.", "The school bus had a field trip", "A car with its horn stuck", "The engine block always wins", "Cars are built to crumple.", "You felt that one.", "Some cars fight back.", "The monster truck has a lap time now.", "The horn came off a train.",
+    "You delivered a hamburger", "The awning was new on Tuesday.", "Five stars.", "It landed on the roof. The customer", "MANAGEMENT asked if I wanted a second job.", "They wanted half a house.", "The boat was launched.", "Five tiers left the bakery.", "The other half of the duplex", "It used to do that by itself.", "MANAGEMENT made the tricks harder."
+  ],
+  "hints": {
+    "look": { "key": "HOLD THE MOUSE BUTTON AND DRAG TO LOOK AROUND", "touch": "DRAG A FINGER ACROSS THE SKY TO LOOK AROUND" },
+    "toss": { "key": "HOLD Z TO AIM. LET GO TO THROW DINNER AT A HOUSE", "touch": "HOLD TOSS TO AIM. LET GO TO THROW DINNER AT A HOUSE" },
+    "gigs": { "key": "G FOR GIGS. SOMEBODY ALWAYS NEEDS SOMETHING", "touch": "TAP THE BEEPER, OR MENU, THEN GIGS. SOMEBODY ALWAYS NEEDS SOMETHING" },
+    "turbo": { "key": "HOLD SHIFT FOR NITRO. LET GO BEFORE THE NEEDLE HITS H", "touch": "HOLD NITRO. LET GO BEFORE THE NEEDLE HITS H" }
+  },
+  "choose": { "ask": "WHAT IS IT GOING TO BE?", "last": "LAST TIME" },
+  "garage": {
+    "swapped": [["FRESH TRUCK", "THE OTHER ONE IS WASHED. IT NEEDED THAT."], ["SWAPPED", "BOTH OF THEM ARE CLEAN. ENJOY THAT MINUTE."], ["GOOD AS NEW", "NEW WAS ALSO LOUD"]],
+    "again": "HONK FOR THE OTHER ONE"
+  }
+}

@@ -3,18 +3,19 @@
 // What the jobs are, what they pay and everything anybody says is in config/kart-gigs.json. The cash, the stars and what was bought are kept in
 // this browser under a key of their own: they have nothing to do with the points, and nothing to do with the main game.
 // (Three of the jobs are not food at all: jobs.js.)
-import { inLot, LANE } from './bunplan.js';
+import { game, onSwitch, read, write } from './store.js';
+import { DZ, HOUSE, inLot, LANE } from './bunplan.js';
 const KEY = 'pda.kart.gigs', clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), R = Math.random, any = (l) => l?.[(R() * l.length) | 0] ?? '', r5 = (v) => Math.round(v);
 export const TRUCKS = ['truck', 'shaken', 'flip'];
-const DOOR = { x: -191, z: 68 };          // where you turn in off the west road
+const DOOR = { x: -190.6, z: 68 + DZ }, BUN = { x: -177, z: HOUSE.z0 + 7 };          // where you turn in off the west road
 
 export function buildGigs({ T, words, d, run, ui, bun, bunOn, toss, rig, snd, fx, fries, storm, quiet, vehicle, view, cab, phone, cheer, jobs }) {
-  const book = { cash: 0, total: 0, done: 0, stars: 0, rated: 0, own: [], use: { horn: 'train', dash: 'none', ring: 'stock', flame: 'fire' }, dares: {} };
-  try { const p = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const k of ['cash', 'total', 'done', 'stars', 'rated']) if (Number.isFinite(p[k]) && p[k] >= 0) book[k] = p[k]; if (Array.isArray(p.own)) book.own = p.own.filter((v) => typeof v === 'string'); for (const k in book.use) if (typeof p.use?.[k] === 'string' && words.shop[k]?.items.some((i) => i.id === p.use[k])) book.use[k] = p.use[k]; for (const q of words.dares) if (p.dares?.[q.id]) book.dares[q.id] = 1; } catch { /* private mode */ }
-  const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(book)); } catch { /* private mode */ } };
+  const book = {}, load = onSwitch(() => { Object.assign(book, { cash: 0, total: 0, done: 0, stars: 0, rated: 0, own: [], use: { horn: 'train', dash: 'none', ring: 'stock', flame: 'fire' }, dares: {} });
+  try { const p = JSON.parse(read(KEY) || '{}'); for (const k of ['cash', 'total', 'done', 'stars', 'rated']) if (Number.isFinite(p[k]) && p[k] >= 0) book[k] = p[k]; if (Array.isArray(p.own)) book.own = p.own.filter((v) => typeof v === 'string'); for (const k in book.use) if (typeof p.use?.[k] === 'string' && words.shop[k]?.items.some((i) => i.id === p.use[k])) book.use[k] = p.use[k]; for (const q of words.dares) if (p.dares?.[q.id]) book.dares[q.id] = 1; } catch { /* private mode */ } }); load();
+  const keep = () => { try { write(KEY, JSON.stringify(book)); } catch { /* private mode */ } };
   const s = { t: 0, open: [], job: null, next: 22, n: 0, stormed: false, said: '', was: [], fresh: 0, last: null, sp: 0, spT: 0, shout: 0 }, avg = () => (book.rated ? book.stars / book.rated : 0), inTruck = () => TRUCKS.includes(vehicle()), free = () => run.s.mode === 'free';
-  const far = [...toss.stops].sort((a, b) => Math.hypot(a.f.x + 177, a.f.z - 50) - Math.hypot(b.f.x + 177, b.f.z - 50)), pick = (l, n, not = []) => { const o = l.filter((q) => !not.includes(q)), out = []; while (out.length < n && o.length) out.push(o.splice((R() * o.length) | 0, 1)[0]); return out; };
-  const away = (l) => { let x = -177, z = 50, m = 0; for (const q of l) { const a = q.stand ? 330 : q.f.x, b = q.stand ? -334 : q.f.z; m += (Math.abs(a - x) + Math.abs(b - z)) * 0.93; x = a; z = b; } return Math.round(m / 10) * 10; };
+  const far = [...toss.stops].sort((a, b) => Math.hypot(a.f.x - BUN.x, a.f.z - BUN.z) - Math.hypot(b.f.x - BUN.x, b.f.z - BUN.z)), pick = (l, n, not = []) => { const o = l.filter((q) => !not.includes(q)), out = []; while (out.length < n && o.length) out.push(o.splice((R() * o.length) | 0, 1)[0]); return out; };
+  const away = (l) => { let { x, z } = BUN, m = 0; for (const q of l) { const a = q.stand ? 330 : q.f.x, b = q.stand ? -334 : q.f.z; m += (Math.abs(a - x) + Math.abs(b - z)) * 0.93; x = a; z = b; } return Math.round(m / 10) * 10; };
 
   // ---------------------------------------------------------------- a job, made up on the spot out of the config file
   function make(k) {
@@ -41,9 +42,13 @@ export function buildGigs({ T, words, d, run, ui, bun, bunOn, toss, rig, snd, fx
   }
   // QUIT JOB: nothing for it, and one star
   function quit() { const o = s.job; if (!o) return; s.job = null; if (o.k.job) jobs.quit(); else { bun.put(); toss.set([]); cab.bag(null); } s.next = Math.max(s.next, 20); const r = rate(1, 'quit'); keep(); view.receipt({ head: o.k.business, title: 'YOU QUIT', lines: [[o.title, 0]], sum: 0, stars: r.n, text: r.text, by: o.by }, 6); snd.no(); view.redraw(); }
+  // you changed games in the middle of it: nobody minds, nobody is paid
+  function leave() { const o = s.job; s.job = null; s.open = []; s.next = 22; if (o?.k.job) jobs.quit(); else if (o) { bun.put(); toss.set([]); cab.bag(null); } view.shut(); view.redraw(); }
+  // the very first one arrives by itself, and it waits for as long as it takes
+  function first(id) { const k = words.kinds.find((q) => q.id === id); if (!k || s.job) return; s.open = s.open.filter((q) => q.k !== k); const o = make({ ...k, to: 'near' }); o.k = k; o.big = false; o.left = Infinity; s.open.unshift(o); snd.pager(); cab.buzz(); view.page(o); accept(o.id); }
   // one of the odd jobs is over: r = { lines, stars, why, text }. (Never less than nothing)
   function finish(o, r) {
-    if (s.job !== o) return; const n = r.text ? { n: clamp(Math.round(r.stars), 1, 5), text: r.text } : rate(r.stars, r.why); if (r.text) { book.stars += n.n; book.rated++; } const L = [...r.lines], N = words.costs; for (const k in o.bill) L.push([N[k] || k.toUpperCase(), -o.bill[k]]); const all = L.reduce((a, q) => a + q[1], 0), sum = Math.max(0, r5(all));
+    if (s.job !== o) return; api.told?.('job'); const n = r.text ? { n: clamp(Math.round(r.stars), 1, 5), text: r.text } : rate(r.stars, r.why); if (r.text) { book.stars += n.n; book.rated++; } const L = [...r.lines], N = words.costs; for (const k in o.bill) L.push([N[k] || k.toUpperCase(), -o.bill[k]]); const all = L.reduce((a, q) => a + q[1], 0), sum = Math.max(0, r5(all));
     book.cash += sum; book.total += sum; book.done++; keep(); s.job = null; s.last = { sum, o, r: n, how: r.how }; s.next = Math.max(s.next, 25); snd.register(); view.receipt({ head: o.k.business, title: o.place, lines: L, sum, even: all < 0, stars: n.n, text: n.text, by: o.by }, 9); if (r.big) cheer(1); view.redraw();
   }
   const say = (who, text, loud = false) => { const secs = clamp(text.length * 0.052, 1, 4.6); (loud ? snd.shout : snd.speak)(secs, bun.speaker); view.say(who, text, secs + 2.2); return secs; };
@@ -88,7 +93,7 @@ export function buildGigs({ T, words, d, run, ui, bun, bunOn, toss, rig, snd, fx
   };
   function pay(o, r, q) {
     if (!o.touched) dare('awning'); const sum = Math.max(0, r5(o.earned + o.tips - o.billed)), L = [[o.title, r5(o.earned)]]; if (o.tips >= 0.5) L.push([o.by2 ? 'TIP, TRIPLE' : o.zone === 'mat' ? 'TIP, DOUBLE' : 'TIP', r5(o.tips)]); else L.push(['TIP', 0]); const N = { bar: 'CLEARANCE BAR', menu: 'MENU BOARD', can: 'TRASH CANS', window: 'OUR WINDOW', awning: 'THE AWNING', glass: 'THEIR WINDOW' }; for (const k in o.bill) L.push([N[k] || k, -o.bill[k]]);
-    book.cash += sum; book.total += sum; book.done++; keep(); s.job = null; s.last = { sum, o, r }; s.next = Math.max(s.next, 25); snd.register(); view.receipt({ title: q?.name || '', lines: L, sum, even: o.earned + o.tips < o.billed, stars: r.n, text: r.text, by: o.by }, 9); view.redraw(); setTimeout(() => { if (!s.job && toss.s.st === 'gone') toss.set([]); }, 6000);
+    book.cash += sum; book.total += sum; book.done++; keep(); s.job = null; s.last = { sum, o, r }; api.told?.('job'); s.next = Math.max(s.next, 25); snd.register(); view.receipt({ title: q?.name || '', lines: L, sum, even: o.earned + o.tips < o.billed, stars: r.n, text: r.text, by: o.by }, 9); view.redraw(); setTimeout(() => { if (!s.job && toss.s.st === 'gone') toss.set([]); }, 6000);
   }
 
   // ---------------------------------------------------------------- what the rest of the game says happened (run.on), whether or not anybody is keeping score
@@ -103,7 +108,7 @@ export function buildGigs({ T, words, d, run, ui, bun, bunOn, toss, rig, snd, fx
   const o2 = (k) => { if (!s.job.hurt.has(k)) { s.job.hurt.add(k); view.note({ lawn: 'THAT WAS THEIR LAWN', mailbox: 'THAT WAS THEIR MAILBOX', fence: 'THAT WAS THEIR FENCE', house: 'THAT WAS THEIR HOUSE' }[k]); } };
 
   // ---------------------------------------------------------------- each frame
-  function where() { const o = s.job; if (!o) return null; if (o.k.job) return jobs.where(); if (o.phase !== 'carry') return { x: bun.st.near < 24 ? -170.4 : DOOR.x, z: bun.st.near < 24 ? 47.4 : DOOR.z, bun: true, name: 'SOGGY BUN' }; if (toss.s.st === 'lie' && toss.s.zone === 'miss' && toss.s.bag) return { x: toss.s.bag.position.x, z: toss.s.bag.position.z, name: 'THE BAG' }; const p = toss.target(); return p && { x: p.x, z: p.z, name: toss.now.name }; }
+  function where() { const o = s.job; if (!o) return null; if (o.k.job) return jobs.where(); if (o.phase !== 'carry') return { x: bun.st.near < 24 ? -170.4 : DOOR.x, z: bun.st.near < 24 ? 47.4 + DZ : DOOR.z, bun: true, name: 'SOGGY BUN' }; if (toss.s.st === 'lie' && toss.s.zone === 'miss' && toss.s.bag) return { x: toss.s.bag.position.x, z: toss.s.bag.position.z, name: 'THE BAG' }; const p = toss.target(); return p && { x: p.x, z: p.z, name: toss.now.name }; }
   const TALK = { order: 'STOP AT THE MENU BOARD', talk: 'LISTEN. IT IS HARD', window: 'STOP AT THE WINDOW. GENTLY', hand: 'HOLD STILL. IT IS AN ARM' };
   function update(dt, real) {
     s.t += dt; const o = s.job, on = free() && inTruck(); pages(dt); jobs.update(dt, on); if (o?.k.job) { fries.update(dt); const p = s.job && free() ? jobs.page() : null; view.hud(p ? { on, odd: true, key: o, title: p.title || o.title, html: p.html || '', hint: on ? p.hint : 'IT ONLY FITS ON A TRUCK', kind: o.k.food, bill: o.billed, near: on && !!p.btn || (on && !!jobs.button()), btn: jobs.button() } : null, real); return; } if (o && on) { if (o.phase !== 'carry') lane(o, dt); else {
@@ -117,9 +122,9 @@ export function buildGigs({ T, words, d, run, ui, bun, bunOn, toss, rig, snd, fx
   // ---------------------------------------------------------------- the shop
   const owns = (g, id) => words.shop[g].items[0].id === id || book.own.includes(`${g}:${id}`), wear = () => cab.wear(book.use, words.shop);
   function buy(g, id) { const it = words.shop[g]?.items.find((q) => q.id === id); if (!it) return false; if (!owns(g, id)) { if (book.cash < it.price) { snd.no(); return false; } book.cash -= it.price; book.own.push(`${g}:${id}`); snd.register(); } else snd.tick(); book.use[g] = id; keep(); wear(); if (g === 'horn' && id !== 'train') { snd.horn(id, true); setTimeout(() => snd.horn(id, false), 1500); } view.redraw(); return true; }
-  wear();
+  wear(); onSwitch(wear);
   const api = {
-    s, book, avg, page, accept, quit, finish, rate, dare, spill, say, listen, update, where, buy, owns, tossOn, inTruck, free, keep, bill,
+    s, book, avg, page, accept, quit, leave, first, near: () => s.job?.phase === 'carry' && toss.can(), told: null, finish, rate, dare, spill, say, listen, update, where, buy, owns, tossOn, inTruck, free, keep, bill,
     // the arrow in the world
     way() { if (!s.job || !free() || !inTruck()) return null; const w = where(); return w && { x: w.x, z: w.z, far: Math.hypot(w.x - d.x, w.z - d.z), show: Math.hypot(w.x - d.x, w.z - d.z) > (w.close ?? (w.bun ? 34 : 30)) }; },
     // the button or the key, down and up

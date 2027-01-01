@@ -6,7 +6,8 @@
 import * as THREE from 'three';
 import { Parts, canvasTex, rng, place } from './mesh.js';
 import { BOUNDS, HEDGE, CLIFF, WIDE, river, waterAt, land, inCounty, fields, fieldAt, trees, rocks, rails, silo, riverOff } from './county.js';
-import { roads, near, off, junctions, measure, LIFT, PG } from './roads.js';
+import { near, off, junctions, measure, PG } from './roads.js';
+import { END, Z1 } from './streets.js';
 import { V } from './valley.js';
 import { X0, arch, front } from './bowl.js';
 import { N, trail, gate } from './north.js';
@@ -16,10 +17,10 @@ import { dist as wetOff, at as creekAt } from './creek.js';
 
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), sst = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, S = 40;
 // the land that is nobody's, as rectangles (they fit round the places without a gap)
-const RECTS = [[-440, F.z0, F.x0 - 17, F.z1], [98, -470, 101, -440], [98, -346, 101, -318], [-440, F.z1, -160, 138], [-440, 138, PG.west, BOUNDS.z1], [160, -28, PG.west, 138], [N.x1, V.z1, X0, -28], [X0, PG.north, PG.west, -28], [X0, -318, 330, PG.north], [-440, V.z1, V.x0, F.z0], [-440, V.z0, V.x0, V.z1], [-440, BOUNDS.z0, 104, V.z0]];
+const RECTS = [[-440, F.z0, F.x0 - 17, F.z1], [98, -470, 101, -440], [98, -346, 101, -318], [-440, F.z1, -160, END], [-440, END, PG.west, BOUNDS.z1], [160, -28, PG.west, END], [N.x1, V.z1, X0, -28], [X0, PG.north, PG.west, -28], [X0, -318, 330, PG.north], [-440, V.z1, V.x0, F.z0], [-440, V.z0, V.x0, V.z1], [-440, BOUNDS.z0, 104, V.z0]];
 export const HANDS = '"Segoe Print", "Ink Free", "Bradley Hand", "Comic Sans MS", cursive';
 
-export function buildCounty(scene, { T, d, phone, mat, leafMat, geo, grain, heightAt, on }) {
+export function buildCounty(scene, { T, d, phone, mat, leafMat, geo, grain, heightAt, paving, on }) {
   const root = new THREE.Group(); scene.add(root); const R = rng(1903), C = new THREE.Color(), squares = [], jobs = [], perm = [];
   const lam = new THREE.MeshLambertMaterial({ vertexColors: true, map: grain }), col = Object.fromEntries(Object.entries({ grass: '#7d9440', dry: '#a59d55', lush: '#66832f', bank: '#a08a5e', rock: '#8f867a', rock2: '#6f685f', sand: '#9c8a66', verge: '#99905a', silt: '#7d6a4c', gravel: '#ada28c' }).map(([k, v]) => [k, new THREE.Color(v)]));
   const noise = (x, z) => Math.sin(x * 0.31 + z * 0.17) * Math.sin(z * 0.23 - x * 0.12) * 0.5 + Math.sin(x * 1.31 + z * 0.7) * Math.sin(z * 1.77 - x * 0.4) * 0.25 + (R() - 0.5) * 0.3;
@@ -39,19 +40,7 @@ export function buildCounty(scene, { T, d, phone, mat, leafMat, geo, grain, heig
     const g = new THREE.BufferGeometry(); for (const [name, a, s] of [['position', P, 3], ['normal', Q, 3], ['color', K, 3], ['uv', U, 2]]) g.setAttribute(name, new THREE.BufferAttribute(a, s)); g.setIndex(I); const m = new THREE.Mesh(g, lam); m.receiveShadow = true; return m;
   }
 
-  // ---------------------------------------------------------------- the roads: a strip laid along each, forty metres at a time
   const RR = rng(88), bits = (g, W, H, n, cols, s) => { for (let i = 0; i < n; i++) { g.fillStyle = cols[i % cols.length]; g.fillRect(RR() * W, RR() * H, s * (0.5 + RR()), s * (0.5 + RR())); } };
-  // (across: the verge, the edge line, the lane, the middle line. A strip is a metre wider than the road on each side)
-  const tar = (g, W, H) => { g.fillStyle = '#54565c'; g.fillRect(0, 0, W, H); bits(g, W, H, 9000, ['#494b51', '#606369', '#6a6c72', '#43454a'], 2); };
-  const strip = { road: canvasTex(512, 1024, (g, W, H) => { tar(g, W, H); const M = W / 10.6; for (const x of [M, W - M]) { g.fillStyle = 'rgba(236,230,214,.8)'; g.fillRect(x + (x < W / 2 ? 14 : -20), 0, 6, H); } g.fillStyle = '#e0b22e'; for (let y = 0; y < H; y += H / 4) g.fillRect(W / 2 - 4, y, 8, H / 8); g.fillStyle = '#8f8258'; for (const s of [0, 1]) for (let y = 0; y < H; y += 5) { const w = M * (0.72 + 0.3 * Math.sin(y * 0.05) * Math.sin(y * 0.013) + RR() * 0.16); g.fillRect(s ? W - w : 0, y, w, 5); } for (let i = 0; i < 9; i++) { g.strokeStyle = 'rgba(25,24,26,.5)'; g.lineWidth = 2.5; g.beginPath(); let x = M + RR() * (W - 2 * M), y = RR() * H; g.moveTo(x, y); for (let k = 0; k < 7; k++) { x += (RR() - 0.5) * 60; y += RR() * 50; g.lineTo(clamp(x, M, W - M), y); } g.stroke(); } }),
-    gravel: canvasTex(256, 512, (g, W, H) => { g.fillStyle = '#a49a86'; g.fillRect(0, 0, W, H); for (const x of [0.32, 0.68]) { const q = g.createLinearGradient(W * (x - 0.13), 0, W * (x + 0.13), 0); q.addColorStop(0, 'rgba(110,98,78,0)'); q.addColorStop(0.5, 'rgba(110,98,78,.55)'); q.addColorStop(1, 'rgba(110,98,78,0)'); g.fillStyle = q; g.fillRect(W * (x - 0.13), 0, W * 0.26, H); } bits(g, W, H, 5000, ['#8d836f', '#bdb39d', '#d0c7b2', '#7b725f'], 3); }),
-    dirt: canvasTex(256, 512, (g, W, H) => { g.fillStyle = '#ab8558'; g.fillRect(0, 0, W, H); for (const x of [0.3, 0.7]) { const q = g.createLinearGradient(W * (x - 0.14), 0, W * (x + 0.14), 0); q.addColorStop(0, 'rgba(104,74,44,0)'); q.addColorStop(0.5, 'rgba(104,74,44,.7)'); q.addColorStop(1, 'rgba(104,74,44,0)'); g.fillStyle = q; g.fillRect(W * (x - 0.14), 0, W * 0.28, H); } bits(g, W, H, 2600, ['#96714a', '#bf9a6c', '#8a663f', '#7f8f45'], 3); }) };
-  for (const t of Object.values(strip)) { t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; }
-  const rm = Object.fromEntries(Object.entries(strip).map(([k, map], i) => [k, new THREE.MeshLambertMaterial({ map, polygonOffset: true, polygonOffsetFactor: -1 - i, polygonOffsetUnits: -2 - 2 * i })])), plate = new THREE.MeshLambertMaterial({ map: canvasTex(256, 256, tar), polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -10 });
-  function ribbon(r, a, b) {
-    const P = [], U = [], I = [], q = r.p, o = [-r.w - 1, -r.w, 0, r.w, r.w + 1], len = r.kind === 'road' ? 22 : 8, end = q.length - 1; for (let i = a; i <= b; i++) { const p = q[i]; o.forEach((v) => { const x = p.x - p.tz * v, z = p.z + p.tx * v, edge = Math.abs(v) > r.w; P.push(x, r.drape ? heightAt(x, z) + (edge ? -0.02 : 0.03) : p.y + (edge ? -0.04 : LIFT), z); U.push((v + r.w + 1) / (2 * r.w + 2), p.s / len); }); if (i > a && !(r.drape && near(p.x, p.z, true).d < 0.4 && near(q[i - 1].x, q[i - 1].z, true).d < 0.4)) for (let k = 0; k < 4; k++) { const e = (i - a) * 5 + k; I.push(e - 5, e - 4, e, e, e - 4, e + 1); } } void end;
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); const m = new THREE.Mesh(g, rm[r.kind]); m.receiveShadow = true; m.renderOrder = r.kind === 'road' ? 0 : 1; return m;
-  }
 
   // ---------------------------------------------------------------- the squares
   const inn = (c, l) => l.filter((t) => t.x >= c.x0 && t.x < c.x1 && t.z >= c.z0 && t.z < c.z1), add = (x0, z0, x1, z1, make) => { const c = { x0, z0, x1, z1, make, on: false, st: 'none', left: null, g: null, trees: null }; squares.push(c); return c; };
@@ -65,9 +54,8 @@ export function buildCounty(scene, { T, d, phone, mat, leafMat, geo, grain, heig
         if (ro.length) { const im = stand(geo.rock, ro, (t) => place(t.x, heightAt(t.x, t.z) + t.s * 0.16, t.z, 0, t.a, 0, t.s, t.s * t.sq, t.s * 0.92), mat); im.castShadow = im.receiveShadow = true; c.g.add(im); } });
       if (c.z0 < HEDGE && c.z1 >= HEDGE) out.push(() => { const P = new Parts(); for (let x = c.x0; x < Math.min(c.x1, 202); x += 10) P.box(10.1, 2.7 + R() * 0.4, 2.2, '#4f7a30', [x + 5, land(x + 5, HEDGE) + 1.2, HEDGE + 1, 0, 0, 0], 0.07); c.g.add(P.mesh(mat, { cast: false })); });
       return out; }); void c; }
-  // (the road is its own squares: it goes over other people's land as well)
-  roads.forEach((r) => { const n = 20; for (let a = 0; a < r.p.length - 1; a += n) { const b = Math.min(r.p.length - 1, a + n), q = r.p.slice(a, b + 1), xs = q.map((p) => p.x), zs = q.map((p) => p.z); add(Math.min(...xs) - 5, Math.min(...zs) - 5, Math.max(...xs) + 5, Math.max(...zs) + 5, (c) => [() => c.g.add(ribbon(r, a, b))]).road = true; } });
-  for (const j of junctions) if (off(j.x, j.z) < 0) add(j.x - 6, j.z - 6, j.x + 6, j.z + 6, (c) => [() => { const g = new THREE.CircleGeometry(j.id === 'B' || j.id === 'F' ? 0.1 : 4.6, 20).rotateX(-Math.PI / 2), p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) { uv.setXY(i, p.getX(i) / 5, p.getZ(i) / 5); p.setY(i, near(j.x, j.z).y + LIFT + 0.012); } const m = new THREE.Mesh(g, plate); m.position.set(j.x, 0, j.z); m.receiveShadow = true; c.g.add(m); }]).road = true;
+  // (the road is its own squares: it goes over other people's land as well. paving.js cut it up; the pieces at home are world.js's)
+  for (const p of paving.pieces) if (!p.home) add(p.x0, p.z0, p.x1, p.z1, (c) => [() => { for (const m of p.make()) c.g.add(m); }]).road = true;
   // the fields: rows ploughed or rows growing
   const rows = (c0, crop) => canvasTex(256, 256, (g, W, H) => { g.fillStyle = c0; g.fillRect(0, 0, W, H); for (let x = 0; x < W; x += 32) { const q = g.createLinearGradient(x, 0, x + 32, 0), a = crop ? 'rgba(74,84,26,.6)' : 'rgba(70,42,20,.6)'; q.addColorStop(0, a); q.addColorStop(0.4, 'rgba(255,244,190,.16)'); q.addColorStop(1, a); g.fillStyle = q; g.fillRect(x, 0, 32, H); } bits(g, W, H, 3200, crop ? ['#8e9a3c', '#e4cf7c', '#a4a04a', '#6f7d30'] : ['#7f5c36', '#a57f50', '#6d4d2c', '#c19a68'], 3.4); }, { repeat: [1, 1] });
   fields.forEach((f) => { if (f.grass) return; f.mat = null; for (let x = f.x0; x < f.x1 - 1; x += 48) for (let z = f.z0; z < f.z1 - 1; z += 48) { const x1 = Math.min(f.x1, x + 48), z1 = Math.min(f.z1, z + 48); add(x, z, x1, z1, (c) => [() => {
@@ -90,7 +78,7 @@ export function buildCounty(scene, { T, d, phone, mat, leafMat, geo, grain, heig
   const lay = (o) => { const k = Math.min(1, o.t / 0.45), a = o.st ? k * k * 1.5 : 0, y = o.y + (o.st ? Math.sin(k * Math.PI) * 0.35 * o.v : 0); Q3.setFromAxisAngle(AX.set(o.dz || 0, 0, -(o.dx || 0)), a); M3.compose(V3.set(o.x + (o.dx || 0) * k * o.v, y, o.z + (o.dz || 0) * k * o.v), Q3.multiply(Q4.setFromAxisAngle(up, o.yaw + (o.st ? k * o.w : 0))), ONE); if (o.im) { o.im.setMatrixAt(o.i, M3); o.im.instanceMatrix.needsUpdate = true; } else { o.g.matrix.copy(M3); o.g.matrixWorldNeedsUpdate = true; } };
   fields.forEach((f, n) => { const list = rails.filter((o) => o.field === n); if (list.length) perm.push(() => { const im = new THREE.InstancedMesh(railGeo, mat, list.length); list.forEach((o, i) => { Object.assign(o, { im, i, y: land(o.x, o.z), st: 0, t: 0, v: 0, w: 0, r: 1.7, kind: 'rail' }); lay(o); loose.push(o); }); im.computeBoundingSphere(); im.castShadow = !phone; root.add(im); f.im = im; }); });
   // the signposts. Which way, and how far, comes from the roads themselves
-  const GO = [['HOME', [[158, 25.7, 147], [-158, 25.7, 169]]], ['PROVING GROUNDS', [[230, 64]]], ['THE BOTTLENECK', [[-165, -28]]], ['STADIUM', [[81, -366, 20]]]].map(([name, ends]) => ({ name, m: measure(ends) })), spots = [];
+  const GO = [['HOME', [[158, Z1, 147], [-158, Z1, 169]]], ['PROVING GROUNDS', [[230, 64]]], ['THE BOTTLENECK', [[-165, -28]]], ['STADIUM', [[81, -366, 20]]]].map(([name, ends]) => ({ name, m: measure(ends) })), spots = [];
   // (in the woods, along the trail)
   const walked = (x, z) => { let l = 0, best = 0, m = 1e9; trail.forEach((p, i) => { if (i) l += Math.hypot(p.x - trail[i - 1].x, p.z - trail[i - 1].z); const q = Math.hypot(p.x - x, p.z - z); if (q < m) { m = q; best = l; } }); return best; }, fork = walked(-20, -92), dig = walked(gate.x, N.gateZ);
   for (const j of junctions) {

@@ -1,5 +1,5 @@
 // Go-kart test: FLIP TOP, the second monster truck, built after ../reference/flip-top/. One big engine (flipengine.js), four
-// fat pipes, and a name on the roof that is the wrong way up, for now. flipskin.js has the lines of the body and the paint, flipfire.js the flames.
+// fat pipes, and its name on the roof, for whoever is behind it. flipskin.js has the lines of the body and the paint, flipfire.js the flames.
 // Directions as for CAP CRUSHER: +z forward, +y up, +x the driver's LEFT. The parts are laid out in tyre diameters (D, below) and
 // made into metres at the end, so the sliders in the panel (T.flip.shape, T.flip.pipes) can pull it about: rebuild() makes it again.
 // Everything that can move, or will come off one day, hangs on a bone of its own (hood edges, doors, fenders, roof, bed sides,

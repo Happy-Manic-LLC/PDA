@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { Parts, canvasTex } from './mesh.js';
 import * as W from './raceway.js';
 
+import { drop, onSwitch, read, write } from './store.js';
+
 const KEY = 'pda.kart.bottleneck', HZ = 12, { line, M, K, STEP = 0.8 } = W, clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), near0 = (a) => Math.atan2(Math.sin(a), Math.cos(a)), r5 = (v) => Math.round(v / 5) * 5, any = (l, or) => (l?.length ? l[(Math.random() * l.length) | 0] : or);
 export const clock = (t) => `${Math.floor(t / 60)}:${(Math.floor(t * 100) / 100 % 60).toFixed(2).padStart(5, '0')}`;
 export const RIDES = ['kart', 'truck', 'tank']; const blank = () => ({ best: 0, medal: 0, stunt: 0, drift: {}, wall: 0, ghost: null, slalom: 0, beat: 0, cones: 0 });
@@ -21,9 +23,9 @@ function racingLap() {
 
 export function buildTrial(scene, { T, d, bodies, bottle, turbo, props, junk, el, words = {}, phone, on }) {
   // (the kart's book is the outside of it, as it always was; the other two are inside)
-  let was0 = {}; try { was0 = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { /* private mode */ } const save = { ...blank(), ...was0, truck: { ...blank(), ...was0.truck }, tank: { ...blank(), ...was0.tank } };
+  const save = {}, load = onSwitch(() => { let p = {}; try { p = JSON.parse(read(KEY) || '{}') || {}; } catch { /* private mode */ } Object.assign(save, blank(), p, { truck: { ...blank(), ...p.truck }, tank: { ...blank(), ...p.tank } }); }); load();
   const who = () => (d.tank ? 'tank' : d.big ? 'truck' : 'kart'), book = (v = who()) => (v === 'kart' ? save : save[v]), pace = (v = who()) => (v === 'kart' ? T.race : T.race[v]), medal = (m, v = who()) => MEDALS[m] + (v === 'tank' ? ' TANK TIME' : '');
-  const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* private mode, or full */ } };
+  const keep = () => { try { write(KEY, JSON.stringify(save)); } catch { /* private mode, or full */ } };
   const s = { on: false, t: 0, lap: 0, set: 0, next: 0, last: 0, i: 0, off: 0, was: null, note: '', noteT: 0, lights: 0, green: 0, pit: 0, paid: { kart: 0, truck: 0, tank: 0 }, who: who(), welcomed: false }, rec = [], big = el.querySelector('b'), sub = el.querySelector('span'), low = el.querySelector('i'); let shown = '', recAt = 0, time = 0;
   const R = () => T.race, medalOf = (t, v = who()) => { const q = pace(v); return !t ? 0 : t <= q.gold ? 3 : t <= q.silver ? 2 : t <= q.bronze ? 1 : 0; }, tell = (a, secs = 2.2) => { s.note = a; s.noteT = secs; }, say = (k, or) => on.shout(...any(words[who()]?.[k] || words[k], or));
 
@@ -141,6 +143,6 @@ export function buildTrial(scene, { T, d, bodies, bottle, turbo, props, junk, el
     rode(r) { if (r.best < 0.35) return; const n = r.best; { const B = book(); if (n > B.wall) { B.wall = n; keep(); } } on.run('wall', 0, '', n); stunt('WALL RIDE', n * 500); if (n >= 2) { on.good(1); say('wall', ['WALL RIDE', 'THE WALL DID NOT CONSENT. SORRY.']); } },
     flown(f) { if (!f.clean) { tell('THAT WAS NOT A LANDING', 2); C.left = 0.01; return; } if (f.air > 0.3) stunt('PIPE AIR', f.air * f.air * 500 + f.high * 60); if (f.turns) stunt(`${f.turns * 360} SPIN`, f.turns * f.turns * 900); },
     landed(v) { hit = Math.max(hit, v); }, crashed(v) { if (v > 7 && C.n) bank(); }, struck(o) { if (o.kind !== 'cone' || !W.inRace(d.x, d.z)) return; if (!d.big) { if (SL.on) SL.hit++; return; } if (flat.has(o)) return; flat.add(o); book().cones++; dirty = true; if (SL.on) SL.hit++; },
-    forget() { Object.assign(save, blank(), { truck: blank(), tank: blank() }); s.last = 0; for (const v of RIDES) delete last[v]; try { localStorage.removeItem(KEY); } catch { /* private mode */ } stop(); }, phone,
+    forget() { Object.assign(save, blank(), { truck: blank(), tank: blank() }); s.last = 0; for (const v of RIDES) delete last[v]; drop(KEY); stop(); }, phone,
   };
 }

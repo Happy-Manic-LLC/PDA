@@ -1,6 +1,7 @@
 // Go-kart test: the country between the places: farmland, a river down the left, cliffs along the back, a ridge behind the quarry with
 // the road cut through it, and a tall hedge at the front. Only the numbers (roads.js has the roads); countyview.js draws it, in
 // squares, as you come near. Each place keeps its own land: this is everything that is left over.
+import { END } from './streets.js';
 import { rng } from './mesh.js';
 import { N, TOP, heightN } from './north.js';
 import { V, wild } from './valley.js';
@@ -68,7 +69,7 @@ export const trees = [], rocks = [], rails = [], hay = [];
 export function init({ circle, box }) {
   const R = rng(7741), ok = (x, z, m) => inCounty(x, z) && off(x, z) > m && riverOff(x, z) > WIDE + 4 && !fieldAt(x, z, 4) && Math.hypot(x - barn.x, z - barn.z) > 24 && junctions.every((j) => !j.post || Math.hypot(x - j.post[0], z - j.post[1]) > 6);
   let spared = 0; for (let k = 0; k < 9000 && trees.length + spared < 520; k++) {
-    const x = -384 + R() * 612, z = -458 + R() * 634, s = 0.85 + R() * 0.6, thick = Math.sin(x * 0.037 + 1) * Math.sin(z * 0.041 + 2) + 0.5 * Math.sin(x * 0.09 - z * 0.07); if (thick < (x > 60 && z < -150 ? -0.5 : 0.08) || !ok(x, z, 4.2) || (z > -28 && Math.abs(x) < 168 && z < 146) || trees.some((t) => (t.x - x) ** 2 + (t.z - z) ** 2 < 24)) continue;
+    const x = -384 + R() * 612, z = -458 + R() * 634, s = 0.85 + R() * 0.6, thick = Math.sin(x * 0.037 + 1) * Math.sin(z * 0.041 + 2) + 0.5 * Math.sin(x * 0.09 - z * 0.07); if (thick < (x > 60 && z < -150 ? -0.5 : 0.08) || !ok(x, z, 4.2) || (z > -28 && Math.abs(x) < 168 && z < END + 8) || trees.some((t) => (t.x - x) ** 2 + (t.z - z) ** 2 < 24)) continue;
     const t = { x, z, s, a: R() * 6.28, big: false, c: R(), county: true }; if (inLot(x, z, 3.5)) { spared++; continue; } t.col = circle(x, z, 0.4 * s, 'tree'); trees.push(t);
   }
   for (let k = 0; k < 900 && rocks.length < 60; k++) { const x = -380 + R() * 600, z = -456 + R() * 300, s = 0.5 + R() * 1.1; if (!ok(x, z, 2.5 + s) || trees.some((t) => (t.x - x) ** 2 + (t.z - z) ** 2 < 9)) continue; rocks.push({ x, z, s, a: R() * 6.28, sq: 0.6 + R() * 0.35, c: R(), col: circle(x, z, s * 0.86, 'rock', land(x, z) + s) }); }

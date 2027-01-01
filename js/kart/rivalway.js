@@ -7,7 +7,7 @@ export function createWay(W, ground) {
   const cx = (i) => X0 + (i % NX + 0.5) * CELL, cz = (i) => Z0 + ((i / NX | 0) + 0.5) * CELL, at = (x, z) => { const i = Math.floor((x - X0) / CELL), j = Math.floor((z - Z0) / CELL); return i < 1 || j < 1 || i >= NX - 1 || j >= NZ - 1 ? -1 : j * NX + i; };
   const hard = (h, y) => { const c = h.c; if (!c) return h.kind !== 'rock' || h.depth > 0.05; if (c.soft || (c.type === 'circle' && c.r < 0.11) || (h.kind === 'rock' && c.r < 0.95) || y + 0.6 > c.top) return false; return true; };
   function feel(i) {
-    const x = cx(i), z = cz(i); if (z > 14 ? Math.abs(x) > 149 || z > 134 : (x > 98 && z > -246) || x < -98) { cost[i] = SHUT; return SHUT; } const y = high[i] = W.heightAt(x, z); let c = 10; ground.collide(x, z, 1.75, hits); for (const h of hits) { if (!hard(h, y)) continue; if (h.c?.tree && !h.c.tree.big) { c += 14; continue; } cost[i] = SHUT; return SHUT; }
+    const x = cx(i), z = cz(i); if (z > 14 ? Math.abs(x) > 149 || z > 152 : (x > 98 && z > -246) || x < -98) { cost[i] = SHUT; return SHUT; } const y = high[i] = W.heightAt(x, z); let c = 10; ground.collide(x, z, 1.75, hits); for (const h of hits) { if (!hard(h, y)) continue; if (h.c?.tree && !h.c.tree.big) { c += 14; continue; } cost[i] = SHUT; return SHUT; }
     let up = 0; for (const [a, b] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) up = Math.max(up, Math.abs(W.heightAt(x + a, z + b) - y)); if (up > 2.1) { cost[i] = SHUT; return SHUT; } c += Math.max(0, up - 0.35) * 14; const s = W.surfAt(x, z); if (s === 5 || s === 8) c += 7; else if (s === 4 || s === 3 || s === 6 || s === 9) c -= 3; cost[i] = Math.min(250, Math.max(OPEN, c)); return cost[i];
   }
   const of = (i) => cost[i] || feel(i);

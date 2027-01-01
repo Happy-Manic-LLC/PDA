@@ -205,11 +205,11 @@ export function buildJunk(scene, { T, on = {}, phone = false }) {
     for (const q of d.wheel) q.want = null;
     if (d.tank) { d.on1 = list.filter((c) => (d.x - c.x) ** 2 + (d.z - c.z) ** 2 < (c.S.HL + 6.5) ** 2 && c.hop < 0.4 && c.thru?.d !== d); for (const q of d.wheel) { q.car = null; for (const c of d.on1) if (c.top(q.x, q.z, 1.1) !== null) q.car = c; } return; }          // (it is on all of them it touches: tankdrive.js asks each how high it is)
     for (const c of list) {
-      const dx = d.x - c.x, dz = d.z - c.z; const { HL, HW, step, big, reach } = c.S; if (dx * dx + dz * dz > reach) { c.jam[me] = 0; continue; } if (c.thru?.d === d) continue;
+      const dx = d.x - c.x, dz = d.z - c.z; const { HL, HW, step, big, reach } = c.S; if (dx * dx + dz * dz > reach) { c.jam[me] = 0; continue; } if (c.thru?.d === d) continue; const push = plow(c, d);
       const along = d.speed > 0.5 ? Math.abs((d.vx * c.s + d.vz * c.c) / d.speed) : 1;
       for (const q of d.wheel) {
         const ex = q.x - c.x, ez = q.z - c.z, u = ex * c.s + ez * c.c, v = ex * c.c - ez * c.s; if (Math.abs(u) > HL + RT + 0.1 || Math.abs(v) > HW + RT + 0.1) continue;
-        const h = c.y + tall(c, clamp(u, -HL, HL), clamp(v, -HW, HW)), low = q.y + q.trav - RT; if (q.car === c || low > h - step || along > 0.7 || h - c.y < (big ? 0.95 : 0.6) || (c.stage > 1 && !big) || c.jam[me] > 0.12) q.want = c;
+        const h = c.y + tall(c, clamp(u, -HL, HL), clamp(v, -HW, HW)), low = q.y + q.trav - RT; if (q.car !== c && push) continue; if (q.car === c || low > h - step || along > 0.7 || h - c.y < (big ? 0.95 : 0.6) || (c.stage > 1 && !big) || c.jam[me] > 0.12) q.want = c;
       }
     }
     for (const q of d.wheel) q.car = q.want;
@@ -221,7 +221,11 @@ export function buildJunk(scene, { T, on = {}, phone = false }) {
     if (l > 1e-5) { eu /= l; ev /= l; depth = r - l; } else { const a = HL - Math.abs(u), b = HW - Math.abs(v); if (a < b) { eu = Math.sign(u) || 1; ev = 0; depth = a + r; } else { eu = 0; ev = Math.sign(v) || 1; depth = b + r; } }
     return { nx: eu * c.s + ev * c.c, nz: eu * c.c - ev * c.s, depth, px: c.x + qu * c.s + qv * c.c, pz: c.z + qu * c.c - qv * c.s };
   }
-  function shoved(c, nx, nz, px, pz, v) { v *= c.S.heavy; const rx = px - c.x, rz = pz - c.z; c.vx += nx * v; c.vz += nz * v; c.w = clamp(c.w + (rz * nx - rx * nz) * v * 0.42, -3.4, 3.4); c.tipV += clamp((nx * c.c - nz * c.s) * -v * 0.35, -1.6, 1.6); c.awake = true; }
+  // a wreck has nothing left to hold it: even the RV goes where it is pushed
+  const weigh = (c) => (c.done && !c.spot.show ? Math.max(c.S.heavy, 0.85) : c.S.heavy);
+  // one that is lying on a road, and a truck that comes up to it slowly: it does not climb on, it shoves it off the road (faster than this it goes over the top, as ever)
+  const plow = (c, d) => c.done && !c.spot.show && !d.tank && d.speed < (c.S.big ? 11 : 8.5) && !c.hop && !!on.road?.(c.x, c.z);
+  function shoved(c, nx, nz, px, pz, v) { v *= weigh(c); const rx = px - c.x, rz = pz - c.z; c.vx += nx * v; c.vz += nz * v; c.w = clamp(c.w + (rz * nx - rx * nz) * v * 0.42, -3.4, 3.4); c.tipV += clamp((nx * c.c - nz * c.s) * -v * 0.35, -1.6, 1.6); c.awake = true; }
   const CONTACT = [[AX, AZ, RT], [-AX, AZ, RT], [AX, -AZ, RT], [-AX, -AZ, RT], [0, AZ, 0.75], [0, -AZ, 0.75]];
   // rammed, at so many metres a second, there. true = it is not in the way any more
   function ram(c, d, v, px, pz, nx, nz) {
@@ -242,10 +246,11 @@ export function buildJunk(scene, { T, on = {}, phone = false }) {
       if (c.thru?.d === d) { const h = c.thru; h.t += dt; const u = local(c, d.x, d.z)[0] * -h.s, L = d.tank ? 5.2 : 2.9; if (!h.sag && (u > HW + L * 0.55 || h.t > 1.6)) { h.sag = true; sagged(c); on.as(d, () => on.crunch?.(1, c.x, c.y + 1, c.z)); } if (u > HW + L + 0.3 || h.t > 2.4 || Math.abs(u) > HW + L + 2) { if (!h.sag) sagged(c); c.thru = null; } continue; }
       if (d.tank) tread(d, c, dt, sy, cy); else if (d.big) {
         const up = d.wheel.filter((q) => q.car === c); if (up.length) { if (big && c.stage < 1) wreck(c, 1, { vx: d.vx, vz: d.vz }, d, 'over'); crush.roll(d, c, dt * (rideOf(d).crush ?? 1), up, sy, cy); }
-        if (!up.length) for (const [lx, lz, r] of CONTACT) {
-          if (d.y + Math.sin(d.pitch) * lz > c.y + tall(c, 0, 0) - 0.4) continue; const x = d.x + cy * lx + sy * lz, z = d.z - sy * lx + cy * lz, q = inside(c, x, z, r); if (!q) continue;
+        const push = !up.length && plow(c, d); if (!up.length) for (const [lx, lz, r] of CONTACT) {
+          if (d.y + Math.sin(d.pitch) * lz > c.y + tall(c, 0, 0) - (push ? -0.3 : 0.4)) continue; const x = d.x + cy * lx + sy * lz, z = d.z - sy * lx + cy * lz, q = inside(c, x, z, r); if (!q) continue;
           const wx = c.vx + (q.pz - c.z) * c.w, wz = c.vz - (q.px - c.x) * c.w, rel = (wx - d.vx) * q.nx + (wz - d.vz) * q.nz;           // (n points from the car to the truck)
-          if (ram(c, d, rel, q.px, q.pz, q.nx, q.nz)) break; c.x -= q.nx * q.depth; c.z -= q.nz * q.depth; if (rel > 0) { shoved(c, -q.nx, -q.nz, q.px, q.pz, rel * 0.96); const back = rel * 0.13 / c.S.heavy / (rideOf(d).weight ?? rideOf(d).lbs / 10000); d.vx += q.nx * back; d.vz += q.nz * back; if (rel > 1.2 && c.cool <= 0) { c.cool = 0.25; on.shove?.(rel, q.px, c.y + 0.6, q.pz); } } c.awake = true; c.by = d;
+          if (ram(c, d, rel, q.px, q.pz, q.nx, q.nz)) break; c.x -= q.nx * q.depth; c.z -= q.nz * q.depth; if (rel > 0) { shoved(c, -q.nx, -q.nz, q.px, q.pz, rel * 0.96); if (push && rel > 0.02) { const a = (c.x - d.x) * cy - (c.z - d.z) * sy < 0 ? -1 : 1, k = (Math.min(6, 2 + d.speed) * a - (c.vx * cy - c.vz * sy)) * Math.min(1, dt * 30); c.vx += cy * k; c.vz -= sy * k; }          // (like a plow: off to the side it is already on)
+            const back = rel * 0.13 / weigh(c) / (rideOf(d).weight ?? rideOf(d).lbs / 10000); d.vx += q.nx * back; d.vz += q.nz * back; if (rel > 1.2 && c.cool <= 0) { c.cool = 0.25; on.shove?.(rel, q.px, c.y + 0.6, q.pz); } } c.awake = true; c.by = d;
         }
       } else for (const o of [0.55, -0.55]) {
         const x = d.x + sy * o, z = d.z + cy * o, q = inside(c, x, z, 0.5); if (!q || d.y > c.y + tall(c, 0, 0) - (c.spot.show ? 0.6 : 0.15)) continue;          // (the stadium's jumps: a kart that skims the roofs gets over)
@@ -302,6 +307,11 @@ export function buildJunk(scene, { T, on = {}, phone = false }) {
       if (v < 0.05 && Math.abs(c.w) < 0.05 && Math.abs(c.tip) < 0.004 && Math.abs(c.tipV) < 0.05 && !c.hop && !c.hopV && !c.flipV && !(c.squash > 0)) { c.vx = c.vz = c.w = c.tip = 0; c.awake = false; show(c); }
     }
   }
+  // what has ended up on a road goes back where it belongs, once you are far off and looking somewhere else
+  let swept = 0;
+  function sweep(dt, d, seen) {
+    if ((swept += dt) < 0.7) return; swept = 0; for (const c of list) { if (c.drive || c.carry || c.hop || c.awake || c.spot.traffic || c.spot.show || c.z < -9000 || !(c.stage || c.dirty || Math.hypot(c.x - c.spot.x, c.z - c.spot.z) > 0.5)) continue; const hid = (x, z) => { const l = Math.hypot(x - d.x, z - d.z); return l > 110 && (l > 220 || !seen(x, z, 220)); }; if (hid(c.x, c.z) && on.road?.(c.x, c.z) && (c.spot.spare || hid(c.spot.x, c.spot.z))) mend(c); }
+  }
   // ---- the tornado (storm.js): held up in the air there, turned so; let go of; and rolled over where it stands
   function fly(c, x, z, hop, yaw, flip) { c.x = x; c.z = z; c.hop = hop; c.yaw = yaw; c.flip = flip; c.vx = c.vz = c.w = c.hopV = c.flipV = 0; c.awake = true; turn(c); stand(c); show(c); }
   function land(c, secs, turns) { const now = Math.round(c.flip / Math.PI); c.over = (now + turns) * Math.PI; if (Math.abs(c.over) < 0.01) c.over = Math.PI * 2; c.flipV = (c.over - c.flip) / Math.max(0.3, secs); }
@@ -346,5 +356,5 @@ export function buildJunk(scene, { T, on = {}, phone = false }) {
   const nearest = (d, f = () => true) => list.filter((c) => c.z > -9000 && f(c)).sort((a, b) => (a.x - d.x) ** 2 + (a.z - d.z) ** 2 - (b.x - d.x) ** 2 - (b.z - d.z) ** 2)[0];
   // nose = facing you, lined up to be driven over from the front
   function spawn(type, d, off = 10, nose = false) { const c = list.find((q) => q.spot.spare && q.spot.type === type); mend(c); c.x = d.x + Math.sin(d.yaw) * off; c.z = d.z + Math.cos(d.yaw) * off; c.yaw = d.yaw + (nose ? Math.PI : Math.PI / 2); turn(c); stand(c); show(c); return c; }
-  return { list, bits, on, blast, shot, burning, light, high: (c) => tall(c, 0, 0), mend, pose, mount, step, settle, draw, update, restore, inside, shoved, press, fly, throwOut, roll, hail, wreck, burst, through, set, warm, nearest, spawn, KIND };
+  return { list, bits, on, sweep, blast, shot, burning, light, high: (c) => tall(c, 0, 0), mend, pose, mount, step, settle, draw, update, restore, inside, shoved, press, fly, throwOut, roll, hail, wreck, burst, through, set, warm, nearest, spawn, KIND };
 }

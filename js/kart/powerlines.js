@@ -7,7 +7,8 @@
 import * as THREE from 'three';
 import * as W from './world.js';
 import { Parts, place } from './mesh.js';
-import { road } from './roads.js';
+import { mouths, road } from './roads.js';
+import { corner, HW, Z1, Z2 } from './streets.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), rnd = (k = 1) => (Math.random() * 2 - 1) * k, any = (l) => l[(Math.random() * l.length) | 0];
 const TOP = 8.7, ARM = 8.0, SPAN = 1.05, CUT = 0.45, SEG = 10, UP = 0, FALL = 2, DOWN = 3, FLY = 4;
@@ -16,7 +17,7 @@ export const BLUE = '#8ffbe6';
 
 // ---------------------------------------------------------------- where the poles stand
 function survey() {
-  const R = W.COUNTY, hits = [], free = (x, z) => { const s = W.surfAt(x, z), out = []; R.edge(x, z, 2, out); return !out.length && (s === 0 || s === 7) && !W.collide(x, z, 0.9, hits).length && R.off(x, z) > 1.1 && !W.junctions.some((j) => j.post && Math.hypot(j.post[0] - x, j.post[1] - z) < 3) && (W.wet(x, z) || 0) < 0.05; };
+  const R = W.COUNTY, hits = [], free = (x, z) => { if ((W.atHome(x, z) && corner(x, z) < 5) || mouths.some((m) => x > m.x0 - 2.5 && x < m.x1 + 2.5 && z > m.z0 - 2.5 && z < m.z1 + 2.5)) return false; const s = W.surfAt(x, z), out = []; R.edge(x, z, 2, out); return !out.length && (s === 0 || s === 7) && !W.collide(x, z, 0.9, hits).length && R.off(x, z) > 1.1 && !W.junctions.some((j) => j.post && Math.hypot(j.post[0] - x, j.post[1] - z) < 3) && (W.wet(x, z) || 0) < 0.05; };
   const lines = [], line = (name, ends, step, sides, closed = false) => {
     const P = []; let side = sides[0], last = -1e9;
     for (let i = 0; i < ends.length; i++) { const q = ends[i]; if (q.s - last < step) continue; let hit = null; for (const s of [side, ...sides.filter((k) => k !== side)]) for (const o of [0, 0.7, 1.4, 2.4]) { if (hit) break; const k = Math.sign(s) * (Math.abs(s) + o), x = q.x - q.tz * k, z = q.z + q.tx * k; if (free(x, z)) hit = { x, z, s }; } if (!hit) continue; side = hit.s; last = q.s; P.push({ x: hit.x, z: hit.z }); }
@@ -26,7 +27,7 @@ function survey() {
   line('county road', loop, 33, [6.6, -6.6], true);
   line('service road', road.service.p.map((p) => ({ ...p })), 24, [5.4, -5.4]);
   const street = (z, x0, x1) => Array.from({ length: x1 - x0 }, (_, i) => ({ x: x0 + i, z, tx: 1, tz: 0, s: i }));
-  line('main street', street(25.7, -152, 153), 31, [7.2, 8.2]); line('back street', street(100.7, -150, 151), 31, [7.6, 8.6, -8.4]);
+  line('main street', street(Z1, -150, 151), 31, [HW + 1.3, HW + 2.9]); line('back street', street(Z2, -150, 151), 31, [HW + 3.0, -HW - 1.3]);
   return lines;
 }
 

@@ -78,8 +78,8 @@ export function paint() {
       g.restore();
     }
     { const Q = rng(5); base(0, SH * 2, TW, TH - SH * 2, Q);
-      // the roof: the name, the wrong way up
-      const cx = 20 + (0.32 + 0.14) * S, cy = SH * 2 + 20 + 0.42 * 0.94 * S * 0.86; g.save(); g.translate(cx, cy); g.rotate(Math.PI); word('FLIP', 14, -76, 176, 360, -0.06); word('TOP', -6, 88, 176, 300, -0.06); g.restore();
+      // the roof: the name, the right way up for the camera behind it
+      const cx = 20 + (0.32 + 0.14) * S, cy = SH * 2 + 20 + 0.42 * 0.94 * S * 0.86; g.save(); g.translate(cx, cy); g.rotate(-Math.PI / 2); g.scale(-1, 1); word('FLIP', 0, -92, 206, 372, -0.05); word('TOP', 0, 100, 206, 316, -0.05); g.restore();
       // the tail: the name again, and soda along the bottom
       const X = (x) => 700 + (0.56 - x) * S, Y = (y) => SH * 2 + 40 + (1.47 - y) * S, P = (l) => l.map(([z, y, w]) => [X(z), Y(y), w * S]); g.save(); g.beginPath(); g.rect(690, SH * 2 + 20, 1.16 * S + 20, 0.56 * S); g.clip();
       splash(P([[0.62, 1.09, 0.02], [0.35, 1.045, 0.022], [0.1, 1.05, 0.02], [-0.15, 1.035, 0.024], [-0.4, 1.06, 0.03], [-0.62, 1.14, 0.03]]), VIOLET); splash(P([[-0.02, 1.06, 0.003], [-0.12, 1.09, 0.02], [-0.25, 1.085, 0.03], [-0.38, 1.12, 0.036], [-0.62, 1.27, 0.05]]), LIME); splash(P([[0.62, 1.26, 0.04], [0.46, 1.1, 0.024], [0.36, 1.085, 0.012], [0.3, 1.1, 0.002]]), LIME);

@@ -10,7 +10,7 @@ import { Parts, place } from './mesh.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, rnd = (k = 1) => (Math.random() * 2 - 1) * k, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), ease = (k, dt) => 1 - Math.exp(-k * dt);
 // where the herds are: x, z, how many, how far they stray
-const HERDS = [[-243, 62, 7, 17], [-184, -290, 5, 20], [-300, -250, 6, 22], [128, -92, 7, 24], [-200, -165, 5, 20], [225, 122, 5, 15], [-60, -384, 5, 16], [60, 150, 4, 9]];
+const HERDS = [[-243, 62, 7, 17], [-184, -290, 5, 20], [-300, -250, 6, 22], [128, -92, 7, 24], [-200, -165, 5, 20], [225, 122, 5, 15], [-60, -384, 5, 16], [213, 6, 4, 9]];
 
 export function shape({ w = '#f3efe6', b = '#25211f', nose = '#eab3a8', bull = false } = {}) {
   const P = new Parts(), W1 = w, B1 = b, part = [], add = (id, fn) => { const from = P.list.length; fn(); for (let i = from; i < P.list.length; i++) part.push(id); };

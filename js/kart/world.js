@@ -17,11 +17,16 @@ import * as RACE from './raceway.js';
 import { wet as pondWet, waterY } from './pond.js';
 import * as CREEK from './creek.js';
 import { taken } from './sites.js';
-import { planHouse, windowBoxes, doorBoxes } from './houses.js';
+import { doorBoxes, flakes, gutter, planHouse, windowBoxes } from './houses.js';
+import { G as BIG_G, planGarage } from './garageplan.js';
+import { buildOf } from './garage.js';
 import * as HOOD from './hood.js';
 import * as BUN from './bunplan.js';
 import * as JOB from './jobplan.js';
 import { buildHoodView, cut, holes, roads } from './hoodview.js';
+import * as ST from './streets.js';
+import { buildPaving, corners } from './paving.js';
+import { clearable } from './seethrough.js';
 import * as COUNTY from './county.js';
 import { atHome, inGrounds, junctions, measure, road as ROAD } from './roads.js';
 
@@ -30,10 +35,10 @@ export const SURF_NAMES = ['grass', 'dirt', 'mud', 'concrete', 'street', 'puddle
 export { ARENA, VALLEY, HOOD, RACE, COUNTY, inGrounds, atHome, measure };
 export const areaOf = (z, x = 0) => (inGrounds(x, z) ? 'grounds' : COUNTY.inCounty(x, z) ? 'county' : RACE.inRace(x, z) ? 'race' : ARENA.inArena(x, z) ? ARENA.placeOf(x, z) : z < NORTH.z0 ? 'valley' : areaN(z));
 // where RESET puts you: the start of whichever area you are in
-export const startOf = (z, x = 0) => (JOB.inLot(x, z, 6) && { ...JOB.HITCH, speed: 0 }) || (inGrounds(x, z) && (x > GROUNDS.AT.x - GROUNDS.HX ? GROUNDS.START : GROUNDS.GATE)) || (COUNTY.inCounty(x, z) && onRoad(x, z)) || (RACE.inRace(x, z) && RACE.starts.start) || (z > 45 && !ARENA.inArena(x, z) && HOOD.start(x)) || (nearBig(x, z) && bigAt(x, z) && bigStart) || starts[areaOf(z, x)] || VALLEY.starts[areaOf(z, x)] || ARENA.starts[areaOf(z, x)] || L.start;
+export const startOf = (z, x = 0) => (JOB.inLot(x, z, 6) && { ...JOB.HITCH, speed: 0 }) || (inGrounds(x, z) && (x > GROUNDS.AT.x - GROUNDS.HX ? GROUNDS.START : GROUNDS.GATE)) || (COUNTY.inCounty(x, z) && onRoad(x, z)) || (RACE.inRace(x, z) && RACE.starts.start) || (z > ST.S1 + 4 && !ARENA.inArena(x, z) && HOOD.start(x)) || (nearBig(x, z) && bigAt(x, z) && bigStart) || starts[areaOf(z, x)] || VALLEY.starts[areaOf(z, x)] || ARENA.starts[areaOf(z, x)] || L.start;
 
 // the nearest bit of road, on the right-hand side of it, facing the way that is nearer home
-export function onRoad(x, z) { let b = null, m = 1e9; for (const r of Object.values(ROAD)) if (r.kind === 'road') for (const p of r.p) { const q = (p.x - x) ** 2 + (p.z - z) ** 2; if (q < m) { m = q; b = p; } } const s = (6 - b.x) * b.tx + (25.7 - b.z) * b.tz >= 0 ? 1 : -1; return { x: b.x - b.tz * s * 2, z: b.z + b.tx * s * 2, yaw: Math.atan2(b.tx * s, b.tz * s) }; }
+export function onRoad(x, z) { let b = null, m = 1e9; for (const r of Object.values(ROAD)) if (r.kind === 'road') for (const p of r.p) { const q = (p.x - x) ** 2 + (p.z - z) ** 2; if (q < m) { m = q; b = p; } } const s = (6 - b.x) * b.tx + (ST.Z1 - b.z) * b.tz >= 0 ? 1 : -1; return { x: b.x - b.tz * s * 2, z: b.z + b.tx * s * 2, yaw: Math.atan2(b.tx * s, b.tz * s) }; }
 export { junctions };
 
 const lead = trail.filter((p) => p.z > -30);               // the first bit of the trail, from the loop out through the gap in the back fence
@@ -41,16 +46,16 @@ const PX = (px, py) => [(px - 768) / 20, (py - 512) / 20];
 
 // ---------------------------------------------------------------- the layout
 export const L = {
-  start: { x: 11.4, z: 15.6, yaw: 2.0 },                  // on the driveway, nose toward the gate
+  start: { x: 11.2, z: 20.9, yaw: 2.0 },                  // on the driveway, nose toward the gate
   house: { x0: -24.15, x1: 5.1, z0: 3.0, z1: 11.0 },
-  garage: { x0: 5.1, x1: 16.35, z0: 3.0, z1: 10.0 },
-  driveway: { x0: 6.35, x1: 16.1, z0: 10.0, z1: 21.4 },
-  bay: { x0: 6.3, x1: 15.2, z0: 3.6, z1: 9.0 },          // drive in here and you are home
-  walk: { x0: -8.65, x1: -7.15, z0: 11.0, z1: 18.15 },
-  sidewalk: { z0: 18.15, z1: 19.65 },
-  curbN: 21.4, curbF: 30.0,                             // the street runs between the two curbs
-  sidewalkF: { z0: 31.0, z1: 32.5 },
-  streetX: 158,                                         // the street ends at ±158, at a row of barriers
+  garage: { x0: BIG_G.x0, x1: BIG_G.x1, z0: BIG_G.z0, z1: BIG_G.z1 },          // (garageplan.js)
+  driveway: { x0: 6.35, x1: 16.1, z0: BIG_G.z1, z1: ST.N1 },
+  bay: { x0: 6.3, x1: 15.2, z0: 3.6, z1: 13.6 },          // drive in here and you are home
+  walk: { x0: -8.65, x1: -7.15, z0: 11.0, z1: ST.N1 - 3.25 },
+  sidewalk: { z0: ST.N1 - 3.25, z1: ST.N1 - 1.75 },
+  curbN: ST.N1, curbF: ST.S1,                           // the street runs between the two curbs (streets.js)
+  sidewalkF: { z0: ST.S1 + 1, z1: ST.S1 + 2.5 },
+  streetX: 158,
   fence: { left: -31, right: 34, back: -25, side: 9.5, gate0: 21.9, gate1: 26.3, gap0: 16.0, gap1: 20.6 },       // gap = the way into the woods
   trackW: 4.6, spurW: 3.4,
   shed: { x: -4.9, z: -12.1, w: 3.6, d: 3.2 },
@@ -60,12 +65,12 @@ export const L = {
   pool: { x: 15.6, z: -7.1, r: 1.8 },
 };
 const nearHouses = [-46, -82, -118, 50, 86, 122];      // the neighbours on our side of the street (centre x)
-const farHouses = [-110, -70, -30, 10, 50, 90, 130];   // and across it
+const farHouses = [-110, -70, -30, 10, 52, 82, 112], FZ = [ST.S1 + 11, ST.S1 + 20];   // and across it (from z to z)
 
 // the dirt loop, traced off the map (clockwise from the left side), and the spur out through the gate to the driveway
 const TRACK_PX = [[225, 250], [255, 160], [330, 118], [430, 112], [540, 118], [680, 108], [840, 100], [1000, 95], [1140, 100], [1250, 120],
   [1320, 165], [1355, 240], [1365, 330], [1340, 410], [1280, 460], [1180, 488], [1050, 500], [880, 505], [700, 505], [520, 495], [390, 470], [290, 420], [235, 350]];
-const SPUR_PX = [[1312, 440], [1288, 540], [1262, 630], [1250, 705], [1232, 770], [1175, 818], [1085, 836]];
+const SPUR_PX = [[1312, 440], [1288, 540], [1262, 630], [1250, 705], [1238, 780], [1194, 868], [1085, 908]];
 
 function curvePoints(px, closed, step) {
   const c = new THREE.CatmullRomCurve3(px.map(([a, b]) => { const [x, z] = PX(a, b); return new THREE.Vector3(x, 0, z); }), closed, 'centripetal');
@@ -110,7 +115,7 @@ export const puddles = [[0.25, -0.9, 1.75], [0.55, 0.7, 1.15], [0.8, -0.4, 1.3]]
 // ---------------------------------------------------------------- surfaces and heights
 // A grid over the backyard (0.25 m cells) says what is underfoot there and how "dirty" it is (0..255, for the bumps
 // and the mud dip); everything else (street, sidewalks, driveways, lawn) is worked out from the layout.
-const G = { x0: -40, z0: -28, w: 80, d: 49.4, res: 0.25 };
+const G = { x0: -40, z0: -28, w: 80, d: ST.N1 + 28, res: 0.25 };
 G.nx = Math.ceil(G.w / G.res); G.nz = Math.ceil(G.d / G.res);
 const gSurf = new Uint8Array(G.nx * G.nz), gDirt = new Uint8Array(G.nx * G.nz), gMud = new Uint8Array(G.nx * G.nz);
 const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -162,21 +167,22 @@ const inRect = (r, x, z) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1;
 const drives = [];          // every driveway (ours and the neighbours'), for the surface and the curb cuts
 drives.push(L.driveway, { x0: L.garage.x0, x1: L.garage.x1, z0: L.garage.z0, z1: L.garage.z1 });      // (and the garage floor)
 for (const cx of nearHouses) drives.push({ x0: cx + 2.2, x1: cx + 6.2, z0: 8.0, z1: L.curbN });
-for (const cx of farHouses) drives.push({ x0: cx + 2.2, x1: cx + 6.2, z0: L.curbF, z1: 44 });
+for (const cx of farHouses) drives.push({ ...HOOD.driveOf(cx, HOOD.flip(cx)), z0: L.curbF, z1: FZ[0] });
+for (const r of drives) if (r.z1 === L.curbN) HOOD.ramps.push({ x0: r.x0, x1: r.x1, z: L.curbN, s: 1 }); else if (r.z0 === L.curbF) HOOD.ramps.push({ x0: r.x0, x1: r.x1, z: L.curbF, s: -1 });
 
 export function surfAt(x, z) { if (spill.surf) { const s = spill.surf(x, z); if (s > 0) return s; }
-  if (!atHome(x, z)) { { const s = JOB.surf(x, z); if (s >= 0) return s; } if (x < -160 && z > 25) { const s = BUN.surf(x, z); if (s >= 0) return s; } const q = COUNTY.near(x, z); if (q.d < 0) { if (!q.r.drape) return COUNTY.surfOf[q.r.kind]; const w = CREEK.surf(x, z); return w === 8 ? 8 : COUNTY.surfOf[q.r.kind]; } if (CREEK.deck(x, z)) return 6; { const w = CREEK.surf(x, z); if (w >= 0) return w; } if (inGrounds(x, z)) return GROUNDS.surfG(x, z); if (COUNTY.inCounty(x, z)) return COUNTY.surfC(x, z); }
+  if (!atHome(x, z)) { { const s = JOB.surf(x, z); if (s >= 0) return s; } if (x < -160 && z > 30) { const s = BUN.surf(x, z); if (s >= 0) return s; } const q = COUNTY.near(x, z); if (q.d < 0) { if (!q.r.drape) return COUNTY.surfOf[q.r.kind]; const w = CREEK.surf(x, z); return w === 8 ? 8 : COUNTY.surfOf[q.r.kind]; } if (CREEK.deck(x, z)) return 6; { const w = CREEK.surf(x, z); if (w >= 0) return w; } if (inGrounds(x, z)) return GROUNDS.surfG(x, z); if (COUNTY.inCounty(x, z)) return COUNTY.surfC(x, z); }
   if (RACE.inRace(x, z)) return RACE.surfR(x, z);
   if (z < NORTH.z0) return ARENA.inArena(x, z) ? ARENA.surfA(x, z) : VALLEY.surfV(x, z);
   if (z < NORTH.z1) { if (CREEK.deck(x, z)) return 6; const s = surfN(x, z); return s !== 8 && pondWet(x, z) > 0.06 ? 8 : s; }          // (under the beavers' pond it is all creek)
-  if (z > L.curbN && z < L.curbF) return Math.abs(x) < L.streetX + 1 ? STREET : GRASS;
+  if (z > L.curbN && z < L.curbF) return HOOD.onRoad(x, z) ? STREET : GRASS;
   if (z >= L.curbF) { const s = HOOD.surfH(x, z); if (s >= 0) return s; }
   if (z >= L.curbN - 0.25 && z <= L.curbN) return CONCRETE;
   if (z >= L.curbF && z <= L.curbF + 0.15) return CONCRETE;
   if ((z >= L.sidewalk.z0 && z <= L.sidewalk.z1) || (z >= L.sidewalkF.z0 && z <= L.sidewalkF.z1)) return CONCRETE;
   for (const r of drives) if (inRect(r, x, z)) return CONCRETE;
   if (inRect(L.walk, x, z)) return CONCRETE;
-  if ((z > -1 && z < 11) || (z > 44 && z < 53) || (z > 74 && z < 83) || (z > 119 && z < 128)) for (const r of floors) if (inRect(r, x, z)) return CONCRETE;      // (indoors, once there is a hole to get in by)
+  if ((z > -1 && z < 11) || (z > FZ[0] && z < FZ[1]) || (z > HOOD.CZ[0] && z < HOOD.CZ[1]) || (z > HOOD.DZ[0] && z < HOOD.DZ[1])) for (const r of floors) if (inRect(r, x, z)) return CONCRETE;      // (indoors, once there is a hole to get in by)
   const i = Math.floor((x - G.x0) / G.res), j = Math.floor((z - G.z0) / G.res);
   if (i >= 0 && j >= 0 && i < G.nx && j < G.nz) return gSurf[j * G.nx + i];
   return GRASS;
@@ -202,14 +208,7 @@ function lieAt(x, z) {
   if (z < NORTH.z1) return heightN(x, z);
   if (z >= L.curbF) return HOOD.heightH(x, z);
   let h = 0;
-  if (z > L.curbN && z < L.curbF) {
-    h = -0.12;
-    for (const r of drives) if (x >= r.x0 - 0.3 && x <= r.x1 + 0.3) {           // a curb cut: a short ramp down off the driveway
-      if (r.z1 === L.curbN && z < L.curbN + 0.7) h = -0.12 * (z - L.curbN) / 0.7;
-      else if (r.z0 === L.curbF && z > L.curbF - 0.7) h = -0.12 * (L.curbF - z) / 0.7;
-    }
-    return h;
-  }
+  if (z > L.curbN && z < L.curbF) return HOOD.onRoad(x, z) ? HOOD.roadH(x, z) : 0;          // (a curb cut is a short ramp down off the driveway)
   if (z > -26 && z < 18 && x > -32 && x < 35) {
     for (const J of jumps) {
       const dx = x - J.x, dz = z - J.z, u = (dx * J.tx + dz * J.tz) / (J.len || 1), v = -dx * J.tz + dz * J.tx;
@@ -298,7 +297,7 @@ const prop = (type, x, z, yaw = 0, extra = {}) => { propSpots.push({ type, x, z,
 // ---------------------------------------------------------------- building it
 export function buildWorld(scene, { lowEnd = false } = {}) {
   const R = rng(212);
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const mat = clearable(new THREE.MeshLambertMaterial({ vertexColors: true }));          // (what is between you and the camera goes see-through: seethrough.js)
   const out = { canopyMats: [], water: [], updatables: [] };
 
   // the backyard ground: one bumpy mesh with the lawn, the dirt and the mud painted on it
@@ -315,19 +314,14 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
   // the rest of the world's lawn, everywhere but the backyard and the street (which sit lower in places)
   const lawnTex = canvasTex(256, 256, (g, W, H) => { g.fillStyle = GREEN; g.fillRect(0, 0, W, H); specks(g, W, H, R, 7000, GREENS, 2.2); }, { repeat: [1, 1] });
 
-  // the street, the sidewalks and every driveway: flat slabs with their own textures
-  const asphalt = canvasTex(512, 512, (g, W, H) => {
-    g.fillStyle = '#4c4f57'; g.fillRect(0, 0, W, H); specks(g, W, H, R, 9000, ['#41444b', '#585b63', '#62656c', '#3b3e45'], 2);
-    g.strokeStyle = 'rgba(25,22,22,.55)'; g.lineWidth = 2;
-    for (let i = 0; i < 4; i++) { g.beginPath(); let x = R() * W, y = R() * H; g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += (R() - 0.5) * 80; y += (R() - 0.5) * 80; g.lineTo(x, y); } g.stroke(); }
-  }, { repeat: [1, 1] });
+  // the sidewalks and every driveway: flat slabs with their own textures (the streets themselves are paving.js)
   const concrete = canvasTex(256, 256, (g, W, H) => {
     g.fillStyle = '#c9bfae'; g.fillRect(0, 0, W, H); specks(g, W, H, R, 3000, ['#bdb3a2', '#d3cab9', '#b7ad9c'], 2);
     g.fillStyle = 'rgba(90,80,70,.45)'; g.fillRect(0, 0, W, 3); g.fillRect(0, 0, 3, H);
   });
-  concrete.wrapS = concrete.wrapT = asphalt.wrapS = asphalt.wrapT = THREE.RepeatWrapping;
-  const slab = (rects, y, tex, scale) => {
-    const pos = [], uv = [];
+  concrete.wrapS = concrete.wrapT = THREE.RepeatWrapping;
+  const slab = (rects, y, tex, scale, tris = []) => {
+    const pos = [], uv = []; for (const [a, b, c] of tris) for (const [x, z] of (b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1]) > 0 ? [a, b, c] : [a, c, b]) { pos.push(x, y, z); uv.push(x / scale, -z / scale); }
     for (const r of rects) {
       const q = [[r.x0, r.z0], [r.x1, r.z0], [r.x1, r.z1], [r.x0, r.z0], [r.x1, r.z1], [r.x0, r.z1]];
       for (const [x, z] of [q[0], q[2], q[1], q[3], q[5], q[4]]) { pos.push(x, y, z); uv.push(x / scale, -z / scale); }
@@ -337,12 +331,17 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
     g.computeVertexNormals();
     const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: tex })); m.receiveShadow = true; scene.add(m); return m;
   };
-  const SX = L.streetX + 2, FAR = SX, gx1 = G.x0 + G.w, gz1 = G.z0 + G.d;
-  slab(cut([{ x0: NORTH.x1, x1: FAR, z0: -28, z1: G.z0 }, { x0: -FAR, x1: G.x0, z0: G.z0, z1: gz1 }, { x0: gx1, x1: FAR, z0: G.z0, z1: gz1 }, { x0: -FAR, x1: FAR, z0: L.curbF, z1: 140 }], holes), 0, lawnTex, 9);
+  const corner = corners(), SX = L.streetX + 2, FAR = SX, gx1 = G.x0 + G.w, gz1 = G.z0 + G.d;
+  slab(cut([{ x0: NORTH.x1, x1: FAR, z0: -28, z1: G.z0 }, { x0: -FAR, x1: G.x0, z0: G.z0, z1: gz1 }, { x0: gx1, x1: FAR, z0: G.z0, z1: gz1 }, { x0: -FAR, x1: FAR, z0: L.curbF, z1: ST.END + 2 }], holes), 0, lawnTex, 9, corner.lawn);
   out.meadow = slab([{ x0: RACE.F.x0 - 20, x1: RACE.F.x1 - 0.5, z0: RACE.F.z0, z1: -28 }], -0.03, lawnTex, 9);          // (plain grass where THE BOTTLENECK is, until somebody goes near it)
-  slab([{ x0: -SX, x1: SX, z0: L.curbN, z1: L.curbF }], -0.12, asphalt, 6);
-  slab([{ x0: -SX, x1: SX, ...L.sidewalk }, ...cut([{ x0: -SX, x1: SX, ...L.sidewalkF }], roads), ...drives.map((r) => ({ ...r, z0: r.z0, z1: r.z1 })), L.walk,
-    { x0: -8.9, x1: -6.9, z0: 10.9, z1: 11.6 }], 0.012, concrete, 1.5);
+  slab([{ x0: -SX, x1: SX, ...L.sidewalk }, ...cut([{ x0: -SX, x1: SX, ...L.sidewalkF }], roads.map((r) => ({ ...r, x0: r.x0 - corner.walkEnd, x1: r.x1 + corner.walkEnd }))), ...drives.map((r) => ({ ...r, z0: r.z0, z1: r.z1 })), L.walk,
+    { x0: -8.9, x1: -6.9, z0: 10.9, z1: 11.6 }], 0.012, concrete, 1.5, corner.walk);
+  // the bit of every driveway that runs down off the curb onto the street
+  { const pos = [], uv = [], Y = [0.012, -0.112]; for (const r of HOOD.ramps) { const p = [[r.x0 - 0.3, 0], [r.x1 + 0.3, 0], [r.x1 + 0.3, 0.7], [r.x0 - 0.3, 0.7]].map(([x, u]) => [x, Y[u ? 1 : 0], r.z + r.s * u]); for (const i of r.s > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]) { pos.push(...p[i]); uv.push(p[i][0] / 1.5, -p[i][2] / 1.5); }
+    // its two cheeks, down to the tarmac
+    for (const [a, b, w] of [[0, 3, -1], [1, 2, 1]]) { const A = p[a], B = p[b], t = [A, B, [A[0], -0.2, A[2]]]; for (const q of (w * r.s > 0 ? [t[0], t[1], t[2]] : [t[0], t[2], t[1]])) { pos.push(...q); uv.push(q[2] / 1.5, q[1] / 1.5); } } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: concrete, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })); m.receiveShadow = true; m.renderOrder = 3; scene.add(m); }
+  // the streets: every piece of them that is at home. The rest of the roads are the county's (countyview.js)
+  const paving = buildPaving({ heightAt, phone: lowEnd }), streets = []; for (const p of paving.pieces) if (p.home) for (const m of p.make()) { m.geometry.computeBoundingSphere(); scene.add(m); streets.push(m); } out.paving = paving;
 
   // a thing of its own mesh, that can be flattened: `draw` builds it, and the colliders it makes belong to it
   const soft = (kind, x, z, draw) => { const P = new Parts(), s = { kind, x, z, flat: false, k: 1, v: 0 }; making = s; draw(P); making = null; s.mesh = P.mesh(mat); scene.add(s.mesh); softs.push(s); return s; };
@@ -350,24 +349,12 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
   out.houses = []; const home = (o) => { const P = new Parts(); house(P, o); o.i = out.houses.length; planHouse(o, boxCollider); o.mesh = P.mesh(mat); scene.add(o.mesh); floors.push(o); out.houses.push(o); return o; };
   const near = new Parts(), far = new Parts(), yard = new Parts(), canopy = new Parts(), canopyFar = new Parts();
 
-  // curbs: a long concrete edge each side, cut down at every driveway
-  for (const [zc, dir] of [[L.curbN - 0.12, 1], [L.curbF + 0.08, -1]]) {
-    const cuts = drives.filter((r) => (dir > 0 ? r.z1 >= L.curbN - 0.5 && r.z0 < L.curbN : r.z0 <= L.curbF + 0.5 && r.z1 > L.curbF)).map((r) => [r.x0 - 0.3, r.x1 + 0.3]).concat(dir < 0 ? HOOD.CROSS.map((c) => [c - HOOD.CW, c + HOOD.CW]) : []).sort((a, b) => a[0] - b[0]);
-    let x = -SX;
-    for (const [a, b] of [...cuts, [SX, SX]]) {
-      if (a > x) near.box(a - x, 0.16, 0.22, '#d6cdbd', [(a + x) / 2, -0.05, zc]);
-      x = b;
-    }
-  }
-  // the street's ends: a row of striped barriers
-  // (they came down when the county road was joined on: roads.js. The hedges either side of the way out are still there)
 
   // our house, its garage, the front door, the windows, the bushes and the flower beds
   // (its right-hand end is the garage's wall as well: that one does not break)
   home({ ...L.house, ours: true, solidEnd: true, brick: true, H: 2.9, roof: '#75513f', side: 1, door: -7.9, windows: [-20.5, -15.6, -11.7, -4.2, 0.6], back: [-21, -16.5, -4, 1.2], backDoor: -10.4 });
-  garage(yard, L.garage, '#95574a');
-  for (const x of [9.5]) { yard.box(1.35, 1.1, 0.08, '#f4f1ea', [x, 1.65, L.house.z0 - 0.03]); yard.box(1.15, 0.9, 0.1, '#3a5168', [x, 1.65, L.house.z0 - 0.05]); yard.box(0.05, 0.9, 0.12, '#f4f1ea', [x, 1.65, L.house.z0 - 0.06]); }
-  { const g = L.garage, w = g.x1 - g.x0, side = 1.1; boxCollider(g.x1 - 0.11, (g.z0 + g.z1) / 2, 0.13, (g.z1 - g.z0) / 2, 0, 'wall'); boxCollider((g.x0 + g.x1) / 2, g.z0 + 0.35, w / 2, 0.45, 0, 'wall'); for (const x of [g.x0 + side / 2, g.x1 - side / 2]) boxCollider(x, g.z1 - 0.11, side / 2, 0.14, 0, 'wall'); }
+  // the garage: a metal building four times too big for it, bolted onto the end (garage.js). houses.js breaks that too
+  { const o = buildOf(planGarage({}, boxCollider)); o.i = out.houses.length; o.mesh = new THREE.Group(); scene.add(o.mesh); out.houses.push(o); out.garage = o; }
   for (let k = 0, x = -23.2; k < 8; k++) {               // the front bushes, a few at a time: the truck flattens what it drives over
     const a = L.house.x0 + k * 3.65625, b = a + 3.65625; soft('bush', (a + b) / 2, 11.5, (P) => { for (; x < Math.min(4.5, b); x += 1.25) { if (Math.abs(x + 7.9) < 1.2) continue; const pink = R() < 0.3; bush(P, x, 11.55 + R() * 0.2, 0.45 + R() * 0.2, pink, R); } boxCollider((a + b) / 2, 11.5, (b - a) / 2, 0.45, 0, 'bush'); }).half = (b - a) / 2;
   }
@@ -402,38 +389,39 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
     for (const [x0, x1] of segs) if (x1 - x0 > 0.5) fence(near, x0, 4.5, x1, 4.5, R);
   }
   for (let i = 0; i < 4; i++) prop('picket', F.left - 0.05, F.side + 1.1 + i * 2.15, Math.PI / 2);      // our side of the left neighbour's front fence: knock it down
-  for (const z of [F.side + 0.05, 18.05]) near.box(0.12, 1.1, 0.12, '#f1efe8', [F.left - 0.05, 0.55, z]);
+  for (const z of [F.side + 0.05, L.sidewalk.z0 - 0.1]) near.box(0.12, 1.1, 0.12, '#f1efe8', [F.left - 0.05, 0.55, z]);
 
   // with the fences gone there is nothing to stop you at the back of the neighbours' yards but these: tall hedges, right round
   // (brush.js draws them, two metres at a time, and lets you through. The dice are still thrown, so nothing after them moves)
   out.hedges = []; const spare = new Parts(), hedge = (x0, z0, x1, z1) => { for (let x = x0; x < x1 - 0.1; x += 12) { const w = Math.min(12, x1 - x); for (let z = z0; z < z1 - 0.1; z += 12) { const q = Math.min(12, z1 - z); spare.box(w, 2.5 + R() * 0.3, q, '#4f7a30', [x + w / 2, 1.2, z + q / 2], 0.06); } } out.hedges.push({ x0, z0, x1, z1 }); };
-  hedge(-SX, -28, NORTH.wx0 - 2, -26); hedge(NORTH.wx1 + 2, -28, SX, -26); hedge(-SX - 1.6, -28, -SX, L.curbN - 1); hedge(SX, -28, SX + 1.6, L.curbN - 1);
+  hedge(-SX, -28, NORTH.wx0 - 2, -26); hedge(NORTH.wx1 + 2, -28, SX, -26); hedge(-SX - 1.6, -28, -SX, L.curbN - 0.2); hedge(SX, -28, SX + 1.6, L.curbN - 0.2);
 
   // the neighbours: houses down our side and across the street, each with its driveway, mailbox and trash cans
   const colours = [['#e8e1d0', '#5a5f66'], ['#c9d6dc', '#59504a'], ['#efe3b8', '#6a4b3a'], ['#d8c3a5', '#4e555d'], ['#bcd0b5', '#5d4b44'], ['#e6d2d2', '#555a61'], ['#d7d7cf', '#6b4a36']];
   nearHouses.forEach((cx, i) => {
     const [wall, roof] = colours[i % colours.length];
     home({ x0: cx - 6.5, x1: cx + 6.5, z0: -1, z1: 8.0, wall, H: 2.8, roof, side: 1, door: cx - 2, windows: [cx - 4.6, cx + 0.4], garage: cx + 4.2 });
-    prop('mailbox', cx + 1.6, 20.55, 0); prop('can', cx + 6.9, 20.6, R() * 6); prop('can', cx + 7.75, 20.62, R() * 6);
+    prop('mailbox', cx + 1.6, L.curbN - 0.85, 0); prop('can', cx + 6.9, L.curbN - 0.8, R() * 6); prop('can', cx + 7.75, L.curbN - 0.78, R() * 6);
     if (i % 2 === 0) { prop('gnome', cx - 3.5, 13.5 + R() * 2, R() * 6); prop('flamingo', cx - 1, 15 + R(), R() * 6); prop('flamingo', cx - 0.3, 15.6 + R(), R() * 6); }
     else { prop('gnome', cx - 4.4, 14 + R() * 2, R() * 6); prop('gnome', cx + 0.5, 13 + R() * 2, R() * 6); }
     for (const [bx, r, pink, cr] of [[cx - 5.5, 0.6, false, 0.5], [cx - 3.2, 0.55, true, 0.45], [cx + 1.2, 0.6, false, 0.5]]) soft('bush', bx, 8.7, (P) => { bush(P, bx, 8.7, r, pink, R); circleCollider(bx, 8.7, cr, 'bush'); });
   });
-  const low = (a, b) => { const n = Math.max(1, Math.round((b - a) / 9)), w = (b - a) / n; for (let k = 0; k < n; k++) { const x = a + (k + 0.5) * w; soft('bush', x, 45.2, (P) => { P.box(w, 1.2, 0.9, '#4f7a30', [x, 0.6, 45.2], 0.05); boxCollider(x, 45.1, w / 2, 0.55, 0, 'bush'); }).half = w / 2; } };
-  const row = (a, b) => { for (const r of cut([{ x0: a, x1: b, z0: 45, z1: 46 }], roads.map((q) => ({ ...q, x0: q.x0 - 1, x1: q.x1 + 1 })))) if (r.x1 - r.x0 > 0.6) low(r.x0, r.x1); };
+  const low = (a, b) => { const n = Math.max(1, Math.round((b - a) / 9)), w = (b - a) / n; for (let k = 0; k < n; k++) { const x = a + (k + 0.5) * w; soft('bush', x, FZ[0] + 1.2, (P) => { P.box(w, 1.2, 0.9, '#4f7a30', [x, 0.6, FZ[0] + 1.2], 0.05); boxCollider(x, FZ[0] + 1.1, w / 2, 0.55, 0, 'bush'); }).half = w / 2; } };
+  const row = (a, b) => { for (const r of cut([{ x0: a, x1: b, z0: FZ[0] + 1, z1: FZ[0] + 2 }], [...roads.map((q) => ({ ...q, x0: q.x0 - 2.5, x1: q.x1 + 2.5 })), HOOD.EMPTY])) if (r.x1 - r.x0 > 0.6) low(r.x0, r.x1); };
   farHouses.forEach((cx, i) => {
     const [wall, roof] = colours[(i + 3) % colours.length];
-    home({ x0: cx - 6.5, x1: cx + 6.5, z0: 44, z1: 53, wall, H: 2.8, roof, side: -1, door: cx - 1.5, windows: [cx - 4.6, cx + 0.8], garage: cx + 4.2 });
-    prop('mailbox', cx + 1.4, 30.6, Math.PI); prop('can', cx + 6.9, 30.65, R() * 6); prop('can', cx + 7.7, 30.6, R() * 6);
-    if (i % 3 === 0) prop('gnome', cx - 3, 38 + R() * 3, R() * 6); else if (i % 3 === 1) { prop('flamingo', cx - 2, 37, R() * 6); prop('flamingo', cx - 1.4, 37.7, R() * 6); }
+    const m = HOOD.flip(cx), Z = L.curbF; home({ x0: cx - 6.5, x1: cx + 6.5, z0: FZ[0], z1: FZ[1], wall, H: 2.8, roof, side: -1, door: cx - 1.5 * m, windows: [cx - 4.6 * m, cx + 0.8 * m], garage: cx + 4.2 * m });
+    prop('mailbox', cx + (Math.abs(cx + 1.4 * m - 10.725) < 4 ? -5.4 : 1.4) * m, Z + 0.6, Math.PI);          // (the truck comes out of the garage straight at this one)
+    prop('can', cx + 6.9 * m, Z + 0.65, R() * 6); prop('can', cx + 7.7 * m, Z + 0.6, R() * 6);
+    if (i % 3 === 0) prop('gnome', cx - 3 * m, Z + 6 + R() * 3, R() * 6); else if (i % 3 === 1) { prop('flamingo', cx - 2 * m, Z + 6, R() * 6); prop('flamingo', cx - 1.4 * m, Z + 6.7, R() * 6); }
     // a hedge to the next house (not across a street)
     if (i < farHouses.length - 1) row(cx + 6.5, farHouses[i + 1] - 6.5);
   });
   row(-SX, farHouses[0] - 6.5); row(farHouses[farHouses.length - 1] + 6.5, SX);
 
   // our mailbox, our trash cans (by the garage and out at the curb), and the lawn ornaments out front
-  prop('mailbox', 4.6, 20.5, 0); prop('mailbox', 18.6, 20.55, 0); prop('mailbox', -26, 20.55, 0);
-  prop('can', 16.9, 10.5, 0.3); prop('can', 17.7, 10.6, 1.2); prop('can', 6.9, 20.62, 2); prop('can', 7.75, 20.6, 0.4);
+  prop('mailbox', 4.6, L.curbN - 0.9, 0); prop('mailbox', 18.6, L.curbN - 0.85, 0); prop('mailbox', -26, L.curbN - 0.85, 0);
+  prop('can', 17.1, 15.6, 0.3); prop('can', 17.9, 15.4, 1.2); prop('can', 3.4, L.curbN - 0.78, 2); prop('can', 2.55, L.curbN - 0.8, 0.4);
   for (const [x, z] of [[-18, 14.5], [-14, 16.8], [-3, 13.6], [1.5, 15.8], [-10.5, 12.8], [-6.2, 15.2], [-22.5, 13.2]]) prop('gnome', x, z, R() * 6.28);
   for (const [x, z] of [[-20, 16.5], [-19.2, 17.25], [-12, 14.2], [-11.25, 15.0], [2.8, 13.4], [3.55, 14.05], [-25.5, 16.8], [-1.2, 17.1]]) prop('flamingo', x, z, R() * 6.28);
   northInit({ circle: circleCollider, box: boxCollider, line: lineCollider, prop, drop: dropCollider }); VALLEY.init({ circle: circleCollider, box: boxCollider }); for (const t of [...northTrees, ...VALLEY.trees]) t.col.tree = t;
@@ -449,15 +437,15 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
 
   // (baked into the street with everything else, but each still knows its own corners, so the tank can knock it over: timber.js)
   out.baked = []; const grown = (t, lists, make) => { const at = lists.map((P) => P.list.length); make(); lists.forEach((P, i) => P.tag(at[i], t)); Object.assign(t, { baked: true, a: 0, bits: [] }); out.baked.push(t); return t; };
+  // (along the streets: a tall bare trunk and a small, open crown, so that you can see the street, the houses and what is coming)
+  const streetTree = (P, C, x, z, s) => { grown({ x, z, s, street: true }, [P, C], () => tall(P, C, x, z, s, R)).col = circleCollider(x, z, 0.24 * s, 'tree'); };
   const treeAt = (P, C, x, z, s) => { grown({ x, z, s }, [P, C], () => tree(P, C, x, z, s, R)).col = circleCollider(x, z, 0.32 * s, 'tree'); };
   // the rest of the neighborhood, over the back yards (hood.js), as far as the tall hedge at the end of it
-  const hood = buildHoodView(scene, { R, mat, far, near, canopy: canopyFar, slab, asphalt, concrete, home, prop, soft, bush, treeAt: (...a) => treeAt(...a), hedge, fence, box: boxCollider, colours, lowEnd, GREEN, GREENS, specks }); HOOD.init({ box: boxCollider });
+  const hood = buildHoodView(scene, { R, mat, far, near, canopy: canopyFar, slab, concrete, corner, home, prop, soft, bush, treeAt: (...a) => treeAt(...a), streetTree: (...a) => streetTree(...a), hedge, fence, box: boxCollider, colours, lowEnd, GREEN, GREENS, specks }); HOOD.init({ box: boxCollider });
 
   // street trees on the grass strips, the neighbours' trees, and a wall of trees behind the back fence
-  for (let x = -150; x <= 150; x += 19) {
-    if (!drives.some((r) => r.z1 >= L.curbN - 1 && x > r.x0 - 2 && x < r.x1 + 2) && Math.abs(x - 4.6) > 3) treeAt(near, canopy, x, 20.45, 0.85 + R() * 0.3);
-    if (!HOOD.onCross(x + 9, 2) && !drives.some((r) => r.z0 <= L.curbF + 1 && x + 9 > r.x0 - 2 && x + 9 < r.x1 + 2)) treeAt(far, canopyFar, x + 9, 31.0 - 0.5, 0.85 + R() * 0.3);
-  }
+  // (between the houses and not in front of one, nowhere near a corner, and back from the curb so that nothing hangs over the street)
+  for (const x of [-146.5, -100.5, -64.5, 67.5, 104.5]) streetTree(near, canopy, x, L.curbN - 5.4, 0.92 + R() * 0.16); for (const x of [-90, 67, 97]) streetTree(far, canopyFar, x, L.curbF + 5.2, 0.92 + R() * 0.16);
   for (let z = -22; z <= 2; z += 8) { tree(near, canopyFar, F.left - 4 - R() * 3, z, 1 + R() * 0.4, R); tree(near, canopyFar, F.right + 4 + R() * 3, z, 1 + R() * 0.4, R); }
   treeAt(yard, canopy, 29.6, 6.6, 0.75);                     // the round tree in the right front of the backyard (map: bottom right)
   for (const [bx, bz, r, cr] of [[-29.2, 1.5, 1.0, 0.9], [-9.9, -14.6, 1.0, 0.9], [32.4, -1.2, 0.9, 0.8]]) soft('bush', bx, bz, (P) => { bush(P, bx, bz, r, false, R); circleCollider(bx, bz, cr, 'bush'); });
@@ -536,9 +524,9 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
   out.horizon = [];          // (the line of far-off trees goes along with you now: countyview.js)
 
   // leaves right in front of the camera fade, so you can see the kart under a tree (only the green: trunks stay)
-  const cmat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const cmat = clearable(new THREE.MeshLambertMaterial({ vertexColors: true }));
   const fade = { uKart: { value: new THREE.Vector3() }, uFade: { value: 0 }, uGust: { value: new THREE.Vector4() } };          // (uGust: which way it blows, how hard, and a clock. All nought unless there is a storm)
-  cmat.onBeforeCompile = (sh) => {
+  { const first = cmat.onBeforeCompile; cmat.onBeforeCompile = (sh) => { first(sh); leaves(sh); }; } const leaves = (sh) => {
     Object.assign(sh.uniforms, fade);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; uniform vec4 uGust;').replace('#include <project_vertex>', `#include <project_vertex>
     if (uGust.z > 0.001) {
@@ -562,7 +550,7 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
   // squashing them, and standing them up again
   out.squash = (dt, x, z, far) => { for (const s of softs) { s.mesh.visible = Math.hypot(s.x - x, s.z - z) < far; if (!s.flat || s.k <= 0.1) continue; s.k = Math.max(0.1, s.k - dt * 7); s.mesh.scale.y = s.k; if (s.water) s.water.visible = false; } };
   out.standUp = () => { for (const s of softs) { s.flat = false; s.k = 1; s.mesh.scale.y = 1; if (s.water) s.water.visible = true; } };
-  out.blocks = [near.blocks(mat), far.blocks(mat), yard.blocks(mat), canopy.blocks(cmat), canopyFar.blocks(cmat)].flatMap((g) => { scene.add(g); return g.children.slice(); }).concat(hood.blocks); out.ripple = hood.water;           // (main.js hides the ones out in the haze)
+  out.blocks = [near.blocks(mat), far.blocks(mat), yard.blocks(mat), canopy.blocks(cmat), canopyFar.blocks(cmat)].flatMap((g) => { scene.add(g); return g.children.slice(); }).concat(hood.blocks, streets); out.ripple = hood.water;           // (main.js hides the ones out in the haze)
   return out;
 }
 
@@ -629,24 +617,8 @@ function house(P, o) {
   const box = (a, b, c, hex, x, y, z) => P.box(a, b, c, hex, [x, y, z]), b = s > 0 ? o.z0 : o.z1;
   for (const x of o.windows) windowBoxes(box, o, x, f, s, true); doorBoxes(box, o.door, f, s, false);
   for (const x of o.back || []) windowBoxes(box, o, x, b, -s, false); if (o.backDoor !== undefined) doorBoxes(box, o.backDoor, b, -s, true);
+  for (const q of flakes(o)) P.box(q.s1 - q.s0, q.y1 - q.y0, 0.012, q.hex, [(q.s0 + q.s1) / 2, (q.y0 + q.y1) / 2, q.front ? o.z1 + 0.012 : o.z0 - 0.012]); gutter(o, box);
   if (o.garage) { P.box(3.0, 2.2, 0.1, '#f3f1ea', [o.garage, 1.1, f + s * 0.05]); for (let y = 0.5; y < 2.2; y += 0.5) P.box(3.0, 0.03, 0.12, '#cfcbc0', [o.garage, y, f + s * 0.06]); }
-}
-// our garage, its door up: walls on three sides, a lit workbench, shelves, and the little door at the back you are driving home for
-function garage(P, g, wall) {
-  const w = g.x1 - g.x0, d = g.z1 - g.z0, cx = (g.x0 + g.x1) / 2, cz = (g.z0 + g.z1) / 2, H = 2.75, dw = w - 2.2, side = (w - dw) / 2, t = 0.22;
-  const brick = (bw, bh, bd, x, y, z) => { P.box(bw, bh, bd, wall, [x, y, z]); for (let q = y - bh / 2 + 0.15; q < y + bh / 2; q += 0.16) P.box(bw + 0.01, 0.012, bd + 0.01, '#7f493c', [x, q, z]); };
-  brick(t, H, d, g.x1 - t / 2, H / 2, cz); brick(w, H, t, cx, H / 2, g.z0 + t / 2); for (const s of [-1, 1]) brick(side, H, t, cx + s * (dw + side) / 2, H / 2, g.z1 - t / 2); brick(dw, 0.4, t, cx, H - 0.2, g.z1 - t / 2);
-  P.box(w + 0.7, 0.14, d + 0.7, '#f1eee6', [cx, H + 0.02, cz]); P.add(hipRoof(w, d, 2.1), '#75513f', place(cx, H + 0.08, cz));
-  for (const s of [-1, 1]) P.box(0.14, 2.36, 0.3, '#f1eee6', [cx + s * (dw / 2 + 0.05), 1.18, g.z1 - 0.1]); P.box(dw + 0.24, 0.14, 0.3, '#f1eee6', [cx, 2.4, g.z1 - 0.1]);
-  P.box(dw, 0.07, 2.3, '#f6f4ee', [cx, 2.52, g.z1 - 1.6]); for (let k = 0; k < 4; k++) P.box(dw, 0.02, 0.03, '#cfcbc0', [cx, 2.475, g.z1 - 0.7 - k * 0.55]);          // the door, slid up under the ceiling
-  P.box(w - 0.4, 0.02, d - 0.4, '#a49a8a', [cx, 0.018, cz]); P.box(0.04, 2.7, d - 0.4, '#c9b99c', [g.x0 + 0.08, 1.35, cz]); P.box(w - 0.4, 2.7, 0.04, '#d3c4a6', [cx, 1.35, g.z0 + t + 0.03]); P.box(0.04, 2.7, d - 0.4, '#c9b99c', [g.x1 - t - 0.03, 1.35, cz]);
-  // the bathroom door at the back, with a moon cut in it and a light over it
-  const bx = cx, bz = g.z0 + t + 0.08; P.box(1.2, 2.2, 0.06, '#efe8d8', [bx, 1.1, bz]); P.box(0.98, 2.05, 0.08, '#4d7f9c', [bx, 1.03, bz + 0.02]); P.add(new THREE.TorusGeometry(0.1, 0.035, 6, 14, 4), '#ffe9a8', place(bx, 1.62, bz + 0.07, 0, 0, 0.9)); P.ball(0.045, '#e8c24a', [bx + 0.38, 1.0, bz + 0.09], 0);
-  P.box(0.9, 0.24, 0.05, '#fff2c4', [bx, 2.42, bz + 0.03]);
-  // a bench, a pegboard, shelves of cans, a crate of empties
-  P.box(2.6, 0.08, 0.7, '#9b7850', [cx - 3.6, 0.9, g.z0 + 0.65]); for (const s of [-1.2, 1.2]) P.box(0.08, 0.9, 0.6, '#7d5d3d', [cx - 3.6 + s, 0.45, g.z0 + 0.65]); P.box(2.4, 1.0, 0.03, '#b89a6c', [cx - 3.6, 1.7, g.z0 + 0.3]); for (let k = 0; k < 6; k++) P.box(0.05, 0.3 + (k % 3) * 0.1, 0.04, k % 2 ? '#c43a2c' : '#8d9296', [cx - 4.5 + k * 0.36, 1.7, g.z0 + 0.34]);
-  for (const y of [0.5, 1.1, 1.7]) { P.box(2.2, 0.05, 0.45, '#8c8f92', [cx + 3.7, y, g.z0 + 0.5]); for (let k = 0; k < 6; k++) P.cyl(0.11, 0.11, 0.26, ['#d3302a', '#e8a11c', '#3a6fc0', '#7ec322', '#efe8d8'][(k + (y * 10 | 0)) % 5], [cx + 2.9 + k * 0.33, y + 0.16, g.z0 + 0.5], 8); }
-  P.box(0.7, 0.4, 0.5, '#a9824f', [g.x1 - 0.8, 0.2, cz + 1]);
 }
 function fence(P, ax, az, bx, bz, R) {
   // panel by panel: each one is a thing you can drive through (props.js)
@@ -655,6 +627,15 @@ function fence(P, ax, az, bx, bz, R) {
 function tree(P, C, x, z, s, R) {
   P.cyl(0.2 * s, 0.32 * s, 3 * s, '#5d4331', [x, 1.5 * s, z], 7);
   for (let k = 0; k < 6; k++) { const a = k * 2.1 + R(), r = k ? (0.9 + R() * 0.8) * s : 0; C.ball((1.3 + R() * 0.7) * s, ['#5f8c33', '#77a03b', '#8bb043', '#6b9637'][k % 4], [x + Math.cos(a) * r, (3.6 + R() * 1.2) * s, z + Math.sin(a) * r], 1, 0.08); }
+}
+// a street tree: five metres of trunk with nothing on it, a few arms, and a clump of leaves at the end of each. No two clumps alike, and sky between them
+function tall(P, C, x, z, s, R) {
+  const V = (a, b, c) => new THREE.Vector3(a, b, c), UP = V(0, 1, 0), bough = (p, q, r0, r1) => { const d = q.clone().sub(p); P.add(new THREE.CylinderGeometry(r1, r0, d.length() * 1.04, 6), '#66503d', new THREE.Matrix4().compose(p.clone().add(q).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(UP, d.normalize()), V(1, 1, 1))); };
+  const lx = (R() - 0.5) * 0.5 * s, lz = (R() - 0.5) * 0.3 * s, top = V(x + lx, 5.3 * s, z + lz), n = 5; bough(V(x, -0.05, z), V(x + lx * 0.35, 2.7 * s, z + lz * 0.35), 0.21 * s, 0.155 * s); bough(V(x + lx * 0.35, 2.7 * s, z + lz * 0.35), top, 0.155 * s, 0.11 * s);
+  // (a clump is three lumps of different sizes, flat underneath, never round)
+  const clump = (p, r) => { for (let k = 0; k < 3; k++) { const g = new THREE.IcosahedronGeometry(r * (k ? 0.78 - k * 0.1 : 1), 1), q = g.attributes.position, w = R() * 9; for (let i = 0; i < q.count; i++) { const a = q.getX(i), b = q.getY(i), c = q.getZ(i), f = 1 + 0.3 * Math.sin(a * 5 / r + w) * Math.sin(b * 4 / r + w * 2) + 0.16 * Math.sin(c * 7 / r + w); q.setXYZ(i, a * f * 1.15, (b < 0 ? b * 0.45 : b * 0.8) * f, c * f * 1.08); } g.computeVertexNormals(); C.add(g, ['#5f8c33', '#77a03b', '#86aa40', '#6b9637'][(R() * 4) | 0], [p.x + (k ? (R() - 0.5) * r * 2.3 : 0), p.y + (k ? r * (0.1 + R() * 0.35) : 0), p.z + (k ? (R() - 0.5) * r * 2.1 : 0), 0, R() * 6.28, 0], 0.08); } };
+  for (let k = 0; k < n; k++) { const a = k / n * 6.28 + R() * 0.7, l = (1.25 + R() * 0.8) * s, q = V(top.x + Math.sin(a) * l, top.y + (0.5 + R() * 1.7) * s, top.z + Math.cos(a) * l); bough(top, q, 0.085 * s, 0.035 * s); clump(q, (0.72 + R() * 0.32) * s); }
+  const q = V(top.x + (R() - 0.5) * 0.6, top.y + 2.35 * s, top.z + (R() - 0.5) * 0.6); bough(top, q, 0.09 * s, 0.03 * s); clump(q, 0.85 * s);
 }
 function bush(P, x, z, r, pink, R) {
   for (let k = 0; k < 3; k++) P.ball(r * (0.8 + R() * 0.35), k % 2 ? '#4f7f2e' : '#5d8f35', [x + (R() - 0.5) * r, r * 0.65, z + (R() - 0.5) * r * 0.6], 1, 0.08);

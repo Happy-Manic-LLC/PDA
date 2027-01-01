@@ -2,6 +2,7 @@
 // floating and slowly turning along the good lines: on the berms, at the top of the jumps, round the clearings, up the
 // hill climbs, and in some awkward places. Three are gold and hidden; each of those is found once, for good.
 // One draw call for all of them: the ten tops are tiles of one picture.
+import { Z1, Z2 } from './streets.js';
 import * as THREE from 'three';
 import { rng } from './mesh.js';
 import * as W from './world.js';
@@ -45,7 +46,7 @@ export function placeCaps() {
   const along = (P, step, from, to, ok, off = 0) => { for (let i = from; i < to; i += step) { const p = P[i]; if (p && ok(p)) add(p.x - p.tz * off, p.z + p.tx * off); } }, plain = (p) => !N.bermAt(p.x, p.z) && N.nJumps.every((J) => Math.hypot(J.x - p.x, J.z - p.z) > 6);
   along(N.trail, 8, 14, N.trail.length - 12, (p) => plain(p) && !N.berms.some((b) => b.p.includes(p)), 1.1); along(N.ring, 9, 2, N.ring.length, (p) => plain(p) && !N.berms.some((b) => b.p.includes(p)));
   along(W.track, 9, 4, W.track.length, (p) => W.jumps.every((J) => Math.hypot(J.x - p.x, J.z - p.z) > 8)); along(W.spur, 7, 3, W.spur.length, () => true);
-  for (let x = -96; x <= 96; x += 13.5) add(x, 25.7 + Math.sin(x * 0.12) * 2.6); for (const [x, z] of [[-16, 15.6], [-9.6, 14.6], [-2, 15], [2.4, 16.8]]) add(x, z);
+  for (let x = -96; x <= 96; x += 13.5) add(x, Z1 + Math.sin(x * 0.12) * 5); for (const [x, z] of [[-16, 15.6], [-9.6, 14.6], [-2, 15], [2.4, 16.8]]) add(x, z);
   // awkward ones: between the trees well off the trail, in the creek, the pond, on a rock ledge, behind the shed
   let n = 0; for (let k = 0; k < 400 && n < 11; k++) { const x = -50 + R() * 92, z = -34 - R() * 96, t = N.trailDist(x, z); if (t < 7.5 || N.clearAt(x, z) > 0 || N.trees.some((q) => Math.hypot(q.x - x, q.z - z) < 1.9) || N.rocks.some((q) => Math.hypot(q.x - x, q.z - z) < q.s + 1.3) || out.some((q) => Math.hypot(q.x - x, q.z - z) < 7)) continue; add(x, z, 0.65, { hard: true }); n++; }
   for (const i of [30, 58, 92]) { const p = N.creek[i]; if (p) add(p.x, p.z, 0.75, { hard: true }); } add(N.pond.x + 3, N.pond.z, 1.3, { hard: true });
@@ -54,7 +55,7 @@ export function placeCaps() {
   along(N.hill, 9, 6, N.hill.length - 4, (p) => W.VALLEY.vJumps.every((J) => Math.hypot(J.x - p.x, J.z - p.z) > 8) && W.VALLEY.cars.every((c) => Math.hypot(c.x - p.x, c.z - p.z) > 5), -1.4); for (const J of W.VALLEY.vJumps) jump(J, 13, J.len, W.heightAt(J.x - J.tx * 5 * J.len, J.z - J.tz * 5 * J.len));
   // the rest of the neighborhood: over its jumps, along the second street, across the containers and round the bowl
   const H = W.HOOD; for (const J of H.all) { if (J.name === 'boxes') { for (const x of [71, 75, 89, 93]) at(x, J.h + 0.0, J.z); at(J.x, 4.25, J.z); continue; } const y = J.h + (J.g ? 0.72 : 0.5); for (const [x, u] of J.g ? [[-3.2, 0.75], [0, 1.25], [3.2, 0.75]] : [[-1.6, 0.45], [1.6, 0.45]]) at(J.x + x, y + u, J.z); }
-  for (let x = -124; x <= 134; x += 17) add(x, 100.7 + Math.sin(x * 0.1) * 2.4); for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283; add(H.BOWL.x + Math.cos(a) * 7.6, H.BOWL.z + Math.sin(a) * 7.6); } add(H.BOWL.x, H.BOWL.z); add(H.POOL.x, H.POOL.z + 3, 0.9, { hard: true });
+  for (let x = -124; x <= 134; x += 17) add(x, Z2 + Math.sin(x * 0.1) * 5); for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283; add(H.BOWL.x + Math.cos(a) * 7.6, H.BOWL.z + Math.sin(a) * 7.6); } add(H.BOWL.x, H.BOWL.z); add(H.POOL.x, H.POOL.z + 3, 0.9, { hard: true });
   // the proving grounds: round its road, across the mud, up the hill, and by the things worth shooting at
   { const G = W.GROUNDS, L = G.LOOP, X = G.AT.x; for (let i = 0; i < L.length; i += Math.max(1, Math.round(L.length / 17))) add(X + L[i].x, L[i].z, 1); for (const [x, z] of [[-110, -78], [-99, -72], [-88, -84], [-40, -20], [-30, -26], [30, 30], [5, -20], [122, 34], [110, 40], [128, 8]]) add(X + x, z, 1); }
   // in the corn, where nobody can see them, and out over the creek
@@ -89,11 +90,12 @@ export async function buildCaps(scene, { phone }) {
   const M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(); let time = 0, sea = -9; const far = phone ? 55 : 80;
   const dry = () => { for (let k = list.length; k--;) if (list[k].rain) list.splice(k, 1); };
   // one more, falling: they lie where they land for a minute and a half
-  function rain(x, y, z) { const brand = BRANDS[(Math.random() * BRANDS.length) | 0]; list.push({ x, y, z, brand, color: BRAND_COLOR[brand], rain: true, t: 0, floor: W.heightAt(x, z) + 0.6, got: false, pop: 0 }); }
-  function reset(found = []) { dry(); for (const c of list) { c.got = c.gold && found.includes(c.id); c.pop = 0; } }
+  function rain(x, y, z) { if (off) return; const brand = BRANDS[(Math.random() * BRANDS.length) | 0]; list.push({ x, y, z, brand, color: BRAND_COLOR[brand], rain: true, t: 0, floor: W.heightAt(x, z) + 0.6, got: false, pop: 0 }); }
+  let off = false; function reset(found = []) { dry(); for (const c of list) { c.got = off || (c.gold && found.includes(c.id)); c.pop = 0; } }
+  function shut(v) { off = v; reset(); if (v) { im.count = 0; im.visible = false; } }          // (I MUST MONSTER TRUCK!: nobody left any lying about)
   // draw the near ones; hand back any the kart has just driven through
   function update(dt, d, cam, on) {
-    time += dt; let n = 0; const hit = []; if (Math.abs(P.level - sea) > 0.03) { sea = P.level; for (const c of list) if (c.x > 8 && c.x < 42 && c.z < -38 && c.z > -72) { c.dry ??= c.y; c.y = Math.max(c.dry, wet(c.x, c.z) > 0.05 ? sea + 0.45 : -9); } }          // (the beavers' pond: they float up with it)
+    if (off) return []; time += dt; let n = 0; const hit = []; if (Math.abs(P.level - sea) > 0.03) { sea = P.level; for (const c of list) if (c.x > 8 && c.x < 42 && c.z < -38 && c.z > -72) { c.dry ??= c.y; c.y = Math.max(c.dry, wet(c.x, c.z) > 0.05 ? sea + 0.45 : -9); } }          // (the beavers' pond: they float up with it)
     for (let k = list.length; k--;) { const c = list[k]; if (!c.rain) continue; c.t += dt; if (c.y > c.floor) c.y = Math.max(c.floor, c.y - 8.5 * dt); if (c.t > 90 || (c.got && c.pop <= 0)) list.splice(k, 1); }
     for (const [i, c] of list.entries()) {
       if (c.got && !(c.pop > 0)) continue; const dx = c.x - cam.x, dz = c.z - cam.z; if (dx * dx + dz * dz > far * far) continue;
@@ -105,5 +107,5 @@ export async function buildCaps(scene, { phone }) {
     im.count = n; im.visible = n > 0; im.instanceMatrix.needsUpdate = true; tile.needsUpdate = true; return hit;
   }
   reset();
-  return { list, update, reset, rain, dry, sheet, tops: Object.fromEntries(BRANDS.map((b, i) => [b, tops[i]])), mesh: im };
+  return { list, update, reset, shut, rain, dry, sheet, tops: Object.fromEntries(BRANDS.map((b, i) => [b, tops[i]])), mesh: im };
 }

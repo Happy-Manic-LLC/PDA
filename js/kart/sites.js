@@ -6,9 +6,9 @@ export const CREEK_NAME = 'LITTLE FIZZ CREEK', TOWN = 'PLEASANT FALLS';
 
 // a road goes over the creek here, on a hump: h = how much higher, l = how far each way it takes to climb, half = half the length of the bridge itself
 export const bridges = [
-  { id: 'main', road: 'mainE', x: 176, z: 25.7, h: 0.75, l: 12, half: 4.4 },
+  { id: 'main', road: 'mainE', x: 176, z: 34.8, h: 0.75, l: 12, half: 4.4 },
   { id: 'county', road: 'east', x: 194, z: 85, h: 1.15, l: 13, half: 5.2 },
-  { id: 'river', road: 'top', x: -360.6, z: -34, h: 0.9, l: 14, half: 5.4 }];
+  { id: 'river', road: 'top', x: -361.5, z: -33.8, h: 0.9, l: 14, half: 5.4 }];
 export const hump = (name, x, z) => { let y = 0; for (const b of bridges) if (b.road === name) { const l = Math.hypot(x - b.x, z - b.z); if (l < b.l) y = Math.max(y, b.h * sst(b.l, 2.5, l)); } return y; };
 export const culvert = { x: 177.6, z: 64, half: 3.4 };                         // under the service road, in a pipe
 export const lake = { x: 229, z: 147, rx: 24, rz: 16, y: -0.24, deep: 2.6 };

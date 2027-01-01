@@ -1,30 +1,19 @@
-// Go-kart test: what lives here. Deer that stand and stare and then run the wrong way, squirrels, birds going over and
-// birds on the ground, and one bear, who now and then would like a word. Nobody is ever hurt: a deer you hit goes for a
-// short flight, gets up, and leaves; the bear only wants to shove you.
-// Everything is moved from here by hand (no physics but the deer's flight). Animals far from the kart are quietly picked
+// Go-kart test: what lives here. Squirrels, birds going over and birds on the ground, and one bear, who now and then
+// would like a word (it only wants to shove you). The deer are in deer.js.
+// Everything is moved from here by hand. Animals far from the kart are quietly picked
 // up and put down again somewhere ahead of it, so a few of each feels like a lot. Sliders: T.life in tune.js.
 import * as THREE from 'three';
 import { Parts, place } from './mesh.js';
 import { heightAt, collide, surfAt, L } from './world.js';
 import { trail, trees, clearings, N } from './north.js';
 import { buildBirds } from './birds.js';
+import { buildDeer } from './deer.js';
 
 const R = Math.random, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = (k, dt) => 1 - Math.exp(-k * dt);
 const wrap = (a) => { while (a > Math.PI) a -= 6.2832; while (a < -Math.PI) a += 6.2832; return a; };
 const oval = (P, col, x, y, z, rx, ry, rz, tilt = 0) => P.add(new THREE.IcosahedronGeometry(1, 1), col, place(x, y, z, tilt, 0, 0, rx, ry, rz));
 
 // ---------------------------------------------------------------- the shapes. +z is forward, feet at 0
-function deerShapes() {
-  const F = '#a8713f', D = '#8a5a30', W = '#f0e4cc', body = new Parts(), head = new Parts(), horns = new Parts(), leg = new Parts();
-  oval(body, F, 0, 0, 0, 0.2, 0.235, 0.52); oval(body, F, 0, 0.05, 0.32, 0.19, 0.25, 0.27); oval(body, W, 0, -0.13, 0.02, 0.15, 0.13, 0.42); oval(body, W, 0, 0.05, -0.47, 0.12, 0.15, 0.09); body.add(new THREE.ConeGeometry(0.055, 0.2, 5), W, place(0, 0.17, -0.54, -2.3, 0, 0));
-  body.add(new THREE.CylinderGeometry(0.08, 0.135, 0.52, 7), F, place(0, 0.29, 0.53, 0.55, 0, 0)); body.add(new THREE.CylinderGeometry(0.055, 0.09, 0.4, 6), W, place(0, 0.22, 0.6, 0.55, 0, 0));
-  for (let k = 0; k < 9; k++) body.ball(0.021, W, [(k % 2 ? 1 : -1) * (0.13 + (k % 3) * 0.017), 0.12 + (k % 2) * 0.03, -0.32 + k * 0.065], 0);
-  oval(head, F, 0, 0.04, 0.06, 0.088, 0.095, 0.13); oval(head, F, 0, 0.0, 0.2, 0.053, 0.053, 0.11); oval(head, W, 0, -0.03, 0.2, 0.046, 0.04, 0.095); head.ball(0.031, '#231812', [0, 0.012, 0.3], 1);
-  for (const s of [-1, 1]) { head.ball(0.026, '#17100c', [s * 0.074, 0.065, 0.11], 1); head.ball(0.009, '#fff', [s * 0.09, 0.075, 0.122], 0); head.add(new THREE.ConeGeometry(0.047, 0.2, 5), D, place(s * 0.145, 0.13, 0.0, -0.2, 0, -s * 1.05, 1, 1, 0.5)); }
-  for (const s of [-1, 1]) { horns.tube([[s * 0.04, 0.11, 0.03], [s * 0.13, 0.28, -0.04], [s * 0.2, 0.44, 0.03], [s * 0.16, 0.56, 0.12]], 0.015, '#d8c49a', false, 10, 5); horns.tube([[s * 0.12, 0.27, -0.03], [s * 0.1, 0.38, 0.09]], 0.012, '#d8c49a', false, 4, 5); horns.tube([[s * 0.19, 0.41, 0.01], [s * 0.29, 0.5, 0.06]], 0.011, '#d8c49a', false, 4, 5); }
-  leg.cyl(0.052, 0.034, 0.4, F, [0, -0.17, 0], 6); leg.cyl(0.03, 0.023, 0.42, D, [0, -0.55, 0], 6); leg.cyl(0.03, 0.036, 0.07, '#231812', [0, -0.785, 0.005], 6);
-  return { body: body.bake(), head: head.bake(), horns: horns.bake(), leg: leg.bake() };
-}
 function bearShapes() {
   const F = '#7d5130', D = '#5c3a22', T = '#c79a68', body = new Parts(), head = new Parts(), jaw = new Parts(), leg = new Parts();
   oval(body, F, 0, 0, -0.12, 0.46, 0.45, 0.72); oval(body, F, 0, 0.13, 0.4, 0.43, 0.45, 0.45); oval(body, D, 0, 0.36, 0.34, 0.27, 0.22, 0.33); oval(body, F, 0, 0.0, -0.58, 0.41, 0.41, 0.35); oval(body, '#93643c', 0, -0.2, 0.05, 0.36, 0.28, 0.6); body.ball(0.1, D, [0, 0.12, -0.93], 1);
@@ -42,7 +31,7 @@ function squirrelShapes() {
   return { body: body.bake(), tail: tail.bake() };
 }
 export function buildLife(scene, { T, d, sound, fx, phone, on }) {
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true }), root = new THREE.Group(); scene.add(root); let time = 0, scared = 0, area = 'yard';
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true }), root = new THREE.Group(), wild = new THREE.Group(); scene.add(root, wild); let time = 0, scared = 0, area = 'yard';
   const mesh = (g, parent, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(g, mat); m.castShadow = true; m.position.set(x, y, z); parent.add(m); return m; };
   const gone = (o) => Math.hypot(o.x - d.x, o.z - d.z), hits = [];
   // where the kart is headed: a spot `far` metres on (along the trail when it is on it, else straight ahead), `side` metres off to one side
@@ -51,47 +40,11 @@ export function buildLife(scene, { T, d, sound, fx, phone, on }) {
     if (area === 'woods') { let b = 1e9; for (let i = 0; i < trail.length; i += 2) { const q = (trail[i].x - d.x) ** 2 + (trail[i].z - d.z) ** 2; if (q < b) { b = q; ti = i; } } const p = trail[ti], dir = Math.sin(d.yaw) * p.tx + Math.cos(d.yaw) * p.tz < 0 ? -1 : 1, q = trail[clamp(ti + Math.round(far / 0.8) * dir, 4, trail.length - 10)]; return { x: q.x - q.tz * side, z: q.z + q.tx * side, tx: q.tx, tz: q.tz }; }
     const s = Math.sin(d.yaw), c = Math.cos(d.yaw); return { x: d.x + s * far + c * side, z: d.z + c * far - s * side, tx: s, tz: c };
   }
-  const clear = (x, z, r = 0.7) => x > -150 && x < 150 && z > N.gateZ + 4 && (z < 42 || (z > 54 && z < 73) || (z > 84 && z < 118) || (z > 129 && z < 135)) && !(z > -26.5 && z < 12 && x > -25 && x < 17 && z > 2) && !collide(x, z, r, hits).length && surfAt(x, z) !== 8;
+  const clear = (x, z, r = 0.7) => x > -150 && x < 150 && z > N.gateZ + 4 && (z < 53 || (z > 66 && z < 82) || (z > 93 && z < 133) || (z > 144.5 && z < 151)) && !(z > -26.5 && z < 12 && x > -25 && x < 17 && z > 2) && !collide(x, z, r, hits).length && surfAt(x, z) !== 8 && surfAt(x, z) !== 4;
   const seen = (x, z) => { const a = wrap(Math.atan2(x - d.x, z - d.z) - d.yaw); return Math.abs(a) < 0.95; };
 
-  // ---------------------------------------------------------------- deer
-  const DS = deerShapes(), deer = Array.from({ length: phone ? 3 : 4 }, (_, i) => {
-    const g = new THREE.Group(), b = new THREE.Group(); b.position.y = 0.95; g.add(b); mesh(DS.body, b); const neck = new THREE.Group(); neck.position.set(0, 0.5, 0.66); b.add(neck); const h = mesh(DS.head, neck); if (i % 2 === 0) h.add(new THREE.Mesh(DS.horns, mat));
-    const legs = [[0.11, 0.36], [-0.11, 0.36], [0.11, -0.36], [-0.11, -0.36]].map(([x, z]) => mesh(DS.leg, b, x, -0.12, z)); g.visible = false; root.add(g); const s = 0.92 + R() * 0.16 + (i % 2 ? -0.08 : 0); g.scale.setScalar(s);
-    return { g, b, neck, h, legs, x: 0, y: 0, z: 0, yaw: 0, st: 'away', t: R() * 3, ph: R() * 6, sp: 0, spin: 0, vy: 0, vx: 0, vz: 0, hit: 0, look: 0, bold: false };
-  });
-  function putDeer(o) {
-    for (let k = 0; k < 6; k++) { const s = R() < 0.5 ? -1 : 1, p = area === 'yard' && Math.abs(d.z - 25) < 9 ? { x: d.x + Math.sign(Math.sin(d.yaw) || 1) * (34 + R() * 34), z: R() < 0.5 ? 15.5 + R() * 2 : 35 + R() * 4 } : ahead(34 + R() * 30, s * (5 + R() * 5)); if (area === 'quarry' || !clear(p.x, p.z) || (gone({ x: p.x, z: p.z }) < 26)) continue; Object.assign(o, { x: p.x, z: p.z, yaw: R() * 6.28, st: 'graze', t: 0, bold: R() < 0.55, sp: 0, spin: 0 }); o.g.visible = true; return; }
-    o.t = -1.5;
-  }
-  function runFrom(o, across) { o.st = 'run'; o.t = 0; const a = Math.atan2(o.x - d.x, o.z - d.z), r = d.speed > 1 ? Math.atan2(d.vx, d.vz) : d.yaw, side = Math.sign(wrap(a - r)) || 1; o.to = across ? r - side * 1.35 : r + side * (0.9 + R() * 0.4); sound.hoof?.(0.5); if (across && gone(o) < 20) sound.snort?.(0.7); }
-  function stepDeer(o, dt) {
-    o.t += dt; const far = gone(o), NEAR = d.tank ? 3.6 : d.big ? 1.3 : 0;
-    if (o.st === 'away') { if (o.t > 1 && !hide) putDeer(o); return; }
-    if (o.st !== 'fly' && (far > 85 || (far > 45 && !seen(o.x, o.z)))) { o.st = 'away'; o.g.visible = false; o.t = R(); return; }
-    let headTo = 0, bob = 0;
-    if (o.st === 'graze') { headTo = Math.sin(time * 0.5 + o.ph) > -0.2 ? 1.35 : 0.1; if (far < 24 && d.speed > 2) { o.st = 'stare'; o.t = 0; } }
-    // it has seen you. It thinks about it
-    else if (o.st === 'stare') { headTo = -0.2; o.yaw += wrap(Math.atan2(d.x - o.x, d.z - o.z) - o.yaw) * ease(5, dt) * 0.6; if (far < (o.bold ? 13.5 : 11) + d.speed * 0.25 && o.t > 0.25) runFrom(o, o.bold); else if (far > 34) { o.st = 'graze'; } }
-    else if (o.st === 'run') {
-      o.sp += (9.5 - o.sp) * ease(4, dt); o.yaw += wrap(o.to - o.yaw) * ease(7, dt); o.x += Math.sin(o.yaw) * o.sp * dt; o.z += Math.cos(o.yaw) * o.sp * dt;
-      for (const c of collide(o.x, o.z, 0.45, hits)) { if (c.kind === 'bush') continue; o.x += c.nx * c.depth; o.z += c.nz * c.depth; o.to = Math.atan2(Math.sin(o.to) + c.nx * 0.5, Math.cos(o.to) + c.nz * 0.5); }
-      o.ph += dt * 10.5; headTo = -0.1; bob = Math.max(0, Math.sin(o.ph)) * 0.34; if (o.t > 3.4 && far > 20) { o.st = 'graze'; o.sp = 0; }
-    } else if (o.st === 'fly') {
-      o.vy -= 13 * dt; o.y += o.vy * dt; o.x += o.vx * dt; o.z += o.vz * dt; o.spin += o.sv * dt; const h = heightAt(o.x, o.z); for (const c of collide(o.x, o.z, 0.45, hits)) { o.x += c.nx * c.depth; o.z += c.nz * c.depth; o.vx *= 0.5; o.vz *= 0.5; }
-      if (o.y < h && o.vy < 0) { o.y = h; if (o.vy < -3) { o.vy *= -0.36; o.sv *= 0.55; o.vx *= 0.55; o.vz *= 0.55; sound.land(2.5); fx.burst(o.x, h, o.z, surfAt(o.x, o.z), 2.5); } else { o.st = 'down'; o.t = 0; o.vy = 0; } }
-    } else if (o.st === 'down') { o.spin += (Math.round(o.spin / 6.2832) * 6.2832 + (o.t < 0.9 ? 1.5 : 0) - o.spin) * ease(o.t < 0.9 ? 9 : 7, dt); headTo = o.t > 1.2 ? Math.sin(o.t * 26) * 0.35 : 0.5; if (o.t > 1.9) { o.spin = 0; sound.snort?.(); runFrom(o, false); o.hit = 4; } }
-    o.hit -= dt; if (o.st !== 'fly') o.y = heightAt(o.x, o.z);
-    // the kart
-    if (o.st !== 'fly' && o.st !== 'down' && o.hit <= 0 && far < NEAR + 1.35 && Math.abs(d.y - o.y) < 1.5) {
-      const nx = (o.x - d.x) / (far || 1), nz = (o.z - d.z) / (far || 1), rel = d.vx * nx + d.vz * nz;
-      if (rel > 3.5) { o.st = 'fly'; o.t = 0; o.vy = 4.2 + rel * 0.2; o.vx = d.vx * 0.75 + nx * 1.5; o.vz = d.vz * 0.75 + nz * 1.5; o.sv = (R() < 0.5 ? -1 : 1) * (7 + rel * 0.35); o.sp = 0; if (!d.big) { d.vx *= 0.8; d.vz *= 0.8; } sound.bonk?.(clamp(rel / 14)); sound.bleat?.(); on.deer?.(rel); }
-      else { o.x += nx * (NEAR + 1.35 - far); o.z += nz * (NEAR + 1.35 - far); if (o.st !== 'run') runFrom(o, false); }
-    }
-    o.look += (headTo - o.look) * ease(o.st === 'down' ? 30 : 5, dt); o.neck.rotation.x = o.look; o.neck.position.set(0, 0.5 - Math.max(0, o.look) * 0.42, 0.66 + Math.max(0, o.look) * 0.05);
-    const run = o.st === 'run' ? 1 : 0, air = o.st === 'fly', q = Math.sin(o.ph) * 0.95 * run; o.legs.forEach((l, i) => { l.rotation.x = air ? Math.sin(time * 22 + i * 1.7) * 0.9 : (i < 2 ? -q : q) + (i % 2 ? 0.16 : -0.16) * run + Math.sin(time * 0.7 + i) * 0.02; });
-    o.g.position.set(o.x, o.y + bob, o.z); o.g.rotation.set(0, o.yaw, 0); o.b.rotation.set(run * Math.cos(o.ph) * -0.2 + (air ? o.spin : 0), 0, air ? 0 : o.spin % 6.2832); o.b.position.y = 0.95 - (o.st === 'down' && o.t < 1.4 ? 0.62 : 0);
-  }
+  // the deer have a file of their own (deer.js): there are not many of them, and they are out all over the map
+  const deer = buildDeer({ root: wild, mat, T, d, sound, fx, on, seen: (x, z) => Math.abs(wrap(Math.atan2(x - d.x, z - d.z) - d.yaw)) < 1.05 });
 
   // ---------------------------------------------------------------- squirrels: from tree to tree, over the trail, up the trunk
   const SS = squirrelShapes(), squirrels = Array.from({ length: phone ? 5 : 8 }, () => { const g = new THREE.Group(); mesh(SS.body, g); const tail = mesh(SS.tail, g, 0, 0.05, -0.1); g.scale.setScalar(1.55); g.visible = false; root.add(g); return { g, tail, x: 0, y: 0, z: 0, yaw: 0, st: 'away', t: R() * 2, ph: R() * 6, up: 0, a: 0, tree: null, to: null, hop: 0, vy: 0 }; });
@@ -174,19 +127,18 @@ export function buildLife(scene, { T, d, sound, fx, phone, on }) {
   }
 
   function update(dt, where, live) {
-    time += dt; area = where; fly.update(dt, where); const near = d.z > N.gateZ - 30;
+    time += dt; area = where; fly.update(dt, where); deer.update(dt); const near = d.z > N.gateZ - 30;
     root.visible = near || bear.st !== 'away'; if (!root.visible) return;
-    for (const o of deer) { if (T.life.deer) stepDeer(o, dt); else if (o.g.visible) { o.g.visible = false; o.st = 'away'; } }
     for (const o of squirrels) { if (T.life.squirrels) stepSquirrel(o, dt); else if (o.g.visible) { o.g.visible = false; o.st = 'away'; } }
     stepBear(dt, live);
   }
-  function reset() { for (const o of [...deer, ...squirrels]) { o.st = 'away'; o.g.visible = false; o.t = R(); } bear.st = 'away'; bear.g.visible = false; crumbs.length = 0; fly.reset(); later(); }
+  function reset() { deer.reset(); for (const o of squirrels) { o.st = 'away'; o.g.visible = false; o.t = R(); } bear.st = 'away'; bear.g.visible = false; crumbs.length = 0; fly.reset(); later(); }
   // the tornado (storm.js): the deer run, nothing new comes out, and the bear stands at the edge of the trees and watches it. null = it is over
   let hide = null; function shelter(S) {
-    hide = S; if (!S) { if (bear.st === 'gaze') { bear.st = 'leave'; bear.t = 0; } return; } for (const o of deer) if (o.st === 'graze' || o.st === 'stare') { runFrom(o, false); o.to = Math.atan2(o.x - S.x, o.z - S.z); } for (const o of squirrels) if (o.st === 'sit') dash(o);
+    hide = S; deer.shelter(S); if (!S) { if (bear.st === 'gaze') { bear.st = 'leave'; bear.t = 0; } return; } for (const o of squirrels) if (o.st === 'sit') dash(o);
     if (bear.st !== 'away' || !T.life.bear || area === 'quarry' || S.stage === 'clear') return; const woods = area === 'woods'; for (let k = 0; k < 12; k++) { const p = woods ? ahead(20 + R() * 9, (k % 2 ? 1 : -1) * (4.5 + R() * 2)) : { x: clamp(d.x + (R() - 0.5) * 46, -46, 44), z: -31 - R() * 3 }; if (!clear(p.x, p.z, 0.9) || Math.hypot(p.x - d.x, p.z - d.z) < 15 || Math.hypot(p.x - S.x, p.z - S.z) < S.r + 45) continue; Object.assign(bear, { x: p.x, z: p.z, y: heightAt(p.x, p.z), st: 'gaze', t: 0, sp: 0, path: [], yaw: Math.atan2(S.x - p.x, S.z - p.z), spin: 0, sit: 0, stand: 1 }); bear.g.visible = true; return; }
   }
   // a monster truck's horn: everything with ears leaves
-  function startle() { fly.startle(); for (const o of deer) if (T.life.deer && (o.st === 'graze' || o.st === 'stare') && gone(o) < 50) runFrom(o, false); for (const o of squirrels) if (T.life.squirrels && o.st === 'sit' && gone(o) < 40) dash(o); }
-  return { update, reset, startle, shelter, send: () => send(true), deer, squirrels, bear, fly, putDeer, get behind() { return bear.st === 'chase' || (bear.st === 'puff' && bear.t < 1.6 && bear.y > -99); } };
+  function startle() { fly.startle(); deer.startle(); for (const o of squirrels) if (T.life.squirrels && o.st === 'sit' && gone(o) < 40) dash(o); }
+  return { update, reset, startle, shelter, send: () => send(true), deer, squirrels, bear, fly, get behind() { return bear.st === 'chase' || (bear.st === 'puff' && bear.t < 1.6 && bear.y > -99); } };
 }

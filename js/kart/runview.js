@@ -2,6 +2,7 @@
 // bladder tube, the checklist, the combo in big type, the way home, and the results. No rules here: run.js has those.
 import { linerCanvas } from '../cap.js';
 import { drawTop } from './caps.js';
+import { sodaTitle, truckTitle } from './lettering.js';
 
 const $ = (id) => document.getElementById(id), fmt = (n) => Math.round(n).toLocaleString('en-US'), clock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 const BOTTLE = (c, label = '#edcea2') => `<svg viewBox="0 0 40 120" class="btl"><path class="gl" d="M15 4h10v22c0 10 11 14 11 32v52q0 6-6 6H10q-6 0-6-6V58c0-18 11-22 11-32z"/><path class="lq" d="M15.500 22h9v6c1 9 10 14 10 31v50q0 5-5 5H10.500q-5 0-5-5V59c0-17 9-22 10-31z" fill="${c}"/><path d="M4 66h32v28H4z" fill="${label}"/><path d="M4 70h32M4 90h32" stroke="#b5121b" stroke-width="2.500"/><path d="M10 60v44" stroke="rgba(255,255,255,.45)" stroke-width="3" stroke-linecap="round"/><path d="M13 1h14v7H13z" fill="#c9a24a"/></svg>`;
@@ -11,18 +12,18 @@ export function buildView({ caps, sound, act }) {
   const root = $('over'), hud = $('runhud'), list = $('dares'), tricks = $('tricks'), combo = $('combo'), awayEl = $('away'); let keys = null, timers = [], lastTick = 0;
   const later = (f, ms) => { const t = setTimeout(f, ms); timers.push(t); return t; }, stop = () => { timers.forEach(clearTimeout); timers = []; };
   // a screen: what is on it, and what the keys and the controller's buttons do there
-  function show(html, cls, map) { stop(); root.innerHTML = html; root.className = `on ${cls}`; keys = map || null; document.body.classList.add('screen'); root.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); const f = keys?.[b.dataset.act]; if (f) { sound.click(); f(); } })); }
+  function show(html, cls, map) { stop(); moved = root.onclick = null; root.innerHTML = html; root.className = `on ${cls}`; keys = map || null; document.body.classList.add('screen'); root.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); const f = keys?.[b.dataset.act]; if (f) { sound.click(); f(); } })); }
   function clear() { stop(); root.className = ''; root.innerHTML = ''; keys = null; awayEl.className = ''; awayEl.textContent = ''; document.body.classList.remove('screen'); }
-  let pickAt = 0;
+  let pickAt = 0, moved = null; const signs = {};          // (moved = who wants to know which one you are on)
   addEventListener('keydown', (e) => {
     if (!keys || e.repeat || e.ctrlKey || e.metaKey) return; const k = { Enter: 'ok', Space: 'ok', NumpadEnter: 'ok', Escape: 'back', Digit1: '1', Digit2: '2', Digit3: '3', Numpad1: '1', Numpad2: '2', Numpad3: '3' }[e.code];
-    if (['ArrowLeft', 'KeyA', 'ArrowRight', 'KeyD'].includes(e.code)) { move(/Left|A$/.test(e.code) ? -1 : 1); e.preventDefault(); return; }
+    if (['ArrowLeft', 'KeyA', 'ArrowUp', 'KeyW', 'ArrowRight', 'KeyD', 'ArrowDown', 'KeyS'].includes(e.code)) { move(/Left|Up|A$|W$/.test(e.code) ? -1 : 1); e.preventDefault(); return; }
     if (k && press(k)) { e.preventDefault(); }
   });
-  function move(by) { const o = [...root.querySelectorAll('[data-pick]')]; if (!o.length) return; pickAt = (pickAt + by + o.length) % o.length; o.forEach((b, i) => b.classList.toggle('sel', i === pickAt)); sound.click(); }
+  function move(by) { const o = [...root.querySelectorAll('[data-pick]')]; if (!o.length) return; pickAt = (pickAt + by + o.length) % o.length; o.forEach((b, i) => b.classList.toggle('sel', i === pickAt)); sound.click(); moved?.(pickAt); }
   function press(k) { if (!keys) return false; if (k === 'ok') { const o = root.querySelector('[data-pick].sel'); if (o) k = o.dataset.act; } const f = keys[k]; if (!f) return false; sound.click(); f(); return true; }
   // the controller works the screens too
-  const pad = {}; setInterval(() => { if (!keys) return; const p = [...(navigator.getGamepads?.() || [])].find(Boolean); if (!p) return; const b = (i) => p.buttons[i]?.pressed, now = { ok: b(0) || b(9), back: b(1), l: b(14) || p.axes[0] < -0.6, r: b(15) || p.axes[0] > 0.6 }; if (now.ok && !pad.ok) press('ok'); if (now.back && !pad.back) press('back'); if (now.l && !pad.l) move(-1); if (now.r && !pad.r) move(1); Object.assign(pad, now); }, 50);
+  const pad = {}; setInterval(() => { if (!keys) return; const p = [...(navigator.getGamepads?.() || [])].find(Boolean); if (!p) return; const b = (i) => p.buttons[i]?.pressed, now = { ok: b(0) || b(9), back: b(1), l: b(14) || b(12) || p.axes[0] < -0.6 || p.axes[1] < -0.7, r: b(15) || b(13) || p.axes[0] > 0.6 || p.axes[1] > 0.7 }; if (now.ok && !pad.ok) press('ok'); if (now.back && !pad.back) press('back'); if (now.l && !pad.l) move(-1); if (now.r && !pad.r) move(1); Object.assign(pad, now); }, 50);
 
   // a cap that turns over to show what is printed in it, by the main game's own printer (js/cap.js, js/dotmatrix.js)
   function capEl(lines, { brand = 'cola', gold = false, size = 220 } = {}) {
@@ -33,8 +34,21 @@ export function buildView({ caps, sound, act }) {
   const turn = (el, ms, then) => later(() => { el.classList.add('over'); sound.flip?.(); later(() => { sound.land1?.(); then?.(); }, 420); }, ms);
   const strip = (l) => `<div class="strip">${l.map((q) => (q.l === ' ' ? '<u></u>' : `<b class="${q.on ? 'on' : ''}">${q.l}</b>`)).join('')}</div>`;
 
+  // two things to choose from that are not on a sheet of paper: a pointer over one is as good as an arrow key
+  const over = (at) => { pickAt = at; root.querySelectorAll('[data-pick]').forEach((b, i) => b.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch' && i !== pickAt) move(i - pickAt); })); };
+
   return {
     clear, press,
+    // which of the two games: two painted signs in front of the garage (lettering.js), the one you were in last time lit up
+    pick({ last, ever, words = {} }) {
+      const G = [['soda', 'PLEASE DRINK AGAIN', sodaTitle], ['truck', 'I MUST MONSTER TRUCK!', truckTitle]], n = last === 'truck' ? 1 : 0;
+      show(`<div class="two"><p>${words.ask || 'WHAT IS IT GOING TO BE?'}</p>${G.map(([id, name], i) => `<button data-act="${i + 1}" data-pick class="${id}${i === n ? ' sel' : ''}" aria-label="${name}"><u></u><u></u>${ever && id === last ? `<i>${words.last || 'LAST TIME'}</i>` : ''}</button>`).join('')}</div>`, 'choose', { 1: () => act.play('soda'), 2: () => act.play('truck') });
+      G.forEach(([id, , draw]) => { const b = root.querySelector(`button.${id}`), c = signs[id] ||= draw(innerWidth * (devicePixelRatio || 1) > 1700 ? 1200 : 900); b.prepend(c); }); over(n); let t = 0; moved = (i) => { clearTimeout(t); t = later(() => act.look(G[i][0]), 160); };
+    },
+    // the two keys by the door are in the world (garagelife.js). Here are only the halves of the screen they are in
+    keys(names) { show(`<div class="hooks">${names.map((q, i) => `<button data-act="${i + 1}" data-pick class="${i ? '' : 'sel'}" aria-label="THE KEY FOR ${q}"></button>`).join('')}</div>`, 'hang', { 1: () => act.take(0), 2: () => act.take(1) }); over(0); moved = act.key; },
+    // nothing to read while it happens. A tap or a key goes to the end of it
+    dark() { show('', 'dark', { ok: act.skipSmash, back: act.skipSmash }); root.onclick = act.skipSmash; },
     // the first screen of a visit (reveal.js does the garage behind it)
     won() { show('<div class="won"><h1>YOU <br>WON!</h1><p>IT IS IN THE GARAGE.</p></div><div class="btns"><button data-act="ok">OPEN THE DOOR</button></div>', 'prize', { ok: () => { root.classList.add('off'); keys = { ok: act.skip, back: act.skip }; later(() => { root.onclick = () => { root.onclick = null; act.skip(); }; }, 400); act.open(); } }); },
     flash() { const f = document.createElement('div'); f.className = 'flash'; document.body.append(f); setTimeout(() => f.remove(), 900); },

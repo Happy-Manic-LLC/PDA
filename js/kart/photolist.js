@@ -6,6 +6,8 @@
 import * as THREE from 'three';
 import * as W from './world.js';
 
+import { game, onSwitch, read, write } from './store.js';
+
 const KEY = 'pda.kart.photolist', clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 // id, what the paper says, how much of the frame it has to fill, a hint, and what else has to be true
 export const SHOTS = [
@@ -15,9 +17,9 @@ export const SHOTS = [
 ].map(([id, name, share, hint]) => ({ id, name, share, hint }));
 
 export function buildPhotoList({ T, d, S, cam, inFrame, clear, look, power, cows, houses, junk, probe, sky, water, bottle, farm, words = {}, run, ui, sound, on = {} }) {
-  let got = {}; try { got = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { got = {}; } if (typeof got !== 'object' || Array.isArray(got)) got = {};
+  let got = {}; const load = () => { try { got = JSON.parse(read(KEY) || '{}') || {}; } catch { got = {}; } if (typeof got !== 'object' || Array.isArray(got)) got = {}; }; load(); onSwitch(() => { load(); s.done = !!got.done; s.seen.length = 0; });
   const s = { t: 0, down: -99, seen: [], show: 0, done: !!got.done }, V = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), broke = new Map(), filled = () => SHOTS.filter((q) => got[q.id]).length;
-  function save() { for (let k = 0; k < 14; k++) { try { localStorage.setItem(KEY, JSON.stringify(got)); return true; } catch { if (!on.shed?.()) return false; } } return false; }
+  function save() { for (let k = 0; k < 14; k++) { try { write(KEY, JSON.stringify(got)); return true; } catch { if (!on.shed?.()) return false; } } return false; }
 
   // ---------------------------------------------------------------- how big a thing is in the picture
   // the smallest upright box round these places that is still in the frame. vis = how many of them nothing is in front of
@@ -80,7 +82,7 @@ export function buildPhotoList({ T, d, S, cam, inFrame, clear, look, power, cows
   // ---------------------------------------------------------------- the paper
   const tilt = (i) => ((i * 53) % 11 - 5) * 0.5;
   function html() {
-    const n = filled(); return `<div class="lists"><h3>${words.title || 'SHOTS WE STILL NEED'} <em>${n} OF ${SHOTS.length}</em></h3><p>${n === SHOTS.length ? words.full || 'ALL OF THEM. WHAT IS WRONG WITH YOU. THANK YOU.' : words.sub || 'EVERY FRAME FILLED GETS THE TRUCK A NEW PAINT JOB'}</p><div class="grid">${SHOTS.map((it, i) => { const g = got[it.id]; return `<button type="button" class="pola slot${g ? ' got' : ''}" ${g ? `data-l="${it.id}"` : 'disabled'} style="transform:rotate(${tilt(i)}deg)"><u></u><div class="im">${g ? `<img alt="" src="${g.img}">` : ''}</div><i>${it.name}</i><span>${g ? '' : words.hints?.[it.id] || it.hint}</span>${g ? '<s class="ok">GOT IT</s><q></q>' : ''}</button>`; }).join('')}</div></div>`;
+    const n = filled(); return `<div class="lists"><h3>${words.title || 'SHOTS WE STILL NEED'} <em>${n} OF ${SHOTS.length}</em></h3><p>${n === SHOTS.length ? words.full || 'ALL OF THEM. WHAT IS WRONG WITH YOU. THANK YOU.' : words.sub || 'EVERY FRAME FILLED GETS THE TRUCK A NEW PAINT JOB'}</p><div class="grid">${SHOTS.map((it, i) => { const g = got[it.id]; return `<button type="button" class="pola slot${g ? ' got' : ''}" ${g ? `data-l="${it.id}"` : 'disabled'} style="transform:rotate(${tilt(i)}deg)"><u></u><div class="im">${g ? `<img alt="" src="${g.img}">` : ''}</div><i>${it.name}</i><span>${g ? '' : words.hints?.[it.id] || (game.truck && it.id === 'probe' ? 'THE SENSORS, GOING UP' : it.hint)}</span>${g ? '<s class="ok">GOT IT</s><q></q>' : ''}</button>`; }).join('')}</div></div>`;
   }
   return { s, SHOTS, check, take, save, update, html, get got() { return got; }, get count() { return filled(); }, get full() { return s.done; }, of: SHOTS.length, name: (id) => SHOTS.find((q) => q.id === id)?.name,
     // for the panel: fill one with whatever is on the screen now, or empty it

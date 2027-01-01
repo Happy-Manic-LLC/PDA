@@ -1,35 +1,27 @@
-// Go-kart test: what the rest of the neighborhood looks like: the second street and the cross streets, the alley and the lot
+// Go-kart test: what the rest of the neighborhood looks like (its streets are paving.js): the alley and the lot
 // (their dirt is a mesh of its own, bent to hood.js's heights), the swimming pool, the shipping containers and the bowl, and
 // what stands about in front of the new houses. world.js calls it while it builds, and lends it its tools.
 import * as THREE from 'three';
 import { Parts, canvasTex } from './mesh.js';
 import * as H from './hood.js';
+import { corners } from './paving.js';
 
-const { CROSS, CW, S2, ALLEY, LOT, BOXES, BOWL, POOL, WIDE, END } = H, C2 = (S2.curbN + S2.curbF) / 2;
+const { CROSS, CW, S2, ALLEY, LOT, BOXES, BOWL, POOL, WIDE, END } = H;
 // rectangles with holes cut in them
 export const cut = (rects, holes) => holes.reduce((L, h) => L.flatMap((r) => { if (h.x1 <= r.x0 || h.x0 >= r.x1 || h.z1 <= r.z0 || h.z0 >= r.z1) return [r]; const o = [], a = Math.max(r.x0, h.x0), b = Math.min(r.x1, h.x1); if (h.x0 > r.x0) o.push({ ...r, x1: h.x0 }); if (h.x1 < r.x1) o.push({ ...r, x0: h.x1 }); if (h.z0 > r.z0) o.push({ x0: a, x1: b, z0: r.z0, z1: h.z0 }); if (h.z1 < r.z1) o.push({ x0: a, x1: b, z0: h.z1, z1: r.z1 }); return o; }), rects);
 export const roads = [...CROSS.map((c) => ({ x0: c - CW, x1: c + CW, z0: H.Z0, z1: S2.curbN })), { x0: -WIDE, x1: WIDE, z0: S2.curbN, z1: S2.curbF }];
 // the alley between one cross street and the next, and the lot: these have their own ground
 const DZ = 5.2, strips = CROSS.slice(0, -1).map((c, i) => ({ x0: c + CW, x1: CROSS[i + 1] - CW, z0: ALLEY.z - DZ, z1: ALLEY.z + DZ }));
-export const holes = [...roads, ...strips, LOT];
+export const holes = [...roads, ...corners().square, corners().hole, ...strips, LOT];
 
-export function buildHoodView(scene, { R, mat, far, near, canopy, slab, asphalt, concrete, home, prop, soft, bush, treeAt, hedge, fence, box, colours, lowEnd, GREEN, GREENS, specks }) {
+export function buildHoodView(scene, { R, mat, far, near, canopy, slab, concrete, corner, home, prop, soft, bush, treeAt, streetTree, hedge, fence, box, colours, lowEnd, GREEN, GREENS, specks }) {
   const blocks = [], out = { blocks, water: null }, PPM = lowEnd ? 9 : 14;
   const keep = (m) => { m.geometry.computeBoundingSphere(); scene.add(m); blocks.push(m); return m; };
-  // ---------------------------------------------------------------- the streets
-  slab(roads, -0.12, asphalt, 6);
-  const cuts = [...roads, ...strips.map((s) => ({ ...s, z0: ALLEY.z - 3.4, z1: ALLEY.z + 3.4 }))];
-  slab([...cut([{ x0: -WIDE, x1: WIDE, ...S2.walkN }, { x0: -WIDE, x1: WIDE, ...S2.walkF }], roads), ...H.drives, ...H.rowC.map((c) => ({ x0: c - 2.6, x1: c - 1.4, z0: 83, z1: S2.walkN.z0 })), ...H.rowD.map((c) => ({ x0: c - 2.1, x1: c - 0.9, z0: S2.walkF.z1, z1: 119 }))], 0.012, concrete, 1.5);
-  // dashed yellow down the middle, on the old street as well, and a white line to stop at
-  { const pos = [], col = [], q = (x0, z0, x1, z1, c) => { for (const [x, z] of [[x0, z0], [x1, z1], [x1, z0], [x0, z0], [x0, z1], [x1, z1]]) { pos.push(x, -0.108, z); col.push(...c); } }, Y = [0.78, 0.5, 0.08], W = [0.72, 0.7, 0.64], by = (c, m) => CROSS.some((k) => Math.abs(k - c) < m);
-    for (const z of [24.65, C2 - 1.05]) for (let x = -154; x < 154; x += 6) if (!by(x + 1.4, 8)) q(x, z - 0.07, x + 2.8, z + 0.07, Y);
-    for (const c of CROSS) { for (let z = 36; z < 92; z += 6) if (Math.abs(z + 1.4 - ALLEY.z) > 5) q(c - 0.07, z, c + 0.07, z + 2.8, Y); q(c - CW + 0.3, 31.2, c - 0.3, 31.6, W); q(c + 0.3, S2.curbN - 1.6, c + CW - 0.3, S2.curbN - 1.2, W); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })); m.receiveShadow = true; scene.add(m); }
-  // the curbs, open wherever something crosses them
-  const curb = (a, b, at, alongX, gaps) => { let p = a; for (const [g0, g1] of [...gaps.filter(([g0, g1]) => g1 > a && g0 < b).sort((u, v) => u[0] - v[0]), [b, b]]) { for (let s = p; s < g0 - 0.05; s += 22) { const l = Math.min(22, g0 - s), m = s + l / 2; far.box(alongX ? l : 0.22, 0.16, alongX ? 0.22 : l, '#d6cdbd', alongX ? [m, -0.05, at] : [at, -0.05, m]); } p = Math.max(p, g1); } };
-  const cx = CROSS.map((c) => [c - CW, c + CW]), dr = (f) => H.drives.filter(f).map((r) => [r.x0 - 0.3, r.x1 + 0.3]);
-  curb(-WIDE, WIDE, S2.curbN - 0.12, true, [...cx, ...dr((r) => r.z1 === S2.curbN)]); curb(-WIDE, WIDE, S2.curbF + 0.12, true, dr((r) => r.z0 === S2.curbF));
-  for (const c of CROSS) for (const s of [-1, 1]) curb(H.Z0, S2.curbN, c + s * (CW + 0.1), false, [[ALLEY.z - 3.4, ALLEY.z + 3.4]]);
+  // ---------------------------------------------------------------- the sidewalks, the driveways and the front paths
+  const path = (c, m, d, z0, z1) => ({ x0: c - d * m - 0.6, x1: c - d * m + 0.6, z0, z1 }), ends = roads.map((r) => ({ ...r, x0: r.x0 - corner.walkEnd, x1: r.x1 + corner.walkEnd }));
+  slab([...cut([{ x0: -WIDE, x1: WIDE, ...S2.walkN }], ends), { x0: -WIDE, x1: WIDE, ...S2.walkF }, ...H.drives, ...H.rowC.map((c) => path(c, H.flip(c), 2, H.CZ[1], S2.walkN.z0)), ...H.rowD.map((c) => path(c, 1, 1.5, S2.walkF.z1, H.DZ[0]))], 0.012, concrete, 1.5);
+  // the alley comes down onto each street it crosses: a bit of worn dirt where the curb is open
+  { const pos = [], uv = [], dirt = canvasTex(256, 128, (c, W, HH) => { c.fillStyle = '#8a7354'; c.fillRect(0, 0, W, HH); specks(c, W, HH, R, 2600, ['#7e6243', '#a08463', '#6f6456', '#5d5a57'], 2.4); }); for (const [x, o] of strips.flatMap((q) => [[q.x0, -1], [q.x1, 1]])) { const l = [[x, 0, ALLEY.z - 3.4], [x + o * 0.75, -0.112, ALLEY.z - 3.2], [x + o * 0.75, -0.112, ALLEY.z + 3.2], [x, 0, ALLEY.z + 3.4]]; for (const i of o > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]) { pos.push(...l[i]); uv.push((l[i][2] - ALLEY.z) / 7 + 0.5, i === 0 || i === 3 ? 0 : 1); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: dirt, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })); m.receiveShadow = true; m.renderOrder = 3; scene.add(m); }
 
   // ---------------------------------------------------------------- dirt that is bent to shape. xs = where it has a corner to keep
   const bumpy = (r, xs, height, paint, step = 0.5) => {
@@ -62,7 +54,7 @@ export function buildHoodView(scene, { R, mat, far, near, canopy, slab, asphalt,
   const deck = (x, z) => Math.abs(z - BOXES.z) <= BOXES.hw + 0.3 && x > BOXES.a[0] - BOXES.ramp - 0.5 && x < BOXES.b[1] + BOXES.ramp + 0.5;
   bumpy(LOT, H.lotJumps.flatMap(edges), (x, z) => (deck(x, z) ? 0 : H.heightH(x, z)), (c, X, Z) => {
     soil(c, X, Z, LOT.x0 + 0.8, LOT.x1 - 0.8, LOT.z0 + 0.8, LOT.z1 - 0.8); for (let i = 0; i < 900; i++) { c.fillStyle = GREENS[i % GREENS.length]; const x = LOT.x0 + R() * (LOT.x1 - LOT.x0), z = LOT.z0 + R() * (LOT.z1 - LOT.z0); if (Math.sin(x * 0.4) + Math.sin(z * 0.5 + 1) < 0.5) continue; c.beginPath(); c.ellipse(X(x), Z(z), PPM * (0.1 + R() * 0.3), PPM * (0.08 + R() * 0.2), R() * 3, 0, 7); c.fill(); }
-    for (const z of [BOXES.z, 129]) ruts(c, X, Z, LOT.x0 + 2, LOT.x1 - 24, z); for (const J of H.lotJumps) for (const q of [-1, 1]) lip(c, X, Z, J.x + q * ((J.g || J.t) + 0.3), J.z, J.hw);
+    for (const z of [BOXES.z, H.lotJumps[0].z]) ruts(c, X, Z, LOT.x0 + 2, LOT.x1 - 24, z); for (const J of H.lotJumps) for (const q of [-1, 1]) lip(c, X, Z, J.x + q * ((J.g || J.t) + 0.3), J.z, J.hw);
     // the bowl: old concrete, cracked, and somebody has been at it with a spray can
     const bx = X(BOWL.x), bz = Z(BOWL.z), r = (BOWL.r + 0.5) * PPM; c.fillStyle = '#b9b0a2'; c.beginPath(); c.arc(bx, bz, r, 0, 7); c.fill(); c.save(); c.clip(); for (let i = 0; i < 2600; i++) { c.fillStyle = ['#aaa193', '#c8bfb0', '#9f978a'][i % 3]; c.fillRect(bx + (R() - 0.5) * 2 * r, bz + (R() - 0.5) * 2 * r, 2, 2); }
     c.strokeStyle = 'rgba(60,54,48,.5)'; c.lineWidth = 1.5; for (let i = 0; i < 9; i++) { let a = R() * 6.28, q = r; c.beginPath(); while (q > r * 0.25) { c.lineTo(bx + Math.cos(a) * q, bz + Math.sin(a) * q); a += (R() - 0.5) * 0.3; q -= PPM * (0.6 + R()); } c.stroke(); }
@@ -78,20 +70,22 @@ export function buildHoodView(scene, { R, mat, far, near, canopy, slab, asphalt,
 
   // ---------------------------------------------------------------- the houses, and what is out in front of them
   H.rowC.forEach((c, i) => {
-    const [wall, roof] = colours[(i + 5) % colours.length]; home({ x0: c - 6.5, x1: c + 6.5, z0: 74, z1: 83, wall, H: 2.8, roof, side: 1, door: c - 2, windows: [c - 4.6, c + 0.4], garage: c + 4.2 });
-    prop('mailbox', c + 1.6, 95.55, 0); prop('can', c + 6.9, 95.6, R() * 6); if (i % 2) prop('can', c + 7.75, 95.62, R() * 6);
-    if (i % 3 === 0) { prop('gnome', c - 3.5, 88.5 + R() * 2, R() * 6); prop('gnome', c + 0.4, 88 + R() * 2, R() * 6); } else if (i % 3 === 1) { prop('flamingo', c - 4, 89 + R(), R() * 6); prop('flamingo', c - 3.3, 89.7 + R(), R() * 6); } soft('bush', c - 5, 83.7, (P) => { bush(P, c - 5, 83.7, 0.62, i % 2 > 0, R); box(c - 5, 83.7, 0.5, 0.45, 0, 'bush'); });
+    const m = H.flip(c), z = H.CZ[1], k = S2.curbN, [wall, roof] = colours[(i + 5) % colours.length]; home({ x0: c - 6.5, x1: c + 6.5, z0: H.CZ[0], z1: H.CZ[1], wall, H: 2.8, roof, side: 1, door: c - 2 * m, windows: [c - 4.6 * m, c + 0.4 * m], garage: c + 4.2 * m });
+    prop('mailbox', c + 1.6 * m, k - 0.85, 0); prop('can', c + 6.9 * m, k - 0.8, R() * 6); if (i % 2) prop('can', c + 7.75 * m, k - 0.78, R() * 6);
+    if (i % 3 === 0) { prop('gnome', c - 3.5 * m, z + 4 + R() * 1.6, R() * 6); prop('gnome', c + 0.4 * m, z + 3.6 + R() * 2, R() * 6); } else if (i % 3 === 1) { prop('flamingo', c - 4 * m, z + 4.4 + R(), R() * 6); prop('flamingo', c - 3.3 * m, z + 5 + R(), R() * 6); } soft('bush', c - 5 * m, z + 0.7, (P) => { bush(P, c - 5 * m, z + 0.7, 0.62, i % 2 > 0, R); box(c - 5 * m, z + 0.7, 0.5, 0.45, 0, 'bush'); });
   });
   H.rowD.forEach((c, i) => {
-    const [wall, roof] = colours[(i + 2) % colours.length]; home({ x0: c - 6.5, x1: c + 6.5, z0: 119, z1: 128, wall, H: 2.8, roof, side: -1, door: c - 1.5, windows: [c - 4.6, c + 0.8], garage: c + 4.2 });
-    prop('mailbox', c + 1.4, 105.6, Math.PI); prop('can', c + 6.9, 105.65, R() * 6); if (i % 2 === 0) prop('can', c + 7.7, 105.6, R() * 6); if (i % 2) prop('gnome', c - 3, 112 + R() * 3, R() * 6); else { prop('flamingo', c - 4, 112, R() * 6); prop('flamingo', c - 3.3, 112.8, R() * 6); } soft('bush', c - 5, 118.3, (P) => { bush(P, c - 5, 118.3, 0.62, i % 2 > 0, R); box(c - 5, 118.3, 0.5, 0.45, 0, 'bush'); });
+    const z = H.DZ[0], k = S2.curbF, [wall, roof] = colours[(i + 2) % colours.length]; home({ x0: c - 6.5, x1: c + 6.5, z0: z, z1: H.DZ[1], wall, H: 2.8, roof, side: -1, door: c - 1.5, windows: [c - 4.6, c + 0.8], garage: c + 4.2 });
+    prop('mailbox', c + 1.4, k + 0.6, Math.PI); prop('can', c + 6.9, k + 0.65, R() * 6); if (i % 2 === 0) prop('can', c + 7.7, k + 0.6, R() * 6); if (i % 2) prop('gnome', c - 3, k + 6 + R() * 3, R() * 6); else { prop('flamingo', c - 4, k + 6, R() * 6); prop('flamingo', c - 3.3, k + 6.8, R() * 6); } soft('bush', c - 5, z - 0.7, (P) => { bush(P, c - 5, z - 0.7, 0.62, i % 2 > 0, R); box(c - 5, z - 0.7, 0.5, 0.45, 0, 'bush'); });
   });
   // the back fences along the alley (through them is a way in, like everywhere), and some life in the yards
-  for (const c of H.rowC) fence(near, c - 6, 71.6, c + 6, 71.6, R); for (const c of [-98, -10, 70, 114]) fence(near, c - 3.6, 56.4, c + 3.6, 56.4, R);
-  for (const [x, z, a] of [[-9.6, 58.4, 0.3], [-2.4, 58.3, -0.4], [-12.2, 63, 1.6], [66, 57, 2.8], [-72, 57.6, 3]]) prop('chair', x, z, a); prop('ball', 48, 70.2, 0); prop('ball', -94, 57, 0);
-  hedge(-WIDE, END, WIDE, END + 2); hedge(-WIDE - 1.6, 44.7, -WIDE, S2.curbN - 1); hedge(WIDE, 44.7, WIDE + 1.6, 58.5); hedge(WIDE, 69.5, WIDE + 1.6, S2.curbN - 1); hedge(-WIDE - 1.6, S2.curbF + 1, -WIDE, END); hedge(WIDE, S2.curbF + 1, WIDE + 1.6, END);
-  for (let x = -152; x <= 152; x += 19) { const free = (q, far1) => !H.onCross(q, 3) && !H.drives.some((r) => (far1 ? r.z0 === S2.curbF : r.z1 === S2.curbN) && q > r.x0 - 2 && q < r.x1 + 2); if (free(x)) treeAt(near, canopy, x, 95.45, 0.85 + R() * 0.3); if (free(x + 8, true)) treeAt(far, canopy, x + 8, 105.55, 0.85 + R() * 0.3); }
-  // (where the odd jobs are done nothing grows: jobplan.js)
-  for (const [x, z] of [[-107, 70.6], [-64, 57.4], [-21, 70.4], [80, 57.3], [104, 70.7], [21, 130], [24, 134], [50, 131], [56, 141], [136.6, 133], [157, 131], [-88, 133], [-68, 128], [-157, 70], [-150, 56], [154, 78], [-141, 135]]) treeAt(near, canopy, x, z, 0.95 + R() * 0.4);
+  const A = ALLEY.z, Y = S2.curbN; for (const c of H.rowC) fence(near, c - 6, A + 7.2, c + 6, A + 7.2, R); for (const c of [-98, -10, 70, 112]) fence(near, c - 3.6, A - 7.6, c + 3.6, A - 7.6, R);
+  for (const [x, z, a] of [[-12.6, -5.6, 0.3], [-5.4, -5.7, -0.4], [-15.2, -1, 1.6], [66, -7, 2.8], [-72, -6.4, 3]]) prop('chair', x, A + z, a); prop('ball', 48, A + 6.2, 0); prop('ball', -94, A - 7, 0);
+  // (the hedges at the ends of it all, with a gap for each street and one for the service road)
+  hedge(-WIDE, END, WIDE, END + 2); hedge(-WIDE - 1.6, H.Z0 + 0.6, -WIDE, Y - 0.6); hedge(WIDE, H.Z0 + 0.6, WIDE + 1.6, A - 6.4); hedge(WIDE, A + 4.6, WIDE + 1.6, Y - 0.6); hedge(-WIDE - 1.6, S2.curbF + 0.6, -WIDE, END); hedge(WIDE, S2.curbF + 0.6, WIDE + 1.6, END);
+  // street trees: between the houses, never in front of one, nowhere near a corner (world.js has the ones on our own street)
+  for (const x of [-101, -81, 61, 101.5]) streetTree(near, canopy, x, Y - 5.4, 0.92 + R() * 0.16); for (const x of [-110, -86]) streetTree(far, canopy, x, S2.curbF + 5.4, 0.92 + R() * 0.16);
+  // and proper ones behind the houses. (Where the odd jobs are done nothing grows: jobplan.js)
+  for (const [x, z] of [[-107, A + 6.8], [-64, A - 7.2], [-21, A + 6.6], [80, A - 7.2], [101.5, A + 6.8], [21, 147.4], [24.5, 152.2], [49.6, 149.4], [137.4, 151.6], [157.4, 149.4], [-88, 150.4], [-107, 147.4], [-157, A], [-151.4, A - 9.4], [153.6, A + 14], [-141.6, 153]]) treeAt(near, canopy, x, z, 0.95 + R() * 0.4);
   return out;
 }

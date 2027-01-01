@@ -7,6 +7,8 @@ import * as THREE from 'three';
 import * as W from './world.js';
 import { buildPhotoList } from './photolist.js';
 
+import { onSwitch, read, write } from './store.js';
+
 const KEY = 'pda.kart.scrapbook', KEEP = 12, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), $ = (id) => document.getElementById(id), num = (v) => Math.round(v).toLocaleString('en-US'), any = (l) => (l?.length ? l[(Math.random() * l.length) | 0] : ''), two = (v) => String(v).padStart(2, '0');
 const ZOOMS = [1, 1.75, 3], MAX = 10, HOLD = 0.32, DAY = 'OCT 14 1997', MARK = '"Segoe Print", "Bradley Hand", "Marker Felt", "Comic Sans MS", cursive';
 
@@ -93,9 +95,9 @@ export function buildStormCam(scene, { T, d, phone, view, canvas, storm, look, p
   }
 
   // ---------------------------------------------------------------- the scrapbook
-  let list = []; try { list = JSON.parse(localStorage.getItem(KEY) || '[]') || []; } catch { list = []; } if (!Array.isArray(list)) list = [];
+  let list = []; const load = onSwitch(() => { try { list = JSON.parse(read(KEY) || '[]') || []; } catch { list = []; } if (!Array.isArray(list)) list = []; }); load();
   // (a browser only has so much room: the videos' moving pictures go first, then the worst photo)
-  function save() { for (let k = 0; k < 30; k++) { try { localStorage.setItem(KEY, JSON.stringify(list)); return; } catch { const r = list.findLast((q) => q.reel?.length); if (r) r.reel = []; else if (list.length > 1) list.pop(); else return; } } }
+  function save() { for (let k = 0; k < 30; k++) { try { write(KEY, JSON.stringify(list)); return; } catch { const r = list.findLast((q) => q.reel?.length); if (r) r.reel = []; else if (list.length > 1) list.pop(); else return; } } }
   function keep(q) { list.push(q); list.sort((a, b) => b.pts - a.pts); const gone = list.splice(KEEP); q.kept = !gone.includes(q); if (q.kept) { save(); s.fresh = q; if (list.length === 1) ui.shout(...(words.first || ['STORM SCRAPBOOK', 'THE FIRST PAGE IS TAKEN'])); } }
   let big = null, reel = 0, page = 'photos';
   function open() { if (book.classList.contains('on')) return shut(); toggle(false); if (!list.length && page === 'photos') page = 'list'; draw(); book.classList.add('on'); document.body.classList.add('scrapping'); }

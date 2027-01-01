@@ -162,7 +162,7 @@ export const DEFAULTS = {
   },
   camA: { height: 2.75, distance: 4.7, fov: 62 },         // the chase camera
   camB: { height: 1.02, back: 0.42, fov: 82 },          // the driver's seat: how high and how far behind the kart's middle your head is
-  cam: { lean: 1.0, pull: 1.0, shake: 1.0 },             // both: lean into turns, pull back at speed, shake on hard landings
+  cam: { lean: 1.0, pull: 1.0, shake: 1.0, fade: 0.88 },             // both: lean into turns, pull back at speed, shake on hard landings
   turbo: {
     power: 1.1,           // extra pull while it is on (1 = twice the acceleration)
     speed: 0.42,          // extra top speed (0.42 = 42% more)
@@ -192,7 +192,7 @@ export const DEFAULTS = {
     laundry: 3.4,         // seconds of the clothesline
   },
   radio: { on: true, volume: 1.0, duck: 0.4 },      // the boombox: its volume (1 = as in the main game), how far it drops under the turbo
-  life: { deer: true, squirrels: true, birds: true, bear: true, bearEvery: 90, bearSpeed: 9.2, bearRun: 14 },      // bearEvery = seconds between bears, about (sooner in the woods, none in the quarry); bearRun = how long it keeps after you
+  life: { deer: true, deerMost: 6, squirrels: true, birds: true, bear: true, bearEvery: 90, bearSpeed: 9.2, bearRun: 14 },      // bearEvery = seconds between bears, about (sooner in the woods, none in the quarry); bearRun = how long it keeps after you
   hood: { traffic: 8, speed: 8.5, dog: true, dogEvery: 75, dogSpeed: 11.5, dogRun: 13, cats: 4, jets: true, jetsEvery: 55, sound: 1 },      // the neighborhood. traffic = how many cars drive about (fewer on a phone), speed = how fast (m/s); dogEvery, jetsEvery = seconds between them, about; dogRun = how long it keeps after you
   // how cars give way (crush.js). The first four: how strong that kind of zone is. hold: how long a hard one stands under a truck's wheel, in seconds; tank: how much of that it stands under the tank. Then how thick the pancake is, how high the engine stays, and how far a frame bends before its window goes
   crush: { ...CRUSH },
@@ -268,7 +268,7 @@ export async function saveTuning() {
 }
 
 // the panel (lil-gui), hidden until Tab or the TUNE button
-export function buildPanel({ stadium, gigs, onReset, onCamera, onStand, onEngine, onSodas, onSkip, onShow, onRival, onBow, onMud, race, flip, shaken, tour, car, beaver, storm, farm, debug, onChange }) {
+export function buildPanel({ games, stadium, gigs, onReset, onCamera, onStand, onEngine, onSodas, onSkip, onShow, onRival, onBow, onMud, race, flip, shaken, tour, car, beaver, storm, farm, debug, onChange }) {
   const gui = new GUI({ title: 'DIRT DOG 212 tuning  (Tab)', width: 310 });
   gui.domElement.id = 'tunePanel';
   const info = { fps: '–', surface: '–', speed: '–', status: '' };
@@ -277,6 +277,8 @@ export function buildPanel({ stadium, gigs, onReset, onCamera, onStand, onEngine
   gui.add(info, 'speed').name('Speed').disable().listen();
 
   const f = (name, open = false) => { const g = gui.addFolder(name); if (!open) g.close(); return g; };
+  // the two games (store.js): the start of whichever one you are in, again, and its save. The other one's is not touched
+  if (games) { const g = f('TWO GAMES'), wh = { game: games.which() }, c = g.add(wh, 'game').name('You are in').disable(); info.game = () => { wh.game = games.which(); c.updateDisplay(); }; g.onOpenClose(() => info.game()); g.add({ go: () => games.opening() }, 'go').name('Replay the opening'); g.add({ go: () => games.forget() }, 'go').name('Reset this game’s save only'); g.add({ go: () => games.pages() }, 'go').name('Beeper: the first morning'); g.add({ go: () => games.line() }, 'go').name('Beeper: another line'); g.add(T.life, 'deerMost', 0, 6, 1).name('Deer on the whole map'); g.add(T.cam, 'fade', 0, 1, 0.01).name('Trees and roofs fade in front of the truck'); }
   const e = f('Engine', true);
   e.add(T.engine, 'topSpeed', 6, 30, 0.1).name('Top speed (m/s)');
   e.add(T.engine, 'accel', 3, 30, 0.1).name('Acceleration');
@@ -449,8 +451,9 @@ export function buildPanel({ stadium, gigs, onReset, onCamera, onStand, onEngine
   c.add(T.cam, 'lean', 0, 3, 0.01).name('Lean into turns');
   c.add(T.cam, 'pull', 0, 3, 0.01).name('Pull back at speed');
   c.add(T.cam, 'shake', 0, 3, 0.01).name('Landing jolt');
+  c.add(T.cam, 'fade', 0, 1, 0.01).name('Trees and poles in the way fade');
   const an = f('Animals');
-  an.add(T.life, 'deer').name('Deer');
+  an.add(T.life, 'deer').name('Deer'); an.add(T.life, 'deerMost', 0, 6, 1).name('Deer: how many on the map');
   an.add(T.life, 'squirrels').name('Squirrels');
   an.add(T.life, 'birds').name('Birds');
   an.add(T.life, 'bear').name('Bear');
