@@ -11,11 +11,11 @@ const KEY = 'pda.kart.gigs', clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b
 export const TRUCKS = ['truck', 'shaken', 'flip'];
 const DOOR = { x: -190.6, z: 68 + DZ }, BUN = { x: -177, z: HOUSE.z0 + 7 };          // where you turn in off the west road
 
-export function buildGigs({ T, words, d, run, ui, bun, bunOn, toss, rig, snd, fx, fries, storm, quiet, vehicle, view, cab, phone, cheer, jobs }) {
+export function buildGigs({ T, words, d, run, ui, bun, bunOn, toss, rig, snd, fx, fries, storm, quiet, vehicle, view, cab, phone, cheer, jobs, gone, rang }) {
   const book = {}, load = onSwitch(() => { Object.assign(book, { cash: 0, total: 0, done: 0, stars: 0, rated: 0, own: [], use: { horn: 'train', dash: 'none', ring: 'stock', flame: 'fire' }, dares: {} });
   try { const p = JSON.parse(read(KEY) || '{}'); for (const k of ['cash', 'total', 'done', 'stars', 'rated']) if (Number.isFinite(p[k]) && p[k] >= 0) book[k] = p[k]; if (Array.isArray(p.own)) book.own = p.own.filter((v) => typeof v === 'string'); for (const k in book.use) if (typeof p.use?.[k] === 'string' && words.shop[k]?.items.some((i) => i.id === p.use[k])) book.use[k] = p.use[k]; for (const q of words.dares) if (p.dares?.[q.id]) book.dares[q.id] = 1; } catch { /* private mode */ } }); load();
   const keep = () => { try { write(KEY, JSON.stringify(book)); } catch { /* private mode */ } };
-  const s = { t: 0, open: [], job: null, next: 22, n: 0, stormed: false, said: '', was: [], fresh: 0, last: null, sp: 0, spT: 0, shout: 0 }, avg = () => (book.rated ? book.stars / book.rated : 0), inTruck = () => TRUCKS.includes(vehicle()), free = () => run.s.mode === 'free';
+  const s = { t: 0, open: [], job: null, next: 22, n: 0, stormed: false, said: '', was: [], fresh: 0, last: null, sp: 0, spT: 0, shout: 0 }, avg = () => (book.rated ? book.stars / book.rated : 0), inTruck = () => TRUCKS.includes(vehicle()), free = () => run.s.mode === 'free' && !gone?.();
   const far = [...toss.stops].sort((a, b) => Math.hypot(a.f.x - BUN.x, a.f.z - BUN.z) - Math.hypot(b.f.x - BUN.x, b.f.z - BUN.z)), pick = (l, n, not = []) => { const o = l.filter((q) => !not.includes(q)), out = []; while (out.length < n && o.length) out.push(o.splice((R() * o.length) | 0, 1)[0]); return out; };
   const away = (l) => { let { x, z } = BUN, m = 0; for (const q of l) { const a = q.stand ? 330 : q.f.x, b = q.stand ? -334 : q.f.z; m += (Math.abs(a - x) + Math.abs(b - z)) * 0.93; x = a; z = b; } return Math.round(m / 10) * 10; };
 
@@ -44,7 +44,7 @@ export function buildGigs({ T, words, d, run, ui, bun, bunOn, toss, rig, snd, fx
 
   // ---------------------------------------------------------------- taking one, and the food
   function accept(id) {
-    const o = s.open.find((q) => q.id === id); if (!o || s.job || !inTruck()) { snd.no(); return false; } s.open = s.open.filter((q) => q !== o); s.job = o; s.last = null; if (o.k.job) { toss.set([]); jobs.start(o); snd.tick(); view.shut(); ui.shout(o.title, o.k.first, 2.6); view.redraw(); return true; } o.phase = 'order'; o.mend = true; s.last = null; toss.set(o.stops, 0); snd.tick(); view.shut(); ui.shout(o.title, 'THE SOGGY BUN FIRST. THEN THE HARD PART.', 2.4); view.redraw(); return true;
+    const o = s.open.find((q) => q.id === id); if (!o || s.job || !inTruck()) { snd.no(); return false; } s.open = s.open.filter((q) => q !== o); s.job = o; s.last = null; rang?.(); if (o.k.job) { toss.set([]); jobs.start(o); snd.tick(); view.shut(); ui.shout(o.title, o.k.first, 2.6); view.redraw(); return true; } o.phase = 'order'; o.mend = true; s.last = null; toss.set(o.stops, 0); snd.tick(); view.shut(); ui.shout(o.title, 'THE SOGGY BUN FIRST. THEN THE HARD PART.', 2.4); view.redraw(); return true;
   }
   // QUIT JOB: nothing for it, and one star
   // (not the lasting one: it goes back on the clipboard as it is, and nobody minds)

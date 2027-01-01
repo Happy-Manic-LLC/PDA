@@ -85,6 +85,9 @@ export const inArena = (x) => x > A.x0;
 // (round the outside of the bowl, behind the stands, is outdoors)
 export const inBowl = (x, z, m = 0) => x > S.x - S.a - S.deep - m && x < S.x + S.a + S.deep + m && Math.abs(z - S.z) < S.b + S.deep + m;
 export const placeOf = (x, z = S.z) => (!inBowl(x, z) ? 'arena' : x > DOOR.x1 ? 'stadium' : 'tunnel');
+export const BOOTH = { x: 288.5, z: 13.5 };                       // the ticket booth (booth.js), between the two doors, and where you stop in front of it
+export const shut = { gone: false };                                // gone = not there at all: PLEASE DRINK AGAIN has no booth (main.js says which)
+export const BAY = { x: 277.6, z: 13.5 };
 export const starts = { arena: { x: 172, z: 25.7, yaw: Math.PI / 2 }, stadium: { x: 343, z: 30, yaw: Math.PI / 2 }, tunnel: { x: 343, z: 30, yaw: Math.PI / 2 } };
 
 // ---------------------------------------------------------------- what stands on it
@@ -129,4 +132,8 @@ export function init({ circle, box, prop }) {
   for (const [x, z, a] of boxes) box(x, z, 3.1, 1.25, a, 'machine', 2.7);
   for (const [x, z] of [[170.5, 17.6], [170.5, 33.8]]) circle(x, z, 1.5, 'wall'); for (const [x, z] of lights) circle(x, z, 0.5, 'machine');
   for (const [x, z] of tyres) prop('tyres', x, z, (x * 7 + z) % 6);
+  // refrigerators, in a stack: four, three, two, one. They are only there during a show (showfloor.js)
+  for (let k = 0; k < 4; k++) for (let i = 0; i < 4 - k; i++) prop('fridge', 446, -19 + (i - (3 - k) / 2) * 0.98, -Math.PI / 2, { up: k * 1.8, off: true });
+  // the ticket booth, beside the way in (booth.js)
+  const hut = box(BOOTH.x, BOOTH.z, 2.1, 1.7, 0, 'wall', 4); if (hut) hut.g = shut;
 }

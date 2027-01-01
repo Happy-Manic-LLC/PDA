@@ -26,14 +26,16 @@ export const TYPES = {
   rv: { name: 'RV', HL: 4.1, HW: 1.14, belt: 1.34, roof: 2.62, z1: 4.02, r1: 3.5, r0: -3.98, z0: -4.1, yF: 1.3, yR: 1.33, wr: 0.42, zf: 2.98, zr: -2.36, sill: 0.42, bumpY: 0.52, bumpH: 0.24, fan: 0.75, inset: 0.05, edge: 0.09, crown: 0.05, doors: [[2.62, 3.5]], wins: [[2.74, 3.42], [0.35, 1.75], [-3.5, -2.5]], split: true, rv: true, big: true, step: 1.0, NU: 23, paints: ['#cfc0a0'], heavy: 0.42, soft: 2.4 },
 };
 export const NAMES = Object.keys(TYPES);
-for (const id of NAMES) {
-  const K = TYPES[id] = { ...BASE, ...TYPES[id], id }; K.NU ||= 15; K.NV = 3; K.DU = K.HL * 2 / (K.NU - 1); K.Ra = K.wr + 0.075; K.reach = (K.HL + 4.8) ** 2;
+// (and everything that follows from a type's own numbers. A car that is a different size from its type goes through this again: junk.js)
+export function derive(K) {
+  K.NU ||= 15; K.NV = 3; K.DU = K.HL * 2 / (K.NU - 1); K.Ra = K.wr + 0.075; K.reach = (K.HL + 4.8) ** 2;
   // its outline from the side, as two heights at each step along it: the top of everything, and the top of the metal below the windows
   K.belowAt = (z) => (z > K.z1 ? lerp(K.cowl || K.belt, K.yF, clamp((z - K.z1) / (K.HL - 0.06 - K.z1))) : z < K.z0 ? lerp(K.belt, K.yR, clamp((K.z0 - z) / (K.HL + K.z0 || 1))) : K.belt);
   K.topAt = (z) => { if (z > K.z1 || z < K.z0) return K.belowAt(z); if (z > K.r1) return lerp(K.roof, K.belt, (z - K.r1) / (K.z1 - K.r1 || 1)); if (z < K.r0) return lerp(K.roof, K.belt, (K.r0 - z) / (K.r0 - K.z0 || 1)); return K.roof; };
   K.REST = Array.from({ length: K.NU }, (_, i) => K.topAt(clamp(i * K.DU - K.HL, -K.HL + 0.02, K.HL - 0.02))); K.BELT = Array.from({ length: K.NU }, (_, i) => K.belowAt(clamp(i * K.DU - K.HL, -K.HL + 0.02, K.HL - 0.02)));
-  K.wheels = [[1, K.zf], [-1, K.zf], [1, K.zr], [-1, K.zr]].map(([s, z]) => [s * (K.HW - 0.12), K.wr, z]);
+  K.wheels = [[1, K.zf], [-1, K.zf], [1, K.zr], [-1, K.zr]].map(([s, z]) => [s * (K.HW - 0.12), K.wr, z]); return K;
 }
+for (const id of NAMES) TYPES[id] = derive({ ...BASE, ...TYPES[id], id });
 
 // ---------------------------------------------------------------- a skin: triangles, each corner with its colour, its part and its flag
 class Skin {

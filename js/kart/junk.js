@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { rng } from './mesh.js';
 import { collide, heightAt } from './world.js';
-import { TYPES, NAMES, PART, FLAG, carSkin, carMaterial } from './carshapes.js';
+import { TYPES, NAMES, PART, FLAG, carSkin, carMaterial, derive } from './carshapes.js';
 import { buildCarBits } from './carbits.js';
 import { PACKED, SPILT } from './rvstuff.js';
 import { cars as OLD } from './north.js';
@@ -16,13 +16,14 @@ import { cars as PARKED } from './valley.js';
 import { cars as HOOD, traffic as TRAFFIC } from './hood.js';
 import { cars as PROVING } from './grounds.js';
 import { row as RACE } from './raceway.js';
+import { krusher as BROKEN, floor as FLOOR2 } from './showlot.js';
 import { R as RT, AX, AZ } from './truck.js';
 import { buildCrush } from './crush.js';
 import { rideOf } from './tune.js';
 
 const tri = (t) => Math.abs((((t % 1) + 1) % 1) - 0.5) * 4 - 1;          // up and down in straight lines: metal creases, it does not wave
 const NV = 3, P = PART, F = FLAG, AWAY = -9999, SPARE = NAMES.map((type) => ({ type, spare: true, x: 0, z: AWAY, yaw: 0 }));
-const SPOTS = [...OLD, ...SHOW, ...PARKED, ...HOOD, ...TRAFFIC, ...PROVING, ...RACE, ...SPARE];
+const SPOTS = [...OLD, ...SHOW, ...PARKED, ...HOOD, ...TRAFFIC, ...PROVING, ...RACE, ...SPARE, BROKEN, ...FLOOR2];
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, rnd = (k = 1) => (Math.random() * 2 - 1) * k;
 // a colour given by name goes to that one of the type's own
 const paintOf = (spot, n) => { const l = TYPES[spot.type].paints; return typeof spot.paint === 'string' ? spot.paint : l[(spot.paint ?? n) % l.length]; };
@@ -44,7 +45,7 @@ export function buildJunk(scene, { T, on = {}, phone = false }) {
   }
   // ---------------------------------------------------------------- the cars
   const list = SPOTS.map((spot, n) => {
-    const S = TYPES[spot.type], { HL, HW, NU } = S; spot.bus = spot.type === 'bus'; spot.rv = spot.type === 'rv'; const Q = rng(90 + n), cells = NU * NV, soft = (k) => { const i = (k / NV) | 0; return S.REST[i] - S.BELT[i] > 0.08; };
+    const S = spot.S ? derive({ ...TYPES[spot.type], NU: 15, ...spot.S }) : TYPES[spot.type], { HL, HW, NU } = S; spot.bus = spot.type === 'bus'; spot.rv = spot.type === 'rv'; const Q = rng(90 + n), cells = NU * NV, soft = (k) => { const i = (k / NV) | 0; return S.REST[i] - S.BELT[i] > 0.08; };
     // how far it goes down: crushed, and flat
     const half = Array.from({ length: cells }, (_, k) => (soft(k) ? S.roof * (S.rv ? 0.42 : S.bus ? 0.47 : 0.5) : S.REST[(k / NV) | 0] * 0.86) * (0.95 + Q() * 0.12));
     const c = { n, spot, S, paint: paintOf(spot, n), half, H: new Float32Array(cells), goal: new Float32Array(cells), m: new THREE.Matrix4(), q: new THREE.Quaternion(), near: null, afar: null, x: 0, y: 0, z: 0, yaw: 0, vis: false, C: new THREE.Color() }; c.C.set(c.paint);
@@ -345,7 +346,7 @@ export function buildJunk(scene, { T, on = {}, phone = false }) {
   function draw(d, far, cam) {
     if (cam) { cam.updateMatrixWorld(); frus.setFromProjectionMatrix(VP.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); } for (const id of NAMES) for (const m of KIND[id].inst) m.count = 0; let work = phone ? 1 : 2; const want = [];
     for (const c of list) {
-      const q = Math.hypot(c.x - d.x, c.z - d.z), S = c.S; ball.center.set(c.x, c.y + 1, c.z); ball.radius = S.HL + 3; c.vis = q < far + (S.big ? 20 : 0) && (!cam || frus.intersectsSphere(ball)); if (!c.vis) { if (c.near) c.near.mesh.visible = false; if (c.afar) c.afar.mesh.visible = false; continue; } const close = q < NEAR * (S.big ? 1.5 : 1);
+      const q = Math.hypot(c.x - d.x, c.z - d.z), S = c.S; ball.center.set(c.x, c.y + 1, c.z); ball.radius = S.HL + 3; c.vis = q < far + (S.big ? 20 : 0) && (!cam || frus.intersectsSphere(ball)); if (!c.vis) { if (c.near) c.near.mesh.visible = false; if (c.afar) c.afar.mesh.visible = false; continue; } if (c.spot.own) continue; const close = q < NEAR * (S.big ? 1.5 : 1);          // (own: somebody else draws that one)
       if (c.folded) { const k = close || (c.near && !c.near.dirty && q < NEAR * 1.25) ? 'near' : 'afar', o = k === 'near' ? c.afar : c.near, b = (c[k] ||= body(c, k === 'near' ? 'wreck' : 'lo')); if (b.dirty) want.push([c.squash > 0 ? q - 30 : q, c, b]); if (b.ready) { b.mesh.visible = true; if (o) o.mesh.visible = false; continue; } if (o?.ready) { o.mesh.visible = true; continue; } }
       const m = KIND[c.spot.type].inst[close ? 0 : 1], i = m.count++, a = m.geometry.attributes.iPaint.array; c.m.toArray(m.instanceMatrix.array, i * 16); a[i * 4] = c.C.r; a[i * 4 + 1] = c.C.g; a[i * 4 + 2] = c.C.b; a[i * 4 + 3] = c.spin;
     }

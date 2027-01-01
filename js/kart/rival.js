@@ -9,6 +9,7 @@ import { buildDioko } from './diokomodel.js';
 import { buildDiokoSound } from './diokosound.js';
 import { createWay } from './rivalway.js';
 import { buildParty } from './party.js';
+import { game } from './store.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), one = (l) => l[(Math.random() * l.length) | 0], rnd = (a, b) => a + Math.random() * (b - a);
 const FAULTS = ['lost', 'loading', 'circles', 'bogged'], WORTH = { can: 50, mailbox: 50, fence: 40, link: 60, flamingo: 30, gnome: 30 };
@@ -123,8 +124,8 @@ export async function buildRival(scene, { T, W, d, phone, renderer, ground, even
     if (!b.out && !(b.boot > 0) && visit.kos >= 2) bye(true);
   }
   function think(dt) {
-    if (T.rival.on) visits(dt); else if (visit.here) gone();
-    const want = T.rival.on && visit.here && ['run', 'free', 'home', 'burst'].includes(run.s.mode) && free0(); if (want !== live) { live = want; if (live) { if (!shown) voice.stock(); shown = true; if (r.x === undefined || Math.hypot(r.x - d.x, r.z - d.z) > 120 || b.fresh) enter(); } model.group.visible = live; screen.clear(); } if (!live) return;
+    const may = T.rival.on && !game.truck; if (may) visits(dt); else if (visit.here) gone();          // (in I MUST MONSTER TRUCK! it has broken down in the parking lot: krusher.js)
+    const want = may && visit.here && ['run', 'free', 'home', 'burst'].includes(run.s.mode) && free0(); if (want !== live) { live = want; if (live) { if (!shown) voice.stock(); shown = true; if (r.x === undefined || Math.hypot(r.x - d.x, r.z - d.z) > 120 || b.fresh) enter(); } model.group.visible = live; screen.clear(); } if (!live) return;
     b.clock = (b.clock || 0) + dt; dist = Math.hypot(r.x - d.x, r.z - d.z); ang = Math.atan2(d.x - r.x, d.z - r.z); near = clamp(1 - (dist - 6) / 60); for (const k of ['hush', 'bump', 'smashAt', 'houseAt', 'shudder']) b[k] = Math.max(0, (b[k] || 0) - dt); b.t += dt; if (!b.fault && b.goal !== 'ram') b.ramAt -= dt * (0.4 + 1.2 * T.rival.aggression) * (dist < 60 ? 1 : 0.3);
     Object.assign(inp, { steer: 0, gas: 0, brake: 0, hand: false, boost: 0, dead: false }); mood.chase = visit.show > 0; b.wantBoost = 0;
     // the first sight of you, or the first in a while

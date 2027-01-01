@@ -120,21 +120,22 @@ export function buildCasket(kit) {
   }
   const scene1 = { t: 0, kind: '', step: 0, sky: 0 };
   function finish(o, bad, perfect) {
-    c.mode = 'down'; c.x = B.p.x; c.z = B.p.z; c.y = B.p.y; scene.attach(box); box.position.copy(B.p); box.quaternion.setFromAxisAngle(UP, c.yaw); strap(); crane.s.L = Math.max(2, crane.s.L - 2.2); outline(false); Object.assign(scene1, { t: 0, kind: bad ? 'bad' : 'good', step: 0, o }); SHOW.cut = true; const falls = o.falls || 0, K = o.k.pays, st = o.stones || 0; kit.view.redraw?.();
-    if (bad) { kit.sound.duck?.(-14, 1.3); kit.done({ wait: 10.5, dry: true, lines: [[o.title, K.bad], ...(st ? [[`HEADSTONES, ${st} OF THEM`, -Math.min(K.bad, st * K.stone)]] : [])], stars: falls > 1 || st > 2 ? 1 : 2, why: 'restbad', how: bad }); }
+    c.mode = 'down'; c.x = B.p.x; c.z = B.p.z; c.y = B.p.y; scene.attach(box); box.position.copy(B.p); box.quaternion.setFromAxisAngle(UP, c.yaw); strap(); crane.s.L = Math.max(2, crane.s.L - 2.2); outline(false); Object.assign(scene1, { t: 0, kind: bad ? 'bad' : 'good', step: 0, late: 0, o }); SHOW.cut = true; const falls = o.falls || 0, K = o.k.pays, st = o.stones || 0; kit.view.redraw?.();
+    if (bad) { const L = kit.moment?.() || 0; scene1.late = Math.max(0, L - 1.45); if (!L) kit.sound.duck?.(-14, 1.3); kit.done({ wait: 10.5 + scene1.late, dry: true, lines: [[o.title, K.bad], ...(st ? [[`HEADSTONES, ${st} OF THEM`, -Math.min(K.bad, st * K.stone)]] : [])], stars: falls > 1 || st > 2 ? 1 : 2, why: 'restbad', how: bad }); }
     else { const none = perfect && !falls; if (none) kit.back.dare?.('restperfect'); kit.done({ wait: 8.5, lines: [[o.title, K.good], ...(none ? [['NO FALLS, PERFECT LANDING', K.perfect]] : [])], stars: falls > 2 ? 3 : falls ? 4 : 5, why: falls ? 'restfell' : 'restgood', big: none }); }
   }
   // where you look from: beside the boom and not behind it, at what hangs there and the hole it is going into. And at the end, from behind the chairs, at the tree and the sky over it
   const LOOK = new THREE.Vector3(), SHOW = { x: 0, y: 0, z: 0, a: 0, ball: LOOK, r: 1, up: 1, far: 20, look: LOOK };
   function view() {
-    const q = scene1, o = J.o, p = o?.plot; if (q.kind && p && q.t < 12) { const t = yard.crown(), l = Math.hypot(t.x - p.x, t.z - p.z), y = W.heightAt(p.x, p.z); LOOK.set(lerp(p.x, t.x, 0.42), y + 2.6, lerp(p.z, t.z, 0.42)); return Object.assign(SHOW, { x: p.x, y, z: p.z, face: Math.atan2(t.x - p.x, t.z - p.z), dist: 13 + 0.5 * l, tip: 0.2 }); }
+    const q = scene1, o = J.o, p = o?.plot; if (q.kind && p && q.t < 12 + (q.late || 0)) { const t = yard.crown(), l = Math.hypot(t.x - p.x, t.z - p.z), y = W.heightAt(p.x, p.z); LOOK.set(lerp(p.x, t.x, 0.42), y + 2.6, lerp(p.z, t.z, 0.42)); return Object.assign(SHOW, { x: p.x, y, z: p.z, face: Math.atan2(t.x - p.x, t.z - p.z), dist: 13 + 0.5 * l, tip: 0.2 }); }
     const v = crane.cam(); if (!v || v.out || !p) return v; const near = held() && Math.hypot(B.p.x - p.x, B.p.z - p.z) < 7 ? p : B.p; v.look = LOOK.set((B.p.x * 2 + near.x) / 3, W.heightAt(B.p.x, B.p.z) + 1.4, (B.p.z * 2 + near.z) / 3); v.face = crane.s.a + 0.62 * c.side; v.dist = 12; v.tip = 0.5; return v;
   }
   // the two ends of it, a step at a time
   const cue = (n, t, f) => { if (scene1.step === n && scene1.t >= t) { scene1.step++; f(); } };
   function after(dt) {
     const q = scene1, S = kit.sky; if (!q.kind) return; q.t += dt; if (q.kind === 'good') { cue(0, 0.35, () => { yard.glow(); hs.choir(7); kit.shout('AT REST', q.o?.how?.perfect ? 'PERFECTLY. NOBODY BREATHE' : 'THAT WAS NICE. THAT WAS REALLY NICE', 3); }); cue(1, 1.3, () => yard.doves()); cue(2, 2.2, () => yard.nod(4.5)); cue(3, 4.6, () => yard.clap()); cue(4, 9, () => { q.kind = ''; }); return; }
-    cue(0, 1.45, () => { const p = yard.crown(); S?.aimed(p.x, p.y, p.z); yard.scorch(true); q.storm = !S?.twister(); if (q.storm) { S.calm(); S.now('heavy'); S.pour(); } }); cue(1, 1.9, () => yard.umbrellas()); cue(2, 3.1, () => kit.shout(kit.any(['THEY HEARD THAT UPSTAIRS', 'SOMEBODY DISAGREES', 'IT IS FINE. IT IS WEATHER']), q.o?.how?.bad || '', 3)); cue(3, 13.5, () => { if (!J.o || J.o === q.o) kit.beep(q.o?.k.says?.after || ''); }); cue(4, 17, () => { if (q.storm && !S.twister()) { S.calm(); S.set('clearing'); } }); cue(5, 19, () => { if (!S || S.R.fall < 0.07 || q.t > 120) { yard.fold(); q.kind = ''; } else q.step = 5; });
+    // (a moment of silence first, if there is one to be had: then all of it that much later, and the lightning on the end of it)
+    const e = q.late || 0; cue(0, 1.45 + e, () => { const p = yard.crown(); S?.aimed(p.x, p.y, p.z); yard.scorch(true); q.storm = !S?.twister(); if (q.storm) { S.calm(); S.now('heavy'); S.pour(); } }); cue(1, 1.9 + e, () => yard.umbrellas()); cue(2, 3.1 + e, () => kit.shout(kit.any(['THEY HEARD THAT UPSTAIRS', 'SOMEBODY DISAGREES', 'IT IS FINE. IT IS WEATHER']), q.o?.how?.bad || '', 3)); cue(3, 13.5 + e, () => { if (!J.o || J.o === q.o) kit.beep(q.o?.k.says?.after || ''); }); cue(4, 17 + e, () => { if (q.storm && !S.twister()) { S.calm(); S.set('clearing'); } }); cue(5, 19 + e, () => { if (!S || S.R.fall < 0.07 || q.t > 120 + e) { yard.fold(); q.kind = ''; } else q.step = 5; });
   }
 
   // ---------------------------------------------------------------- the job

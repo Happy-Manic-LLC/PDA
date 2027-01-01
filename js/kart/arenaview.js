@@ -1,7 +1,8 @@
 // Go-kart test: draws the monster truck grounds (arena.js has the numbers): the outdoor course with its stands, towers,
 // arches and big wheel, the two tunnels, and the stadium with its crowd, ribbon boards, floodlights and hanging screens.
 // It is made one piece at a time (`jobs`) once you head that way, so the page starts no slower, and each part is only
-// drawn when you are near enough to see it.
+// drawn when you are near enough to see it. In PLEASE DRINK AGAIN the stadium has a roof and painted rows of people; in I MUST MONSTER
+// TRUCK! it is open to the sky (openbowl.js) and the people are real enough to hold an umbrella (stands.js).
 import * as THREE from 'three';
 import { soak } from './soak.js';
 import { Parts, place, canvasTex, rng } from './mesh.js';
@@ -9,6 +10,9 @@ import { AT, LAND, gap, inBowl } from './bowl.js';
 import { A, S, DOORS, DOOR, YARD, HW, lap, line, jumps, bank, cars, tubes, boxes, stands, lights, heightA, laneDist, inLane } from './arena.js';
 import { drawTop, pic, BRANDS } from './caps.js';
 import { buildFloor } from './bowlview.js';
+import { buildOpen } from './openbowl.js';
+import { buildStands } from './stands.js';
+import { game } from './store.js';
 
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), sst = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const FONT = (s) => `900 ${s}px Impact, "Haettenschweiler", "Arial Black", sans-serif`;
@@ -26,8 +30,9 @@ export function paintCrowd(g, W, R) {
 }
 
 export function buildArena(scene, { phone, mat }) {
-  const root = new THREE.Group(), outdoor = new THREE.Group(), indoor = new THREE.Group(), tunnel = new THREE.Group(), front = new THREE.Group(), shell = new THREE.Group(); root.add(outdoor, indoor, tunnel, front, shell); root.position.set(AT.x, AT.y, AT.z); scene.add(root);           // (everything below is in the grounds' own metres)
-  const R = rng(777), jobs = [], tick = [], keep = {}, V = new THREE.Vector3(), Q = phone ? 0.5 : 1, tex = (w, h, f, o) => canvasTex(Math.round(w * Q), Math.round(h * Q), (g) => { g.scale(Q, Q); f(g, w, h); }, o);
+  const root = new THREE.Group(), outdoor = new THREE.Group(), indoor = new THREE.Group(), tunnel = new THREE.Group(), front = new THREE.Group(), shell = new THREE.Group(), G1 = () => new THREE.Group(), lid = G1(), open = G1(), rim = G1(), frontLid = G1(), shellLid = G1(); root.add(outdoor, indoor, tunnel, front, shell, rim); indoor.add(lid, open); front.add(frontLid); shell.add(shellLid);          // (lid = what there is only with a roof, open and rim = only without one)
+  root.position.set(AT.x, AT.y, AT.z); scene.add(root);           // (everything below is in the grounds' own metres)
+  const R = rng(777), jobs = [], roofed = [], opened = [], todo = () => (jobs.length ? jobs : game.truck ? opened : roofed), tick = [], keep = {}, V = new THREE.Vector3(), Q = phone ? 0.5 : 1, tex = (w, h, f, o) => canvasTex(Math.round(w * Q), Math.round(h * Q), (g) => { g.scale(Q, Q); f(g, w, h); }, o);
   const lam = (o) => new THREE.MeshLambertMaterial(o), bas = (o) => new THREE.MeshBasicMaterial(o), still = (g, m, to, { cast = false, receive = true } = {}) => { const q = new THREE.Mesh(g, m); q.castShadow = cast; q.receiveShadow = receive; to.add(q); return q; };
   // a sheet of quads: [a, b, c, d] corners (going round), each with its picture's corners [u0, v0, u1, v1]
   const sheet = () => { const pos = [], uv = [], col = []; return { quad(a, b, c, d, [u0, v0, u1, v1] = [0, 0, 1, 1], k = [1, 1, 1]) { for (const [p, u, v] of [[a, u0, v0], [b, u1, v0], [c, u1, v1], [a, u0, v0], [c, u1, v1], [d, u0, v1]]) { pos.push(...p); uv.push(u, v); col.push(...k); } }, bake() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g; }, get size() { return pos.length; } }; };
@@ -118,38 +123,45 @@ export function buildArena(scene, { phone, mat }) {
     const ring = ringAt(0), con = sheet(), ads = sheet(), tarp = sheet(), G = [0.42, 0.43, 0.46], wall = (sh, o0, y0, o1, y1, uv, k, skip) => { for (let i = 0; i < ring.length - 1; i++) { const a = ring[i], b = ring[i + 1]; if (skip && door(a, b)) continue; const P = (p, d, y) => [p[0] + p[2] * d, y, p[1] + p[3] * d]; sh.quad(P(b, o0, y0), P(a, o0, y0), P(a, o1, y1), P(b, o1, y1), uv ? uv(a, b, i) : [0, 0, 1, 1], k); } };
     wall(con, 0, 0, 0, 0.25, null, G, true); { let n = 0; wall(ads, 0.02, 0.25, 0.02, 1.75, () => { const q = n++, i = q % 5, r = (q / 5 | 0) % 2; return [(i + 1) / 5, r ? 0 : 0.5, i / 5, r ? 0.5 : 1]; }, undefined, true); }
     wall(con, 0, 1.75, 0.8, 1.75, null, [0.5, 0.5, 0.52], true); wall(tarp, 0.8, 1.6, 5.4, 3.6, (a, b, i) => [0, 0, 1, 1], undefined, true);
-    for (const k of [0, 1]) { const L = LV[k], N = LV[k + 1]; wall(con, L.to, L.y1, L.to, N.y0, null, [0.1, 0.1, 0.12]); wall(con, L.to - 1.2, L.y1 + 0.3, N.from, N.y0, null, [0.2, 0.21, 0.24]); } wall(con, 38.5, 33, 39.5, S.roof + 0.7, null, [0.13, 0.15, 0.19]);
-    still(con.bake(), keep.con = lam({ vertexColors: true, side: THREE.DoubleSide }), indoor); still(ads.bake(), keep.ads, indoor); still(tarp.bake(), keep.tarp, indoor);
+    for (const k of [0, 1]) { const L = LV[k], N = LV[k + 1]; wall(con, L.to, L.y1, L.to, N.y0, null, [0.1, 0.1, 0.12]); wall(con, L.to - 1.2, L.y1 + 0.3, N.from, N.y0, null, [0.2, 0.21, 0.24]); } const con2 = sheet(); wall(con2, 38.5, 33, 39.5, S.roof + 0.7, null, [0.13, 0.15, 0.19]);
+    still(con.bake(), keep.con = lam({ vertexColors: true, side: THREE.DoubleSide }), indoor); still(con2.bake(), keep.con, lid); still(ads.bake(), keep.ads, indoor); still(tarp.bake(), keep.tarp, indoor);
     // the ribbon boards, and a strip of high windows with the evening in them
     const led = sheet(); for (const k of [0, 1]) wall(led, LV[k].to - 1.3, LV[k].y1 + 0.3, LV[k].to - 1.3, LV[k].y1 + 1.7, (a, b) => [b[4] / 44, 0, a[4] / 44, 1]); still(led.bake(), keep.led, indoor, { receive: false });
-    const win = sheet(); for (let i = 0; i < ring.length - 1; i++) if (i % 3) { const a = ring[i], b = ring[i + 1], P = (p, q, t, y) => [p[0] + (q[0] - p[0]) * t + (p[2] + (q[2] - p[2]) * t) * 39, y, p[1] + (q[1] - p[1]) * t + (p[3] + (q[3] - p[3]) * t) * 39]; win.quad(P(b, a, 0.12, 36), P(b, a, 0.88, 36), P(b, a, 0.88, 40), P(b, a, 0.12, 40)); } still(win.bake(), bas({ color: '#f7cf9a', side: THREE.DoubleSide, fog: false }), indoor, { receive: false });
+    const win = sheet(); for (let i = 0; i < ring.length - 1; i++) if (i % 3) { const a = ring[i], b = ring[i + 1], P = (p, q, t, y) => [p[0] + (q[0] - p[0]) * t + (p[2] + (q[2] - p[2]) * t) * 39, y, p[1] + (q[1] - p[1]) * t + (p[3] + (q[3] - p[3]) * t) * 39]; win.quad(P(b, a, 0.12, 36), P(b, a, 0.88, 36), P(b, a, 0.88, 40), P(b, a, 0.12, 40)); } still(win.bake(), bas({ color: '#f7cf9a', side: THREE.DoubleSide, fog: false }), lid, { receive: false });
   });
   // from the outside: tall concrete panels right round the back of the stands, and the top of the roof (there is only sky and hill up there to see it from)
   jobs.push(() => {
-    const ring = ringAt(40), sh = sheet(); for (let i = 0; i < ring.length - 1; i++) { const a = ring[i], b = ring[i + 1]; if (a[2] < -0.99 && b[2] < -0.99) continue; const P = (p, y, d = 40) => [p[0] + p[2] * d, y, p[1] + p[3] * d], q = i % 2 ? 0.5 : 0.47; sh.quad(P(a, -3), P(b, -3), P(b, 11), P(a, 11), [0, 0, 1, 1], [q * 0.86, q * 0.8, q * 0.78]); sh.quad(P(a, 11), P(b, 11), P(b, S.roof + 0.9), P(a, S.roof + 0.9), [0, 0, 1, 1], [q * 1.12, q, q * 0.95]); sh.quad(P(a, 30, 40.12), P(b, 30, 40.12), P(b, 32, 40.12), P(a, 32, 40.12), [0, 0, 1, 1], [0.62, 0.1, 0.09]); }
-    still(sh.bake(), lam({ vertexColors: true, side: THREE.DoubleSide }), shell, { receive: false }); const g = new THREE.PlaneGeometry(2 * (S.a + 40), 2 * (S.b + 40)); g.rotateX(-Math.PI / 2); g.translate(S.x, S.roof + 0.95, S.z); still(g, lam({ color: '#5d6470' }), shell, { receive: false });
+    const ring = ringAt(40), sh = sheet(), sh2 = sheet(); for (let i = 0; i < ring.length - 1; i++) { const a = ring[i], b = ring[i + 1]; if (a[2] < -0.99 && b[2] < -0.99) continue; const P = (p, y, d = 40) => [p[0] + p[2] * d, y, p[1] + p[3] * d], q = i % 2 ? 0.5 : 0.47; sh.quad(P(a, -3), P(b, -3), P(b, 11), P(a, 11), [0, 0, 1, 1], [q * 0.86, q * 0.8, q * 0.78]); sh.quad(P(a, 11), P(b, 11), P(b, 38), P(a, 38), [0, 0, 1, 1], [q * 1.12, q, q * 0.95]); sh2.quad(P(a, 38), P(b, 38), P(b, S.roof + 0.9), P(a, S.roof + 0.9), [0, 0, 1, 1], [q * 1.12, q, q * 0.95]); sh.quad(P(a, 30, 40.12), P(b, 30, 40.12), P(b, 32, 40.12), P(a, 32, 40.12), [0, 0, 1, 1], [0.62, 0.1, 0.09]); }
+    { const m = lam({ vertexColors: true, side: THREE.DoubleSide }); still(sh.bake(), m, shell, { receive: false }); still(sh2.bake(), m, shellLid, { receive: false }); } const g = new THREE.PlaneGeometry(2 * (S.a + 40), 2 * (S.b + 40)); g.rotateX(-Math.PI / 2); g.translate(S.x, S.roof + 0.95, S.z); still(g, lam({ color: '#5d6470' }), shellLid, { receive: false });
   });
-  LV.forEach((L, k) => jobs.push(() => { const ring = ringAt((L.from + L.to) / 2), s = { slope: sheet(), people: sheet() }; tiers(ring, { ...L, dark: [1, 0.86, 0.7][k] }, s, k ? null : door); still(s.slope.bake(), keep.crowd, indoor, { receive: false }); still(s.people.bake(), keep.people, indoor, { receive: false }); }));
-  jobs.push(() => {
+  LV.forEach((L, k) => roofed.push(() => { const ring = ringAt((L.from + L.to) / 2), s = { slope: sheet(), people: sheet() }; tiers(ring, { ...L, dark: [1, 0.86, 0.7][k] }, s, k ? null : door); still(s.slope.bake(), keep.crowd, lid, { receive: false }); still(s.people.bake(), keep.people, lid, { receive: false }); }));
+  // (without a roof: openbowl.js and stands.js, a piece at a time as well)
+  let bowl2 = null, stands2 = null; opened.push(() => { bowl2 = buildOpen({ open, rim, LV, ringAt, sheet, tex, mat, lam, bas, still, ADS, cap, phone, R, text, keep }); stands2 = buildStands({ to: open, LV, ringAt, exits: bowl2.exits, tex, lam, phone, R }); opened.push(...bowl2.jobs, ...stands2.jobs); api.bowl = bowl2; api.stands = stands2; });
+  roofed.push(() => {
     // the roof: dark sheeting, a web of trusses, and rows of floodlights along them
-    const P = new Parts(), glow = [], X0 = S.x - S.a - 39.5, X1 = S.x + S.a + 39.5, Z0 = S.z - S.b - 39.5, Z1 = S.z + S.b + 39.5, y = S.roof; const roof = new THREE.PlaneGeometry(X1 - X0, Z1 - Z0); roof.rotateX(Math.PI / 2); roof.translate(S.x, y + 0.5, S.z); still(roof, lam({ color: '#39424f', side: THREE.DoubleSide }), indoor, { receive: false });
+    const P = new Parts(), glow = [], X0 = S.x - S.a - 39.5, X1 = S.x + S.a + 39.5, Z0 = S.z - S.b - 39.5, Z1 = S.z + S.b + 39.5, y = S.roof; const roof = new THREE.PlaneGeometry(X1 - X0, Z1 - Z0); roof.rotateX(Math.PI / 2); roof.translate(S.x, y + 0.5, S.z); still(roof, lam({ color: '#39424f', side: THREE.DoubleSide }), lid, { receive: false });
     for (let x = X0 + 14; x < X1; x += 21) { for (const h of [0, -3.2]) P.box(0.35, 0.35, Z1 - Z0, '#5a6472', [x, y + h, S.z]); for (let z = Z0; z < Z1 - 1; z += 6.6) P.box(0.2, 0.2, 7.3, '#4d5663', [x, y - 1.6, z + 3.3, (Math.round((z - Z0) / 6.6) % 2 ? 1 : -1) * 0.45]); } for (const z of [S.z - 30, S.z, S.z + 30]) P.box(X1 - X0, 0.3, 0.3, '#5a6472', [S.x, y - 3.2, z]);
     const lamp = new Parts(), row = (x, yy, z, n, dx, dz) => { for (let i = 0; i < n; i++) { const o = (i - (n - 1) / 2) * 1.6; lamp.box(1.1, 0.5, 1.1, '#ffffff', [x + dx * o, yy, z + dz * o]); } glow.push(x, yy - 0.4, z, x + dx * 1.6 * (n - 1) / 2, yy - 0.4, z + dz * 1.6 * (n - 1) / 2, x - dx * 1.6 * (n - 1) / 2, yy - 0.4, z - dz * 1.6 * (n - 1) / 2); };
-    for (const z of [S.z - 30, S.z + 30]) for (let x = S.x - 78; x <= S.x + 80; x += 26) row(x, y - 3.8, z, 4, 1, 0); const r2 = ringAt(16); for (let i = 2; i < r2.length - 2; i += 5) { const p = r2[i]; row(p[0] + p[2] * 17.2, 12, p[1] + p[3] * 17.2, 3, -p[3], p[2]); }
-    still(P.bake(), mat, indoor, { receive: false }); still(lamp.bake(), bas({ color: '#ffffff', fog: false, toneMapped: false }), indoor, { receive: false });
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(glow, 3)); indoor.add(new THREE.Points(g, keep.glow));
+    for (const z of [S.z - 30, S.z + 30]) for (let x = S.x - 78; x <= S.x + 80; x += 26) row(x, y - 3.8, z, 4, 1, 0);
+    still(P.bake(), mat, lid, { receive: false }); still(lamp.bake(), bas({ color: '#ffffff', fog: false, toneMapped: false }), lid, { receive: false });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(glow, 3)); lid.add(new THREE.Points(g, keep.glow));
+  });
+  jobs.push(() => {
+    // the lamps under the front of the second tier
+    const lamp = new Parts(), glow = [], row = (x, yy, z, n, dx, dz) => { for (let i = 0; i < n; i++) { const o = (i - (n - 1) / 2) * 1.6; lamp.box(1.1, 0.5, 1.1, '#ffffff', [x + dx * o, yy, z + dz * o]); } for (const q of [0, 1, -1]) glow.push(x + dx * 1.6 * q * (n - 1) / 2, yy - 0.4, z + dz * 1.6 * q * (n - 1) / 2); }, r2 = ringAt(16); for (let i = 2; i < r2.length - 2; i += 5) { const p = r2[i]; row(p[0] + p[2] * 17.2, 12, p[1] + p[3] * 17.2, 3, -p[3], p[2]); }
+    still(lamp.bake(), bas({ color: '#ffffff', fog: false, toneMapped: false }), indoor, { receive: false }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(glow, 3)); indoor.add(new THREE.Points(g, keep.glow));
     // camera flashes in the crowd: a few hundred seats, a few lit at a time
     const f = []; const rf = LV.map((L) => [L, ringAt(L.from)]); for (let i = 0; i < 260; i++) { const [L, r] = rf[(R() * 3) | 0], p = r[(R() * (r.length - 1)) | 0], t = R(), d = L.from + (L.to - L.from) * t; f.push(p[0] + p[2] * d + (R() - 0.5) * 4 * -p[3], L.y0 + (L.y1 - L.y0) * t + 1.1, p[1] + p[3] * d + (R() - 0.5) * 4 * p[2]); }
     const fg = new THREE.BufferGeometry(), at = new THREE.Float32BufferAttribute(f, 3); fg.setAttribute('position', at); const fp = new THREE.Points(fg, new THREE.PointsMaterial({ map: tx.glow, size: 3.6, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false })); indoor.add(fp); let ft = 0; tick.push((dt) => { ft -= dt; if (ft <= 0) { ft = 0.07; const n = 2 + Math.round(joy.uJoy.value * 14); fg.setDrawRange((R() * (260 - n)) | 0, n); } });
   });
-  jobs.push(() => {
+  roofed.push(() => {
     // over the middle: four screens in a square, and curved stacks of speakers round them
     const P = new Parts(), cx = S.x - 6, cz = S.z, y = 24; P.box(15, 0.6, 15, '#1d2027', [cx, y + 5.4, cz]); P.box(14, 0.6, 14, '#1d2027', [cx, y - 5.2, cz]); for (const sx of [-7, 7]) for (const sz of [-7, 7]) { P.box(0.6, 11, 0.6, '#2a2e37', [cx + sx, y, cz + sz]); P.cyl(0.07, 0.07, 14, '#6a7480', [cx + sx, y + 13, cz + sz], 5); }
     for (const [x, z, a] of [[-24, -16, 0.9], [-24, 16, -0.9], [24, -16, 2.2], [24, 16, -2.2], [0, -34, 1.57], [0, 34, -1.57]]) { for (let i = 0; i < 9; i++) { const t = i / 8, bow = 2.6 * t * t; P.box(1.5, 1.32, 2.5, i % 2 ? '#15171c' : '#1c1f26', [cx + x - Math.cos(a) * bow, y + 8 - i * 1.3, cz + z + Math.sin(a) * bow, 0, a, t * 0.5]); } P.cyl(0.06, 0.06, 12, '#6a7480', [cx + x, y + 14, cz + z], 5); }
-    still(P.bake(), mat, indoor, { receive: false });
+    still(P.bake(), mat, lid, { receive: false });
     const cv = document.createElement('canvas'); cv.width = 512; cv.height = 384; const g = cv.getContext('2d'), t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; const s = sheet(), h = 5; for (const [a, b] of [[[-7.2, 7.2], [7.2, 7.2]], [[7.2, 7.2], [7.2, -7.2]], [[7.2, -7.2], [-7.2, -7.2]], [[-7.2, -7.2], [-7.2, 7.2]]]) s.quad([cx + a[0], y - h, cz + a[1]], [cx + b[0], y - h, cz + b[1]], [cx + b[0], y + h, cz + b[1]], [cx + a[0], y + h, cz + a[1]]);
-    still(s.bake(), bas({ map: t, fog: false, toneMapped: false }), indoor, { receive: false });
-    let shown = ''; api.board = (big, small, hot) => { const key = big + small + hot; if (key === shown) return; shown = key; g.fillStyle = hot ? '#7a0c12' : '#0a1430'; g.fillRect(0, 0, 512, 384); g.strokeStyle = '#ffc81e'; g.lineWidth = 12; g.strokeRect(10, 10, 492, 364); text(g, 'BOTTLE BOWL', 256, 62, 58, 440, '#ff5fa8'); text(g, big, 256, 190, 150, 450, '#ffc81e', '#17130c'); text(g, small, 256, 318, 50, 450, '#ffffff'); t.needsUpdate = true; }; api.board('CAP CRUSHER', 'PLEASE DRINK AGAIN');
+    still(s.bake(), bas({ map: t, fog: false, toneMapped: false }), lid, { receive: false });
+    let shown = ''; api.board1 = (big, small, hot) => { const key = big + small + hot; if (key === shown) return; shown = key; g.fillStyle = hot ? '#7a0c12' : '#0a1430'; g.fillRect(0, 0, 512, 384); g.strokeStyle = '#ffc81e'; g.lineWidth = 12; g.strokeRect(10, 10, 492, 364); text(g, 'BOTTLE BOWL', 256, 62, 58, 440, '#ff5fa8'); text(g, big, 256, 190, 150, 450, '#ffc81e', '#17130c'); text(g, small, 256, 318, 50, 450, '#ffffff'); t.needsUpdate = true; }; api.board1('CAP CRUSHER', 'PLEASE DRINK AGAIN');
   });
   jobs.push(() => {
     // on the floor: the long blue inflatables, the containers, and concrete blocks round the far bend, where no ramp's lane goes through
@@ -176,9 +188,9 @@ export function buildArena(scene, { phone, mat }) {
   jobs.push(() => {
     // (hazy with distance, but never quite gone: it is what you steer for)
     const hazy = (m) => { m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', '#ifdef USE_FOG\n float fogFactor = min(0.5, 0.85 * smoothstep(fogNear, fogFar, vFogDepth)); gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, fogFactor);\n#endif'); }; return m; }; keep.hazy = hazy(lam({ vertexColors: true, side: THREE.DoubleSide }));
-    const s = sheet(), P = new Parts(), x = DOOR.x0, h = 17, ring = ringAt(40), zs = [-70, ...DOORS.flatMap((d) => [d.z - DOOR.hw, d.z + DOOR.hw]), 86], k = [0.5, 0.46, 0.42]; for (let i = 0; i < zs.length; i += 2) s.quad([x, 0, zs[i]], [x, 0, zs[i + 1]], [x, h, zs[i + 1]], [x, h, zs[i]], undefined, k); for (const d of DOORS) s.quad([x, DOOR.h, d.z - DOOR.hw], [x, DOOR.h, d.z + DOOR.hw], [x, h, d.z + DOOR.hw], [x, h, d.z - DOOR.hw], undefined, k); s.quad([x, h, zs[0]], [x, h, 86], [x + 30, h, 86], [x + 30, h, zs[0]], undefined, [0.3, 0.29, 0.29]);
-    for (let i = 0; i < ring.length - 1; i++) { const a = ring[i], b = ring[i + 1], q = i % 2 ? [0.46, 0.44, 0.43] : [0.38, 0.37, 0.38], p = (r, o, y) => [r[0] + r[2] * o, y, r[1] + r[3] * o]; if (a[0] > S.x + 60 && b[0] > S.x + 60) continue; if (!(a[2] < -0.9 && b[2] < -0.9)) s.quad(p(a, 40, 0), p(b, 40, 0), p(b, 40, 17), p(a, 40, 17), undefined, q); s.quad(p(a, 40, 17), p(b, 40, 17), p(b, 41.5, 38), p(a, 41.5, 38), undefined, q); s.quad(p(a, 41.5, 38), p(b, 41.5, 38), p(b, 39, 46), p(a, 39, 46), undefined, [0.55, 0.12, 0.12]); }
-    for (const z of zs) P.box(1.2, h + 1.5, 1.2, '#8a8178', [x - 0.2, h / 2, z]); for (let z = -66; z <= 84; z += 12) if (!DOORS.some((d) => Math.abs(d.z - z) < 9)) P.box(0.6, h, 0.8, '#8a8178', [x - 0.2, h / 2, z]); P.box(1.4, 0.8, 158, '#b3221f', [x - 0.2, h, 8]); still(s.bake(), keep.hazy, front); still(P.bake(), keep.hazy, front);
+    const s = sheet(), s2 = sheet(), P = new Parts(), x = DOOR.x0, h = 17, ring = ringAt(40), zs = [-70, ...DOORS.flatMap((d) => [d.z - DOOR.hw, d.z + DOOR.hw]), 86], k = [0.5, 0.46, 0.42]; for (let i = 0; i < zs.length; i += 2) s.quad([x, 0, zs[i]], [x, 0, zs[i + 1]], [x, h, zs[i + 1]], [x, h, zs[i]], undefined, k); for (const d of DOORS) s.quad([x, DOOR.h, d.z - DOOR.hw], [x, DOOR.h, d.z + DOOR.hw], [x, h, d.z + DOOR.hw], [x, h, d.z - DOOR.hw], undefined, k); s.quad([x, h, zs[0]], [x, h, 86], [x + 30, h, 86], [x + 30, h, zs[0]], undefined, [0.3, 0.29, 0.29]);
+    for (let i = 0; i < ring.length - 1; i++) { const a = ring[i], b = ring[i + 1], q = i % 2 ? [0.46, 0.44, 0.43] : [0.38, 0.37, 0.38], p = (r, o, y) => [r[0] + r[2] * o, y, r[1] + r[3] * o]; if (a[0] > S.x + 60 && b[0] > S.x + 60) continue; if (!(a[2] < -0.9 && b[2] < -0.9)) s.quad(p(a, 40, 0), p(b, 40, 0), p(b, 40, 17), p(a, 40, 17), undefined, q); s.quad(p(a, 40, 17), p(b, 40, 17), p(b, 41.5, 38), p(a, 41.5, 38), undefined, q); s2.quad(p(a, 41.5, 38), p(b, 41.5, 38), p(b, 39, 46), p(a, 39, 46), undefined, [0.55, 0.12, 0.12]); }
+    for (const z of zs) P.box(1.2, h + 1.5, 1.2, '#8a8178', [x - 0.2, h / 2, z]); for (let z = -66; z <= 84; z += 12) if (!DOORS.some((d) => Math.abs(d.z - z) < 9)) P.box(0.6, h, 0.8, '#8a8178', [x - 0.2, h / 2, z]); P.box(1.4, 0.8, 158, '#b3221f', [x - 0.2, h, 8]); still(s.bake(), keep.hazy, front); still(s2.bake(), keep.hazy, frontLid); still(P.bake(), keep.hazy, front);
     const board = (w, hh, y, z, f) => { const q = new THREE.PlaneGeometry(w, hh), m = tex(1024, Math.round(1024 * hh / w), f); q.rotateY(-Math.PI / 2); q.translate(x - 0.9, y, z); still(q, hazy(lam({ map: m, emissive: '#ffffff', emissiveMap: m, emissiveIntensity: 0.8 })), front); };
     board(34, 9, 24, 8, (g, W, H) => { g.fillStyle = '#0a1430'; g.fillRect(0, 0, W, H); g.strokeStyle = '#efe0c0'; g.lineWidth = 14; g.strokeRect(12, 12, W - 24, H - 24); cap(g, 0, 128, H / 2, 196); cap(g, 4, W - 128, H / 2, 196); text(g, 'BOTTLE BOWL', W / 2, H * 0.4, 128, W - 500, '#ffc81e', '#17130c'); text(g, 'CARS GO IN. FLAT CARS COME OUT.', W / 2, H * 0.76, 46, W - 500, '#ffffff'); });
     // lit up for the evening: bulbs all along the edge of the roof and over the doors, and tall lit panels between the ribs
@@ -224,16 +236,18 @@ export function buildArena(scene, { phone, mat }) {
   });
 
   // ---------------------------------------------------------------- frame by frame
-  let ready = false, wait = 0, started = false; const api = { root, joy, board() {}, cheer: 0, get left() { return jobs.length; } };
+  let ready = false, wait = 0, started = false; const api = { root, joy, bowl: null, stands: null, crowd: { mood: 0, rain: 0, hail: 0, leave: false }, wind: null, busy: false, cheer: 0, get left() { return todo().length; },
+    // what the boards say. (busy: a show is using them)
+    board(...a) { if (game.truck) { if (!api.busy) api.bowl?.board?.(...a); } else api.board1?.(...a); } };
   load.then(() => { ready = true; });
-  const work = () => { const j = jobs.shift(); j(); };
-  api.finish = async () => { await load; while (jobs.length) work(); };
+  const work = () => { const j = todo().shift(); j(); };
+  api.finish = async () => { await load; while (todo().length) work(); };
   let look = 0, seen = 0; api.update = (dt, d, cam, sees) => {
     if ((look -= dt) < 0) { look = 0.4; seen = sees([LAND.x0, LAND.x1, LAND.z0, LAND.z1], 40, gap(cam.position.x, cam.position.z)) ? 4 : seen - 1; }          // (a long way off, with no hill in the way)
     // (made a piece at a time: slowly while you are at home, one a frame once you are heading there)
-    const p = cam.position, off = seen <= 0 && gap(p.x, p.z) > (phone ? 90 : 150) && (p.z > (p.x > 110 ? (phone ? -110 : -20) : p.x < -96 ? -90 : -170) || p.x < (phone ? -110 : -230) || gap(p.x, p.z) > (phone ? 330 : 430)), x = off ? -999 : cam.position.x - AT.x, near = (d.z < -178 && d.x > -240) || (d.x > 150 && d.x < 210 && d.z < -20), bowl = !off && inBowl(p.x, p.z), inside = bowl && x > DOOR.x1 - 1; wait += dt; if (ready && jobs.length && (near || wait > (started ? 0.25 : 5))) { wait = 0; started = true; work(); if (d.z < -236) { for (let k = 0; k < 4 && jobs.length; k++) work(); } }
-    root.visible = !off; shell.visible = !off && !bowl; front.visible = !off && (!bowl || x < DOOR.x0 + 4); outdoor.visible = !off && !(inside && x > DOOR.x1 + 14); tunnel.visible = x > 215 && (bowl || x < DOOR.x0); indoor.visible = bowl || (x > DOOR.x0 - 45 && x < DOOR.x0);
-    if (off) return; joy.uTime.value += dt; api.cheer = Math.max(0, api.cheer - dt * 0.45); joy.uJoy.value += (Math.min(1, api.cheer) - joy.uJoy.value) * Math.min(1, dt * 5); if (tx.led) tx.led.offset.x = (tx.led.offset.x + dt * 0.035) % 1; for (const f of tick) f(dt); floor?.update(dt);
+    const p = cam.position, off = seen <= 0 && gap(p.x, p.z) > (phone ? 90 : 150) && (p.z > (p.x > 110 ? (phone ? -110 : -20) : p.x < -96 ? -90 : -170) || p.x < (phone ? -110 : -230) || gap(p.x, p.z) > (phone ? 330 : 430)), x = off ? -999 : cam.position.x - AT.x, near = (d.z < -178 && d.x > -240) || (d.x > 150 && d.x < 210 && d.z < -20), bowl = !off && inBowl(p.x, p.z), inside = bowl && x > DOOR.x1 - 1; wait += dt; if (ready && todo().length && (near || wait > (started ? 0.25 : 5))) { wait = 0; started = true; work(); if (d.z < -236) { for (let k = 0; k < 4 && todo().length; k++) work(); } }
+    root.visible = !off; shell.visible = !off && !bowl; front.visible = !off && (!bowl || x < DOOR.x0 + 4); outdoor.visible = !off && !(inside && x > DOOR.x1 + 14); tunnel.visible = x > 215 && (bowl || x < DOOR.x0); indoor.visible = bowl || (x > DOOR.x0 - 45 && x < DOOR.x0) || (game.truck && !off && p.y - AT.y > 33); lid.visible = frontLid.visible = shellLid.visible = !game.truck; open.visible = game.truck; rim.visible = game.truck && !off;
+    if (off) return; joy.uTime.value += dt; api.cheer = Math.max(0, api.cheer - dt * 0.45); joy.uJoy.value += (Math.min(1, api.cheer) - joy.uJoy.value) * Math.min(1, dt * 5); if (tx.led) tx.led.offset.x = (tx.led.offset.x + dt * 0.035) % 1; for (const f of tick) f(dt); floor?.update(dt); if (game.truck && api.bowl) { api.bowl.update(dt, api.wind); api.stands.update(dt, api.crowd); }
   };
   api.resteep = () => floor?.walls();
   return api;

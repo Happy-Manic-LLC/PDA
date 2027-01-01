@@ -161,7 +161,8 @@ export function buildSound(T, { phone = false } = {}) {
   // ---------------------------------------------------------------- every frame: engine, tyres, chain
   let load01 = 0, jolt = 0, boost = 0, v8 = null, v16 = null, tk = null, truck = false, alt = null, leftAt = -9, burning = 0, burnt = 0;
   // everything but the cannon gives way for a moment: db down, for so many seconds
-  const duck = (db, secs) => { const t = now(), p = rest.gain; p.cancelScheduledValues(t); p.setTargetAtTime(10 ** (db / 20), t, 0.012); p.setTargetAtTime(1, t + secs, 0.09); };
+  // (still = nobody else gets to change it until it is over: a moment of silence)
+  let hush = 0; const duck = (db, secs, still = false) => { const t = now(), p = rest.gain; if (t < hush) return; if (still) hush = t + secs; p.cancelScheduledValues(t); p.setTargetAtTime(10 ** (db / 20), t, 0.012); p.setTargetAtTime(1, t + secs, 0.09); };
   const kit = () => ({ ac, out, motor, over, noise, hiss, tone, T, sfx, duck, clatter: (v, at = 0) => setTimeout(() => ok() && shot(code.clatter, v, 0.5 + Math.random() * 0.25), at * 1000) });
   // going by a camera that stands still (the show-off shots): higher as it comes, lower once it has gone, and loudest beside it
   const pass = { pitch: 1, vol: 1, far: 0 };

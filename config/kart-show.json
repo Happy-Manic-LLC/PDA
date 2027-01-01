@@ -1,0 +1,53 @@
+{
+  "//": "The stadium show of I MUST MONSTER TRUCK! Money, targets, how long the rounds are, what the crowd likes, and everything that is said. (js/kart/bowlshow.js)",
+  "fee": 100,
+  "pay": { "none": 40, "bronze": 120, "silver": 200, "gold": 350 },
+  "//shows": "One after another, first to last; after the last one it stays on that, with targets growing by 'more'. A round can give at most 'most' points, so the top is 10000. Anything else a show needs later (a sponsor, a date, a prize) can go in its entry.",
+  "shows": [
+    { "name": "TUESDAY", "bronze": 3000, "silver": 5000, "gold": 6800 },
+    { "name": "TWO FOR TUESDAY", "bronze": 3300, "silver": 5250, "gold": 7000 },
+    { "name": "BRING YOUR MOTHER NIGHT", "bronze": 3600, "silver": 5500, "gold": 7200 },
+    { "name": "FREE PONCHO NIGHT", "bronze": 3900, "silver": 5750, "gold": 7400 },
+    { "name": "THE ONE WITH THE BUS", "bronze": 4200, "silver": 6000, "gold": 7600 },
+    { "name": "LOUD FOR NO REASON", "bronze": 4500, "silver": 6250, "gold": 7800 },
+    { "name": "SOLD OUT. WE GAVE THEM AWAY", "bronze": 4800, "silver": 6500, "gold": 8000 },
+    { "name": "THE BIG TUESDAY", "bronze": 5100, "silver": 6750, "gold": 8200 }
+  ],
+  "more": { "add": 100, "top": 9200 },
+  "rounds": { "entrance": 7.6, "tries": 3, "try": 15, "crush": 60, "freestyle": 90, "between": 3.4 },
+  "most": { "wheelie": 2500, "crush": 2500, "freestyle": 5000 },
+  "//par": "How much it takes: at 'par' a round gives 63% of its most, at twice par 86%, at three times par 95%.",
+  "par": { "wheelie": 10, "crush": 14000, "freestyle": 36000 },
+  "crush": { "hurt": 40, "crushed": 90, "flat": 130, "big": 2.2, "fridge": 45, "chain": 2.6, "chainMost": 6, "bonus": 900, "low": 4, "every": 4.2 },
+  "//soft": "One trick worth more than 'soft' counts for less and less of the rest, so that one lucky flip does not win the night.",
+  "freestyle": { "soft": 6000, "crowd": 0.25, "save": 1500, "near": 250, "crash": 700, "smash": 2.2 },
+  "//crowd": "The meter goes from 0 to 100. 'at' is where WARM, LOUD and WILD begin.",
+  "crowd": {
+    "at": [25, 50, 78], "start": 12, "names": ["BORED", "WARM", "LOUD", "WILD"],
+    "gain": { "trick": 7.5, "air": 5, "save": 18, "near": 5, "smash": 1.5, "flat": 1.9, "fridge": 0.8, "crash": 13, "hold": 2.4, "wheelie": 9 },
+    "again": 0.62, "least": 0.15, "wait": 2.2, "drop": 1.7, "still": 6.5, "stillAfter": 1.6, "rain": 0.3, "wet": 2, "wetFrom": 0.35,
+    "wild": 5, "wildEvery": 13, "fans": [0, 0.45, 1.2, 2.4]
+  },
+  "lines": {
+    "booth": { "poor": "GET A JOB.", "busy": "FINISH YOUR SHIFT FIRST.", "storm": "CLOSED. LOOK UP.", "gear": "THE PLOW WAITS OUTSIDE.", "sign": "ENTRY FEE", "show": "SHOW", "practice": "PRACTICE", "free": "FREE", "note": "NOTHING COUNTS. NOBODY WRITES IT DOWN." },
+    "welcome": ["PLEASE WELCOME A TRUCK THAT DELIVERED MY LUNCH", "PLEASE WELCOME A TRUCK THAT IS NOT INSURED", "PLEASE WELCOME A TRUCK. WE ASKED FOR TWO", "PLEASE WELCOME SOMEBODY WHO PAID TO BE HERE"],
+    "rounds": { "wheelie": ["WHEELIE", "THREE TRIES. THE BEST ONE COUNTS."], "crush": ["CRUSH", "FLATTEN EVERYTHING. MORE IS COMING."], "freestyle": ["FREESTYLE", "90 SECONDS. DO ANYTHING."], "practice": ["PRACTICE", "NOTHING COUNTS. LEAVE WHEN YOU LIKE."] },
+    "try": ["TRY", "GET THE FRONT UP"], "tryNone": ["THAT WAS PARKING", "THE FRONT GOES UP. THAT IS THE ROUND."], "tryGood": ["THEY SAW THE BOTTOM OF IT", "THAT WAS MOST OF A TRUCK, STANDING UP", "THE FRONT TIRES ARE STILL CLEAN"],
+    "crash": [["CRASH", "THEY PAID FOR THAT. YOU PAID MORE."], ["CRASH", "A CHILD ASKED IF THAT WAS THE TRICK. YES."], ["CRASH", "GET UP. THEY LIKE IT WHEN YOU GET UP."]],
+    "near": ["NEAR MISS", "THE CRANE MISSED YOU", "THE WALL SAYS HI"], "chain": "CHAIN",
+    "wild": { "flames": ["WILD", "SOMEBODY LEFT THE GAS ON"], "fireworks": ["WILD", "THAT WAS THE WHOLE BUDGET"], "rv": ["WILD", "FREE RV. NO RETURNS."] },
+    "over": ["THE END", "THEY ARE STILL LOUD"],
+    "medal": { "gold": ["GOLD", "NOBODY HERE EXPECTED THIS. SORRY."], "silver": ["SILVER", "SECOND BEST, OUT OF ONE TRUCK."], "bronze": ["BRONZE", "IT IS A METAL. TECHNICALLY."], "none": ["NO MEDAL", "HERE IS A RIBBON. IT WAS CHEAPER."] },
+    "ribbon": "PARTICIPATED, LOUDLY", "stormy": ["SHOW OVER", "THE SKY WANTS THE FLOOR. YOUR $ IS BACK."], "left": ["YOU LEFT", "NO REFUNDS. SOME WAVING."], "door": ["THE SHOW IS IN HERE", "TURN AROUND"],
+    "boards": [["BRING EARPLUGS", "BRING TWO PAIRS"], ["LOST: ONE CHILD", "FOUND: ONE CHILD. DIFFERENT CHILD."], ["THE FLOOR IS DIRT", "THAT IS NOT A COMPLAINT"], ["NACHOS ARE A VEGETABLE", "AFTER NINE"], ["THE BOOTH IS OUTSIDE", "IT WANTS $100. SO DO WE."]]
+  },
+  "beeper": {
+    "afford": ["The stadium takes $100 now. You have $100 now. I am only saying two things that are true. - ME", "There is a show tonight. $100 to get in. You would be the show. - ME"],
+    "paid": ["You paid $100 to crash in front of people. You do that for free all week. - ME"],
+    "none": ["No medal. I was cheering. I was the only one in the office. It was loud. - ME"],
+    "bronze": ["Bronze. MANAGEMENT asked if it is worth anything. I said yes. I do not know why I said yes. - ME"],
+    "silver": ["Silver. I put your picture on the wall. Then I took it down. It was the lunch menu. Sorry. - ME"],
+    "gold": ["GOLD. I stood on my desk. I am in a meeting about the desk now. - ME"],
+    "broke": ["The purple truck broke down. Nobody asked how it was doing. - ME"]
+  }
+}

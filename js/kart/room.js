@@ -6,7 +6,7 @@ import { game } from './store.js';
 
 let GAP = 7; const SHOWN = new Set(['howto', 'howstrip', 'acts', 'bFilm', 'bClean']), $ = (id) => document.getElementById(id);
 // these stay put: the instruments, the buttons, the map. (fade: they are see-through when they are off)
-const STILL = ['plate', 'gauge', 'bSoda', 'btns', 'cash', 'mini', 'bToss', 'filmrow', 'lap', 'race', 'bladder', 'tunePanel'], FADE = ['efbox', 'probecam', 'stormmap', 'dares'];
+const STILL = ['plate', 'gauge', 'bSoda', 'btns', 'cash', 'mini', 'bToss', 'filmrow', 'lap', 'race', 'bladder', 'tunePanel', 'showhud', 'tickets'], FADE = ['efbox', 'probecam', 'stormmap', 'dares'];
 // these give way, the first ones last. x, y = how far it may go from its own place (pixels); sx = it stands that far from where its style says
 const MOVES = [
   { id: 'acts', x: 300, y: 260 }, { id: 'bFilm', x: 500, y: 320 }, { id: 'bClean', x: 500, y: 320 },

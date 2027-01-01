@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { Parts, canvasTex } from './mesh.js';
 import * as W from './raceway.js';
 
-import { drop, onSwitch, read, write } from './store.js';
+import { drop, game, onSwitch, read, write } from './store.js';
 
 const KEY = 'pda.kart.bottleneck', HZ = 12, { line, M, K, STEP = 0.8 } = W, clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), near0 = (a) => Math.atan2(Math.sin(a), Math.cos(a)), r5 = (v) => Math.round(v / 5) * 5, any = (l, or) => (l?.length ? l[(Math.random() * l.length) | 0] : or);
 export const clock = (t) => `${Math.floor(t / 60)}:${(Math.floor(t * 100) / 100 % 60).toFixed(2).padStart(5, '0')}`;
@@ -46,7 +46,7 @@ export function buildTrial(scene, { T, d, bodies, bottle, turbo, props, junk, el
     D.t = 0; D.on = true; D.f = null; const n = 1 + (Math.random() < 0.65 ? 1 : 0) + (Math.random() < 0.35 ? 1 : 0), all = pace().dioko; D.faults = Array.from({ length: n }, (_, k) => ({ at: all * (0.12 + (k + 0.2 + Math.random() * 0.6) * 0.78 / n), kind: ['load', 'back', 'clip'][(Math.random() * 3) | 0], side: Math.random() < 0.5 ? -1 : 1 }));
   }
   function dioko(dt) {
-    const show = D.on && R().ghostD; his.root.visible = show; if (!show) return; const all = pace().dioko; let side = 0, back = false; const f = D.f;
+    const show = D.on && R().ghostD && !game.truck; his.root.visible = show; if (!show) return; const all = pace().dioko; let side = 0, back = false; const f = D.f;
     if (f) { f.t += dt; const len = { load: 2.4, back: 1.5, clip: 2.8 }[f.kind]; if (f.kind === 'load') { /* nothing. LOADING */ } else if (f.kind === 'back') { D.t -= dt * 0.9; back = true; } else { D.t += dt; side = Math.sin(f.t / len * Math.PI) * 8.5 * f.side; } if (f.t >= len) D.f = null; }
     else { D.t += dt; if (D.faults.length && D.t > D.faults[0].at) { D.f = { ...D.faults.shift(), t: 0 }; if (Math.hypot(his.root.position.x - d.x, his.root.position.z - d.z) < 45) on.glitch?.(D.f.kind); } }
     if (D.t >= all) { if (!D.done) { D.done = true; } }
@@ -62,7 +62,7 @@ export function buildTrial(scene, { T, d, bodies, bottle, turbo, props, junk, el
   // ---------------------------------------------------------------- the laps
   function begin(over) { s.on = true; s.t = over; s.next = 0; rec.length = 0; recAt = 0; D.done = false; D.gone = 0; makeGhosts(); launchDioko(); }
   function finish(t) {
-    s.last = last[who()] = t; s.lap++; s.set = s.set ? Math.min(s.set, t) : t; const v = who(), B = book(v), m = medalOf(t, v), first = !B.best, best = first || t < B.best, beat = R().ghostD && D.on && !D.done && D.t < pace(v).dioko, over = s.lap >= 3; let a, b;
+    s.last = last[who()] = t; s.lap++; s.set = s.set ? Math.min(s.set, t) : t; const v = who(), B = book(v), m = medalOf(t, v), first = !B.best, best = first || t < B.best, beat = R().ghostD && !game.truck && D.on && !D.done && D.t < pace(v).dioko, over = s.lap >= 3; let a, b;
     if (best) { B.best = t; B.ghost = rec.slice(); } if (m > B.medal) B.medal = m; if (beat) B.beat++; keep();
     if (m > s.paid[v]) { const pay = [0, 2000, 4000, 8000]; on.run('medal', pay[m] - pay[s.paid[v]], v === 'tank' ? medal(m, v) : `${MEDALS[m]} LAP`, m, v); s.paid[v] = m; }
     if (v === 'truck' && save.best && t < save.best) on.run('beatkart', 0, '');
@@ -119,7 +119,7 @@ export function buildTrial(scene, { T, d, bodies, bottle, turbo, props, junk, el
   // a column each, and the one you are in is lit
   function board() {
     const no = '-:--.--', m = RIDES.map((v) => medalOf(book(v).best, v)), all = (f) => RIDES.map(f), row = (l, k, n) => [l, all((v) => clock(pace(v)[k])), TINT[n], m.map((q) => q === n)];
-    bottle.board({ cols: ['KART', 'TRUCK', 'TANK TIME'], now: RIDES.indexOf(who()), rows: [['BEST', all((v) => (book(v).best ? clock(book(v).best) : no)), '#ffffff', []], ['LAST', all((v) => (last[v] ? clock(last[v]) : no)), '#a9c4d8', []], row('GOLD', 'gold', 3), row('SILVER', 'silver', 2), row('BRONZE', 'bronze', 1), ['DIOKO', all((v) => clock(pace(v).dioko)), '#ff8fc4', []], ['CONES FLATTENED', ['NONE. GOOD.', `${save.truck.cones}`, `${save.tank.cones}`], '#ff9a3c', []]] });
+    bottle.board({ cols: ['KART', 'TRUCK', 'TANK TIME'], now: RIDES.indexOf(who()), rows: [['BEST', all((v) => (book(v).best ? clock(book(v).best) : no)), '#ffffff', []], ['LAST', all((v) => (last[v] ? clock(last[v]) : no)), '#a9c4d8', []], row('GOLD', 'gold', 3), row('SILVER', 'silver', 2), row('BRONZE', 'bronze', 1), ...(game.truck ? [] : [['DIOKO', all((v) => clock(pace(v).dioko)), '#ff8fc4', []]]), ['CONES FLATTENED', ['NONE. GOOD.', `${save.truck.cones}`, `${save.tank.cones}`], '#ff9a3c', []]] });
   }
   const last = {}, flat = new Set(), paid0 = () => { s.paid = { kart: 0, truck: 0, tank: 0 }; }, up = () => { flat.clear(); props.stand((o) => o.kind === 'cone'); };
   function update(dt, live) {

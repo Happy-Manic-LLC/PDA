@@ -3,6 +3,7 @@
 import GUI from 'lil-gui';
 import { CRUSH } from './crush.js';
 import { copy, flipFolder, trickFolder } from './fliptune.js';
+import { game, onSwitch } from './store.js';
 
 export const DEFAULTS = {
   engine: {
@@ -240,7 +241,7 @@ export const DEFAULTS = {
   world: { squares: false, frames: false, watch: false },          // the WORLD folder's two pictures: the squares coming and going, and how long the frames take
   race: { bronze: 70, silver: 58, gold: 47, dioko: 60, truck: { bronze: 81, silver: 69, gold: 60, dioko: 71 }, tank: { bronze: 116, silver: 99, gold: 86.5, dioko: 102 }, ghostMe: true, ghostD: true, wall: 1, jumps: 1, drift: 1 },      // THE BOTTLENECK: medal times and DIOKO's lap (seconds; the kart's first, then the other two's), the ghosts, how well the walls hold you, how high its jumps are, how drifting scores
   rival: { on: true, speed: 1, aggression: 0.5, mistakes: 0.5, engine: 0.8, voice: 1 },      // DIOKO-KRUSHER, in the BOTTLE BOWL and nowhere else. speed = x the other truck's; aggression = how often he comes for you; mistakes = how often he makes one
-  sound: { volume: 0.8, engine: 1.0, squeal: 1.0, turbo: 1.0, nature: 1.0, echo: 1.0, spray: 0.6, chain: 0.5, hits: 1.0, gear: 1.0, gigs: 1.0, crane: 1.0, town: 1.0, hauling: 1.0, door: 1.0, scrape: 1.0, bushes: 1.0, rain: 1.0, thunder: 1.0, puddles: 1.0, crowd: 0.6, real: true, recorded: true },   // recorded: the placeholder recordings, where they are there
+  sound: { volume: 0.8, engine: 1.0, squeal: 1.0, turbo: 1.0, nature: 1.0, echo: 1.0, spray: 0.6, chain: 0.5, hits: 1.0, gear: 1.0, gigs: 1.0, crane: 1.0, town: 1.0, hauling: 1.0, door: 1.0, scrape: 1.0, bushes: 1.0, rain: 1.0, thunder: 1.0, puddles: 1.0, crowd: 0.6, music: 1.0, real: true, recorded: true },   // recorded: the placeholder recordings, where they are there
 };
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -280,7 +281,7 @@ export async function saveTuning() {
 }
 
 // the panel (lil-gui), hidden until Tab or the TUNE button
-export function buildPanel({ games, stadium, gigs, onReset, onCamera, onStand, onEngine, onSodas, onSkip, onShow, onRival, onBow, onMud, race, flip, shaken, tour, car, beaver, storm, weather, hear, equip, farm, debug, onChange }) {
+export function buildPanel({ gala = null, games, stadium, gigs, onReset, onCamera, onStand, onEngine, onSodas, onSkip, onShow, onRival, onBow, onMud, race, flip, shaken, tour, car, beaver, storm, weather, hear, equip, farm, debug, onChange }) {
   const gui = new GUI({ title: 'DIRT DOG 212 tuning  (Tab)', width: 310 });
   gui.domElement.id = 'tunePanel';
   const info = { fps: '–', surface: '–', speed: '–', status: '' };
@@ -297,6 +298,15 @@ export function buildPanel({ games, stadium, gigs, onReset, onCamera, onStand, o
   e.add(T.engine, 'brake', 4, 40, 0.1).name('Brakes');
   e.add(T.engine, 'reverse', 1, 10, 0.1).name('Reverse speed');
   // the floor of the BOTTLE BOWL (bowlfloor.js, stunt.js)
+  if (gala) {
+    const F = f('SHOW'), S = gala.show, C = S.C, B = C.crowd, go = (fn, n, to = F) => to.add({ go: fn }, 'go').name(n), st = F.addFolder('Start'); for (const [k, n] of [['all', 'The whole show (free)'], ['wheelie', 'ROUND 1: WHEELIE'], ['crush', 'ROUND 2: CRUSH'], ['freestyle', 'ROUND 3: FREESTYLE'], ['practice', 'PRACTICE']]) go(() => gala.start(k), n, st); go(() => gala.last(), 'FREESTYLE: its last 10 seconds', st); go(() => gala.results(), 'Straight to the results', st); go(() => gala.leave(), 'Leave', st);
+    const cr = F.addFolder('The crowd'), v = { meter: 50, hold: false }; cr.add(v, 'meter', 0, 100, 1).name('CROWD METER').onChange((q) => { if (v.hold) S.hold(q); else S.s.meter = q; }); cr.add(v, 'hold').name('Hold it there').onChange((q) => S.hold(q ? v.meter : null)); for (const [k, n] of [['flames', 'WILD: flames'], ['fireworks', 'WILD: fireworks'], ['rv', 'WILD: a free RV']]) go(() => gala.wild(k), n, cr); cr.add(B, 'drop', 0, 8, 0.1).name('Drops: nothing going on'); cr.add(B, 'still', 0, 20, 0.5).name('Drops: sitting still'); cr.add(B, 'again', 0.2, 1, 0.01).name('The same trick again is worth: x'); cr.add(B, 'rain', 0, 0.9, 0.05).name('Harder to please in rain by'); cr.add(B, 'wet', 1, 4, 0.1).name('Wet tricks count: x'); cr.add(B, 'wild', 1, 20, 0.5).name('Seconds at WILD until something happens');
+    const ta = F.addFolder('Targets and money'), b = () => S.book(), n = { show: 1 }, t = { bronze: 0, silver: 0, gold: 0 }, L = []; const pull = () => { const q = C.shows[Math.min(C.shows.length, n.show) - 1]; for (const k in t) t[k] = q[k]; L.forEach((c) => c.updateDisplay()); }; ta.add(n, 'show', 1, C.shows.length, 1).name('Show number').onChange((q) => { b().n = q - 1; gala.keep(); pull(); }); for (const k in t) L.push(ta.add(t, k, 0, 10000, 50).name(`${k.toUpperCase()} from`).onChange((q) => { C.shows[Math.min(C.shows.length, n.show) - 1][k] = q; })); ta.add(C, 'fee', 0, 500, 5).name('ENTRY FEE $'); for (const [k, m] of [['none', 'no medal'], ['bronze', 'bronze'], ['silver', 'silver'], ['gold', 'gold']]) ta.add(C.pay, k, 0, 1000, 10).name(`Pay: ${m} $`); go(() => gala.cash(), 'Give me $100', ta); go(() => gala.forget(), 'Forget every show, fan and medal', ta); ta.onOpenClose(() => { n.show = Math.min(C.shows.length, b().n + 1); ta.controllersRecursive().forEach((c) => c.updateDisplay()); pull(); });
+    const ro = F.addFolder('Rounds'), R = C.rounds; for (const [o, k, a, z, s, m] of [[R, 'tries', 1, 6, 1, 'WHEELIE: tries'], [R, 'try', 5, 40, 1, 'WHEELIE: seconds to get it up'], [R, 'crush', 10, 180, 5, 'CRUSH: seconds'], [R, 'freestyle', 20, 180, 5, 'FREESTYLE: seconds (the song is 90)'], [C.par, 'wheelie', 2, 40, 0.5, 'WHEELIE: how much it takes'], [C.par, 'crush', 2000, 60000, 500, 'CRUSH: how much it takes'], [C.par, 'freestyle', 5000, 150000, 1000, 'FREESTYLE: how much it takes']]) ro.add(o, k, a, z, s).name(m);
+    const we = F.addFolder('Weather'); for (const [k, m] of [['clear', 'DRY'], ['light', 'LIGHT RAIN'], ['heavy', 'HEAVY RAIN'], ['thunder', 'THUNDERSTORM'], ['hail', 'HAIL'], ['tornado', 'TORNADO (ends the show)']]) go(() => gala.weather(k), m, we);
+    const c1 = go(async () => { c1.name((await copy('SHOW ' + JSON.stringify({ fee: C.fee, pay: C.pay, shows: C.shows, rounds: R, par: C.par, crowd: { drop: B.drop, still: B.still, again: B.again, rain: B.rain, wet: B.wet, wild: B.wild } }, null, 1))) ? 'COPIED. PASTE IT TO ME.' : 'COPY VALUES'); setTimeout(() => c1.name('COPY VALUES'), 2200); }, 'COPY VALUES'); for (const q of [st, cr, ta, ro, we]) q.close();
+    const M = f('THE SONG'), pl = M.addFolder('Play one'); for (const [k, m] of [['sting', 'Title sting (4 s)'], ['intro', 'Intro loop'], ['entrance', 'Entrance (9 s)'], ['riff', 'Riff loop'], ['freestyle', 'Freestyle (90 s)'], ['win', 'Win (14 s)'], ['phone', 'Phone delivery (4 s)'], ['silence', 'A moment of silence (5 s)'], ['song', 'The whole song']]) go(() => gala.play(k), m, pl); go(() => gala.hush(), 'STOP', M); go(() => gala.logo(), 'LOGO SLAM', M); go(() => gala.start('all'), 'ENTRANCE', M); go(() => gala.last(), 'LAST 10 SECONDS OF FREESTYLE', M); const o = { off: '' }, line = M.add(o, 'off').name('Off by (ms): logo, entrance, last hit').disable(); setInterval(() => { if (M._closed) return; const q = gala.off(); if (q !== o.off) { o.off = q; line.updateDisplay(); } }, 400); go(() => gala.radio(), 'Truck radio: the song, now', M); go(() => gala.smash(), 'Garage radio: break it / tape it up', M);
+  }
   if (gigs) { const G = f('GIGS'), S = T.gigs, jobs = G.addFolder('Start a job'), at = G.addFolder('Put me at'); for (const [id, n, odd] of gigs.kinds()) jobs.add({ go: () => (odd ? gigs.go('job', { kind: id }) : gigs.go('start', id)) }, 'go').name(n); jobs.close();
     // the nine that decide how heavy the plow and the ball are. They all change while you drive
     { const H = G.addFolder('PLOW AND WRECKING BALL'), A = S.crane, P = S.town; for (const [o, k, a, b, st, n] of [[P, 'weight', 0, 3, 0.05, 'PLOW WEIGHT'], [P, 'width', 0.8, 1.8, 0.05, 'PLOW WIDTH (truck widths)'], [P, 'push', 0, 3, 0.05, 'DEBRIS RESISTANCE'], [A, 'ball', 1, 3.4, 0.05, 'BALL SIZE (m across)'], [A, 'weight', 0.5, 10, 0.1, 'BALL WEIGHT (tonnes)'], [A, 'chain', 3.5, 11, 0.1, 'CHAIN LENGTH (m)'], [A, 'fade', 2, 20, 0.5, 'SWING FADE (seconds)'], [A, 'speed', 0.4, 2, 0.05, 'BOOM SPEED'], [A, 'hit', 0.2, 3, 0.05, 'IMPACT STRENGTH']]) H.add(o, k, a, b, st).name(n);
@@ -336,7 +346,7 @@ export function buildPanel({ games, stadium, gigs, onReset, onCamera, onStand, o
   }
   const db = f('Debug the run', true);
   for (const [k, n] of [['fill', 'Fill the bladder to the warning'], ['full', 'Fill it nearly to the top'], ['empty', 'Empty the bladder'], ['dare', 'Finish a dare'], ['gold', 'Put the gold caps in front of the kart'], ['bear', 'Send the bear'], ['goldBack', 'Put the gold caps back where they belong'], ['results', 'Skip to the results screen'], ['forget', 'Forget the best run and the gold caps'], ['bowl', 'Go straight to the stadium, or home'], ['unfind', 'Forget that the stadium was found']]) db.add(debug, k).name(n);
-  const di = f('DIOKO-KRUSHER', true), spawn = di.add({ go: () => onRival?.('toggle') }, 'go').name(''); (info.rival = () => spawn.name(T.rival.on ? 'Keep him away' : 'Let him come'))();
+  const di = f('DIOKO-KRUSHER', true), spawn = di.add({ go: () => onRival?.('toggle') }, 'go').name(''); (info.rival = () => { spawn.name(T.rival.on ? 'Keep him away' : 'Let him come'); di.show(!game.truck); })(); onSwitch(() => info.rival());
   di.add(T.rival, 'speed', 0.5, 1.6, 0.01).name('Speed (1 = as fast as your truck)');
   di.add(T.rival, 'aggression', 0, 1, 0.01).name('Aggression');
   di.add(T.rival, 'mistakes', 0, 1, 0.01).name('How often he makes mistakes');
@@ -532,6 +542,7 @@ export function buildPanel({ games, stadium, gigs, onReset, onCamera, onStand, o
   so.add(T.sound, 'thunder', 0, 2, 0.01).name('THUNDER');
   so.add(T.sound, 'puddles', 0, 2, 0.01).name('PUDDLES');
   so.add(T.sound, 'crowd', 0, 2, 0.01).name('Stadium crowd');
+  so.add(T.sound, 'music', 0, 2, 0.01).name('MUSIC (the song, every piece of it)');
   so.add(T.sound, 'real').name('Use the recorded crashes, tyres and animals');
   so.add(T.sound, 'recorded').name('Use the recorded engines');
   // each of the recordings, as it is (a loop: four seconds of it)

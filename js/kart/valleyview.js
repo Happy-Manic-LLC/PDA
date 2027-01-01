@@ -72,7 +72,8 @@ export function buildValley(scene, { phone, mat, leafMat, geo, grain }) {
       root.visible = Math.hypot(Math.max(V.x0 - p.x, 0, p.x - V.x1), Math.max(V.z0 - p.z, 0, p.z - V.z1)) < (phone ? 60 : 90) || !(p.z > (p.x > 110 ? (phone ? -110 : -20) : p.x < -96 ? (phone ? -90 : -50) : phone ? -138 : -88) || p.x > V.x1 + (phone ? 330 : 560) || p.x < (phone ? -300 : -420)) || far > 0; for (const m of list)          // (far: it is a long way off, and nothing is in the way)
         { const q = m.userData.p; m.rotation.set(0.34 * Math.sin(time * 0.31 + q) + 0.12, 0, 0.42 * Math.sin(time * 0.23 + q * 2.1)); }
       // further off than the camera sees, they are drawn nearer and smaller, so they look the same
-      const dx = middle.x - p.x, dz = middle.z - p.z, l = Math.hypot(dx, dz), k = Math.min(1, 235 / l); beams.scale.setScalar(k); beams.position.set(p.x + dx * k, p.y + (AT.y - p.y) * k, p.z + dz * k); beams.visible = l > 70; bm.uniforms.uA.value = p.z > V.z1 ? 0.6 : 0.4;          // (by daylight they need to be stronger)
+      const dx = middle.x - p.x, dz = middle.z - p.z, l = Math.hypot(dx, dz), k = Math.min(1, 235 / l); beams.scale.setScalar(k); beams.position.set(p.x + dx * k, p.y + (AT.y - p.y) * k, p.z + dz * k); beams.visible = l > 70 && !(Math.abs(dx) < 100 && Math.abs(dz) < 86 && p.y < AT.y + S.roof + 20);          // (from down in the open bowl there is nothing to see them come out of)
+       bm.uniforms.uA.value = p.z > V.z1 ? 0.6 : 0.4;          // (by daylight they need to be stronger)
       if (n++ % 6) return; for (const c of cells) { const q = Math.hypot(Math.max(0, Math.abs(c.x - p.x) - 20), Math.max(0, Math.abs(c.z - p.z) - 19)); c.hi.visible = q < HI; c.lo.visible = !c.hi.visible; }
     },
   };

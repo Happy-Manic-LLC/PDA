@@ -33,12 +33,12 @@ export function buildBeeper({ words, pool = [], run, d, sound, gigs, on }) {
   function next() { const p = s.page; s.page = null; if (p?.then) p.then(); if (s.page) return; if (s.list.length) show(s.list.shift()); else el.classList.remove('on'); }
   function send(list, { big = false, then = null } = {}) { const l = [].concat(list); l.forEach((text, i) => s.list.push({ text, big, at: i + 1, of: l.length > 1 ? l.length : 0, then: i === l.length - 1 ? then : null, mute: false })); if (!s.page) show(s.list.shift()); }
   // (a page that has not finished writing itself is finished first)
-  function press() { if (!s.page || waiting()) return false; if (s.n < s.page.text.length) { s.n = s.page.text.length; write(); return true; } sound.tick(); next(); return true; }
+  const hushed = () => document.body.classList.contains('inshow'); function press() { if (!s.page || waiting() || hushed()) return false; if (s.n < s.page.text.length) { s.n = s.page.text.length; write(); return true; } sound.tick(); next(); return true; }
   // (what is still to be written is there already, unseen: the thing is as big as it is going to be)
   function write() { const k = Math.floor(s.n); lcd.querySelector('span').textContent = s.page.text.slice(0, k); lcd.querySelector('s').textContent = s.page.text.slice(k); }
   function clear() { s.list.length = 0; s.page = null; el.classList.remove('on'); tape.classList.remove('on'); s.hint = null; }
   el.addEventListener('click', () => { el.blur(); press(); });
-  addEventListener('keydown', (e) => { if (!s.page || waiting() || e.repeat || e.ctrlKey || e.metaKey || e.altKey || run.blocked || !['Enter', 'NumpadEnter'].includes(e.code)) return; press(); e.preventDefault(); });
+  addEventListener('keydown', (e) => { if (!s.page || waiting() || hushed() || e.repeat || e.ctrlKey || e.metaKey || e.altKey || run.blocked || !['Enter', 'NumpadEnter'].includes(e.code)) return; press(); e.preventDefault(); });
 
   // ---- a line now and then. The ones with something to say about today come first, then whatever is left, then round again
   function pick() {
@@ -53,7 +53,7 @@ export function buildBeeper({ words, pool = [], run, d, sound, gigs, on }) {
   // inp = what your hands are doing, near = there is a house to throw at, free = you are driving and nothing else is going on
   function update(dt, { inp, near, free, live }) {
     money(gigs.book.cash); if (s.hint && (s.hintT -= dt) <= 0) { s.hint = null; tape.classList.remove('on'); }
-    if (s.page && s.placed && !waiting()) { if (!s.rung) ring(); s.t += dt; const L = s.page.text.length; if (s.n < L) { s.n = Math.min(L, s.n + dt * FAST); write(); } else if (s.t > stays(L)) next(); } s.placed = !!s.page;
+    if (s.page && s.placed && !waiting() && !hushed()) { if (!s.rung) ring(); s.t += dt; const L = s.page.text.length; if (s.n < L) { s.n = Math.min(L, s.n + dt * FAST); write(); } else if (s.t > stays(L)) next(); } s.placed = !!s.page;
     if (!live) return; if (inp.view?.held) learn('look'); if (inp.turbo) learn('turbo');
     // looking round: after a bit of driving. NITRO: on a clear run, going well. (never two at once, never over a page)
     if (!s.page && !s.hint && free) { if (d.speed > 4) s.run += dt; if (near && hint('toss')) return; if (s.run > 9 && s.run < 400 && hint('look')) { s.run = 10; return; } if (s.run > 26 && d.speed > 11 && Math.abs(inp.steer || 0) < 0.12 && gigs.s.job?.phase !== 'carry' && hint('turbo')) return; if (s.job && !gigs.s.job && s.run > 12 && hint('gigs')) return; }
