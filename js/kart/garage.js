@@ -2,7 +2,7 @@
 // It is one of the buildings houses.js breaks, made of its own pieces: sheets of corrugated tin on a steel frame, some of them from
 // another building. So the trucks and the tornado take it apart the way they do a house, and REBUILD puts it back.
 // It is in both games. In I MUST MONSTER TRUCK! the two trucks live in it, with everything they need, and its door has been driven
-// through: what is left of that door is pieces too, bent out in the shape of a truck, with a tarp over it on later days.
+// through: what is left of that door is pieces too, bent out in the shape of a truck. (Mended, and every day after that, it is garagedoor.js's.)
 import * as THREE from 'three';
 import { kit } from './houses.js';
 import { DOOR0, DOOR1, G, roofAt } from './garageplan.js';
@@ -56,18 +56,18 @@ function pieces(o) {
   // ---- the house comes through the wall a little, along the eaves. Somebody boxed that in with a heating duct. It is not connected to anything
   { const x = G.x0 + 0.62, y = 2.94; for (let k = 0; k < 4; k++) { const z = G.z0 + 0.25 + k * 2.05; begin('beam', { bay: bayAt(G.x0, z + 1) }); box(0.92, 0.86, 2.0, k % 2 ? '#a9b2b5' : '#b4bcbf', x, y, z + 1); box(0.98, 0.92, 0.09, '#7d878b', x, y, z + 2.02); for (const s of [-1, 1]) box(0.03, 1.0, 0.05, '#5c676b', x + s * 0.4, y + 0.9, z + 1); end(); } }
   // ---- the frame of the door: straight, or as the truck left it
-  const post = (s, when, more = {}) => { const x0 = s < 0 ? DOOR0 - 0.1 : DOOR1 + 0.1, b = bayAt(x0, G.z1), n = 10, H = G.DH + 0.12, at = (y) => { const e = when === 'broken' ? 0.62 * Math.exp(-(((y - 1.05) / 0.85) ** 2)) + 0.22 * Math.exp(-(((y - 3.2) / 0.9) ** 2)) : 0; return [x0 + s * e * 0.62, y, G.z1 + 0.06 + e]; }; begin('trim', { bay: b, tin: true, when, ...more }); for (let k = 0; k < n; k++) bar(at(H * k / n), at(H * (k + 1) / n + (when === 'broken' ? 0.02 : 0)), 0.24, 0.36, TRIM); end(); };
-  for (const s of [-1, 1]) { post(s, 'whole'); post(s, 'broken'); } begin('trim', { loft: true, tin: true }); box(G.DW + 0.5, 0.26, 0.36, TRIM, G.DX, G.DH + 0.13, G.z1 + 0.06); end();
+  const post = (s, when, more = {}) => { const x0 = s < 0 ? DOOR0 - 0.1 : DOOR1 + 0.1, b = bayAt(x0, G.z1), n = 10, H = G.DH + 0.12, bend = { bent: 1, mended: 0.14 }[when] || 0, at = (y) => { const e = bend * (0.62 * Math.exp(-(((y - 1.05) / 0.85) ** 2)) + 0.22 * Math.exp(-(((y - 3.2) / 0.9) ** 2))) + (bend === 0.14 ? 0.014 * Math.sin(y * 3.1 + s) : 0); return [x0 + s * e * 0.62, y, G.z1 + 0.06 + e]; }; begin('trim', { bay: b, tin: true, when, ...more }); for (let k = 0; k < n; k++) bar(at(H * k / n), at(H * (k + 1) / n + (when === 'bent' ? 0.02 : 0)), 0.24, 0.36, TRIM); if (when === 'mended') for (const [y, h] of [[1.05, 0.62], [3.15, 0.4]]) { const [px, , pz] = at(y); box(0.3, h, 0.05, '#8d9599', px, y, pz + 0.2); for (const v of [-1, 1]) for (const u of [-1, 1]) box(0.05, 0.05, 0.03, '#e3e6e8', px + u * 0.1, y + v * (h / 2 - 0.07), pz + 0.235); } end(); };
+  for (const s of [-1, 1]) for (const w of ['whole', 'bent', 'mended']) post(s, w); begin('trim', { loft: true, tin: true }); box(G.DW + 0.5, 0.26, 0.36, TRIM, G.DX, G.DH + 0.13, G.z1 + 0.06); end();
   begin('trim', { loft: true, tin: true }); box(G.DW + 0.6, 0.07, 0.5, '#7d3b2c', G.DX, G.DH + 0.3, G.z1 + 0.16); end();
   // the rails the door ran in
-  for (const s of [-1, 1]) { begin('beam', { loft: true, tin: true }); bar([G.DX + s * (G.DW / 2 + 0.03), G.DH + 0.2, G.z1 - 0.2], [G.DX + s * (G.DW / 2 + 0.03), G.DH + 0.35, G.z1 - 5.6], 0.07, 0.09, '#b7bdc0'); end(); }
+  for (const s of [-1, 1]) { begin('beam', { loft: true, tin: true, when: 'soda' }); bar([G.DX + s * (G.DW / 2 + 0.03), G.DH + 0.2, G.z1 - 0.2], [G.DX + s * (G.DW / 2 + 0.03), G.DH + 0.35, G.z1 - 5.6], 0.07, 0.09, '#b7bdc0'); end(); }
 
   // ---- the door, in thirty bits: only there for as long as it takes to come through it
   { const N = 5, SH = G.DH / N; for (let k = 0; k < N; k++) for (let i = 0; i < 6; i++) { begin('door', { tin: true, when: 'burst', k, i }); panel(box, k, i, G.DX + (i - 2.5) * G.DW / 6, SH * (k + 0.5), G.z1 - 0.14); end(); } }
   // and what is left of it round the hole
   { const n = 24, cw = G.DW / n, ch = G.DH / n, at = new Map(), corner = (i, j) => { const key = i * 99 + j; if (at.has(key)) return at.get(key); const x = i * cw - G.DW / 2, y = j * ch, e = edge(x, y), k = Math.exp(-e / 0.34), rim = i === 0 || i === n || j === n, a = Math.atan2(y - 2.4, x), t = rim ? 0 : 1, p = [G.DX + x + t * (Math.cos(a) * 0.2 * k + (R() - 0.5) * 0.2 * k), y + t * (Math.sin(a) * 0.16 * k + (R() - 0.5) * 0.18 * k), G.z1 - 0.1 + t * (0.85 * k * (0.65 + 0.6 * R()))]; at.set(key, p); return p; }, groups = new Map();
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const x = (i + 0.5) * cw - G.DW / 2, y = (j + 0.5) * ch; if (outline(x, y) || outline(x * 0.96, y * 0.96)) continue; const g = x < 0 ? (y < 1.5 ? 0 : y < 3.2 ? 1 : y < 4.6 ? 2 : 3) : y < 1.5 ? 4 : y < 3.2 ? 5 : y < 4.6 ? 6 : 7; (groups.get(g) || groups.set(g, []).get(g)).push([i, j, x, y]); }
-    for (const l of groups.values()) { begin('door', { tin: true, when: 'broken', left: true }); for (const [i, j, x, y] of l) { const c = [corner(i, j), corner(i + 1, j), corner(i + 1, j + 1), corner(i, j + 1)], sec = y / (G.DH / 5), seam = Math.abs(sec - Math.round(sec)) < 0.1, u = (x / (G.DW / 6)) % 1, rib = Math.abs(Math.abs(u) - 0.5) > 0.42, hex = Math.abs(x) < 0.42 || Math.abs(y - G.DH / 2) < 0.36 ? RED : seam ? '#b9b4a6' : Math.floor(sec) === 3 && !rib ? '#38485a' : rib ? WHITE : '#e6e2d6'; both(c[0], c[1], c[2], c[3], [0, 0, 1], hex, '#cfc9bb'); } end(); } }
+    for (const when of ['broken', 'torn']) for (const l of groups.values()) { begin('door', { tin: true, when, left: true }); for (const [i, j, x, y] of l) { const c = [corner(i, j), corner(i + 1, j), corner(i + 1, j + 1), corner(i, j + 1)], sec = y / (G.DH / 5), seam = Math.abs(sec - Math.round(sec)) < 0.1, u = (x / (G.DW / 6)) % 1, rib = Math.abs(Math.abs(u) - 0.5) > 0.42, hex = when === 'broken' && (Math.abs(x) < 0.42 || Math.abs(y - G.DH / 2) < 0.36) ? RED : when === 'torn' && Math.floor(sec) === 1 && x < -1 ? '#6f9482' : seam ? '#b9b4a6' : Math.floor(sec) === 3 && !rib ? '#38485a' : rib ? WHITE : '#e6e2d6'; both(c[0], c[1], c[2], c[3], [0, 0, 1], hex, '#cfc9bb'); } end(); } }
 
   // ---- the floor, and what has been spilled on it
   const F = (y) => 0.02 + y; begin('fixed', { fixed: true }); box(G.x1 - G.x0 - 0.2, 0.04, G.z1 - G.z0 - 0.1, '#a9a295', MX, 0.012, MZ); for (const z of [7.4, 11.9]) box(G.x1 - G.x0 - 0.3, 0.006, 0.03, '#8d877b', MX, 0.034, z); box(0.03, 0.006, G.z1 - G.z0 - 0.3, '#8d877b', MX, 0.034, MZ); end();
@@ -102,6 +102,6 @@ function pieces(o) {
   for (const [x, z] of LAMPS) { begin('beam', { loft: true, when: 'truck' }); box(0.02, roofAt(x) - LY - 0.2, 0.02, '#1b1c1e', x, (roofAt(x) + LY) / 2, z); round(x, LY + 0.1, z, 0.42, 0.24, '#2f5a3a', 12, '#2f5a3a', 0.1); end(); }
   return done();
 }
-export const LAMPS = [[8.1, 6.6], [12.5, 6.6], [8.1, 12.4], [12.9, 12.4]], LY = 6.1;
+export const LAMPS = [[8.1, 6.6], [12.5, 6.6], [7.1, 12.4], [14.3, 12.4]], LY = 6.1;          // (the two in front hang clear of the door when it is up)
 // (state: 'whole' = its door is up, or rolls up; 'broken' = it has been driven through)
-export const buildOf = (o) => Object.assign(o, { pieces, state: 'whole', as: null, shows(p) { const truck = (o.as || game.id) === 'truck'; return { truck, soda: !truck, whole: o.state === 'whole', broken: o.state === 'broken' }[p.when] || false; } });          // (as: the choice screen shows either game's garage before you are in it)
+export const buildOf = (o) => Object.assign(o, { pieces, state: 'whole', as: null, shows(p) { const truck = (o.as || game.id) === 'truck'; return { truck, soda: !truck, whole: o.state === 'whole', broken: o.state === 'broken', mended: o.state === 'mended', torn: o.state === 'torn', bent: o.state === 'broken' || o.state === 'torn' }[p.when] || false; } });          // (as: the choice screen shows either game's garage before you are in it)

@@ -31,12 +31,14 @@ export function planGarage(o, box) {
 
 // The camera is not allowed through it, from either side: how much of the way from a to b is clear (1 = all of it). The doorway is a
 // hole, and so is whatever has been knocked out of it (gone, garage.js)
-export const room = { gone: null, within: (x, z, m = 0) => x > G.x0 - m && x < G.x1 + m && z > G.z0 - m && z < G.z1 + m };
+export const room = { gone: null, up: 99,          // (up = how high the bottom of the door is: garagedoor.js)
+  within: (x, z, m = 0) => x > G.x0 - m && x < G.x1 + m && z > G.z0 - m && z < G.z1 + m };
 export function clear(ax, ay, az, bx, by, bz, pad = 0.35) {
   const inside = room.within(ax, az) && ay < G.TOP; if (!inside && (Math.min(ax, bx) > G.x1 + 1 || Math.max(ax, bx) < G.x0 - 1 || Math.min(az, bz) > G.z1 + 1 || Math.max(az, bz) < G.z0 - 1)) return 1;
   let f = 1; const s = inside ? 1 : -1, dx = bx - ax, dy = by - ay, dz = bz - az, l = Math.hypot(dx, dy, dz) || 1;
   const plane = (a, d, at, open) => { if (Math.abs(d) < 1e-6) return; const t = (at - a) / d; if (t <= 0 || t > 1 + pad / l) return; const x = ax + dx * t, y = ay + dy * t, z = az + dz * t; if (x < G.x0 - 0.1 || x > G.x1 + 0.1 || z < G.z0 - 0.1 || z > G.z1 + 0.1 || y > roofAt(x) || open?.(x, y, z) || room.gone?.(x, y, z)) return; f = Math.min(f, Math.max(0.08, t - pad / l)); };
-  const e = 0.12 * s; plane(ax, dx, G.x0 + e); plane(ax, dx, G.x1 - e); plane(az, dz, G.z0 + e); plane(az, dz, G.z1 - e, (x, y) => Math.abs(x - G.DX) < G.DW / 2 - 0.25 && y < G.DH - 0.25);
+  const e = 0.12 * s; plane(ax, dx, G.x0 + e); plane(ax, dx, G.x1 - e); plane(az, dz, G.z0 + e); plane(az, dz, G.z1 - e, (x, y) => Math.abs(x - G.DX) < G.DW / 2 - 0.25 && y < Math.min(G.DH, room.up) - 0.25);
+  if (room.up < 90 && room.up > 1) plane(ay, dy, G.DH + 0.3, (x, y, z) => Math.abs(x - G.DX) > G.DW / 2 || z < G.z1 - room.up);          // (and the door itself, lying up there under the ceiling)
   // the two halves of the roof: y = TOP - k |x - MX|, a little below it from the inside
   const k = (G.TOP - G.H) / (W / 2); for (const q of [-1, 1]) { const a = ay + k * q * (ax - MX), b = dy + k * q * dx, at = G.TOP - 0.3 * s; if (Math.abs(b) < 1e-6) continue; const t = (at - a) / b; if (t <= 0 || t > 1 + pad / l) continue; const x = ax + dx * t, z = az + dz * t; if ((x - MX) * q < -0.01 || !room.within(x, z, 0.1) || room.gone?.(x, G.H + 0.6, z)) continue; f = Math.min(f, Math.max(0.08, t - pad / l)); }
   return f;

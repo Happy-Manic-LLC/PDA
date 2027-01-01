@@ -15,6 +15,7 @@ import { N, trail, gate } from './north.js';
 import { F, GATE, GATE2, lifts, raised } from './raceway.js';
 import { tin, words as write } from './groundsview.js';
 import { dist as wetOff, at as creekAt } from './creek.js';
+import { down, LAWN, PLOTS, HOLE } from './gigplan.js';
 
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), sst = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, S = 40;
 // the land that is nobody's, as rectangles (they fit round the places without a gap)
@@ -28,10 +29,12 @@ export function buildCounty(scene, { T, d, phone, mat, leafMat, geo, grain, heig
   function colour(x, z, y, slope, c) {
     const q = noise(x, z), big = Math.sin(x * 0.021 + 2) * Math.sin(z * 0.026), o = off(x, z); c.copy(col.grass).lerp(col.dry, clamp(0.22 + q * 0.5 + big * 0.4 + (z < -150 ? 0.22 : 0))).lerp(col.lush, clamp(0.2 - q * 0.4 - big * 0.3));
     if (o < 6) c.lerp(col.verge, 0.6 * sst(6, 1, o)); if (o < 26 && slope > 0.25) c.lerp(col.bank, sst(0.25, 0.5, slope) * 0.8);
+    { const q0 = z < -140 && x < -100 ? down(x, z) : 9; if (q0 < 1.1) { c.lerp(C.copy(col.grass).lerp(col.lush, 0.55 + q * 0.5), 0.86 * sst(1.1, 0.8, q0)); if (q0 <= 0.02) c.lerp(C.set('#6f9a3c'), 0.55); if (o < 3) c.lerp(col.verge, 0.5); return c; } }          // (the cemetery's hill: green all the way up, and somebody mows the top)
     c.lerp(C.copy(col.rock).lerp(col.rock2, clamp(0.5 + 0.5 * Math.sin(y * 1.9 + Math.sin(x * 0.3)) + q * 0.4)), sst(0.8, 1.3, slope)); const r = riverOff(x, z); if (r < 20) c.lerp(col.sand, sst(17, 9, r) * 0.9); const w = wetOff(x, z); if (w < 5) { const g = creekAt(x, z), ford = g.d < 9 && g.dp < 0.24; c.lerp(ford ? C.copy(col.gravel) : C.copy(col.silt), sst(ford ? 4.2 : 2.6, 0.2, w + q * 0.8) * 0.9); } return c;
   }
+  const mine = (x, z) => land(x, z);
   // a square of land, with a skirt round it so no light shows between two that do not quite meet
-  function sheet(x0, z0, x1, z1, st) {
+  function sheet(x0, z0, x1, z1, st, land = mine) {
     const w = Math.max(1, Math.round((x1 - x0) / st)), h = Math.max(1, Math.round((z1 - z0) / st)), sx = (x1 - x0) / w, sz = (z1 - z0) / h, W = w + 3, G = new Float32Array(W * (h + 3)); for (let j = -1; j <= h + 1; j++) for (let i = -1; i <= w + 1; i++) G[(j + 1) * W + i + 1] = land(clamp(x0 + i * sx, x0 - 1.5, x1 + 1.5), clamp(z0 + j * sz, z0 - 1.5, z1 + 1.5));
     const rim = []; for (let i = 0; i < w; i++) rim.push([i, 0]); for (let j = 0; j < h; j++) rim.push([w, j]); for (let i = w; i > 0; i--) rim.push([i, h]); for (let j = h; j > 0; j--) rim.push([0, j]);
     const n0 = (w + 1) * (h + 1), n = n0 + rim.length, P = new Float32Array(n * 3), Q = new Float32Array(n * 3), K = new Float32Array(n * 3), U = new Float32Array(n * 2), I = [], c = new THREE.Color(); let k = 0;
@@ -49,7 +52,7 @@ export function buildCounty(scene, { T, d, phone, mat, leafMat, geo, grain, heig
   const pose = (t, y) => place(t.x, y - 0.05, t.z, 0, t.a, 0, t.s), stand = (g, list, fn, m) => { const im = new THREE.InstancedMesh(g, m, list.length); list.forEach((t, i) => { im.setMatrixAt(i, fn(t)); const v = 0.86 + (t.c ?? 0.5) * 0.3; im.setColorAt(i, C.setRGB(v * 1.03, v * 1.01, v * 0.88)); }); im.computeBoundingSphere(); return im; };
   for (const [x0, z0, x1, z1] of RECTS) for (let x = x0; x < x1 - 0.5; x += S) for (let z = z0; z < z1 - 0.5; z += S) {
     const c = add(x, z, Math.min(x1, x + S), Math.min(z1, z + S), (c) => {
-      let by = false; for (let i = c.x0; i <= c.x1 && !by; i += 8) for (let j = c.z0; j <= c.z1; j += 8) if (near(i, j, true).d < 27 || riverOff(i, j) < 22) { by = true; break; } const st = c.z1 <= CLIFF - 1 || c.z0 >= HEDGE + 4 || c.x0 >= 230 ? 5 : wetBy(c) ? 1.25 : by ? 2 : 4, out = [() => c.g.add(sheet(c.x0, c.z0, c.x1, c.z1, st))];
+      let by = false; for (let i = c.x0; i <= c.x1 && !by; i += 8) for (let j = c.z0; j <= c.z1; j += 8) if (near(i, j, true).d < 27 || riverOff(i, j) < 22 || down(i, j) < 1.15) { by = true; break; } const st = c.z1 <= CLIFF - 1 || c.z0 >= HEDGE + 4 || c.x0 >= 230 ? 5 : wetBy(c) ? 1.25 : by ? 2 : 4, out = [() => c.g.add(sheet(c.x0, c.z0, c.x1, c.z1, st))];
       const tr = inn(c, trees), ro = inn(c, rocks); if (tr.length + ro.length) out.push(() => {
         if (tr.length) { c.hi = new THREE.Group(); c.lo = new THREE.Group(); c.trees = tr; for (const [g, to] of [[geo.tree, c.hi], [geo.treeLo, c.lo]]) { const im = stand(g, tr, (t) => pose(t, heightAt(t.x, t.z)), leafMat); im.castShadow = to === c.hi; tr.forEach((t, i) => { (t.ims ||= []).push([im, i]); }); to.add(im); } c.g.add(c.hi, c.lo); for (const t of tr) if (t.down || t.lean || t.bare) on.laid(t); }
         if (ro.length) { const im = stand(geo.rock, ro, (t) => place(t.x, heightAt(t.x, t.z) + t.s * 0.16, t.z, 0, t.a, 0, t.s, t.s * t.sq, t.s * 0.92), mat); im.castShadow = im.receiveShadow = true; c.g.add(im); } });
@@ -57,6 +60,11 @@ export function buildCounty(scene, { T, d, phone, mat, leafMat, geo, grain, heig
       return out; }); void c; }
   // (the road is its own squares: it goes over other people's land as well. paving.js cut it up; the pieces at home are world.js's)
   for (const p of paving.pieces) if (!p.home) add(p.x0, p.z0, p.x1, p.z1, (c) => [() => { for (const m of p.make()) c.g.add(m); }]).road = true;
+  // the lawn on top of the cemetery's hill, with the open graves cut out of it, and their earth walls
+  add(LAWN.x0, LAWN.z0, LAWN.x1, LAWN.z1, (c) => [() => {
+    const up = (x, z) => heightAt(x, z) + 0.03, a = PLOTS[0].z - HOLE.hl, b = PLOTS[0].z + HOLE.hl, put = (x0, z0, x1, z1) => c.g.add(sheet(x0, z0, x1, z1, 2, up)); put(LAWN.x0, LAWN.z0, LAWN.x1, a); put(LAWN.x0, b, LAWN.x1, LAWN.z1); let x = LAWN.x0; for (const p of PLOTS) { put(x, a, p.x - HOLE.hw, b); x = p.x + HOLE.hw; } put(x, a, LAWN.x1, b);
+    const P = new Parts(), h = HOLE.deep + 0.3; for (const p of PLOTS) { const y = heightAt(p.x, p.z) - h / 2 + 0.02, w = HOLE.hw * 2; for (const s of [-1, 1]) P.box(0.1, h, HOLE.hl * 2 + 0.2, '#6b4a30', [p.x + s * (HOLE.hw + 0.045), y, p.z]).box(w, h, 0.1, '#5d3f28', [p.x, y, p.z + s * (HOLE.hl + 0.045)]).box(0.11, 0.3, HOLE.hl * 2 + 0.2, '#4b3422', [p.x + s * (HOLE.hw + 0.04), y + h / 2 - 0.2, p.z]); P.box(w + 0.1, 0.1, HOLE.hl * 2 + 0.1, '#4a3322', [p.x, y - h / 2 + 0.02, p.z]); } c.g.add(P.mesh(mat, { cast: false }));
+  }]);
   // the fields: rows ploughed or rows growing
   const rows = (c0, crop) => canvasTex(256, 256, (g, W, H) => { g.fillStyle = c0; g.fillRect(0, 0, W, H); for (let x = 0; x < W; x += 32) { const q = g.createLinearGradient(x, 0, x + 32, 0), a = crop ? 'rgba(74,84,26,.6)' : 'rgba(70,42,20,.6)'; q.addColorStop(0, a); q.addColorStop(0.4, 'rgba(255,244,190,.16)'); q.addColorStop(1, a); g.fillStyle = q; g.fillRect(x, 0, 32, H); } bits(g, W, H, 3200, crop ? ['#8e9a3c', '#e4cf7c', '#a4a04a', '#6f7d30'] : ['#7f5c36', '#a57f50', '#6d4d2c', '#c19a68'], 3.4); }, { repeat: [1, 1] });
   fields.forEach((f) => { if (f.grass) return; f.mat = null; for (let x = f.x0; x < f.x1 - 1; x += 48) for (let z = f.z0; z < f.z1 - 1; z += 48) { const x1 = Math.min(f.x1, x + 48), z1 = Math.min(f.z1, z + 48); add(x, z, x1, z1, (c) => [() => {

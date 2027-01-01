@@ -29,7 +29,7 @@ export function buildGigs({ T, words, d, run, ui, bun, bunOn, toss, rig, snd, fx
   // (the ones that run out. A lasting one, PUT IT BACK, stays on the clipboard until it is done, and does not take up one of the three places)
   const short = () => s.open.filter((o) => !o.k.lasts);
   function post(id, quiet = false) { const k = words.kinds.find((q) => q.id === id); if (!k || s.job?.k === k || s.open.some((o) => o.k === k)) return !!k; if (!inTruck() && !quiet) return false; const o = make(k); o.left = Infinity; s.open.unshift(o); if (!quiet) { snd.pager(); cab.buzz(); view.page(o); s.next = Math.max(s.next, 30); } view.redraw(); return true; }
-  const unpost = (id) => { s.open = s.open.filter((o) => o.k.id !== id); if (s.job?.k.id === id) { s.job = null; jobs.quit(); } view.redraw(); }, earn = (n) => { book.cash += n; book.total += n; keep(); };
+  const unpost = (id) => { s.open = s.open.filter((o) => o.k.id !== id); if (s.job?.k.id === id) { s.job = null; jobs.quit(); } view.redraw(); }, earn = (n) => { book.cash += n; book.total += n; keep(); }, spend = (n) => { const q = Math.min(book.cash, n); book.cash -= q; keep(); view.redraw(); return q; };
   function page(k = null) {
     // (what sort of job first, then which one. Never the same sort three times running)
     const down = storm.S.stage === 'down', sort = (q) => q.job || 'food', worn = s.was.length > 1 && s.was[0] === s.was[1] ? s.was[0] : ''; let l = words.kinds.filter((q) => !q.lasts && (q.storm ? down : !down) && !s.open.some((o) => o.k.id === q.id) && (!q.stars || avg() >= q.stars) && (down || sort(q) !== worn)); if (!k && !down) { const M = words.mix, S = [...new Set(l.map(sort))]; let w = S.reduce((a, q) => a + (M[q] || 1), 0) * R(); const g = S.find((q) => (w -= M[q] || 1) <= 0) || S[0]; l = l.filter((q) => sort(q) === g); } if (!k) { let w = l.reduce((a, q) => a + (q.weight || 1), 0) * R(); k = l.find((q) => (w -= q.weight || 1) <= 0) || l[0]; } if (!k) return null;
@@ -55,7 +55,8 @@ export function buildGigs({ T, words, d, run, ui, bun, bunOn, toss, rig, snd, fx
   function first(id) { const k = words.kinds.find((q) => q.id === id); if (!k || s.job) return; s.open = s.open.filter((q) => q.k !== k); const o = make({ ...k, to: 'near' }); o.k = k; o.big = false; o.left = Infinity; s.open.unshift(o); snd.pager(); cab.buzz(); view.page(o); accept(o.id); }
   // one of the odd jobs is over: r = { lines, stars, why, text }. (Never less than nothing)
   function finish(o, r) {
-    if (s.job !== o) return; api.told?.('job'); const n = rained(r.text ? { n: clamp(Math.round(r.stars), 1, 5), text: r.text } : rate(r.stars, r.why)); if (r.text) { book.stars += n.n; book.rated++; } const L = [...r.lines], N = words.costs; for (const k in o.bill) L.push([N[k] || k.toUpperCase(), -o.bill[k]]); const all0 = L.reduce((a, q) => a + q[1], 0), all = all0 + soakedLine(L, r5(all0)), sum = Math.max(0, r5(all));
+    if (s.job !== o) return; api.told?.('job'); const wash = r.dry ? (q) => q : rained, n = wash(r.text ? { n: clamp(Math.round(r.stars), 1, 5), text: r.text } : rate(r.stars, r.why));          // (dry: it is raining because of how the job went. Nobody pays extra for that)
+     if (r.text) { book.stars += n.n; book.rated++; } const L = [...r.lines], N = words.costs; for (const k in o.bill) L.push([N[k] || k.toUpperCase(), -o.bill[k]]); const all0 = L.reduce((a, q) => a + q[1], 0), all = all0 + (r.dry ? 0 : soakedLine(L, r5(all0))), sum = Math.max(0, r5(all));
     // (r.paid: what of it you have had already)
     { const due = Math.max(0, sum - (r.paid || 0)); book.cash += due; book.total += due; } book.done++; keep(); s.job = null; s.last = { sum, o, r: n, how: r.how }; s.next = Math.max(s.next, 25); snd.register(); view.receipt({ head: o.k.business, title: r.time ? `${o.place}, IN ${r.time}` : o.place, lines: L, sum, even: all < 0, stars: n.n, text: n.text, by: o.by }, 9); if (r.big) cheer(1); view.redraw();
   }
@@ -132,7 +133,7 @@ export function buildGigs({ T, words, d, run, ui, bun, bunOn, toss, rig, snd, fx
   function buy(g, id) { const it = words.shop[g]?.items.find((q) => q.id === id); if (!it) return false; if (!owns(g, id)) { if (book.cash < it.price) { snd.no(); return false; } book.cash -= it.price; book.own.push(`${g}:${id}`); snd.register(); } else snd.tick(); book.use[g] = id; keep(); wear(); if (g === 'horn' && id !== 'train') { snd.horn(id, true); setTimeout(() => snd.horn(id, false), 1500); } view.redraw(); return true; }
   wear(); onSwitch(wear);
   const api = {
-    s, book, avg, page, post, unpost, earn, accept, quit, leave, first, near: () => s.job?.phase === 'carry' && toss.can(), told: null, finish, rate, dare, spill, say, listen, update, where, buy, owns, tossOn, inTruck, free, keep, bill,
+    s, book, avg, page, post, unpost, earn, spend, accept, quit, leave, first, near: () => s.job?.phase === 'carry' && toss.can(), told: null, finish, rate, dare, spill, say, listen, update, where, buy, owns, tossOn, inTruck, free, keep, bill,
     // the arrow in the world
     way() { if (!s.job || !free() || !inTruck()) return null; const w = where(); return w && { x: w.x, z: w.z, far: Math.hypot(w.x - d.x, w.z - d.z), show: !jobs.crane?.() && Math.hypot(w.x - d.x, w.z - d.z) > (w.close ?? (w.bun ? 34 : 30)) }; },
     // the button or the key, down and up

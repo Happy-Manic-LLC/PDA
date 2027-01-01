@@ -3,6 +3,7 @@
 // not a door any more, and you are on the driveway with its bow on your nose. You land, the bow comes off (bow.js), the name of the game slams
 // down in front of you, and when that has dropped out of the way you are driving. About seven seconds; a tap, a key or a button goes to the end.
 // It is played once in each save. (The door, the bow and the light behind it are reveal.js's; what is left of the door is garage.js's.)
+// Every time after that is later(): the door, mended, rolls up (garagedoor.js) and the truck comes out a little way by itself. Three seconds, or a tap.
 import * as THREE from 'three';
 import { canvasTex } from './mesh.js';
 import { G } from './garageplan.js';
@@ -11,6 +12,7 @@ import { logoImg } from './immt.js';
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), sm = (a, b, v) => { v = clamp((v - a) / (b - a)); return v * v * (3 - 2 * v); }, lerp = (a, b, k) => a + (b - a) * k, R = Math.random;
 const HUSH = 0.95, BUMP = 2.15, SMASH = 3.0;          // (in seconds: silence until, it nudges the door, through it)
 const WAIT = 0.16, SLAM = 0.13, HOLD = 1.5, DROP = 0.42;          // (and the name, from when it has landed: until it comes, coming, there, and gone. Then it is yours)
+const ROLL = 0.3, OFF = 0.78, CURB = 19.4;          // (and on later days: when the door starts, how much of it has gone up when the truck does, and where it is yours)
 const V0 = 10.4, UP = 2.7;                                                           // how fast it comes out, and how much of that is up
 
 export function buildOpener(scene, { d, view, fx, sound, reveal, life, phone, on }) {
@@ -64,12 +66,19 @@ export function buildOpener(scene, { d, view, fx, sound, reveal, life, phone, on
     play('crash_01', { volume: 1.5, position: at }); play('fence_smash_heavy', { volume: 1.6, rate: 0.82, position: at }); play('car_crush_deep_01', { volume: 1.5, rate: 0.9, position: at }); play('car_crush_long_02', { volume: 1.2, position: at, delay: 0.08 }); sound.v8?.boom(1); sound.v8?.crush(1); sound.v8?.nitro?.(); view.kick(7); view.c.shake = Math.max(view.c.shake, 3.4); on.rumble(1, 500); on.slow(0.26);
     for (let i = 0; i < (phone ? 5 : 10); i++) fx.plaster(X + (R() - 0.5) * W, G.z1 + R(), (R() - 0.5) * 9, 9 + R() * 9, 7, false); fx.scrap(X, 2.4, G.z1 + 0.6, 0, 16, 34); fx.scrap(X, 4.4, G.z1 + 0.6, 0, 12, 20); fx.burst(X, 0.2, G.z1 + 0.6, 3, 9); for (let i = 0; i < (phone ? 40 : 90); i++) fx.emit(X + (R() - 0.5) * W, R() * H, G.z1 + 0.5, (R() - 0.5) * 6, 1 + R() * 5, 3 + R() * 10, ['#f6f4ee', '#e6e2d6', '#d3182a', '#b9b4a6'][(R() * 4) | 0], 0.05 + R() * 0.09, 1.5 + R(), { f: 8 });
   }
-  const press = () => { if (s.st === 'dark') skip = true; else if (s.st === 'out' && !s.free) skip = true; };
+  // and on every other day
+  function later(who) { s.who = who; Object.assign(s, { st: 'later', t: 0, free: false, touched: false, rung: false, fell: false }); skip = false; S.dim = 1; on.ready(who); life.door.shut(); out(0); }
+  function out(t) { const tall = innerHeight > innerWidth, k = sm(0, 3.4, t); shot(X + (tall ? 3.4 : lerp(7.4, 6.2, k)), lerp(2.1, 2.5, k), lerp(tall ? 37 : 31.4, tall ? 38 : 32.6, k), X + (tall ? 0 : 0.5), lerp(2.9, 2.5, k), lerp(Z, Z + 2.5, k), tall ? 50 : 46); }
+  const press = () => { if (s.st === 'later' && !s.free) skip = true; else if (s.st === 'dark') skip = true; else if (s.st === 'out' && !s.free) skip = true; };
 
   function update(dt) {
     if (s.st === 'off') return; s.t += dt; const t = s.t;
     if (s.st === 'keys') { bow.scale.setScalar(BOW); bow.position.set(X, H * 0.5, Z + 0.1); hooks(t); return; }
     if (s.st === 'dark') { if (skip) { smash(true); return; } rattle(dt, t); low(t); if (t >= SMASH) smash(); return; }
+    if (s.st === 'later') {
+      const go = ROLL + on.secs() * OFF; if (skip) { life.door.wide(); on.ready(s.who, { x: X, z: G.OUT.z, yaw: 0, speed: 0 }); } else if (!s.rung && t > ROLL) { s.rung = true; life.door.open(); } else if (!s.fell && t > go - 0.15) { s.fell = true; play('truck_rev_02', { volume: 0.6, rate: 0.9, position: at, reach: 60 }); } if (!s.free) out(t); if (skip || (!s.free && (d.z > CURB || t > go + 3.5))) { s.free = true; s.end = t + 1.4; life.door.leave(); view.c.fixed = null; view.snap(d); on.yours(); if (skip) s.st = 'off'; skip = false; }
+      if (s.free && (s.touched || t > s.end)) s.st = 'off'; return;
+    }
     // out: the camera stays where it was until it has landed in front of it and you have been told what this is, then you are behind the wheel
     if (!s.land && t > 0.35 && (!d.air || t > 2.5)) { s.land = t; life.bow.drop(); } if (s.land && !s.free) { const v = Math.hypot(d.vx, d.vz), k = Math.max(0, v - 11 * dt) / (v || 1); d.vx *= k; d.vz *= k; }          // (a door costs you something, and there is a street out there)
     if (skip) { s.free = true; life.bow.drop(); name(-1); view.c.fixed = null; view.snap(d); s.st = 'off'; on.done(); return; }
@@ -78,9 +87,10 @@ export function buildOpener(scene, { d, view, fx, sound, reveal, life, phone, on
   }
   // who is driving: nobody until it is out, then the brakes, unless you have other ideas
   function drive(inp) {
-    if (s.st === 'keys' || s.st === 'dark') { inp.gas = inp.brake = inp.steer = 0; inp.turbo = inp.hand = false; return inp; } if (s.st !== 'out') return inp;
+    if (s.st === 'keys' || s.st === 'dark') { inp.gas = inp.brake = inp.steer = 0; inp.turbo = inp.hand = false; return inp; }
+    if (s.st === 'later' && !s.free) { const go = s.t > ROLL + on.secs() * OFF; inp.steer = 0; inp.turbo = inp.hand = false; inp.gas = go ? 0.62 : 0; inp.brake = go ? 0 : 1; return inp; } if (s.st !== 'out' && s.st !== 'later') return inp;
     if (s.free && (inp.gas > 0.1 || Math.abs(inp.steer) > 0.15 || inp.brake > 0.1 || inp.turbo)) { s.touched = true; return inp; } s.touched = false; inp.gas = 0; inp.steer = 0; inp.turbo = false; inp.brake = !d.air && d.vf > 0.7 ? (s.t < 0.55 ? 0 : 0.85) : 0; return inp;
   }
-  function stop() { s.st = 'off'; name(-1); leaks.visible = false; life.s.keys = false; life.s.pick = -1; S.dim = 1; }
-  return { s, hold, keys, point, take, start, press, update, drive, stop, get on() { return s.st !== 'off'; }, get showing() { return s.st === 'keys' || s.st === 'dark'; } };
+  function stop() { s.st = 'off'; name(-1); leaks.visible = false; life.s.keys = false; life.s.pick = -1; S.dim = 1; life.door.leave(); }
+  return { s, hold, keys, point, take, start, later, press, update, drive, stop, get on() { return s.st !== 'off'; }, get showing() { return s.st === 'keys' || s.st === 'dark'; } };
 }

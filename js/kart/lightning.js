@@ -1,5 +1,5 @@
 // Go-kart test: lightning in I MUST MONSTER TRUCK! A thunderstorm's own, before there is any tornado (that one has its own, stormview.js). Most of it is a flash
-// behind the clouds, one that lights up the whole world, and thunder that is as late as it is far away. Now and then one comes down close by: on a tree, a
+// behind the clouds, one that lights up the whole world, and thunder (wildsound.js) that is as late as it is far away. Now and then one comes down close by: on a tree, a
 // power pole or the water tower, never on you, and never nearer than NEAR metres. It is soft on purpose: no more than two flashes in a second, ever (the rule
 // is in stormview.js, for all of them), and REDUCE FLASHES in the menu makes it one dim glow. Nobody gets any points for what it breaks.
 import * as THREE from 'three';
@@ -31,9 +31,14 @@ export function buildLightning(scene, { d, phone, fx, look, voice, timber, power
     const order = kind ? [kind] : [...['tree', 'tree', 'pole', 'tower']].sort(() => Math.random() - 0.5); let q = null; for (const k of order) if ((q = target(k, who))) break; if (!q) return null; const { x, y, z } = q, l = Math.hypot(x - d.x, z - d.z); if (!look.flash(Math.atan2(x - view.cam.position.x, z - view.cam.position.z), 1, false)) return null;
     draw(x, y, z); s.t = 0; bolt.visible = true; s.hits++; s.last = { kind: q.kind, x, y, z, far: l, at: R.t }; const k = clamp(1 - l / 190);
     for (let i = 0; i < (phone ? 2 : 4); i++) fx.spark(x + rnd(0.5), y - i * 1.3, z + rnd(0.5), phone ? 8 : 14, i % 2 ? '#ffffff' : '#bcd4ff'); for (let i = 0; i < (phone ? 8 : 20); i++) fx.emit(x + rnd(0.6), y - Math.random() * 3, z + rnd(0.6), rnd(6), 2 + Math.random() * 6, rnd(6), i % 3 ? '#ffd27a' : '#ffffff', 0.05 + Math.random() * 0.07, 0.9 + Math.random() * 0.6, { f: 8 });
-    voice.crack(l, x, z); view.c.shake = Math.max(view.c.shake || 0, 0.55 * k); rumble?.(0.25 + 0.5 * k, 260); const a = Math.random() * 6.283, hard = Math.random();
+    voice.thunder(l, x, z); view.c.shake = Math.max(view.c.shake || 0, 0.55 * k); rumble?.(0.25 + 0.5 * k, 260); const a = Math.random() * 6.283, hard = Math.random();
     on.hit(() => { if (q.kind === 'tree') { fx.leaves(x, y, z, rnd(3), rnd(3), phone ? 10 : 26); if (hard < 0.6) timber.blow(q.o, Math.sin(a), Math.cos(a), l > 90); else timber.strip?.(q.o); s.burn.push({ x, z, y: y - 1.5, t: 9 }); } else if (q.kind === 'pole') { if (hard < 0.5) power.snap(q.o, Math.sin(a), Math.cos(a), 6); else if (q.o.can) power.blow(q.o, 2); else power.clap(q.x, q.z, 30); s.burn.push({ x, z, y: y - 0.4, t: 6 }); } else { water.st.shake = 1.6; on.tower?.(x, y, z); } });
     return s.last;
+  }
+  // one that somebody up there aimed: right there, at once, and the crack with it (the old tree in the cemetery: casket.js)
+  function aimed(x, y, z, name) {
+    look.flash(Math.atan2(x - view.cam.position.x, z - view.cam.position.z), 1, false); draw(x, y, z); s.t = 0; bolt.visible = true; s.hits++; s.last = { kind: 'aimed', x, y, z, far: 0, at: R.t }; for (let i = 0; i < 4; i++) fx.spark(x + rnd(0.5), y - i * 1.3, z + rnd(0.5), phone ? 8 : 16, i % 2 ? '#ffffff' : '#bcd4ff'); for (let i = 0; i < (phone ? 10 : 26); i++) fx.emit(x + rnd(0.6), y - Math.random() * 3, z + rnd(0.6), rnd(7), 2 + Math.random() * 6, rnd(7), i % 3 ? '#ffd27a' : '#ffffff', 0.05 + Math.random() * 0.07, 0.9 + Math.random() * 0.6, { f: 8 });
+    voice.thunder(0, x, z, { name }); view.c.shake = Math.max(view.c.shake || 0, 0.6); rumble?.(0.8, 320); for (let i = 0; i < 3; i++) s.burn.push({ x: x + rnd(1.5), z: z + rnd(1.5), y: y - 1 - i * 1.5, t: 12 + i * 5 }); return s.last;
   }
   // live = you are out driving; near = it may come down close by; who = everybody driving
   function update(dt, live, who, near = true) {
@@ -44,6 +49,6 @@ export function buildLightning(scene, { d, phone, fx, look, voice, timber, power
     if (s.next <= 0) { s.next = L.every * (0.35 + Math.random() * 1.3) * (R.kind === 'hail' ? 0.8 : 1); far(); }
   }
   // and one a long way off: only a light and, a good while later, a rumble
-  function far(m = 320 + Math.random() ** 1.3 * 2300, a = Math.random() < 0.65 ? d.yaw + rnd(0.9) : Math.random() * 6.283) { if (!look.flash(a, clamp(1.15 - m / 3200, 0.4, 1), m < 1500)) return; s.n++; voice.thunder(m); s.seen = { far: m, at: R.t }; }
-  return { s, update, strike, far, bolt };
+  function far(m = 320 + Math.random() ** 1.3 * 2300, a = Math.random() < 0.65 ? d.yaw + rnd(0.9) : Math.random() * 6.283) { if (!look.flash(a, clamp(1.15 - m / 3200, 0.4, 1), m < 1500)) return; s.n++; voice.thunder(m, d.x + Math.sin(a) * m, d.z + Math.cos(a) * m); s.seen = { far: m, at: R.t }; }
+  return { s, update, strike, far, aimed, bolt };
 }

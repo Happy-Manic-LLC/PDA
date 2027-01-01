@@ -10,12 +10,14 @@ import { HANDS } from './countyview.js';
 import { tower, bridges, corn, pasture, coop, herd } from './sites.js';
 import { pressed, BOX } from './corn.js';
 import { prefs, set } from './prefs.js';
+import { HILL, HOME as REST, MILL, PIT } from './gigplan.js';
 
 const INK = '#2a1a10', PALE = '#fff4d8', G = W.GROUNDS, F = W.RACE.F, TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // the places with a name on it, and how far each of them goes. (plate = what the strip under the rim says when that is more than the short name)
 const AREAS = [
   { n: 'HOME', x0: -160, x1: 160, z0: -26, z1: 157 }, { n: 'WOODS', x0: -57, x1: 56, z0: -134, z1: -28 }, { n: 'QUARRY', x0: -88, x1: 62, z0: -238, z1: -137 }, { n: 'STADIUM', x0: 80, x1: 460, z0: -466, z1: -302 },
   { n: 'PROVING GROUNDS', two: ['PROVING', 'GROUNDS'], x0: 230, x1: 530, z0: -120, z1: 120 }, { n: 'THE BOTTLENECK', two: ['THE', 'BOTTLENECK'], x0: F.x0, x1: F.x1, z0: F.z0, z1: F.z1 }, { n: 'SOGGY BUN', x0: -192, x1: -161, z0: 39, z1: 83 }, { n: 'WE LAUNCH BOATS', two: ['WE LAUNCH', 'BOATS'], x0: 207, x1: 255, z0: 146, z1: 202 }, { n: 'CORN', x0: corn[0].x0, x1: corn[0].x1, z0: corn[0].z0, z1: corn[0].z1 }, { n: 'FARM', x0: pasture.x0 - 2, x1: pasture.x1 + 14, z0: pasture.z0, z1: pasture.z1 },
+  { n: 'REST ASSURED', two: ['REST', 'ASSURED'], ...REST.lot }, { n: 'THE CEMETERY', two: ['THE', 'CEMETERY'], x0: HILL.x - HILL.hx, x1: HILL.x + HILL.hx, z0: HILL.z - HILL.hz, z1: HILL.z + HILL.hz }, { n: 'LUMBER YARD', two: ['LUMBER', 'YARD'], x0: MILL.x0, x1: MILL.x1, z0: MILL.z0, z1: MILL.z1 }, { n: 'HOPPER', x0: PIT.x0, x1: PIT.x1, z0: PIT.z0, z1: PIT.z1 },
 ];
 const FURTHER = [{ n: 'BIG HILL', x0: -100, x1: -30, z0: -284, z1: -238 }, { n: 'THE VALLEY', x0: -100, x1: 60, z0: -480, z1: -284 }], within = (a, x, z) => x > a.x0 && x < a.x1 && z > a.z0 && z < a.z1;
 const mid = (n) => { const a = AREAS.find((q) => q.n === n); return [(a.x0 + a.x1) / 2, (a.z0 + a.z1) / 2]; };

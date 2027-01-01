@@ -1,7 +1,8 @@
 // Go-kart test: where the three odd jobs happen, in numbers: TIERS OF JOY (the bakery behind the SOGGY BUN) and the two weddings, the yard
 // MOSTLY GONE works out of and the four things it knocks down, and WE LAUNCH BOATS on the lake: its gravel lot, its ramp and its dock.
-// It imports nothing, so the land, the roads, the trees and the maps can all ask. x runs right, z towards you, metres.
+// It imports only other numbers, so the land, the roads, the trees and the maps can all ask. x runs right, z towards you, metres.
 // (cake.js, demolish.js and boats.js build what stands here; jobs.js is what they share; config/kart-gigs.json has the words and the money)
+import { surf as surf2, taken as taken2 } from './gigplan.js';
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), sst = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, lerp = (a, b, t) => a + (b - a) * t;
 const inR = (r, x, z, m = 0) => x > r.x0 - m && x < r.x1 + m && z > r.z0 - m && z < r.z1 + m, outR = (r, x, z) => Math.hypot(Math.max(r.x0 - x, 0, x - r.x1), Math.max(r.z0 - z, 0, z - r.z1));
 
@@ -37,6 +38,6 @@ export function under(x, z, h) { if (x < 196 || x > 266 || z < 144 || z > 214) r
 // flat under the bakery
 export const flat = (x, z, h) => { const o = outR(BAKERY.lot, x, z); return o > 5 ? h : h * sst(0, 5, o); };
 // what is underfoot: 3 concrete, 4 street, 9 gravel (nothing of ours: -1)
-export function surf(x, z) { if (x > 196 && z > 144) return onRamp(x, z) && z < RAMP.foot - 3 ? 3 : inR(LOT, x, z, 0.5) ? 9 : -1; if (x < -160 && z > 74) return inR(BAKERY.pad, x, z) ? 4 : inR(BAKERY.house, x, z, 1) ? 3 : -1; return -1; }
+export function surf(x, z) { { const s = surf2(x, z); if (s >= 0) return s; } if (x > 196 && z > 144) return onRamp(x, z) && z < RAMP.foot - 3 ? 3 : inR(LOT, x, z, 0.5) ? 9 : -1; if (x < -160 && z > 74) return inR(BAKERY.pad, x, z) ? 4 : inR(BAKERY.house, x, z, 1) ? 3 : -1; return -1; }
 // nothing grows in any of it
-export const taken = (x, z, m = 0) => inR(BAKERY.lot, x, z, 1 + m) || inR(YARD, x, z, m) || inLot(x, z, 4 + m) || inR({ x0: 232, x1: 240, z0: 150, z1: 170 }, x, z, 2 + m) || Object.values(SITES).some((s) => inR(s, x, z, 1 + m)) || PADS.some((p) => inR(p, x, z, 0.5 + m)) || WEDDINGS.some((w) => Math.abs(x - w.x) < 9 + m && z > w.z - 12 && z < w.z + w.far + 3);
+export const taken = (x, z, m = 0) => taken2(x, z, m) || inR(BAKERY.lot, x, z, 1 + m) || inR(YARD, x, z, m) || inLot(x, z, 4 + m) || inR({ x0: 232, x1: 240, z0: 150, z1: 170 }, x, z, 2 + m) || Object.values(SITES).some((s) => inR(s, x, z, 1 + m)) || PADS.some((p) => inR(p, x, z, 0.5 + m)) || WEDDINGS.some((w) => Math.abs(x - w.x) < 9 + m && z > w.z - 12 && z < w.z + w.far + 3);

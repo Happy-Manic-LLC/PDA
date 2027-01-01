@@ -50,8 +50,10 @@ export function createForecast({ cfg, every, storms, begin, set, hint = () => {}
     if (s.t < s.len) return; if (s.plan !== 'tornado') { if (s.kind === 'hail') hint('false', 'beeper', true); const d = s.dud; enter(s.plan); if (s.kind === 'clear' && d) s.dud = 0; return; }
     if (!may() || !begin()) { enter('clearing'); return; }
   }
+  // no tornado for a good while, whatever it was about to do (the one shower that comes out of nothing, at the cemetery, is not the start of anything)
+  function calm(secs = 240) { s.must = s.twist = false; s.tip = null; s.drove = Math.min(s.drove, s.due - lead() - secs); s.last = s.clock; later(); }
   // (soon enough for it to be allowed by the time it gets there)
   const may0 = () => storms() && C().tornado > 0 && s.since + lead() >= s.rest;
   function reset() { Object.assign(s, { kind: 'clear', up: true, t: 0, len: 0, plan: '', must: false, twist: false, pulsed: false, drove: 0, clock: 0, last: 0, since: 1e9, rest: 0, dud: 0, tip: null, was: false, count: {}, secs: {}, road: [] }); schedule(); s.next = C().rain * 60 * U(0.45, 0.75); }
-  return { s, update, reset, adopt, schedule, get lead() { return lead(); } };
+  return { s, update, reset, adopt, calm, schedule, get lead() { return lead(); } };
 }

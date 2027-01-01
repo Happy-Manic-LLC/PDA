@@ -146,6 +146,8 @@ export function buildHouses(scene, list, { T, d: you, mat, phone, on }) {
 
   // a building with more than one set of parts (the garage: its door whole, and what is left of it): only the ones it has now are there
   const dress = (o) => { const M = o.model; if (!o.shows || !M) return; for (const p of M.list) if (p.when && !o.shows(p)) hide(M, p); flush(M); };
+  // the same while the rest of it stays as it is, knocked about or not: only the parts that which() says
+  const wear = (o, which) => { const M = o.model; if (!o.shows || !M) return; for (const p of M.list) { if (!which(p)) continue; if (!o.shows(p)) { if (p.st !== 4) hide(M, p); } else if (p.st === 4) { p.st = 0; p.set = p.solid = false; place(p); write(M, p); } } flush(M); };
   // show some of them after all, and let them fly: fn says how fast, or false for not this one
   function let2(o, which, fn, spin = 7) { make(o); const M = o.model; for (const p of M.list) { if (!which(p)) continue; p.st = p.set = 0; const v = fn(p); if (v) { p.st = 0; loose(o, p, v[0], v[1], v[2], v[3] ?? spin); } else { place(p); p.st = 0; p.solid = false; p.x = p.cx; p.y = p.cy; p.z = p.cz; p.q.identity(); write(M, p); } } M.dirty = false; }
 
@@ -442,5 +444,5 @@ export function buildHouses(scene, list, { T, d: you, mat, phone, on }) {
     }
     flush(M);
   }
-  return { list, use, let2, whole, missing, ruin, tools: { write, flush, hide, place, make }, dress(o) { if (o.model) { o.hurt = true; restore((x, z) => x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1); mending.length = 0; o.model.pos.array.set(o.model.P); dress(o); } }, pane, blast, shot, roof, breach, cut, scoop, tear, mends, near: (o, m, v) => near(o, m, v), most(k) { FLYING = Math.round(MOST * k); SOLID = Math.round(SOLID0 * k); }, set wind(f) { gust = f; }, update, restore, make, collapse(o) { make(o); o.hurt = true; collapse(o); }, rubble, get crossing() { return X; }, get flying() { return list.reduce((n, o) => n + (o.model ? o.model.live.length : 0), 0); }, get solid() { return list.reduce((n, o) => n + (o.model ? o.model.solid.length : 0), 0); } };
+  return { list, use, let2, wear, whole, missing, ruin, tools: { write, flush, hide, place, make }, dress(o) { if (o.model) { o.hurt = true; restore((x, z) => x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1); mending.length = 0; o.model.pos.array.set(o.model.P); dress(o); } }, pane, blast, shot, roof, breach, cut, scoop, tear, mends, near: (o, m, v) => near(o, m, v), most(k) { FLYING = Math.round(MOST * k); SOLID = Math.round(SOLID0 * k); }, set wind(f) { gust = f; }, update, restore, make, collapse(o) { make(o); o.hurt = true; collapse(o); }, rubble, get crossing() { return X; }, get flying() { return list.reduce((n, o) => n + (o.model ? o.model.live.length : 0), 0); }, get solid() { return list.reduce((n, o) => n + (o.model ? o.model.solid.length : 0), 0); } };
 }

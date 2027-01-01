@@ -3,7 +3,11 @@ The beds (storm_*, hail_*) are stereo; the tornado's loops and one-shots are mon
 Levels: beds -21 to -24 LUFS, tornado loops -19 to -22, one-shots no higher than -1 dB.
 Before the game is released: confirm that the library's licence covers use in a published game.
 
-thunder_roll_far_01 and 02 are stand-ins (a low-passed volcano rumble).
-The siren, the rain and the drumming on the roof are made in code.
+Rain: rain_light_loop, rain_heavy_loop and rain_on_truck_loop are plain rain; storm_rain_wind_loop (thunderstorms) and storm_rain_gale_loop (hail, tornadoes) have the wind in them, so the heavy rain and the storm_wind loops go down under them. All five are stereo loops of 18 to 20 seconds.
+Thunder: thunder_close (the strike is at the very start), thunder_mid and thunder_far, two of each, mono.
+Puddles: puddle_splash_small (7), puddle_splash_big (6) and puddle_drive_through, mono.
 
-What plays when is in js/kart/stormsound.js. Nothing here is loaded until a storm starts.
+thunder_roll_far_01 and 02 were stand-ins (a low-passed volcano rumble) and are not used any more.
+The siren, the spray off wet tires and the drumming of hail on a roof are made in code.
+
+What plays when: js/kart/stormsound.js (the storm), rainsound.js (the rain), wildsound.js (thunder, puddles). The storm's files are loaded when a storm starts, the rain's when the sky clouds over, the thunder's when it gets dark.

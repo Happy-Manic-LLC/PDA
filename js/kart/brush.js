@@ -28,9 +28,9 @@ export function buildBrush(scene, { phone, mat, hedges, hay, fx, sound, on }) {
 
   let time = 0; const live = new Set(), about = (x, z, r, fn) => { for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++) for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++) for (const o of grid.get(`${i} ${j}`) || []) fn(o); };
   // leaves, twigs and a noise. (x, z: where it brushes past; v: how fast)
-  let said = 0; function stir(x, y, z, s, v, hard) { fx.leaves(x, y + 0.7, z, s.vx * 0.35, s.vz * 0.35, hard ? 14 : 3 + Math.round(v * 0.7)); if (time > said) { said = time + (hard ? 0.14 : 0.2); on.as(s, () => { sound.rustle(clamp(0.3 + v / 11)); if (hard && Math.random() < 0.5) sound.snap(clamp(0.25 + v / 30, 0, 0.44)); }); } }
-  function flatten(o, s, v) { if (o.flat || o.solid) return; o.flat = true; o.push = 0; live.delete(o); draw(o); stir(o.x, o.y + 0.6, o.z, s, v, true); if (s === on.me()) on.flat(o, s); }
-  function bale1(o, s, v) { if (o.gone) return; o.gone = true; draw(o); fx.leaves(o.x, o.y + 1, o.z, (s?.vx || 0) * 0.5, (s?.vz || 0) * 0.5, phone ? 16 : 40); fx.plaster?.(o.x, o.z, (s?.vx || 0) * 0.4, (s?.vz || 0) * 0.4, 5, false); if (s && !s.gale) on.as(s, () => { sound.rustle(1); sound.v8?.thud?.(clamp(v / 14)); }); }
+  let said = 0; function stir(x, y, z, s, v, hard, hedge) { fx.leaves(x, y + 0.7, z, s.vx * 0.35, s.vz * 0.35, hard ? 14 : 3 + Math.round(v * 0.7)); if (time > said) { said = time + (hard ? 0.14 : 0.2); if (!(hedge && s === on.me())) on.as(s, () => sound.bush(v)); } }
+  function flatten(o, s, v) { if (o.flat || o.solid) return; o.flat = true; o.push = 0; live.delete(o); draw(o); stir(o.x, o.y + 0.6, o.z, s, v, true, o.kind === 'hedge'); if (s === on.me()) on.flat(o, s); }
+  function bale1(o, s, v) { if (o.gone) return; o.gone = true; draw(o); fx.leaves(o.x, o.y + 1, o.z, (s?.vx || 0) * 0.5, (s?.vz || 0) * 0.5, phone ? 16 : 40); fx.plaster?.(o.x, o.z, (s?.vx || 0) * 0.4, (s?.vz || 0) * 0.4, 5, false); if (s && !s.gale) on.as(s, () => { sound.bush(Math.max(6, v), { only: false }); sound.v8?.thud?.(clamp(v / 14)); }); }
   const softs = W.softs.filter((o) => o.kind === 'bush');
   const api = {
     list, live, root, stir,
@@ -42,13 +42,15 @@ export function buildBrush(scene, { phone, mat, hedges, hay, fx, sound, on }) {
     update(dt, who, cam, far) {
       time += dt; for (const m of root.children) { const c = m.boundingSphere.center; m.visible = Math.hypot(c.x - cam.x, c.z - cam.z) - m.userData.r < far; }
       for (const s of who) {
-        const v = s.speed; if (v < (s.plow ? 0.25 : 0.6)) continue; const sn = Math.sin(s.yaw), cs = Math.cos(s.yaw), hl = s.tank ? 4.9 : s.plow ? s.plow.front + 0.3 : s.big ? 2.7 : 0.9, hw = s.tank ? 2.35 : s.plow ? s.plow.half : s.big ? 1.65 : 0.55; let deep = 0;
+        const v = s.speed; if (v < (s.plow ? 0.25 : 0.6)) continue; const sn = Math.sin(s.yaw), cs = Math.cos(s.yaw), hl = s.tank ? 4.9 : s.plow ? s.plow.front + 0.3 : s.big ? 2.7 : 0.9, hw = s.tank ? 2.35 : s.plow ? s.plow.half : s.big ? 1.65 : 0.55, mine = s === on.me(); let deep = 0, green = 0;
         about(s.x, s.z, hl + 2, (o) => {
+          if (mine && o.kind === 'hedge' && !(green >= 1) && !s.air) { const ex = o.x - s.x, ez = o.z - s.z, r = Math.min(o.hx, o.hz) * 0.8; if (Math.abs(ex) < o.hx + hl && Math.abs(ez) < o.hz + hl && Math.abs(ex * sn + ez * cs) < hl + r && Math.abs(ex * cs - ez * sn) < hw + r + 0.35 && s.y < o.y + o.h * 0.8) green = o.flat ? Math.max(green, 0.55) : 1; }          // (in it, or along it: the loop)
           if (o.kind === 'hay' || o.solid) return; const dx = o.x - s.x, dz = o.z - s.z, r = Math.min(o.hx, o.hz) * 0.8, u = Math.abs(dx * sn + dz * cs), w = Math.abs(dx * cs - dz * sn); if (o.flat || s.y > o.y + o.h * 0.8 || Math.abs(dx) > o.hx + hl || Math.abs(dz) > o.hz + hl || u > hl + r + 0.2 || w > hw + r + 0.2) return;
-          if (s.big) { flatten(o, s, v); return; } deep = 1; o.ux = s.vx / v; o.uz = s.vz / v; if (o.push < 0.5) stir(s.x + o.ux * 0.6, s.y, s.z + o.uz * 0.6, s, v, v > 5); o.push = Math.min(1, Math.max(o.push, 0.35 + v / 14)); o.held = time + 0.08; live.add(o); });
+          if (s.big) { flatten(o, s, v); return; } deep = 1; o.ux = s.vx / v; o.uz = s.vz / v; if (o.push < 0.5) stir(s.x + o.ux * 0.6, s.y, s.z + o.uz * 0.6, s, v, v > 5, o.kind === 'hedge'); o.push = Math.min(1, Math.max(o.push, 0.35 + v / 14)); o.held = time + 0.08; live.add(o); });
         // the low ones by the houses are meshes of their own (world.js): the big two flatten them there
         if (!s.big && !s.air) for (const o of softs) { if (o.flat) continue; const m = o.half || 0, x = clamp(s.x, o.x - m, o.x + m), dx = s.x - x, dz = s.z - o.z; if (dx * dx + dz * dz > 1.1) continue; deep = 1; if (!(o.dip > 0.4)) stir(x, s.y, o.z, s, v, v > 5); o.dip = Math.min(1, 0.4 + v / 12); live.add(o); }
         if (deep) { const k = Math.exp(-1.5 * dt); s.vx *= k; s.vz *= k; if (Math.random() < dt * v * 1.5) fx.leaves(s.x, s.y + 0.5, s.z, s.vx * 0.3, s.vz * 0.3, 2); on.in?.(s, v); }
+        if (green) sound.hedge(green, v);
       }
       // back up, slowly
       for (const o of live) { if (o.kind === 'bush') { o.dip = Math.max(0, o.dip - dt * 0.6); if (!o.flat) o.mesh.scale.y = 1 - 0.45 * o.dip; if (o.dip <= 0) live.delete(o); continue; } if (o.held > time) { draw(o); continue; } o.push = Math.max(0, o.push - dt * 0.42); draw(o); if (o.push <= 0) live.delete(o); }

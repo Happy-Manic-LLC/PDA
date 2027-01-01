@@ -1,4 +1,4 @@
-// Go-kart test: the odd jobs: a wedding cake (cake.js), knocking down part of something (demolish.js) and boats (boats.js). They come over the same
+// Go-kart test: the odd jobs: a wedding cake (cake.js), knocking down part of something (demolish.js), boats (boats.js) and a casket (casket.js). They come over the same
 // pager as the food (gigs.js) and are paid, billed and reviewed there. This file is what the three share: you drive to the business, the gear goes on
 // with a clank and a puff of dust, the job is done or it is not, and the gear comes off again. RESET stands you and the gear up for a few dollars.
 // Each job is an object: far(o), place(o), equip(o), strip(), go(dt, o), step(h, inp), where(o), page(o), press(on), hear(what, ...), reset(), test{}
@@ -7,6 +7,10 @@ import * as PLAN from './jobplan.js';
 import { buildCake } from './cake.js';
 import { buildDemolish } from './demolish.js';
 import { buildBoats } from './boats.js';
+import { buildCasket } from './casket.js';
+import { buildTipper } from './tipper.js';
+import { buildLogs } from './logs.js';
+import { buildQuarry } from './quarryjob.js';
 import { buildPlow } from './plow.js';
 import { buildCarve } from './carve.js';
 import { buildGear } from './gear.js';
@@ -30,7 +34,8 @@ export function buildJobs(tools) {
   };
   // (the plow is a thing of its own: any job may fit it. putback.js is the first)
   kit.plow = buildPlow(kit); kit.big = buildBig(kit, { ...kit.homeOn, barn: () => kit.barnDance(), stand: () => kit.seats(), flee: (x, z) => kit.sound.cheer(0.5, true) }); kit.carve = kit.plow.carve = buildCarve(kit);
-  const mods = { cake: buildCake(kit), demo: kit.demo = buildDemolish(kit), boat: buildBoats(kit), town: buildPutback(kit) }, gear = kit.gear = buildGear(kit), isJob = (o) => !!o?.k?.job, mine = () => J.o && J.mod;
+  kit.tipper = buildTipper(kit);          // (the dump trailer: logs.js and quarryjob.js share it)
+  const mods = { cake: buildCake(kit), demo: kit.demo = buildDemolish(kit), boat: buildBoats(kit), rest: buildCasket(kit), logs: buildLogs(kit), quarry: buildQuarry(kit), town: buildPutback(kit) }, gear = kit.gear = buildGear(kit), isJob = (o) => !!o?.k?.job, mine = () => J.o && J.mod;
   let gx = 0, gz = 0; const near = (p, r) => Math.hypot(p.x - d.x, p.z - d.z) < r, rig3 = () => (mine() && J.on ? (J.hid ? null : J.mod) : gear.mod());          // (rig3: whose the crane is: the job's, or ours)
 
   function start(o) { const m = mods[o.k.job]; J.o = o; J.mod = m; o.phase = 'go'; o.over = null; o.resets = 0; o.t = 0; J.ends = 0; J.good.ok = false; m.begin?.(o); }
@@ -64,7 +69,10 @@ export function buildJobs(tools) {
     press(on) { const o = J.o; return !!(o && o.phase === 'job' && !o.over && J.mod.press?.(on, o)); }, button() { const o = J.o; return o && o.phase === 'job' && !o.over ? J.mod.button?.(o) || null : null; },
     hear(what, ...a) { for (const k in mods) mods[k].heard?.(what, ...a); if (mine() && J.on && !J.o.over) J.mod.hear?.(what, ...a); },
     plowing: () => (mine() && J.on && !J.hid && J.mod.cam3?.()) || (!J.on && gear.cam3()) || null,
-    towing: () => !!(J.o && J.on && J.mod.towing?.()), cam: () => (J.o && J.on && !J.hid ? J.mod.cam?.() || null : null),
+    small() { const l = []; for (const k in mods) if (mods[k].small) l.push(...mods[k].small()); return l; },          // (what is lying in the road because of us: traffic.js)
+    // (for the door of the garage: whichever crane is on the truck, and what is behind it)
+    hung: () => mods.demo.hung() || mods.rest.hung(), tows() { const l = [], q = kit.tipper, b = mods.boat?.body?.(); if (q.s.on && !q.s.hid) l.push({ x: q.b.x, z: q.b.z, yaw: q.b.yaw, l: 4.2, w: 1.4 }); if (b) l.push({ x: b.x, z: b.z, yaw: b.yaw, l: 4.5, w: 1.5 }); return l; },
+    towing: () => !!(J.o && J.on && J.mod.towing?.()), load: () => kit.tipper.s.on && !kit.tipper.s.hid, cam: () => (J.o && J.on && !J.hid ? J.mod.cam?.() || null : null),
     // the crane: it takes the pedals and the wheel away from the truck, and the truck's step; its button is the truck's ANCHOR. (label: null = there is no crane on)
     hauling: () => rig3()?.hauling?.() || null, rigged: () => !!rig3()?.rigged?.(), take: (inp) => !!rig3()?.take?.(inp), brace: (h, inp, monster) => !!rig3()?.brace?.(h, inp, monster), anchor: () => (J.on ? !!(mine() && !J.hid && J.mod.anchor?.()) : gear.anchor()), label: () => (J.on ? (mine() && !J.hid && J.mod.label ? J.mod.label() : null) : gear.label()), crane: () => rig3()?.crane3?.() || null, restore(w) { let n = 0; for (const k in mods) n += mods[k].restore?.(w) || 0; return n; }, any,
     // for the panel: straight to the start of one with the gear on, or to the moment that matters

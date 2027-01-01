@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { soak } from './soak.js';
 import { Parts, place, hipRoof, gableRoof, canvasTex, rng } from './mesh.js';
-import { climbing, bermAt as northBerm, init as northInit, heightN, surfN, cliff, trail, TW, N as NORTH, areaOf as areaN, starts, trees as northTrees } from './north.js';
+import { climbing, bermAt as northBerm, init as northInit, heightN, surfN, cliff, trail, TW, N as NORTH, areaOf as areaN, starts, trees as northTrees, rocks as northRocks, bushes as northBushes } from './north.js';
 import * as ARENA from './bowl.js';
 import * as VALLEY from './valley.js';
 import { near as nearBig, bigAt, looseAt, start as bigStart } from './bighill.js';
@@ -24,6 +24,7 @@ import { buildOf } from './garage.js';
 import * as HOOD from './hood.js';
 import * as BUN from './bunplan.js';
 import * as JOB from './jobplan.js';
+import { PIT, HOME as REST, DROPS, dropAt } from './gigplan.js';
 import { buildHoodView, cut, holes, roads } from './hoodview.js';
 import * as ST from './streets.js';
 import { buildPaving, corners } from './paving.js';
@@ -386,7 +387,7 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
   runs.push([nearSorted[nearSorted.length - 1] + 6.5, SX]);
   for (const [a, b] of runs) {
     const segs = [[a, b]];
-    for (const [x0, x1] of [[F.left, F.right]]) if (a < x1 && b > x0) { segs.length = 0; if (a < x0) segs.push([a, x0]); if (b > x1) segs.push([x1, b]); }
+    for (const [x0, x1] of [[F.left, F.right]]) if (a < x1 && b > x0) { segs.length = 0; if (a < x0) segs.push([a, x0]); if (b > x1) segs.push([x1, b]); } if (a < REST.lot.x0) segs.splice(0, 1, [a, REST.lot.x0], [REST.lot.x1, b]);          // (REST ASSURED has no fence across it)
     for (const [x0, x1] of segs) if (x1 - x0 > 0.5) fence(near, x0, 4.5, x1, 4.5, R);
   }
   for (let i = 0; i < 4; i++) prop('picket', F.left - 0.05, F.side + 1.1 + i * 2.15, Math.PI / 2);      // our side of the left neighbour's front fence: knock it down
@@ -434,6 +435,8 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
   RACE.init({ circle: circleCollider, box: boxCollider });
   // nothing grows in the creek, on the corn or under the water tower
   for (const [l, m] of [[COUNTY.trees, 2.4], [COUNTY.rocks, 1.2], [COUNTY.rails, 1], [GROUNDS.trees, 2.2], [GROUNDS.rocks, 1.2], [GROUNDS.bushes, 0.8], [RACE.trees, 0.9]]) for (let i = l.length; i--;) { const t = l[i]; if (CREEK.clears(t.x, t.z, m) && !taken(t.x, t.z) && !JOB.taken(t.x, t.z, 1)) continue; if (t.col) dropCollider(t.col); l.splice(i, 1); }
+  // (and nothing on the quarry's west lip, where the hopper is)
+  for (const l of [northTrees, northRocks, northBushes]) for (let i = l.length; i--;) { const t = l[i]; if (t.x > PIT.x1 || t.z < PIT.z0 || t.z > PIT.z1) continue; if (t.col) dropCollider(t.col); l.splice(i, 1); }
   for (const c of RACE.cones) prop('cone', c.x, c.z, 0, { cone: c });
 
   // (baked into the street with everything else, but each still knows its own corners, so the tank can knock it over: timber.js)
@@ -446,7 +449,7 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
 
   // street trees on the grass strips, the neighbours' trees, and a wall of trees behind the back fence
   // (between the houses and not in front of one, nowhere near a corner, and back from the curb so that nothing hangs over the street)
-  for (const x of [-146.5, -100.5, -64.5, 67.5, 104.5]) streetTree(near, canopy, x, L.curbN - 5.4, 0.92 + R() * 0.16); for (const x of [-90, 67, 97]) streetTree(far, canopyFar, x, L.curbF + 5.2, 0.92 + R() * 0.16);
+  for (const x of [-131, -100.5, -64.5, 67.5, 104.5]) streetTree(near, canopy, x, L.curbN - 5.4, 0.92 + R() * 0.16); for (const x of [-90, 67, 97]) streetTree(far, canopyFar, x, L.curbF + 5.2, 0.92 + R() * 0.16);
   for (let z = -22; z <= 2; z += 8) { tree(near, canopyFar, F.left - 4 - R() * 3, z, 1 + R() * 0.4, R); tree(near, canopyFar, F.right + 4 + R() * 3, z, 1 + R() * 0.4, R); }
   treeAt(yard, canopy, 29.6, 6.6, 0.75);                     // the round tree in the right front of the backyard (map: bottom right)
   for (const [bx, bz, r, cr] of [[-29.2, 1.5, 1.0, 0.9], [-9.9, -14.6, 1.0, 0.9], [32.4, -1.2, 0.9, 0.8]]) soft('bush', bx, bz, (P) => { bush(P, bx, bz, r, false, R); circleCollider(bx, bz, cr, 'bush'); });
@@ -546,7 +549,7 @@ export function buildWorld(scene, { lowEnd = false } = {}) {
         vec2 c = floor(gl_FragCoord.xy); if (fract((c.x + c.y * 2.0) / 4.0) < k * 1.0 || (k > 0.6 && mod(c.x + c.y, 2.0) < 1.0)) discard; }`)
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vec3(leaf * 1.06, leaf, leaf * 0.85);');
   };
-  home(JOB.BAKERY.house);          // (last, so that it changes nothing about how the rest came out)
+  home(JOB.BAKERY.house); home(REST.house);          // (last, so that it changes nothing about how the rest came out)
   out.canopyFade = fade; out.gust = fade.uGust.value; out.puddles = pmat; out.leafMat = cmat; out.mat = mat;
   // squashing them, and standing them up again
   out.squash = (dt, x, z, far) => { for (const s of softs) { s.mesh.visible = Math.hypot(s.x - x, s.z - z) < far; if (!s.flat || s.k <= 0.1) continue; s.k = Math.max(0.1, s.k - dt * 7); s.mesh.scale.y = s.k; if (s.water) s.water.visible = false; } };

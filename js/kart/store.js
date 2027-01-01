@@ -23,6 +23,8 @@ export const onSwitch = (fn) => { again.push(fn); return fn; };
 
 // (whichever you are in: has the trucks' door been driven through yet?)
 export const truckOpened = () => !!json(AWAY)?.opened;
+// (and how many times has it been mended since? garagedoor.js)
+export const truckDoor = () => json(AWAY)?.door || null;
 
 // into one of them. Everything that keeps something reads its own again
 export function play(id, chosen = true) {

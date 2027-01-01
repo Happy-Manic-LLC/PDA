@@ -6,6 +6,7 @@
 import { hump } from './sites.js';
 import { ALLEY, COUNTY, CROSS, END, HW, R as CORNER, Z1, Z2, wide } from './streets.js';
 import { lane as bunLane, LANE as BUN } from './bunplan.js';
+import { LANES } from './gigplan.js';
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), sst = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 export const HOME = { x0: -160, x1: 160, z0: -28, z1: END };                    // our two streets, hedge to hedge: no county road comes in here
 export const atHome = (x, z) => x > HOME.x0 && x < HOME.x1 && z > HOME.z0 && z < HOME.z1;
@@ -29,6 +30,8 @@ const LOW = -0.17, DEF = {
   launch: { w: 3.1, kind: 'gravel', drape: true, p: [[182.2, 160.2], [189, 166], [197, 170.6], [205, 174.2], [213, 177]] },
   // up to the wind turbines, and along the ridge both ways
   ridge: { w: 2.9, kind: 'gravel', drape: true, p: [[-163, -399], [-170, -408], [-172.5, -418], [-167.5, -428], [-154, -435], [-134, -439], [-114, -436]] }, ridgeW: { w: 2.9, kind: 'gravel', drape: true, p: [[-172.5, -418], [-184, -421], [-204, -428], [-226, -418], [-246, -402]] },
+  // up to the cemetery, over the spoil heap to the quarry, and in to the lumber yard (gigplan.js)
+  ...LANES,
 };
 const STEP = 2;
 function curve(P) {
@@ -39,7 +42,7 @@ function curve(P) {
 export const roads = Object.entries(DEF).map(([name, D]) => {
   const p = curve(D.p), n = p.length; let l = 0; p.forEach((q, i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(n - 1, i + 1)], m = Math.hypot(b.x - a.x, b.z - a.z); q.tx = (b.x - a.x) / m; q.tz = (b.z - a.z) / m; if (i) l += Math.hypot(q.x - a.x, q.z - a.z); q.s = l; });
   if (!D.drape) { let a = 0; const raw = new Float64Array(n); for (let i = 1; i < n; i++) if (p[i].key !== undefined) { for (let k = a; k <= i; k++) raw[k] = p[a].key + (p[i].key - p[a].key) * (p[k].s - p[a].s) / (p[i].s - p[a].s); a = i; } p.forEach((q, i) => { const r = Math.min(14, i, n - 1 - i); let s = 0; for (let k = -r; k <= r; k++) s += raw[i + k]; q.y = s / (2 * r + 1) + hump(name, q.x, q.z); }); } else p.forEach((q) => { q.y = 0; }); p.forEach((q) => { q.w = D.wide ? wide(q.x) : D.w; });
-  return { name, w: D.w, kind: D.kind, drape: !!D.drape, p, l };
+  return { name, w: D.w, kind: D.kind, drape: !!D.drape, late: !!D.late, p, l };
 });
 export const road = Object.fromEntries(roads.map((r) => [r.name, r]));
 
@@ -58,7 +61,7 @@ export const ways = [
   line('back', 'road', legs(laid('backW', true), row(-155, Z2, -152, Z2, 1), row(-148, Z2, 148, Z2), row(152, Z2, 155, Z2, 1), laid('backE'))),
   ...CROSS.map((x, i) => line(`cross${i}`, 'road', row(x, Z1, x, Z2, 4), { street: true })),
   line('serviceW', 'gravel', part('service', 0, 194), { drape: true }), line('serviceE', 'gravel', part('service', 194, 999), { drape: true }),
-  ...['access', 'launch', 'ridge', 'ridgeW'].map((n) => line(n, road[n].kind, laid(n), { drape: true })),
+  ...['access', 'launch', 'ridge', 'ridgeW', 'hill', 'haul', 'mill'].map((n) => line(n, road[n].kind, laid(n), { drape: true })),
   line('bunIn', 'lane', bunLane.filter((_, i) => i < 24).map((q) => ({ x: q.x, z: q.z, w: BUN.half, y: LIFT })), { own: true }), line('bunOut', 'lane', bunLane.filter((_, i, l) => i > l.length - 24).map((q) => ({ x: q.x, z: q.z, w: BUN.half, y: LIFT })), { own: true }),
 ];
 export const way = Object.fromEntries(ways.map((w) => [w.name, w]));
@@ -94,6 +97,7 @@ export const mouths = [];
   CROSS.forEach((x, i) => { add(`${i + 1}N`, W[`cross${i}`], 0, W.ring, CORNER, { name: `CROSS STREET ${i + 1} AND OUR STREET` }); add(`${i + 1}S`, W[`cross${i}`], 1, W.back, CORNER, { name: `CROSS STREET ${i + 1} AND THE BACK STREET` }); });
   add('S', W.serviceW, 0, W.cross3, 4, { name: 'SERVICE ROAD AND CROSS STREET 4' }); add('B', W.serviceW, 1, W.ring, 5, { name: 'SERVICE ROAD, WEST SIDE' }); add('B2', W.serviceE, 0, W.ring, 5, { name: 'SERVICE ROAD, EAST SIDE' });
   add('F', W.access, 0, W.ring, 5, { name: 'THE BOTTLENECK ROAD' }); add('L', W.launch, 0, W.ring, 5, { name: 'WE LAUNCH BOATS ROAD' }); add('R', W.ridge, 0, W.ring, 5, { name: 'THE WIND TURBINES' }); add('RW', W.ridgeW, 0, W.ridge, 4, { name: 'THE FORK ON THE RIDGE' });
+  add('CE', W.hill, 0, W.ring, 5, { name: 'THE CEMETERY ROAD' }); add('HA', W.haul, 1, W.ring, 5, { name: 'THE HAUL ROAD' }); add('MI', W.mill, 0, W.ring, 2, { name: 'THE LUMBER YARD' });
   add('BI', W.bunIn, 0, W.ring, 2.2, { name: 'SOGGY BUN, IN' }); add('BO', W.bunOut, 1, W.ring, 2.2, { name: 'SOGGY BUN, OUT' });
 }
 
@@ -102,15 +106,16 @@ const CELL = 16, FAR = 46, hash = new Map(), key = (i, j) => i * 4099 + j;
 roads.forEach((r) => { for (let i = 0; i + 1 < r.p.length; i++) { const a = r.p[i], b = r.p[i + 1], x = (a.x + b.x) / 2, z = (a.z + b.z) / 2; for (let u = Math.floor((x - FAR) / CELL); u <= Math.floor((x + FAR) / CELL); u++) for (let v = Math.floor((z - FAR) / CELL); v <= Math.floor((z + FAR) / CELL); v++) { const cx = Math.max(u * CELL - x, 0, x - (u + 1) * CELL), cz = Math.max(v * CELL - z, 0, z - (v + 1) * CELL); if (cx * cx + cz * cz > FAR * FAR) continue; const k = key(u, v); let l = hash.get(k); if (!l) hash.set(k, l = []); l.push({ r, a, b, dx: b.x - a.x, dz: b.z - a.z, q: (b.x - a.x) ** 2 + (b.z - a.z) ** 2 }); } } });
 // the nearest road: d = metres from its middle less half its width (so under 0 is on it), y = how high it is there. The answer is always the same object
 const ans = { d: 99, y: 0, r: null, x: 0, z: 0, tx: 0, tz: 1, s: 0 };
-export function near(x, z, shaped = false) {
+// (old: the way it was before the cemetery, the lumber yard and the haul road, so that the trees stay where they were)
+export function near(x, z, shaped = false, old = false) {
   ans.d = 99; ans.r = null; const l = hash.get(key(Math.floor(x / CELL), Math.floor(z / CELL))); if (!l) return ans;
-  for (const g of l) { if (shaped && g.r.drape) continue; const t = clamp(((x - g.a.x) * g.dx + (z - g.a.z) * g.dz) / g.q), px = g.a.x + g.dx * t, pz = g.a.z + g.dz * t, d = Math.sqrt((x - px) ** 2 + (z - pz) ** 2) - (g.a.w + (g.b.w - g.a.w) * t); if (d < ans.d) { ans.d = d; ans.r = g.r; ans.y = g.a.y + (g.b.y - g.a.y) * t; ans.x = px; ans.z = pz; ans.tx = g.a.tx; ans.tz = g.a.tz; ans.s = g.a.s + (g.b.s - g.a.s) * t; } }
+  for (const g of l) { if (shaped && g.r.drape || old && g.r.late) continue; const t = clamp(((x - g.a.x) * g.dx + (z - g.a.z) * g.dz) / g.q), px = g.a.x + g.dx * t, pz = g.a.z + g.dz * t, d = Math.sqrt((x - px) ** 2 + (z - pz) ** 2) - (g.a.w + (g.b.w - g.a.w) * t); if (d < ans.d) { ans.d = d; ans.r = g.r; ans.y = g.a.y + (g.b.y - g.a.y) * t; ans.x = px; ans.z = pz; ans.tx = g.a.tx; ans.tz = g.a.tz; ans.s = g.a.s + (g.b.s - g.a.s) * t; } }
   // (the round corners where one joins another are road as well)
   // (a track that goes up over the land has its corner go up with it)
-  if (ans.d > 0 && ans.d < 9) for (const m of mouths) if (x > m.x0 && x < m.x1 && z > m.z0 && z < m.z1 && !(shaped && m.m.drape) && inside(m.poly, x, z)) { ans.d = -0.05; if (m.m.drape) ans.r = m.soft; else { ans.r = m.road; ans.y = m.y; } break; }
+  if (ans.d > 0 && ans.d < 9) for (const m of mouths) if (x > m.x0 && x < m.x1 && z > m.z0 && z < m.z1 && !(shaped && m.m.drape) && !(old && m.soft?.late) && inside(m.poly, x, z)) { ans.d = -0.05; if (m.m.drape) ans.r = m.soft; else { ans.r = m.road; ans.y = m.y; } break; }
   return ans;
 }
-export const off = (x, z) => near(x, z).d;
+export const off = (x, z) => near(x, z).d, offOld = (x, z) => near(x, z, false, true).d;
 // the land h, cut down or built up so a road can get through: level with it for a metre and a half either side, then a bank
 const LEVEL = 1.6, BANK = 0.52;
 export function cut(x, z, h) {

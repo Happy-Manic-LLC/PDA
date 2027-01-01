@@ -14,7 +14,9 @@ import { Z1, Z2 } from './streets.js';
 
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), lerp = (a, b, t) => a + (b - a) * t, sst = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const MIST = new THREE.Color('#9fb2bb'), HIGH = new THREE.Color('#b4bfca'), SUNK = new THREE.Color('#c9d2da'), FAR = new THREE.Color('#aab4bd'), SLATE = new THREE.Color('#7f93ad'), TONE = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>';
-export const covered = (x, z, L) => (x > G.x0 && x < G.x1 && z > G.z0 && z < G.z1) || (L && x > L.x0 && x < L.x1 && z > L.z0 && z < L.z1);
+// (roofs put up elsewhere: each says whether it is over x, z)
+export const ROOFS = [];
+export const covered = (x, z, L) => ROOFS.some((f) => f(x, z)) || (x > G.x0 && x < G.x1 && z > G.z0 && z < G.z1) || (L && x > L.x0 && x < L.x1 && z > L.z0 && z < L.z1);
 
 export function buildWeatherView(scene, { W, phone, sky, d, clods, on }) {
   const root = new THREE.Group(); root.name = 'weather'; root.visible = false; scene.add(root); WET.uWetN.value = sky.noise; WET.uWetSun.value.copy(sky.SUN).normalize(); WET.uWetHow.value.set(C.look.dark, C.look.shine);
@@ -68,11 +70,13 @@ export function buildWeatherView(scene, { W, phone, sky, d, clods, on }) {
   // ---------------------------------------------------------------- through one of them: the wall of water, and who was standing there
   let hit = null; const wet = [], s = { big: 0, last: null, splashes: 0 };
   function enter(p, v, r) {
-    const P = C.puddles, k = clamp((v - 2.5) / 15) * clamp(r / 2.3, 0.55, 1.25); on.noise(k, v); if (v < P.fast) return; s.splashes++; s.big = 1; p.had = null;
-    if (!hit) hit = { t: 0.36, k, p, got: new Set(), v }; else { hit.k = Math.max(hit.k, k); hit.t = Math.max(hit.t, 0.3); } if (v > P.floats && r > 1.5) d.float = P.floatFor * clamp(r / 2.4, 0.7, 1.25); on.hit(k, v > P.floats && r > 1.5);
+    const P = C.puddles, k = clamp((v - 2.5) / 15) * clamp(r / 2.3, 0.55, 1.25); const edge = Math.abs((p.x - d.x) * Math.cos(d.yaw) - (p.z - d.z) * Math.sin(d.yaw)) > r - 0.1; if (v < P.fast || (edge && v < 14)) on.noise(k, v); else on.hit(k, v, edge); if (v < P.fast) return; s.splashes++; s.big = 1; p.had = null;
+    if (!hit) hit = { t: 0.36, k, p, got: new Set(), v }; else { hit.k = Math.max(hit.k, k); hit.t = Math.max(hit.t, 0.3); } if (v > P.floats && r > 1.5) d.float = P.floatFor * clamp(r / 2.4, 0.7, 1.25);
   }
   function through(dt) {
-    const g = grow(), v = Math.hypot(d.vx, d.vz); if (d.big && !d.tank && g > 0) for (const p of list) { const dx = p.x - d.x, dz = p.z - d.z, far = p.r * g + 3.4; if (dx * dx + dz * dz > far * far) { p.in = false; continue; } const r = p.r * g * 0.92, q = d.wheel.find((w) => w.hit && (w.x - p.x) ** 2 + (w.z - p.z) ** 2 < r * r && Math.abs(w.g - 0.8 - p.y) < 0.7); if (q) { if (!p.in && v > 2.2) enter(p, v, p.r * g); p.in = true; if (v > 1.5) clods.wheel && on.wash(v, dt); } else p.in = false; }
+    const g = grow(), v = Math.hypot(d.vx, d.vz); let wash = 0; if (d.big && !d.tank && g > 0) for (const p of list) { const dx = p.x - d.x, dz = p.z - d.z, far = p.r * g + 3.4; if (dx * dx + dz * dz > far * far) { p.in = false; p.for = 0; p.feet = 0; continue; } const r = p.r * g * 0.92, q = d.wheel.find((w) => w.hit && (w.x - p.x) ** 2 + (w.z - p.z) ** 2 < r * r && Math.abs(w.g - 0.8 - p.y) < 0.7); if (q) { if (!p.in && v > 2.2) enter(p, v, p.r * g); p.in = true; p.for = (p.for || 0) + dt; if (v > 1.5) clods.wheel && on.wash(v, dt); if (p.r * g > 2.5 || p.for > 0.3) wash = 1;          // (a long one: for as long as there is a tire in it)
+      if (v < C.puddles.fast && v > 0.8) { let m = 0; d.wheel.forEach((w, i) => { if (w.hit && (w.x - p.x) ** 2 + (w.z - p.z) ** 2 < r * r) m |= 1 << i; }); if (m & ~(p.feet || 0)) on.tire(v); p.feet = m; } } else { p.in = false; p.for = 0; p.feet = 0; } }
+    on.long(!!wash, v);
     if (!hit) return; hit.t -= dt; const sf = Math.sin(d.yaw), cf = Math.cos(d.yaw), y = H(d.x, d.z); if (hit.t > 0) clods.wall(d.x + sf * 1.9, y + 0.15, d.z + cf * 1.9, d.vx, d.vz, hit.k, dt); const reach = 3 + C.puddles.reach * Math.min(1.1, hit.k); on.near(d.x + sf * 1.5, d.z + cf * 1.5, reach, (o) => { if (hit.got.has(o.it)) return; hit.got.add(o.it); wet.push({ o, t: 2.6 }); clods.burst('rain', o.x, o.y, o.z, d.vx * 0.15, d.vz * 0.15, phone ? 7 : 14, 2.4, 1); on.soaked(o); });
     if (hit.t <= 0) { const l = [...hit.got]; s.last = { n: l.length, k: hit.k, v: hit.v }; on.over(l.length, hit.k, hit.p); hit = null; }
   }

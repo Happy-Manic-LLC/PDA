@@ -155,6 +155,8 @@ export function buildSound(T, { phone = false } = {}) {
   const real = (name, vol, rate = 1, dest = out) => (T.sound.real ? !!sfx.play(REAL[name], { volume: vol, rate, to: dest, key: name, big: /Big|gate|blow|roar|chase/.test(name) }) : false);
   // and the newer ones: false = there is no such file (yet)
   const play = (what, volume, o = {}) => (T.sound.real ? sfx.play(what, { volume, to: out, ...o }) : null);
+  // (somebody else's: out of their own place in the speakers, see from())
+  let mine = null; const away = () => (mine ? { to: out } : {});
 
   // ---------------------------------------------------------------- every frame: engine, tyres, chain
   let load01 = 0, jolt = 0, boost = 0, v8 = null, v16 = null, tk = null, truck = false, alt = null, leftAt = -9, burning = 0, burnt = 0;
@@ -226,7 +228,7 @@ export function buildSound(T, { phone = false } = {}) {
     // leaves and twigs under the wheels, water over them, branches along the frame
     const Na = S.nature * (api.lull ?? 1), area = env?.area || 'yard'; const pile = d.big && d.rub > 0.05 ? d.rub : 0, churn = pile ? clamp(Math.abs(d.rearSpeed - d.vf) / 6) : 0; set(code.crunchLoop.g, pile ? pile * (0.25 + go * 0.8 + churn * 0.6) * S.hits : !d.air && rs === 7 && d.speed > 0.4 ? (0.15 + go * 0.6 + fling * 0.25) * Na : 0, t, 0.05); set(code.crunchLoop.rate, pile ? 0.38 + go * 0.4 + churn * 0.25 : 0.6 + go * 0.75, t, 0.08);
     const inCreek = !d.air && rs === 8 ? 0.25 + go * 0.9 : 0; set(code.brookLoop.g, (inCreek + 0.17 * clamp(1 - (env?.creek ?? 99) / 22) ** 2) * Na, t, 0.1); set(code.brookLoop.rate, 1 + (inCreek ? go * 0.35 : 0), t, 0.1);
-    set(scrape.g.gain, Math.max((env?.brush || 0) * 0.3 * Na, d.stunts ? (d.wh?.scrape || 0) * 0.55 * S.hits : 0), t, 0.04); set(scrape.f.frequency, 2100 + d.speed * 90 + Math.sin(t * 23) * 500, t, 0.04);
+    set(scrape.g.gain, d.stunts ? (d.wh?.scrape || 0) * 0.55 * S.hits : 0, t, 0.04); if (env?.brush > 0.05) api.wild?.hedge(0.5 + 0.5 * env.brush, d.speed); set(scrape.f.frequency, 2100 + d.speed * 90 + Math.sin(t * 23) * 500, t, 0.04);
     // the place answers back: a close, dull slap among the trees; a long clear echo off the quarry's walls
     for (const [k, e] of Object.entries(echo)) set(e.g.gain, (area === k ? 1 : 0) * S.echo * e.v, t, 0.5);
     // the stadium is never quiet. (The made-up crowd only if the recording is not there)
@@ -274,7 +276,7 @@ export function buildSound(T, { phone = false } = {}) {
   const api = {
     get v8() { return alt || (truck && ok() ? (truck === 'tank' ? tk : truck === 'flip' ? v16 : v8) : null); }, get tank() { return ok() ? tk : null; }, dip: 1, get out() { return out; }, get motor() { return motor; }, kit, sfx, play, pass, rest: null, duck, get engine() { return truck ? big().engine : kart; },
     // whatever makes a noise inside fn comes from somewhere else: out of `to`, which is somebody's own place in the speakers (diokosound.js)
-    from(to, fn) { if (!ac || !to || !to.out) return fn(); const was = out, w8 = alt; out = to.out; alt = to.v8; try { return fn(); } finally { out = was; alt = w8; } }, 
+    from(to, fn) { if (!ac || !to || !to.out) return fn(); const was = out, w8 = alt, m0 = mine; out = to.out; alt = to.v8; mine = to; try { return fn(); } finally { out = was; alt = w8; mine = m0; } }, 
     // into something else: the one you got out of is switched off behind you, and the one after it is fetched
     vehicle(v) { const to = v === true ? 'truck' : v || false; if (to === truck) return; if (ac && !truck && kart?.level > 0.05) { leftAt = now(); stopKart(); } else if (ac && truck) leftAt = now(); truck = to; sfx.load(truck === 'flip' || truck === 'shaken' ? 'truck' : truck || 'kart'); if (truck && truck !== 'tank') sfx.load('truck').then(() => sfx.load('tank')); }, load, start, update, tap: null, get recorded() { return !!using(); }, get heard() { return sfx.log; }, get noise() { return noise; }, get muted() { return muted; }, engineTap: null, get context() { return ac; }, get levels() { return kart ? Object.fromEntries([['rpm', +kart.s.rpm.toFixed(2)], ['mix', kart.s.mix.map((q) => +q.toFixed(2)).join('/')], ['engine', +kart.level.toFixed(2)], ['start', starter ? 1 : 0], ['burnout', +burnout.level.toFixed(2)], ['ground', +ground.level.toFixed(2)], ['crowd', +crowd.level.toFixed(2)], ['voices', sfx.voices], ['gravel', +code.gravelLoop.g.value.toFixed(2)], ['mud', +code.mudLoop.g.value.toFixed(2)], ['chain', +code.chainLoop.g.value.toFixed(2)], ['whine', +whine.a.g.value.toFixed(3)], ['whineHz', Math.round(whine.a.f.value)], ['shrill', +whine.c.g.value.toFixed(3)], ['crunch', +code.crunchLoop.g.value.toFixed(2)], ['brook', +code.brookLoop.g.value.toFixed(2)], ['scrape', +scrape.g.gain.value.toFixed(2)], ['echoWoods', +echo.woods.g.gain.value.toFixed(2)], ['echoQuarry', +echo.quarry.g.gain.value.toFixed(2)]]) : null; }, toggle() { muted = !muted; return muted; },
     // the start: plays it and says how long until the engine fires
@@ -370,23 +372,25 @@ export function buildSound(T, { phone = false } = {}) {
       if (lean) play('tree_fall_lean', 3.4 * N, { big: true, cooldown: 1, position: at, delay: 0.15 }); else play(LIST.fall, 1.7 * N, { big: true, cooldown: 0.7, key: 'fall', position: at, offset: { tree_fall_big_01: 0.75, tree_fall_big_02: 0 } });
     },
     treeLean(at) { if (ok()) play('tree_creak_big', 1.5 * T.sound.hits, { position: at, cooldown: 2, big: true }); },
-    snap(v) { if (!ok()) return; if (v < 0.45 ? play('tree_branch_snap_small', 1.5 * (0.4 + v) * T.sound.nature) : play(LIST.branches, (0.8 + 0.6 * v) * T.sound.nature, { big: true, key: 'branches', secs: 1.7 })) return; if ( !real('snap', 1.1 * v * T.sound.nature, 0.8)) shot(code.crack, 0.9 * v * T.sound.nature, 0.9 + Math.random() * 0.25); }, rustle(v) { if (!ok()) return; if (v > 0.4 && Math.random() < 0.45) play('tree_branch_snap_small', 0.8 * v * T.sound.nature, { cooldown: 0.4 }); v *= T.sound.nature; hiss(2600, 4200, 0.5, 0.36 * v, 0.24); hiss(5200, 2800, 0.6, 0.2 * v, 0.32, 'bandpass', 0.06); },
+    snap(v) { if (!ok()) return; if (v < 0.45) { api.wild?.bush(3 + v * 20, { only: true, ...away() }); return; } if (play(LIST.branches, (0.8 + 0.6 * v) * T.sound.nature, { big: true, key: 'branches', secs: 1.7 })) return; if ( !real('snap', 1.1 * v * T.sound.nature, 0.8)) shot(code.crack, 0.9 * v * T.sound.nature, 0.9 + Math.random() * 0.25); }, rustle(v) { if (ok()) api.wild?.bush(v * 11, away()); },          // (something green, a little or a lot: wildsound.js)
+    // into a bush, at that many metres a second; and standing in a hedge, this frame (k = 0 to 1)
+    bush(v, o) { if (ok()) api.wild?.bush(v, { ...away(), ...o }); }, hedge(k, v) { api.wild?.hedge(k, v); },
     stones(v) { if (ok()) shot(code.clatter, 0.55 * v * T.sound.spray, 0.75 + Math.random() * 0.5); }, smash() { if (ok()) shot(code.gate, real('gate', 1.2 * T.sound.hits) ? 0.5 : 1.1); },
     // letting go of the turbo dumps its air: a quick fluttering sneeze
     release(b) { if (!ok() || b < 0.3) return; if (truck) return (truck === 'flip' ? v16 : v8)?.lift(b); const v = b * T.sound.turbo; for (let i = 0; i < 5; i++) hiss(3400 - i * 380, 1500 - i * 130, 1.1, 0.2 * v * (1 - i * 0.15), 0.055, 'bandpass', i * 0.047); hiss(2600, 700, 0.7, 0.12 * v, 0.3, 'bandpass', 0.02); },
     blow() { if (kart) { kart.clear(0.05); starter = revUp = null; } if (!ok()) return; shot(code.bang, real('blow', 1.1 * T.sound.hits) ? 0.7 : 1.15); const E = 0.3 + 0.7 * T.sound.engine, s = shot(code.sputter, 0); s.g.setValueAtTime(0, now()); s.g.setTargetAtTime(1.15 * E, now() + 0.1, 0.03); shot(code.steam, 0.5); },
     soda(heat) { if (!ok()) return; shot(code.fizz, 0.6); if (heat > 0.15) shot(code.steam, 0.12 + 0.4 * heat, 1.15); },
-    splash(p, deep) { if (ok() && !real(deep || p > 10 ? 'splashBig' : 'splash', (0.35 + 0.75 * clamp(p / 9)) * (deep || p > 10 ? 1 : 1.5) * T.sound.hits)) shot(code.splash, 0.35 + 0.75 * clamp(p / 9), 0.9 + Math.random() * 0.25); },
+    splash(p, deep) { if (ok() && truck && truck !== 'tank' && api.wild && sfx.has('puddle_splash_big_01')) { if (p > 10 || (deep && p > 8)) api.wild.big(p, away()); else api.wild.small(p, away()); return; } if (ok() && !real(deep || p > 10 ? 'splashBig' : 'splash', (0.35 + 0.75 * clamp(p / 9)) * (deep || p > 10 ? 1 : 1.5) * T.sound.hits)) shot(code.splash, 0.35 + 0.75 * clamp(p / 9), 0.9 + Math.random() * 0.25); },
     land(p, surf) { if (!ok()) return; const v = clamp(p / 7); if (surf === 2) real('squelch', 0.5 + 0.6 * v, 0.75); shot(code.thud, 0.2 + v * 0.95, 1.12 - v * 0.16 + Math.random() * 0.06); if (p > 2) { const c = ac.createBufferSource(), g = ac.createGain(); c.buffer = code.chain; c.playbackRate.value = 1.15; g.gain.setValueAtTime(0.4 * v * T.sound.chain, now() + 0.02); g.gain.exponentialRampToValueAtTime(0.001, now() + 0.32); c.connect(g).connect(out); c.start(now() + 0.02, Math.random()); c.stop(now() + 0.36); } },
     bump(s) { if (!ok()) return; const v = clamp(s / 12); shot(code.thud, 0.15 + v * 0.4, 1.45 + Math.random() * 0.15); },
     // the kart into something that does not move. v: 1 = 20 mph. false = too gentle for a crash, or no recording: knock() does it
     crash(kind, v) {
-      if (!ok() || kind === 'bush' || v < 0.3) return false; if (kind === 'pool') return real('splashBig', Math.min(1, 0.4 + v * 0.6) * T.sound.hits);
+      if (kind === 'bush') { api.bush(v * 8); return true; } if (!ok() || v < 0.3) return false; if (kind === 'pool') return real('splashBig', Math.min(1, 0.4 + v * 0.6) * T.sound.hits);
       if (!real(v > 1.1 ? 'crashBig' : v > 0.62 ? 'crashMid' : 'crashLow', Math.min(1.15, 0.45 + v * 0.6) * T.sound.hits)) return false;
       if (kind === 'tree' && api.treeHit(v)) return true; if (kind === 'wood' || kind === 'tree') real('wood', 0.6 * Math.min(1, v) * T.sound.hits, 0.8); if (kind === 'tree') hiss(3600, 2200, 0.5, 0.2 * Math.min(1, v), 0.5, 'bandpass', 0.1); if (kind === 'rock') shot(code.clatter, 0.5 * Math.min(1, v), 0.6); return true;
     },
     knock(kind, v) {
-      if (!ok()) return; const torn = kind === 'chain' && v > 1; v = Math.min(1, v);
+      if (kind === 'bush') { api.bush(v * 8); return; } if (!ok()) return; const torn = kind === 'chain' && v > 1; v = Math.min(1, v);
       { const h = T.sound.hits; if (kind === 'fence' && play(LIST.woodHit, (0.7 + 0.8 * v) * h, { key: 'woodHit' })) return; if (kind === 'fence') kind = 'wood'; if (kind === 'chain' && play(torn ? 'fence_smash_heavy' : 'fence_chain_hit', (0.7 + 0.8 * v) * h, { cooldown: 0.12 })) return;          // (fence_smash_heavy is a chain-link one, whatever its name says)
         if (kind === 'lid' && play('trash_can_lid_bang', 0.9 * v * h, { cooldown: 0.2, secs: 1.2 })) return;
         if (kind === 'can') { if (v > 0.62 ? play(LIST.canBody, (0.7 + 0.8 * v) * h, { big: true, key: 'can' }) : play(LIST.can, (0.4 + 1.1 * v) * h, { key: 'can', cooldown: 0.12 })) return; } }
@@ -404,7 +408,6 @@ export function buildSound(T, { phone = false } = {}) {
       else if (kind === 'clay') { tone(880 * j(), 690, 0.3 * v, 0.07, 'triangle'); hiss(3000, 1700, 1.2, 0.32 * v, 0.06); }
       else if (kind === 'plastic') { tone(330 * j(), 210, 0.42 * v, 0.08, 'triangle'); hiss(1500, 700, 1, 0.25 * v, 0.06); }
       else if (kind === 'ball') { tone(230 * j(), 120, 0.6 * v, 0.13); hiss(900, 400, 1, 0.12 * v, 0.05); }
-      else if (kind === 'bush') { play('tree_branch_snap_small', 0.8 * v * T.sound.nature, { cooldown: 0.3 }); hiss(3800, 2300, 0.5, 0.35 * v, 0.25); }
       else if (kind === 'pool') { tone(170, 85, 0.6 * v, 0.2); hiss(1800, 500, 0.6, 0.4 * v, 0.35); }
       else { tone(195 * j(), 105, 0.65 * v, 0.1, 'triangle'); hiss(1100, 400, 0.9, 0.5 * v, 0.09); hiss(2300, 1500, 2, 0.18 * v, 0.05, 'bandpass', 0.03); }
     },

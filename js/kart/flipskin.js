@@ -72,7 +72,8 @@ export function paint() {
       splash(P([[-1.33, 1.075, 0.012], [-1.41, 1.05, 0.026], [-1.51, 1.05, 0.03], [-1.62, 1.075, 0.026]]), VIOLET); splash(P([[-1.35, 1.12, 0.006], [-1.43, 1.105, 0.018], [-1.53, 1.13, 0.02], [-1.63, 1.2, 0.014]]), LIME); { const Q2 = rng(12); for (let i = 0; i < 9; i++) drop(X(lerp(-1.36, -1.57, Q2())), Y(lerp(1.17, 1.4, Q2())), 2.2 + Q2() ** 3 * 9, i % 3 ? LIME : VIOLET); }
       // and what it threw off
       for (let i = 0; i < 78; i++) { const z = lerp(1.4, -1.34, Q()), y = lerp(under(z) + 0.16, crown(z) + 0.02, Q() ** 0.8), r = 2.2 + Q() ** 3 * 13; if (z < 0.33 && z > -0.55 && y > 0.98) { if (Q() < 0.7) continue; } drop(X(z), Y(y), r, Q() < 0.34 ? LIME : Q() < 0.6 ? VIOLET : ['#ffffff', '#b9a6c9', '#4d3560'], 0.8 + Q() * 0.3); }
-      word('FLIP', X(-0.1 + (left ? 0 : 0.0)), Y(1.302), 172, 402, -0.17); word('TOP', X(-0.115 + (left ? -0.045 : 0.055)), Y(1.068), 172, 338, -0.17);
+      // the name: all of it between the front edge of the door and the pipes, which stand over the back of it, with room to spare when you look at it from behind a bit
+      word('FLIP', X(0.045), Y(1.292), 156, 350, -0.17); word('TOP', X(0.03 + (left ? -0.04 : 0.045)), Y(1.08), 156, 294, -0.17);
       // the gaps round the door
       g.strokeStyle = 'rgba(3,0,8,.9)'; g.lineWidth = 5; for (const z of DOOR) { g.beginPath(); g.moveTo(X(z), Y(1.5)); g.lineTo(X(z), Y(0.85)); g.stroke(); } g.fillStyle = '#d5d8dc'; g.beginPath(); g.roundRect(X(-0.47) - 30, Y(1.352), 60, 13, 6); g.fill();
       g.restore();

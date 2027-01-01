@@ -214,5 +214,5 @@ export function buildDam(scene, { T, d, phone, others, fx, mat, sound, bits, on 
     // a shell went off
     blast(x, z, R) { if (!s.stage || s.broken > 0) return false; for (const c of posts) if ((s.stage > 1 || Math.abs(c.v) < 2.2) && Math.hypot(c.x - x, c.z - z) < R + 0.6) return smash('shell'); return false; },
     // where to swim to with a branch: along the pond side of it
-    spot: (v) => line(clamp(v, V0 + 1.8, V1 - 1.6), -1.35), middle: () => line(0, -1.6), pieces: list, water, meshes, pads }; return api;
+    crest: (v) => { const p = line(clamp(v, V0 + 1.2, V1 - 1.2), 0), q = line(clamp(v, V0 + 1.2, V1 - 1.2) + 0.5, 0); return { x: p.x, z: p.z, yaw: Math.atan2(q.x - p.x, q.z - p.z), y: FOOT + (crestOf(Math.max(2, s.stage), v) - FOOT) * stretch() }; }, spot: (v) => line(clamp(v, V0 + 1.8, V1 - 1.6), -1.35), middle: () => line(0, -1.6), pieces: list, water, meshes, pads }; return api;
 }

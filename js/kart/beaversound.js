@@ -32,8 +32,8 @@ export function buildBeaverSound({ T, sound, cam }) {
     creak(p) { if (ready()) play(LIST.groan, 1.5 * H(), { position: p, key: 'beavergroan', cooldown: 1 }); },
     fall(p) { if (ready()) sound.treeDown(0.55, p, false); }, bonk(v) { if (ready()) sound.knock('ball', 0.4 + 0.5 * v); },
     pack(p) { if (ready()) { play(['wood_01', 'wood_02'], 0.4 * H(), { position: p, rate: 1.25, key: 'pack' }); play(['mud_01', 'mud_02', 'mud_03', 'mud_04'], 0.6 * H(), { position: p, rate: 0.85, delay: 0.12, key: 'packmud' }); } },
-    enter(p, v, big) { if (ready()) play(big || v > 9 ? DEEP : SPLASH, clamp(0.45 + v / 14, 0, 1.15) * H(), { position: p, rate: big ? 0.8 : 0.95, key: 'pondin', cooldown: 0.4 }); },
-    sticks(p, v) { if (ready()) { play(['wood_01', 'wood_02'], (0.5 + 0.4 * clamp(v / 10)) * H(), { position: p, key: 'damwood' }); play('tree_branch_snap_small', 1.1 * H(), { position: p, key: 'damsnap' }); } },
+    enter(p, v, big) { if (big && sound.wild && ready()) { sound.wild.big(v + 4, { at: p, front: 3.4 }); return; } if (ready()) play(big || v > 9 ? DEEP : SPLASH, clamp(0.45 + v / 14, 0, 1.15) * H(), { position: p, rate: big ? 0.8 : 0.95, key: 'pondin', cooldown: 0.4 }); },
+    sticks(p, v) { if (ready()) { play(['wood_01', 'wood_02'], (0.5 + 0.4 * clamp(v / 10)) * H(), { position: p, key: 'damwood' }); play(['bush_snap_01', 'bush_snap_02', 'bush_snap_03'], 1.6 * H(), { position: p, key: 'damsnap' }); } },
     // the dam goes: wood first, then a lot of water, low and long, and it moves off down the creek
     burst(p, k = 1) {
       if (!ready()) return; play('tree_split', 1.5 * H(), { position: p, rate: 0.82, key: 'dambreak' }); play('wood_big_01', 1.05 * H(), { position: p, rate: 0.8, key: 'damlogs' }); play(LIST.branches, 1.2 * H(), { position: p, delay: 0.12, rate: 0.85, key: 'damsticks' }); play(DEEP, 1.25 * H(), { position: p, rate: 0.52, delay: 0.1, key: 'damwater' }); if (k > 0.5) play(DEEP, 1.0 * H(), { position: p, rate: 0.68, delay: 0.75, key: 'damwater2' });

@@ -5,7 +5,7 @@
     "messages: these arrive now and then while you are not busy. first = said once each, in this order, before anything else is; needs = only after that has happened (door: you came through the garage door today, job: you have delivered something).",
     "fromCaps: lines of the cap writer's that are about trucks, cars or jobs. They stay in config/kart-run.json (pool) and on the caps in PLEASE DRINK AGAIN; here is only which of them the beeper repeats, by how each one starts.",
     "hints: a strip of tape across the bottom of the screen, once each, only if you have not found it yourself by then. key = with a keyboard, touch = on a phone.",
-    "choose: what is written on the screen with the two games. garage: what is shouted when you park in the garage."
+    "choose: what is written on the screen with the two games. garage: what is shouted when you park in the garage. fixed: what ME says when your garage door has been mended, in order: the first repair, then one for each patch after it (another panel, more tape, a road sign, a baking tray, part of a car door, a piece of roof)."
   ],
   "setup": [
     "TIMES ARE TOUGH.",
@@ -35,6 +35,15 @@
   "choose": { "ask": "WHAT IS IT GOING TO BE?", "last": "LAST TIME" },
   "garage": {
     "swapped": [["FRESH TRUCK", "THE OTHER ONE IS WASHED. IT NEEDED THAT."], ["SWAPPED", "BOTH OF THEM ARE CLEAN. ENJOY THAT MINUTE."], ["GOOD AS NEW", "NEW WAS ALSO LOUD"]],
+    "fixed": [
+      "I fixed your door. I am not a door person. - ME",
+      "I fixed your door again. The yellow part is from a different door. That door is also broken now. - ME",
+      "I fixed your door. It is mostly tape. So is my car. Please use the door like a person. Sorry. That was rude. - ME",
+      "I fixed your door. If anyone asks about the sign on the corner, there was never a corner. - ME",
+      "I fixed your door. That was my good baking tray, you animal. I am sorry. You are a good animal. - ME",
+      "I fixed your door with part of a car door. So it is a door. I do not know why I am defending this to you. - ME",
+      "I fixed your door. I have run out of things. MANAGEMENT is asking about the roof. - ME"
+    ],
     "again": "HONK FOR THE OTHER ONE"
   }
 }

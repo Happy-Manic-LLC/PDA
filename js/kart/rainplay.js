@@ -9,7 +9,7 @@ const any = (l) => l[(Math.random() * l.length) | 0], num = (v) => Math.round(v)
 export function createRain({ d, ui, combo, dare, beeper, who, scare, snd, cheer }) {
   const s = { turns: 0, slide: 0, off: 0, kind: '', best: 0, dirty: 0, rained: 0, asked: false, last: null, mixed: {} };
   const on = {
-    near: who, noise(k, v) { snd.splash(k, v); }, hit(k) { snd.wall(k); }, wash(v, dt) { d.mud = Math.max(0, d.mud - dt * 0.05); },
+    near: who, noise(k, v) { snd.wild?.small(v); }, hit(k, v, edge) { snd.wild?.big(v, { front: 3.4, soft: edge ? 0.7 : 1 }); }, long(on, v) { snd.wild?.wash(on, v); }, tire(v) { snd.wild?.small(v, { soft: 0.8 }); }, wash(v, dt) { d.mud = Math.max(0, d.mud - dt * 0.05); },
     soaked(o) { s.mixed[o.kind] = (s.mixed[o.kind] || 0) + 1; if (o.kind === 'animal') scare(o); o.react?.(); snd.soak(o); },
     // the water has come down: what it hit, all at once
     over(n) {

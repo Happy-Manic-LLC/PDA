@@ -12,7 +12,8 @@ import { carve, shore } from './creek.js';
 import { ridgeAt, corn, pasture, taken } from './sites.js';
 import { flat, inLot } from './bunplan.js';
 import * as JOB from './jobplan.js';
-import { near, off, cut, top, atHome, inGrounds, HOME, PG, junctions } from './roads.js';
+import { lay, sunk, shelf } from './gigplan.js';
+import { near, off, offOld, cut, top, atHome, inGrounds, HOME, PG, junctions } from './roads.js';
 
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), sst = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, lerp = (a, b, t) => a + (b - a) * t;
 export const BOUNDS = { x0: -440, x1: 330, z0: -520, z1: 222 }, HEDGE = 178, CLIFF = -468, EAST = 326;
@@ -43,7 +44,7 @@ function lie(x, z) {
   const r = riverOff(x, z); if (r < 46) { const w = waterAt(z); h = lerp(w - 1.1, h, sst(WIDE - 2, WIDE + (h - w > 5 ? 9 : 22), r)); }
   return h;
 }
-export const land = (x, z) => carve(x, z, JOB.under(x, z, cut(x, z, JOB.flat(x, z, flat(x, z, lie(x, z)))))), heightC = (x, z) => land(x, z);
+export const heightC = (x, z) => carve(x, z, JOB.under(x, z, shelf(x, z, cut(x, z, JOB.flat(x, z, flat(x, z, lay(x, z, lie(x, z)))))))), land = (x, z) => sunk(x, z, heightC(x, z));          // (land = what is drawn: under the cemetery's lawn, which is its own piece, it goes down out of the way)
 // fields: corner to corner, and which way they are ploughed
 // (the first is grass, for the cows. The last two are the corn: corn.js)
 export const fields = [{ ...pasture, c: '#7d9440', a: 0, grass: true }, { x0: -212, z0: -326, x1: -156, z1: -256, c: '#b98f58', a: 1.2 }, { x0: -330, z0: -296, x1: -268, z1: -206, c: '#c9c56e', a: 0.1, crop: 1 }, { x0: 82, z0: -132, x1: 172, z1: -52, c: '#8fae4e', a: 1.4, crop: 1 }, ...corn.map((f) => ({ ...f, c: '#8a6a42', a: 0, corn: true }))];
@@ -67,14 +68,14 @@ export function edge(x, z, r, out) {
 export const barn = { x: -291, z: 85, yaw: Math.PI / 2, w: 13, d: 20, h: 6 }, silo = { x: -302, z: 71, r: 3.3 };
 export const trees = [], rocks = [], rails = [], hay = [];
 export function init({ circle, box }) {
-  const R = rng(7741), ok = (x, z, m) => inCounty(x, z) && off(x, z) > m && riverOff(x, z) > WIDE + 4 && !fieldAt(x, z, 4) && Math.hypot(x - barn.x, z - barn.z) > 24 && junctions.every((j) => !j.post || Math.hypot(x - j.post[0], z - j.post[1]) > 6);
+  const R = rng(7741), ok = (x, z, m) => inCounty(x, z) && offOld(x, z) > m && riverOff(x, z) > WIDE + 4 && !fieldAt(x, z, 4) && Math.hypot(x - barn.x, z - barn.z) > 24 && junctions.every((j) => !j.post || Math.hypot(x - j.post[0], z - j.post[1]) > 6);
   let spared = 0; for (let k = 0; k < 9000 && trees.length + spared < 520; k++) {
     const x = -384 + R() * 612, z = -458 + R() * 634, s = 0.85 + R() * 0.6, thick = Math.sin(x * 0.037 + 1) * Math.sin(z * 0.041 + 2) + 0.5 * Math.sin(x * 0.09 - z * 0.07); if (thick < (x > 60 && z < -150 ? -0.5 : 0.08) || !ok(x, z, 4.2) || (z > -28 && Math.abs(x) < 168 && z < END + 8) || trees.some((t) => (t.x - x) ** 2 + (t.z - z) ** 2 < 24)) continue;
     const t = { x, z, s, a: R() * 6.28, big: false, c: R(), county: true }; if (inLot(x, z, 3.5)) { spared++; continue; } t.col = circle(x, z, 0.4 * s, 'tree'); trees.push(t);
   }
   for (let k = 0; k < 900 && rocks.length < 60; k++) { const x = -380 + R() * 600, z = -456 + R() * 300, s = 0.5 + R() * 1.1; if (!ok(x, z, 2.5 + s) || trees.some((t) => (t.x - x) ** 2 + (t.z - z) ** 2 < 9)) continue; rocks.push({ x, z, s, a: R() * 6.28, sq: 0.6 + R() * 0.35, c: R(), col: circle(x, z, s * 0.86, 'rock', land(x, z) + s) }); }
   // a post and rail fence round each field, with a gap to drive in by. It is only sticks: anything goes through it
-  fields.forEach((f, n) => { if (f.corn) return; const c = [[f.x0, f.z0], [f.x1, f.z0], [f.x1, f.z1], [f.x0, f.z1]]; for (let i = 0; i < 4; i++) { const [ax, az] = c[i], [bx, bz] = c[(i + 1) % 4], l = Math.hypot(bx - ax, bz - az), m = Math.round(l / 3.2); for (let k = 0; k < m; k++) { const t = (k + 0.5) / m, x = ax + (bx - ax) * t, z = az + (bz - az) * t; if (Math.abs(t - 0.5) * l < 4 || off(x, z) < 2.2) continue; rails.push({ x, z, yaw: -Math.atan2(bz - az, bx - ax), l: l / m, field: n, st: 0, t: 0 }); } } });
+  fields.forEach((f, n) => { if (f.corn) return; const c = [[f.x0, f.z0], [f.x1, f.z0], [f.x1, f.z1], [f.x0, f.z1]]; for (let i = 0; i < 4; i++) { const [ax, az] = c[i], [bx, bz] = c[(i + 1) % 4], l = Math.hypot(bx - ax, bz - az), m = Math.round(l / 3.2); for (let k = 0; k < m; k++) { const t = (k + 0.5) / m, x = ax + (bx - ax) * t, z = az + (bz - az) * t; if (Math.abs(t - 0.5) * l < 4 || offOld(x, z) < 2.2) continue; rails.push({ x, z, yaw: -Math.atan2(bz - az, bx - ax), l: l / m, field: n, st: 0, t: 0 }); } } });
   for (let k = 0; k < 14; k++) { const f = fields[k % 2 ? 2 : 0], x = f.x0 + 8 + R() * (f.x1 - f.x0 - 16), z = f.z0 + 8 + R() * (f.z1 - f.z0 - 16); if (Math.hypot(x - barn.x, z - barn.z) < 20 || taken(x, z, 2)) continue; hay.push({ x, z, yaw: R() * 3 }); hay[hay.length - 1].y = land(x, z); }
   barn.c = box(barn.x, barn.z, barn.d / 2, barn.w / 2, barn.yaw, 'wall', barn.h + 5);          // (barn.js builds it) circle(silo.x, silo.z, silo.r, 'wall', 14);
 }

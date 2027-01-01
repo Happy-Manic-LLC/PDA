@@ -154,7 +154,7 @@ export function createTruck(T, world, on, s, K = CAP) {
     // the big hill (bighill.js) pulls properly: all that weight has to be lifted, and landing on a slope costs what it should
     s.lipped = Math.max(0, (s.lipped || 0) - dt); const onBig = world.loose?.(s.x, s.z) || 0; if (onBig) { const sl = Math.atan2((W4[0].g + W4[1].g - W4[2].g - W4[3].g) / 2, K.AZ * 2); if (sl > 0.1) vf -= Math.sin(Math.min(1.1, sl)) * G * C.hillPull * (0.4 + 0.6 * feet) * (feet || s.y < W4[2].g + 1.5 ? 1 : 0.25) * dt; }
     // ---- turning. Four tyres' worth of grip, and a lot of truck to swing round
-    const hold = Math.min(12.5, grip * 1.02) * (1 - 0.35 * s.rub) * (inp.hand ? 0.5 : 1), roll = vf * (Math.tan(s.steer) * clamp(frontFeet * 2) - Math.tan(s.steerRear) * rearFeet) / (K.AZ * 2), most = hold * (inp.hand ? 2.3 : 1.06) * (1 + (loose && RAIN.feel.swing * loose)) / Math.max(1.2, Math.abs(vf));
+    const hold = Math.min(12.5, grip * 1.02) * (1 - 0.35 * s.rub) * (inp.hand ? 0.5 : 1), roll = vf * (Math.tan(s.steer) * clamp(frontFeet * 2) * (NO?.front ?? 1) - Math.tan(s.steerRear) * rearFeet) / (K.AZ * 2), most = hold * (inp.hand ? 2.3 : 1.06) * (1 + (loose && RAIN.feel.swing * loose)) / Math.max(1.2, Math.abs(vf));
     if (feet > 0) {
       s.w += (clamp(roll * (inp.hand ? 1.35 : 1), -most, most) - s.w) * ease(5.2 / W * (1 - (s.donut || 0)), dt) * Math.min(1, feet * 1.6);
       const nl = vl * Math.exp(-grip * 0.72 * (inp.hand ? 0.3 : 1) * tail / Math.sqrt(W) * feet * (1 - (s.donut || 0)) * dt), fwd = vf < 0 ? -1 : 1; vf = fwd * Math.sqrt(vf * vf + (vl * vl - nl * nl) * 0.86); vl = nl;
