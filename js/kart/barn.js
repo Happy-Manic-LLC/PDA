@@ -68,7 +68,7 @@ export function buildFarmBarn(scene, { at, c, mat, W, phone, d, on }) {
   const y = W.lieOf(at.x, at.z), b = buildBarn({ w: at.w, d: at.d, h: at.h, back: true }, mat), g = b.g; g.position.set(at.x, y, at.z); g.rotation.y = Math.PI; scene.add(g); c.top = y + b.top; c.g = { kind: 'bigbarn', get gone() { return !b.up; } };
   let t = 0;
   function fall(by, nx = 0, nz = 0) { if (!b.up) return false; b.fall(() => on.down(at.x, y, at.z, at.w, at.d)); on.going(by, at.x, y, at.z, nx, nz); return true; }
-  return { root: g, barn: b, fall,
+  return { root: g, barn: b, fall, at,
     // a shell in it, or one that went off against it
     shell: () => fall(d), near(x, z) { if (Math.abs(x - at.x) < at.w / 2 + 1.6 && Math.abs(z - at.z) < at.d / 2 + 1.6) fall(d); },
     // true = it is not in the way any more
@@ -78,5 +78,5 @@ export function buildFarmBarn(scene, { at, c, mat, W, phone, d, on }) {
       const l = Math.hypot(at.x - cam.x, at.z - cam.z); g.visible = l - 14 < sees; if (l < 90 && (t += dt) > 0.5) { t = -1e9; b.ready(); } b.update(dt);
       const S = storm?.S; if (b.up && storm?.alive && S.ef >= 3 && Math.hypot(at.x - S.x, at.z - S.z) < S.r + 4) { const x = at.x - S.x, z = at.z - S.z, q = Math.hypot(x, z) || 1; fall(null, z / q, -x / q); }
     },
-    restore() { if (b.up) return 0; b.stand(); return 1; } };
+    restore() { if (this.carved) { this.carved.big.restore((x, z) => Math.abs(x - at.x) < 2 && Math.abs(z - at.z) < 2); return 1; } if (b.up) return 0; b.stand(); return 1; } };          // (carved: the plow has been at it, and it is standing there in pieces: big.js)
 }

@@ -68,7 +68,7 @@ export function buildGarageLife(scene, { d, o, mat, houses, view, fx, sound, pho
   // ---------------------------------------------------------------- the truck that stays home, and what stops you driving into it
   const parked = { flip: null, shaken: null }; const sulks = (v) => !!parked[v] && s.look === 'truck' && on.vehicle() !== v;
   function home(v) { const p = parked[v] ||= park(v, G.BAYS[v]); p.pose(); s.sulk = s.sulk.filter((q) => q !== v).concat(v); }
-  function hits(x, z, r, out) { if (s.look !== 'truck' || x < G.x0 - 2 || x > G.x1 + 2 || z > G.z1 || z < G.z0 - 2) return; for (const v of ['flip', 'shaken']) { if (!sulks(v)) continue; const b = G.BAYS[v], ex = x - b.x, ez = z - b.z, W = 1.9, L = 3.1, px = clamp(ex, -W, W), pz = clamp(ez, -L, L), qx = ex - px, qz = ez - pz, l = Math.hypot(qx, qz); if (l >= r) continue; if (l > 1e-4) out.push({ nx: qx / l, nz: qz / l, depth: r - l, kind: 'metal' }); else { const a = W - Math.abs(ex), c = L - Math.abs(ez); if (a < c) out.push({ nx: Math.sign(ex) || 1, nz: 0, depth: a + r, kind: 'metal' }); else out.push({ nx: 0, nz: Math.sign(ez) || 1, depth: c + r, kind: 'metal' }); } } }
+  function hits(x, z, r, out) { s.more?.(x, z, r, out); if (s.look !== 'truck' || x < G.x0 - 2 || x > G.x1 + 2 || z > G.z1 || z < G.z0 - 2) return; for (const v of ['flip', 'shaken']) { if (!sulks(v)) continue; const b = G.BAYS[v], ex = x - b.x, ez = z - b.z, W = 1.9, L = 3.1, px = clamp(ex, -W, W), pz = clamp(ez, -L, L), qx = ex - px, qz = ez - pz, l = Math.hypot(qx, qz); if (l >= r) continue; if (l > 1e-4) out.push({ nx: qx / l, nz: qz / l, depth: r - l, kind: 'metal' }); else { const a = W - Math.abs(ex), c = L - Math.abs(ez); if (a < c) out.push({ nx: Math.sign(ex) || 1, nz: 0, depth: a + r, kind: 'metal' }); else out.push({ nx: 0, nz: Math.sign(ez) || 1, depth: c + r, kind: 'metal' }); } } }
 
   const bow = buildBow(scene, { d, fx, sound, phone, heightAt, air, both, rigs, view });
 
@@ -85,11 +85,13 @@ export function buildGarageLife(scene, { d, o, mat, houses, view, fx, sound, pho
   function change() { if (s.swapT) return; s.swapT = 0.0001; s.told = true; sound.sfx?.play?.('truck_shutdown', { volume: 0.6 }); on.closing(); }
   function parking(dt, live) {
     if (s.swapT) { const was = s.swapT; s.swapT += dt; dip.style.opacity = s.swapT < 0.35 ? s.swapT / 0.35 : s.swapT < 1.0 ? 1 : Math.max(0, 1 - (s.swapT - 1.0) / 0.4); if (was < 0.6 && s.swapT >= 0.6) { const v = other(), p = { x: d.x, z: d.z, yaw: d.yaw, speed: 0 }, old = on.vehicle(); on.swap(v, p); if (parked[old]) home(old); } if (s.swapT > 1.4) { s.swapT = 0; dip.style.opacity = 0; } return; }
-    if (!live || o.falling) { s.still = 0; return; } const here = inBay(); if (!here) { s.done = false; s.still = 0; return; } if (s.done) return; s.still = d.speed < 0.5 && !d.air && Math.cos(d.roll || 0) > 0.7 ? s.still + dt : 0; if (s.still > 1.15) { s.done = true; change(); }
+    if (!live || o.falling) { s.still = 0; return; } const here = inBay(); if (!here) { s.done = false; s.still = 0; return; } if (s.done) return; s.still = d.speed < 0.5 && !d.air && Math.cos(d.roll || 0) > 0.7 ? s.still + dt : 0; if (s.still > (on.slow?.() ? 2.6 : 1.15)) { s.done = true; change(); }
   }
   // (the horn, once you have parked: the other one again)
   const honk = () => { if (game.truck && s.done && !s.swapT && inBay() && d.speed < 0.5) { change(); return true; } return false; };
 
+  // (you stopped for something else that is in here: gear.js)
+  const stay = () => { if (!s.swapT) { s.done = true; s.still = 0; } };
   const cam = new THREE.Vector3();
   function update(dt, live) {
     if (s.look !== 'truck') return; bow.update(dt); cam.copy(view.cam.position); const l = Math.hypot(cam.x - G.DX, cam.z - G.z1), near = l < (phone ? 75 : 130); s.near = near; root.visible = near; const within = l < 45; inside.visible = near; for (const m of s.lamps) m.visible = within && !o.gone && !o.falling; { const b = o.bays[o.runs[0].bays.length]; board.visible = !b?.open && !o.gone; } inside.visible = near && !o.gone;
@@ -105,5 +107,5 @@ export function buildGarageLife(scene, { d, o, mat, houses, view, fx, sound, pho
   }
   // REBUILD: the building is houses.js's business. The tarp is hung up again
   function restore(where) { if (s.look !== 'truck' || (where && !where(G.DX, G.z1))) return 0; if (o.state === 'broken' && s.tarp !== 'none') hangUp(); return 0; }
-  return { s, o, look, smash, bow, home, hits, honk, update, restore, hangUp, board, keys, HOOK, parked, sulks, change, roofAt, doors: [DOOR0, DOOR1], get tarp() { return s.tarp; } };
+  return { s, o, look, smash, bow, home, hits, honk, stay, on, update, restore, hangUp, board, keys, HOOK, parked, sulks, change, roofAt, doors: [DOOR0, DOOR1], get tarp() { return s.tarp; } };
 }

@@ -2,6 +2,10 @@
   "_help": [
     "I MUST MONSTER TRUCK!: the weather, and what rain does to the driving. Edit this file and refresh the page. PLEASE DRINK AGAIN does not use any of it.",
     "weathers: rain 0 to 1, cloud = how gray the sky gets, dim = how much light that takes, wind 0 to 1. change = seconds from one weather to the next. A storm that brings rain uses heavy.",
+    "thunder, hail: dark = how dark the sky goes, gust = how hard the wind comes in gusts, hail 0 to 1. clearing and after go from what they say to what is under to, in fades seconds. lightning: every = seconds from one flash to the next, close = seconds from one that comes down nearby to the next, both give or take.",
+    "auto: the weather by itself. rain = minutes of driving from one rain to the next, give or take a tenth. tornado = how many thunderstorms become a tornado (0.33 is one in three; usual is what it was set to at first). On top of that one comes when it is high time: the STORM folder's minutes of driving. rest = minutes without another one after a tornado has wrecked something. length, speed = x how long each weather lasts and how fast it changes. fast = everything ten times as quick, for testing.",
+    "fade = how often it gives up on the way up, again = how often a thunderstorm comes back, duds = clouds that bring nothing, hints = how often somebody guesses at what comes next, wrong = how often that is wrong. stages = the shortest and the longest each one lasts, in seconds.",
+    "hints: what the radio and the beeper say is coming. rain, storm, tornado, clear; false = after hail that came to nothing.",
     "wetness: 0 is dry, 1 is soaked. Light rain gets everything to half wet, heavy rain soaks it. secs = how long that takes from dry. dry = seconds from soaked back to dry.",
     "grip: what is left of the dry grip [half wet, soaked]. forward is gas and brake, sideways is cornering. Mud has no numbers here: it already grips badly, so it uses its own grip or wet dirt's, whichever is lower.",
     "sliders: 1 is exactly the table. trailer: how much of the truck's loss a trailer's tires get (0.5 is half).",
@@ -13,9 +17,20 @@
     "clear": { "rain": 0, "cloud": 0, "dim": 0, "wind": 0 },
     "overcast": { "rain": 0, "cloud": 0.8, "dim": 0.3, "wind": 0.2 },
     "light": { "rain": 0.35, "cloud": 0.9, "dim": 0.42, "wind": 0.35 },
-    "heavy": { "rain": 1, "cloud": 1, "dim": 0.66, "wind": 0.8 }
+    "heavy": { "rain": 1, "cloud": 1, "dim": 0.66, "wind": 0.8 },
+    "thunder": { "rain": 1, "cloud": 1, "dim": 0.6, "wind": 0.95, "dark": 0.8, "gust": 1 },
+    "hail": { "rain": 1, "cloud": 1, "dim": 0.6, "wind": 0.9, "dark": 0.84, "gust": 0.85, "hail": 1 },
+    "clearing": { "rain": 0.35, "cloud": 0.7, "dim": 0.3, "wind": 0.45, "to": { "rain": 0, "cloud": 0.12, "dim": 0.03, "wind": 0.06 }, "fades": 45 },
+    "after": { "rain": 0.3, "cloud": 0.62, "dim": 0.24, "wind": 0.45, "to": { "rain": 0, "cloud": 0.12, "dim": 0.03, "wind": 0.06 }, "fades": 60 }
   },
   "change": 14,
+  "auto": {
+    "on": true, "fast": false,
+    "rain": 9, "tornado": 0.33, "usual": 0.33, "rest": 10, "length": 1, "speed": 1,
+    "fade": 0.2, "again": 0.35, "duds": 0.25, "hints": 0.5, "wrong": 0.3,
+    "stages": { "overcast": [22, 36], "light": [22, 36], "heavy": [24, 38], "thunder": [38, 58], "hail": [16, 26], "clearing": [32, 44], "after": [55, 70] }
+  },
+  "lightning": { "every": 7, "close": 38 },
   "wetness": { "light": { "most": 0.5, "secs": 60 }, "heavy": { "most": 1, "secs": 30 }, "dry": 120 },
   "grip": {
     "street": { "forward": [0.9, 0.75], "sideways": [0.9, 0.75] },
@@ -48,6 +63,21 @@
   "reviews": {
     "good": ["In that rain, too.", "It was raining sideways. They came anyway.", "It rained the whole time. I watched from inside.", "The weather was terrible. The truck was worse. I loved it."],
     "bad": ["The rain is not an excuse.", "It was also raining, which did not help.", "I blame the weather for two of the missing stars.", "I stood in the rain for this."]
+  },
+  "hints": {
+    "radio": {
+      "rain": ["RAIN IS LIKELY. WIPERS EXIST. USE THEM.", "WATER IS EXPECTED. FROM ABOVE, THIS TIME."],
+      "storm": ["A THUNDERSTORM MAY FORM. DO NOT BE THE TALLEST THING OUT THERE. YOU ARE IN A MONSTER TRUCK.", "THUNDER IS POSSIBLE. IT WILL SOUND LIKE YOUR TRUCK. IT IS NOT YOUR TRUCK."],
+      "tornado": ["CONDITIONS ARE RIGHT FOR A TORNADO. FOR EVERYONE ELSE THEY ARE WRONG.", "ROTATION IS POSSIBLE. WE ARE NOT TALKING ABOUT YOUR TIRES."],
+      "clear": ["IT WILL CLEAR UP SHORTLY. WE ARE FAIRLY SURE. WE HAVE A WINDOW.", "NOTHING TO WORRY ABOUT. THIS IS A RECORDING."]
+    },
+    "beeper": {
+      "rain": ["70% chance of rain. 30% chance of your house. - ME", "Rain is coming. I can feel it in my knee. It is not a good knee. - ME"],
+      "storm": ["MANAGEMENT moved all the desks away from the windows. That is how I get the weather. - ME", "Something loud is coming and it is not you. Sorry. You are also loud. - ME"],
+      "tornado": ["If the sky turns, so should you. - ME", "MANAGEMENT just left early. MANAGEMENT never leaves early. - ME"],
+      "clear": ["It will be fine. I looked up. That was the whole forecast. - ME", "The sky is giving up. I know the feeling. - ME"],
+      "false": ["False alarm. I already hid under the desk. I am staying here. - ME"]
+    }
   },
   "beeper": {
     "rain": "It is raining. The customers still want their hamburgers. I don't understand people. - ME",

@@ -169,7 +169,7 @@ export function buildProps(scene, on = {}) {
       for (const q of list) if (q.K.hold && !q.K.brk && !q.awake) { q.awake = true; q.still = 0; if (q.kind === 'sign') { q.v.set(k.vx * 0.55 + (Math.random() - 0.5) * 3, 5.5 + rel * 0.18, k.vz * 0.75); q.w.set((Math.random() - 0.5) * 9, 15, 9); } else { q.v.set(k.vx * 0.3, 0.7, k.vz * 0.35); q.w.set(nz * 2.2, (q.p.x < k.x ? 1 : -1) * 0.7, 0); } }
     }
     // under a tyre: flat, and that is where it stays
-    if (big && !k.air && !o.K.ball && o.kind !== 'stone' && (tank || o.kind !== 'tyres') && (tank || Math.abs(lr) > 0.7 && Math.abs(lr) < 1.95) && (k.speed > 0.6 || tank && Math.abs(k.w) > 0.2) && (rel > 0 || d < 0.01)) {
+    if (big && !k.plow && !k.air && !o.K.ball && o.kind !== 'stone' && (tank || o.kind !== 'tyres') && (tank || Math.abs(lr) > 0.7 && Math.abs(lr) < 1.95) && (k.speed > 0.6 || tank && Math.abs(k.w) > 0.2) && (rel > 0 || d < 0.01)) {
       on.struck?.(o, Math.max(rel, 2)); if (o.kind === 'can') burst(o, nx, nz, Math.max(rel, 4), false); if (o.kind === 'mailbox' && !o.burst) { o.burst = true; trash.spill(o.p.x, heightAt(o.p.x, o.p.z), o.p.z, nx, nz, Math.max(4, rel * 0.7), 12, POST, 0.45); on.mail?.(rel, o.p.x, o.p.z); }
       o.flat = true; o.awake = o.wasAwake = false; o.v.set(0, 0, 0); o.w.set(0, 0, 0); o.p.y = heightAt(o.p.x, o.p.z) + 0.035 + tall * 0.13; draw(o); on.flat?.(o.K.snd, Math.max(rel, 3), o.p.x, o.p.z, o.K.m); return;
     }

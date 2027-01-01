@@ -115,6 +115,11 @@ export function buildBreakables(scene, { phone, fx, grounds, on }) {
     (o.parts || []).forEach((p, i) => { p.im.setMatrixAt(p.i, NONE); p.im.instanceMatrix.needsUpdate = true; if (i % few) return; const m = new THREE.Mesh(p.im.geometry, p.im.material); if (p.im.instanceColor) { m.material = p.im.material.clone(); m.material.color.fromArray(p.im.instanceColor.array, p.i * 3); } p.m.decompose(m.position, m.quaternion, m.scale); m.castShadow = !phone; scene.add(m); const f = 0.35 + Math.random() * 0.7, b = { mesh: m, thing: o, x: m.position.x, y: m.position.y, z: m.position.z, q: m.quaternion.clone(), vx: vx * f + rnd(1.6), vy: up * (0.5 + Math.random() * 0.8), vz: vz * f + rnd(1.6), wx: rnd(4), wy: rnd(4), wz: rnd(4), h: p.half, s: 1, t: 0, rest: false, big: true }; bits.push(b); o.made.push(b); });
     st.broken++; o.on?.(s, v, how); on.broke(o, s, v, how); return true;
   }
+  // there may only be so many loose pieces about: the oldest go first, and small ones that are a long way off, by getting smaller until they are not there
+  const MANY = phone ? 60 : 160; let most = MANY, thinT = 0; function thin(dt, v) {
+    if ((thinT -= dt) < 0) { thinT = 0.4; let over = -most; for (const o of bits) if (o.mesh && !o.fade) over++; for (const o of bits) { if (!o.mesh || o.fade || !o.rest && over < 30) continue; const far = v && Math.hypot(o.x - v.x, o.z - v.z) > 75 && Math.max(...(o.h || [1])) < 0.7; if (over > 0 || far) { o.fade = 1; over--; } } }
+    for (let i = bits.length; i--;) { const o = bits[i]; if (!o.fade) continue; o.fade -= dt * 1.4; if (o.fade > 0) { o.s0 ||= o.mesh.scale.clone(); o.mesh.scale.copy(o.s0).multiplyScalar(o.fade); } else { scene.remove(o.mesh); o.faded = true; bits.splice(i, 1); } }
+  }
   function mendThing(o) { o.gone = false; for (const b of o.made || []) { scene.remove(b.mesh); const k = bits.indexOf(b); if (k >= 0) bits.splice(k, 1); } o.made = []; for (const p of o.parts || []) { p.im.setMatrixAt(p.i, p.m); p.im.instanceMatrix.needsUpdate = true; } if (o.mesh) { shoved.delete(o); back(o.mesh); } o.back?.(); }
   // a sign loses one of its corners, swings from the other, and then that goes too
   function swing(mesh, w, h, wait = 0.1, half) { mesh.updateWorldMatrix(true, false); const m = mesh.clone(); scene.add(m); m.matrixAutoUpdate = true; mesh.getWorldPosition(m.position); mesh.getWorldQuaternion(m.quaternion); m.visible = true; mesh.visible = false; const q = m.quaternion.clone(), side = Math.random() < 0.5 ? -1 : 1, pin = new THREE.Vector3(side * w / 2, h / 2, 0), at = pin.clone().applyQuaternion(q).add(m.position); swings.push({ m, from: mesh, q, pin, at, a: 0, v: 0, side, t: -wait, secs: 1.1 + Math.random() * 0.9, half: half || [w / 2, h / 2, 0.08], w }); }
@@ -135,7 +140,7 @@ export function buildBreakables(scene, { phone, fx, grounds, on }) {
   // ---------------------------------------------------------------- who touches what
   let n = 0; const near = (o) => o.x < RW.F.x1 + 20 && o.x > RW.F.x0 - 20 && o.z > RW.F.z0 - 20 && o.z < RW.F.z1 + 20;
   const api = {
-    root, walls, st, bits, things, thing, breakThing,
+    root, walls, st, bits, things, thing, breakThing, most(k) { most = Math.round(MANY * k); },
     hitThing(g, h, s) { const v = -(s.vx * h.nx + s.vz * h.nz) + (s.big ? Math.abs(s.w || 0) : 0), k = s.big ? 1 : 0; if (g.gone) return true; if (v < g.need[k]) return false; breakThing(g, s, Math.max(v, s.speed * 0.7)); s.vx *= g.slow[k]; s.vz *= g.slow[k]; return true; }, chains, sheets, PG, hang, keepSign, lean, drag, signs, get open() { return boomOf('in').gone || boomOf('back').gone || st.said; },
     // the hull of the truck or the tank is against a piece. true = it is not in the way any more
     ram(g, h, s) {
@@ -154,16 +159,16 @@ export function buildBreakables(scene, { phone, fx, grounds, on }) {
     update(dt, list, S) {
       st.time += dt; n++; pgStep(dt, list); swingStep(dt);
       // loose things: whoever is on top of one, and what the tornado is over
-      for (const s of list) if (s.speed > 1.5) { const L = s.tank ? 4.6 : s.big ? 2.6 : 0.9, w = s.tank ? 2.3 : s.big ? 1.6 : 0.5, sn = Math.sin(s.yaw), cs = Math.cos(s.yaw); for (const o of things) { if (o.gone || o.deck) continue; const dx = o.x - s.x, dz = o.z - s.z; if (dx > 8 || dx < -8 || dz > 8 || dz < -8 || s.speed < o.need[s.big ? 1 : 0]) continue; if (Math.abs(dx * cs - dz * sn) < w + (o.c ? 0.2 : o.r * 0.6) && Math.abs(dx * sn + dz * cs) < L && s.y - H(o.x, o.z) < 1.3) breakThing(o, s, s.speed); } }
+      for (const s of list) if (s.speed > (s.plow ? 0.3 : 1.5)) { const P = s.plow, L = s.tank ? 4.6 : P ? P.front + 0.4 : s.big ? 2.6 : 0.9, w = s.tank ? 2.3 : P ? P.half : s.big ? 1.6 : 0.5, far = P ? 10 : 8, sn = Math.sin(s.yaw), cs = Math.cos(s.yaw); for (const o of things) { if (o.gone || o.deck) continue; const dx = o.x - s.x, dz = o.z - s.z; if (dx > far || dx < -far || dz > far || dz < -far || (P ? o.need[1] > 50 : s.speed < o.need[s.big ? 1 : 0])) continue; if (Math.abs(dx * cs - dz * sn) < w + (o.c ? 0.2 : o.r * 0.6) && Math.abs(dx * sn + dz * cs) < L && s.y - H(o.x, o.z) < 1.3) breakThing(o, s, P ? Math.max(2.5, s.speed) : s.speed); } }
       if (S && S.stage === 'down' && S.force > 0.8) for (const o of things) if (!o.gone && (o.x - S.x) ** 2 + (o.z - S.z) ** 2 < S.r ** 2 && Math.random() < dt * 2) { const dx = o.x - S.x, dz = o.z - S.z, l = Math.hypot(dx, dz) || 1, v = 6 + S.force * 3; breakThing(o, { vx: -dz / l * v, vz: dx / l * v, gale: true }, 14, 'gale'); }
       // what is under the big ones: a tyre wall is no higher than the truck's belly
-      for (const s of list) if (s.big && s.speed > 1 && near(s)) { const L = s.tank ? 4.6 : 2.6, w = s.tank ? 2.3 : 1.6, sn = Math.sin(s.yaw), cs = Math.cos(s.yaw); about(s.x, s.z, L + 0.5, (g) => { if (g.gone || g.t === 'chain' || g.t === 'boom') return; const dx = g.x - s.x, dz = g.z - s.z; if (Math.abs(dx * cs - dz * sn) < w + 0.4 && Math.abs(dx * sn + dz * cs) < L && s.y - H(g.x, g.z) < 1.2) smash(g, s, s.speed); }); }
+      for (const s of list) if (s.big && s.speed > (s.plow ? 0.3 : 1) && near(s)) { const L = s.tank ? 4.6 : s.plow ? s.plow.front + 0.4 : 2.6, w = s.tank ? 2.3 : s.plow ? s.plow.half : 1.6, sn = Math.sin(s.yaw), cs = Math.cos(s.yaw); about(s.x, s.z, L + 0.5, (g) => { if (g.gone || g.t === 'chain' || g.t === 'boom') return; const dx = g.x - s.x, dz = g.z - s.z; if (Math.abs(dx * cs - dz * sn) < w + 0.4 && Math.abs(dx * sn + dz * cs) < L && s.y - H(g.x, g.z) < 1.2) smash(g, s, s.speed); }); }
       // and what the tornado takes
       if (S && S.stage === 'down' && S.force > 0.6 && near(S)) { let k = 0; about(S.x, S.z, S.r, (g) => { if (k > 2 || g.gone || Math.random() > dt * 5) return; k++; const dx = g.x - S.x, dz = g.z - S.z, l = Math.hypot(dx, dz) || 1, v = 6 + S.force * 3; smash(g, { vx: (-dz / l * 0.9 - dx / l * 0.3) * v, vz: (dx / l * 0.9 - dz / l * 0.3) * v, gale: true }, 12 + S.force * 4, 'gale'); }); }
       // the straight wind that comes before it: some of the fences near you, a panel here and there
       if (S && S.front && S.front.k > 0.3 && near(S.front)) { const F = S.front, l = F.at - Math.random() * 45, q = (Math.random() * 2 - 1) * 55, x = F.x + F.dx * l + F.dz * q, z = F.z + F.dz * l - F.dx * q; if (S.straight(x, z) > 0.3) { let k = 0; about(x, z, 7, (g) => { if (g.gone || g.t === 'boom') return; if (g.t === 'chain') { if (Math.random() < 0.3) lean(g.x, g.z, 9, F.dx, F.dz); return; } if (k || (F.fell || 0) > 16 || g.t === 'tyres' || g.t === 'pit' || Math.random() > dt * 9) return; k++; F.fell = (F.fell || 0) + 1; smash(g, { vx: F.dx * 9, vz: F.dz * 9, gale: true }, 11, 'gale'); }); } }
       if (PG.g && S && S.stage === 'down' && S.force > 0.9 && Math.hypot(S.x - PG.x, S.z - PG.z) < S.r + 1) pgSmash({ vx: rnd(12), vz: rnd(12), gale: true }, 20, 'gale');
-      if (bits.length) { if (n % 2 === 0) kicked(list); for (const o of bits) if (!o.rest) step(o, dt); }
+      if (bits.length) { if (n % 2 === 0) kicked(list); for (const o of bits) if (!o.rest) step(o, dt); thin(dt, list[0]); }
       for (const o of chains) if (o.live) { let busy = false; for (let i = 0; i <= o.n; i++) { if (!o.held[i]) { const back = 0.2 * Math.sign(o.to[i]) * Math.min(1, Math.abs(o.to[i])); o.to[i] += (back - o.to[i]) * Math.min(1, dt * 1.6); } o.v[i] += ((o.to[i] - o.b[i]) * 90 - o.v[i] * 8) * dt; o.b[i] += o.v[i] * dt; if (Math.abs(o.v[i]) > 0.01) busy = true; } set(o); o.live = busy; }
       for (const s of sheets) sheetStep(s, dt);
     },
@@ -176,7 +181,7 @@ export function buildBreakables(scene, { phone, fx, grounds, on }) {
       if (PG.g?.gone && (all || where(PG.x, PG.z))) { k++; PG.g.gone = false; PG.a = 0; back(...PG.leaves, PG.sign); }
       for (let i = bits.length; i--;) { const o = bits[i]; if (o.mesh || !o.p || (!all && !where(o.x, o.z))) continue; o.p.im.setMatrixAt(o.i, NONE); o.p.im.instanceMatrix.needsUpdate = true; o.p.own[o.i] = null; bits.splice(i, 1); }
       for (const s of sheets) if (all || where(s.at.x, s.at.z)) { s.on = false; s.who = null; s.mesh.visible = false; }
-      if (all) { for (const o of loose) if (o.mesh.parent) back(o.from); st.said = false; st.broken = 0; paint(false); for (const o of chains) { o.b.fill(0); o.to.fill(0); o.v.fill(0); o.held.fill(0); o.live = false; set(o); } } return k;
+      if (all) { for (const o of loose) if (o.mesh.parent || o.faded) back(o.from); st.said = false; st.broken = 0; paint(false); for (const o of chains) { o.b.fill(0); o.to.fill(0); o.v.fill(0); o.held.fill(0); o.live = false; set(o); } } return k;
     },
   };
   function back(...l) { for (const m of l) { if (!m) continue; m.visible = true; for (let i = swings.length; i--;) if (swings[i].from === m) { scene.remove(swings[i].m); swings.splice(i, 1); } for (let i = loose.length; i--;) if (loose[i].from === m) { scene.remove(loose[i].mesh); const k = bits.indexOf(loose[i]); if (k >= 0) bits.splice(k, 1); loose.splice(i, 1); } } }

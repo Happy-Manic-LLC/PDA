@@ -6,7 +6,7 @@
 // the road whatever your feet do. Up, flooring it lifts the nose a few degrees, and it drops back. What it pushes weighs something too: speed goes
 // straight through a little heap; a big one holds you back, and back, and then gives way with a crunch and you are through. Nitro shoves everything.
 //
-// It knows nothing about houses (putback.js) and nothing about what it pushes: give it feeders, feed((box, dt) => load), and each says how heavy what
+// What it goes through is carve.js. It knows nothing about houses (putback.js) and nothing about what it pushes: give it feeders, feed((box, dt) => load), and each says how heavy what
 // it has in front of the blade is; box.knock = how hard it met it. on.give(k) = the heap lets go now. A shopping cart job can hang it on the same way. The numbers: T.gigs.town (tune.js). The sounds: gigsound.js, plow.
 import * as THREE from 'three';
 import { Parts, canvasTex } from './mesh.js';
@@ -61,22 +61,27 @@ export function buildPlow(kit) {
     const r = s.rat * 0.05; blade.position.set(rnd(r), 0.02 + lift + s.sink * e * (s.drop > 0 ? 0 : 1) + rnd(r), z); blade.rotation.set(-0.32 * (1 - e) + p * e, 0, rnd(r * 0.5)); steel.scale.x = wide; for (const l of LAMP) { l.m.position.set(l.x * (HALF - 0.95) * wide, TALL + 0.5, 0.1); l.h.position.copy(l.m.position); } arms.visible = s.drop < 0.05; frame.m.position.set(0, q.arm, q.root);
     if (arms.visible) for (const r of rods) { A.set(r.x * 0.82, q.arm - 0.06, q.root + 0.1); B.set(r.x * 1.1, 0.6, -0.78).applyEuler(blade.rotation).add(blade.position); between(r.arm, A, B); A.set(r.x * 0.5, q.arm + 0.22, q.root + 0.12); B.set(r.x * 0.5, 1.28, -0.66).applyEuler(blade.rotation).add(blade.position); between(r.rod, A, B); V.lerpVectors(A, B, 0.56); B.copy(V); between(r.ram, A, B); }
   }
-  function home() { const g = rig().group; if (root.parent !== g) g.add(root); }
+  function home() { const g = rig().group; if (root.parent !== g) { g.add(root); root.position.set(0, 0, 0); root.rotation.set(0, 0, 0); } }
+  // off the truck and on its rack in the garage (gear.js): p = where that is, null = nowhere
+  function shelf(p) { if (s.fit) { s.shelf = null; return; } if (!p) { if (s.shelf) { s.shelf = null; root.removeFromParent(); } return; } if (s.shelf === p && root.parent === kit.scene) return; s.shelf = p; kit.scene.add(root); root.visible = true; root.position.set(p.x, p.y, p.z); root.rotation.set(0, p.yaw, 0); arms.visible = false; blade.position.set(0, 0, 0); blade.rotation.set(-0.1, 0, 0); steel.scale.x = 1; for (const l of LAMP) { l.m.position.set(l.x * (HALF - 0.95), TALL + 0.5, 0.1); l.on.color.setRGB(0.5, 0.2, 0.02); l.h.visible = false; } }
   // where the blade is, and how it is moving, for whatever it pushes
+  // what the edge is lying on, in three places: s.hard = how much of that is street, concrete or sidewalk; s.curb = one of them has just gone up or down a step
+  const lies = [-0.7, 0, 0.7].map((x) => ({ x, y: 0, on: -1, px: 0, pz: 0 }));
+  function under() { let n = 0; s.curb = false; for (const q of lies) { place(q.x * s.box.half); const on = W.surfAt(V.x, V.z), y = W.heightAt(V.x, V.z); if (on === 3 || on === 4 || on === 10) n++; if (on !== q.on && q.on >= 0 && Math.abs(y - q.y) > 0.06 && Math.abs(y - q.y) < 0.3 && Math.hypot(V.x - q.px, V.z - q.pz) < 1.6) s.curb = true; q.on = on; q.y = y; q.px = V.x; q.pz = V.z; } s.hard = n / 3; }
   function box() { const b = s.box, q = K(); b.sin = Math.sin(d.yaw); b.cos = Math.cos(d.yaw); b.x = d.x; b.y = d.y; b.z = d.z; b.yaw = d.yaw; b.half = HALF * size(); b.front = q.z + AHEAD; b.vx = d.vx; b.vz = d.vz; b.v = d.vx * b.sin + d.vz * b.cos; b.down = s.fit && !s.hid && s.k > 0.75 && s.drop < 0.1; b.lift = d.air ? 1 : 0; b.boost = d.boost || 0; return b; }
   const place = (x, o = V) => { const b = s.box, f = b.front + b.wing(x); o.set(d.x + b.sin * f + b.cos * x, 0, d.z + b.cos * f - b.sin * x); o.y = W.heightAt(o.x, o.z); return o; };
   // its weight comes on when it lands, and goes when it goes
-  const heavy = () => { nose.m = 0.3 * clamp(G().weight ?? 1, 0, 3); nose.z = K().z + 0.35; nose.pull = s.k > 0.5 ? 0.3 : 0.75; d.nose = s.fit && !s.hid && !(s.drop > 0) && nose.m > 0 ? nose : null; d.blade = s.fit && !s.hid && s.down && s.k > 0.5; };          // (blade: down, so a car is shoved aside and never climbed: junk.js)
+  const heavy = () => { nose.m = 0.3 * clamp(G().weight ?? 1, 0, 3); nose.z = K().z + 0.35; nose.pull = s.k > 0.5 ? 0.3 : 0.75; d.nose = s.fit && !s.hid && !(s.drop > 0) && nose.m > 0 ? nose : null; d.blade = s.fit && !s.hid; };          // (blade: it is on, so a car is shoved aside and never climbed: junk.js)
 
   const api = {
-    s, root, feed: (fn) => feeds.push(fn), box, get down() { return s.down; }, get HALF() { return HALF * size(); }, TALL, nose,
+    s, root, shelf, feed: (fn) => feeds.push(fn), box, get down() { return s.down; }, get HALF() { return HALF * size(); }, TALL, nose,
     fit(up = 9) { Object.assign(s, { fit: true, hid: false, drop: up, v: 0, down: false, k: 0, load: 0, felt: 0, strain: 0, surge: 0, shove: 0, squat: 0, since: 9, top: 0 }); home(); root.visible = true; pose(); },
-    strip() { s.fit = s.down = false; s.load = s.felt = s.surge = s.shove = 0; d.nose = null; d.dozer = 0; d.blade = false; root.removeFromParent(); snd.plow?.set(0, 0, 0); },
-    hide(v) { s.hid = v; root.visible = !v; if (v) { s.load = 0; d.nose = null; d.dozer = 0; d.blade = false; snd.plow?.set(0, 0, 0); } else home(); },
+    strip() { s.fit = s.down = false; s.load = s.felt = s.surge = s.shove = 0; d.nose = null; d.dozer = 0; d.blade = false; api.carve?.off(); root.removeFromParent(); snd.plow?.set(0, 0, 0); },
+    hide(v) { s.hid = v; root.visible = !v; if (v) { s.load = 0; d.nose = null; d.dozer = 0; d.blade = false; api.carve?.off(); snd.plow?.set(0, 0, 0); } else home(); },
     toggle() { api.set(!s.down); }, set(v) { if (!s.fit || s.hid || s.drop > 0.1 || s.down === v) return; s.down = v; snd.plow?.ram(v); },
     // (in the truck's own small steps) the weight on the nose, what the back tires do about it, and what is in front of it holding it back
     step(h) {
-      if (!s.fit || s.hid || s.drop > 0) { d.nose = null; d.blade = false; return; } heavy(); s.felt += ((s.box.down ? s.load : 0) - s.felt) * (1 - Math.exp(-7 * h)); if (d.air) return; const sy = Math.sin(d.yaw), cy = Math.cos(d.yaw), v = d.vx * sy + d.vz * cy, W4 = d.wheel, front = W4[0].hit || W4[1].hit, rear = W4[2].hit || W4[3].hit, gas = d.gas || 0, boost = clamp(d.boost || 0), low = s.k > 0.75, I = 2.2 + nose.m * nose.z * nose.z;
+      if (!s.fit || s.hid || s.drop > 0) { d.nose = null; d.blade = false; if (d.plow) api.carve?.off(); return; } heavy(); api.carve?.step(h); s.felt += ((s.box.down ? s.load : 0) - s.felt) * (1 - Math.exp(-7 * h)); if (d.air) return; const sy = Math.sin(d.yaw), cy = Math.cos(d.yaw), v = d.vx * sy + d.vz * cy, W4 = d.wheel, front = W4[0].hit || W4[1].hit, rear = W4[2].hit || W4[3].hit, gas = d.gas || 0, boost = clamp(d.boost || 0), low = s.k > 0.75, I = 2.2 + nose.m * nose.z * nose.z;
       // the back digs in: it sits down on its springs, and the harder it is pushing the lower
       { const to = rear ? clamp(gas * (low ? 0.3 + 0.5 * Math.min(1, s.felt) + 0.35 * boost : 0.3)) : 0, F = 7.5 * s.squat; s.squat += (to - s.squat) * (1 - Math.exp(-(to > s.squat ? 5 : 3) * h)); d.vy -= F * h / (1 + nose.m); d.pv += F * 1.85 * h / I; }
       const flat = Math.atan2((W4[0].g + W4[1].g - W4[2].g - W4[3].g) / 2, 3.7), a = d.pitch - flat;
@@ -95,9 +100,9 @@ export function buildPlow(kit) {
       dv = Math.min(Math.abs(v), dv); if (s.surge > 0) { s.surge -= h; if (gas > 0.2 && v < 24) dv -= (9 + 5 * boost) * clamp(s.surge / 0.5) * h; } const k = dv / Math.abs(v); d.vx -= sy * v * k; d.vz -= cy * v * k; if (v > 0) d.labour = Math.max(d.labour || 0, clamp(L * 0.7) * gas);
     },
     update(dt) {
-      if (!s.fit || s.hid) return; home(); s.t += dt; s.bangT -= dt; s.rat = Math.max(0, s.rat - dt * 3.2);
+      api.carve?.update(dt); if (!s.fit || s.hid) return; home(); s.t += dt; s.bangT -= dt; s.rat = Math.max(0, s.rat - dt * 3.2);
       if (s.drop > 0) { s.v += 34 * dt; s.drop -= s.v * dt; if (s.drop <= 0) { s.drop = 0; s.rat = 1; heavy(); d.pv -= 1.5; d.vy -= 1.1; api.on.clang?.(); } }
-      const to = s.down ? 1 : 0, was = s.k; s.k = clamp(s.k + Math.sign(to - s.k) * dt * (s.down ? 4.6 : 2.3), Math.min(was, to), Math.max(was, to)); if (was < 1 && s.k >= 1) { snd.plow?.land(); s.rat = 0.8; box(); if (!d.air) { d.pv += 0.25; for (let i = 0; i < 5; i++) { place(rnd(s.box.half)); fx.spark(V.x, V.y + 0.1, V.z, 7, '#ffb340'); } } kit.eye?.kick?.(4.2); }
+      const to = s.down ? 1 : 0, was = s.k; s.k = clamp(s.k + Math.sign(to - s.k) * dt * (s.down ? 4.6 : 2.3), Math.min(was, to), Math.max(was, to)); if (was < 1 && s.k >= 1) { s.rat = 0.8; box(); under(); snd.plow?.land(s.hard); if (!d.air) { d.pv += 0.25; for (let i = 0; i < 5; i++) { place(rnd(s.box.half)); fx.spark(V.x, V.y + 0.1, V.z, 7, '#ffb340'); } } kit.eye?.kick?.(4.2); }
       const b = box(), full = s.load; b.knock = 0; let load = 0; for (const f of feeds) load += f(b, dt) || 0; s.load = b.down ? clamp(load / (phone ? 5 : 7.5), 0, 1.6) : 0; s.shove += b.knock; const gas = d.gas || 0;
       // it runs into something: a bang, a little shake, and it rattles
       if (b.knock > 1.2 && b.v > 4) { const k = clamp(b.knock * b.v / 70); if (s.bangT <= 0 && k > 0.14) { s.bangT = 0.16; snd.plow?.bang?.(k); kit.eye?.kick?.(2.5 + 2.2 * k); s.rat = Math.max(s.rat, k); if (k > 0.3) for (let i = 0; i < 2 + k * 5; i++) { place(rnd(b.half)); fx.spark(V.x, V.y + 0.3 + R(), V.z, 5, '#ffc04a'); } } }
@@ -110,7 +115,7 @@ export function buildPlow(kit) {
       { const to = !b.down || d.air || gas < 0.15 ? 0 : s.surge > 0 ? -0.6 : gas * clamp(0.28 + 0.85 * s.load); d.dozer = (d.dozer || 0) + (to - (d.dozer || 0)) * (1 - Math.exp(-(to < 0 ? 14 : to > (d.dozer || 0) ? 7 : 2.2) * dt)); }
       pose();
       // steel on the road: sparks. On grass and dirt, grass and dirt. On nitro with something in front of it, the whole edge is lit up
-      const scrape = b.down && !d.air ? clamp(Math.abs(b.v) / 9) : 0, hot = b.boost * clamp(0.35 + s.load); s.scrape = scrape; snd.plow?.set(scrape, s.load, clamp(b.v / 22), hot, s.strain); if (scrape > 0.05) {
+      const scrape = b.down && !d.air ? clamp(Math.abs(b.v) / 9) : 0, hot = b.boost * clamp(0.35 + s.load); s.scrape = scrape; under(); const over = Math.abs(b.v) > 0.35 && b.down && !d.air ? clamp(Math.abs(b.v) / 22, 0.02) : 0; snd.plow?.set(over, s.hard, s.load, hot, s.strain); if (over && s.curb) { snd.plow?.curb(clamp(Math.abs(b.v) / 15)); s.rat = Math.max(s.rat, 0.35); } if (scrape > 0.05) {
         s.owe += dt * (phone ? 50 : 115) * scrape * (0.65 + 0.35 * Math.min(1, s.load * 2)) * (1 + 1.9 * hot); while (s.owe >= 1) { s.owe--; const x = rnd(b.half); place(x); const px = V.x, pz = V.z, surf = W.surfAt(px, pz), y = V.y + 0.07, hard = surf === 3 || surf === 4 || surf === 10, side = x / b.half, up1 = hot > 0.3 && R() < 0.4;
           if (hard || up1) { const q = 0.25 + R() * 0.55, up = (up1 ? 2 : 0.5) + R() * (up1 ? 4.5 : 2.6); fx.emit(px, y + (up1 ? R() * 0.9 : 0), pz, b.vx * q + b.cos * side * (1.5 + R() * 4) + rnd(0.8), up, b.vz * q - b.sin * side * (1.5 + R() * 4) + rnd(0.8), R() < 0.3 + 0.3 * hot ? '#fff3c8' : R() < 0.6 ? '#ffc04a' : '#ff8a1e', 0.035 + R() * (0.045 + 0.04 * hot), 0.22 + R() * (0.4 + 0.3 * hot), { f: 9 }); }
           else if (R() < 0.55) fx.emit(px, y, pz, b.vx * 0.5 + b.cos * side * 3 + rnd(1), 1 + R() * 2, b.vz * 0.5 - b.sin * side * 3 + rnd(1), surf === 0 ? (R() < 0.5 ? '#5f8a35' : '#7a5a38') : '#a98359', 0.05 + R() * 0.07, 0.7, { f: 9 }); }

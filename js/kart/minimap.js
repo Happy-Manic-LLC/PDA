@@ -20,7 +20,7 @@ const AREAS = [
 const FURTHER = [{ n: 'BIG HILL', x0: -100, x1: -30, z0: -284, z1: -238 }, { n: 'THE VALLEY', x0: -100, x1: 60, z0: -480, z1: -284 }], within = (a, x, z) => x > a.x0 && x < a.x1 && z > a.z0 && z < a.z1;
 const mid = (n) => { const a = AREAS.find((q) => q.n === n); return [(a.x0 + a.x1) / 2, (a.z0 + a.z1) / 2]; };
 
-export function buildMinimap({ d, phone, storm, probe, rival, run, props, loose, traffic, farm, water, open, can, gig = () => null, plow = () => [] }) {
+export function buildMinimap({ d, phone, storm, probe, rival, run, props, loose, traffic, farm, water, open, can, gig = () => null, plow = () => [], gear = null }) {
   const el = document.createElement('button'), cv = document.createElement('canvas'), plate = document.createElement('span'); el.id = 'mini'; el.type = 'button'; el.setAttribute('aria-label', 'Minimap. Tap: north up or not. Hold: the big map'); el.append(cv, plate); document.getElementById('btns').after(el);
   const K = phone ? 0.42 : 0.6, PX = SHEET.S * K, g = cv.getContext('2d'), v = { r: 70, a: 0, on: false }; let base = null, rim = null, size = 0, q = 1, odd = 0, t = 0, name = '', stamp = -1, said = '';
   // ---- the see-through sheet: where the tornado went and what it did to the corn (2 m to a dot)
@@ -70,9 +70,10 @@ export function buildMinimap({ d, phone, storm, probe, rival, run, props, loose,
     sensor(c) { c.fillStyle = '#ffd23a'; c.beginPath(); c.arc(0, 0, 2.5, 0, TAU); c.fill(); c.stroke(); },
     gig(c, T) { const h = Math.abs(Math.sin(T * 3.2)) * -1.6; c.lineWidth = 3.4; c.strokeStyle = PALE; c.beginPath(); c.moveTo(-4.6, -4 + h); c.lineTo(4.6, -4 + h); c.lineTo(5.4, 7 + h); c.lineTo(-5.4, 7 + h); c.closePath(); c.stroke(); c.strokeStyle = INK; c.lineWidth = 1.3; c.fillStyle = '#d3a35e'; c.fill(); c.stroke(); c.strokeStyle = '#e0aa1e'; c.lineWidth = 1.8; for (const [x, y] of [[-2.4, -8], [0.3, -9], [2.8, -7.6]]) { c.beginPath(); c.moveTo(x, -4 + h); c.lineTo(x * 1.25, y + h); c.stroke(); } c.fillStyle = '#c4261d'; c.beginPath(); c.arc(0, 1.8 + h, 2.7, 0, TAU); c.fill(); c.strokeStyle = INK; c.lineWidth = 1.3; },
     aim(c, T, first) { const r = first ? 6.4 + Math.sin(T * 5) * 0.8 : 4; c.strokeStyle = PALE; c.lineWidth = first ? 4.6 : 3.4; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.stroke(); c.strokeStyle = '#d3201a'; c.lineWidth = first ? 2.5 : 1.8; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.stroke(); c.fillStyle = '#d3201a'; c.beginPath(); c.arc(0, 0, first ? 2 : 1.2, 0, TAU); c.fill(); },
+    home(c) { c.fillStyle = '#ffd23a'; c.lineWidth = 3.6; c.strokeStyle = PALE; c.beginPath(); c.moveTo(-7.5, -1); c.lineTo(0, -8); c.lineTo(7.5, -1); c.lineTo(5.4, -1); c.lineTo(5.4, 6); c.lineTo(-5.4, 6); c.lineTo(-5.4, -1); c.closePath(); c.stroke(); c.lineWidth = 1.3; c.strokeStyle = INK; c.fill(); c.stroke(); c.fillStyle = '#c4261d'; c.fillRect(-2.6, 0.4, 5.2, 5.6); c.strokeRect(-2.6, 0.4, 5.2, 5.6); },
     krusher(c) { c.fillStyle = '#ff2fa6'; c.beginPath(); c.arc(0, -1, 5.6, 0, TAU); c.fill(); c.stroke(); c.fillStyle = '#17101a'; for (const x of [-2.2, 2.2]) { c.beginPath(); c.arc(x, -1.6, 1.5, 0, TAU); c.fill(); } c.beginPath(); c.moveTo(-2.8, 2); c.lineTo(-1.4, 1); c.lineTo(0, 2.2); c.lineTo(1.4, 1); c.lineTo(2.8, 2); c.stroke(); },
   };
-  const TINT = { gig: '#ffd23a', twist: '#343b45', probe: '#ff7a1c', aim: '#d3201a', krusher: '#ff2fa6' };
+  const TINT = { gig: '#ffd23a', twist: '#343b45', probe: '#ff7a1c', aim: '#d3201a', krusher: '#ff2fa6', home: '#ffd23a' };
   const still = [['gas', (G.SHOP.x0 + G.SHOP.x1) / 2, G.SHOP.z1 + 6], ['tower', tower.x, tower.z], ['tower', G.AT.x + G.TOWER.x, G.TOWER.z], ...bridges.map((b) => ['bridge', b.x, b.z]), ['coop', coop.x, coop.z]];
 
   function paint(T) {
@@ -93,7 +94,8 @@ export function buildMinimap({ d, phone, storm, probe, rival, run, props, loose,
     // ---- what moves
     // what there is still to plow
     { const l = plow(); if (l.length) { g.lineCap = 'butt'; for (const [c, w] of [[INK, 7.5], [Math.sin(T * 4) > 0 ? '#ffc22a' : '#ff9d12', 4.8]]) { g.strokeStyle = c; g.lineWidth = w * u; g.beginPath(); for (const [x0, z0, x1, z1] of l) { const [a, b] = to(x0, z0), [e, f] = to(x1, z1); if (Math.min(Math.hypot(a, b), Math.hypot(e, f)) > r * 0.97) continue; g.moveTo(a, b); g.lineTo(e, f); } g.stroke(); } } }
-    const S = storm.S, live = []; { const o = gig(); if (o) live.push(['gig', o.x, o.z, T]); }
+    const S = storm.S, live = []; { const o = gig(); if (o) live.push(['gig', o.x, o.z, T]); } { const o = gear?.(); if (o && (T * 1.7) % 1 < 0.62) live.push(['home', o.x, o.z]); }          // (something of yours is waiting in the garage)
+    el.classList.toggle('home', !!gear?.());
     if (S.stage === 'build' || S.stage === 'down') { const p = path(T); g.fillStyle = '#17130c'; for (let i = 1; i < p.length; i++) { const [x, y] = to(p[i][0], p[i][1]); if (near(x, y)) { g.fillStyle = PALE; g.beginPath(); g.arc(x, y, 2.7 * u, 0, TAU); g.fill(); g.fillStyle = '#b81c1c'; g.beginPath(); g.arc(x, y, 1.7 * u, 0, TAU); g.fill(); } } }
     for (const p of targets) if (!p.first) { const [x, y] = to(p.x, p.z); if (near(x, y)) pic('aim', x, y, T, false); } else live.push(['aim', p.x, p.z, T, true]);
     for (const q of probe.lying()) if ((T * 1.6 + q.i / 7) % 1 < 0.6) { const [x, y] = to(q.x, q.z); if (near(x, y, 0.95)) pic('sensor', x, y, q); } if (['wait', 'ride', 'down'].includes(probe.s.st)) live.push(['probe', probe.s.x, probe.s.z]); if (rival()) live.push(['krusher', rival().x, rival().z]); if (S.stage === 'build' || S.stage === 'down' || S.stage === 'rope') live.push(['twist', S.x, S.z, T]); if (S.next) live.push(['twist', S.next.x, S.next.z, T]);

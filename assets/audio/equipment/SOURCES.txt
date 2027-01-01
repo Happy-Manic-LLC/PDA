@@ -1,0 +1,3 @@
+plow_scrape_loop.wav: the plow's blade scraping along a road, a seamless 10 second loop made from a 1.8 second recording. Mono, 44.1 kHz, 16-bit, played through js/kart/townsound.js.
+Before the game is released: confirm that the recording may be used in a published game.
+The clangs of the blade are made in code.

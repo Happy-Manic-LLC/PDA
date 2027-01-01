@@ -10,6 +10,17 @@ import { PG } from './roads.js';
 export const REACH = 300;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
+// is something that big to be seen from here, over the hills?
+export function buildSight({ phone, clear, cam, heightAt }) {
+  function hidden(x, z, y) { const p = cam.position, l = Math.hypot(x - p.x, z - p.z), n = clamp(Math.round(l / 9), 2, 40); for (let i = 1; i < n; i++) { const t = i / n; if (heightAt(p.x + (x - p.x) * t, p.z + (z - p.z) * t) > p.y + (y - p.y) * t + 0.6) return true; } return false; }
+  function sight(b, tall, l) {
+    const far = Math.min(clear(), phone ? 90 : 999) - 6; if (l < 12) return true; if (l > far) return false; const p = cam.position;
+    for (const [x, z] of [[clamp(p.x, b[0], b[1]), clamp(p.z, b[2], b[3])], [(b[0] + b[1]) / 2, (b[2] + b[3]) / 2], [clamp(p.x + 60, b[0], b[1]), clamp(p.z - 60, b[2], b[3])], [clamp(p.x - 60, b[0], b[1]), clamp(p.z + 60, b[2], b[3])]]) if (Math.hypot(x - p.x, z - p.z) < far && !hidden(x, z, heightAt(x, z) + tall)) return true;
+    return false;
+  }
+  return sight;
+}
+
 export function buildWatch({ phone, clear, d, cam, air, heightAt, county, north, valley, arena, bottle, grounds, blocks, on }) {
   const el = document.createElement('pre'); el.id = 'watch'; el.hidden = true; document.body.append(el);
   // how tall it stands: what might show over a hill
@@ -20,13 +31,7 @@ export function buildWatch({ phone, clear, d, cam, air, heightAt, county, north,
     { name: 'THE BOTTLENECK', b: [F.x0, F.x1, F.z0, F.z1], tall: 5, made: () => !bottle.left, shown: () => bottle.on },
     { name: 'PROVING GROUNDS', b: [PG.west, 640, PG.north, 214], tall: 8, made: () => !grounds.left, shown: () => grounds.root.visible },
   ];
-  // is there ground in the way? A straight line from the camera to the top of it, felt every few metres
-  function hidden(x, z, y) { const p = cam.position, l = Math.hypot(x - p.x, z - p.z), n = clamp(Math.round(l / 9), 2, 40); for (let i = 1; i < n; i++) { const t = i / n; if (heightAt(p.x + (x - p.x) * t, p.z + (z - p.z) * t) > p.y + (y - p.y) * t + 0.6) return true; } return false; }
-  function sight(b, tall, l) {
-    const far = Math.min(clear(), phone ? 90 : 999) - 6; if (l < 12) return true; if (l > far) return false; const p = cam.position;
-    for (const [x, z] of [[clamp(p.x, b[0], b[1]), clamp(p.z, b[2], b[3])], [(b[0] + b[1]) / 2, (b[2] + b[3]) / 2], [clamp(p.x + 60, b[0], b[1]), clamp(p.z - 60, b[2], b[3])], [clamp(p.x - 60, b[0], b[1]), clamp(p.z + 60, b[2], b[3])]]) if (Math.hypot(x - p.x, z - p.z) < far && !hidden(x, z, heightAt(x, z) + tall)) return true;
-    return false;
-  }
+  const sight = buildSight({ phone, clear, cam, heightAt });
   function look() {
     const red = [], yellow = new Map(), p = cam.position, bowl = !county.root.visible;
     const one = (name, b, tall, made, shown) => {
@@ -43,10 +48,10 @@ export function buildWatch({ phone, clear, d, cam, air, heightAt, county, north,
   let t = 0, last = { red: [], yellow: [] }, seen = 0;
   return {
     look, get last() { return last; }, get seen() { return seen; },
-    // all = say so when everything is there, too; otherwise it only speaks up when something is missing
-    update(dt, all) {
+    // all = say so when everything is there, too; otherwise it only speaks up when something is missing. open = the tuning panel is open: nobody else is told
+    update(dt, all, open) {
       if ((t -= dt) > 0) return; t = 0.5; last = look(); if (last.red.length) { seen++; on?.(last.red); }
-      el.hidden = !(all || last.red.length); if (el.hidden) return; el.className = last.red.length ? 'red' : last.yellow.length ? 'yellow' : '';
+      el.hidden = !open || !(all || last.red.length); if (el.hidden) return; el.className = last.red.length ? 'red' : last.yellow.length ? 'yellow' : '';
       el.textContent = last.red.length ? `MISSING, AND YOU COULD SEE IT\n${last.red.slice(0, 6).map(([l, n, w]) => `${n}, ${Math.round(l)} M: ${w}`).join('\n')}` : last.yellow.length ? `NOT BUILT YET, OUT OF SIGHT\n${last.yellow.map(([l, n, k]) => `${n}${k > 1 ? ` x${k}` : ''}, ${Math.round(l)} M`).join('\n')}` : `ALL LOADED WITHIN ${REACH} M`;
     },
   };

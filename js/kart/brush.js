@@ -42,7 +42,7 @@ export function buildBrush(scene, { phone, mat, hedges, hay, fx, sound, on }) {
     update(dt, who, cam, far) {
       time += dt; for (const m of root.children) { const c = m.boundingSphere.center; m.visible = Math.hypot(c.x - cam.x, c.z - cam.z) - m.userData.r < far; }
       for (const s of who) {
-        const v = s.speed; if (v < 0.6) continue; const sn = Math.sin(s.yaw), cs = Math.cos(s.yaw), hl = s.tank ? 4.9 : s.big ? 2.7 : 0.9, hw = s.tank ? 2.35 : s.big ? 1.65 : 0.55; let deep = 0;
+        const v = s.speed; if (v < (s.plow ? 0.25 : 0.6)) continue; const sn = Math.sin(s.yaw), cs = Math.cos(s.yaw), hl = s.tank ? 4.9 : s.plow ? s.plow.front + 0.3 : s.big ? 2.7 : 0.9, hw = s.tank ? 2.35 : s.plow ? s.plow.half : s.big ? 1.65 : 0.55; let deep = 0;
         about(s.x, s.z, hl + 2, (o) => {
           if (o.kind === 'hay' || o.solid) return; const dx = o.x - s.x, dz = o.z - s.z, r = Math.min(o.hx, o.hz) * 0.8, u = Math.abs(dx * sn + dz * cs), w = Math.abs(dx * cs - dz * sn); if (o.flat || s.y > o.y + o.h * 0.8 || Math.abs(dx) > o.hx + hl || Math.abs(dz) > o.hz + hl || u > hl + r + 0.2 || w > hw + r + 0.2) return;
           if (s.big) { flatten(o, s, v); return; } deep = 1; o.ux = s.vx / v; o.uz = s.vz / v; if (o.push < 0.5) stir(s.x + o.ux * 0.6, s.y, s.z + o.uz * 0.6, s, v, v > 5); o.push = Math.min(1, Math.max(o.push, 0.35 + v / 14)); o.held = time + 0.08; live.add(o); });

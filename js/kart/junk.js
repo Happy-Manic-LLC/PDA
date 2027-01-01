@@ -361,5 +361,5 @@ export function buildJunk(scene, { T, on = {}, phone = false }) {
   const nearest = (d, f = () => true) => list.filter((c) => c.z > -9000 && f(c)).sort((a, b) => (a.x - d.x) ** 2 + (a.z - d.z) ** 2 - (b.x - d.x) ** 2 - (b.z - d.z) ** 2)[0];
   // nose = facing you, lined up to be driven over from the front
   function spawn(type, d, off = 10, nose = false) { const c = list.find((q) => q.spot.spare && q.spot.type === type); mend(c); c.x = d.x + Math.sin(d.yaw) * off; c.z = d.z + Math.cos(d.yaw) * off; c.yaw = d.yaw + (nose ? Math.PI : Math.PI / 2); turn(c); stand(c); show(c); return c; }
-  return { list, bits, on, sweep, blast, shot, burning, light, high: (c) => tall(c, 0, 0), mend, pose, mount, step, settle, draw, update, restore, inside, shoved, press, fly, tumble: gohome, homeward, astray, throwOut, roll, hail, wreck, burst, through, set, warm, nearest, spawn, KIND };
+  return { list, bits, on, sweep, blast, shot, burning, light, high: (c) => tall(c, 0, 0), mend, pose, mount, step, settle, draw, update, restore, inside, dent, shoved, press, fly, tumble: gohome, homeward, astray, throwOut, roll, hail, wreck, burst, through, set, warm, nearest, spawn, KIND };
 }

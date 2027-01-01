@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { soak } from './soak.js';
 import { Parts, place, canvasTex, rng } from './mesh.js';
-import { AT, gap, inBowl } from './bowl.js';
+import { AT, LAND, gap, inBowl } from './bowl.js';
 import { A, S, DOORS, DOOR, YARD, HW, lap, line, jumps, bank, cars, tubes, boxes, stands, lights, heightA, laneDist, inLane } from './arena.js';
 import { drawTop, pic, BRANDS } from './caps.js';
 import { buildFloor } from './bowlview.js';
@@ -228,9 +228,10 @@ export function buildArena(scene, { phone, mat }) {
   load.then(() => { ready = true; });
   const work = () => { const j = jobs.shift(); j(); };
   api.finish = async () => { await load; while (jobs.length) work(); };
-  api.update = (dt, d, cam, far) => {
+  let look = 0, seen = 0; api.update = (dt, d, cam, sees) => {
+    if ((look -= dt) < 0) { look = 0.4; seen = sees([LAND.x0, LAND.x1, LAND.z0, LAND.z1], 40, gap(cam.position.x, cam.position.z)) ? 4 : seen - 1; }          // (a long way off, with no hill in the way)
     // (made a piece at a time: slowly while you are at home, one a frame once you are heading there)
-    const p = cam.position, off = gap(p.x, p.z) > (phone ? 90 : 150) && (p.z > (p.x > 110 ? (phone ? -110 : -20) : p.x < -96 ? -90 : -170) || p.x < (phone ? -110 : -230) || gap(p.x, p.z) > (phone ? 330 : 430)), x = off ? -999 : cam.position.x - AT.x, near = (d.z < -178 && d.x > -240) || (d.x > 150 && d.x < 210 && d.z < -20), bowl = !off && inBowl(p.x, p.z), inside = bowl && x > DOOR.x1 - 1; wait += dt; if (ready && jobs.length && (near || wait > (started ? 0.25 : 5))) { wait = 0; started = true; work(); if (d.z < -236) { for (let k = 0; k < 4 && jobs.length; k++) work(); } }
+    const p = cam.position, off = seen <= 0 && gap(p.x, p.z) > (phone ? 90 : 150) && (p.z > (p.x > 110 ? (phone ? -110 : -20) : p.x < -96 ? -90 : -170) || p.x < (phone ? -110 : -230) || gap(p.x, p.z) > (phone ? 330 : 430)), x = off ? -999 : cam.position.x - AT.x, near = (d.z < -178 && d.x > -240) || (d.x > 150 && d.x < 210 && d.z < -20), bowl = !off && inBowl(p.x, p.z), inside = bowl && x > DOOR.x1 - 1; wait += dt; if (ready && jobs.length && (near || wait > (started ? 0.25 : 5))) { wait = 0; started = true; work(); if (d.z < -236) { for (let k = 0; k < 4 && jobs.length; k++) work(); } }
     root.visible = !off; shell.visible = !off && !bowl; front.visible = !off && (!bowl || x < DOOR.x0 + 4); outdoor.visible = !off && !(inside && x > DOOR.x1 + 14); tunnel.visible = x > 215 && (bowl || x < DOOR.x0); indoor.visible = bowl || (x > DOOR.x0 - 45 && x < DOOR.x0);
     if (off) return; joy.uTime.value += dt; api.cheer = Math.max(0, api.cheer - dt * 0.45); joy.uJoy.value += (Math.min(1, api.cheer) - joy.uJoy.value) * Math.min(1, dt * 5); if (tx.led) tx.led.offset.x = (tx.led.offset.x + dt * 0.035) % 1; for (const f of tick) f(dt); floor?.update(dt);
   };

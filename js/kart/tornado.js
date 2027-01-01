@@ -15,6 +15,7 @@ import { buildClean } from './clean.js';
 import { prefs } from './prefs.js';
 import { game } from './store.js';
 import * as weather from './weather.js';
+import { createForecast } from './forecast.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), any = (l, or) => (l?.length ? l[(Math.random() * l.length) | 0] : or), $ = (id) => document.getElementById(id), GLASS = ['glass_01', 'glass_02', 'glass_03', 'glass_04', 'glass_05', 'glass_06'];
 // who the points go to when the tornado breaks something: nobody
@@ -33,13 +34,13 @@ export function buildTornado(scene, { T, d, cfg, phone, renderer, fx, view, soun
       // the two of them meet: dirt goes everywhere, and the ground jumps
       const k = clamp(1 - S.near / 420); if (k > 0) { kick(1.5 + 5 * k); view.boom?.(0.25 + 0.75 * k * T.cam.shake); rumble(0.4 + 0.6 * k, 500); } if (S.near < 260) { const s = W.surfAt(S.x, S.z); for (let i = 0; i < (phone ? 6 : 14); i++) { const a = i * 2.4, r = S.r0 + 2 + (i % 5) * 2.2; fx.burst(S.x + Math.sin(a) * r, S.y + 0.4, S.z + Math.cos(a) * r, s, 9); } } },
     rated(n, old, S) { if (n > old && old >= 0) { voice.rated(S.near); talk.news('up', { n }); pop(); if (S.near < 220) kick(2.4 + n * 0.4); } },
-    rope() {}, lifted(S) { if (!game.truck) storm.startRain(); chase.done(); talk.news('lifts'); if (storm.falling) ui.shout(...any(words.rain, ['CAPS', 'FROM THE SKY']), 3); }, over() { talk.stop(); voice.stop(); if (!probe.carrying && !probe.lying().length) probe.reset(); look.clear(); caps.dry(); let_out(); box(); },
+    rope() {}, lifted(S) { if (!game.truck) storm.startRain(); chase.done(); talk.news('lifts'); if (storm.falling) ui.shout(...any(words.rain, ['CAPS', 'FROM THE SKY']), 3); }, over(off) { talk.stop(); voice.stop(); if (!probe.carrying && !probe.lying().length) probe.reset(); look.clear(); caps.dry(); let_out(); box(); if (off && game.truck && weather.R.kind === 'after') weather.set('clear'); },
     branch(x, z) { if (Math.hypot(x - d.x, z - d.z) < 60) as(storm.gale, () => sound.snap(0.4)); }, lift(c) { if (storm.S.near < 90) as(storm.gale, () => sound.crash?.('car', 0.6)); },
     cap(x, y, z) { caps.rain(x, y, z); },
     grabbed(S) { view.c.show = { eye: view.cam.position.clone(), at: new THREE.Vector3(d.x, d.y + 1, d.z), fov: 58 }; flight.a = Math.atan2(view.cam.position.x - S.x, view.cam.position.z - S.z); flight.t = 0; ui.shout(...any(words.lifted, ['LIFTED', 'THIS IS NOT A RIDE']), 2.6); rumble(1, 900); run().on.storm('lift'); },
     thrown() {}, survived() { ui.shout(...any(words.survived, ['STILL HERE', 'IT IS NOT'])); run().on.storm('close'); },
   } });
-  const S = storm.S, voice = buildStormSound({ T, sound, cam: view.cam, phone }), look = buildStormView(scene, { T, fx, houses, phone, puddles: world.puddles, sky }), flight = { a: 0, t: 0 }; voice.flash = look.flash; look.zap = (S) => zap?.(S); look.thud = (p, near, heavy) => { if (near < 110) as(storm.gale, () => sound.crash?.('car', (heavy === 3 ? 0.75 : 0.5) * (1 - near / 150))); };
+  const S = storm.S, M = storm.M, SK = weather.R, voice = buildStormSound({ T, sound, cam: view.cam, phone }), look = buildStormView(scene, { T, fx, houses, phone, puddles: world.puddles, sky }), flight = { a: 0, t: 0 }; voice.flash = look.flash; look.zap = (S) => zap?.(S); look.thud = (p, near, heavy) => { if (near < 110) as(storm.gale, () => sound.crash?.('car', (heavy === 3 ? 0.75 : 0.5) * (1 - near / 150))); };
   const say = (k, or, t) => ui.shout(...any(words[k], or), t), gear = buildGearSound({ T, sound, cam: view.cam });
   const probe = buildProbe(scene, { T, d, S, storm, fx, phone, mat: world.mat, junk, gear, on: {
     waiting() { clock.probed = 0; }, hitched() { say('picked', ['HITCHED', 'NOW GET AHEAD OF IT']); }, pushed() { say('pushed', ['PUSH IT', 'INTO ITS WAY']); }, fast() { say('fast', ['STOP FIRST', 'THEN UNHITCH']); }, kart() { if (clock.slow - (clock.ton ?? -99) > 6) { clock.ton = clock.slow; say('ton', ['NOT WITH THAT', 'FOR VEHICLES OVER 1 TON']); } },
@@ -73,16 +74,22 @@ export function buildTornado(scene, { T, d, cfg, phone, renderer, fx, view, soun
 
   // ---------------------------------------------------------------- the hail: windshields, roofs, leaves
   function pelt(dt) {
-    const h = S.hail; if (h < 0.15) return; clock.hail += dt * h * (phone ? 3 : 6); clock.leaves += dt * h * 5; const near = (o, r) => Math.abs(o.x - d.x) < r && Math.abs(o.z - d.z) < r;
+    const h = M.hail; if (h < 0.15) return; clock.hail += dt * h * (phone ? 3 : 6); clock.leaves += dt * h * 5; const near = (o, r) => Math.abs(o.x - d.x) < r && Math.abs(o.z - d.z) < r;
     while (clock.hail >= 1) { clock.hail--; const l = junk.list.filter((c) => c.z > -9000 && !c.drive && !c.gone && near(c, 75)); if (!l.length) break; const c = any(l); if (junk.hail(c)) { const q = Math.hypot(c.x - d.x, c.z - d.z); fx.glass?.(c.x + c.s * 1.2, c.y + 1.1, c.z + c.c * 1.2, 0, 0, 4); if (q < 45) sound.sfx.play(GLASS, { volume: 0.5 * (1 - q / 60), position: { x: c.x, y: c.y + 1, z: c.z }, cooldown: 0.25 }); } }
     while (clock.leaves >= 1) { clock.leaves--; const l = timber.trees, t = l[(Math.random() * l.length) | 0]; if (t && !t.down && near(t, 40)) fx.leaves(t.x, W.heightAt(t.x, t.z) + 3 * t.s, t.z, look.wind.x * 3, look.wind.z * 3, 4); }
   }
 
   // ---------------------------------------------------------------- before the driving: what the wind does to whoever is out in it. true = it has you
   function before(dt, live, inp, others) {
-    storm.update(dt, live); weather.step(dt, S, storm.on); buttons(live); if (!storm.on) return false; for (const o of others) if (o !== d) storm.shove(o, dt); if (!live) { if (S.hold) { S.hold = null; view.c.show = null; } return false; }
+    storm.update(dt, live); weather.step(dt, S, storm.on); tell(dt, live); buttons(live); if (!storm.on) { rock(dt, others); return false; } for (const o of others) if (o !== d) storm.shove(o, dt); if (!live) { if (S.hold) { S.hold = null; view.c.show = null; } return false; }
     if (anchor.s.on || api.crane?.up()) return false; if (storm.lifts(d) && !view.c.show && !view.c.fixed) storm.grab(); if (S.hold) { Object.assign(inp, { steer: 0, gas: 0, brake: 0, turbo: false, hand: false }); return storm.ride(dt, landed); } storm.shove(d, dt); return false;
   }
+  // a thunderstorm's gusts: they only rock the truck on its springs, as far as they come from the side. (Once there is a tornado its own wind does all of that)
+  function rock(dt, others) { if (SK.gust < 0.15) return; const t = SK.t; for (const o of others) { if (!o.big || o.tank || o.air) continue; const sn = Math.sin(o.yaw), cs = Math.cos(o.yaw), side = SK.x * cs - SK.z * sn, on = SK.x * sn + SK.z * cs, k = SK.gust * SK.puff; if (api.roofed?.(o.x, o.z)) continue; o.rv += side * k * (3 + 2.5 * Math.sin(t * 4.3) + 1.2 * Math.sin(t * 9.1)) * dt; o.pv -= on * k * (2.4 + 2.2 * Math.sin(t * 3.7)) * dt; } }
+  // which weather comes next (forecast.js), and who says what about it
+  const fore = createForecast({ cfg: () => weather.C.auto, every: () => T.storm.every, storms: () => T.storm.on, set: weather.set, begin: () => storm.begin({ at: T.storm.times.building * 0.3 }), hint(what, where, right) { const H = weather.C.hints, l = H[where]?.[what], t = any(l); if (!t) return; clock.hints = [...(clock.hints || []).slice(-30), [what, where, right, t]]; if (where === 'radio' && prefs.radio) talk.tell(t); else if (H.beeper[what]) api.page?.(any(H.beeper[what])); } }); let fresh = true;
+  const torn = () => houses.list.some((o) => o.hurt || o.torn);
+  function tell(dt, live) { if (!game.truck) { fresh = true; return; } if (fresh) { fresh = false; fore.reset(); } fore.update(dt * SK.fast, { live, moving: d.speed > 0.6, on: storm.on, stage: S.stage, kind: SK.kind, frozen: SK.frozen, wrecked: torn }); }
   // HITCH and ANCHOR: there when they would do something. (Without a storm the anchors wait a moment, so that every red light is not a button)
   function buttons(live) {
     clock.still = d.big && !d.tank && d.speed < 1.4 && live ? (clock.still || 0) + 1 : 0; const h = live && !S.hold && !clean.live && (probe.s.can || probe.carrying) ? (probe.carrying ? 'UNHITCH' : 'HITCH') : '', cr = api.crane ? api.crane.label() : null, a = !live || S.hold || view.c.show || d.tank || !d.big ? '' : cr !== null && !anchor.s.on ? cr : anchor.s.on ? 'LET GO' : anchor.s.can && clock.still > (storm.on ? 20 : 90) ? 'ANCHOR' : '';
@@ -96,8 +103,9 @@ export function buildTornado(scene, { T, d, cfg, phone, renderer, fx, view, soun
 
   // ---------------------------------------------------------------- after it: everything that shows
   function after(dt, area, live) {
-    look.update(S, storm, d, view.cam, dt, area, api.filming?.()); voice.update(S, d, dt, area); probe.update(dt, live, view.cam); anchor.update(dt, live); const g = world.gust, w = look.wind; clock.slow += dt; const SK = weather.R, own = !storm.on && SK.blow > 0.001; g.set(own ? SK.x : w.x, own ? SK.z : w.z, storm.on ? w.k : SK.blow * 0.6, clock.slow); flag.gust.set(own ? SK.x : w.x, own ? SK.z : w.z, storm.on ? w.k : SK.blow * 0.6); houses.wind = storm.alive ? storm.blowing : null;
-    if (!storm.on) { if (was) box(); clean.update(dt, live); return; } const t = S.t;
+    if (M.stage === 'thunder' && !voice.wanted) { voice.begin(); warm(); } look.update(M, storm, d, view.cam, dt, area, api.filming?.()); voice.update(M, d, dt, area); api.bolts?.update(dt, live && !api.quiet?.(), [d], area !== 'tunnel' && area !== 'stadium'); probe.update(dt, live, view.cam); anchor.update(dt, live); const g = world.gust, w = look.wind; clock.slow += dt; const own = !storm.on && SK.blow > 0.001, k1 = storm.on ? w.k : SK.blow * 0.6 + SK.gust * 0.28; g.set(own ? SK.x : w.x, own ? SK.z : w.z, k1, clock.slow); flag.gust.set(own ? SK.x : w.x, own ? SK.z : w.z, k1); houses.wind = storm.alive ? storm.blowing : null;
+    if (game.truck && SK.kind !== clock.kind) { clock.kind = SK.kind; if ((SK.kind === 'clearing' || SK.kind === 'after') && !storm.on && Math.random() < T.sky.rainbow) sky.s.wait = 11 / SK.fast; }          // (it has cleared up without any tornado: a rainbow, now and then)
+    if (!storm.on) { if (was) box(); if (SK.hail > 0.3) take_cover(dt); else if (SK.hail < 0.05) let_out(); if (SK.hail > 0) pelt(dt); if (game.truck) talk.idle(dt); clean.update(dt, live); return; } const t = S.t;
     if (S.stage === 'build' && !clock.warn && t > S.build * 0.17) { clock.warn = true; ui.shout(...any(words.warning, ['TORNADO WARNING', 'THIS IS NOT A PROMOTION']), 4); talk.warn(); probe.begin(); run().on.storm('begin', S.peak); pop(); }
     if (S.stage === 'clear') { clock.gap += dt; if (clock.gap > 6) let_out(); } else if (S.dark > 0.55) take_cover(dt);
     pelt(dt); chase.update(dt, live); clean.update(dt, live); talk.update(dt); clock.box -= dt; if (clock.box <= 0) { clock.box = 0.15; box(); if (map.on) map.draw(); }
@@ -121,7 +129,7 @@ export function buildTornado(scene, { T, d, cfg, phone, renderer, fx, view, soun
       const p = probe.s; if (['wait', 'ride', 'down'].includes(p.st)) { const [a, b] = at([p.x, p.z]); x.fillStyle = '#ff7a1a'; x.strokeStyle = '#17130c'; x.fillRect(a - 5, b - 5, 10, 10); x.strokeRect(a - 5, b - 5, 10, 10); } const [a, b] = at([d.x, d.z]); x.save(); x.translate(a, b); x.rotate(Math.PI - d.yaw); x.beginPath(); x.moveTo(0, -10); x.lineTo(7, 8); x.lineTo(-7, 8); x.closePath(); x.fillStyle = '#2f8fff'; x.fill(); x.strokeStyle = '#fff'; x.stroke(); x.restore(); } };
 
   const L = { ...light, far: world.farMat, renderer };
-  const api = { heal: (where, k) => look.track.heal(where, k), healed() { look.track.clear(); S.trail = []; }, storm, S, probe, anchor, gear, chase, clean, talk, look, voice, map, before, after, camera, film, print, bus: voice.crash, tint: (area) => look.tint(S, L, area), untint: () => look.untint(L), hitch: () => probe.hitch(), way: () => (storm.on ? probe.way : null), setScale: look.setScale, get held() { return !!S.hold; },
+  const api = { heal: (where, k) => look.track.heal(where, k), healed() { look.track.clear(); S.trail = []; }, storm, S, probe, anchor, gear, chase, clean, talk, look, voice, map, fore, before, after, camera, film, print, bus: voice.crash, tint: (area) => look.tint(M, L, area), untint: () => look.untint(L), hitch: () => probe.hitch(), way: () => (storm.on ? probe.way : null), setScale: look.setScale, get held() { return !!S.hold; },
     reset() { if (S.hold) { S.hold = null; view.c.show = null; } storm.clear(); storm.reset(); probe.reset(); anchor.mend(); look.track.clear(); S.trail = []; S.wet = 0; talk.stop(); $('printout').className = $('stampbig').className = ''; },
     // the panel
     // the air at a place, storm or not: round the funnel, and the straight wind that goes with the weather. (The birds fly in this: birds.js, powerlines.js)
@@ -131,6 +139,8 @@ export function buildTornado(scene, { T, d, cfg, phone, renderer, fx, view, soun
     get ef5is() { return S.stage === 'down' || S.stage === 'rope' ? 'SEND IT AWAY' : S.stage === 'build' && S.peak >= 5 ? 'TOUCH DOWN NOW' : 'EF5 TORNADO'; },
     panel: { // straight to one part of it: 0 building, 1 the wall cloud, 2 the clear slot and the gust, 3 the funnel, 4 touchdown, 5 organizing, 6 mature, 7 decay, 8 decay with a second one coming down
       stage(n) { const early = n < 4; if (S.forced >= 0) S.peak = S.forced; if (early || ['rope', 'clear'].includes(S.stage) || !storm.on) { storm.reset(); storm.begin({ peak: S.forced >= 0 ? S.forced : 3 }); } clock.warn = true; const [a, b, c] = S.starts; if (early) { S.t = [a * 0.45, a, b, c][n] + 0.01; S.wet = 0.5; return; } if (S.stage === 'build') { run().on.storm('begin', S.peak); storm.touchdown(); } if (n === 4) S.t = 0; if (n === 5) S.t = S.org * 0.35; if (n === 6) S.t = S.org + (S.life - S.org) * 0.3; if (n === 7) storm.end(); if (n === 8) storm.another(); },
+      // the weather folder's: it is over, and this is what is left
+      after() { if (S.stage === 'down') storm.end(); S.next = null; if (S.stage === 'rope') { S.t = S.ropes; return; } if (S.stage === 'build') storm.reset(); weather.set('after'); }, lightning() { SK.boom = 7; if (!voice.wanted) { voice.begin(); warm(); } return api.bolts.strike(null, [d]) || api.bolts.far(); },
       // the next part of it, whichever that is
       step() { const l = ['building', 'wall', 'gust', 'funnel', 'organize', 'mature', 'decay'], i = l.indexOf(S.phase), n = i < 0 || !storm.on ? 0 : i === 4 && S.t < S.org * 0.3 ? 5 : [1, 2, 3, 4, 6, 7, 0][i]; api.panel.stage(n); return ['building', 'wall cloud', 'gust', 'funnel', 'touchdown', 'organizing', 'mature', 'decay'][n]; }, get phase() { return S.phase; }, mood: (k) => storm.mood(k),
       ef5: () => api.ef5(), start: () => storm.begin(), down: () => { if (!storm.on) storm.begin(); if (S.stage === 'build') { if (!clock.warn) { clock.warn = true; probe.begin(); run().on.storm('begin', S.peak); } storm.touchdown(); } }, strength: (n) => storm.strength(n), hunt: () => (S.hunt = !S.hunt), probe: () => { if (!storm.on) storm.begin(); clock.warn = true; probe.here(); box(); }, fire: () => { if (!storm.on) { storm.begin(); clock.warn = true; } if (['none', 'over', 'up'].includes(probe.s.st)) probe.here(); if (probe.carrying) probe.loose(true); Object.assign(probe.s, { st: 'down', open: 1, armed: true }); probe.launch(true); },

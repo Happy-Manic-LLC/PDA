@@ -34,7 +34,7 @@ export function buildHowto({ input, jobs }) {
   const PAGE = { crane: { top: 'MOSTLY GONE. HOW IT WORKS', foot: 'SWINGING? FOLLOW IT WITH THE BOOM', draw: crane, strip: (k) => (k.l ? (k.r ? `<u><b>A</b><b>D</b>TURN</u><u><b>W</b><b>S</b>OUT, IN</u><u><b>Q</b><b>E</b>UP, DOWN</u>` : `<u><b>STICK</b>TURN, OUT, IN</u><u><b>RT</b><b>LT</b>UP, DOWN</u>`) : 'HOW IT WORKS') }, plow: { top: 'THE PLOW. HOW IT WORKS', foot: 'IT WILL NOT WHEELIE. DO NOT ASK IT', draw: plow, strip: (k) => (k.plow ? `<u><b>${k.plow}</b>PLOW UP, DOWN</u><u><b>${k.go}</b>TURBO PUSHES HARDER</u>` : 'HOW IT WORKS') } };
   function paint() {
     const by = input.by || 'keys', up = !!kind && open[kind], id = `${kind} ${up} ${by}`; if (id === drawn) return; drawn = id; strip.dataset.kind = kind || ''; el.hidden = !up; strip.hidden = !kind || up; document.body.classList.toggle('howto', !!up); document.body.classList.toggle('plowing', kind === 'plow'); if (!kind) return; const k = KEYS[by] || KEYS.keys, p = PAGE[kind], bring = by === 'keys' ? (kind === 'crane' ? 'H' : '?') : '?';
-    if (up) el.innerHTML = `<h4>${p.top}</h4>${p.draw(k)}<p>${p.foot}</p><i>${by === 'keys' ? `<b>${bring}</b> ` : ''}FOLD IT UP</i>`; else strip.innerHTML = `${p.strip(k)}<b class="q">${bring}</b>`;
+    if (up) el.innerHTML = `<h4>${kind === 'crane' && !jobs.J.on ? 'THE BALL. HOW IT WORKS' : p.top}</h4>${p.draw(k)}<p>${p.foot}</p><i>${by === 'keys' ? `<b>${bring}</b> ` : ''}FOLD IT UP</i>`; else strip.innerHTML = `${p.strip(k)}<b class="q">${bring}</b>`;
   }
   const toggle = () => { if (!kind) return false; open[kind] = !open[kind]; paint(); return true; };
   for (const q of [el, strip]) q.addEventListener('click', (e) => { toggle(); e.currentTarget.blur(); });

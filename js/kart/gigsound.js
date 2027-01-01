@@ -28,7 +28,7 @@ export function buildGigSound({ T, sound, cam }) {
   };
   return {
     // the plow and the town going back up: townsound.js
-    ...buildTownSound({ ready, spot, hiss, tone, as: asTown, V: () => V(), sound, now: () => ({ ac, out }) }),
+    ...buildTownSound({ T, ready, spot, hiss, tone, as: asTown, V: () => V(), sound, now: () => ({ ac, out }) }),
     // it dances on the dashboard: a small motor against plastic, three times, and two beeps
     pager() { if (!ready()) return; const g = spot(null, 0.42), t = ac.currentTime + 0.02; for (let i = 0; i < 3; i++) { const q = t + i * 0.42; tone(g, q, 0.27, 0.5, 'sawtooth', 148, 142, 0.85); tone(g, q, 0.27, 0.35, 'square', 74, 71, 0.85); for (let k = 0; k < 9; k++) hiss(g, q + k * 0.029, 0.018, 0.28, 'bandpass', 1500 + R() * 900, 1200, 2); } for (const q of [1.34, 1.5]) tone(g, t + q, 0.09, 0.22, 'square', 2349, 2349, 0.8); },
     speak: (secs, at) => voice(secs, { at }), shout: (secs, at) => voice(secs, { at, loud: 1 }),

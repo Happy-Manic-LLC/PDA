@@ -13,7 +13,7 @@ import { G } from './garageplan.js';
 import { Z1, Z2 } from './streets.js';
 
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), lerp = (a, b, t) => a + (b - a) * t, sst = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
-const MIST = new THREE.Color('#9fb2bb'), HIGH = new THREE.Color('#b4bfca'), SUNK = new THREE.Color('#c9d2da'), FAR = new THREE.Color('#aab4bd'), TONE = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>';
+const MIST = new THREE.Color('#9fb2bb'), HIGH = new THREE.Color('#b4bfca'), SUNK = new THREE.Color('#c9d2da'), FAR = new THREE.Color('#aab4bd'), SLATE = new THREE.Color('#7f93ad'), TONE = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>';
 export const covered = (x, z, L) => (x > G.x0 && x < G.x1 && z > G.z0 && z < G.z1) || (L && x > L.x0 && x < L.x1 && z > L.z0 && z < L.z1);
 
 export function buildWeatherView(scene, { W, phone, sky, d, clods, on }) {
@@ -25,7 +25,7 @@ export function buildWeatherView(scene, { W, phone, sky, d, clods, on }) {
   function untint(L) { if (!was.on) return; was.on = false; scene.fog.color.copy(was.fog); L.sky2.color.copy(was.sky2); L.sun.color.copy(was.sun); L.far.color.copy(was.far); }
   function tint(L, area) {
     sky.U.uGrey.value.set(R.grey, R.dim); if (!(R.grey > 0.001 || R.dim > 0.001 || R.fall > 0.001)) return; const q = area === 'tunnel' ? 0.15 : 1, g = R.grey * q, k = R.dim * q, f = R.fall * q; was.on = true; was.fog.copy(scene.fog.color); was.sky2.copy(L.sky2.color); was.sun.copy(L.sun.color); was.far.copy(L.far.color);
-    scene.fog.color.lerp(hue.copy(MIST).multiplyScalar(1.04 - 0.34 * R.dim), g * 0.82); L.sky2.color.lerp(HIGH, g * 0.45); L.sun.color.lerp(SUNK, g * 0.8); L.far.color.lerp(FAR, g * 0.8); L.sun.intensity *= 1 - 0.92 * k; L.sky2.intensity *= 1 + 0.12 * k; scene.fog.near *= 1 - 0.14 * f; sky.U.uHaze.value.copy(scene.fog.color);
+    scene.fog.color.lerp(hue.copy(MIST).multiplyScalar(1.04 - 0.34 * R.dim), g * 0.82); L.sky2.color.lerp(HIGH, g * 0.45); L.sun.color.lerp(SUNK, g * 0.8); L.far.color.lerp(FAR, g * 0.8); L.sun.intensity *= 1 - 0.92 * k; L.sky2.intensity *= 1 + 0.12 * k; scene.fog.near *= 1 - 0.14 * f; if (R.dark > 0) { const n = R.dark * q; L.sky2.color.lerp(SLATE, n * 0.55); scene.fog.color.lerp(SLATE, n * 0.3); L.sky2.intensity *= 1 - 0.30 * n; L.sun.intensity *= 1 - 0.35 * n; } sky.U.uHaze.value.copy(scene.fog.color);
   }
 
   // ---------------------------------------------------------------- where the puddles are: looked for once, a little each frame, the first time it gets wet
