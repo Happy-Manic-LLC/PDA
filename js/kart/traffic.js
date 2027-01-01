@@ -86,6 +86,7 @@ export function buildTraffic({ T, d, junk, phone, others, on }) {
     if (t.swing !== 0 && t.stuck > 4 && !(t.rev > 0)) { t.rev = 1.7; t.stuck = 2; if (++t.tries > 4) { t.tries = 0; t.swing = 0; } } t.rev = Math.max(0, (t.rev || 0) - dt);
     if (t.back > 0) { t.v += clamp(min - t.v, -11 * dt, 11 * dt); } else if (t.rev > 0) { t.v += clamp((min ? -2.4 : 0) - t.v, -5 * dt, 5 * dt); } else { const most = stop < 1e8 ? Math.sqrt(Math.max(0, 2 * 4.6 * Math.max(0, stop))) : to, v = Math.min(to, most); t.v += clamp(v - t.v, -13 * dt, 2.6 * dt); if (t.v < 0 && v >= 0) t.v = Math.min(v, t.v + 9 * dt); if (stop < 0.3 && t.v < 1.5) t.v = Math.max(0, t.v - 9 * dt); }
     // stood there: the horn, and after a bit of that, round it
+    if (why?.who?.film) t.stuck = 0;          // (they are filming: it waits, and says nothing)
     if (Math.abs(t.v) < 0.4 && why) { t.stuck += dt; if (t.stuck > 0.9) honk(c, t.stuck > 5 ? 1.1 : 0.35); } else if (t.v > 1) t.stuck = Math.max(0, t.stuck - dt * 3); else if (why) t.stuck += dt;
     if (mad && A.gap < 5 && t.v > 3) honk(c, 0.5);
     if (t.swing === 0 && t.stuck > 3.2 && why && !(why.c && why.c.drive)) { for (const o of open ? [-3.3, 1.7, -4.6] : [3, -3.7, -6.6, 1.7]) if (ahead(c, o, 11).gap > 10) { t.swing = o; t.tries = 0; t.round = t.s + 13 + (why.c?.S.HL || 2); break; } }

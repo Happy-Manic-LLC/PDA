@@ -1,20 +1,21 @@
 // Go-kart test: what goes on in our garage in I MUST MONSTER TRUCK! (its walls are garage.js, its size garageplan.js).
 // The truck you are not in stands in its bay. The hole you made in the door has a tarp over it, which gets out of your way and comes back
 // down behind you, until a tornado wants it. By the door there is a board with a key for each. Drive in, stop, and you get out of one and
-// into the other: the one you left is washed and mended, and so is the one you take. In PLEASE DRINK AGAIN none of this is here.
+// into the other: the one you left is washed and mended, and so is the one you take. The bow off the door is bow.js's. In PLEASE DRINK AGAIN none of this is here.
 import * as THREE from 'three';
 import { DOOR0, DOOR1, G, roofAt, room } from './garageplan.js';
 import { LAMPS, LY } from './garage.js';
 import { garageWall, keyBoard, keyTag, tarpPaint } from './lettering.js';
 import { Parts, canvasTex } from './mesh.js';
-import { makeBow } from './reveal.js';
+import { buildBow } from './bow.js';
+import { poster } from './immt.js';
 import { game, truckOpened } from './store.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), Z1 = G.z1 + 0.46, NX = 13, NY = 11, TW = 6.9, TH = 5.75, HOOK = { x: 15.08, y: 1.86, z: G.z1 + 0.13 };          // HOOK = the middle of the key board
 const paint = (c, srgb = true) => { const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 
 export function buildGarageLife(scene, { d, o, mat, houses, view, fx, sound, phone, heightAt, rigs, park, air, both, on }) {
-  const s = { look: '', tarp: 'none', still: 0, done: false, away: 0, dip: 0, swapT: 0, near: false, worn: null, sulk: [], keys: false, pick: -1, blow: 0 }, root = new THREE.Group(); root.visible = false; scene.add(root);
+  const s = { look: '', tarp: 'none', still: 0, done: false, away: 0, dip: 0, swapT: 0, near: false, sulk: [], keys: false, pick: -1, blow: 0 }, root = new THREE.Group(); root.visible = false; scene.add(root);
   // the building knocked about: the camera can see through what is not there
   room.gone = (x, y, z) => !!(o.gone || o.falling) || o.bays.some((b) => b.open && Math.abs(b.x - x) < b.half + 0.5 && Math.abs(b.z - z) < b.half + 0.5 && y < G.H);
 
@@ -24,6 +25,8 @@ export function buildGarageLife(scene, { d, o, mat, houses, view, fx, sound, pho
     const zb = G.z0 + 0.2, xw = G.x0 + 0.14, xe = G.x1 - 0.3; put(0, 7.0, 4.9, zb, 1.7, 2.27, 'back', 0.03); put(1, 9.25, 5.15, zb, 1.8, 2.4, 'back', -0.02); put(2, 12.2, 5.05, zb, 1.7, 2.27, 'back', 0.02); put(3, 14.4, 4.85, zb, 1.6, 2.13, 'back', -0.05);
     put(5, xw, 5.0, 9.6, 1.9, 2.53, 'west', 0.02); put(4, xw, 4.8, 13.2, 1.8, 2.4, 'west', -0.04); put(6, xe, 4.0, 8.3, 0.75, 1.0, 'east', 0.09); put(6, 15.63, 1.36, 7.35, 0.3, 0.4, 'up', 1.75);
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: paint(garageWall()) })); m.receiveShadow = true; inside.add(m); }
+  // and one that is bigger than all of them: what this is called, in case anybody forgets
+  { const m = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 2.55), new THREE.MeshLambertMaterial({ map: poster() })); m.position.set(G.x1 - 0.29, 5.15, 12.1); m.rotation.set(0, -Math.PI / 2, 0.025, 'YXZ'); m.receiveShadow = true; inside.add(m); }
   // the work lights: the bulbs, and the light under them on the floor
   { const bulb = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 10, 8), new THREE.MeshBasicMaterial({ color: '#fff2c0', fog: false }), LAMPS.length), pool = new THREE.InstancedMesh(new THREE.PlaneGeometry(6.4, 6.4).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: canvasTex(64, 64, (g) => { const q = g.createRadialGradient(32, 32, 2, 32, 32, 32); q.addColorStop(0, 'rgba(255,226,150,.5)'); q.addColorStop(0.5, 'rgba(255,205,120,.2)'); q.addColorStop(1, 'rgba(255,190,100,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); }), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), LAMPS.length), M = new THREE.Matrix4(); LAMPS.forEach(([x, z], i) => { bulb.setMatrixAt(i, M.makeTranslation(x, LY - 0.02, z)); pool.setMatrixAt(i, M.makeTranslation(x, 0.075 + i * 0.002, z)); }); inside.add(bulb, pool); s.lamps = [bulb, pool]; }
 
@@ -67,16 +70,10 @@ export function buildGarageLife(scene, { d, o, mat, houses, view, fx, sound, pho
   function home(v) { const p = parked[v] ||= park(v, G.BAYS[v]); p.pose(); s.sulk = s.sulk.filter((q) => q !== v).concat(v); }
   function hits(x, z, r, out) { if (s.look !== 'truck' || x < G.x0 - 2 || x > G.x1 + 2 || z > G.z1 || z < G.z0 - 2) return; for (const v of ['flip', 'shaken']) { if (!sulks(v)) continue; const b = G.BAYS[v], ex = x - b.x, ez = z - b.z, W = 1.9, L = 3.1, px = clamp(ex, -W, W), pz = clamp(ez, -L, L), qx = ex - px, qz = ez - pz, l = Math.hypot(qx, qz); if (l >= r) continue; if (l > 1e-4) out.push({ nx: qx / l, nz: qz / l, depth: r - l, kind: 'metal' }); else { const a = W - Math.abs(ex), c = L - Math.abs(ez); if (a < c) out.push({ nx: Math.sign(ex) || 1, nz: 0, depth: a + r, kind: 'metal' }); else out.push({ nx: 0, nz: Math.sign(ez) || 1, depth: c + r, kind: 'metal' }); } } }
 
-  // ---------------------------------------------------------------- the bow, once it has come out through the door on the front of the truck
-  const bow = makeBow(mat); bow.visible = false; scene.add(bow); bow.traverse((m) => { m.castShadow = true; }); const V = new THREE.Vector3(), Qt = new THREE.Quaternion(), Q2 = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.82, 0.22, 0.16));
-  // (k = how far from the door to the truck it has got: 1 = it is staying)
-  function wear(v, k = 1) { s.worn = v; s.wornK = k; } function bowOn(dt) {
-    const v = s.worn, r = v && rigs[v]?.group; bow.visible = !!r && on.vehicle() === v && s.look === 'truck' && !(view.c.mode === 'C' && !view.c.fixed && !view.c.show); if (!bow.visible) return; r.updateMatrixWorld(true); rigs[v].point('engine', V); r.getWorldQuaternion(Qt); s.wob = (s.wob || 0) + dt; const k = s.wornK, e = k * k * (3 - 2 * k); if (k >= 1) { const j = 1 + 0.03 * Math.sin(s.wob * 17) * Math.min(1, d.speed / 12); bow.position.copy(V).addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(Qt), 0.3); bow.quaternion.copy(Qt).multiply(Q2); bow.scale.setScalar(1.12 * j); return; }
-    bow.position.set(G.DX + (V.x - G.DX) * e, G.DH / 2 + (V.y + 0.3 - G.DH / 2) * e + 3.1 * Math.sin(Math.PI * k), G.z1 + 0.4 + (V.z - G.z1 - 0.4) * e); bow.quaternion.setFromEuler(new THREE.Euler(-0.82 * k - 6.283 * e, 0.22 * k + 0.7 * Math.sin(Math.PI * k), 0.16 * k)); bow.scale.setScalar(2.05 + (1.12 - 2.05) * e);
-  }
+  const bow = buildBow(scene, { d, fx, sound, phone, heightAt, air, both, rigs, view });
 
   // ---------------------------------------------------------------- which game's garage it is, and the state of the door
-  function look(id) { s.look = id; o.as = id; const broken = id === 'truck' && truckOpened(); o.state = broken ? 'broken' : 'whole'; houses.dress(o); root.visible = id === 'truck'; if (broken) { hangUp(); } else { s.tarp = 'none'; cloth.visible = false; } s.sulk = []; s.done = false; s.still = 0; if (id !== 'truck') { s.worn = null; for (const v of ['flip', 'shaken']) if (on.vehicle() !== v && rigs[v].group) rigs[v].group.visible = false; } }
+  function look(id) { s.look = id; o.as = id; const broken = id === 'truck' && truckOpened(); o.state = broken ? 'broken' : 'whole'; houses.dress(o); root.visible = id === 'truck'; if (broken) { hangUp(); } else { s.tarp = 'none'; cloth.visible = false; } s.sulk = []; s.done = false; s.still = 0; bow.none(); if (id !== 'truck') { for (const v of ['flip', 'shaken']) if (on.vehicle() !== v && rigs[v].group) rigs[v].group.visible = false; } }
   // through the door. (The bits of it fly, the frame is bent, and what is left of it stays)
   function smash(v = 10) {
     o.state = 'broken'; houses.dress(o); const R = Math.random; houses.let2(o, (p) => p.when === 'burst', (p) => { const x = p.cx - G.DX, y = p.cy; return [x * (1.6 + R() * 2.2) + (R() - 0.5) * 3, 1.5 + R() * 4 + Math.max(0, y - 2.2) * (0.6 + R()), v * (0.75 + R() * 0.85) * (1.15 - Math.abs(x) * 0.14), 5 + R() * 8]; }); o.hurt = true;
@@ -87,7 +84,7 @@ export function buildGarageLife(scene, { d, o, mat, houses, view, fx, sound, pho
   const other = () => (on.vehicle() === 'shaken' ? 'flip' : 'shaken'), inBay = () => d.x > G.PARK.x0 && d.x < G.PARK.x1 && d.z > G.PARK.z0 && d.z < G.PARK.z1;
   function change() { if (s.swapT) return; s.swapT = 0.0001; s.told = true; sound.sfx?.play?.('truck_shutdown', { volume: 0.6 }); on.closing(); }
   function parking(dt, live) {
-    if (s.swapT) { const was = s.swapT; s.swapT += dt; dip.style.opacity = s.swapT < 0.35 ? s.swapT / 0.35 : s.swapT < 1.0 ? 1 : Math.max(0, 1 - (s.swapT - 1.0) / 0.4); if (was < 0.6 && s.swapT >= 0.6) { const v = other(), p = { x: d.x, z: d.z, yaw: d.yaw, speed: 0 }, old = on.vehicle(); on.swap(v, p); if (parked[old]) home(old); s.worn = null; } if (s.swapT > 1.4) { s.swapT = 0; dip.style.opacity = 0; } return; }
+    if (s.swapT) { const was = s.swapT; s.swapT += dt; dip.style.opacity = s.swapT < 0.35 ? s.swapT / 0.35 : s.swapT < 1.0 ? 1 : Math.max(0, 1 - (s.swapT - 1.0) / 0.4); if (was < 0.6 && s.swapT >= 0.6) { const v = other(), p = { x: d.x, z: d.z, yaw: d.yaw, speed: 0 }, old = on.vehicle(); on.swap(v, p); if (parked[old]) home(old); } if (s.swapT > 1.4) { s.swapT = 0; dip.style.opacity = 0; } return; }
     if (!live || o.falling) { s.still = 0; return; } const here = inBay(); if (!here) { s.done = false; s.still = 0; return; } if (s.done) return; s.still = d.speed < 0.5 && !d.air && Math.cos(d.roll || 0) > 0.7 ? s.still + dt : 0; if (s.still > 1.15) { s.done = true; change(); }
   }
   // (the horn, once you have parked: the other one again)
@@ -95,11 +92,11 @@ export function buildGarageLife(scene, { d, o, mat, houses, view, fx, sound, pho
 
   const cam = new THREE.Vector3();
   function update(dt, live) {
-    if (s.look !== 'truck') return; cam.copy(view.cam.position); const l = Math.hypot(cam.x - G.DX, cam.z - G.z1), near = l < (phone ? 75 : 130); s.near = near; root.visible = near; const within = l < 45; inside.visible = near; for (const m of s.lamps) m.visible = within && !o.gone && !o.falling; { const b = o.bays[o.runs[0].bays.length]; board.visible = !b?.open && !o.gone; } inside.visible = near && !o.gone;
+    if (s.look !== 'truck') return; bow.update(dt); cam.copy(view.cam.position); const l = Math.hypot(cam.x - G.DX, cam.z - G.z1), near = l < (phone ? 75 : 130); s.near = near; root.visible = near; const within = l < 45; inside.visible = near; for (const m of s.lamps) m.visible = within && !o.gone && !o.falling; { const b = o.bays[o.runs[0].bays.length]; board.visible = !b?.open && !o.gone; } inside.visible = near && !o.gone;
     for (const v of ['flip', 'shaken']) if (parked[v] && on.vehicle() !== v) rigs[v].group.visible = near && (l < 60 || !phone);
     // the keys: the one for the truck you are in is not there
     keys.forEach((k, i) => { k.g.visible = s.keys || on.vehicle() !== k.who || !truckOpened(); const want = s.keys && s.pick === i ? 1 : 0; k.up += (want - k.up) * Math.min(1, dt * 10); k.v += (-60 * k.w - 3.2 * k.v) * dt; k.w += k.v * dt; if (want && Math.random() < dt * 2) k.v += (Math.random() - 0.5) * 1.6; k.g.rotation.z = k.w; k.g.position.z = 0.09 + 0.12 * k.up; k.g.scale.setScalar(1 + 0.14 * k.up); });
-    bowOn(dt); parking(dt, live);
+    parking(dt, live);
     if (s.tarp === 'none') return; const S = on.storm?.(); if (s.tarp === 'up' && (o.gone || o.falling || o.torn > 3 || (S && Math.hypot(S.x - G.DX, S.z - G.z1) < S.r * 1.25 + 7))) { s.tarp = 'off'; pins.clear(); sound.cloth?.(); }
     if (s.tarp === 'off' && (s.blow += dt) > 14) { cloth.visible = false; s.tarp = 'gone'; } if (s.tarp === 'gone') return; cloth.visible = near; if (!near || l > 90) return; if (s.tape > 0 && (s.tape -= dt) <= 0 && Math.abs(d.z - Z1) > 6) { for (const [i, j] of [[0, 5], [12, 6]]) if (!pins.has(at(i, j))) pins.set(at(i, j), [G.DX - TW / 2 + i * dx, G.DH + 0.22 - j * dy - 0.035 * i, G.z1 + 0.3, 1]); }
     owed = Math.min(0.05, owed + dt); const h = 1 / 60; let n = 0; while (owed >= h) { owed -= h; step(h, both()); n++; } if (n) drawn();
@@ -108,5 +105,5 @@ export function buildGarageLife(scene, { d, o, mat, houses, view, fx, sound, pho
   }
   // REBUILD: the building is houses.js's business. The tarp is hung up again
   function restore(where) { if (s.look !== 'truck' || (where && !where(G.DX, G.z1))) return 0; if (o.state === 'broken' && s.tarp !== 'none') hangUp(); return 0; }
-  return { s, o, look, smash, wear, home, hits, honk, update, restore, hangUp, board, keys, HOOK, parked, sulks, change, roofAt, doors: [DOOR0, DOOR1], get tarp() { return s.tarp; } };
+  return { s, o, look, smash, bow, home, hits, honk, update, restore, hangUp, board, keys, HOOK, parked, sulks, change, roofAt, doors: [DOOR0, DOOR1], get tarp() { return s.tarp; } };
 }

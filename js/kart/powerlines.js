@@ -27,7 +27,7 @@ function survey() {
   line('county road', loop, 33, [6.6, -6.6], true);
   line('service road', road.service.p.map((p) => ({ ...p })), 24, [5.4, -5.4]);
   const street = (z, x0, x1) => Array.from({ length: x1 - x0 }, (_, i) => ({ x: x0 + i, z, tx: 1, tz: 0, s: i }));
-  line('main street', street(Z1, -150, 151), 31, [HW + 1.3, HW + 2.9]); line('back street', street(Z2, -150, 151), 31, [HW + 3.0, -HW - 1.3]);
+  line('main street', street(Z1, -150, 151), 31, [HW + 1.3, HW + 2.9]); line('back street', street(Z2, -150, 151), 31, [-HW - 1.3, -HW - 3.0]);          // (on the far side: across from it MOSTLY GONE needs the air)
   return lines;
 }
 

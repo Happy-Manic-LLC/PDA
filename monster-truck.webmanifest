@@ -1,0 +1,17 @@
+{
+  "name": "I MUST MONSTER TRUCK!",
+  "short_name": "Monster Truck",
+  "description": "A truck. A garage door. You were not going to open it.",
+  "id": "./monster-truck.html",
+  "start_url": "./go-kart-test.html?game=truck",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#17130c",
+  "theme_color": "#2a1a0e",
+  "icons": [
+    { "src": "assets/img/immt/immt-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/img/immt/immt-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

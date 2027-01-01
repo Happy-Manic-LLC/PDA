@@ -80,11 +80,11 @@ export function buildTornado(scene, { T, d, cfg, phone, renderer, fx, view, soun
   // ---------------------------------------------------------------- before the driving: what the wind does to whoever is out in it. true = it has you
   function before(dt, live, inp, others) {
     storm.update(dt, live); buttons(live); if (!storm.on) return false; for (const o of others) if (o !== d) storm.shove(o, dt); if (!live) { if (S.hold) { S.hold = null; view.c.show = null; } return false; }
-    if (anchor.s.on) return false; if (storm.lifts(d) && !view.c.show && !view.c.fixed) storm.grab(); if (S.hold) { Object.assign(inp, { steer: 0, gas: 0, brake: 0, turbo: false, hand: false }); return storm.ride(dt, landed); } storm.shove(d, dt); return false;
+    if (anchor.s.on || api.crane?.up()) return false; if (storm.lifts(d) && !view.c.show && !view.c.fixed) storm.grab(); if (S.hold) { Object.assign(inp, { steer: 0, gas: 0, brake: 0, turbo: false, hand: false }); return storm.ride(dt, landed); } storm.shove(d, dt); return false;
   }
   // HITCH and ANCHOR: there when they would do something. (Without a storm the anchors wait a moment, so that every red light is not a button)
   function buttons(live) {
-    clock.still = d.big && !d.tank && d.speed < 1.4 && live ? (clock.still || 0) + 1 : 0; const h = live && !S.hold && !clean.live && (probe.s.can || probe.carrying) ? (probe.carrying ? 'UNHITCH' : 'HITCH') : '', a = !live || S.hold || view.c.show || d.tank || !d.big ? '' : anchor.s.on ? 'LET GO' : anchor.s.can && clock.still > (storm.on ? 20 : 90) ? 'ANCHOR' : '';
+    clock.still = d.big && !d.tank && d.speed < 1.4 && live ? (clock.still || 0) + 1 : 0; const h = live && !S.hold && !clean.live && (probe.s.can || probe.carrying) ? (probe.carrying ? 'UNHITCH' : 'HITCH') : '', cr = api.crane ? api.crane.label() : null, a = !live || S.hold || view.c.show || d.tank || !d.big ? '' : cr !== null && !anchor.s.on ? cr : anchor.s.on ? 'LET GO' : anchor.s.can && clock.still > (storm.on ? 20 : 90) ? 'ANCHOR' : '';
     for (const [id, t, q] of [['bHitch', h, 'h'], ['bAnchor', a, 'a']]) if (clock[q] !== t) { clock[q] = t; const e = $(id); e.hidden = !t; if (t) e.firstChild.data = t; }
   }
   function landed(p) { put(p); view.back(); sound.land(9, d.surf); sound.crash('car', 0.8); fx.burst(d.x, d.y, d.z, W.surfAt(d.x, d.z), 12); kick(8); rumble(1, 420); ui.shout(...any(words.landed, ['RETURNED TO SENDER', 'ON ITS WHEELS, TOO'])); run().on.storm('landed'); }

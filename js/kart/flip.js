@@ -52,7 +52,7 @@ export function buildFlip(renderer, { T, phone = false, group = new THREE.Group(
   const glass = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), fire = buildFire(phone);
 
   // ---------------------------------------------------------------- the bones
-  const bones = [], B = {}, bone = (name, parent) => { const b = new THREE.Bone(); b.name = name; parent.add(b); B[name] = bones.length; bones.push(b); return b; };
+  let shook = false; const bones = [], B = {}, bone = (name, parent) => { const b = new THREE.Bone(); b.name = name; parent.add(b); B[name] = bones.length; bones.push(b); return b; };
   bone('body', sprung); const PANELS = ['nose', 'hoodL', 'hoodR', 'fenderFL', 'fenderFR', 'doorL', 'doorR', 'roof', 'bedL', 'bedR', 'bed', 'tailgate', 'engine', ...mir.flatMap((s) => [0, 1].map((i) => `pipe${s > 0 ? 'L' : 'R'}${i}`))]; for (const n of PANELS) bone(n, sprung); for (const n of MOVES.slice(1)) bone(n, bones[B.engine]); const M8 = Object.fromEntries(MOVES.map((n) => [n, bones[B[n]]])), motor = runs(); let strap = null;
   const axles = ['axleF', 'axleR'].map((n) => bone(n, group)), pivots = [0, 1, 2, 3].map((i) => { const p = new THREE.Group(); axles[i >> 1].add(p); return p; }), rods = [];          // (rods: whatever stretches between an axle and the frame)
   for (let k = 0; k < 2; k++) { for (const s of mir) { for (const q of [0, 1]) rods.push({ kind: 'shock', axle: k, s, q, parts: [0, 1, 2].map((j) => bone(`shock${k}${s}${q}${j}`, group)) }); for (const q of [0, 1]) rods.push({ kind: 'link', axle: k, s, q, parts: [bone(`link${k}${s}${q}`, group)] }); } rods.push({ kind: 'shaft', axle: k, s: 0, q: 0, parts: [bone(`shaft${k}`, group), bone(`shaftB${k}`, group)] }); }
@@ -167,6 +167,7 @@ export function buildFlip(renderer, { T, phone = false, group = new THREE.Group(
     update(d, dt, tb = null, running = true) {
       const live = Math.min(dt, 0.1); time += live; mud.set(d.mud || 0); uGlow.value += (want - uGlow.value) * ease(3, live); const buzz = (running ? 0.0045 + 0.004 * (d.revs || 0) : 0) + (tb ? tb.near * 0.012 : 0); sway(d, live);
       group.position.set(d.x, d.y, d.z); group.rotation.set(-d.pitch, d.yaw, d.roll, 'YXZ'); pose(d, live); sprung.position.y += Math.sin(time * 67) * buzz; sprung.rotation.z += Math.sin(time * 53) * buzz * 0.5; motor.update(M8, strap, d, live, running); group.updateMatrixWorld(true); press(d);
+      { const k = (d.shiver || 0) * 0.055; if (k > 1e-4 || time < 0) shook = true; if (shook) { for (let i = 0; i < 4; i++) tips[i].bone.rotation.set(Math.sin(time * (71 + i * 7)) * k, 0, Math.sin(time * (83 - i * 5) + i) * k); if (k <= 1e-4) shook = false; } }
       for (let i = 0; i < 4; i++) { const t = tips[i], U = fire.U; a.copy(t.tip); t.bone.localToWorld(a); group.worldToLocal(a); U.uTip.value[i].copy(a); U.uDir.value[i].copy(t.dir).applyQuaternion(sprung.quaternion); U.uCut.value[i].copy(t.cut).applyQuaternion(sprung.quaternion); }
       const k = 1 / 26, vf = (d.vx || 0) * Math.sin(d.yaw) + (d.vz || 0) * Math.cos(d.yaw), vl = (d.vx || 0) * Math.cos(d.yaw) - (d.vz || 0) * Math.sin(d.yaw); if (fire.update(d, live, running, tb ? tb.boost : 0, F().pipes, F().pipes.thick / 2 * D, -vf * k, -vl * k, d.air ? 0 : d.w || 0)) on.floored?.();
     },

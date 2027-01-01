@@ -3,11 +3,13 @@
 // groups: [{ name, note: () => why none of it can be picked just now, or nothing, items: [{ id, key, label, name(), go(), show(), here(), off() }] }]
 //   stay = the paper stays out when you pick it (a switch you may want to press twice)
 //   here = you are there, or in it, already; off = it is switched off (a toggle); show = whether it is on the paper at all
-export function buildMenu({ button, groups, can }) {
+// head = a picture for the top of it, and when it is there: { el, show() }
+export function buildMenu({ button, groups, can, head }) {
   const el = document.createElement('div'); el.id = 'menu'; el.setAttribute('role', 'menu'); el.hidden = true; button.setAttribute('aria-expanded', 'false'); button.setAttribute('aria-haspopup', 'menu');
   // torn off a pad: the bottom edge is not straight, and never was
   const torn = []; for (let i = 0; i <= 26; i++) torn.push(`${(100 - i / 26 * 100).toFixed(1)}% calc(100% - ${((i % 2 ? 1 : 6) + Math.random() * 5).toFixed(1)}px)`);
   const paper = document.createElement('div'), list = document.createElement('div'); paper.className = 'tag'; list.className = 'in'; paper.style.clipPath = `polygon(0 0, 100% 0, ${torn.join(', ')})`; paper.append(list); el.append(paper); document.body.append(el);
+  if (head) { head.el.classList.add('head'); list.append(head.el); }
   const all = [], heads = [];
   for (const g of groups) {
     const box = document.createElement('section'), h = document.createElement('h3'), note = document.createElement('em'), grid = document.createElement('div'); h.textContent = g.name; h.append(note); box.append(h, grid); list.append(box); heads.push({ g, box, note });
@@ -17,6 +19,7 @@ export function buildMenu({ button, groups, can }) {
     }
   }
   function fresh() {
+    if (head) head.el.hidden = !head.show();
     for (const { g, note } of heads) { const n = g.note?.() || ''; if (note.textContent !== n) note.textContent = n; g.shut = !!n; }
     for (const { it, b, t, g } of all) { const n = it.name?.() ?? it.label, here = !!it.here?.(); if (t.textContent !== n) t.textContent = n; b.hidden = it.show ? !it.show() : false; b.disabled = here || g.shut || !!it.no?.(); b.classList.toggle('here', here); b.classList.toggle('off', !!it.off?.()); }
     for (const { box } of heads) box.hidden = ![...box.querySelectorAll('button')].some((b) => !b.hidden);

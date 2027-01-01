@@ -2,7 +2,8 @@
 // bladder tube, the checklist, the combo in big type, the way home, and the results. No rules here: run.js has those.
 import { linerCanvas } from '../cap.js';
 import { drawTop } from './caps.js';
-import { sodaTitle, truckTitle } from './lettering.js';
+import { logoImg } from './immt.js';
+import { sodaTitle } from './lettering.js';
 
 const $ = (id) => document.getElementById(id), fmt = (n) => Math.round(n).toLocaleString('en-US'), clock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 const BOTTLE = (c, label = '#edcea2') => `<svg viewBox="0 0 40 120" class="btl"><path class="gl" d="M15 4h10v22c0 10 11 14 11 32v52q0 6-6 6H10q-6 0-6-6V58c0-18 11-22 11-32z"/><path class="lq" d="M15.500 22h9v6c1 9 10 14 10 31v50q0 5-5 5H10.500q-5 0-5-5V59c0-17 9-22 10-31z" fill="${c}"/><path d="M4 66h32v28H4z" fill="${label}"/><path d="M4 70h32M4 90h32" stroke="#b5121b" stroke-width="2.500"/><path d="M10 60v44" stroke="rgba(255,255,255,.45)" stroke-width="3" stroke-linecap="round"/><path d="M13 1h14v7H13z" fill="#c9a24a"/></svg>`;
@@ -39,9 +40,9 @@ export function buildView({ caps, sound, act }) {
 
   return {
     clear, press,
-    // which of the two games: two painted signs in front of the garage (lettering.js), the one you were in last time lit up
+    // which of the two games: a painted sign (lettering.js) and a cut-out on posts (immt.js) in front of the garage, the one you were in last time lit up
     pick({ last, ever, words = {} }) {
-      const G = [['soda', 'PLEASE DRINK AGAIN', sodaTitle], ['truck', 'I MUST MONSTER TRUCK!', truckTitle]], n = last === 'truck' ? 1 : 0;
+      const G = [['soda', 'PLEASE DRINK AGAIN', sodaTitle], ['truck', 'I MUST MONSTER TRUCK!', () => logoImg()]], n = last === 'truck' ? 1 : 0;
       show(`<div class="two"><p>${words.ask || 'WHAT IS IT GOING TO BE?'}</p>${G.map(([id, name], i) => `<button data-act="${i + 1}" data-pick class="${id}${i === n ? ' sel' : ''}" aria-label="${name}"><u></u><u></u>${ever && id === last ? `<i>${words.last || 'LAST TIME'}</i>` : ''}</button>`).join('')}</div>`, 'choose', { 1: () => act.play('soda'), 2: () => act.play('truck') });
       G.forEach(([id, , draw]) => { const b = root.querySelector(`button.${id}`), c = signs[id] ||= draw(innerWidth * (devicePixelRatio || 1) > 1700 ? 1200 : 900); b.prepend(c); }); over(n); let t = 0; moved = (i) => { clearTimeout(t); t = later(() => act.look(G[i][0]), 160); };
     },

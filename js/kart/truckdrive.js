@@ -145,7 +145,8 @@ export function createTruck(T, world, on, s, K = CAP) {
     // (off the ground it turns round its own weight, not round the point it stands on)
     const loft = !s.noFlip && (s.airTime > 0.02 || s.over > 0); if (loft) cog(c0); s.y += s.vy * dt; s.pitch += s.pv * dt; s.roll += s.rv * dt;
     if (loft) { cog(c1); s.x += c0.x - c1.x; s.y += c0.y - c1.y; s.z += c0.z - c1.z; if (s.airTime > 0.02) { s.spinP += s.pv * dt; s.spinR += s.rv * dt; } } hubs(); const upright = dirY > 0.32 || s.noFlip; fx = Math.sin(s.yaw); fz = Math.cos(s.yaw);
-    const k = 64 / (Math.max(0.2, C.softness) * Math.sqrt(W)), c = 2 * C.damping * Math.sqrt(k), up = K.loose ? C.bump : 0.5 * C.travel, down = Math.min(K.loose ? C.droop : 0.62 * C.travel, G / k * 1.5), was = feet; let az = -G, ap = 0, ar = 0, n = 0, bottom = 0, lift = 0, onIt = 0, jolt = 0;
+    const k = 64 / (Math.max(0.2, C.softness) * Math.sqrt(W)), c = 2 * C.damping * Math.sqrt(k), up = K.loose ? C.bump : 0.5 * C.travel, down = Math.min(s.tight || 9, K.loose ? C.droop : 0.62 * C.travel, G / k * 1.5), was = feet;          // (tight: the legs of the crane are out, crane.js)
+    let az = -G, ap = 0, ar = 0, n = 0, bottom = 0, lift = 0, onIt = 0, jolt = 0;
     W4.forEach((q, i) => {
       const [lx, lz] = POS[i], g = under(q, fx, fz, i), old = q.g; q.g = Math.min(g, Math.max(old, q.y + q.trav * dirY - 0.02) + (q.on ? 2.6 + 0.45 * Math.abs(s.vf) : q.car ? 2.8 + 0.12 * Math.abs(s.vf) : 11) * dt); if (g < q.g) q.g = g; q.wall = q.car ? g - q.g : 0;
       const comp = (q.g - q.y) / Math.max(0.5, dirY); q.hit = upright && comp > -down; q.surf = world.surfAt(q.x, q.z);
@@ -153,7 +154,7 @@ export function createTruck(T, world, on, s, K = CAP) {
         const cv = clamp((comp - q.comp) / dt, -9, 9); q.cv += (cv - q.cv) * ease(110, dt); let F = G + k * comp + c * q.cv; const over = comp - up;
         if (over > 0) { F += 700 * over + 16 * Math.max(0, q.cv); bottom = Math.max(bottom, q.cv); if (over > 0.16) lift = Math.max(lift, over - 0.16); }
         F = Math.max(0, F) / 4; q.load += (Math.min(1.6, F * 4 / G) - q.load) * ease(30, dt); if (q.on) { onIt += 0.25; jolt = Math.max(jolt, Math.abs(q.cv)); rb.grind(q.on, q.load, spinning, dt, fx, fz); } az += F; ap += F * lz / K.PITCH2; ar += F * lx / K.ROLL2; n++; q.trav = Math.min(comp, up + 0.16);
-      } else { q.load += (0 - q.load) * ease(30, dt); q.cv = 0; if (K.loose) { const low = Math.max(-C.droop * (was ? 1 : 0.68), Math.min(comp, up)); q.trav = upright ? Math.max(low, q.trav + (low - q.trav) * ease(11, dt)) : q.trav + (-C.droop * 0.5 - q.trav) * ease(6, dt); } else q.trav += (-down - q.trav) * ease(9, dt); }          // (K.loose: FLIP TOP's wheel goes on down until it finds something)
+      } else { q.load += (0 - q.load) * ease(30, dt); q.cv = 0; if (K.loose) { const low = Math.max(s.tight ? -s.tight : -C.droop * (was ? 1 : 0.68), Math.min(comp, up)); q.trav = upright ? Math.max(low, q.trav + (low - q.trav) * ease(11, dt)) : q.trav + (-C.droop * 0.5 - q.trav) * ease(6, dt); } else q.trav += (-down - q.trav) * ease(9, dt); }          // (K.loose: FLIP TOP's wheel goes on down until it finds something)
       q.comp = Math.max(comp, -down - 0.02); q.spin += ((q.hit ? (i > 1 || K.real || gas > 0.7 && vf < 5 || q.on ? s.rearSpeed : vf) : s.rearSpeed) - q.spin) * ease(14, dt);
     });
     // the chassis coming to rest on something: it takes the weight off the wheels, and there you sit with them spinning

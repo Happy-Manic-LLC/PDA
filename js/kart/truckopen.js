@@ -1,13 +1,16 @@
 // Go-kart test: how I MUST MONSTER TRUCK! begins. Take a key. Nothing. Then something very large starts up on the other side of the door:
 // the door rattles in its tracks, dust comes off the frame, light comes through every gap there is, the bow trembles. And then the door is
-// not a door any more, and you are on the driveway, and you are driving. About five seconds; a tap, a key or a button goes to the end of it.
+// not a door any more, and you are on the driveway with its bow on your nose. You land, the bow comes off (bow.js), the name of the game slams
+// down in front of you, and when that has dropped out of the way you are driving. About seven seconds; a tap, a key or a button goes to the end.
 // It is played once in each save. (The door, the bow and the light behind it are reveal.js's; what is left of the door is garage.js's.)
 import * as THREE from 'three';
 import { canvasTex } from './mesh.js';
 import { G } from './garageplan.js';
+import { logoImg } from './immt.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), sm = (a, b, v) => { v = clamp((v - a) / (b - a)); return v * v * (3 - 2 * v); }, lerp = (a, b, k) => a + (b - a) * k, R = Math.random;
-const HUSH = 0.95, BUMP = 2.15, SMASH = 3.0, HANDS = 1.15, END = 2.9;          // (in seconds: silence until, it nudges the door, through it; and from there: yours, and over)
+const HUSH = 0.95, BUMP = 2.15, SMASH = 3.0;          // (in seconds: silence until, it nudges the door, through it)
+const WAIT = 0.16, SLAM = 0.13, HOLD = 1.5, DROP = 0.42;          // (and the name, from when it has landed: until it comes, coming, there, and gone. Then it is yours)
 const V0 = 10.4, UP = 2.7;                                                           // how fast it comes out, and how much of that is up
 
 export function buildOpener(scene, { d, view, fx, sound, reveal, life, phone, on }) {
@@ -19,6 +22,15 @@ export function buildOpener(scene, { d, view, fx, sound, reveal, life, phone, on
   const strips = []; for (let k = 0; k <= N; k++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(W, 1), gap); m.position.set(X, k * SH, Z + 0.1); leaks.add(m); strips.push(m); } for (const q of [-1, 1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(H, 1), gap); m.rotation.z = Math.PI / 2; m.position.set(X + q * (W / 2 - 0.01), H / 2, Z + 0.1); leaks.add(m); strips.push(m); }
   { const m = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.5, 9), fan); m.rotation.x = -Math.PI / 2; m.position.set(X, 0.09, Z + 4.6); leaks.add(m); }
   const shot = reveal.parts.shot, play = (name, o) => sound.sfx?.play?.(name, { cooldown: 0, big: true, ...o }), at = { x: X, y: 2, z: Z };
+  // the name: one picture, the dust it knocks up, and nothing you can press by accident
+  const slam = document.createElement('div'), pic = logoImg(); slam.id = 'slam'; slam.hidden = true; const puffs = Array.from({ length: 22 }, (_, i) => { const e = document.createElement('i'), a = i / 22 * 6.283 + R() * 0.25, low = Math.sin(a) > 0 ? 1.25 : 0.7; slam.append(e); return { e, x: Math.cos(a) * 46, y: Math.sin(a) * 40, vx: Math.cos(a) * (16 + R() * 26) * low, vy: Math.sin(a) * (9 + R() * 15) * low - 4, r: 0.7 + R() * 0.8, l: 0.75 + R() * 0.6 }; }); slam.append(pic); document.body.append(slam);
+  function name(q) {
+    const up = q >= 0 && q < SLAM + HOLD + DROP; if (slam.hidden === up) slam.hidden = !up; if (!up) return; const k = clamp(q / SLAM), h = q - SLAM, f = clamp((h - HOLD) / DROP), jolt = h > 0 ? Math.exp(-h * 9) : 0, size = h < 0 ? 3.6 - 2.6 * k * k : 1 + 0.05 * jolt * Math.sin(h * 55);
+    pic.style.transform = `translate(${(Math.sin(h * 83) * 1.1 * jolt + f * 5).toFixed(2)}%, ${(Math.sin(h * 71 + 1) * 1.5 * jolt - 5 * Math.sin(Math.min(1, f * 4) * Math.PI) * (f < 0.25 ? 1 : 0) + 230 * f * f).toFixed(2)}%) rotate(${(-2.4 + (h < 0 ? 7 * (1 - k) : 1.3 * jolt * Math.sin(h * 62)) + 17 * f * f).toFixed(2)}deg) scale(${size.toFixed(3)})`; pic.style.opacity = h < 0 ? 0.25 + 0.75 * k : 1;
+    for (const p of puffs) { const t = h / p.l, go = 1 - Math.exp(-3.2 * Math.max(0, h)); p.e.style.opacity = h < 0 || t > 1 ? 0 : (0.85 * (1 - t) * Math.min(1, h * 30)).toFixed(3); p.e.style.transform = `translate(-50%, -50%) scale(${(p.r * (0.5 + 1.5 * go)).toFixed(3)})`; p.e.style.left = `${(50 + p.x + p.vx * go).toFixed(2)}%`; p.e.style.top = `${(50 + p.y + p.vy * go).toFixed(2)}%`; }
+    if (h >= 0 && !s.rung) { s.rung = true; play('trash_can_lid_bang', { volume: 1.5, rate: 0.55 }); play('metal_02', { volume: 1.3, rate: 0.5 }); play('metal_ping_01', { volume: 0.9, rate: 0.6 }); play('crash_01', { volume: 0.5, rate: 1.3, secs: 0.4 }); sound.v8?.thud(1); view.c.shake = Math.max(view.c.shake, 2.4); on.rumble(0.8, 160); }
+    if (f > 0 && !s.fell) { s.fell = true; play('fence_chain_hit', { volume: 0.5, rate: 0.7, secs: 0.5 }); }
+  }
   let dust = 0, clank = 0, rough = 0, skip = false; const S = reveal.s;
 
   // the board by the door. Held upright there is less room across, so from further back
@@ -41,12 +53,14 @@ export function buildOpener(scene, { d, view, fx, sound, reveal, life, phone, on
     clank -= dt; if (k > 0.05 && clank <= 0) { clank = lerp(0.24, 0.075, k) * (0.7 + R() * 0.6); play(['metal_01', 'metal_02', 'metal_03', 'fence_chain_hit', 'trash_can_lid_bang'][(R() * 5) | 0], { volume: (0.12 + 0.3 * k) * (0.7 + R() * 0.5), rate: 0.7 + R() * 0.7, position: at, secs: 0.35, key: 'door' }); }
     view.c.shake = Math.max(view.c.shake, 0.1 + 0.55 * k * throb); on.rumble(0.15 + 0.4 * k, 60);
   }
+  // once it is out: back and up a bit, so that there is the truck, the bow coming down in front of it, and room over them for the name [x, y, z, lens, how high it looks]
+  const BACK = [X + 1.7, 3.4, 31.6, 57, 3.9], BACK2 = [X + 0.5, 3.9, 33.4, 62, 4.6], back = () => (innerHeight > innerWidth ? BACK2 : BACK), hold = [{ x: X + 10.5, z: 30.1, film: true }, { x: X - 10.5, z: 39.5, film: true }];          // (hold = where the traffic waits while there is a camera in the street)
   function low(t) { const tall = innerHeight > innerWidth, flat = !tall && innerHeight < 500, k = sm(0, SMASH, t); shot(X + (tall ? 0.4 : 1.7), lerp(1.15, 0.85, k), lerp(tall ? 35 : 31.5, tall ? 33 : 28.6, k), X, tall ? 4.5 : lerp(flat ? 2.9 : 3.0, 2.7, k), Z, tall ? 46 : 45); }
 
   // through it
   function smash(quiet = false) {
-    root.visible = false; leaks.visible = false; reveal.end(); S.dim = 1; sound.hush?.(1); life.smash(quiet ? 5 : 10); Object.assign(s, { st: 'out', t: 0, free: false }); on.go(s.who, quiet ? { x: X, z: 20.6, yaw: 0, speed: 0 } : { x: X, z: G.z1 - 3.5, yaw: 0, speed: V0 }); if (quiet) { life.wear(s.who, 1); s.free = true; view.c.fixed = null; view.snap(d); s.st = 'off'; on.done(); return; }
-    d.hv = UP; d.vy = UP; life.wear(s.who, 0); low(SMASH);
+    root.visible = false; leaks.visible = false; reveal.end(); S.dim = 1; sound.hush?.(1); life.smash(quiet ? 5 : 10); Object.assign(s, { st: 'out', t: 0, free: false, land: 0, rung: false, fell: false, touched: false }); on.go(s.who, quiet ? { x: X, z: 20.6, yaw: 0, speed: 0 } : { x: X, z: G.z1 - 3.5, yaw: 0, speed: V0 }); if (quiet) { life.bow.lay(); s.free = true; view.c.fixed = null; view.snap(d); s.st = 'off'; on.done(); return; }
+    d.hv = UP; d.vy = UP; life.bow.ride(s.who); low(SMASH);
     play('crash_01', { volume: 1.5, position: at }); play('fence_smash_heavy', { volume: 1.6, rate: 0.82, position: at }); play('car_crush_deep_01', { volume: 1.5, rate: 0.9, position: at }); play('car_crush_long_02', { volume: 1.2, position: at, delay: 0.08 }); sound.v8?.boom(1); sound.v8?.crush(1); sound.v8?.nitro?.(); view.kick(7); view.c.shake = Math.max(view.c.shake, 3.4); on.rumble(1, 500); on.slow(0.26);
     for (let i = 0; i < (phone ? 5 : 10); i++) fx.plaster(X + (R() - 0.5) * W, G.z1 + R(), (R() - 0.5) * 9, 9 + R() * 9, 7, false); fx.scrap(X, 2.4, G.z1 + 0.6, 0, 16, 34); fx.scrap(X, 4.4, G.z1 + 0.6, 0, 12, 20); fx.burst(X, 0.2, G.z1 + 0.6, 3, 9); for (let i = 0; i < (phone ? 40 : 90); i++) fx.emit(X + (R() - 0.5) * W, R() * H, G.z1 + 0.5, (R() - 0.5) * 6, 1 + R() * 5, 3 + R() * 10, ['#f6f4ee', '#e6e2d6', '#d3182a', '#b9b4a6'][(R() * 4) | 0], 0.05 + R() * 0.09, 1.5 + R(), { f: 8 });
   }
@@ -56,16 +70,17 @@ export function buildOpener(scene, { d, view, fx, sound, reveal, life, phone, on
     if (s.st === 'off') return; s.t += dt; const t = s.t;
     if (s.st === 'keys') { bow.scale.setScalar(BOW); bow.position.set(X, H * 0.5, Z + 0.1); hooks(t); return; }
     if (s.st === 'dark') { if (skip) { smash(true); return; } rattle(dt, t); low(t); if (t >= SMASH) smash(); return; }
-    // out: the camera stays where it was until it has landed in front of it, then you are behind the wheel
-    life.wear(s.who, Math.min(1, t / 0.85)); if (skip) { s.free = true; life.wear(s.who, 1); view.c.fixed = null; view.snap(d); s.st = 'off'; on.done(); return; }
-    if (!s.free) { const f = view.c.fixed; if (f) { const k = 1 - Math.exp(-7 * dt); f.at[0] = lerp(f.at[0], d.x, k); f.at[1] = lerp(f.at[1], d.y + 1.9, k); f.at[2] = lerp(f.at[2], d.z, k); } if (t > HANDS && !d.air) { s.free = true; view.c.fixed = null; view.snap(d); view.c.shake = Math.max(view.c.shake, 1.6); on.yours(); } }
-    if (t > END || (s.free && s.touched)) { s.st = 'off'; on.done(); }
+    // out: the camera stays where it was until it has landed in front of it and you have been told what this is, then you are behind the wheel
+    if (!s.land && t > 0.35 && (!d.air || t > 2.5)) { s.land = t; life.bow.drop(); } if (s.land && !s.free) { const v = Math.hypot(d.vx, d.vz), k = Math.max(0, v - 11 * dt) / (v || 1); d.vx *= k; d.vz *= k; }          // (a door costs you something, and there is a street out there)
+    if (skip) { s.free = true; life.bow.drop(); name(-1); view.c.fixed = null; view.snap(d); s.st = 'off'; on.done(); return; }
+    if (!s.free) { const f = view.c.fixed; if (f) { const k = 1 - Math.exp(-7 * dt); if (s.land) { const b = back(), q = 1 - Math.exp(-4.5 * dt); for (let i = 0; i < 3; i++) f.eye[i] = lerp(f.eye[i], b[i], q); f.fov = lerp(f.fov, b[3], q); } f.at[0] = lerp(f.at[0], d.x, k); f.at[1] = lerp(f.at[1], d.y + (s.land ? back()[4] : 1.9), k); f.at[2] = lerp(f.at[2], d.z, k); } const q = s.land ? t - s.land - WAIT : -1; name(q); if (q > SLAM + HOLD + DROP) { s.free = true; s.end = t + 1.2; view.c.fixed = null; view.snap(d); view.c.shake = Math.max(view.c.shake, 1.6); on.yours(); } }
+    if (s.free && (s.touched || t > s.end)) { s.st = 'off'; on.done(); }
   }
   // who is driving: nobody until it is out, then the brakes, unless you have other ideas
   function drive(inp) {
     if (s.st === 'keys' || s.st === 'dark') { inp.gas = inp.brake = inp.steer = 0; inp.turbo = inp.hand = false; return inp; } if (s.st !== 'out') return inp;
     if (s.free && (inp.gas > 0.1 || Math.abs(inp.steer) > 0.15 || inp.brake > 0.1 || inp.turbo)) { s.touched = true; return inp; } s.touched = false; inp.gas = 0; inp.steer = 0; inp.turbo = false; inp.brake = !d.air && d.vf > 0.7 ? (s.t < 0.55 ? 0 : 0.85) : 0; return inp;
   }
-  function stop() { s.st = 'off'; leaks.visible = false; life.s.keys = false; life.s.pick = -1; S.dim = 1; }
-  return { s, keys, point, take, start, press, update, drive, stop, get on() { return s.st !== 'off'; }, get showing() { return s.st === 'keys' || s.st === 'dark'; } };
+  function stop() { s.st = 'off'; name(-1); leaks.visible = false; life.s.keys = false; life.s.pick = -1; S.dim = 1; }
+  return { s, hold, keys, point, take, start, press, update, drive, stop, get on() { return s.st !== 'off'; }, get showing() { return s.st === 'keys' || s.st === 'dark'; } };
 }

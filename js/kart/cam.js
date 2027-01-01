@@ -3,7 +3,7 @@
 // Both lean a little into turns, open up with speed, and jolt on hard landings.
 import * as THREE from 'three';
 import { rideOf } from './tune.js';
-import { see } from './seethrough.js';
+import { see, ball as seeBall } from './seethrough.js';
 import { clear as roomFor, room } from './garageplan.js';
 import { collide, heightAt } from './world.js';
 import { BR, onBridge, rampH } from './raceway.js';
@@ -13,10 +13,10 @@ const turn = (a, b, t) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d 
 
 export function buildCam(T, canopyFade) {
   const cam = new THREE.PerspectiveCamera(60, 1, 0.06, 340);
-  const c = { mode: 'A', show: null, yaw: 0, pitch: 0, x: 0, y: 0, z: 0, fixed: null, sway: 0, roll: 0, bank: 0, fast: 0, jolt: 0, joltV: 0, shake: 0, boost: 0, blend: 1, look: 0, aim: null, gun: null, back: false, over: null, lift: 0, seat: null, hold: 0, turnV: 0, shut: 1 };          // (seat = puts the eye where the driver's is, in the trucks; hold = a donut: the chase camera keeps looking the way it was)
+  const c = { mode: 'A', show: null, yaw: 0, pitch: 0, x: 0, y: 0, z: 0, fixed: null, sway: 0, roll: 0, bank: 0, fast: 0, jolt: 0, joltV: 0, shake: 0, boost: 0, blend: 1, look: 0, aim: null, gun: null, crane: null, back: false, over: null, lift: 0, seat: null, hold: 0, turnV: 0, shut: 1 };          // (seat = puts the eye where the driver's is, in the trucks; hold = a donut: the chase camera keeps looking the way it was)
            // (back: you are holding the look-back button; look = how far round the camera has got)
   const eye = new THREE.Vector3(), at = new THREE.Vector3(), up = new THREE.Vector3(), eye0 = new THREE.Vector3(), fov0 = { v: 60 }, q0 = new THREE.Quaternion(), hits = [];
-  let near = 1, time = 0, high = 0, hb = 7;
+  let near = 1, time = 0, high = 0, hb = 7, craned = 0, cyaw = 0; const cmid = new THREE.Vector3(), cto = new THREE.Vector3();
   // looking around (look.js): how far you have turned it, how far up, and how far away it is. Let go and it waits, then swings back if you are moving
   const orb = { yaw: 0, pitch: 0, zoom: 1, z: 1, idle: 0, k: 0, held: false, back: 0 }, WAIT = 1.5, HEAD = 2.1; c.orb = orb;
   function around(v, d, dt) {
@@ -45,7 +45,7 @@ export function buildCam(T, canopyFade) {
     const jx = Math.sin(time * 61) * c.shake * 0.05, jy = c.jolt + Math.sin(time * 73) * c.shake * 0.05;
     c.look = Math.max(0, Math.min(1, c.look + (c.back ? 1 : -1) * dt / 0.32)); const round = c.look * c.look * (3 - 2 * c.look), face = c.yaw + (tank && c.aim ? c.aim.yaw : 0) + Math.PI * round + orb.yaw, fx = Math.sin(face), fz = Math.cos(face), cl = Math.cos(orb.yaw), sl = Math.sin(orb.yaw), tilt = d.tumble ? 0 : d.roll;
     // (turning over, nobody wants to be on the roof: it drops back until the wheels are down)
-    const out = c.mode === 'A' || (big && d.tumble) || (c.out && (d.air || d.over > 0)); if (out !== c.out && c.mode !== 'A') { eye0.copy(cam.position); q0.copy(cam.quaternion); fov0.v = cam.fov; c.blend = 0; } c.out = out;
+    const out = c.mode === 'A' || !!c.crane || craned > 0.02 || (big && d.tumble) || (c.out && (d.air || d.over > 0)); if (out !== c.out && c.mode !== 'A') { eye0.copy(cam.position); q0.copy(cam.quaternion); fov0.v = cam.fov; c.blend = 0; } c.out = out;
     if (out) {
       const A = big ? { distance: Q.camDistance, height: Q.camHeight, fov: Q.camFov } : T.camA, pull = 1 + (c.fast * 0.26 + c.boost * 0.1) * T.cam.pull, mid = tank ? 2.4 : big ? 1.95 : 0.5; let dist = A.distance * pull * (tall ? 1.12 : 1) * (1 + 0.26 * c.hold), h = A.height * (1 + c.fast * 0.1 * T.cam.pull) * (1 + 0.3 * c.hold);
       // turned: the same distance from the middle of you, further round, and further up or down. Zoomed: nearer or further along the same line
@@ -65,6 +65,9 @@ export function buildCam(T, canopyFade) {
       const look = (big ? 3 + c.fast * 3 : 1.5 + c.fast * 1.2) * (1 - orb.k); at.set(c.x + fx * look, c.y + (big ? 1.95 : 0.42) + jy * 0.6, c.z + fz * look); up.set(0, 1, 0);
       // backing a trailer up: from high above, a little behind the far end of it, so you can see where it is going
       if (c.high) hb = c.high.back; high += ((c.high && orb.k < 0.5 ? 1 : 0) - high) * ease(c.high ? 3.2 : 2.6, dt); if (high < 0.002) high = 0; if (high) { const k = high * high * (3 - 2 * high), sx = Math.sin(d.yaw), sz = Math.cos(d.yaw), up1 = tall ? 19 : 16.5; eye.x = lerp(eye.x, c.x - sx * (hb + 6), k); eye.y = lerp(eye.y, Math.max(heightAt(c.x, c.z), c.y) + up1, k); eye.z = lerp(eye.z, c.z - sz * (hb + 6), k); at.x = lerp(at.x, c.x - sx * (hb - 1.6), k); at.y = lerp(at.y, c.y, k); at.z = lerp(at.z, c.z - sz * (hb - 1.6), k); }
+      // the crane is up: behind the truck and well above it, turning with the boom, so the truck, the ball and the whole of the house are in it. It stands still while the truck rocks. You can still look round and zoom
+      { const q = c.crane; craned += ((q ? q.up : 0) - craned) * ease(q ? 2.6 : 3.4, real); if (craned < 0.004) craned = 0; if (q) { const S = q.site, sa = S ? Math.atan2(S.x - q.x, S.z - q.z) : 0, turn = (a) => Math.atan2(Math.sin(a), Math.cos(a)), to = S ? sa + Math.sin(turn(q.a - sa)) * 0.42 : q.a, n = S ? 3 : 2; cto.set((q.x + q.ball.x + (S ? S.x : 0)) / n, q.y, (q.z + q.ball.z + (S ? S.z : 0)) / n); if (!c.crane1) { cyaw = c.yaw; cmid.copy(cto); } c.crane1 = q; const off = turn(to - cyaw), slow = Math.max(0, Math.abs(off) - 0.05) * Math.sign(off); cyaw += clamp(slow * ease(2.4, real), -2.2 * real, 2.2 * real); cmid.lerp(cto, ease(1.7, real)); } else if (!craned) c.crane1 = null;
+        if (craned && c.crane1) { const k = craned * craned * (3 - 2 * craned), p = c.crane1, f = cyaw + Math.PI * round + orb.yaw, sx = Math.sin(f), cz = Math.cos(f), e = clamp(0.56 - orb.pitch, 0.12, 1.4), D = (p.far * 1.5 + 2) * orb.zoom * (tall ? 1.5 : 1), mx = cmid.x, mz = cmid.z, my = p.y + 2.6; let hy = my + Math.sin(e) * D; const ex = mx - sx * Math.cos(e) * D, ez = mz - cz * Math.cos(e) * D; hy = Math.max(hy, heightAt(ex, ez) + 1.2); eye.x = lerp(eye.x, ex, k); eye.y = lerp(eye.y, hy + jy, k); eye.z = lerp(eye.z, ez, k); at.x = lerp(at.x, mx, k); at.y = lerp(at.y, my + jy * 0.4, k); at.z = lerp(at.z, mz, k); } }
       // (the tank: over its roof and well down the road, so there is something to aim at)
       if (tank && orb.k < 1) { const x1 = at.x, y1 = at.y, z1 = at.z, far = 26, p = c.aim ? c.aim.pitch * (1 - round) : 0; at.set(c.x + fx * far, eye.y - (h - 1.3) * 0.98 + Math.tan(p) * (far + dist) + jy * 0.6, c.z + fz * far); eye.y = Math.max(heightAt(eye.x, eye.z) + 0.9, eye.y - Math.max(0, p) * 6 * (1 - orb.k)); at.x = lerp(at.x, x1, orb.k); at.y = lerp(at.y, y1, orb.k); at.z = lerp(at.z, z1, orb.k); }
       cam.fov = (A.fov + (c.fast * 7 + c.boost * 11 + d.burst * 5) * T.cam.pull) * (tall ? 1.14 : 1);
@@ -100,7 +103,7 @@ export function buildCam(T, canopyFade) {
     const apart = c.mode === 'A' || !!c.fixed || !!c.show; cam.near = apart && !c.film ? 0.24 : 0.06;
     cam.aspect = aspect; cam.updateProjectionMatrix(); if (tank) cam.updateMatrixWorld();          // (the gun is aimed through it before it is next drawn)
     // what stands between the chase camera and what you drive goes see-through (seethrough.js)
-    { const on = c.mode === 'A' && !c.fixed && !c.show && !c.film ? T.cam.fade : 0; see.k.value += (on - see.k.value) * (on ? ease(5, dt) : 1); see.eye.value.copy(cam.position); see.at.value.set(d.x, d.y + (tank ? 1.6 : big ? 1.7 : 0.6), d.z); see.r.value = tank ? 3.3 : big ? 3 : 1.3; see.gap.value = tank ? 5.4 : big ? 3.6 : 1.3; }
+    { const on = c.mode === 'A' && !c.fixed && !c.show && !c.film ? T.cam.fade : 0; see.k.value += (on - see.k.value) * (on ? ease(5, dt) : 1); see.eye.value.copy(cam.position); see.at.value.set(d.x, d.y + (tank ? 1.6 : big ? 1.7 : 0.6), d.z); see.r.value = tank ? 3.3 : big ? 3 : 1.3; see.gap.value = tank ? 5.4 : big ? 3.6 : 1.3; if (c.crane && craned > 0.5) { const q = c.crane, l = c.crane.ball; see.at.value.set((q.x + l.x) / 2, Math.max(q.y + 1.5, (q.y + l.y) / 2), (q.z + l.z) / 2); see.r.value = 8; see.gap.value = 9; seeBall.at.value.copy(l); seeBall.r.value = q.r + 1.3; seeBall.gap.value = q.r + 0.5; } seeBall.k.value = c.crane && !c.fixed ? 0.94 * craned : 0; }
     // leaves right in front of the camera fade
     canopyFade.uFade.value += (0.85 - canopyFade.uFade.value) * ease(6, dt);
     canopyFade.uKart.value.copy(cam.position);

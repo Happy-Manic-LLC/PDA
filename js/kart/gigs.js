@@ -126,7 +126,7 @@ export function buildGigs({ T, words, d, run, ui, bun, bunOn, toss, rig, snd, fx
   const api = {
     s, book, avg, page, accept, quit, leave, first, near: () => s.job?.phase === 'carry' && toss.can(), told: null, finish, rate, dare, spill, say, listen, update, where, buy, owns, tossOn, inTruck, free, keep, bill,
     // the arrow in the world
-    way() { if (!s.job || !free() || !inTruck()) return null; const w = where(); return w && { x: w.x, z: w.z, far: Math.hypot(w.x - d.x, w.z - d.z), show: Math.hypot(w.x - d.x, w.z - d.z) > (w.close ?? (w.bun ? 34 : 30)) }; },
+    way() { if (!s.job || !free() || !inTruck()) return null; const w = where(); return w && { x: w.x, z: w.z, far: Math.hypot(w.x - d.x, w.z - d.z), show: !jobs.crane?.() && Math.hypot(w.x - d.x, w.z - d.z) > (w.close ?? (w.bun ? 34 : 30)) }; },
     // the button or the key, down and up
     toss(on) { if (s.job?.k.job) return free() && inTruck() && jobs.press(on); if (on) return s.job?.phase === 'carry' && free() && inTruck() ? toss.hold() : false; return !!toss.release(); }, honk(on) { return book.use.horn !== 'train' && snd.horn(book.use.horn, on); },
     dragAim: (x, y) => toss.drag(x, y), dropAim: () => toss.drop(),

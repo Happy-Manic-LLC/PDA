@@ -67,25 +67,6 @@ export function truckShape(g, x, y, s, body = '#c4161c', dark = '#120a07', air =
 const burst = (g, x, y, r, n, a, b) => { for (let i = 0; i < n * 2; i++) { const q = i / n * Math.PI, t = (i + 1) / n * Math.PI; g.fillStyle = i % 2 ? a : b; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(q) * r, y + Math.sin(q) * r); g.lineTo(x + Math.cos(t) * r, y + Math.sin(t) * r); g.closePath(); g.fill(); } };
 const paper = (g, W, H, R, n = 900) => { for (let i = 0; i < n; i++) { g.fillStyle = R() < 0.5 ? 'rgba(255,255,255,.05)' : 'rgba(40,20,0,.06)'; g.fillRect(R() * W, R() * H, 1 + R() * 3, 1 + R() * 2); } g.strokeStyle = 'rgba(255,255,255,.16)'; g.lineWidth = W / 300; for (const x of [0.5]) { g.beginPath(); g.moveTo(x * W, 0); g.lineTo(x * W, H); g.stroke(); } g.beginPath(); g.moveTo(0, H * 0.5); g.lineTo(W, H * 0.5); g.stroke(); };
 
-// ---------------------------------------------------------------- I MUST MONSTER TRUCK!
-// a truck show poster: SUNDAY SUNDAY SUNDAY without the Sunday. The letters are clear of the board, so it can stand on its own (board = with it)
-export function truckTitle(W = 1200, board = true) {
-  const H = Math.round(W * 0.7), c = make(W, H), g = c.getContext('2d'), R = dice(93), k = W / 1200;
-  if (board) {
-    g.save(); const m = 10 * k, edge = new Path2D(); edge.moveTo(m, m * 1.6); for (let i = 1; i <= 12; i++) edge.lineTo(m + (W - 2 * m) * i / 12, m * (1 + R() * 0.8)); for (let i = 1; i <= 8; i++) edge.lineTo(W - m * (0.8 + R() * 0.6), m + (H - 2 * m) * i / 8); for (let i = 11; i >= 0; i--) edge.lineTo(m + (W - 2 * m) * i / 12, H - m * (0.8 + R() * 0.8)); edge.closePath(); g.fillStyle = '#f0a01c'; g.fill(edge); g.clip(edge);
-    burst(g, W * 0.52, H * 0.5, W, 17, '#ffcf2e', '#f07a18'); const q = g.createRadialGradient(W * 0.52, H * 0.5, W * 0.12, W * 0.52, H * 0.5, W * 0.72); q.addColorStop(0, 'rgba(255,240,150,.5)'); q.addColorStop(0.45, 'rgba(230,90,10,.05)'); q.addColorStop(1, 'rgba(120,10,10,.72)'); g.fillStyle = q; g.fillRect(0, 0, W, H);
-    // dirt along the bottom, and two tyre tracks up out of it
-    g.fillStyle = '#4b2e18'; g.beginPath(); g.moveTo(0, H); g.lineTo(0, H * 0.9); for (let i = 0; i <= 40; i++) g.lineTo(W * i / 40, H * (0.905 + 0.03 * Math.sin(i * 1.7) * R())); g.lineTo(W, H); g.fill();
-    paper(g, W, H, R, 1500); g.restore();
-  }
-  // I MUST small, on a slant; MONSTER swelling to the right; TRUCK! as big as it goes
-  const A = [70 * k, 48 * k, 470 * k, 128 * k], B = [44 * k, 196 * k, 1106 * k, 236 * k], C = [96 * k, 466 * k, 1012 * k, 288 * k];
-  g.save(); g.translate(A[0], A[1]); g.rotate(-0.035); chunky(g, trace('I MUST', 0, 0, A[2], A[3], null, R), { box: [0, 0, A[2], A[3]], deep: 0.12, face: ['#ffffff', '#fff3cf', '#ffd98a'], side: ['#1f3f8f', '#0e1f4d'], R }); g.restore();
-  if (board) truckShape(g, 700 * k, 208 * k, 360 * k, '#2f6fd0', '#120a07', -0.2);
-  chunky(g, trace('MONSTER', B[0], B[1], B[2], B[3], (a, b) => [a, b * (0.86 + 0.24 * Math.sin(a * Math.PI)) - 0.12 * Math.sin(a * Math.PI) + 0.03], R), { box: B, R });
-  chunky(g, trace('TRUCK!', C[0], C[1], C[2], C[3], (a, b) => [a + (0.5 - b) * 0.035, b * (0.92 + 0.12 * a) - 0.06 * a], R), { box: C, deep: 0.1, face: ['#ffef6a', '#ffb81a', '#ee4d17', '#b3121a'], R });
-  splat(g, W, H, 150, R); return c;
-}
 // ---------------------------------------------------------------- PLEASE DRINK AGAIN
 // a tin soda sign that has hung outside for years: enamel, a white line, two holes for the nails, and rust round them
 export function sodaTitle(W = 1200) {

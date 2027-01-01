@@ -55,7 +55,9 @@ export function buildJobs(tools) {
     page() { const o = J.o; if (!o) return null; if (o.phase === 'go') { const p = J.mod.pick(o), l = Math.hypot(p.x - d.x, p.z - d.z); return { html: '', hint: l < 12 ? 'STOP HERE' : `${o.k.business}  ${Math.round(l / 5) * 5} M` }; } return J.mod.page(o); },
     press(on) { const o = J.o; return !!(o && o.phase === 'job' && !o.over && J.mod.press?.(on, o)); }, button() { const o = J.o; return o && o.phase === 'job' && !o.over ? J.mod.button?.(o) || null : null; },
     hear(what, ...a) { for (const k in mods) mods[k].heard?.(what, ...a); if (mine() && J.on && !J.o.over) J.mod.hear?.(what, ...a); },
-    towing: () => !!(J.o && J.on && J.mod.towing?.()), cam: () => (J.o && J.on && !J.hid ? J.mod.cam?.() || null : null), restore(w) { let n = 0; for (const k in mods) n += mods[k].restore?.(w) || 0; return n; }, any,
+    towing: () => !!(J.o && J.on && J.mod.towing?.()), cam: () => (J.o && J.on && !J.hid ? J.mod.cam?.() || null : null),
+    // the crane: it takes the pedals and the wheel away from the truck, and the truck's step; its button is the truck's ANCHOR. (label: null = there is no crane on)
+    take: (inp) => !!(mine() && J.on && !J.hid && J.mod.take?.(inp)), brace: (h, inp, monster) => !!(mine() && J.on && !J.hid && J.mod.brace?.(h, inp, monster)), anchor: () => !!(mine() && J.on && !J.hid && J.mod.anchor?.()), label: () => (mine() && J.on && !J.hid && J.mod.label ? J.mod.label() : null), crane: () => (mine() && J.on && !J.hid && J.mod.crane3?.()) || null, restore(w) { let n = 0; for (const k in mods) n += mods[k].restore?.(w) || 0; return n; }, any,
     // for the panel: straight to the start of one with the gear on, or to the moment that matters
     test(what, id) { const o = J.o; if (what === 'fit') { if (o && o.phase === 'go') fit(); } else if (what === 'key' && o) { if (o.phase === 'go') fit(); J.mod.key?.(o); J.lx = d.x; J.lz = d.z; } else if (what === 'do') J.mod?.test?.[id]?.(o); },
   };

@@ -14,6 +14,10 @@ export const WEDDINGS = [{ id: 'yard', name: 'A BACK YARD WEDDING, BACK STREET',
 // ---------------------------------------------------------------- MOSTLY GONE
 export const YARD = { x0: -157.4, x1: -143.4, z0: 81.4, z1: 96.4, pick: { x: -149.6, z: 92.4 }, hut: { x: -151.4, z: 84.6 } };
 export const SITES = { shed: { x: -136, z: 143.4, r: 7, name: 'A BACK YARD, BACK STREET', x0: -142.5, x1: -129.5, z0: 136.9, z1: 150.4 }, pool: { x: -151.6, z: 138.9, r: 8, name: 'THE YARD WITH THE POOL', x0: -159, x1: -144, z0: 130.4, z1: 148.4 }, garage: { x: -49.6, z: 134.4, r: 8, name: 'THE HOUSE WITH TWO GARAGE DOORS', x0: -65, x1: -45, z0: 128.4, z1: 140.4 }, duplex: { x: 36, z: 134.9, r: 11, name: 'THE DUPLEX, BACK STREET', x0: 26, x1: 46, z0: 127.4, z1: 142.4 } };
+// gravel somebody put down for a crane, the flower beds, and where the middle of the turntable does the most good: x, z, and which way the truck looks
+export const PADS = [{ x0: -146.8, x1: -140.8, z0: 124.7, z1: 134.6 }];
+export const BEDS = { shed: [{ x0: -134, x1: -130.8, z0: 138.3, z1: 139.5 }], pool: [{ x0: -157.4, x1: -150, z0: 131.4, z1: 132.5 }], garage: [{ x0: -50.3, x1: -46.4, z0: 128.2, z1: 129.3 }], duplex: [{ x0: 31, x1: 35.4, z0: 128.1, z1: 129.2 }, { x0: 36.6, x1: 41.4, z0: 128.1, z1: 129.2 }] };
+export const PARK = { shed: [[-143.8, 130.1, 0]], pool: [[-143.8, 125.2, 0]], garage: [[-59.1, 122.7, Math.PI], [-59.1, 116, Math.PI / 2]], duplex: [[31.6, 123.8, Math.PI], [31.6, 115.1, Math.PI / 2]] };
 
 // ---------------------------------------------------------------- WE LAUNCH BOATS: a gravel lot south of the lake, a hump, and a concrete ramp down into it
 export const LOT = { x0: 209, x1: 253, z0: 171, z1: 200, y: 0.15 }, RAMP = { x: 230, half: 3.7, top: 166.6, foot: 176, end: 149.4, crest: 1.0, slope: 0.235 };
@@ -35,4 +39,4 @@ export const flat = (x, z, h) => { const o = outR(BAKERY.lot, x, z); return o > 
 // what is underfoot: 3 concrete, 4 street, 9 gravel (nothing of ours: -1)
 export function surf(x, z) { if (x > 196 && z > 144) return onRamp(x, z) && z < RAMP.foot - 3 ? 3 : inR(LOT, x, z, 0.5) ? 9 : -1; if (x < -160 && z > 74) return inR(BAKERY.pad, x, z) ? 4 : inR(BAKERY.house, x, z, 1) ? 3 : -1; return -1; }
 // nothing grows in any of it
-export const taken = (x, z, m = 0) => inR(BAKERY.lot, x, z, 1 + m) || inR(YARD, x, z, m) || inLot(x, z, 4 + m) || inR({ x0: 232, x1: 240, z0: 150, z1: 170 }, x, z, 2 + m) || Object.values(SITES).some((s) => inR(s, x, z, 1 + m)) || WEDDINGS.some((w) => Math.abs(x - w.x) < 9 + m && z > w.z - 12 && z < w.z + w.far + 3);
+export const taken = (x, z, m = 0) => inR(BAKERY.lot, x, z, 1 + m) || inR(YARD, x, z, m) || inLot(x, z, 4 + m) || inR({ x0: 232, x1: 240, z0: 150, z1: 170 }, x, z, 2 + m) || Object.values(SITES).some((s) => inR(s, x, z, 1 + m)) || PADS.some((p) => inR(p, x, z, 0.5 + m)) || WEDDINGS.some((w) => Math.abs(x - w.x) < 9 + m && z > w.z - 12 && z < w.z + w.far + 3);
