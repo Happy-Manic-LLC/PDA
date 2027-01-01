@@ -183,7 +183,7 @@ export function buildDemolish(kit) {
 
   // ---------------------------------------------------------------- the ball. The crane it hangs on is crane.js, and knows nothing about any of this
   const A = () => T.gigs.crane, scuffs = canvasTex(512, 256, (g, w, h) => { g.fillStyle = '#4b4f55'; g.fillRect(0, 0, w, h); for (let i = 0; i < 900; i++) { const x = R() * w, y = R() * h, l = 4 + R() * 26, a = rnd(1.2); g.strokeStyle = ['rgba(150,156,164,.35)', 'rgba(20,21,24,.4)', 'rgba(190,196,204,.28)', 'rgba(120,74,48,.3)'][i % 4]; g.lineWidth = 0.6 + R() * 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); } for (let i = 0; i < 46; i++) { const x = R() * w, y = R() * h, r = 4 + R() * 15, q = g.createRadialGradient(x - r * 0.2, y - r * 0.2, 0, x, y, r); q.addColorStop(0, 'rgba(18,19,22,.7)'); q.addColorStop(0.75, 'rgba(30,32,36,.4)'); q.addColorStop(0.9, 'rgba(178,184,192,.4)'); q.addColorStop(1, 'rgba(178,184,192,0)'); g.fillStyle = q; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } });
-  const ball = (() => { const g = new THREE.Group(), m = shade(new THREE.Mesh(new THREE.SphereGeometry(0.85, 30, 20), new THREE.MeshPhongMaterial({ map: scuffs, specular: '#6d737b', shininess: 26 }))), P = new Parts(); P.add(new THREE.TorusGeometry(0.853, 0.018, 6, 40).rotateX(Math.PI / 2), '#2b2e33').cyl(0.2, 0.3, 0.2, '#2b2e33', [0, 0.87, 0], 14).cyl(0.2, 0.2, 0.05, '#8d949b', [0, 0.98, 0], 14).add(new THREE.TorusGeometry(0.15, 0.05, 8, 18), '#8d949b', [0, 1.1, 0]); m.castShadow = true; g.add(m, shade(P.mesh(mat))); return g; })();
+  const ball = (() => { const g = new THREE.Group(), m = shade(new THREE.Mesh(new THREE.SphereGeometry(0.85, 30, 20), new THREE.MeshPhongMaterial({ map: scuffs, specular: '#6d737b', shininess: 26 }))), P = new Parts(); P.add(new THREE.TorusGeometry(0.853, 0.018, 6, 40).rotateX(Math.PI / 2), '#2b2e33').cyl(0.24, 0.38, 0.22, '#2b2e33', [0, 0.86, 0], 16).cyl(0.25, 0.25, 0.07, '#8d949b', [0, 0.99, 0], 16).add(new THREE.TorusGeometry(0.17, 0.072, 9, 20), '#8d949b', [0, 1.13, 0]); m.castShadow = true; g.add(m, shade(P.mesh(mat))); return g; })();
   const near = [], crane = buildCrane(kit, { tell, under: topAt, clear: () => (live && Math.hypot(live.x - d.x, live.z - d.z) < live.r + 24 ? live.pieces.reduce((a, p) => (p.gone || !p.area ? a : Math.max(a, p.y + p.hy)), -99) : -99), touch, slam, lifted() { snd.crane.groan(d, 1); }, packed() { kit.view.redraw?.(); } }), B = crane.B, blow = { t: 9, wait: 0, chain: 0 };
   const size = () => { const a = A(); B.r = a.ball / 2; B.mass = Math.max(50, a.weight * 1000); B.top = B.r * 1.36; ball.scale.setScalar(B.r / 0.85); }; crane.hang({ mesh: ball, r: 0.85, mass: 1500, top: 1.16 });
   const inBox = (p, x, z, m) => Math.abs(x - p.x) < p.hx + m && Math.abs(z - p.z) < p.hz + m;
@@ -194,23 +194,23 @@ export function buildDemolish(kit) {
   }
   // is what is there to go (1), or to stay (2)?
   function tell(x, z, r) { const S = live; if (!S || x < S.x0 - 4 || x > S.x1 + 4 || z < S.z0 - 4 || z > S.z1 + 4) return 0; let t = 0; for (const p of S.pieces) if (!p.gone && p.area && inBox(p, x, z, r * 0.8)) { if (p.side === 'keep') return 2; if (p.side === 'go') t = 1; } return t; }
-  // every step: what it is touching
-  function touch(h) {
-    blow.t += h; blow.wait -= h; const p = B.p, v = B.v; near.length = 0; for (const k in sites) { const S = sites[k]; if (p.x < S.x0 - 9 || p.x > S.x1 + 9 || p.z < S.z0 - 9 || p.z > S.z1 + 9) continue; for (const q of S.pieces) if (!q.gone && Math.abs(q.x - p.x) < q.hx + B.r + 0.6 && Math.abs(q.z - p.z) < q.hz + B.r + 0.6 && Math.abs(q.y - p.y) < q.hy + B.r + 0.6) near.push(q); if (S.pond && !S.wet && Math.hypot(p.x - S.pond.x, p.z - S.pond.z) < S.pond.r && p.y - B.r < S.y + 1.05) plunge(S); }
-    for (const q of near) if (!q.gone) knock(q, h); cut(h); others();
+  // every step of the ball, and there are four of those to one of the truck's (first = the first of them: that is when it looks round for what is near): what it is touching
+  function touch(h, b, tip, first) {
+    blow.t += h; blow.wait -= h; if (!first) { for (const q of near) if (!q.gone) knock(q, h); return; } const p = B.p, v = B.v; near.length = 0; for (const k in sites) { const S = sites[k]; if (p.x < S.x0 - 9 || p.x > S.x1 + 9 || p.z < S.z0 - 9 || p.z > S.z1 + 9) continue; for (const q of S.pieces) if (!q.gone && Math.abs(q.x - p.x) < q.hx + B.r + 0.6 && Math.abs(q.z - p.z) < q.hz + B.r + 0.6 && Math.abs(q.y - p.y) < q.hy + B.r + 0.6) near.push(q); if (S.pond && !S.wet && Math.hypot(p.x - S.pond.x, p.z - S.pond.z) < S.pond.r && p.y - B.r < S.y + 1.05) plunge(S); }
+    for (const q of near) if (!q.gone) knock(q, h); cut(h * 4); others();
   }
-  const force = (vn) => vn * Math.sqrt(B.mass / 1500) * A().hit;
+  const force = (vn) => vn * Math.sqrt(B.mass / 2600) * A().hit;
   // one blow: as long as it goes on touching things it is still the same one
   function blown(f) { const o = J.o; if (o && o.site && J.on && !o.over && f > 1.6) { if (blow.t > 0.75) { o.hits = (o.hits || 0) + 1; kit.view.redraw?.(); } blow.t = 0; } }
   function knock(q, h) {
     const p = B.p, v = B.v, r = B.r, cx = clamp(p.x, q.x - q.hx, q.x + q.hx), cy = clamp(p.y, q.y - q.hy, q.y + q.hy), cz = clamp(p.z, q.z - q.hz, q.z + q.hz); V.set(p.x - cx, p.y - cy, p.z - cz); let l = V.length(); if (l > r) return; const deep = l < 0.02; if (deep) { V.copy(v).negate(); l = V.length() || 1; V.divideScalar(l); l = 0; } else V.divideScalar(l);
     const vn = -v.dot(V), f = force(Math.max(0, vn)); if (vn > 1.1) { q.hurt += Math.max(0, f - 1.1) * 0.62; nudge(q, v, clamp(f / 4, 0.15, 1)); } else if (vn > -0.2) { q.lean = (q.lean || 0) + h; if (q.lean > 1.1) { q.hurt += h * 1.5; nudge(q, v, 0.25); } }
     // (dragged along it)
-    const vt = Math.sqrt(Math.max(0, v.lengthSq() - vn * vn)); if (vt > 1.4 && vn > -0.6) q.hurt += h * (vt - 1.4) * (q.side === 'keep' ? 1.8 : 3.2) * Math.sqrt(B.mass / 1500) * A().hit;
+    const vt = Math.sqrt(Math.max(0, v.lengthSq() - vn * vn)); if (vt > 1.4 && vn > -0.6) q.hurt += h * (vt - 1.4) * (q.side === 'keep' ? 1.8 : 3.2) * Math.sqrt(B.mass / 2600) * A().hit;
     if (q.hurt >= q.tough) {
       const s = v.length(), vx = v.x, vy = v.y, vz = v.z; blown(Math.max(f, 2)); thump(p, f); smash(q, vx, vz, Math.max(2, s)); // what is next to it, and part of the same thing, goes with it: the harder, the further. Never what is on the other side
       const wide = q.side === 'keep' ? clamp(0.25 + f * 0.07, 0.3, 1.1) : clamp(0.4 + f * 0.12, 0.5, 1.75); for (const o of q.S.pieces) { if (o.gone || o === q || o.side !== q.side || (o.kind === 'prop' && f < 3)) continue; const x = Math.max(0, Math.abs(o.x - cx) - o.hx), y = Math.max(0, Math.abs(o.y - cy) - o.hy), z = Math.max(0, Math.abs(o.z - cz) - o.hz), a = Math.hypot(x, y * 0.7, z); if (a > wide) continue; o.hurt += f * (1 - a / wide * 0.75) * 0.62; if (o.hurt >= o.tough) smash(o, vx * 0.8, vz * 0.8, s * 0.7); }
-      const k = clamp(1 - 0.036 * q.tough * (q.kind === 'prop' ? 0.4 : 1) / Math.sqrt(B.mass / 1500), 0.55, 1); v.multiplyScalar(k); const j = (k - 1) * 3.4; crane.struck(j * vx, j * vy, j * vz); return; }          // (through it, and the chain snatches)
+      const k = clamp(1 - 0.08 * q.tough * (q.kind === 'prop' ? 0.4 : 1) / Math.sqrt(B.mass / 2600), 0.45, 1); v.multiplyScalar(k); const j = (k - 1) * 3.4; crane.struck(j * vx, j * vy, j * vz); return; }          // (through it, and the chain snatches)
     // it holds. It comes back off it
     if (!deep) p.addScaledVector(V, Math.min(0.14, r - l)); if (vn > 0) { const k = vn * (vn > 1.1 ? 1.34 : 1); v.addScaledVector(V, k); if (vn > 1.1) { blown(f); thump(p, f * 0.6); crane.struck(V.x * k, V.y * k, V.z * k); } }
   }
@@ -247,11 +247,12 @@ export function buildDemolish(kit) {
   const label = () => { const o = J.o; if (!o || !J.on || o.over || o.phase !== 'job') return ''; return crane.s.on ? (crane.s.dir < 0 ? '' : 'PACK UP') : crane.can() ? 'SET UP CRANE' : ''; };
   // (the good places to stand: where the middle of the turntable wants to be, so for each truck somewhere else)
   const spot = (id, i = 0) => { const [x, z, yaw] = PARK[id][i], k = (crane.MOUNT[kit.vehicle()] || crane.MOUNT.truck).z; return { x: x - Math.sin(yaw) * k, z: z - Math.cos(yaw) * k, yaw, speed: 0 }; };
+  const OVER = { down: 0.25, yaw: 0 };          // (driving with that on the back: the camera looks over it)
   const mod = {
     sites, B, crane, spot, plots, share, smash, fresh, settle, topAt, tell, make(o) { o.site = sites[o.k.site]; }, place: (o) => o.site.name, far: (o) => (Math.abs(o.site.x - YARD.pick.x) + Math.abs(o.site.z - YARD.pick.z)) * 1.05 + 40, pick: () => ({ ...YARD.pick, r: 3.8, yaw: 0 }),
     begin(o) { fresh(o.site); mark(o.site, true); beds(true); }, end(o) { if (o) mark(o.site, false); shine(null, 0); document.body.classList.remove('craning'); },
     equip() { size(); crane.fit(); }, strip() { crane.strip(); document.body.classList.remove('craning'); }, hide(on) { crane.hide(on); document.body.classList.remove('craning'); shine(null, 0); }, moved() { crane.now(); document.body.classList.remove('craning'); }, reset() { crane.now(); },
-    brace: (h, inp, monster) => crane.brace(h, inp, monster), take: (inp) => crane.take(inp), anchor: press, label, crane3() { const c = crane.cam(), S = J.o?.site; if (c && S) c.site = Math.hypot(S.x - d.x, S.z - d.z) < S.r + 24 ? S : null; return c; },
+    brace: (h, inp, monster) => crane.brace(h, inp, monster), take: (inp) => crane.take(inp), rigged: () => crane.s.on, hauling: () => (crane.s.fit && !crane.s.on ? OVER : null), anchor: press, label, crane3() { const c = crane.cam(), S = J.o?.site; if (c && S) c.site = Math.hypot(S.x - d.x, S.z - d.z) < S.r + 24 ? S : null; return c; },
     where: (o) => ({ x: o.site.x, z: o.site.z, name: o.site.name, close: o.site.r + 9 }), button: () => null,
     go(dt, o) {
       const S = o.site; clock += dt; size(); crane.draw(dt, !o.over && Math.hypot(S.x - d.x, S.z - d.z) < S.r + 26 && d.speed < 9); shine(S, clock); if (!crane.s.on && document.body.classList.contains('craning')) document.body.classList.remove('craning'); if (o.over) return;

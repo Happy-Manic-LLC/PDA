@@ -65,7 +65,7 @@ export function buildPutback(kit) {
 
   // ---------------------------------------------------------------- what lies in the road
   const debris = buildDebris(scene, { W, T, phone, houses, junk, d, on: { time: () => s.t, clink: (v, b) => snd.town.clink(v, { x: b.x + b.sin * 4, y: b.y + 0.5, z: b.z + b.cos * 4 }), kick(it, v) { if (s.t > (s.kicked || 0)) { s.kicked = s.t + 0.12; snd.town.clink(0.25 + v * 0.02, it.h); d.pv += rnd(0.12); } }, fell(it, v) { const l = far(it.h.x, it.h.z); if (l < 55 && s.t > (s.fell || 0)) { s.fell = s.t + 0.06; snd.town.fell(clamp(v / 16) * (1 - l / 60), it.h, it.what || it.h.kind); } if (l < 40 && R() < 0.5) fx.emit(it.h.x, it.h.y + 0.1, it.h.z, rnd(1.5), 0.8, rnd(1.5), '#cbbfa8', 0.5, 0.9, { puff: 1, gr: 1.8, a: 0.4, f: -0.1 }); }, car(c, v) { snd.town.roof({ x: c.x, y: c.y || 0, z: c.z }, clamp(0.3 + v / 25)); kit.eye.kick?.(2.2 + v * 0.08); } } });
-  plow.feed((b, dt) => debris.push(b, dt));
+  plow.feed((b, dt) => debris.push(b, dt)); plow.on.give = (k, b) => debris.burst(k, b);
   // spread over its stretch of road. Near you it is still coming down. (Cars that were blown about are in it too)
   function lay(o, high = true) {
     if (!sheet) paper(); light(o, true); if (o.laid) return; o.laid = true; const S = o.strip, l = S.l, n = l.length - 1, place = (u, v) => { const q = clamp(u) * n, i = Math.min(n - 1, q | 0), k = q - i, [x0, z0, tx, tz] = l[i], [x1, z1] = l[i + 1]; return [lerp(x0, x1, k) - tz * v * 2.7, lerp(z0, z1, k) + tx * v * 2.7]; }, seen = far(o.sx, o.sz) < 95;

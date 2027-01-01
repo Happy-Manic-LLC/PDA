@@ -30,7 +30,7 @@ export function createStunt({ T, s, K, world, HC, R, on, lift }) {
   }
   function climb(dt, inp) {
     const o = ride.o, S = ride.S, gas = inp.dead ? 0 : inp.gas, end = (S.r - R) * S.a, was = s.pitch; const [p0, q0] = ahead(S, ride.a), tilt = Math.atan2(q0[1] - p0[1], q0[0] - p0[0]);
-    ride.u += ((gas * 6.2 * (1 + 0.55 * (inp.boost || 0)) - (inp.brake || 0) * 9 * Math.sign(ride.u)) - Math.sin(tilt) * C().gravity * 0.98 - (gas > 0.1 ? 0.4 : 1.4) * Math.sign(ride.u)) * dt; ride.a += ride.u * dt; ride.slip *= Math.exp(-2 * dt); ride.z += ride.slip * dt;
+    ride.u += ((gas * 6.2 * (1 + 0.55 * (inp.boost || 0)) - (inp.brake || 0) * 9 * Math.sign(ride.u)) - Math.sin(tilt) * C().gravity * 0.98 - (gas > 0.1 ? 0.4 : 1.4) * Math.sign(ride.u) - (s.nose ? 15 * Math.sin(tilt) : 0)) * dt; ride.a += ride.u * dt; ride.slip *= Math.exp(-2 * dt); ride.z += ride.slip * dt;
     const [p, q] = ahead(S, ride.a), th = Math.atan2(q[1] - p[1], q[0] - p[0]), mx = (p[0] + q[0]) / 2 + Math.sin(th) * R, my = (p[1] + q[1]) / 2 - Math.cos(th) * R, sq = o.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
     const px = s.x; s.x = o.x + o.dir * mx; s.z = ride.z; s.y = ride.y0 + my; s.yaw += wrap(sq - s.yaw) * ease(5, dt); s.roll *= Math.exp(-6 * dt); s.pitch = th; s.pv = clamp((th - was) / dt, -6, 6); s.rv = s.w = 0; s.vx = (s.x - px) / dt; s.vz = ride.slip; s.vy = 0;
     s.gas = gas; s.steer += (0 - s.steer) * ease(6, dt); s.steerRear *= Math.exp(-6 * dt); s.airTime = 0; s.air = false; s.landed = 0; s.over = 0; s.surf = s.rearSurf = 1; s.slip = Math.max(0, gas * 5 - 1); s.rearSpeed = ride.u + gas * 4; s.revs += (clamp(0.35 + gas * 0.65) - s.revs) * ease(5, dt); s.longAcc = 0; s.latAcc = 0; s.vf = ride.u; s.vl = 0; s.speed = Math.abs(ride.u); s.slide = s.slip * 0.6; s.donut = 0;
@@ -38,7 +38,7 @@ export function createStunt({ T, s, K, world, HC, R, on, lift }) {
     if (ride.a >= end && ride.u > 0) {                      // off the top: the speed goes where the wall points, and it is already turning
       const u = ride.u, d = o.dir; if (u < 3.4) { fall(d); return; } s.vy = Math.min(14.8, u * 0.5 + 4.2 + 3.6 * (inp.boost || 0)); s.vx = d * Math.max(4.1, u * Math.cos(S.a) + 2); s.pv = clamp(u / S.r + 0.9, 1.6, 3.6); s.spinP = s.pitch; free(); s.airTime = 0.021; s.clear = 0.45; armG = armB = true; holdP = 0.3; s.spun = true; if (!V().wall) { armG = armB = false; holdP = 0; s.pv = clamp(WALL(u), 0.8, 5); } on.offWall?.(u); return;
     }
-    if (ride.u < 0.3 && th > 0.85) return fall(o.dir);      // (not enough: it hangs there, and then it does not)
+    if (ride.u < 0.3 && th > 0.85 && !s.nose) return fall(o.dir);      // (not enough: it hangs there, and then it does not)
     if (ride.u < 0 && ride.a < -L) { const u = ride.u; free(); s.vx = Math.sin(s.yaw) * u; s.vz = Math.cos(s.yaw) * u; s.vy = 0; s.pitch = s.pv = 0; }
   }
   // (how fast it is turning when it leaves the wall: a little too slow and it is short of a whole turn, a little too fast and it is past it)
@@ -52,7 +52,7 @@ export function createStunt({ T, s, K, world, HC, R, on, lift }) {
   // Every jump: it settles level by itself and comes down on its wheels, whatever your feet are doing. A pedal has to be let go and pressed again up here,
   // and held, before it turns. Then it builds up, and goes on by itself, and only the other pedal stops it. Steering and the hand brake do the same sideways
   function air(dt, inp, high, flat) {
-    const o = V(), F = s.noFlip ? 0 : C().airSpin * o.spin, gas = inp.dead ? 0 : inp.gas, brake = inp.brake || 0, p = wrap(s.pitch), r = wrap(s.roll), t = until(high); if (s.airTime < 0.03 && fresh !== s.airTime) { holdP = holdR = 0; stopP = stopR = slowP = slowR = false; if (!s.spun) armG = armB = armS = false; }
+    const o = V(), F = s.noFlip || s.nose ? 0 : C().airSpin * o.spin, gas = inp.dead ? 0 : inp.gas, brake = inp.brake || 0, p = wrap(s.pitch), r = wrap(s.roll), t = until(high); if (s.airTime < 0.03 && fresh !== s.airTime) { holdP = holdR = 0; stopP = stopR = slowP = slowR = false; if (!s.spun) armG = armB = armS = false; }
     if (gas < 0.2) armG = true; if (brake < 0.2) armB = true; if (!inp.hand) armS = true; const push = F ? (armG ? gas : 0) - (armB ? brake : 0) : 0, st = F && armS && inp.hand && Math.abs(inp.steer) > 0.4 ? Math.sign(inp.steer) : s.spun && Math.abs(s.rv) > 1 && inp.steer * s.rv < -0.4 ? Math.sign(inp.steer) : 0;
     if (Math.abs(push) < 0.4) { holdP = 0; stopP = slowP = false; } else holdP += dt; if (!st) { holdR = 0; stopR = slowR = false; } else holdR += dt;
     if (!s.spun && t > 0.65 && (holdP > 0.2 || holdR > 0.18)) s.spun = true;          // (a foot that comes back on the gas just before it lands is not asking for a flip)
@@ -64,7 +64,7 @@ export function createStunt({ T, s, K, world, HC, R, on, lift }) {
       // the help: only when it is nearly level already and has stopped turning. It never finishes one for you
       const a = help(), dp = wrap(p - flat); if (a > 0.01 && t < 0.6) { if (Math.abs(dp) < 0.35 && Math.abs(s.pv) < 1.7 && !(Math.abs(push) > 0.4 && !stopP)) s.pv += (clamp(-dp / Math.max(0.12, t), -2, 2) - s.pv) * ease(12 * a, dt); if (Math.abs(r) < 0.35 && Math.abs(s.rv) < 1.7 && !st) s.rv += (clamp(-r / Math.max(0.12, t), -2, 2) - s.rv) * ease(12 * a, dt); }
     } else if (Math.abs(p) < 1.35 && Math.abs(r) < 1.2 && !(s.over > 0)) {
-      const soon = clamp(1 - t / 0.7), nose = clamp(Math.atan2(s.vy, Math.max(6, s.speed)) * 0.35, -0.16, 0.2) * (1 - soon) + clamp(flat, -0.5, 0.5) * soon + (gas - brake) * 0.05 * C().air; s.pv += (clamp((nose - p) * 4.2, -2.6, 2.6) - s.pv) * ease(7, dt); s.rv += (clamp((inp.steer * 0.06 - r) * 4.2, -2.6, 2.6) - s.rv) * ease(7, dt);
+      const soon = clamp(1 - t / 0.7), nose = clamp(Math.atan2(s.vy, Math.max(6, s.speed)) * 0.35, -0.16, 0.2) * (1 - soon) + clamp(flat, -0.5, 0.5) * soon + (gas - brake) * 0.05 * C().air - (s.nose ? s.nose.dive * clamp(s.airTime * 2.2) : 0); s.pv += (clamp((nose - p) * 4.2, -2.6, 2.6) - s.pv) * ease(7, dt); s.rv += (clamp((inp.steer * 0.06 - r) * 4.2, -2.6, 2.6) - s.rv) * ease(7, dt);
     }
     fresh = s.airTime;
   }
@@ -87,7 +87,7 @@ export function createStunt({ T, s, K, world, HC, R, on, lift }) {
   }
   // back on the ground after a jump. Too crooked, after a flip, and it goes on over whichever end it came down on: slowly, and you may still catch it
   function touch(t, flat, flatR) {
-    if (s.clear > 0) return; const o = V(), pe = wrap(s.pitch - flat), re = wrap(s.roll - flatR), spun = s.spun; s.spun = false; if (b.k || ride || s.noFlip) return;
+    if (s.clear > 0) return; const o = V(), pe = wrap(s.pitch - flat), re = wrap(s.roll - flatR), spun = s.spun; s.spun = false; if (b.k || ride || s.noFlip || s.nose) return;
     if (spun && Math.abs(pe) < 1.25 && Math.abs(re) < 1.25) { const ep = pe + s.pv * 0.13, er = re + s.rv * 0.13; if (Math.abs(er) > o.lim * 0.85 && Math.abs(er) > Math.abs(ep)) tilt('bike', Math.sign(er), Math.max(0.26, re * Math.sign(er)), s.rv * Math.sign(er)); else if (Math.abs(ep) > o.lim) tilt(ep > 0 ? 'stand' : 'nose', 1, Math.max(0.42, pe * Math.sign(ep)), s.pv * Math.sign(ep)); if (b.k) return; }
     if (t > 0.4 && s.vf > 5) { cue.brake = o.edge; if (pe > 0.2) cue.gas = o.edge; }
   }

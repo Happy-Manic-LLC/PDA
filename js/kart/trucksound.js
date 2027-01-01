@@ -64,8 +64,8 @@ export function buildTruckSound({ ac, out, motor, noise, hiss, tone, T, sfx, him
       // the start runs on by itself until you touch the gas or it is over
       if (starting && (starting.over || starting.left < 0.7 || !on && starting.at < now() || (on && !him && starting.at < now() && (d.gas > 0.1 || d.speed > 1.5)))) { real.clear(0.45); starting = null; }
       // leaning on a wall, or on a pile with its wheels slipping: the revs are dragged down and it beats against it
-      const lab = on ? d.labour || 0 : 0, lug = lab * (0.13 + 0.05 * Math.sin(now() * 23) + 0.03 * Math.sin(now() * 37));
-      const r = (1 - lug) * (0.5 + 2.05 * Math.pow(clamp(revs, 0, 1.3), 1.15)) * (1 + 0.13 * boost), v = on ? (0.56 + 0.34 * load + 0.12 * revs + 0.14 * boost + 0.16 * lab) * E * K * (shift > 0.09 && load > 0.5 ? 0.55 : 1) : 0;
+      const lab = on ? d.labour || 0 : 0, dig = on ? d.dozer || 0 : 0, push = dig > 0 ? dig * (1 - 0.55 * boost) : 0, lug = dig < 0 ? dig * 0.13 : Math.max(lab * (0.13 + 0.05 * Math.sin(now() * 23) + 0.03 * Math.sin(now() * 37)), dig * (0.17 + 0.03 * Math.sin(now() * 19)));          // (dig: the plow, and what is in front of it)
+      const r = (1 - lug) * (0.5 + 2.05 * Math.pow(clamp(revs, 0, 1.3), 1.15)) * (1 + 0.13 * boost), v = on ? (0.56 + 0.34 * load + 0.12 * revs + 0.14 * boost + 0.16 * lab) * (1 + 0.34 * push) * E * K * (shift > 0.09 && load > 0.5 ? 0.55 : 1) : 0;
       to(soft.s.playbackRate, r * (deep ? low : 1), 0.03); to(hard.s.playbackRate, r * (deep ? low : 1), 0.03); const x = clamp(load * 0.75 + revs * 0.25); to(soft.g.gain, Math.cos(x * 1.45)); to(hard.g.gain, Math.sin(x * 1.45) * 0.92); 
       // FLIP TOP's: a big cam, so it stumbles along when it idles: two beats, a gap, a beat. And the uneven thump made in code stays in underneath
       const slow = on && deep ? clamp(1 - (revs - 0.1) * 3.2) * clamp(1 - load * 1.4) : 0, bt = now() * 5.2, lope = slow * [1, -0.55, 0.7, -1][(bt | 0) % 4] * Math.sin((bt % 1) * Math.PI) ** 0.6;

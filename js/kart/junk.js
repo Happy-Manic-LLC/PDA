@@ -224,7 +224,8 @@ export function buildJunk(scene, { T, on = {}, phone = false }) {
   // a wreck has nothing left to hold it: even the RV goes where it is pushed
   const weigh = (c) => (c.done && !c.spot.show ? Math.max(c.S.heavy, 0.85) : c.S.heavy);
   // one that is lying on a road, and a truck that comes up to it slowly: it does not climb on, it shoves it off the road (faster than this it goes over the top, as ever)
-  const plow = (c, d) => c.done && !c.spot.show && !d.tank && d.speed < (c.S.big ? 11 : 8.5) && !c.hop && !!on.road?.(c.x, c.z);
+  // (and with PUT IT BACK's blade down it never climbs on to one, whatever state the car is in and however fast it goes)
+  const plow = (c, d) => (!!d.blade && !c.spot.show) || c.done && !c.spot.show && !d.tank && d.speed < (c.S.big ? 11 : 8.5) && !c.hop && !!on.road?.(c.x, c.z);
   function shoved(c, nx, nz, px, pz, v) { v *= weigh(c); const rx = px - c.x, rz = pz - c.z; c.vx += nx * v; c.vz += nz * v; c.w = clamp(c.w + (rz * nx - rx * nz) * v * 0.42, -3.4, 3.4); c.tipV += clamp((nx * c.c - nz * c.s) * -v * 0.35, -1.6, 1.6); c.awake = true; }
   const CONTACT = [[AX, AZ, RT], [-AX, AZ, RT], [AX, -AZ, RT], [-AX, -AZ, RT], [0, AZ, 0.75], [0, -AZ, 0.75]];
   // rammed, at so many metres a second, there. true = it is not in the way any more
