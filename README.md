@@ -958,6 +958,17 @@ A separate page for the next part of the game: only how it feels to drive the DI
 - **The code** is in `js/kart/`: `drive.js` (the driving, no graphics), `truck.js`, `truckdrive.js`, `trucksound.js` and `junk.js` (the monster truck's looks, driving and sounds, and the junk cars), `world.js` (the yard and the street: layout, surfaces, ground heights, solid things), `north.js` (the same for the woods and the quarry) and `northview.js` (draws them, in 32 m squares built as you come near and hidden in the haze, with simpler trees and ground far off), `arena.js`, `arenaview.js` and `lap.js` (the jump yard and the stadium), `flag.js`, `turbo.js`, `kartmodel.js`, `props.js` (things to knock over, the fences, the laundry), `life.js` (the animals), `reveal.js` (the garage), `fx.js` (dirt, splashes, tracks), `sfx.js` (the sound player), `sound.js`, `cam.js`, `input.js`, `tune.js` (the numbers and the panel). What each surface does besides its grip slider is the `SURF` table at the top of `drive.js`.
 - If frames run long for a couple of seconds the picture is drawn a little less sharp until it keeps up.
 
+## Reel mode (films of the monster truck)
+
+`monster-truck.html?reel` (or `reel.html`) is a shot list: fifteen short staged scenes of the real game (6 to 8 seconds, the best moment around second 4), filmed for a highlight reel. Nothing about it is loaded in normal play.
+
+- **PLAY** shows a scene at the speed of this computer. **RECORD** films it. **RECORD ALL** films everything on the list. **VERTICAL** films 1080 x 1920 with a camera of its own, not a crop.
+- Films are 1920 x 1080 (or 1080 x 1920), 60 frames a second, VP9 with Opus sound, without the music, and go to `captures/reel/`, which git leaves alone. Use Chrome or Edge, and start the game with `npm start`: on a server that cannot save, they go to your Downloads.
+- A scene is filmed in two goes: first its sound, then its picture, one frame at a time. So a slow computer takes longer but drops nothing. The frames are counted all the same, and the list says so if one is missing or if the two goes did not match.
+- It comes out the same every time: its own clock, its own seeds for chance, and an empty save in memory (yours is not touched).
+
+`js/reel/scenes.js` is where a scene is written: where things stand, which buttons are pressed and where the camera is (`cam`, which also gets `A.tall` for the upright picture). `take.js` runs and films one, `steady.js` holds the clock, chance, the save and the sound, `webm.js` writes the file, `reel.js` is the page.
+
 ## Where things live
 
 | What | File |

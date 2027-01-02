@@ -119,6 +119,21 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  // Reel mode (reel.html): a finished film goes to captures/reel/. By a plain name only, and only from a page of this server. A GET says that this server can do it.
+  if (url.pathname === '/api/save-reel') {
+    if (req.method === 'GET') return send(res, 200, '{"ok":true,"folder":"captures/reel"}', MIME['.json']);
+    const name = url.searchParams.get('name') || '', from = req.headers['sec-fetch-site'];
+    if (req.method !== 'POST' || !/^[a-z0-9][a-z0-9-]{0,60}\.(webm|jpg)$/.test(name) || (from && from !== 'same-origin')) return send(res, 403, 'Forbidden');
+    const dir = path.join(ROOT, 'captures', 'reel'), part = path.join(dir, name + '.part'); let size = 0;
+    fs.mkdirSync(dir, { recursive: true });
+    const out = fs.createWriteStream(part), fail = (e) => { out.destroy(); fs.rm(part, { force: true }, () => {}); if (!res.headersSent) send(res, 500, String(e)); };
+    out.on('error', fail); req.on('aborted', () => fail('stopped half way'));
+    req.on('data', (c) => { size += c.length; if (size > 1e9) { fail('too big'); req.destroy(); } });
+    out.on('finish', () => fs.rename(part, path.join(dir, name), (e) => { if (e) return fail(e); console.log('Filmed captures/reel/' + name, (size / 1e6).toFixed(1), 'MB'); send(res, 200, JSON.stringify({ ok: true, size }), MIME['.json']); }));
+    req.pipe(out);
+    return;
+  }
+
   // Art import (tools/import-art.html): read the source art from the folder above this one...
   if (req.method === 'GET' && url.pathname.startsWith('/_src/')) {
     const src = path.normalize(path.join(SRC, decodeURIComponent(url.pathname.slice(6))));

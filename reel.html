@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>REEL: I MUST MONSTER TRUCK!</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<style>
+  /* a bench with a shot list on a clipboard, and the monitor the scenes are looked at on */
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; color: #2a231a; font: 400 16px/1.25 Impact, "Arial Narrow", sans-serif; letter-spacing: .03em; display: grid; grid-template-columns: 500px 1fr; gap: 26px; padding: 22px 26px; overflow: hidden;
+    background: repeating-linear-gradient(91deg, rgba(0,0,0,.10) 0 2px, transparent 2px 9px, rgba(255,220,170,.03) 9px 11px, transparent 11px 23px), linear-gradient(#4a3422, #33220f); }
+  #board { position: relative; display: flex; flex-direction: column; min-height: 0; padding: 50px 15px 15px; border-radius: 12px; background: linear-gradient(100deg, #9a6a3a, #7d5229); box-shadow: 0 12px 26px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,230,190,.35); }
+  #board::before { content: ""; position: absolute; left: 50%; top: -9px; width: 170px; height: 46px; margin-left: -85px; border-radius: 10px 10px 4px 4px; background: linear-gradient(#e6e8ea, #8d9297 45%, #c6cacd 60%, #6f757a); box-shadow: 0 4px 6px rgba(0,0,0,.45); }
+  #board::after { content: ""; position: absolute; left: 50%; top: -2px; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; background: #33220f; box-shadow: inset 0 2px 3px rgba(0,0,0,.7); }
+  #paper { flex: 1; min-height: 0; overflow: auto; padding: 12px 16px 14px; background: #f6efda; box-shadow: 0 2px 5px rgba(0,0,0,.4); }
+  h1 { margin: 0 0 2px; font: inherit; font-size: 29px; }
+  #paper p { margin: 0 0 8px; font: 700 13px/1.35 "Segoe Print", "Ink Free", "Bradley Hand", cursive; letter-spacing: 0; color: #5a4c38; }
+  #list { list-style: none; margin: 0; padding: 0; }
+  #list li { display: flex; align-items: center; gap: 9px; min-height: 45px; padding: 4px 0; border-bottom: 1px solid #c9bd9c; }
+  #list i { flex: 0 0 25px; font-style: normal; font-size: 19px; color: #a8321f; text-align: right; }
+  #list b { display: block; font-weight: 400; font-size: 18px; }
+  .words { flex: 1; min-width: 0; }
+  .note { display: block; font: 700 12px/1.3 "Segoe Print", "Ink Free", "Bradley Hand", cursive; letter-spacing: 0; color: #6b5c45; overflow-wrap: anywhere; }
+  .note.ok { color: #1f6a2c; } .note.bad, #where.bad { color: #b3200f; }
+  button { flex: 0 0 auto; min-width: 66px; height: 34px; padding: 0 10px; border: 0; border-radius: 5px; color: #f4ecd8; font: inherit; font-size: 15px; letter-spacing: .05em; cursor: pointer; background: linear-gradient(#55504a, #2c2824); box-shadow: 0 3px 0 #15120f, 0 5px 7px rgba(0,0,0,.35); }
+  button.rec, #all { background: linear-gradient(#dd3f28, #a91f0d); box-shadow: 0 3px 0 #6b1005, 0 5px 7px rgba(0,0,0,.35); }
+  button:active, button.stop { transform: translateY(2px); box-shadow: 0 1px 0 #15120f; }
+  button:disabled { opacity: .35; cursor: default; }
+  button:focus-visible, #tall:focus-visible + .lever { outline: 3px solid #f2c431; outline-offset: 2px; }
+  #foot { display: flex; align-items: center; gap: 16px; padding-top: 14px; }
+  #all { height: 46px; padding: 0 20px; font-size: 21px; }
+  label { display: flex; align-items: center; gap: 10px; color: #f6e7c8; cursor: pointer; }
+  #tall { position: absolute; opacity: 0; }
+  .lever { position: relative; width: 56px; height: 26px; border-radius: 4px; background: linear-gradient(#22201d, #4a4641); box-shadow: inset 0 2px 5px #000; }
+  .lever::after { content: ""; position: absolute; left: 4px; top: -4px; width: 20px; height: 34px; border-radius: 4px; background: linear-gradient(90deg, #f1f1ee, #a7aaac 60%, #71767a); box-shadow: 0 3px 5px rgba(0,0,0,.6); transition: left .12s; }
+  #tall:checked + .lever::after { left: 32px; }
+  #side { display: flex; flex-direction: column; min-width: 0; min-height: 0; gap: 18px; }
+  #monitor { flex: 1; min-height: 0; padding: 20px; border-radius: 16px; background: linear-gradient(#5b5f60, #2f3233); box-shadow: 0 14px 30px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.3); }
+  #stage { position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: 6px; background: #0c0d0d; box-shadow: inset 0 0 30px #000; }
+  #slate { padding: 0 0 14px; color: #f4f1e6; background: #1c1d1d; border-radius: 5px; box-shadow: 0 8px 18px rgba(0,0,0,.5); }
+  #slate::before { content: ""; display: block; height: 22px; border-radius: 5px 5px 0 0; background: repeating-linear-gradient(120deg, #f4f1e6 0 34px, #1c1d1d 34px 68px); }
+  #what { padding: 11px 18px 0; font-size: 25px; } #how { min-height: 22px; padding: 1px 18px 9px; font-size: 16px; color: #cfc8b2; }
+  #strip { height: 9px; margin: 0 18px; background: #000; } #done { width: 0; height: 100%; background: #e2472e; }
+  @media (max-width: 1050px) { body { grid-template-columns: 1fr; overflow: auto; } #side { min-height: 480px; order: -1; } #monitor { height: 380px; flex: none; } }
+</style>
+</head>
+<body>
+<section id="board">
+  <div id="paper">
+    <h1>THE SHOT LIST</h1>
+    <p>Nobody touches anything while I am filming. That includes you. Sorry. You are fine. - ME</p>
+    <ol id="list"></ol>
+    <p id="where" style="margin: 10px 0 0"></p>
+  </div>
+  <div id="foot"><button id="all">RECORD ALL</button><label><span>WIDE</span><input type="checkbox" id="tall"><span class="lever"></span><span>VERTICAL</span></label></div>
+</section>
+<section id="side">
+  <div id="monitor"><div id="stage"></div></div>
+  <div id="slate"><div id="what"></div><div id="how"></div><div id="strip"><div id="done"></div></div></div>
+</section>
+<script type="module" src="js/reel/reel.js"></script>
+</body>
+</html>
