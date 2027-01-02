@@ -6,7 +6,7 @@
 // end of every show comes out in one place: done(), with everything there is to know about how it went.
 // (showfloor.js puts the cars there, showview.js is the meter on the screen and what the boards say, booth.js sells the tickets.)
 import * as W from './world.js';
-import { HIT } from './music.js';
+import { HIT, GAP } from './music.js';
 import { TOWERS } from './openbowl.js';
 
 const AT = W.ARENA.AT, E = Math.PI / 2, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), any = (l) => l?.[(Math.random() * l.length) | 0], R = Math.random, at = (x, z, yaw = E, speed = 0) => ({ x: x + AT.x, z: z + AT.z, yaw, speed });
@@ -37,13 +37,13 @@ export function buildBowlShow({ cfg, d, run, ui, music, sound, arena, gigs, weat
   // one more car: n = 1 hurt, 2 crushed, 3 flat. One after another makes a chain
   const pays = { 1: 'hurt', 2: 'crushed', 3: 'flat' }; function smashed(c, n) {
     if (!live() || !c || c.z < -9000) return; const Q = C.crush, was = c.counted && c.countedIn === s.id ? c.counted : 0; if (n <= was) return; let pts = 0; for (let k = was + 1; k <= n; k++) pts += Q[pays[k]]; c.counted = n; c.countedIn = s.id; if (n < 2 && was === 0) { s.chainT = Math.max(s.chainT, 0.6); hit(pts, 'hurt'); return; }
-    if (c.S.big) pts *= Q.big; const gift = floor.s.rv === c && n === 3; if (gift) { pts += Q.bonus; floor.s.rv = null; } chain(); hit(pts, n === 3 ? 'flat' : 'smash', gift ? 'FREE RV' : null);
+    if (c.S.big) pts *= Q.big; const gift = floor.s.rv === c && n === 3; if (gift) { music.nudge(-2, 0.3); pts += Q.bonus; floor.s.rv = null; } chain(); hit(pts, n === 3 ? 'flat' : 'smash', gift ? 'FREE RV' : null);
   }
   const chain = () => { s.chain = s.chainT > 0 ? Math.min(C.crush.chainMost, s.chain + 1) : 1; s.chainT = C.crush.chain; };
   function hit(pts, kind, name = null) { const m = Math.max(1, s.chain), v = pts * m; if (s.phase === 'crush') s.raw.crush = (s.raw.crush || 0) + v; else count(v * C.freestyle.smash); lift((K.gain[kind] || 0.6) * (1 + 0.14 * (m - 1))); if (kind !== 'hurt') say(name || (m > 1 ? `${C.lines.chain} x${m}` : 'CRUNCH'), `+${nice(v)}`, m > 2, 1.1); }
   function struck(o) { if (o.kind !== 'fridge') return; floor.shaken(o); if (!live() || o.show2 === s.id) return; o.show2 = s.id; s.chainT = Math.max(s.chainT, 1.2); hit(C.crush.fridge, 'fridge'); }
   // over it goes. They came for this
-  function crashed(v) { const f = stale('CRASH'), k = clamp(v, 0.5, 1.8); lift(K.gain.crash * k * f); const got = count(C.freestyle.crash * k * f); const [a, b] = any(C.lines.crash); say(a, got > 0 ? `+${nice(got)}` : ''); ui.shout(a, b, 2); sound.cheer(1, true); s.crashT = 3; }
+  function crashed(v) { const f = stale('CRASH'), k = clamp(v, 0.5, 1.8); lift(K.gain.crash * k * f); const got = count(C.freestyle.crash * k * f); const [a, b] = any(C.lines.crash); say(a, got > 0 ? `+${nice(got)}` : ''); ui.shout(a, b, 2); sound.cheer(1, true); music.nudge(-2.5, 0.35); s.crashT = 3; }
   function near(what) { const f = stale('NEAR'); lift(K.gain.near * f); const got = count(C.freestyle.near * f); say(what, got > 0 ? `+${nice(got)}` : '', false, 1.2); }
 
   // ---------------------------------------------------------------- it is wild: something happens
@@ -57,7 +57,7 @@ export function buildBowlShow({ cfg, d, run, ui, music, sound, arena, gigs, weat
 
   // ---------------------------------------------------------------- in, round by round, and out
   const shot = (eye, to, fov, move = [0, 0, 0]) => { view.c.fixed = { eye: [eye[0] + AT.x, eye[1] + AT.y, eye[2] + AT.z], at: [to[0] + AT.x, to[1] + AT.y, to[2] + AT.z], fov, move }; }, free = () => { if (view.c.fixed) { view.c.fixed = null; view.snap(d); } };
-  function fresh(mode) { Object.assign(s, { on: true, mode, id: (s.id || 0) + 1, raw: {}, pts: {}, total: 0, tries: [], cur: null, meter: K.start, level: 0, top: 0, fans: 0, chain: 0, chainT: 0, quiet: 0, still: 0, wildT: 0, wildCool: 4, wildN: 0, seen: {}, clock: 0, medal: null, note: null, wall: 0, crashT: 0, show: entry(), welcome: C.lines.welcome[book().n % C.lines.welcome.length], flat: 0, slept: 0 }); s.near.clear(); sum(); combo.drop(); arena.busy = true; }
+  function fresh(mode) { Object.assign(s, { on: true, mode, id: (s.id || 0) + 1, raw: {}, pts: {}, total: 0, tries: [], cur: null, meter: K.start, level: 0, top: 0, fans: 0, chain: 0, chainT: 0, quiet: 0, still: 0, wildT: 0, wildCool: 4, wildN: 0, seen: {}, clock: 0, medal: null, note: null, wall: 0, crashT: 0, show: entry(), welcome: C.lines.welcome[book().n % C.lines.welcome.length], flat: 0, slept: 0, ended: false }); s.near.clear(); sum(); combo.drop(); arena.busy = true; }
   // the tickets (booth.js). Gives back why not, or nothing
   function enter(mode) {
     if (s.on || s.busy) return ' '; if (gigs.s.job) return C.lines.booth.busy; if (hooks.stormy()) return C.lines.booth.storm; if (mode === 'show' && gigs.book.cash < C.fee) { hooks.no(); return C.lines.booth.poor; }
@@ -77,13 +77,13 @@ export function buildBowlShow({ cfg, d, run, ui, music, sound, arena, gigs, weat
   function ready(r) { free(); phase('ready', r); const [a, b] = C.lines.rounds[r]; ui.shout(a, b, 2.8); sound.stamp?.(); s.left = C.rounds[r] || 0; if (r !== 'freestyle') riff(); else music.want('freestyle'); }
   const riff = () => { if (music.now !== 'riff') music.play('riff', { fade: 0.25 }); };
   function go(r) {
-    phase(r, r); free(); s.left = C.rounds[r] || 0; s.chain = s.chainT = 0; if (r === 'wheelie') { s.tries = []; arm(); } if (r === 'practice') { riff(); ui.shout(...C.lines.rounds.practice, 3); }
+    phase(r, r); free(); s.ended = false; s.left = C.rounds[r] || 0; s.chain = s.chainT = 0; if (r === 'wheelie') { s.tries = []; arm(); } if (r === 'practice') { riff(); ui.shout(...C.lines.rounds.practice, 3); }
     // (its last hit is at 90.0: a shorter round comes in late, a longer one starts on the riff)
     if (r === 'freestyle') { s.lead = Math.max(0, s.left - HIT.freestyle); s.from = Math.max(0, HIT.freestyle - s.left); s.timing.freestyle = null; if (s.lead > 0) riff(); else if (!music.play('freestyle', { from: s.from })) music.stop(0.3); s.back = null; }
   }
   const arm = () => { s.cur = { armed: 0, t: 0, top: 0, up: false, rest: 0, small: null }; };
   // what comes after this round
-  function next() { const i = ROUNDS.indexOf(s.round); sum(); if (i === 0) { s.busy = true; phase('wait'); hooks.dark(true).then(() => { if (!s.on) return; out.fresh(); floor.lay(); place('crush'); ready('crush'); s.busy = false; hooks.dark(false); }); } else if (i === 1) ready('freestyle'); else over(); }
+  function next() { const i = ROUNDS.indexOf(s.round); sum(); s.ended = true; if (i < 2) { sound.cheer(1.2, true); arena.stands?.wave(40); } if (i === 0) { s.busy = true; phase('wait'); hooks.dark(true).then(() => { if (!s.on) return; out.fresh(); floor.lay(); place('crush'); ready('crush'); s.busy = false; hooks.dark(false); }); } else if (i === 1) ready('freestyle'); else over(); }
   function over() { phase('over'); blaze(2.4, 1.1); rockets(24, 3, 4); sound.cheer(1.4, true); arena.stands?.wave(60); ui.shout(...C.lines.over, 2.4); hooks.kick(5); }
   const medalOf = (v, q) => (v >= q.gold ? 3 : v >= q.silver ? 2 : v >= q.bronze ? 1 : 0);
   function results() {
@@ -130,18 +130,19 @@ export function buildBowlShow({ cfg, d, run, ui, music, sound, arena, gigs, weat
     if (s.held !== undefined && s.held !== null) s.meter = s.held; s.level = k.at.filter((v) => s.meter >= v).length; if (s.level > lv && live()) { sound.cheer(0.5 + 0.25 * s.level, s.level > 1); }
     s.crashT = Math.max(0, s.crashT - real); s.chainT = Math.max(0, s.chainT - real); if (!s.chainT) s.chain = 0; s.wildCool = Math.max(0, s.wildCool - real); s.wildT = s.level === 3 && live() ? s.wildT + real : 0; if (s.wildT >= k.wild && s.wildCool <= 0) wild();
     if (s.note && (s.note.t -= real) <= 0) s.note = null;
-    // what the stands do: seated, clapping, standing, jumping. And how loud they, and the riff, are
+    // what the stands do: seated, clapping, standing, jumping. (How loud the song is has nothing to do with it: stadiumsound.js)
     const A = k.at, m = s.meter, f = (a, b, x, y) => x + (y - x) * clamp((m - a) / (b - a)); arena.crowd.mood = s.phase === 'over' || s.phase === 'results' ? (s.phase === 'over' ? 3 : [0.7, 1.2, 2, 3][MEDALS.indexOf(s.medal)]) : m < A[0] ? f(0, A[0], 0, 0.5) : m < A[1] ? f(A[0], A[1], 0.75, 1.5) : m < A[2] ? f(A[1], A[2], 1.6, 2.3) : f(A[2], 100, 2.5, 3);
-    if (music.now === 'riff') music.swell([0.34, 0.6, 1, 1][s.level], 0.8);
   }
   function update(real) {
     if (!s.on || s.busy && !s.phase) return; s.clock += real; if (hooks.stormy() && s.phase !== 'results') { quit('stormy'); return; }
     if (s.phase === 'entrance') {
-      const p = music.pos('entrance') ?? s.t; s.t += real; s.puff = (s.puff || 0) + real * (p < 1.1 ? 150 : p < 2.4 ? 60 : 0); if (s.puff >= 1) { smoke(Math.floor(Math.min(s.puff, 24))); s.puff %= 1; }
+      const p = music.pos('entrance') ?? s.t; s.t += real; s.puff = (s.puff || 0) + real * (p < 1.1 + GAP ? 150 : p < 2.4 + GAP ? 60 : 0); if (s.puff >= 1) { smoke(Math.floor(Math.min(s.puff, 24))); s.puff %= 1; }
+      // (half a second of next to nothing. Then everything there is)
+      { const to = HIT.entrance - p - (music.ahead || 0); if (!s.did.hush && to <= GAP) { s.did.hush = true; if (to > 0.05) sound.duck?.(-40, to - 0.02, true, 0.006); } }
       if (!s.did.off && p >= HIT.entrance - 0.42) { s.did.off = true; hooks.launch({ ...START.entrance, speed: 17 }); }
       if (!s.did.hit && p >= HIT.entrance - Math.min(0.01, real / 2)) { s.did.hit = true; s.timing.entrance = music.pos('entrance') === null ? null : Math.round((p - HIT.entrance) * 1000); flames.fire((o) => o.door, 1.5, 1); flames.fire((o) => o.wall, 1.1, 0.9, 0.03); hooks.roar(1); hooks.kick(5); sound.cheer(1.3, true); arena.stands?.wave(25); s.meter = Math.max(s.meter, K.start + 8); }
-      if (!s.did.two && p > 2.9) { s.did.two = true; shot([d.x - AT.x - 11, 2.1, d.z - AT.z - 6.5], [486, 37, 6], 54, [0.6, 0.12, 0]); } if (!s.did.three && p > 5.4) { s.did.three = true; free(); }
-      if (p >= C.rounds.entrance || s.skip) { s.skip = false; if (!s.did.off) hooks.launch(START.wheelie); ready('wheelie'); }
+      if (!s.did.two && p > 2.9 + GAP) { s.did.two = true; shot([d.x - AT.x - 11, 2.1, d.z - AT.z - 6.5], [486, 37, 6], 54, [0.6, 0.12, 0]); } if (!s.did.three && p > 5.4 + GAP) { s.did.three = true; free(); }
+      if (p >= C.rounds.entrance + GAP || s.skip) { s.skip = false; if (!s.did.off) hooks.launch(START.wheelie); ready('wheelie'); }
     } else if (s.phase === 'ready') { s.t += real; if (s.round === 'freestyle' && s.t > C.rounds.between - 0.7) music.stop(0.5, 'riff'); const late = s.round === 'freestyle' && music.running && !music.has('freestyle') && s.t < C.rounds.between + 5; if (s.t >= C.rounds.between && !late) go(s.round); }
     else if (s.phase === 'over') { s.t += real; if (s.t > 2.6) { if (s.mode === 'show') results(); else finish(); } }
     else if (s.phase === 'results') { s.t += real; if (!s.did.horn && MEDALS.indexOf(s.medal) < 2 && s.t > 1.6) { s.did.horn = true; hooks.horn(); } if (!s.did.pop && s.t > 4.6) { s.did.pop = true; if (s.medal !== 'none') { sound.cheer(1.2, true); rockets(s.medal === 'gold' ? 24 : 10, 3, 3.6); } else sound.aww(0.8); } if (s.t > 9.6 || (s.skip && s.t > 0.8)) { s.skip = false; finish(); } }
@@ -149,12 +150,12 @@ export function buildBowlShow({ cfg, d, run, ui, music, sound, arena, gigs, weat
     if (s.on) meter(real); if (s.phase !== 'entrance' && s.phase !== 'results') s.skip = false;
   }
   // hands off: on the way in, and while the board is being read. (true = it has the wheel)
-  function drive(inp) { if (!s.on) return false; if (s.phase === 'entrance') { const p = music.pos('entrance') ?? s.t; inp.steer = 0; inp.hand = inp.turbo = false; inp.gas = s.did?.off && p < 2.3 ? 0.85 : 0; inp.brake = s.did?.off ? (p > 2.9 && d.vf > 0.5 ? 0.55 : 0) : 1; return true; } if (s.phase === 'results' || (s.busy && s.phase)) { inp.steer = inp.gas = 0; inp.hand = inp.turbo = false; inp.brake = d.vf > 0.4 ? 1 : 0; return true; } return false; }
+  function drive(inp) { if (!s.on) return false; if (s.phase === 'entrance') { const p = music.pos('entrance') ?? s.t; inp.steer = 0; inp.hand = inp.turbo = false; inp.gas = s.did?.off && p < 2.3 + GAP ? 0.85 : 0; inp.brake = s.did?.off ? (p > 2.9 + GAP && d.vf > 0.5 ? 0.55 : 0) : 1; return true; } if (s.phase === 'results' || (s.busy && s.phase)) { inp.steer = inp.gas = 0; inp.hand = inp.turbo = false; inp.brake = d.vf > 0.4 ? 1 : 0; return true; } return false; }
   // RESET: back on its wheels, where the round began
   function again() { if (!s.on) return false; if (live() || s.phase === 'ready') place(s.round || 'practice'); return true; }
   { const skip = () => { if (s.on && (s.phase === 'entrance' || s.phase === 'results') && !run.blocked) s.skip = true; }; addEventListener('keydown', (e) => { if (!e.repeat && ['Space', 'Enter', 'NumpadEnter'].includes(e.code)) skip(); }); addEventListener('pointerdown', (e) => { if (!e.target.closest?.('button, input, #tunePanel, .lil-gui')) skip(); }); }
   return { s, C, book, entry, enter, start, quit, finish, update, drive, again, trick, smashed, struck, wild, near, blaze, rockets, results, over, medalOf, live, worth, sum, START, ready, go,
     // (for the panel and the tests: the meter held at a value, or let go; a round at once; the last ten seconds)
     hold(v) { s.held = v; if (v !== null) s.meter = v; }, async jump(r) { s.paid = 0; if (s.on) { free(); stop(); } await start(r === 'practice' ? 'practice' : 'show', ['wheelie', 'crush', 'freestyle'].includes(r) ? r : null); },
-    last(secs = 10) { if (s.phase !== 'freestyle') return false; s.back = HIT.freestyle - secs; music.play('freestyle', { from: s.back }); return true; }, get on() { return s.on; }, get crowd() { return s.on ? 0.35 + 1.25 * (s.meter / 100) ** 1.3 : null; }, get stands() { return arena.crowd; } };
+    last(secs = 10) { if (s.phase !== 'freestyle') return false; s.back = HIT.freestyle - secs; music.play('freestyle', { from: s.back }); return true; }, get on() { return s.on; }, get crowd() { return s.on ? (s.phase === 'over' || (s.ended && s.phase !== 'results') ? 1.55 : 0.35 + 1.25 * (s.meter / 100) ** 1.3) : null; }, get stands() { return arena.crowd; } };
 }

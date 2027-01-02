@@ -2,7 +2,7 @@
 // Recordings do the engines (three loops each, idling, half open and flat out, faded into one another by how hard it is
 // working), the tyres, fences, trees, trash cans, the garage door, the stadium's crowd and the animals. The player they all go
 // through, and the engine every vehicle shares, are in sfx.js; assets/audio/kart/SOURCES.txt says where the files are from.
-// Nothing squeezes the engine: no compressor, no limiter, no echo. It goes straight to the speakers.
+// Nothing squeezes the engine: no compressor, no echo. It goes straight to the speakers. (I MUST MONSTER TRUCK! has a limiter at the very end, for the loudest moments only: guard.)
 // Anything whose file is not in yet, or missing, is made in code instead. Always made in code: the chain, gravel and mud off
 // the tyres, landings, the turbo's whine, the bang, sputter and steam when it overheats, the soda, and a knock for each
 // kind of thing that has no recording.
@@ -23,7 +23,7 @@ const CATCH = 1.55, LOUD = 1.72;                       // seconds into the start
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), sstep = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 
 export function buildSound(T, { phone = false } = {}) {
-  let hushed = 1; let roll = null, wasMud = false, slapAt = 0, motor, over, rest, birdAt = 0, scrape, echo = {}; let ac = null, out, engine, scrub, dirt, whine, noise, muted = false, code = null, drawn = null;
+  let hushed = 1, plain = null, lim = null; let roll = null, wasMud = false, slapAt = 0, motor, over, rest, birdAt = 0, scrape, echo = {}; let ac = null, out, engine, scrub, dirt, whine, noise, muted = false, code = null, drawn = null;
   const sfx = buildSfx({ phone }), trainHorn = buildHorn(sfx, () => T.sound.hits), bangs = buildBangs(sfx, () => T.sound.hits), stalks = buildCornSound(sfx, () => T.sound.nature * 0.9); let kart = null, starter = null, burnout = null, ground = null, crowd = null, cheering = null, revUp = null;
   const now = () => ac.currentTime;
 
@@ -39,11 +39,11 @@ export function buildSound(T, { phone = false } = {}) {
     try { ac = new A({ sampleRate: 44100, latencyHint: 0.06 }); } catch { ac = new A(); }           // (the recordings' own rate, so the loops stay seamless; a buffer big enough that a busy laptop does not break the sound up)
     // two ways out that never touch. The engine goes straight through. Everything else (stones, bangs, whine) has a soft lid
     // of its own at 0.5, so however much happens at once the two together still fit and nothing is ever squeezed or clipped
-    out = ac.createGain(); out.gain.value = 0; motor = ac.createGain(); motor.gain.value = 0; const master = ac.createGain(); master.connect(ac.destination);
+    out = ac.createGain(); out.gain.value = 0; motor = ac.createGain(); motor.gain.value = 0; const master = ac.createGain(); plain = ac.createGain(); master.connect(plain).connect(ac.destination); plain._in = master;
     rest = ac.createGain(); rest.connect(master);        // (everything but the cannon: held down for a moment when it fires)
     const lid = ac.createWaveShaper(), lc = new Float32Array(4097); for (let i = 0; i < 4097; i++) { const x = (i / 2048 - 1) * 4, a = Math.abs(x); lc[i] = Math.sign(x) * (a < 0.34 ? a : 0.34 + 0.16 * Math.tanh((a - 0.34) / 0.16)); } lid.curve = lc;
     const half = ac.createGain(); half.gain.value = 0.5 / 4; out.connect(half).connect(lid).connect(rest); motor.connect(rest); api.tap = master; api.rest = rest;
-    { over = ac.createGain(); over.gain.value = 0; const h2 = ac.createGain(), l2 = ac.createWaveShaper(), c2 = lc.map((v) => v * 1.2); h2.gain.value = 0.5 / 4; l2.curve = c2; over.connect(h2).connect(l2).connect(master); } api.engineTap = motor; const wet = half;
+    { over = ac.createGain(); over.gain.value = 0; const h2 = ac.createGain(), l2 = ac.createWaveShaper(), c2 = lc.map((v) => v * 1.2); h2.gain.value = 0.5 / 4; l2.curve = c2; over.connect(h2).connect(l2).connect(master); } api.engineTap = motor; api.big = over; const wet = half;
     noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); { const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
     // eight firings of the engine in one loop, each a little different (that is the "putt-putt"); playback speed = revs
     const N = 8, per = 1024, buf = ac.createBuffer(1, N * per, ac.sampleRate), d = buf.getChannelData(0);
@@ -162,7 +162,7 @@ export function buildSound(T, { phone = false } = {}) {
   let load01 = 0, jolt = 0, boost = 0, v8 = null, v16 = null, tk = null, truck = false, alt = null, leftAt = -9, burning = 0, burnt = 0;
   // everything but the cannon gives way for a moment: db down, for so many seconds
   // (still = nobody else gets to change it until it is over: a moment of silence)
-  let hush = 0; const duck = (db, secs, still = false) => { const t = now(), p = rest.gain; if (t < hush) return; if (still) hush = t + secs; p.cancelScheduledValues(t); p.setTargetAtTime(10 ** (db / 20), t, 0.012); p.setTargetAtTime(1, t + secs, 0.09); };
+  let hush = 0; const duck = (db, secs, still = false, back = 0.09) => { const t = now(), p = rest.gain; if (t < hush) return; if (still) hush = t + secs; p.cancelScheduledValues(t); p.setTargetAtTime(10 ** (db / 20), t, 0.012); p.setTargetAtTime(1, t + secs, back); };
   const kit = () => ({ ac, out, motor, over, noise, hiss, tone, T, sfx, duck, clatter: (v, at = 0) => setTimeout(() => ok() && shot(code.clatter, v, 0.5 + Math.random() * 0.25), at * 1000) });
   // going by a camera that stands still (the show-off shots): higher as it comes, lower once it has gone, and loudest beside it
   const pass = { pitch: 1, vol: 1, far: 0 };
@@ -271,10 +271,29 @@ export function buildSound(T, { phone = false } = {}) {
   }
   // the kart's engine is switched off: it splutters down and ticks as it cools
   let ending = null; function stopKart() { if (kart) kart.clear(0.06); starter = revUp = null; if (!ok()) return; const q = T.sound.recorded && sfx.play('kart_shutdown', { to: motor, volume: 1.5 * T.sound.engine, big: true, cooldown: 0.5, pitchJitter: 0.02 }); if (q) { if (!q.skipped) ending = q; return; } shot(code.cut, 0.8 * T.sound.engine, 1, motor); }
+  // the very end of it, in I MUST MONSTER TRUCK! only: a limiter, for when the song, the engine, the crowd and a crash all come at once. Below -1 dB it does nothing
+  // whatever, so nothing pumps, and what is still too quick for it goes round a soft corner. PLEASE DRINK AGAIN goes straight out, as it always has
+  const EDGE = -1, HARD = 20; function guard(on) {
+    if (!ac || on === !!lim?.on) return; if (!lim) {
+      const comp = (c) => { const q = c.createDynamicsCompressor(); q.threshold.value = EDGE; q.knee.value = 0; q.ratio.value = HARD; q.attack.value = 0.002; q.release.value = 0.14; return q; }, q = comp(ac), back = ac.createGain(), pre = ac.createGain(), corner = ac.createWaveShaper(), to = ac.createGain(), N = 4096, cv = new Float32Array(N + 1);
+      for (let i = 0; i <= N; i++) { const x = (i / (N / 2) - 1) * 2, a = Math.abs(x); cv[i] = Math.sign(x) * (a < 0.9 ? a : 0.9 + 0.09 * Math.tanh((a - 0.9) / 0.09)); } corner.curve = cv; pre.gain.value = 0.5; to.gain.value = 0;
+      // (a browser's compressor turns everything up by itself, by an amount nobody tells you: so that is measured, and taken off again)
+      back.gain.value = 10 ** (0.6 * EDGE * (1 - 1 / HARD) / 20); try { const oc = new OfflineAudioContext(1, 8820, 44100), o = oc.createOscillator(), g = oc.createGain(); o.frequency.value = 441; g.gain.value = 0.1; o.connect(g).connect(comp(oc)).connect(oc.destination); o.start(); oc.startRendering().then((b) => { let m = 0; const x = b.getChannelData(0); for (let i = 4410; i < 8820; i++) m = Math.max(m, Math.abs(x[i])); if (m > 0.05 && m < 0.4) back.gain.value = 0.1 / m; }).catch(() => {}); } catch { /* the sum will have to do */ }
+      plain.channelCount = 2; plain._in.connect(q).connect(back).connect(pre).connect(corner).connect(to).connect(ac.destination); lim = { q, to, on: false }; api.end = to; api.squeeze = () => q.reduction; }
+    lim.on = on; const t = now(); plain.gain.setTargetAtTime(on ? 0 : 1, t, 0.008); lim.to.gain.setTargetAtTime(on ? 1 : 0, t, 0.008); api.late = on ? 0.006 : 0;
+  }
+  // a bunch of keys: thin bits of metal on a ring. which = whose keys (the big ones are lower), take = off the hook they come. It goes out past the hush that follows
+  const rings = {}; function keyring(which = 0, take = false) {
+    if (!ok()) return; const k = `${which}${take}`; if (!rings[k]) { const r = ac.sampleRate, n = Math.round(r * (take ? 1.1 : 0.6)), b = rings[k] = ac.createBuffer(1, n, r), x = b.getChannelData(0), hits = take ? 11 : 5; let t = 0.002, top = 0;
+      for (let h = 0; h < hits; h++) { const f0 = [2050, 2450, 2900][which % 3] * (0.86 + Math.random() * 0.42), v = (h === 0 ? 1 : 0.45 + Math.random() * 0.5) * (1 - 0.5 * h / hits), at = Math.round(t * r); for (const [m, a, d] of [[1, 1, 15], [1.52, 0.5, 20], [2.41, 0.55, 26], [3.3, 0.3, 38]]) { const w = 6.2832 * f0 * m / r, p = Math.random() * 6; if (f0 * m > 15000) continue; for (let i = at; i < n; i++) { const q = (i - at) / r, e = Math.exp(-q * d); if (e < 0.004) break; x[i] += v * a * e * Math.min(1, (i - at) / 20) * Math.sin(w * (i - at) + p); } } for (let i = 0; i < 90 && at + i < n; i++) x[at + i] += v * 0.5 * (Math.random() * 2 - 1) * (1 - i / 90); t += (take ? 0.028 : 0.032) + Math.random() * (take ? 0.06 : 0.05) * (1 + h * 0.12); }
+      for (let i = 0; i < n; i++) { x[i] *= Math.min(1, (n - i) / (r * 0.08)); top = Math.max(top, Math.abs(x[i])); } for (let i = 0; i < n; i++) x[i] *= 0.95 / top; }
+    shot(rings[k], take ? 0.72 : 0.5, 0.98 + Math.random() * 0.04, over);
+  }
   const ok = () => ac && ac.state === 'running' && !muted, j = () => 0.9 + Math.random() * 0.2;
   // the main game's recordings used on the run's screens
   const CLIPS = { glug: ['glug_01.wav'], burp: ['burp_01.mp3', 'burp_03.mp3', 'burp_05.mp3', 'burp_07.mp3'], pop: ['pop_01.wav', 'pop_02.wav', 'pop_03.wav'], door: ['door_01.mp3'], flush: ['flush_01.mp3', 'flush_02.mp3'], pee: ['pee_01.mp3'], run: ['run_01.mp3'] }, clips = {};
   const api = {
+    late: 0, guard, keyring,
     get v8() { return alt || (truck && ok() ? (truck === 'tank' ? tk : truck === 'flip' ? v16 : v8) : null); }, get tank() { return ok() ? tk : null; }, dip: 1, get out() { return out; }, get motor() { return motor; }, kit, sfx, play, pass, rest: null, duck, get engine() { return truck ? big().engine : kart; },
     // whatever makes a noise inside fn comes from somewhere else: out of `to`, which is somebody's own place in the speakers (diokosound.js)
     from(to, fn) { if (!ac || !to || !to.out) return fn(); const was = out, w8 = alt, m0 = mine; out = to.out; alt = to.v8; mine = to; try { return fn(); } finally { out = was; alt = w8; mine = m0; } }, 

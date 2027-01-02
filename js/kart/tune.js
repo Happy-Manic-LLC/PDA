@@ -241,7 +241,7 @@ export const DEFAULTS = {
   world: { squares: false, frames: false, watch: false },          // the WORLD folder's two pictures: the squares coming and going, and how long the frames take
   race: { bronze: 70, silver: 58, gold: 47, dioko: 60, truck: { bronze: 81, silver: 69, gold: 60, dioko: 71 }, tank: { bronze: 116, silver: 99, gold: 86.5, dioko: 102 }, ghostMe: true, ghostD: true, wall: 1, jumps: 1, drift: 1 },      // THE BOTTLENECK: medal times and DIOKO's lap (seconds; the kart's first, then the other two's), the ghosts, how well the walls hold you, how high its jumps are, how drifting scores
   rival: { on: true, speed: 1, aggression: 0.5, mistakes: 0.5, engine: 0.8, voice: 1 },      // DIOKO-KRUSHER, in the BOTTLE BOWL and nowhere else. speed = x the other truck's; aggression = how often he comes for you; mistakes = how often he makes one
-  sound: { volume: 0.8, engine: 1.0, squeal: 1.0, turbo: 1.0, nature: 1.0, echo: 1.0, spray: 0.6, chain: 0.5, hits: 1.0, gear: 1.0, gigs: 1.0, crane: 1.0, town: 1.0, hauling: 1.0, door: 1.0, scrape: 1.0, bushes: 1.0, rain: 1.0, thunder: 1.0, puddles: 1.0, crowd: 0.6, music: 1.0, real: true, recorded: true },   // recorded: the placeholder recordings, where they are there
+  sound: { volume: 0.8, engine: 1.0, squeal: 1.0, turbo: 1.0, nature: 1.0, echo: 1.0, spray: 0.6, chain: 0.5, hits: 1.0, gear: 1.0, gigs: 1.0, crane: 1.0, town: 1.0, hauling: 1.0, door: 1.0, scrape: 1.0, bushes: 1.0, rain: 1.0, thunder: 1.0, puddles: 1.0, crowd: 0.6, music: 1.0, opening: 1.0, stadium: 1.0, stadiumEcho: 1.0, real: true, recorded: true },   // recorded: the placeholder recordings, where they are there
 };
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -543,6 +543,9 @@ export function buildPanel({ gala = null, games, stadium, gigs, onReset, onCamer
   so.add(T.sound, 'puddles', 0, 2, 0.01).name('PUDDLES');
   so.add(T.sound, 'crowd', 0, 2, 0.01).name('Stadium crowd');
   so.add(T.sound, 'music', 0, 2, 0.01).name('MUSIC (the song, every piece of it)');
+  so.add(T.sound, 'opening', 0, 2, 0.01).name('OPENING (the keys screen, the logo)');
+  so.add(T.sound, 'stadium', 0, 2, 0.01).name('STADIUM MUSIC');
+  so.add(T.sound, 'stadiumEcho', 0, 2, 0.01).name('STADIUM ECHO');
   so.add(T.sound, 'real').name('Use the recorded crashes, tyres and animals');
   so.add(T.sound, 'recorded').name('Use the recorded engines');
   // each of the recordings, as it is (a loop: four seconds of it)

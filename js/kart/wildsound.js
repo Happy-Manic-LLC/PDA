@@ -44,7 +44,7 @@ export function buildWild({ T, sound, cam }) {
   function thunder(m, x, z, { name, vol = 1 } = {}) {
     if (!ready()) return null; if (!sfx.has('thunder_far_01')) { sfx.load('thunder'); } const kind = m < 150 ? 'close' : m <= 500 ? 'mid' : 'far', list = name || { close: CLOSE, mid: MID, far: FAR }[kind];
     const v = vol * (kind === 'close' ? lerp(1.5, 1.15, m / 150) : kind === 'mid' ? lerp(1.35, 1.05, (m - 150) / 350) : lerp(1.2, 0.55, clamp((m - 500) / 2400))), delay = late(m);
-    const q = sfx.play(list, { to: aside(x, z, dull, delay + 20), volume: v, rate: 0.99, pitchJitter: 0.0606, delay, crowd: 'sky', pool: 3, big: true, cooldown: kind === 'close' ? 0.2 : 0.6, key: `thunder ${kind}` }); if (q && !q.skipped) { th.n++; th.last = { kind, name: q.name, far: m, delay, at: ac.currentTime, rate: q.src.playbackRate.value }; if (kind === 'close' && m < 110) setTimeout(() => sound.duck?.(-4, 0.45), delay * 1000); }          // (right beside you: for half a second there is nothing but that)
+    const q = sfx.play(list, { to: aside(x, z, dull, delay + 20), volume: v, rate: 0.99, pitchJitter: 0.0606, delay, crowd: 'sky', pool: 3, big: true, cooldown: kind === 'close' ? 0.2 : 0.6, key: `thunder ${kind}` }); if (q && !q.skipped) { th.n++; th.last = { kind, name: q.name, far: m, delay, at: ac.currentTime, rate: q.src.playbackRate.value }; if (kind === 'close' && m < 110) setTimeout(() => sound.duck?.(-4, 0.45), delay * 1000); setTimeout(() => sound.thundered?.(kind), delay * 1000); }          // (right beside you: for half a second there is nothing but that)
     return q;
   }
 
