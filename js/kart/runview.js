@@ -4,6 +4,7 @@ import { linerCanvas } from '../cap.js';
 import { drawTop } from './caps.js';
 import { logoImg } from './immt.js';
 import { sodaTitle } from './lettering.js';
+import { hands, pads, shape } from './pads.js';
 
 const $ = (id) => document.getElementById(id), fmt = (n) => Math.round(n).toLocaleString('en-US'), clock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 const BOTTLE = (c, label = '#edcea2') => `<svg viewBox="0 0 40 120" class="btl"><path class="gl" d="M15 4h10v22c0 10 11 14 11 32v52q0 6-6 6H10q-6 0-6-6V58c0-18 11-22 11-32z"/><path class="lq" d="M15.500 22h9v6c1 9 10 14 10 31v50q0 5-5 5H10.500q-5 0-5-5V59c0-17 9-22 10-31z" fill="${c}"/><path d="M4 66h32v28H4z" fill="${label}"/><path d="M4 70h32M4 90h32" stroke="#b5121b" stroke-width="2.500"/><path d="M10 60v44" stroke="rgba(255,255,255,.45)" stroke-width="3" stroke-linecap="round"/><path d="M13 1h14v7H13z" fill="#c9a24a"/></svg>`;
@@ -24,7 +25,7 @@ export function buildView({ caps, sound, act }) {
   function move(by) { const o = [...root.querySelectorAll('[data-pick]')]; if (!o.length) return; pickAt = (pickAt + by + o.length) % o.length; o.forEach((b, i) => b.classList.toggle('sel', i === pickAt)); sound.click(); moved?.(pickAt); }
   function press(k) { if (!keys) return false; if (k === 'ok') { const o = root.querySelector('[data-pick].sel'); if (o) k = o.dataset.act; } const f = keys[k]; if (!f) return false; sound.click(); f(); return true; }
   // the controller works the screens too
-  const pad = {}; setInterval(() => { if (!keys) return; const p = [...(navigator.getGamepads?.() || [])].find(Boolean); if (!p) return; const b = (i) => p.buttons[i]?.pressed, now = { ok: b(0) || b(9), back: b(1), l: b(14) || b(12) || p.axes[0] < -0.6 || p.axes[1] < -0.7, r: b(15) || b(13) || p.axes[0] > 0.6 || p.axes[1] > 0.7 }; if (now.ok && !pad.ok) press('ok'); if (now.back && !pad.back) press('back'); if (now.l && !pad.l) move(-1); if (now.r && !pad.r) move(1); Object.assign(pad, now); }, 50);
+  const pad = {}; setInterval(() => { if (!keys) return; const p = pads.list()[0]; if (!p) return; const q = shape(p), b = (k) => q.v[k] > 0.5, now = { ok: b('a') || b('start'), back: b('b'), l: b('left') || b('up') || q.lx < -0.6 || q.ly < -0.7, r: b('right') || b('down') || q.lx > 0.6 || q.ly > 0.7 }; if (now.ok || now.back || now.l || now.r) { hands.set('pad', q.kind); pads.swallow(); } if (now.ok && !pad.ok) press('ok'); if (now.back && !pad.back) press('back'); if (now.l && !pad.l) move(-1); if (now.r && !pad.r) move(1); Object.assign(pad, now); }, 50);
 
   // a cap that turns over to show what is printed in it, by the main game's own printer (js/cap.js, js/dotmatrix.js)
   function capEl(lines, { brand = 'cola', gold = false, size = 220 } = {}) {

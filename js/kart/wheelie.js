@@ -15,6 +15,8 @@ const NITRO = curve([[0, 0.5], [30, 0.27], [36, 0.18], [43, 0.19], [52, 0.23], [
 export const WHEELIE = { gas: 16, nitro: 30, counts: 15, scrape: 50, over: 65, zone: [35, 45] };          // degrees
 
 export function createWheelie({ T, s, K, level, on }) {
+  // with a trigger: how far it is in is how high the front stands, once you have eased off it up there
+  const DEPTH = curve([[0, 0], [0.12, 3], [0.3, 13], [0.5, 24], [0.7, 33], [0.85, 39], [1, 45]]); let held = false, tiring = 0, stuck = 0;
   const W4 = s.wheel, w = { k: null, t: 0, x: 0, red: 0, side: 1, up: false, a: 0, scrape: 0, how: '', top: 0 };
   let low = true, since = 9, own = false, rock = 0, rockT = 0, brakeT = 0, base = 0, nitroT = 0, popT = 0, popA = 0, away = 0, said = false, lit = false, power = 0;
   s.wh = w;
@@ -33,7 +35,7 @@ export function createWheelie({ T, s, K, level, on }) {
   // o: gas, boost, brake, steer, vf (m/s along), top (its top speed), rear and front (how much of each pair is on the ground), flat (the slope it stands on)
   // gives back how hard to turn it (radians/s²), or null: then the springs have it to themselves
   function step(dt, o) {
-    const C = T.truck, L = level(), { gas, boost, brake, vf, rear, front, flat } = o, up = clamp(C.frontLift ?? 1, 0, 3), quick = C.liftQuick ?? 1; feet(dt, gas, boost, brake, vf);
+    const C = T.truck, L = level(), { gas, boost, brake, vf, rear, front, flat } = o, up = clamp((C.frontLift ?? 1) * (o.light || 1), 0, 3), quick = C.liftQuick ?? 1; feet(dt, gas, boost, brake, vf);
     // (the slope is followed slowly while the front is up: a bump under the back wheels is not a push)
     base += (flat - base) * (w.up ? ease(3, dt) : 1); const a = s.pitch - base, deg = a / DEG, fast = Math.abs(vf) / o.top; w.a = a;
     if (s.donut > 0.05 || s.rub > 0.5 || s.over > 0 || s.anchored || o.hand || Math.abs(s.roll) > 0.45) { drop(); return null; }          // (nor while it leans: sliding off a ledge sideways, it needs its tires back)
@@ -43,11 +45,13 @@ export function createWheelie({ T, s, K, level, on }) {
     if (boost > 0.05) want = Math.max(want, WHEELIE.nitro * boost * (C.nitroLift ?? 1) * (1 - 0.68 * sst(0.5, 0.82, fast)) * (nitroT > 0.75 && fast > 0.7 ? 0 : 1));
     want *= up; if (popT > 0 && gas > 0.4) want = Math.max(want, popA); if (brake > 0.2 || !rear || !C.frontLift) want = 0; want *= (1 - sst(0.25, 0.45, Math.abs(s.roll))) * (1 - clamp(s.rub)) * (1 - 0.5 * sst(0.15, 0.5, flat));
     const want1 = want * DEG, soon = a + Math.max(0, s.pv) * 0.1;          // (soon: where it will have swung to by the time it stops)
-    if (!w.up) { if (want1 > a + 0.02 && want > 1.5 && rear) { w.up = front < 0.5 && a > 0.03; if (!w.up) return turn(clamp((want1 - soon) * 9, 0, 1.9 * quick)); } else return null; }
+    if (!w.up || deg < 1.5) held = false; if (!w.up) { if (want1 > a + 0.02 && want > 1.5 && rear) { w.up = front < 0.5 && a > 0.03; if (!w.up) return turn(clamp((want1 - soon) * 9, 0, 1.9 * quick)); } else return null; }
     // ---- the front is up
     if (!rear) { away += dt; if (away > 0.12) drop(); return null; } away = 0; if (front > 0 && a < 0.09 && want1 < a + 0.03) { drop(); return null; }
+    if (o.fine && gas > 0.03) { if (deg > 6 && gas < 0.86) held = true; } else if (!o.fine) held = false; tiring = held ? tiring + dt : 0; stuck = held && Math.abs(vf) < 1.6 && tiring > 1 ? stuck + dt : 0;          // (stuck: it leans on something, and is going nowhere. That is not a wheelie)
     const tired = own ? 1 - 0.55 * L.tire * sst(1.1, 2.4, since) : 0.35, foot = GAS(deg / Math.max(1, up)) * tired * (1 - 0.4 * sst(0.85, 1.05, fast)) * (gas > 0.05 ? clamp(gas * 1.1) : 0);
     let v = foot - SINK(deg) * (gas > 0.5 ? 1 : L.sink); if (deg > 40) v = Math.min(v, -0.12); if (want1 > a) v = Math.max(v, Math.min(1.9 * quick, (want1 - soon) * 9));
+    if (held && o.fine) { const to = DEPTH(gas) * Math.min(1.1, up) * (1 - 0.24 * sst(0.84, 1.06, fast)) * (1 - 0.16 * L.tire * sst(3, 11, tiring) - (deg < WHEELIE.zone[0] - 2 ? 0.55 * L.tire * sst(9, 22, tiring) : 0)) * (1 - sst(0.5, 1.3, stuck)) + Math.sin(tiring * 2.3) * 1.1 * L.tire; v = clamp((to * DEG - soon) * 3.4, -SINK(deg) - 0.35, 0.95); }          // (it follows your finger, a little behind it. It sags a bit in the end: give it more. Low down, where nothing balances, it comes down by itself after a while)
     if (boost > 0.05 && brake < 0.2) { const n = deg > WHEELIE.nitro * 0.8 ? NITRO(deg) * (deg > 48 ? L.tip : 1) * (flat > 0.3 ? 0 : 1) : v; v += (Math.max(v, n) - v) * boost; }          // (from low down at speed it only hops)
     if (brake > 0.1) v = Math.min(v, -0.6 - 1.7 * brake * clamp(0.35 + a * 1.6));
     if (s.pitch > 66 * DEG && flat > 0.1) v = Math.min(v, -0.2);
@@ -61,7 +65,7 @@ export function createWheelie({ T, s, K, level, on }) {
   }
   // it goes to that speed quickly, and never all at once
   const turn = (v) => (v - s.pv) * (T.truck.liftSmooth ?? 9);
-  function drop() { if (w.k) done('down'); w.up = false; w.scrape = 0; s.wheelie = 0; w.red = Math.max(0, w.red - 1 / 120); }
+  function drop() { held = false; if (w.k) done('down'); w.up = false; w.scrape = 0; s.wheelie = 0; w.red = Math.max(0, w.red - 1 / 120); }
   return { w, step, reset, drop,
     // off the ground altogether: that is a jump now, not a wheelie
     off(dt) { if (w.up && (away += dt) > 0.12) drop(); },

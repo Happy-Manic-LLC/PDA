@@ -27,11 +27,12 @@
     "You delivered a hamburger", "The awning was new on Tuesday.", "Five stars.", "It landed on the roof. The customer", "MANAGEMENT asked if I wanted a second job.", "They wanted half a house.", "The boat was launched.", "Five tiers left the bakery.", "The other half of the duplex", "You have a crane now.", "MANAGEMENT asked how accurate you are.", "It used to do that by itself.", "MANAGEMENT made the tricks harder."
   ],
   "hints": {
-    "look": { "key": "HOLD THE MOUSE BUTTON AND DRAG TO LOOK AROUND", "touch": "DRAG A FINGER ACROSS THE SKY TO LOOK AROUND" },
-    "toss": { "key": "HOLD Z TO AIM. LET GO TO THROW DINNER AT A HOUSE", "touch": "HOLD TOSS TO AIM. LET GO TO THROW DINNER AT A HOUSE" },
-    "gigs": { "key": "G FOR GIGS. SOMEBODY ALWAYS NEEDS SOMETHING", "touch": "TAP THE BEEPER, OR MENU, THEN GIGS. SOMEBODY ALWAYS NEEDS SOMETHING" },
-    "turbo": { "key": "HOLD SHIFT FOR NITRO. LET GO BEFORE THE NEEDLE HITS H", "touch": "HOLD NITRO. LET GO BEFORE THE NEEDLE HITS H" }
+    "look": { "key": "HOLD THE MOUSE BUTTON AND DRAG TO LOOK AROUND", "touch": "DRAG A FINGER ACROSS THE SKY TO LOOK AROUND", "pad": "{look} TO LOOK AROUND. PRESS IT IN TO LOOK AT YOUR TRUCK AGAIN" },
+    "toss": { "key": "HOLD Z TO AIM. LET GO TO THROW DINNER AT A HOUSE", "touch": "HOLD TOSS TO AIM. LET GO TO THROW DINNER AT A HOUSE", "pad": "HOLD {toss} TO AIM. LET GO TO THROW DINNER AT A HOUSE" },
+    "gigs": { "key": "G FOR GIGS. SOMEBODY ALWAYS NEEDS SOMETHING", "touch": "TAP THE BEEPER, OR MENU, THEN GIGS. SOMEBODY ALWAYS NEEDS SOMETHING", "pad": "{gigs} FOR GIGS. SOMEBODY ALWAYS NEEDS SOMETHING" },
+    "turbo": { "key": "HOLD SHIFT FOR NITRO. LET GO BEFORE THE NEEDLE HITS H", "touch": "HOLD NITRO. LET GO BEFORE THE NEEDLE HITS H", "pad": "HOLD {turbo} FOR NITRO. LET GO BEFORE THE NEEDLE HITS H" }
   },
+  "pad": "You found a controller. That makes one of us who has control. - ME",
   "choose": { "ask": "WHAT IS IT GOING TO BE?", "last": "LAST TIME" },
   "garage": {
     "swapped": [["FRESH TRUCK", "THE OTHER ONE IS WASHED. IT NEEDED THAT."], ["SWAPPED", "BOTH OF THEM ARE CLEAN. ENJOY THAT MINUTE."], ["GOOD AS NEW", "NEW WAS ALSO LOUD"]],

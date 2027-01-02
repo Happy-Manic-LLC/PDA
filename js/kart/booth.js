@@ -37,7 +37,6 @@ export function buildBooth(scene, { words, mat, phone, on }) {
   // (1 and 2 are places in the MENU as well: while the tickets are out they mean the tickets)
   addEventListener('keydown', (e) => { if (!s.near || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.code === 'Digit1' || e.code === 'Numpad1' ? 'show' : e.code === 'Digit2' || e.code === 'Numpad2' ? 'practice' : null; if (!k) return; e.preventDefault(); e.stopImmediatePropagation(); pick(k); }, true);
   function pick(k) { if (!s.near) return; const no = on.enter(k); if (no) { b1.classList.toggle('no', k === 'show'); s.said = 2; put(b1, words.show, `$${s.fee}`, no); } else { s.near = false; el.classList.remove('on'); } }
-  let pad = [false, false];
   return {
     root, s, el, pick, paint,
     // can = you could go in now; next = the show that is on; cash = what you have
@@ -45,7 +44,6 @@ export function buildBooth(scene, { words, mat, phone, on }) {
       W.ARENA.shut.gone = !mine;
       root.visible = root.userData.mark.visible = there && Math.hypot(d.x - B.x, d.z - B.z) < (phone ? 170 : 260); if (!there) { if (s.near) { s.near = false; el.classList.remove('on'); } return; } paint(fee, next);
       const l = Math.hypot(d.x - bay.x, d.z - bay.z), near = can && l < (s.near ? 10 : 7.5) && d.speed < (s.near ? 5 : 2.4); if (near !== s.near) { s.near = near; el.classList.toggle('on', near); document.body.classList.toggle('atbooth', near); if (near) { s.fee = fee; b1.classList.toggle('no', cash < fee); put(b1, words.show, fee > 0 ? `$${fee}` : words.free, cash < fee ? words.poor : `${next.name}. BRONZE FROM ${next.bronze.toLocaleString('en-US')}`); put(b2, words.practice, words.free, words.note); on.near?.(cash >= fee); } } if (s.said > 0) s.said -= dt;
-      if (near) { const p = [...(navigator.getGamepads?.() || [])].find(Boolean), a = [!!p?.buttons[2]?.pressed, !!p?.buttons[3]?.pressed]; if (a[0] && !pad[0]) pick('show'); else if (a[1] && !pad[1]) pick('practice'); pad = a; }
     },
   };
 }

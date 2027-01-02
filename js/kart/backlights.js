@@ -4,6 +4,7 @@
 // seconds, a note pops up over the pedal: HOLD TO REVERSE.
 import * as THREE from 'three';
 import { Parts } from './mesh.js';
+import { nameOf } from './padview.js';
 
 const AT = {          // where the lamps sit: in from the side, how high, how far back; how big they are; the glow
   kart: { x: 0.2, y: 0.31, z: -0.93, w: 0.085, h: 0.05, glow: 0.42 },
@@ -33,7 +34,7 @@ export function buildBacklights({ d, rigs, sound, input, on }) {
       if (back && (beep -= dt) <= 0) { beep = k === 'kart' ? 0.78 : 0.95; sound.backing?.(k); }
       // going nowhere with your foot down
       if (running && !on.told() && (inp.gas || 0) > 0.5 && d.speed < 0.75 && !d.air && !float && !press) stuck += dt; else if (d.speed > 1.5 || press || !running) stuck = 0;
-      if (stuck > 2 && !showing) { showing = 7; on.tell(); note.querySelector('span').textContent = input.inp.touch ? (d.tank ? 'PULL THE STICK DOWN' : 'THE BRAKE. YES. THAT ONE.') : 'S OR THE DOWN ARROW'; note.className = `on ${input.inp.touch ? (d.tank ? 'stick' : 'thumb') : 'keys'}`; }
+      if (stuck > 2 && !showing) { showing = 7; on.tell(); note.querySelector('span').textContent = input.inp.by === 'pad' ? `${nameOf('brake')}. YES. THAT ONE.` : input.inp.touch ? (d.tank ? 'PULL THE STICK DOWN' : 'THE BRAKE. YES. THAT ONE.') : 'S OR THE DOWN ARROW'; note.className = `on ${input.inp.touch ? (d.tank ? 'stick' : 'thumb') : 'keys'}`; }
       if (showing > 0 && ((showing -= dt) <= 0 || back && showing < 6)) { showing = 0; note.className = ''; }
     },
   };

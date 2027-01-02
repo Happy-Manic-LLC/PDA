@@ -26,8 +26,8 @@ export function buildLook({ canvas, tank, busy, prefs }) {
     // another finger on the half that steers, while one is steering: it has nothing else to do (input.js)
     finger, get on() { return !!mouse || fingers.size > 0; }, get fingers() { return fingers.size; },
     // since the last time: radians, and which way is up is a matter of taste
-    take(dt, sx = 0, sy = 0) {
-      const k = 0.0046 * prefs.look, st = dt * 2.7 * prefs.look, up = prefs.invert ? -1 : 1; out.yaw = -(dx * k + sx * Math.abs(sx) * st); out.pitch = -(dy * k * 0.85 + sy * Math.abs(sy) * st * 0.75) * up; out.zoom = zoom; out.held = !!mouse || fingers.size > 0 || !!(sx || sy); if (out.held || zoom) seen++; dx = dy = zoom = 0; return out;
+    take(dt, sx = 0, sy = 0, pad = null) {          // (pad: a controller with a speed and an up of its own)
+      const k = 0.0046 * prefs.look, st = dt * 2.7 * (pad ? pad.look : prefs.look), up = prefs.invert ? -1 : 1, up2 = pad ? (pad.invert ? -1 : 1) : up; out.yaw = -(dx * k + sx * Math.abs(sx) * st); out.pitch = -(dy * k * 0.85 * up + sy * Math.abs(sy) * st * 0.75 * up2); out.zoom = zoom; out.held = !!mouse || fingers.size > 0 || !!(sx || sy); if (out.held || zoom) seen++; dx = dy = zoom = 0; return out;
     }, get used() { return seen; },
   };
 }

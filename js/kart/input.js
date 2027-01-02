@@ -3,10 +3,12 @@
 // aims: drag anywhere on it, or on the FIRE and GUN buttons while you hold them. With a mouse the gun follows the pointer.) Whatever is pushing hardest wins.
 import { buildLook } from './look.js';
 import { prefs } from './prefs.js';
-export function buildInput({ onCamera, onReset, onPanel, onMute, onMap, onEngine, onSoda, onSkip, onSwap, onRear, onShow, onHitch, onAnchor, onGear, onClean, onToss, onFirst, onRebuild, onMenu, onHow, film = null, radio = false }) {
-  const inp = { steer: 0, gas: 0, brake: 0, hand: false, turbo: false, horn: false, look: false, view: null, tank: false, fire: false, mg: false, aim: {}, pad: false, touch: false, script: null, crane: false, by: 'keys', rig: { turn: 0, out: 0, up: 0, spin: 0 } };          // (crane: one is standing, and these are its controls now: rig. by: keys, pad or touch, whichever was used last)
+import { game } from './store.js';
+import { hands, pads, set as padSet } from './pads.js';
+export function buildInput({ onCamera, onReset, onPanel, onMute, onMap, onEngine, onSoda, onSkip, onSwap, onRear, onShow, onHitch, onAnchor, onGear, onClean, onToss, onFirst, onRebuild, onMenu, onHow, pad: PAD = {}, film = null, radio = false }) {
+  const inp = { steer: 0, gas: 0, brake: 0, hand: false, turbo: false, horn: false, look: false, view: null, tank: false, fire: false, mg: false, aim: {}, pad: false, touch: false, script: null, crane: false, by: 'keys', fine: false, tip: 0, rig: { turn: 0, out: 0, up: 0, spin: 0 } };          // (crane: one is standing, and these are its controls now: rig. by: keys, pad or touch, whichever was used last)
   const look2 = buildLook({ canvas: document.getElementById('view'), tank: () => inp.tank, busy: () => !!film?.on, prefs });
-  let kSteer = 0;
+  let kSteer = 0; hands.on((by) => { inp.by = by; if (by === 'pad') { inp.touch = false; document.documentElement.classList.remove('touch'); } });          // (fine: the gas comes from something that can be half way in. tip: how far over the stick wants it, in the air)
   // a key is all or nothing, a steering wheel is not: a tap turns it a little, holding it winds it on, letting go snaps it back
   const wind = (to, dt) => { if (!to || to * kSteer < 0) kSteer = Math.abs(kSteer) < 0.05 || to ? 0 : kSteer * Math.exp(-16 * dt); if (to) kSteer = to * Math.min(1, Math.max(0.38, Math.abs(kSteer) + dt * 2.6)); return kSteer; };
   const keys = new Set(), first = () => { onFirst?.(); };
@@ -16,7 +18,7 @@ export function buildInput({ onCamera, onReset, onPanel, onMute, onMap, onEngine
     if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName || '') && e.target.type !== 'range' && !USED.includes(e.code)) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (USED.includes(e.code)) e.preventDefault();
-    document.documentElement.classList.remove('touch'); inp.touch = false; inp.by = 'keys';           // a keyboard is in use: put the thumb controls away (a touch brings them back)
+    document.documentElement.classList.remove('touch'); inp.touch = false; inp.by = 'keys'; hands.set('keys');           // a keyboard is in use: put the thumb controls away (a touch brings them back)
     first(); keys.add(e.code); if (e.repeat) return;
     // (the camcorder is out: P or ENTER takes the picture, held down it films; Z zooms)
     if (film?.on && (e.code === 'KeyP' || e.code === 'Enter')) { film.down(); return; } if (film?.on && e.code === 'KeyZ') { film.zoom(); return; }
@@ -25,7 +27,7 @@ export function buildInput({ onCamera, onReset, onPanel, onMute, onMap, onEngine
     if (e.code === 'KeyC') onCamera(); else if (e.code === 'KeyR') onRebuild?.(); else if (e.code === 'KeyM') onMap?.(); else if (e.code === 'Escape') onMenu?.('Escape'); else if (/^(Digit[0-9]|Minus)$/.test(e.code)) onMenu?.(e.code); else if (e.code === 'KeyU') onMute(); else if (e.code === 'KeyT') onReset(); else if (e.code === 'KeyE') onEngine(); else if (e.code === 'KeyX') onSoda(); else if (e.code === 'KeyN') onSkip(); else if (e.code === 'KeyV') onSwap(); else if (e.code === 'KeyF') { if (!inp.tank) onRear(); } else if (e.code === 'KeyI') onShow(); else if (e.code === 'KeyJ') onHitch?.(); else if (e.code === 'KeyK') onAnchor?.(); else if (e.code === 'KeyL' || e.code === 'KeyB' || e.code === 'KeyO') onMenu?.(e.code); else if (e.code === 'KeyY') onClean?.(); else if (e.code === 'KeyG') { if (!inp.tank) onMenu?.('KeyG'); } else if (e.code === 'KeyZ') onToss?.(true);
   });
   addEventListener('keyup', (e) => { keys.delete(e.code); if (e.code === 'KeyP' || e.code === 'Enter') film?.up(); if (e.code === 'KeyZ') onToss?.(false); }); addEventListener('blur', () => { if (keys.has('KeyZ')) onToss?.(null); keys.clear(); });
-  addEventListener('pointerdown', first);
+  addEventListener('pointerdown', first); addEventListener('pointerdown', (e) => { if (hands.by === 'pad' && e.pointerType === 'mouse') hands.set('keys'); }, true);
   // the mouse: where it points on the picture, left button = cannon, right button = machine gun
   const mouse = { on: false, moved: false, x: 0, y: 0, l: false, r: false }, sight = document.getElementById('view'), drag = { dx: 0, dy: 0, fire: false, mg: false };
   addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') return; mouse.x = e.clientX / innerWidth * 2 - 1; mouse.y = 1 - e.clientY / innerHeight * 2; mouse.on = mouse.moved = true; });
@@ -35,7 +37,7 @@ export function buildInput({ onCamera, onReset, onPanel, onMute, onMap, onEngine
   // ---------------------------------------------------------------- thumbs
   const el = document.getElementById('touch'), zone = document.getElementById('steerZone'), base = document.getElementById('stick'), knob = document.getElementById('knob');
   const pedals = [...el.querySelectorAll('[data-pedal]')], down = new Map();       // pointer id → the pedals it holds
-  const showTouch = () => { inp.by = 'touch'; if (!inp.touch) { inp.touch = true; document.documentElement.classList.add('touch'); } };
+  const showTouch = () => { inp.by = 'touch'; if (!inp.touch) { inp.touch = true; document.documentElement.classList.add('touch'); } hands.set('touch'); };
   if (matchMedia('(hover: none) and (pointer: coarse)').matches || /[?&]phone/.test(location.search)) showTouch();
   addEventListener('touchstart', showTouch, { passive: true });
   let sid = null, sx = 0, sy = 0, tSteer = 0, tGo = 0;
@@ -68,24 +70,38 @@ export function buildInput({ onCamera, onReset, onPanel, onMute, onMap, onEngine
   const held = (p) => { for (const s of down.values()) if (s.has(p)) return true; return false; };
 
   // ---------------------------------------------------------------- the controller (standard layout)
+  // I MUST MONSTER TRUCK! has one of its own, by what each button does (pads.js). Nothing of it reaches the truck while a menu has it
+  function padded(dt, o) {
+    const P = pads; inp.pad = P.on; if (!P.on || hands.by !== 'pad') { P.steer = 0; return; } if (PAD.busy?.()) { P.steer = 0; return; } const H = PAD.how?.() || { speed: 0, air: false }, aiming = !!PAD.aiming?.(), crane = inp.crane, shot = !!film?.on, tap = (a) => P.tap(a); if (Object.keys(P.hit).length) first();
+    const x = P.wheel(dt, H.speed, H.air); if (Math.abs(x) > Math.abs(o.steer)) o.steer = x; const g = P.far('gas'); if (g > o.gas) { o.gas = g; o.fine = true; } o.brake = Math.max(o.brake, P.far('brake')); if (P.is('turbo')) o.turbo = true; if (P.is('hand')) o.hand = true; if (P.is('horn') && !aiming) o.horn = true; if (H.air) o.tip = P.lx;
+    if (crane) { if (Math.abs(P.lx) > Math.abs(o.rig.turn)) o.rig.turn = P.lx; if (Math.abs(P.ly) > Math.abs(o.rig.out)) o.rig.out = -P.ly; const q = P.far('gas') - P.far('brake'); if (Math.abs(q) > Math.abs(o.rig.up)) o.rig.up = q; const z = (P.is('view') ? 1 : 0) - (P.is('toss') ? 1 : 0); if (z) o.rig.spin = z; }
+    if (shot) { if (tap('use')) film.down(); if (P.off('use')) film.up(); if (tap('gear')) film.zoom(); film.pan?.(P.rx, P.ry, dt); if (tap('view')) PAD.view?.(); }
+    else if (aiming) { PAD.aim?.(P.rx, P.ry, dt); if (tap('horn')) { PAD.toss?.(null); P.swallow(); } else if (P.off('toss')) PAD.toss?.(false); }
+    else { o.vx = P.rx; o.vy = P.ry; if (P.long('center') > 0.35) o.look = true; if (tap('center')) PAD.center?.(); if (tap('use')) PAD.use?.(); if (tap('gear')) PAD.gear?.(true); if (!crane) { if (tap('toss')) PAD.toss?.(true); if (tap('view')) PAD.view?.(); } }
+    if (P.off('gear') && !shot) PAD.gear?.(false); if (tap('gigs')) onMenu?.('KeyG'); if (tap('soda')) onSoda(); if (tap('anchor')) onAnchor?.(); if (tap('menu')) onMenu?.('Escape');
+    // two of them do something else when they are held: RESET is not a thing to do by accident
+    const r = P.long('radio'); if (r > 0.6 && !inp.skipped) { inp.skipped = true; PAD.next?.(); } if (P.off('radio')) { if (!inp.skipped) PAD.radio?.(); inp.skipped = false; }
+    const m = P.long('map'); PAD.ring?.(m > 0.28 && !inp.again ? (m - 0.28) / 0.72 : 0); if (m >= 1 && !inp.again) { inp.again = true; onReset(); } if (P.off('map')) { if (!inp.again && P.wasHeld < 0.5) onMap?.(); inp.again = false; }
+  }
   const was = {};
   const dead = (v, d = 0.12) => (Math.abs(v) < d ? 0 : Math.sign(v) * (Math.abs(v) - d) / (1 - d));
   function read(dt = 1 / 60) {
-    if (inp.script) { Object.assign(inp, { steer: 0, gas: 0, brake: 0, hand: false, turbo: false, horn: false, look: false, view: null, fire: false, mg: false, aim: {}, rig: { turn: 0, out: 0, up: 0, spin: 0 } }, inp.script); if (inp.script.keys) inp.steer = wind(inp.script.steer || 0, dt); return inp; }       // (a scripted run, for testing)
+    if (inp.script) { Object.assign(inp, { fine: false, tip: 0, steer: 0, gas: 0, brake: 0, hand: false, turbo: false, horn: false, look: false, view: null, fire: false, mg: false, aim: {}, rig: { turn: 0, out: 0, up: 0, spin: 0 } }, inp.script); if (inp.script.keys) inp.steer = wind(inp.script.steer || 0, dt); return inp; }       // (a scripted run, for testing)
     const k = (...c) => c.some((x) => keys.has(x));
     const rig = { turn: (k('ArrowRight', 'KeyD') || holds('right') ? 1 : 0) - (k('ArrowLeft', 'KeyA') || holds('left') ? 1 : 0), out: (k('ArrowUp', 'KeyW') || holds('out') ? 1 : 0) - (k('ArrowDown', 'KeyS') || holds('in') ? 1 : 0), up: (k('KeyQ') || holds('up') ? 1 : 0) - (k('KeyE') || holds('down') ? 1 : 0), spin: (k('KeyX') || holds('spinR') ? 1 : 0) - (k('KeyZ') || holds('spinL') ? 1 : 0) };
     let steer = wind((k('ArrowRight', 'KeyD') ? 1 : 0) - (k('ArrowLeft', 'KeyA') ? 1 : 0), dt), gas = k('ArrowUp', 'KeyW') ? 1 : 0, brake = k('ArrowDown', 'KeyS') ? 1 : 0, hand = k('Space'), turbo = k('ShiftLeft', 'ShiftRight') || held('turbo'), horn = (k('KeyH') && !inp.crane) || held('horn'), look = (k('KeyQ') && !inp.crane) || held('look');
     if (Math.abs(tSteer) > Math.abs(steer)) steer = tSteer;
     gas = Math.max(gas, gassed()); brake = Math.max(brake, held('brake') ? 1 : 0); hand = hand || held('hand'); const T1 = inp.tank, aim = { mouse: mouse.moved && !inp.touch, on: mouse.on && !inp.touch, x: mouse.x, y: mouse.y, sx: 0, sy: 0, dx: drag.dx, dy: drag.dy }; let fire = T1 && (k('KeyF') || mouse.l || drag.fire), mg = T1 && (k('KeyG') || mouse.r || drag.mg); mouse.moved = false; drag.dx = drag.dy = 0; if (T1) { if (tGo > 0) gas = Math.max(gas, tGo); else brake = Math.max(brake, -tGo); }
     const pad = navigator.getGamepads ? [...navigator.getGamepads()].find((p) => p && p.connected && p.mapping === 'standard') || [...navigator.getGamepads()].find(Boolean) : null;
-    inp.pad = !!pad; let vx = 0, vy = 0;
-    if (pad) {
+    inp.pad = !!pad; let vx = 0, vy = 0, fine = false, tip = 0, own = null;
+    if (game.truck && !T1) { const o = { steer, gas, brake, hand, turbo, horn, look, rig, vx, vy, fine, tip }; padded(dt, o); ({ steer, gas, brake, hand, turbo, horn, look, vx, vy, fine, tip } = o); own = padSet; }
+    else if (pad) {
       const b = (i) => pad.buttons[i]?.value || 0, x = dead(pad.axes[0] || 0) + b(15) - b(14); if (Math.abs(x) > Math.abs(steer)) steer = Math.max(-1, Math.min(1, x));
       gas = Math.max(gas, b(7), b(0) > 0.5 ? 1 : 0); brake = Math.max(brake, b(6)); turbo = turbo || b(T1 ? 10 : 4) > 0.5; if (inp.crane) { const y = -dead(pad.axes[1] || 0), q = b(7) - b(6); if (Math.abs(x) > Math.abs(rig.turn)) rig.turn = Math.max(-1, Math.min(1, x)); if (Math.abs(y) > Math.abs(rig.out)) rig.out = y; if (Math.abs(q) > Math.abs(rig.up)) rig.up = q; const z = (b(5) > 0.5 ? 1 : 0) - (b(4) > 0.5 ? 1 : 0); if (z) rig.spin = z; } hand = hand || b(1) > 0.5; if (T1) { fire = fire || b(5) > 0.5; mg = mg || b(4) > 0.5; aim.sx = dead(pad.axes[2] || 0, 0.14); aim.sy = dead(pad.axes[3] || 0, 0.14); aim.sx *= Math.abs(aim.sx); aim.sy *= Math.abs(aim.sy); } else { look = look || b(5) > 0.5; vx = dead(pad.axes[2] || 0, 0.14); vy = dead(pad.axes[3] || 0, 0.14); } if (b(7) > 0.3 || b(6) > 0.3 || Math.abs(x) > 0.4 || Math.abs(pad.axes[1] || 0) > 0.5) inp.by = 'pad'; if (gas > 0.2 || Math.abs(x) > 0.4) first();
       const edge = (i, fn) => { const on = b(i) > 0.5; if (on && !was[i]) { first(); fn(); } was[i] = on; }; edge(3, onCamera); edge(0, () => onGear?.()); edge(9, onReset); edge(8, onPanel); edge(13, () => { if (!inp.crane) onEngine(); else onHow?.(); }); { const on = b(2) > 0.5; if (on !== !!was[2]) { was[2] = on; if (on) { first(); if (!onToss?.(true)) onSoda(); } else onToss?.(false); } } if (radio) edge(12, onSkip); else horn = horn || b(12) > 0.5; if (!T1) edge(10, onRear); edge(11, onSwap); { const on = !!film?.on && b(5) > 0.5; if (film?.on) { look = k('KeyQ'); fire = false; } if (on !== !!was.shot) { was.shot = on; if (on) film.down(); else film?.up(); } }
     }
-    if (turbo) gas = 1;                                     // (the turbo is flat out by itself: one thumb is enough)
-    Object.assign(inp, { rig, steer, gas, brake, hand, turbo, horn, look: look && !inp.crane, view: look2.take(dt, film?.on ? 0 : vx, film?.on ? 0 : vy), fire, mg, aim }); return inp;
+    if (turbo && !(fine && gas > 0.05)) gas = 1;                                     // (the turbo is flat out by itself: one thumb is enough. With a trigger half in, the trigger says how high the front goes)
+    Object.assign(inp, { rig, fine, tip, steer, gas, brake, hand, turbo, horn, look: look && !inp.crane, view: look2.take(dt, film?.on ? 0 : vx, film?.on ? 0 : vy, own), fire, mg, aim }); return inp;
   }
   return { inp, read, look: look2 };
 }

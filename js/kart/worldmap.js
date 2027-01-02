@@ -12,6 +12,7 @@ import { west as creekW, east as creekE } from './creek.js';
 import { lake, tower, turbines, TOWN } from './sites.js';
 import { pressed, BOX } from './corn.js';
 import { game, onSwitch } from './store.js';
+import { keyOr } from './padview.js';
 import { HILL, HOME as REST, MILL, PIT, PLOTS, TREE, GATE } from './gigplan.js';
 
 const S = 3.3, X0 = -440, Z0 = -512, B = 50, WW = 3600, HH = 2500, HAND = HANDS, INK = '#2a1a10';          // (a metre is 3.3 across the sheet; it is drawn smaller than that and only as big as the screen can use)
@@ -141,7 +142,7 @@ export function buildWorldMap({ d, caps, phone, traffic, storm, trails = () => [
     for (const [id, x, z] of [['home', -20, 5], ['race', -190, -131], ['stadium', 350, -353], ['grounds', 385, 72], ['hill', -60, -248]]) { const t = tags[id]; if (!t) continue; g.font = `bold ${Math.max(10, 15 * k)}px ${HAND}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 4; g.lineJoin = 'round'; g.strokeStyle = '#fff4d8'; g.fillStyle = '#a3160f'; g.strokeText(t, px(x), py(z)); g.fillText(t, px(x), py(z)); }
     if (picked) { const x = px(picked.x), y = py(picked.z); g.strokeStyle = '#c3201c'; g.lineWidth = 3; g.setLineDash([8, 6]); g.lineDashOffset = -now / 40; g.beginPath(); g.arc(x, y, Math.max(16, picked.r * S * v.s * 0.55), 0, 7); g.stroke(); g.setLineDash([]); }
   }
-  function pick(p) { picked = p; card.hidden = !p; if (!p) return; const best = score(p.id), no = p.to ? can(p.id) : words.look || 'NOTHING HERE. IT IS A BARN. SORRY.'; card.innerHTML = `<b></b><span></span><button type="button">TAKE ME THERE</button>`; card.querySelector('b').textContent = p.name; card.querySelector('span').textContent = (no && !tags[p.id] ? no : [best, no].filter(Boolean).join('. ')) || words.place || 'NO SCORE HERE. JUST TREES.'; const b = card.querySelector('button'); b.hidden = !!no; b.addEventListener('click', (e) => { e.stopPropagation(); shut(); go(p.to); }); }
+  function pick(p) { picked = p; card.hidden = !p; if (!p) return; const best = score(p.id), no = p.to ? can(p.id) : words.look || 'NOTHING HERE. IT IS A BARN. SORRY.'; card.innerHTML = `<b></b><span></span><button type="button">TAKE ME THERE ${keyOr('', 'yes')}</button>`; card.querySelector('b').textContent = p.name; card.querySelector('span').textContent = (no && !tags[p.id] ? no : [best, no].filter(Boolean).join('. ')) || words.place || 'NO SCORE HERE. JUST TREES.'; const b = card.querySelector('button'); b.hidden = !!no; b.addEventListener('click', (e) => { e.stopPropagation(); shut(); go(p.to); }); }
   function tap(x, y) { const wx = ((x - v.x) / v.s - B) / S + X0, wz = ((y - v.y) / v.s - B) / S + Z0; let b = null, q = 1; for (const p of places) { const m = Math.hypot(p.x - wx, p.z - wz) / Math.max(p.r, 15 / (S * v.s)) + (p.sign ? -0.35 : 0) + p.r * 0.001; if (m < q) { q = m; b = p; } } pick(b); }
   const slip = document.createElement('div'); slip.className = 'slip'; if (note) el.append(slip);
   function show() { if (open) return; if (!base) { base = draw(phone ? 0.56 : 0.8); sheet.append(base); } open = true; t0 = performance.now(); el.hidden = false; el.classList.remove('in'); void el.offsetWidth; el.classList.add('in'); tags = bests(); if (note) { slip.innerHTML = note(); } pick(null); fit(); onOpen(); raf = requestAnimationFrame(live); }
@@ -151,5 +152,13 @@ export function buildWorldMap({ d, caps, phone, traffic, storm, trails = () => [
   top.addEventListener('pointermove', (e) => { const p = down.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; down.set(e.pointerId, [e.clientX, e.clientY]); moved += Math.hypot(dx, dy); if (down.size === 1) { v.x += dx; v.y += dy; clampView(); } else { const [a, b] = [...down.values()], l = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap) zoom(l / gap, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); gap = l; } });
   const up = (e) => { const was = down.size; if (!down.delete(e.pointerId)) return; gap = 0; if (was === 1 && moved < 9 && e.type === 'pointerup') tap(e.clientX, e.clientY); }; top.addEventListener('pointerup', up); top.addEventListener('pointercancel', up);
   top.addEventListener('wheel', (e) => { e.preventDefault(); zoom(Math.exp(-e.deltaY * 0.0012), e.clientX, e.clientY); }, { passive: false }); el.querySelector('.shut').addEventListener('click', () => shut()); addEventListener('resize', () => { if (open) fit(); });
-  return { get open() { return open; }, show, shut, toggle: () => (open ? shut() : show()), pick: (id) => pick(places.find((p) => p.id === id)), tap, places, view: v, clock, num, at: (x, z) => [v.x + X(x) * v.s, v.y + Y(z) * v.s] };
+  // with a controller: from place to place in the way you push, the triggers for how near, the other stick for where
+  function pad(way, dt, P) {
+    const w = innerWidth, h = innerHeight, z = P.v.rt - P.v.lt, X1 = (p) => v.x + X(p.x) * v.s, Y1 = (p) => v.y + Y(p.z) * v.s; if (z) zoom(Math.exp(z * 1.7 * dt), w / 2, h / 2); if (P.rx || P.ry) { v.x -= P.rx * 950 * dt; v.y -= P.ry * 950 * dt; clampView(); } const L = places;
+    const to = (p) => { pick(p); const x = X1(p), y = Y1(p); v.x += Math.max(0, w * 0.18 - x) - Math.max(0, x - w * 0.82); v.y += Math.max(0, h * 0.18 - y) - Math.max(0, y - h * 0.62); clampView(); };
+    if (!picked) { let b = L[0], q = 1e9; for (const p of L) { const l = Math.hypot(p.x - d.x, p.z - d.z); if (l < q) { q = l; b = p; } } to(b); return; }
+    if (way) { const f = way === 'left' || way === 'right', g = way === 'up' || way === 'left' ? -1 : 1; let b = null, q = 1e9; for (const p of L) { if (p === picked) continue; const a = (f ? p.x - picked.x : p.z - picked.z) * g, s = Math.abs(f ? p.z - picked.z : p.x - picked.x); if (a < 4 || s > a * 2.6) continue; const m = a + s * 1.8; if (m < q) { q = m; b = p; } } if (b) to(b); }
+    if (P.hit.a) { const b = card.querySelector('button'); if (b && !b.hidden) { P.swallow(); b.click(); } }
+  }
+  return { pad, get picked() { return picked; }, get open() { return open; }, show, shut, toggle: () => (open ? shut() : show()), pick: (id) => pick(places.find((p) => p.id === id)), tap, places, view: v, clock, num, at: (x, z) => [v.x + X(x) * v.s, v.y + Y(z) * v.s] };
 }

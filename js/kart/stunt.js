@@ -53,7 +53,7 @@ export function createStunt({ T, s, K, world, HC, R, on, lift }) {
   // and held, before it turns. Then it builds up, and goes on by itself, and only the other pedal stops it. Steering and the hand brake do the same sideways
   function air(dt, inp, high, flat) {
     const o = V(), F = s.noFlip || s.nose ? 0 : C().airSpin * o.spin, gas = inp.dead ? 0 : inp.gas, brake = inp.brake || 0, p = wrap(s.pitch), r = wrap(s.roll), t = until(high); if (s.airTime < 0.03 && fresh !== s.airTime) { holdP = holdR = 0; stopP = stopR = slowP = slowR = false; if (!s.spun) armG = armB = armS = false; }
-    if (gas < 0.2) armG = true; if (brake < 0.2) armB = true; if (!inp.hand) armS = true; const push = F ? (armG ? gas : 0) - (armB ? brake : 0) : 0, st = F && armS && inp.hand && Math.abs(inp.steer) > 0.4 ? Math.sign(inp.steer) : s.spun && Math.abs(s.rv) > 1 && inp.steer * s.rv < -0.4 ? Math.sign(inp.steer) : 0;
+    if (gas < 0.2) armG = true; if (brake < 0.2) armB = true; const tip = inp.tip || 0, side = inp.hand || Math.abs(tip) > 0.93; if (!side) armS = true; const push = F ? (armG ? gas : 0) - (armB ? brake : 0) : 0, st = F && armS && side && Math.abs(inp.steer) > 0.4 ? Math.sign(inp.steer) : s.spun && Math.abs(s.rv) > 1 && inp.steer * s.rv < -0.4 ? Math.sign(inp.steer) : 0;
     if (Math.abs(push) < 0.4) { holdP = 0; stopP = slowP = false; } else holdP += dt; if (!st) { holdR = 0; stopR = slowR = false; } else holdR += dt;
     if (!s.spun && t > 0.65 && (holdP > 0.2 || holdR > 0.18)) s.spun = true;          // (a foot that comes back on the gas just before it lands is not asking for a flip)
     if (s.spun) {
@@ -64,7 +64,7 @@ export function createStunt({ T, s, K, world, HC, R, on, lift }) {
       // the help: only when it is nearly level already and has stopped turning. It never finishes one for you
       const a = help(), dp = wrap(p - flat); if (a > 0.01 && t < 0.6) { if (Math.abs(dp) < 0.35 && Math.abs(s.pv) < 1.7 && !(Math.abs(push) > 0.4 && !stopP)) s.pv += (clamp(-dp / Math.max(0.12, t), -2, 2) - s.pv) * ease(12 * a, dt); if (Math.abs(r) < 0.35 && Math.abs(s.rv) < 1.7 && !st) s.rv += (clamp(-r / Math.max(0.12, t), -2, 2) - s.rv) * ease(12 * a, dt); }
     } else if (Math.abs(p) < 1.35 && Math.abs(r) < 1.2 && !(s.over > 0)) {
-      const soon = clamp(1 - t / 0.7), nose = clamp(Math.atan2(s.vy, Math.max(6, s.speed)) * 0.35, -0.16, 0.2) * (1 - soon) + clamp(flat, -0.5, 0.5) * soon + (gas - brake) * 0.05 * C().air - (s.nose ? s.nose.dive * clamp(s.airTime * 2.2) : 0); s.pv += (clamp((nose - p) * 4.2, -2.6, 2.6) - s.pv) * ease(7, dt); s.rv += (clamp((inp.steer * 0.06 - r) * 4.2, -2.6, 2.6) - s.rv) * ease(7, dt);
+      const soon = clamp(1 - t / 0.7), nose = clamp(Math.atan2(s.vy, Math.max(6, s.speed)) * 0.35, -0.16, 0.2) * (1 - soon) + clamp(flat, -0.5, 0.5) * soon + (gas - brake) * 0.05 * C().air - (s.nose ? s.nose.dive * clamp(s.airTime * 2.2) : 0); s.pv += (clamp((nose - p) * 4.2, -2.6, 2.6) - s.pv) * ease(7, dt); s.rv += (clamp(((tip ? tip * 0.62 * (1 - soon) : inp.steer * 0.06) - r) * 4.2, -2.6, 2.6) - s.rv) * ease(7, dt);
     }
     fresh = s.airTime;
   }

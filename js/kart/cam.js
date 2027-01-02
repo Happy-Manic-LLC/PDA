@@ -21,8 +21,8 @@ export function buildCam(T, canopyFade) {
   const orb = { yaw: 0, pitch: 0, zoom: 1, z: 1, idle: 0, k: 0, held: false, back: 0 }, WAIT = 1.5, HEAD = 2.1; c.orb = orb;
   function around(v, d, dt) {
     const first = c.mode !== 'A'; if (v?.zoom && !first) orb.z = clamp(orb.z * Math.exp(v.zoom), 0.5, 2.6); orb.zoom += (orb.z - orb.zoom) * ease(9, dt); orb.held = !!v?.held && !c.show && !c.fixed && !(d.tank && first);
-    if (orb.held) { orb.idle = orb.back = 0; orb.yaw += v.yaw; orb.pitch += v.pitch; if (first) { orb.yaw = clamp(orb.yaw, -HEAD, HEAD); orb.pitch = clamp(orb.pitch, -0.75, 0.9); } else { orb.yaw = Math.atan2(Math.sin(orb.yaw), Math.cos(orb.yaw)); orb.pitch = clamp(orb.pitch, -1.15, 0.6); } }
-    else if (orb.yaw || orb.pitch) { orb.idle += dt; if (orb.idle > WAIT && (d.speed > 1.2 || d.air)) { orb.back = Math.min(1, orb.back + dt * 1.6); const e = ease(3.4 * orb.back, dt); orb.yaw -= orb.yaw * e; orb.pitch -= orb.pitch * e; if (Math.abs(orb.yaw) + Math.abs(orb.pitch) < 0.004) orb.yaw = orb.pitch = 0; } else if (orb.idle > WAIT) orb.back = 0; }
+    if (orb.home && (orb.held || !(orb.yaw || orb.pitch))) orb.home = false; if (orb.held) { orb.idle = orb.back = 0; orb.yaw += v.yaw; orb.pitch += v.pitch; if (first) { orb.yaw = clamp(orb.yaw, -HEAD, HEAD); orb.pitch = clamp(orb.pitch, -0.75, 0.9); } else { orb.yaw = Math.atan2(Math.sin(orb.yaw), Math.cos(orb.yaw)); orb.pitch = clamp(orb.pitch, -1.15, 0.6); } }
+    else if (orb.yaw || orb.pitch) { orb.idle += dt; if (orb.home) { orb.idle = WAIT + 1; orb.back = 1; } if (orb.idle > WAIT && (d.speed > 1.2 || d.air || orb.home)) { orb.back = Math.min(1, orb.back + dt * 1.6); const e = ease(3.4 * orb.back, dt); orb.yaw -= orb.yaw * e; orb.pitch -= orb.pitch * e; if (Math.abs(orb.yaw) + Math.abs(orb.pitch) < 0.004) orb.yaw = orb.pitch = 0; } else if (orb.idle > WAIT) orb.back = 0; }
     const w = Math.min(1, Math.abs(orb.yaw) / 0.5 + Math.abs(orb.pitch) / 0.35); orb.k = w * w * (3 - 2 * w);
   }
   // the plow is on (putback.js): up and back a bit, and turned towards the house that is going up. plowK = how much of that, and what comes back is the turn

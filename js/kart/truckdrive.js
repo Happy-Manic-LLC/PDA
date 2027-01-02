@@ -119,7 +119,8 @@ export function createTruck(T, world, on, s, K = CAP) {
   }
 
   function step(dt, inp) {
-    const C = T.truck, G = C.gravity, W = K.real ? C.lbs / 10000 : C.weight, NO = s.nose || null; rb = on.rubble;          // (NO: something heavy hangs off the front: plow.js. No tricks with it on, and nothing in here is any different without it)
+    const C = T.truck, G = C.gravity, W = K.real ? C.lbs / 10000 : C.weight, NO = s.nose || null, RD = s.rider || null; rb = on.rubble;          // (RD: something heavy sitting on the back: hungry.js)
+              // (NO: something heavy hangs off the front: plow.js. No tricks with it on, and nothing in here is any different without it)
     if (NO && ST && (ST.b.k || UP.w.up || s.donut > 0)) { ST.b.k = null; UP.drop(); s.donut = s.donutDir = 0; s.spun = false; }
     rb?.step(s, dt, inp.dead ? 0 : Math.max(inp.gas, s.vf < 0.5 ? inp.brake || 0 : 0)); let fx = Math.sin(s.yaw), fz = Math.cos(s.yaw), rx = -fz, rz = fx;
     let vf = s.vx * fx + s.vz * fz, vl = s.vx * rx + s.vz * rz; const vfWas = vf, speed = Math.hypot(s.vx, s.vz); vlWas = vl;
@@ -147,14 +148,14 @@ export function createTruck(T, world, on, s, K = CAP) {
       else if (gas > 0 && wetD) a += soaked(gas, vf, topS, boost, drive, easy, rearFeet, W);
       else if (gas > 0) a += vf < -0.4 ? 12 * gas * drive : drive * (gas > 0.15 ? pull + Math.max(0, 0.8 - pull) * s.rub : pull) * C.power / W * (1 + C.nitro * boost) * easy * clamp(1 - (vf / topS) ** 2) * (0.35 + 0.65 * rearFeet);
       if (inp.brake > 0) { if (vf > 0.5) { a -= C.brake * inp.brake * (0.4 + 0.6 * feet) * s.wetStop; s.braking = inp.brake; } else if (!inp.dead) a -= inp.brake * (K.real ? 11 : C.power) * 0.7 * clamp(1 + vf / 7) * drive * s.wetStop; }
-      if (vf > topS) a -= (vf - topS) * 0.8; if (inp.seized) a -= Math.sign(vf) * Math.min(Math.abs(vf), 2.2);
+      if (RD) { if (a > 0) a *= RD.pull; const m = topS * RD.top; if (vf > m) a -= (vf - m) * 0.9; } if (vf > topS) a -= (vf - topS) * 0.8; if (inp.seized) a -= Math.sign(vf) * Math.min(Math.abs(vf), 2.2);
       vf += (a + up4) * dt; const rub = (s.rub * heavy * (0.9 + 0.42 * Math.abs(vf)) + s.hung * heavy * 5) * dt + (0.4 + Math.abs(vf) * (0.05 + S.drag * 0.13) * (gas > 0 ? 0.3 : 1) + (inp.hand ? 6 : 0)) * feet * dt; vf = Math.abs(vf) <= rub && !(gas > 0 || inp.brake > 0) ? 0 : vf - Math.sign(vf) * Math.min(rub, Math.abs(vf)); { const wet = world.wet?.(s.x, s.z) || 0; if (wet > 0.1 && feet) vf *= Math.exp(-Math.min(1, wet) * 0.55 * dt); }          // (a pond: it pushes on through)
       vf -= Math.sin(clamp(Math.atan2((W4[0].g + W4[1].g - W4[2].g - W4[3].g) / 2, K.AZ * 2), -0.9, 0.9)) * G * 0.62 * feet * (1 - s.rub) * dt;                                         // hills pull
     }
     // the big hill (bighill.js) pulls properly: all that weight has to be lifted, and landing on a slope costs what it should
     s.lipped = Math.max(0, (s.lipped || 0) - dt); const onBig = world.loose?.(s.x, s.z) || 0; if (onBig) { const sl = Math.atan2((W4[0].g + W4[1].g - W4[2].g - W4[3].g) / 2, K.AZ * 2); if (sl > 0.1) vf -= Math.sin(Math.min(1.1, sl)) * G * C.hillPull * (0.4 + 0.6 * feet) * (feet || s.y < W4[2].g + 1.5 ? 1 : 0.25) * dt; }
     // ---- turning. Four tyres' worth of grip, and a lot of truck to swing round
-    const hold = Math.min(12.5, grip * 1.02) * (1 - 0.35 * s.rub) * (inp.hand ? 0.5 : 1), roll = vf * (Math.tan(s.steer) * clamp(frontFeet * 2) * (NO?.front ?? 1) - Math.tan(s.steerRear) * rearFeet) / (K.AZ * 2), most = hold * (inp.hand ? 2.3 : 1.06) * (1 + (loose && RAIN.feel.swing * loose)) / Math.max(1.2, Math.abs(vf));
+    const hold = Math.min(12.5, grip * 1.02) * (1 - 0.35 * s.rub) * (inp.hand ? 0.5 : 1), roll = vf * (Math.tan(s.steer) * clamp(frontFeet * 2) * (NO?.front ?? 1) * (RD?.front ?? 1) - Math.tan(s.steerRear) * rearFeet) / (K.AZ * 2), most = hold * (inp.hand ? 2.3 : 1.06) * (1 + (loose && RAIN.feel.swing * loose)) / Math.max(1.2, Math.abs(vf));
     if (feet > 0) {
       s.w += (clamp(roll * (inp.hand ? 1.35 : 1), -most, most) - s.w) * ease(5.2 / W * (1 - (s.donut || 0)), dt) * Math.min(1, feet * 1.6);
       const nl = vl * Math.exp(-grip * 0.72 * (inp.hand ? 0.3 : 1) * tail / Math.sqrt(W) * feet * (1 - (s.donut || 0)) * dt), fwd = vf < 0 ? -1 : 1; vf = fwd * Math.sqrt(vf * vf + (vl * vl - nl * nl) * 0.86); vl = nl;
@@ -209,11 +210,12 @@ export function createTruck(T, world, on, s, K = CAP) {
       if ((noL && re < 0 || noR && re < 0 || noL && re > 0 || noR && re > 0) && !s.sided) { ar -= (Math.abs(re) > 0.05 ? re - Math.sign(re) * 0.05 : 0) * 34 * TR; if (s.rv * re > 0) ar -= s.rv * 9 * TR; }
       if (!ST && s.wheelie > 0.02 && rearFeet) { const want = 0.44 * C.wheelie * s.wheelie, have = s.pitch - (frontFeet ? flat : 0); if (have < want) ap = Math.max(ap, 0) + clamp((want - have) * 34, 0, 13 * Math.max(0.3, C.wheelie)) * (pop ? 1 : Math.min(1, 0.55 + s.wheelie)) - s.pv * 6.5; else ap -= s.pv * 2; }
       // the gas lifting the front, and holding it there. The back tires carry it, so the whole truck goes round them: up in the middle as the nose goes up
-      if (ST && !NO) { const u = UP.step(dt, { gas, boost, brake: inp.brake || 0, steer: inp.steer, hand: inp.hand, vf, top: C.topSpeed, rear: rearFeet, front: frontFeet, flat, bite: s.wetGo }); if (u !== null) { ap = u; az += K.AZ * Math.cos(s.pitch) * u * 0.7; } }
+      if (ST && !NO) { const u = UP.step(dt, { gas, boost, brake: inp.brake || 0, steer: inp.steer, hand: inp.hand, vf, top: C.topSpeed, rear: rearFeet, front: frontFeet, flat, bite: s.wetGo, light: RD ? 1.3 : 1, fine: inp.fine }); if (u !== null) { ap = u; az += K.AZ * Math.cos(s.pitch) * u * 0.7; } }
       s.pv *= Math.exp(-0.5 * dt); s.rv *= Math.exp(-1.1 * dt);
+      if (RD && !UP?.w.up) { ap -= RD.m * G * RD.z * Math.cos(s.pitch) / K.PITCH2; az -= RD.m * G * 0.35; }
       if (NO) { const A = NO.m * NO.z * NO.z, I = K.PITCH2 + A, B = K.ROLL2 + NO.m * 3; az = (az + G) / (1 + NO.m) - G; ap = (ap * K.PITCH2 - NO.m * G * NO.z * Math.cos(s.pitch)) / I; ar = ar * K.ROLL2 / B; }
     } else if (ST) { UP.off(dt); ST.air(dt, inp, s.y + HC * Math.cos(s.roll) * Math.cos(s.pitch), flat); } else {
-      const brake = inp.brake || 0, p = wrap(s.pitch), r = wrap(s.roll), F = s.noFlip ? 0 : C.flips; if (s.airTime < 0.03) { armG = armB = armS = false; holdP = holdR = 0; if (world.curls?.(s.x, s.z) && s.vy > 4) armG = true; } if (gas < 0.2) armG = true; if (brake < 0.2) armB = true; armS = armS || !inp.hand;
+      const brake = inp.brake || 0, p = wrap(s.pitch), r = wrap(s.roll), F = s.noFlip ? 0 : C.flips; if (s.airTime < 0.03) { armG = armB = armS = false; holdP = holdR = 0; if (world.curls?.(s.x, s.z) && s.vy > 4) armG = true; } if (gas < 0.2) armG = true; if (brake < 0.2) armB = true; const tip = inp.tip || 0, side1 = inp.hand || Math.abs(tip) > 0.93; armS = armS || !side1;
       // still on the pedal from the ground, it only trims the nose (but off the ramp that curls right up, the gas you are already on is enough). Let go and press again up here, and round it goes: gas over backwards, brake over forwards
       // (once it has been round, and there is no time for another, it leaves you the right way up)
       const roomLeft = (s.vy + Math.sqrt(Math.max(0, s.vy * s.vy + 2 * G * Math.max(0, s.y - (W4[0].g + W4[2].g) / 2 + R)))) / G, over1 = (a, q) => Math.abs(a) > 4.4 && Math.abs(q) < 0.85 && roomLeft * 3.7 < 5.6, enoughP = over1(s.spinP, p), enoughR = over1(s.spinR, r);
@@ -222,8 +224,8 @@ export function createTruck(T, world, on, s, K = CAP) {
       else if (F && Math.abs(p) > 1.0 && Math.abs(s.pv) > 0.7) s.pv += (Math.sign(s.pv) * Math.max(2.1, Math.abs(s.pv) * 0.9) - s.pv) * ease(1.5, dt);                    // half way round, it keeps going
       else { const slope = Math.atan2((W4[0].g + W4[1].g - W4[2].g - W4[3].g) / 2, K.AZ * 2), soon = s.vy < -1 && s.y - (W4[0].g + W4[2].g) / 2 + R < -s.vy * 0.55, rate = (gas - brake) * 0.95 * C.air - 0.24, edge = rate * p > 0 ? 1 - sst(0.55, 1.0, Math.abs(p)) : 1; s.pv += ((F && ((soon && Math.abs(p) > 0.25) || enoughP) ? clamp(slope - p, -1, 1) * 2.4 : rate * edge) - s.pv) * ease(F && (soon || enoughP) ? 5 : 2.6, dt); }
       // steering leans it a little; with the hand brake it goes all the way over
-      const roll = F && !enoughR && armS && inp.hand && Math.abs(inp.steer) > 0.35 ? Math.sign(inp.steer) : 0; holdR = roll ? holdR + dt : 0;
-      if (roll) s.rv += (roll * 4.3 * F - s.rv) * ease(1.5 + 4 * Math.min(1, holdR / 0.25), dt); else if (F && Math.abs(r) > 1.0 && Math.abs(s.rv) > 0.7) s.rv += (Math.sign(s.rv) * Math.max(2.2, Math.abs(s.rv) * 0.9) - s.rv) * ease(1.5, dt); else s.rv += (((F && s.airTime > 0.15 ? inp.steer * 0.38 : 0) - r) * (Math.abs(r) > 0.4 ? 2.6 : 1.6) - s.rv) * ease(Math.abs(r) > 0.4 ? 3.5 : 1.5, dt);
+      const roll = F && !enoughR && armS && side1 && Math.abs(inp.steer) > 0.35 ? Math.sign(inp.steer) : 0; holdR = roll ? holdR + dt : 0;
+      if (roll) s.rv += (roll * 4.3 * F - s.rv) * ease(1.5 + 4 * Math.min(1, holdR / 0.25), dt); else if (F && Math.abs(r) > 1.0 && Math.abs(s.rv) > 0.7) s.rv += (Math.sign(s.rv) * Math.max(2.2, Math.abs(s.rv) * 0.9) - s.rv) * ease(1.5, dt); else s.rv += (((F && s.airTime > 0.15 ? (tip ? tip * 0.62 : inp.steer * 0.38) : 0) - r) * (Math.abs(r) > 0.4 ? 2.6 : 1.6) - s.rv) * ease(Math.abs(r) > 0.4 ? 3.5 : 1.5, dt);
     }
     // on its roof, its side, its nose: the bodywork takes it, and it slides to a stop
     let down1 = 0; if (!s.noFlip && dirY < 0.62 && !two && !UP?.w.up && !(s.clear > 0)) {

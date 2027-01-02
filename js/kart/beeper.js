@@ -3,6 +3,8 @@
 // stops you driving. The four pages of the first morning are on it, then a line now and then while nothing else is going on, signed.
 // And the few hints: a strip of tape along the bottom, once each, and only if you had not found out for yourself.
 // Everything it says is in config/kart-beeper.json; which of it you have seen is in this game's own save (run.js).
+import { hands } from './pads.js';
+import { onPad, spell } from './padview.js';
 const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 const CSS = `
 #beeper { position: fixed; z-index: 5; right: calc(18px + env(safe-area-inset-right)); bottom: calc(24px + env(safe-area-inset-bottom)); width: min(500px, calc(100vw - 24px)); padding: 25px 26px 46px; box-sizing: border-box; border: 0; cursor: pointer; text-align: left; transform: translateX(118%) rotate(2deg); visibility: hidden; transition: transform .34s cubic-bezier(.2,.9,.3,1.1), visibility 0s .34s; border-radius: 26px 26px 20px 20px; background: linear-gradient(172deg, #55565b 0, #2c2d30 12%, #1b1c1e 60%, #0f1011 100%); box-shadow: 0 0 0 3px #0a0a0a, inset 0 3px 1px rgba(255,255,255,.28), inset 0 -10px 14px rgba(0,0,0,.55), 0 14px 26px rgba(0,0,0,.55); -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
@@ -26,7 +28,8 @@ export function buildBeeper({ words, pool = [], run, d, sound, gigs, on }) {
   const s = { list: [], page: null, t: 0, n: 0, rung: false, next: 40, door: false, job: false, was: -1, hint: null, hintT: 0, run: 0, quiet: 0, look: 0 };
   const touch = () => document.documentElement.classList.contains('touch');
   // one after another. big = in the middle of the screen, the first morning; otherwise at the edge, out of the way
-  function show(p) { s.page = p; s.t = 0; s.n = 0; el.classList.toggle('side', !p.big); lcd.classList.toggle('big', p.text.length < 22 && !!p.big); lcd.innerHTML = `${p.of ? `<small>PAGE ${p.at} OF ${p.of}</small>` : '<small>1 NEW MESSAGE</small>'}<div><span></span><s></s></div>`; write(); foot.textContent = `${touch() ? 'TAP' : 'ENTER'}${s.list.length ? ': NEXT' : ': OK'}`; el.classList.add('on'); el.classList.remove('buzz'); s.rung = false; }
+  function show(p) { s.page = p; s.t = 0; s.n = 0; el.classList.toggle('side', !p.big); lcd.classList.toggle('big', p.text.length < 22 && !!p.big); lcd.innerHTML = `${p.of ? `<small>PAGE ${p.at} OF ${p.of}</small>` : '<small>1 NEW MESSAGE</small>'}<div><span></span><s></s></div>`; write(); feet(); el.classList.add('on'); el.classList.remove('buzz'); s.rung = false; }
+  function feet() { foot.innerHTML = hands.by === 'pad' ? `${onPad('use')} ${s.list.length ? 'NEXT' : 'OK'}` : `${touch() ? 'TAP' : 'ENTER'}${s.list.length ? ': NEXT' : ': OK'}`; } const line1 = (h) => (hands.by === 'pad' ? spell(h.pad || h.key) : touch() ? h.touch : h.key); hands.on(() => { if (s.page) feet(); const h = s.hint && words.hints?.[s.hint]; if (h) tape.textContent = line1(h); });
   // (there may be no room for it yet: the ticket is out, say. It waits, and buzzes when it comes)
   const waiting = () => el.dataset.wait !== undefined, FAST = 62, stays = (L) => Math.max(5, Math.min(6.5, L / FAST + 1.4 + L * 0.03));
   function ring() { s.rung = true; void el.offsetWidth; el.classList.add('buzz'); if (!s.page.mute) sound.pager(); }
@@ -47,7 +50,7 @@ export function buildBeeper({ words, pool = [], run, d, sound, gigs, on }) {
   function message(text = pick()) { if (!text) return; if (!said().includes(text)) said().push(text); run.keep(); send(text); }
   // ---- the hints
   const knows = () => (run.save.knows ||= {}); function learn(k) { if (knows()[k]) return; knows()[k] = 1; run.keep(); if (s.hint === k) { s.hintT = Math.min(s.hintT, 0.7); } }
-  function hint(k) { if (knows()[k] || s.hint) return false; const h = words.hints?.[k]; if (!h) return false; s.hint = k; s.hintT = 6.5; tape.textContent = touch() ? h.touch : h.key; tape.classList.add('on'); knows()[k] = 1; run.keep(); return true; }
+  function hint(k) { if (knows()[k] || s.hint) return false; const h = words.hints?.[k]; if (!h) return false; s.hint = k; s.hintT = 6.5; tape.textContent = line1(h); tape.classList.add('on'); knows()[k] = 1; run.keep(); return true; }
 
   let shown = null; function money(v) { if (v === shown) return; const up = shown !== null && v > shown; shown = v; cash.textContent = `$${Math.round(v).toLocaleString('en-US')}`; if (up) { cash.classList.remove('up'); void cash.offsetWidth; cash.classList.add('up'); } }
   // inp = what your hands are doing, near = there is a house to throw at, free = you are driving and nothing else is going on

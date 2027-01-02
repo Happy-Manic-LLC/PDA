@@ -94,12 +94,15 @@ export function buildLife(scene, { T, d, sound, fx, phone, on }) {
   function stepBear(dt, live) {
     const o = bear; o.t += dt;
     { const c = crumbs[crumbs.length - 1]; if (!c || Math.hypot(d.x - c.x, d.z - c.z) > 1) { if (c && Math.hypot(d.x - c.x, d.z - c.z) > 6) crumbs.length = 0; crumbs.push({ x: d.x, z: d.z }); if (crumbs.length > 60) crumbs.shift(); if (o.st === 'chase') o.path.push({ x: d.x, z: d.z }); } }
-    if (o.st === 'away') { if (live && T.life.bear && area !== 'quarry' && !hide) { o.next -= dt * (area === 'woods' ? 1.5 : 0.8); if (o.next <= 0 && d.speed > 4 && !d.air) { if (send()) later(); else o.next = 2; } } return; }
-    const far = gone(o), nx = (d.x - o.x) / (far || 1), nz = (d.z - o.z) / (far || 1); let stand = 0, sit = 0, open = 0, wave = 0;
-    if (!live && o.st !== 'leave') { o.st = 'leave'; o.t = 0; }
-    if (o.st === 'wait') {
+    if (o.st === 'away') { if (live && T.life.bear && area !== 'quarry' && !hide && !on.calm?.()) { o.next -= dt * (area === 'woods' ? 1.5 : 0.8) * (on.mild?.() ? 0.5 : 1); if (o.next <= 0 && d.speed > 4 && !d.air) { if (send()) later(); else o.next = 2; } } return; }
+    const far = gone(o), nx = (d.x - o.x) / (far || 1), nz = (d.z - o.z) / (far || 1); let stand = 0, sit = 0, open = 0, wave = 0, run = 0, reach = 0, head = 0, down = 0, ride = null, fly = false;
+    // (somebody else has it, hungry.js: where it is and what it is up to come from there)
+    if (o.st === 'lent') { const k = o.lent(dt); if (o.st !== 'lent') return; ({ stand, sit, open, wave, run, reach, head, ride, fly } = k); down = k.down || 0; k.down = 0; o.ph += dt * (4 + o.sp * 0.75) * (run > 0.05 ? 1 : 0); if (run > 0.3 && !fly && Math.floor(o.ph / 3.1416) !== o.step) { o.step = Math.floor(o.ph / 3.1416); if (far < 26) sound.paw?.(clamp(1 - far / 28)); } }
+    else if (!live && o.st !== 'leave') { o.st = 'leave'; o.t = 0; }
+    if (o.st === 'lent');
+    else if (o.st === 'wait') {
       stand = 1; open = 0.55 + 0.45 * Math.sin(o.t * 7); wave = 1; o.yaw += wrap(Math.atan2(nx, nz) - o.yaw) * ease(8, dt); o.min = Math.min(o.min, far); const past = far < 13 && Math.sin(d.yaw) * -nx + Math.cos(d.yaw) * -nz < 0.1;
-      if (past || (o.t > 1.2 && far > o.min + 3) || o.t > 7 || far < 2.4) { let b = 0, m = 1e9; crumbs.forEach((c, k) => { const q = Math.hypot(c.x - o.x, c.z - o.z); if (q <= m) { m = q; b = k; } }); o.path = m < 9 ? crumbs.slice(b).map((c) => ({ ...c })) : [{ x: d.x, z: d.z }]; o.st = 'chase'; o.t = 0; o.sp = Math.max(6, d.speed * 0.9); if (o.min < 40) sound.roar?.(0.9, 1.1, 'chase'); }
+      if (past || (o.t > 1.2 && far > o.min + 3) || o.t > 7 || far < 2.4) { if (on.mild?.()) { o.st = 'leave'; o.t = 0; on.bear?.('lost'); return; } let b = 0, m = 1e9; crumbs.forEach((c, k) => { const q = Math.hypot(c.x - o.x, c.z - o.z); if (q <= m) { m = q; b = k; } }); o.path = m < 9 ? crumbs.slice(b).map((c) => ({ ...c })) : [{ x: d.x, z: d.z }]; o.st = 'chase'; o.t = 0; o.sp = Math.max(6, d.speed * 0.9); if (o.min < 40) sound.roar?.(0.9, 1.1, 'chase'); }
     }
     // (watching the weather. It is not interested in you, unless you drive at it, or the weather comes for it)
     else if (o.st === 'gaze') { stand = 1; open = 0.12 + 0.12 * Math.sin(o.t * 1.3); if (hide) o.yaw += wrap(Math.atan2(hide.x - o.x, hide.z - o.z) - o.yaw) * ease(2, dt); if (far < 7 || !hide || hide.near !== undefined && Math.hypot(hide.x - o.x, hide.z - o.z) < hide.r + 24) { o.st = 'leave'; o.t = 0; } else if (far > 95) { o.st = 'away'; o.g.visible = false; return; } }
@@ -120,10 +123,10 @@ export function buildLife(scene, { T, d, sound, fx, phone, on }) {
     else if (o.st === 'puff') { sit = 1; open = 0.5 + 0.4 * Math.sin(o.t * 9); wave = o.t > 0.7 ? 0.8 : 0; o.yaw += wrap(Math.atan2(nx, nz) - o.yaw) * ease(3, dt); if (o.t > 6 || (far > 45 && o.t > 2)) { o.st = 'leave'; o.t = 0; } }
     else if (o.st === 'flop') { o.spin = Math.min(Math.PI, o.spin + o.sv * dt); if (o.t > 2.6) { o.spin = 0; o.st = 'leave'; o.t = 0; sound.roar?.(0.3, 1.3, 'growl'); } }
     else if (o.st === 'leave') { const a = Math.atan2(-nx, -nz); o.yaw += wrap(a - o.yaw) * ease(3, dt); o.x += Math.sin(o.yaw) * 6 * dt; o.z += Math.cos(o.yaw) * 6 * dt; o.ph += dt * 8; if (far > 34 || o.t > 7) { o.st = 'away'; o.g.visible = false; later(); return; } for (const c of collide(o.x, o.z, 0.6, hits)) { o.x += c.nx * c.depth; o.z += c.nz * c.depth; } }
-    const h = heightAt(o.x, o.z); o.y += (h - o.y) * ease(18, dt); if (Math.abs(h - o.y) > 2) o.y = h; o.stand += (stand - o.stand) * ease(9, dt); o.sit += (sit - o.sit) * ease(7, dt); o.open += (open - o.open) * ease(14, dt);
-    const moving = o.st === 'chase' || o.st === 'leave' ? 1 : 0, q = Math.sin(o.ph), up = o.stand * 1.15 + o.sit * 0.95; o.g.position.set(o.x, o.y + moving * Math.abs(Math.cos(o.ph)) * 0.16, o.z); o.g.rotation.set(0, o.yaw, o.spin);
-    o.b.position.y = (o.spin ? 0.72 - o.spin * 0.36 : 0.72) + o.stand * 0.42 - o.sit * 0.18; o.b.rotation.x = -up + moving * Math.cos(o.ph) * 0.17; o.head.rotation.x = up * 0.98 - moving * Math.cos(o.ph) * 0.12 - o.open * 0.12; o.jaw.rotation.x = o.open * 0.62;
-    o.legs.forEach((l, i) => { const f = i < 2; l.rotation.set(o.spin ? Math.sin(time * 13 + i * 2) * 0.7 : f ? moving * (-q * 0.95 + (i ? 0.2 : -0.2)) - o.stand * 1.25 - o.sit * 0.35 : moving * (q * 0.95 + (i % 2 ? 0.2 : -0.2)) + o.stand * 1.12 - o.sit * 0.65, 0, 0); if (i === 1 && wave) { l.rotation.x = -2.1; l.rotation.z = Math.sin(time * 9) * 0.5; } });
+    const h = heightAt(o.x, o.z); if (!ride && !fly) { o.y += (h - o.y) * ease(18, dt); if (Math.abs(h - o.y) > 2) o.y = h; } o.stand += (stand - o.stand) * ease(9, dt); o.sit += (sit - o.sit) * ease(7, dt); o.open += (open - o.open) * ease(14, dt);
+    const moving = o.st === 'chase' || o.st === 'leave' ? 1 : o.st === 'lent' && !ride ? run : 0, q = Math.sin(o.ph), up = o.stand * 1.15 + o.sit * 0.95; o.g.position.set(o.x, o.y + moving * Math.abs(Math.cos(o.ph)) * 0.16, o.z); o.g.rotation.set(0, o.yaw, o.spin); if (ride) { o.g.position.set(ride.x, ride.y, ride.z); o.g.rotation.set(0, ride.yaw, 0); }
+    o.b.position.y = (o.spin ? 0.72 - o.spin * 0.36 : 0.72) + o.stand * 0.42 - o.sit * 0.18; o.b.rotation.x = -up + moving * Math.cos(o.ph) * 0.17; o.head.rotation.x = up * 0.98 - moving * Math.cos(o.ph) * 0.12 - o.open * 0.12 + down; o.head.rotation.y = head; o.jaw.rotation.x = o.open * 0.62;
+    o.legs.forEach((l, i) => { const f = i < 2; l.rotation.set(o.spin ? Math.sin(time * 13 + i * 2) * 0.7 : f ? moving * (-q * 0.95 + (i ? 0.2 : -0.2)) - o.stand * 1.25 - o.sit * 0.35 : moving * (q * 0.95 + (i % 2 ? 0.2 : -0.2)) + o.stand * 1.12 - o.sit * 0.65, 0, 0); if (i === 1 && wave) { l.rotation.x = -2.1; l.rotation.z = Math.sin(time * 9) * 0.5; } if (f && reach) l.rotation.x = -1.1 - 0.5 * Math.sin(time * 11 + i * 2); });
   }
 
   function update(dt, where, live) {
@@ -140,5 +143,5 @@ export function buildLife(scene, { T, d, sound, fx, phone, on }) {
   }
   // a monster truck's horn: everything with ears leaves
   function startle() { fly.startle(); deer.startle(); for (const o of squirrels) if (T.life.squirrels && o.st === 'sit' && gone(o) < 40) dash(o); }
-  return { update, reset, startle, shelter, send: () => send(true), deer, squirrels, bear, fly, get behind() { return bear.st === 'chase' || (bear.st === 'puff' && bear.t < 1.6 && bear.y > -99); } };
+  return { update, reset, startle, shelter, root, send: () => send(true), deer, squirrels, bear, fly, get behind() { return bear.st === 'chase' || (bear.st === 'puff' && bear.t < 1.6 && bear.y > -99); } };
 }

@@ -68,9 +68,11 @@ export function buildPets(scene, { T, d, houses, junk, props, noise, fx, seen, p
     if (time - yowled < 1.5) return; for (const o of cats) if (o.st !== 'away' && Math.hypot(o.x - x, o.z - z) < 10) { yowled = time; noise.meow(o.x, o.y + 0.3, o.z, 1); return; }
   }
   function stepDog(dt, live) {
-    const o = dog; o.t += dt; if (o.st === 'away') { if (live && T.hood.dog && hood()) { o.next -= dt; if (o.next <= 0 && d.speed > 3.5) { if (send()) later(); else o.next = 1.2; } } return; }
-    const far = gone(o), big = !!d.big; let run = 0, open = 0.25, sit = 0, head = 0, wag = 1; o.cool -= dt; o.yap = Math.max(0, (o.yap || 0) - dt); if (o.home?.hurt) door.visible = false;
-    if (far > 85 || !T.hood.dog) { o.st = 'away'; o.g.visible = door.visible = false; later(); return; }
+    const o = dog; o.t += dt; if (o.st === 'away') { if (live && T.hood.dog && hood() && !on.calm?.()) { o.next -= dt * (d.big && !d.tank && on.mild?.() ? 0.3 : 1); if (o.next <= 0 && d.speed > 3.5) { if (send()) later(); else o.next = 1.2; } } return; }
+    const far = gone(o), big = !!d.big; let run = 0, open = 0.25, sit = 0, head = 0, wag = 1, ride = null, fly = false, down = 0; o.cool -= dt; o.yap = Math.max(0, (o.yap || 0) - dt); if (o.home?.hurt) door.visible = false;
+    // (somebody else has it, hungry.js: where it is and what it is up to come from there)
+    if (o.st === 'lent') { const k = o.lent(dt); if (o.st !== 'lent') return; ({ run, open, sit, head, wag, ride, fly } = k); down = k.down || 0; k.down = 0; }
+    else if (far > 85 || !T.hood.dog) { o.st = 'away'; o.g.visible = door.visible = false; later(); return; }
     if (o.st === 'out') { const f = front(o.home); o.sp += (9 - o.sp) * ease(5, dt); o.z += f.s * o.sp * dt; run = 1; if ((o.z - f.z) * f.s > 2.4) { o.st = 'chase'; o.t = 0; } if ((o.bark -= dt) < 0) bark(); }
     else if (o.st === 'chase') {
       // the back tire on whichever side it is on, from just outside it
@@ -92,14 +94,14 @@ export function buildPets(scene, { T, d, houses, junk, props, noise, fx, seen, p
     else if (o.st === 'in') { if (o.t > 0.5) { o.st = 'away'; door.visible = false; later(); } leaf.rotation.y += (0 - leaf.rotation.y) * ease(10, dt); return; }
     leaf.rotation.y += (-1.95 - leaf.rotation.y) * ease(11, dt);
     // never under the wheels: whatever you are driving is wider than it looks to a dog
-    const inDoor = o.st === 'out' || (o.st === 'home' && Math.abs(o.x - front(o.home).x) < 0.7 && (o.z - front(o.home).z) * front(o.home).s < 2.6); if (!inDoor) fend(o, 0.3);
-    { const [lx, lz] = local(o), HW = d.tank ? 2.7 : big ? 1.95 : 0.8, HL = d.tank ? 5.4 : big ? 3.1 : 1.2; if (Math.abs(lx) < HW && Math.abs(lz) < HL && Math.abs(d.y - o.y) < (big ? 3 : 1)) { if (lz > HL * 0.5 && !big && o.hop <= 0 && d.speed > 3) { o.vy = 5.6; o.hop = 0.01; noise.yip(o.x, o.y + 0.5, o.z); } else if (o.hop <= 0.3) { const s = Math.sign(lx) || o.side, [x, z] = world(s * HW, lz); o.x += (x - o.x) * ease(20, dt); o.z += (z - o.z) * ease(20, dt); } } }
+    const lent = o.st === 'lent', inDoor = lent || o.st === 'out' || (o.st === 'home' && Math.abs(o.x - front(o.home).x) < 0.7 && (o.z - front(o.home).z) * front(o.home).s < 2.6); if (!inDoor) fend(o, 0.3);
+    if (!lent) { const [lx, lz] = local(o), HW = d.tank ? 2.7 : big ? 1.95 : 0.8, HL = d.tank ? 5.4 : big ? 3.1 : 1.2; if (Math.abs(lx) < HW && Math.abs(lz) < HL && Math.abs(d.y - o.y) < (big ? 3 : 1)) { if (lz > HL * 0.5 && !big && o.hop <= 0 && d.speed > 3) { o.vy = 5.6; o.hop = 0.01; noise.yip(o.x, o.y + 0.5, o.z); } else if (o.hop <= 0.3) { const s = Math.sign(lx) || o.side, [x, z] = world(s * HW, lz); o.x += (x - o.x) * ease(20, dt); o.z += (z - o.z) * ease(20, dt); } } }
     if (o.hop > 0) { o.vy -= 14 * dt; o.hop = Math.max(0, o.hop + o.vy * dt); }
-    const h = heightAt(o.x, o.z); if (h > o.y) o.y += (h - o.y) * ease(26, dt); else { o.fall = (o.fall || 0) + 14 * dt; o.y = Math.max(h, o.y - o.fall * dt); if (o.y <= h) o.fall = 0; }
+    const h = heightAt(o.x, o.z); if (ride || fly) o.fall = 0; else if (h > o.y) o.y += (h - o.y) * ease(26, dt); else { o.fall = (o.fall || 0) + 14 * dt; o.y = Math.max(h, o.y - o.fall * dt); if (o.y <= h) o.fall = 0; }
     o.sit += (sit - o.sit) * ease(8, dt); o.open += ((o.yap > 0 ? 1 : open) - o.open) * ease(24, dt); o.ph += dt * (5 + o.sp * 1.55) * (run > 0.05 ? 1 : 0); const q = Math.sin(o.ph), k = Math.cos(o.ph);
-    o.g.position.set(o.x, o.y + o.hop + run * Math.max(0, q) * 0.13, o.z); o.g.rotation.y = o.yaw; o.b.rotation.x = run * k * -0.2 - o.sit * 0.96 - (o.yap > 0 ? 0.1 : 0) + (o.hop > 0 ? -0.3 : 0); o.b.position.y = 0.44 - o.sit * 0.165 - (o.hold > 0 ? 0.04 : 0); o.neck.rotation.set(run * k * 0.16 + o.sit * 0.84 - (o.yap > 0 ? 0.35 : 0) + (o.hold > 0 ? 0.35 : 0), head, 0); o.jaw.rotation.x = o.open * 0.75; o.tail.rotation.set(o.fled ? 2.4 : -0.35 + run * -0.5, 0, wag * Math.sin(time * 19) * 0.55);
+    if (ride) { o.g.position.set(ride.x, ride.y, ride.z); o.g.rotation.y = ride.yaw; } else { o.g.position.set(o.x, o.y + o.hop + run * Math.max(0, q) * 0.13, o.z); o.g.rotation.y = o.yaw; } o.b.rotation.x = run * k * -0.2 - o.sit * 0.96 - (o.yap > 0 ? 0.1 : 0) + (o.hop > 0 ? -0.3 : 0); o.b.position.y = 0.44 - o.sit * 0.165 - (o.hold > 0 ? 0.04 : 0); o.neck.rotation.set(run * k * 0.16 + o.sit * 0.84 - (o.yap > 0 ? 0.35 : 0) + (o.hold > 0 ? 0.35 : 0) + down * 1.15, head, 0); o.jaw.rotation.x = o.open * 0.75; o.tail.rotation.set(o.fled ? 2.4 : -0.35 + run * -0.5, 0, wag * Math.sin(time * 19) * 0.55);
     o.legs.forEach((g, i) => { g.rotation.x = i < 2 ? run * (-q * 1.05 + (i ? 0.22 : -0.22)) + o.sit * 0.96 : run * (q * 1.05 + (i % 2 ? 0.22 : -0.22)) - o.sit * 0.54; });
-    if (run > 0.5 && R() < dt * 14 && !phone) fx.burst(o.x, h + 0.05, o.z, surfAt(o.x, o.z), 0.35);
+    if (run > 0.5 && !ride && !fly && R() < dt * 14 && !phone) fx.burst(o.x, h + 0.05, o.z, surfAt(o.x, o.z), 0.35);
   }
 
   // ---------------------------------------------------------------- the cats
@@ -121,7 +123,7 @@ export function buildPets(scene, { T, d, houses, junk, props, noise, fx, seen, p
   const flee = (o, a = Math.atan2(o.x - d.x, o.z - d.z)) => { o.st = 'flee'; o.t = 0; o.to = a + (R() - 0.5) * 0.9; o.yaw = o.to; o.sp = 0; o.vy = 4.4; o.up = o.y - heightAt(o.x, o.z); o.hop = 0.01; o.on = null; noise.meow(o.x, o.y + 0.3, o.z, 1); if (gone(o) < 7) on.cat?.(); };
   // the tornado: the dog goes in, and each cat goes under the nearest car and stays there
   let hide = false; function shelter(on1) {
-    hide = on1; if (!on1) { for (const o of cats) if (o.st === 'under') { o.st = 'stroll'; o.t = 0; o.to = o.yaw; } return; } if (dog.g.visible && !['in', 'home'].includes(dog.st)) { if (dog.st === 'chase') on.dog('lost'); Object.assign(dog, { st: 'home', t: 0, hold: 0, fled: true }); }
+    hide = on1; if (!on1) { for (const o of cats) if (o.st === 'under') { o.st = 'stroll'; o.t = 0; o.to = o.yaw; } return; } if (dog.g.visible && !['in', 'home', 'lent'].includes(dog.st)) { if (dog.st === 'chase') on.dog('lost'); Object.assign(dog, { st: 'home', t: 0, hold: 0, fled: true }); }
     for (const o of cats) if (o.st === 'be' || o.st === 'stroll' || o.st === 'flee' && o.t > 1.5) { let c = null, m = 32; for (const q of junk.list) { if (q.drive || q.stage > 1 || q.z < -9000) continue; const l = Math.hypot(q.x - o.x, q.z - o.z); if (l < m && !cats.some((k) => k !== o && k.den === q)) { m = l; c = q; } } o.den = c; o.st = c ? 'den' : 'flee'; o.t = 0; o.on = null; o.act = ''; o.up = 0; if (!c) { o.to = R() * 6.28; o.sp = 0; } }
   }
   function stepCat(o, dt) {
@@ -155,13 +157,13 @@ export function buildPets(scene, { T, d, houses, junk, props, noise, fx, seen, p
     if (o.tail.visible) { o.tail.position.set(0, S ? 0.05 : 0.245 - crouch * 0.07, S ? -0.15 : -0.19); const puffy = o.st === 'flee' && o.t < 0.9 ? 2.2 : 1; o.tail.scale.set(puffy, 1, puffy); o.tail.rotation.set(S ? -1.25 : gallop ? -1.1 : -0.15 - crouch * 1.1, 0, Math.sin(time * (o.act === 'stare' ? 2.6 : 1.5) + o.i) * (S ? 0.7 : 0.35)); }
   }
   return {
-    dog, cats, pen, broke, send: () => send(true), root,
+    dog, cats, pen, broke, send: () => send(true), root, shut() { door.visible = false; },
     // bag = the thing itself, home = whose lawn it is on, cb.got() = it has it (gives back whether there was still something to have)
     fetch(bag, home, cb) { if (dog.st !== 'away' || !T.hood.dog || !root.visible) return false; const side = R() < 0.5 ? -1 : 1, b = bag.position; Object.assign(dog, { st: 'fetch', t: 0, home, x: b.x + side * 17, z: b.z + home.side * 1.6, yaw: -side * 1.57, sp: 6, sit: 0, hop: 0, vy: 0, cool: 0, hold: 0, bark: 0.05, side: -side, low: 0, prize: bag, cb, has: false, fled: false }); dog.y = heightAt(dog.x, dog.z); dog.g.visible = true; return true; },
-    update(dt, live) { time += dt; const near = d.z > -40 && d.x < 200; root.visible = near; if (!near) { if (dog.st !== 'away') { dog.st = 'away'; dog.g.visible = door.visible = false; later(); } return; } stepDog(dt, live); penned(dt, live); cats.forEach((o, i) => { if (i < T.hood.cats) stepCat(o, dt); else if (o.g.visible) { o.g.visible = false; o.st = 'away'; } }); },
+    update(dt, live) { time += dt; const near = d.z > -40 && d.x < 200 || dog.st === 'lent'; root.visible = near; if (!near) { if (dog.st !== 'away') { dog.st = 'away'; dog.g.visible = door.visible = false; later(); } return; } stepDog(dt, live); penned(dt, live); cats.forEach((o, i) => { if (i < T.hood.cats) stepCat(o, dt); else if (o.g.visible) { o.g.visible = false; o.st = 'away'; } }); },
     shelter,
     // the horn
-    startle() { for (const o of cats) if (o.st === 'be' && gone(o) < 30) flee(o); if (dog.g.visible && gone(dog) < 26 && dog.st !== 'in' && dog.st !== 'out' && !(dog.st === 'carry' && dog.has)) { noise.yip(dog.x, dog.y + 0.5, dog.z); if (dog.st === 'chase') on.dog('lost'); dog.st = 'home'; dog.t = 0; dog.hold = 0; dog.fled = true; } },
+    startle() { for (const o of cats) if (o.st === 'be' && gone(o) < 30) flee(o); if (dog.g.visible && gone(dog) < 26 && dog.st !== 'in' && dog.st !== 'out' && dog.st !== 'lent' && !(dog.st === 'carry' && dog.has)) { noise.yip(dog.x, dog.y + 0.5, dog.z); if (dog.st === 'chase') on.dog('lost'); dog.st = 'home'; dog.t = 0; dog.hold = 0; dog.fled = true; } },
     small: () => { const l = []; if (dog.g.visible && dog.st !== 'in') l.push(dog); for (const o of cats) if (o.st !== 'away' && !['roof', 'fence', 'can'].includes(o.act)) l.push(o); return l; },
     reset() { pen.next = rnd(4, 9); pen.near = pen.still = pen.angry = 0; noise.quietly?.(); dog.st = 'away'; dog.g.visible = door.visible = false; dog.fled = false; dog.next = Math.min(T.hood.dogEvery, 30) * rnd(0.5, 1); for (const o of cats) { o.st = 'away'; o.g.visible = false; o.t = R(); } },
   };

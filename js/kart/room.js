@@ -11,7 +11,7 @@ const STILL = ['plate', 'gauge', 'bSoda', 'btns', 'cash', 'mini', 'bToss', 'film
 const MOVES = [
   { id: 'acts', x: 300, y: 260 }, { id: 'bFilm', x: 500, y: 320 }, { id: 'bClean', x: 500, y: 320 },
   { id: 'receipt', x: 420, y: 160 }, { id: 'order', x: 400, y: 240 }, { id: 'cb', x: 260, y: 420 }, { id: 'howto', x: 700, y: 330 }, { id: 'howstrip', x: 500, y: 400 }, { id: 'squawk', x: 300, y: 420 },
-  { id: 'beeper', x: 330, y: 130 }, { id: 'shout', x: 260, y: 300 }, { id: 'stuntbox', x: 320, y: 260 }, { id: 'stampbig', x: 200, y: 300 }, { id: 'printout', x: 420, y: 300 }, { id: 'snapcard', x: 400, y: 200 },
+  { id: 'asknote', x: 420, y: 260 }, { id: 'beeper', x: 330, y: 130 }, { id: 'shout', x: 260, y: 300 }, { id: 'stuntbox', x: 320, y: 260 }, { id: 'stampbig', x: 200, y: 300 }, { id: 'printout', x: 420, y: 300 }, { id: 'snapcard', x: 400, y: 200 },
   { id: 'pager', x: 400, y: 330, sx: 10 }, { id: 'tape', x: 300, y: 430 }, { id: 'rival', x: 200, y: 200 }, { id: 'song', x: 200, y: 300 }, { id: 'mirror', x: 300, y: 200 },
 ];
 

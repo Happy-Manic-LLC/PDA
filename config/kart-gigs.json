@@ -8,6 +8,8 @@
     "Also: bounce (any landing harder than this ruins it, for a milkshake), storm: true (only while a tornado is on the ground, and the pay is multiplied by times), stars (only for somebody whose average is at least that much), notes (what the customer writes).",
     "big: near five stars some jobs come as a bigger order: from = the average it takes, share = how many of them, and what is put in front of the title. nervous: the notes of customers who have read your reviews (under two stars). names: signed under the note.",
     "reviews: one list for each number of stars, and one for each thing that can happen to the food (roof, window, dog, lawnmower = you drove on the lawn, mailbox, fence, house, cold, empty, driveby, mat, chair, stands).",
+    "asks: special requests. About two food orders in three have one. id (its own name), kind (what has to be done: window, basket, ring, bounce, behind, chimney, moving, quiet, unseen; each is set up in js/kart/asks.js), title, line (one short line, on the order and on the note), pay (10 to 40), size (1 = the usual target, 1.5 = half as big again), hard (how quick the throw swings out and back: 1 = as usual, 2 = twice that), sway (how much your arm wanders when you aim by hand), weight, done (what it says when you do it), bill (what the receipt calls it), says (what comes over the beeper), slow (seconds of slow motion on a hit). Also: period (seconds for the window or the head to go round), speed (the mower, the ring), mph (how fast you must be going), ears (how lightly the baby sleeps), wave (seconds the hand stays up), lob (how steep the throw is, 0.3 to 1.3). Two with the same kind and other numbers are fine. Their reviews are ask_ and the id. askMore = dollars for each other thing out of the bag that lands well.",
+    "pests: the dog and the bear when they get all of it (js/kart/hungry.js): stars, the line on the receipt, the review, and the beeper.",
     "garble: what the speaker says before it gets to the point. manager: what is shouted when you break something. shop: price in dollars; the first of each kind is what the truck came with."
   ],
   "kinds": [
@@ -52,6 +54,22 @@
     "My insurance asked for your name. I said I didn't have it. I have it.",
     "Take your time. Honestly. Take somebody else's time too."
   ],
+  "asks": [
+    { "id": "window", "kind": "window", "title": "OPEN WINDOW", "line": "Through the window. It opens. Then it does not.", "spot": "THE WINDOW", "pay": 15, "size": 0.8, "hard": 1.35, "sway": 0.6, "period": 6, "done": ["NOTHING BUT CURTAIN", "THROUGH THE WINDOW. THE OPEN PART"], "bill": "THROUGH THE WINDOW" },
+    { "id": "mower", "kind": "basket", "title": "HE IS MOWING", "line": "In the basket. I am not stopping. I am nearly done.", "spot": "THE BASKET", "pay": 20, "size": 1, "hard": 1.15, "speed": 1.5, "done": ["PERFECT", "HE NEVER LOOKED UP"], "bill": "INTO THE BASKET" },
+    { "id": "pool", "kind": "ring", "title": "POOL SIDE", "line": "Put it on the ring. I will swim to it.", "spot": "THE RING", "pay": 20, "size": 1, "hard": 1.1, "speed": 1, "done": ["DRY LANDING", "IT FLOATS. SO DOES DINNER"], "bill": "ONTO THE RING" },
+    { "id": "tramp", "kind": "bounce", "title": "TRAMPOLINE", "line": "Bounce it up to me. I am on the porch roof. I live here now.", "spot": "OFF THE TRAMPOLINE", "pay": 30, "size": 0.95, "hard": 1.3, "slow": 0.9, "done": ["OFF THE TRAMPOLINE", "ONTO THE ROOF. INTO A HAND"], "bill": "OFF THE TRAMPOLINE" },
+    { "id": "back", "kind": "behind", "title": "OVER THE HOUSE", "line": "I am in the back yard. Honk and I will wave.", "pay": 25, "size": 0.9, "hard": 1.1, "wave": 9, "slow": 0.9, "done": ["OFF THE ROOF", "OVER IT, ACTUALLY. CAUGHT"], "bill": "OVER THE HOUSE" },
+    { "id": "chimney", "kind": "chimney", "title": "CHIMNEY", "line": "Straight down it. The fire is out. I am fairly sure.", "spot": "THE CHIMNEY", "pay": 40, "size": 0.72, "hard": 2, "sway": 4.5, "weight": 0.8, "slow": 1.1, "done": ["NOTHING BUT CHIMNEY", "IT IS IN THE FIREPLACE"], "bill": "DOWN THE CHIMNEY", "says": "The customer wants it down the chimney. I did not ask. I never ask. - ME" },
+    { "id": "moving", "kind": "moving", "title": "KEEP MOVING", "line": "Do not stop here. 15 miles an hour, and we never met.", "mph": 15, "pay": 15, "done": ["PERFECT", "WHO WAS THAT TRUCK"], "bill": "WITHOUT STOPPING" },
+    { "id": "baby", "kind": "quiet", "title": "BABY IS ASLEEP", "line": "It took four hours. No horn. No turbo. Break nothing.", "ears": 1, "pay": 15, "done": ["NOT A SOUND", "FOUR TONS, ON TIPTOE"], "bill": "THE BABY SLEPT" },
+    { "id": "wife", "kind": "unseen", "title": "DO NOT LET MY WIFE SEE", "line": "I am on a diet. Wait until she looks away.", "period": 4.4, "pay": 20, "done": ["SHE SAW NOTHING", "THE DIET IS GOING VERY WELL"], "bill": "NOBODY SAW" }
+  ],
+  "askMore": 3,
+  "pests": {
+    "dog": { "stars": 2, "line": "THE DOG HAD IT", "review": "The dog gave it five stars. I did not get to give it any.", "says": "The dog gave you five stars. It does not count. - ME" },
+    "bear": { "stars": 2, "line": "THE BEAR HAD IT", "review": "A BEAR HAD MY DINNER. HE SAID IT WAS GOOD.", "says": "There is a bear in your truck. He is doing better on reviews than you. - ME", "bit": ["THE BEAR TOOK A MIRROR", "IT IS HIS MIRROR NOW"], "gate": ["THE BEAR TOOK THE TAILGATE", "HE SEEMED TO NEED IT"] }
+  },
   "names": ["GREEN DOOR", "THE ONE WITH THE GNOMES", "A FRIEND", "NOT THE NEIGHBOR", "UPSTAIRS (THERE IS NO UPSTAIRS)", "HUNGRY", "STILL AWAKE", "YOU KNOW WHO", "ANON, 48", "THE PORCH LIGHT ONE"],
   "reviews": {
     "5": ["Hot. On time. I cried. Good crying.", "The truck shook my house and I would like it to come back.", "Best burger I have had delivered by something with that much torque.", "I tipped. I never tip. I don't know what is happening to me."],
@@ -60,6 +78,16 @@
     "2": ["I ate it. I am not proud of it.", "There was a tire mark on the bun. The good side of the bun.", "I have had warmer mail."],
     "1": ["No.", "I would like to speak to whoever built the truck.", "I gave one star because the button for none was broken. I checked."],
     "town": ["My house is where I left it. I checked twice. I had moved.", "The gnome is facing the other way. I will not be mentioning it to anyone.", "It is exactly as it was. I had hoped for a second bathroom."],
+    "ask_window": ["It came in between the curtain and the sill and landed on a plate. I did not put out a plate.", "I shut the window after that. It felt like the right time to stop."],
+    "ask_mower": ["It was in with the grass. Most of what I ate was the burger.", "I never let go of the wheel. I would like that written down somewhere."],
+    "ask_pool": ["It drifted over to me like it knew. I have not got out since.", "The fries stayed dry. I did not. Five stars."],
+    "ask_tramp": ["I have lived on this roof for three days and that was the best meal.", "It went up past me and I caught it on the way down. My mother saw."],
+    "ask_back": ["A burger came over the house. I have never felt so looked after.", "I waved. It came. I may never go round the front again."],
+    "ask_chimney": ["I heard it coming down. I had a plate in the fireplace. It was the best day of my life.", "Nine years I have asked drivers to do that. They all said no and they were all cowards.", "It is a little smoky. So am I."],
+    "ask_moving": ["I saw headlights, then a bag, then nothing. That is exactly what I paid for.", "I do not know who that was. I want that to be very clear."],
+    "ask_baby": ["The baby is asleep. I am eating in the dark with my hands. I am so happy.", "I did not hear a truck. I felt a truck. The baby did not."],
+    "ask_wife": ["I ate it in the garage, standing up, like a king.", "She asked what the noise was. I said weather."],
+    "askroof": ["It is on the roof. To be fair to you, I did ask for something up there.", "So close. I can see it from the chimney. I have been looking up the chimney."],
     "roof": ["It is on the roof. I am also on the roof now.", "The birds say thank you.", "I can smell it. I cannot reach it. This is what my twenties were like."],
     "window": ["It came through the window. So it did arrive.", "I found the fries. I am still finding the glass."],
     "dog": ["The dog gave it five stars. I am giving it two.", "I watched the dog eat my dinner. It looked me in the eye the whole time."],

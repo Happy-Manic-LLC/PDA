@@ -3,6 +3,8 @@
 // (nobody knows who) puts it back on its wheels. How it turns in the air is in truckdrive.js.
 import * as THREE from 'three';
 import { rideOf } from './tune.js';
+import { hands } from './pads.js';
+import { spell } from './padview.js';
 
 const TAU = Math.PI * 2, KINDS = { back: ['BACKFLIP', 3000], front: ['FRONTFLIP', 3600], roll: ['CORKSCREW', 4000] }, TIMES = ['', '', 'DOUBLE ', 'TRIPLE ', 'QUADRUPLE '];
 export function createTricks({ T, d, ui, words, on, right }) {
@@ -18,7 +20,7 @@ export function createTricks({ T, d, ui, words, on, right }) {
   }
   function fail() { const had = list().length; s.last = { list: list().map((q) => q[0]), sum: 0, ok: false }; if (had || s.t > 0.8) ui.shout(...any(words.roof)); if (had) on.missed(); fresh(); }
   // how it is done: what to do on the ground, and then what to do in the air
-  const page = (i) => { const l = words.how?.[document.documentElement.classList.contains('touch') ? 'touch' : 'keys'][i]; if (l) ui.shout(l[0], `<i style="display:block;font-style:normal;font-size:.76em;line-height:1.25">${l[1]}</i>`, 7); }, tell = () => { s.told = 1; s.next = 7.4; page(0); };
+  const page = (i) => { const h = words.how, l = (hands.by === 'pad' && h?.pad ? h.pad.map((q) => q.map(spell)) : h?.[document.documentElement.classList.contains('touch') ? 'touch' : 'keys'])?.[i]; if (l) ui.shout(l[0], `<i style="display:block;font-style:normal;font-size:.76em;line-height:1.25">${l[1]}</i>`, 7); }, tell = () => { s.told = 1; s.next = 7.4; page(0); };
   return {
     s, fresh,
     // once a visit, on the way to the four big ramps: how it is done
